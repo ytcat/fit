@@ -2745,6 +2745,35 @@ function fairRestBay(W, x, y, z, yaw) {
   }
 }
 
+const FAIR_LANES = [[[86,3.2],[86,-8],[80,-16],[80,-28]],[[86,-8],[96,-18],[98,-22]]];
+const FAIR_STONE = [[2.15,'#ae775d'],[1.99,'#ead0a0'],[1.83,'#d4b69a']];
+const FAIR_INLAYS = [[86,-2.2,1.25],[86,-8,1.48]];
+function fairWalkPaving(B,y) {
+  const disk=(x,z,r,h,col,n=24)=>{
+    for(let i=0;i<n;i++){
+      const a=i*TAU/n,b=(i+1)*TAU/n;
+      B.tri([x,h,z],[x+r*Math.cos(b),h,z+r*Math.sin(b)],[x+r*Math.cos(a),h,z+r*Math.sin(a)],col);
+    }
+  };
+  FAIR_STONE.forEach(([w,tint],k)=>{
+    const h=y+.009+k*.002,r=w/2,col=C(tint);
+    for(const path of FAIR_LANES){
+      for(const [x,z] of path)disk(x,z,r,h,col,16);
+      for(let i=1;i<path.length;i++){
+        const [x,z]=path[i-1],[u,v]=path[i],d=r/Math.hypot(u-x,v-z),a=(v-z)*d,b=(x-u)*d;
+        B.quadF([x-a,h,z-b],[u-a,h,v-b],[u+a,h,v+b],[x+a,h,z+b],col,col,[0,1,0]);
+      }
+    }
+  });
+  for(const [x,z,r] of FAIR_INLAYS){
+    disk(x,z,r,y+.016,C('#996550'));disk(x,z,r-.08,y+.018,C('#edd3a8'));disk(x,z,r-.20,y+.020,C('#b4846c'));
+    for(let i=0;i<8;i++){
+      const V=j=>{const a=j*TAU/8,k=(j%2?.30:.68)*r;return [x+Math.sin(a)*k,y+.022,z-Math.cos(a)*k];};
+      B.tri([x,y+.022,z],V(i+1),V(i),C('#efd7ac'));
+    }
+  }
+}
+
 /* ---- Midnight Fairground */
 function fairground(W) {
   const area = [[73, -33], [103, -33], [103, 3.2], [73, 3.2]];
@@ -2753,22 +2782,10 @@ function fairground(W) {
     path(area); c.fillStyle = '#d6bf96'; c.fill(); c.save(); path(area); c.clip();
     for (let k = 0; k < 300; k++) { c.globalAlpha = .18; c.fillStyle = k % 2 ? '#c9ae84' : '#e2cfaa'; c.beginPath(); c.arc(X(rnd(73, 103)), Y(rnd(-33, 3)), rnd(.4, 1.4) * S, 0, TAU); c.fill(); }
     c.globalAlpha = 1; c.restore();
-    const lanes = [[[86,3.2],[86,-8],[80,-16],[80,-28]],[[86,-8],[96,-18],[98,-22]]];
-    // Inlaid border and muted stone center link the same entrance and ride routes.
-    for (const p of lanes) line(p,2.15,'#ae775d');
-    for (const p of lanes) line(p,1.99,'#f2d4a7');
-    for (const p of lanes) line(p,1.86,'#d4b69a');
-    for (const p of lanes) line(p,.045,'#e8caab');
-    const medallion=(x,z,r)=>{
-      const circle=(size,tint)=>{c.fillStyle=tint;c.beginPath();c.arc(X(x),Y(z),size*S,0,TAU);c.fill();};
-      circle(r,'#996550');circle(r-.08,'#edd3a8');circle(r-.20,'#b4846c');
-      c.beginPath();
-      for(let i=0;i<8;i++){const a=i*TAU/8,k=(i%2?.30:.68)*r;c.lineTo(X(x)+Math.sin(a)*k*S,Y(z)-Math.cos(a)*k*S);}
-      c.closePath();c.fillStyle='#efd7ac';c.fill();
-    };
-    medallion(86,-2.2,1.25);medallion(86,-8,1.48);
+    if(!W.walk) for(const [w,col] of FAIR_STONE)for(const p of FAIR_LANES)line(p,w,col);
   });
   const y = LAND_Y;
+  if(W.walk)fairWalkPaving(W.parkTrim,y);
   // Ferris wheel facing the camera, rotating
   ferrisWheel(W, 94, -13, y);
   fairCanvas(W,79.5,-7,5.4,1.5,4.6,y,'#603780','#fab24a',18);
