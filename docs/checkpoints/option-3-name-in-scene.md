@@ -18,3 +18,7 @@ The owner asked for a larger name that belongs to the scene, not text floating o
 Owner selected variation 3 and then removed the pencil entirely. The home screen shows the centered name in a 27 px strip above Adventure. Only Settings contains the localized name field and save control, using the existing profile transaction.
 
 The ceiling layer now continues behind the title. A warm-chroma key lifts the original gold/red lettering and gloves off their cool matte, while the original lower scene fades smoothly into the ceiling layer. The approved raster art file, width-based scaling and lower lion placement are unchanged. No deploy approval.
+
+### Original-photo ceiling
+
+The owner rejected the synthetic ceiling beams as disconnected from the room. Use only the original reference's upper gym pixels for the ceiling extension instead. The lighting and pendant cable carry through to the title; no new room artwork replaces the lion or the visible gym below the fade.
