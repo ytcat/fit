@@ -4,22 +4,22 @@
 
 **Owner, 2026-11-27:** "ChatGPT will continue … combine everything that is opened from your place and put this in git with clear instructions … ChatGPT has to have all the visibility what you are doing all the time."
 
-**Snapshot:** 2026-11-28. Live: **v1.99** (https://ytcat.github.io/fit/, ChatGPT's PR #47).
+**Snapshot:** 2026-11-29. Live: **v2.00**, [PR #50](https://github.com/ytcat/fit/pull/50), merge `ed957cd0`. Public game: https://ytcat.github.io/fit/.
 
 - **Everything is pushed.** Every Claude branch is on GitHub. There is no local-only work; Claude's cloud container is temporary.
-- **Fixes already on `main`:** Claude's GOTR-0128, GOTR-0130 and GOTR-0131 fixes are on `main`, live in v1.99.
+- **Fixes already on `main`:** GOTR-0128, GOTR-0130 and GOTR-0131 shipped in v1.99 and are included in v2.00.
 
 ---
 
 ## 1. Open work from Claude (do these)
 
-Codex recovered the approved Bruno head branch for the unreleased 2.00 reconstruction. The current source and gates are in [the release checkpoint](checkpoints/v200-reconstruction.md).
+Bruno GOTR-0139 is shipped. Use the current game on `main`, not the earlier authoring branch, as the baseline for any approved future change. See the [release ledger](glory-of-the-ring/RELEASES.md) and [tracking issue #49](https://github.com/ytcat/fit/issues/49).
 
-2026-11-29 05:20 UTC. Codex restored and verified the legacy [bag trial](checkpoints/v200-bag-clock-recovery.md) on private `wip/v200-bag-contact-proof` at `117c861`. [Rourke #13](checkpoints/v200-rourke-waist-recovery.md) passed the focused app bout on `0c10772`; matched idle/walk proof is saved privately. Otto #14 lower collar is isolated at `2654429` and passed the exact market route and 15 WebGL views. Fur-to-collar joins remain visible, so #14 stays open. The shared release baseline remains `f85c306`.
+2026-11-29 05:20 UTC. Codex restored and verified the legacy [bag trial](checkpoints/v200-bag-clock-recovery.md) on private `wip/v200-bag-contact-proof` at `117c861`. [Rourke #13](checkpoints/v200-rourke-waist-recovery.md) passed the focused app bout on `0c10772`; matched idle/walk proof is saved privately. Otto #14 lower collar is isolated at `2654429` and passed the exact market route and 15 WebGL views. Fur-to-collar joins remain visible, so #14 stays open. That was an earlier private checkpoint; the shared release baseline is now v2.00 at `ed957cd0`.
 
 | # | Item | Where | State | Next step |
 |---|---|---|---|---|
-| 1 | **Bruno's TRELLIS.2 head (GOTR-0139)** | `agent/bruno-head` @ `f0bcbc0` | **Owner approved the look ("Good go", 2026-11-27).** Not merged. | Merge `origin/main`; redo the join sheets on the final head; run the 29 related tests and the full suite; send the seam close-ups; release. The exact steps are in the backlog entry and in `docs/checkpoints/bruno-trellis-head.md` on the branch. |
+| 1 | **Bruno’s TRELLIS.2 head (GOTR-0139)** | [PR #50](https://github.com/ytcat/fit/pull/50) · `ed957cd0` | **Released in v2.00.** Approved original authored head, gray pinstriped cap, blue towel with closed rear hem. | Do not reintegrate the historic `f0bcbc0` branch or restore its wardrobe. Browser/head/towel verification passed; exact physical-phone seam close-up remains optional follow-up, not part of the release gate. |
 | 2 | **Street-fight camera (GOTR-0129)** | `agent/street-camera` @ `f876eff` | WIP, untested. Paused by the owner on 2026-11-25. | The ringless sets (street, docks, underground) declare a camera stage; `camera-director.js` keeps the camera inside it. Merge `origin/main`, finish `tests/ringless-camera.test.cjs`, then take 393x852 before/after screenshots. Handoff: `docs/checkpoints/street-camera.md` on the branch. |
 | 3 | **Owner QA feedback on v1.97/v1.98 (GOTR-0132…0138)** | backlog | OPEN | Owner's order: 0133 joystick → 0134 speed, direction arrow and blocking objects → 0135 camera zooms into the hair → 0136 HUD, Run and go-to-destination buttons → 0132 cars in the market and box cars → 0138 rework the Fang robbery film → 0137 mopping replacement (proposal first; the owner chooses). **v1.99 may already cover parts of 0132–0136:** check the live build first. |
 | 4 | **Avatar joins audit, open findings** | `qa/avatar-joins/AUDIT.md` | Open | #8 whiskers through the gloves/paws; #9 Rourke's teeth through his wrapped fists; #10 mane through the hood; #11 Brick head–neck; #12 tail root through the shorts/jeans/trousers (design); #13 Rourke's waist; #14 Otto's collar; #15 Fang/Hazel collar ring; #16 Fang's ragged jacket front edge; #17 the neck-base weight step on the lion body; #18 thin folds in the front armpit of thick clothes. Owner rule: every join is checked from every view, at rest and in motion (AGENTS.md). |
