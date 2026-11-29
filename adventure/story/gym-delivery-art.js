@@ -154,7 +154,7 @@
     // Independently of the hidden pairs: five carton profiles, seven print runs and a numbered dispatch slip.
     const cardboard=[0xb38551,0x8f5e39,0xc19b6b,0x99836a,0xa07145].map(c=>mat(c));
     const profiles=[[.72,.69,.31],[.82,.54,.26],[.55,.78,.40],[.64,.62,.44],[.76,.65,.35]];
-    const paper=mat(0xe7d8b7),inside=mat(0x805937);
+    const inside=mat(0x805937);
     const frac=n=>n-Math.floor(n);
     const noise=(i,c)=>frac(Math.sin((i+3)*17.317+c*57.293)*43758.54);
     function texture(w,h,paint) {
@@ -202,6 +202,68 @@
         if(i%4===1){c.fillStyle='#5b4636';c.font='bold 11px monospace';c.fillText('↑ ↑',6,51);}
       }));
     }
+    const paperCopy={
+      en:{title:'City Gazette',columns:['city press','field notes','weather','neighborhood','afternoon','roundup']},
+      he:{title:'חדשות העיר',columns:['חדשות','רשימות','מזג אוויר','שכונה','אחר הצהריים','סיכום']},
+      ru:{title:'Вести города',columns:['новости','заметки','погода','район','днём','обзор']}
+    };
+    const print=()=>cached(materials,'newsprint',()=>{
+      const copy=paperCopy[root.app?.lang]||paperCopy.en;
+      const map=texture(128,128,c=>{
+        c.fillStyle='#c2bdb2';c.fillRect(0,0,128,128);
+        for(let i=0;i<350;i++){
+          c.fillStyle=i%2?'rgba(70,61,49,.13)':'rgba(233,222,193,.19)';
+          c.fillRect(noise(i,14)*128,noise(i,20)*128,1+noise(i,1)*4,1);
+        }
+        c.fillStyle='#464747';c.font='bold 16px Georgia';
+        c.fillText(copy.title,8,21);c.fillRect(7,25,114,1);
+        c.fillStyle='#686760';c.fillRect(85,32,33,26);
+        for(let y=0;y<12;y++)for(let x=0;x<16;x++){
+          const v=82+Math.floor(noise(x+y*16,6)*62+19*Math.sin(x*.71+y*.43));
+          c.fillStyle='rgb('+v+','+v+','+v+')';c.fillRect(86+x*2,33+y*2,2,2);
+        }
+        const words=copy.columns;
+        for(let i=0;i<3;i++)for(let j=0;j<16;j++){
+          if(i===2&&j<5)continue;
+          c.fillStyle=j%6?'rgba(67,68,67,.63)':'rgba(51,50,50,.83)';
+          c.font=(j%6?'':'bold ')+(j%6?4:5)+'px Georgia';
+          c.fillText(words[(i*7+j)%words.length]+' · '+words[(i+j+4)%words.length],8+i*38,34+j*5.4,32-noise(j,i)*6);
+        }
+      });
+      return new T.MeshStandardMaterial({map,roughness:1,side:T.DoubleSide,vertexColors:true});
+    });
+    function newspaper(id,w,d,h){
+      const P=[],UV=[],C=[],indices=[],size=6;
+      for(let q=0;q<4;q++){
+        const base=P.length/3,signX=q%2?1:-1,signZ=q<2?1:-1,seed=id*7+q;
+        const angle=(noise(seed,15)-.5)*.60+(q%2?.14:-.09),cs=Math.cos(angle),sn=Math.sin(angle);
+        const x0=signX*w*.326,z0=signZ*d*.339,rx=w*(.120+.022*noise(seed,8)),rz=d*(.097+.035*noise(seed,9));
+        const alt=(noise(seed,10)-.5)*.024;
+        for(let iz=0;iz<size;iz++)for(let ix=0;ix<size;ix++){
+          const u=ix/(size-1),v=iz/(size-1),n=iz*size+ix;
+          // Compress the torn perimeter unevenly. Sharp alternate ridges, rounded high spots and
+          // lower creases mimic a squeezed piece, with no pristine planar triangle decoration.
+          const x=(u-.5)*2*rx*(.87+.26*noise(seed,12+iz))+(noise(seed,30+n)-.5)*rx*.35;
+          const z=(v-.5)*2*rz*(.82+.31*noise(seed,22+ix))+(noise(seed,69+n)-.5)*rz*.34;
+          const edge=Math.max(Math.abs(2*u-1),Math.abs(2*v-1));
+          const ridge=Math.sin(ix*2.83+iz*.79+q)*Math.cos(iz*1.64-ix*.46);
+          const tuck=.5+.5*Math.sin(iz*.91+ix*.38+q);
+          const lift=.045*(1-edge*.72)+ridge*.033+tuck*.022;
+          P.push(x0+x*cs-z*sn,Math.min(h*.69,h*.50+alt+lift),z0+x*sn+z*cs);
+          UV.push(.04+u*.92,.035+v*.93);
+          const fade=.77+ridge*.14+noise(seed,120+n)*.12;C.push(fade,fade,fade);
+        }
+        for(let iz=0;iz<size-1;iz++)for(let ix=0;ix<size-1;ix++){
+          const a=base+iz*size+ix,b=a+size;
+          if((iz+ix+q)%2)indices.push(a,b,a+1,a+1,b,b+1);else indices.push(a,b,b+1,a,b+1,a+1);
+        }
+      }
+      const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(P,3));
+      geo.setAttribute('uv',new T.Float32BufferAttribute(UV,2));geo.setAttribute('color',new T.Float32BufferAttribute(C,3));
+      geo.setIndex(indices);
+      const wrinkled=geo.toNonIndexed();geo.dispose();wrinkled.computeVertexNormals();own.add(wrinkled);
+      const shreds=new T.Mesh(wrinkled,print());shreds.name='Crumpled newsprint';return shreds;
+    }
     function carton(i) {
       const p=g(), idx=Math.floor(noise(i,14)*profiles.length),[w,d,h]=profiles[idx], wall=.029,
         outside=cardboard[Math.floor(noise(i,11)*cardboard.length)],sideMat=sideStock(i,outside);
@@ -216,9 +278,8 @@
       flap.computeVertexNormals();own.add(flap);
       const top=mesh(lid,flap,0,.019,d/2,w+.015,d+.014,1,lidPrint(i,outside.color));top.rotation.x=-Math.PI/2;
       const packing=g();p.add(packing);packing.visible=false;
-      for(let j=0;j<4;j++){const crinkle=box(packing,(j%2?1:-1)*w*.31,.08,(j<2?1:-1)*d*.29,w*.24,.035,d*.2,paper);crinkle.rotation.set(.19*j,noise(i,j)*1.6,.13*j);}
-      if(i%3===1)for(let j=0;j<4;j++)oval(packing,-w*.30+(j%2)*.055,.093,-d*.28+Math.floor(j/2)*.055,.043,.017,.045,cream);
-      batch(p);batch(packing);return {group:p,lid,packing,h};
+      packing.add(newspaper(i,w,d,h));
+      batch(p);return {group:p,lid,packing,h};
     }
     const pos=(i)=>{
       // Real clusters and small aisles, rather than a rectangular memory-card matrix.

@@ -1,4 +1,4 @@
-// Offline only. Bake the actual street-clothed story player checking his incoming shipment.
+// Offline only. Bake the actual street-clothed story player relaxed beside his incoming shipment.
 // This keeps the full skinned fighter and its renderer out of the phone's memory minigame.
 const { chromium }=require('playwright'),fs=require('node:fs'),path=require('node:path');
 const {serve,root}=require('../free-walk-city/serve.cjs');
@@ -14,16 +14,35 @@ const {serve,root}=require('../free-walk-city/serve.cjs');
    data.shoulderCorrectives=corr;window.EQUIPMENT_SURFACES=equip;
    const rig=new LionCoach(data,{species:'lion'});rig.root.scale.set(-1,1,1);StoryCast.outfit(rig,'street');
    const T=THREE,s=new T.Scene(),r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true}),cam=new T.OrthographicCamera(-.9,.9,1.22,-1.22,.01,40);
-   const w=144,h=192,frames=24,sheet=document.createElement('canvas');sheet.width=w*frames;sheet.height=h;
+   const w=192,h=256,frames=24,sheet=document.createElement('canvas');sheet.width=w*frames;sheet.height=h;
    const ctx=sheet.getContext('2d');r.setSize(w,h);r.setClearColor(0,0);r.outputEncoding=T.sRGBEncoding;
    s.add(rig.root,new T.HemisphereLight(0xfff1dc,0xceaca1,.95));const light=new T.DirectionalLight(0xffdfac,1.2);light.position.set(-2,4,3);s.add(light);
-   cam.position.set(-2.1,2.7,4.6);cam.lookAt(0,1.01,0);DreamPose.reset(rig);
+   cam.position.set(-1.65,2.20,4.55);cam.lookAt(0,1.07,0);DreamPose.reset(rig);
+   const feet={L:[-.136,0,.024,-.12],R:[.136,0,-.025,.15]};
+   let firstFeet,minHips=Infinity,maxHips=-Infinity,maxSlip=0;
    for(let i=0;i<frames;i++){const a=i*2*Math.PI/frames,b=(1-Math.cos(a))*.5;
-    DreamPose.civil(rig,{t:4*i/frames,dt:0,walk:0,dist:0,lean:.06+.39*b,drop:.04+.28*b,twist:.13*b,shift:.04*Math.sin(a),look:{yaw:.14+.25*b,pitch:-.08-.28*b},arms:{R:'hang',L:'hang'},reach:{R:[.3+.02*b,1.03-.22*b,.10+.40*b]},paws:{R:'relaxed',L:'relaxed'}});
+    DreamPose.civil(rig,{t:3.3*i/frames,dt:0,walk:0,dist:0,feet,
+      lean:.004+.022*b,drop:0,hipYaw:-.034*b,twist:.10*b,shift:.024*b-.011,
+      look:{yaw:.04-.32*b,pitch:.014-.05*b},arms:{R:'hang',L:'hang'},
+      reach:{R:[.354+.037*b,1.004+.066*b,.066+.105*b]},paws:{R:'relaxed',L:'relaxed'}});
+    const joints=DreamPose.feet(rig),hips=rig.joints.hips.position.y;firstFeet??=joints;
+    maxSlip=Math.max(maxSlip,...joints.map((f,j)=>Math.hypot(...f.map((v,k)=>v-firstFeet[j][k]))));
+    minHips=Math.min(minHips,hips);maxHips=Math.max(maxHips,hips);
     r.render(s,cam);ctx.drawImage(r.domElement,i*w,0,w,h);
    }
-   r.dispose();return sheet.toDataURL('image/webp',.91).split(',')[1];
+   if(minHips<.90||maxHips-minHips>.025||maxSlip>.012)throw Error(JSON.stringify({minHips,maxHips,maxSlip}));
+   // All 24 exposed poses must be fully inside the sprite frame, with room on every edge.
+   const dataPx=ctx.getImageData(0,0,sheet.width,h).data,bounds=[];
+   for(let f=0;f<frames;f++){let xmin=w,ymin=h,xmax=-1,ymax=-1;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(dataPx[(y*sheet.width+f*w+x)*4+3]>32){
+      xmin=Math.min(x,xmin);xmax=Math.max(x,xmax);ymin=Math.min(y,ymin);ymax=Math.max(y,ymax);
+    }
+    if(xmin<3||xmax>w-4||ymin<3||ymax>h-4||ymax-ymin<.80*h)throw Error('BAD FRAME '+JSON.stringify({f,xmin,ymin,xmax,ymax}));
+    bounds.push({xmin,ymin,xmax,ymax});
+   }
+   r.dispose();return {encoded:sheet.toDataURL('image/webp',.91).split(',')[1],stats:{minHips,maxHips,maxSlip,first:bounds[0],peak:bounds[12]}};
   });
-  fs.writeFileSync(path.join(root,'assets/adventure/delivery/lion-stocktake.webp'),Buffer.from(img,'base64'));
+  fs.writeFileSync(path.join(root,'assets/adventure/delivery/lion-stocktake-upright.webp'),Buffer.from(img.encoded,'base64'));
+  console.log(JSON.stringify(img.stats));
  } finally {await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

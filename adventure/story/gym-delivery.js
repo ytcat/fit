@@ -133,8 +133,10 @@
         const {cellX:x,cellZ:z,halfWidth:hw}=art.pos(i),[l,t]=screen(x-hw,.29,z-.765),[r,k]=screen(x+hw,.29,z+.765);
         Object.assign(buttons[i].style,{left:l+'px',top:t+'px',width:(r-l)+'px',height:(k-t)+'px'});
       });
-      const [fx,fy]=screen(-2.36,.02,-3.76),unit=width/sx,hh=unit*1.86;
-      Object.assign(handler.style,{left:(fx-hh*.375)+'px',top:(fy-hh)+'px',width:(hh*.75)+'px',height:hh+'px'});
+      // Keep the planted soles at the stockroom's original floor mark. The
+      // upright sprite's feet reach pixel 238 in a 256px-high frame.
+      const [fx,fy]=screen(-2.36,.02,-3.76),unit=width/sx,hh=unit*2.38;
+      Object.assign(handler.style,{left:(fx-hh*.375)+'px',top:(fy-hh*238/256-unit*.115)+'px',width:(hh*.75)+'px',height:hh+'px'});
       const [il,it]=screen(-1.51,2.08,-5.36),[ir,ib]=screen(2.94,.02,-3.69);
       inspectionRect={x:Math.round(il),y:Math.max(1,Math.round(it)),w:Math.round(ir-il),h:Math.round(ib-it)};
       Object.assign(inspect.style,{left:inspectionRect.x+'px',top:inspectionRect.y+'px',width:inspectionRect.w+'px',height:inspectionRect.h+'px'});
