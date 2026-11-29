@@ -514,7 +514,7 @@ function build(scene, opts = {}) {
   const SCALE = opts.scale > 0 ? opts.scale : 1; // the free walk shows the same town in metres (3 m per map unit)
   const W = { disposables, scale: SCALE, walk: !!opts.walk, art: opts.walk ? opts.art : null,
     NIGHT, group, debugGrid: !!opts.debugGrid,
-    solid: new Batch(), overhead: new Batch(), parkTrim: new Batch(), ground: new Batch(), marks: new Batch(), glowSolid: new Batch(), beams: new Batch(), upperGlass: new Map(), upperWindows: [],
+    solid: new Batch(), overhead: new Batch(), parkTrim: new Batch(), marketPaving: new Batch(), ground: new Batch(), marks: new Batch(), glowSolid: new Batch(), beams: new Batch(), upperGlass: new Map(), upperWindows: [],
     lang: ['he', 'ru'].includes(opts.lang) ? opts.lang : 'en', facade: {}, inst: {}, glow: { p: [], c: [], s: [], ph: [] }, pools: [], signs: [], places: [], blocks: [], roads: [], streets: [], cars: [],
     reserve: [], animated: [], paint: [], occ: [], beamList: [], ao: new Batch(), movers: [], low: LOW, time: TIME,
     cloudU: !NIGHT && !LOW ? { value: 0, scale: SCALE } : null,
@@ -547,6 +547,12 @@ function build(scene, opts = {}) {
       vertexColors:true,roughness:.94,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
     })),false,true);
     trim.name='Park paving edging';trim.userData.fwSolid=false;
+  }
+  if(W.marketPaving.tris){
+    const paving=add(new THREE.Mesh(W.marketPaving.geometry(),new THREE.MeshStandardMaterial({
+      vertexColors:true,roughness:.97,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,
+    })),false,true);
+    paving.name='Market limestone and terracotta paving';paving.userData.fwSolid=false;
   }
   const gm = groundMaterial(groundTex, SCALE); disposables.push(groundTex);
   if (NIGHT) gm.color.setRGB(.62, .7, .95);
@@ -1942,11 +1948,45 @@ function animateParkFountain(W, model) {
 }
 
 /* ---- Market Row: stalls, string lights, the market hall */
+// Wall-to-wall masonry in Market Row, including the areas under the stands.
+// A single render-only batch: matching beds, staggered stones, low bevels,
+// restrained warm bands. The original continuous walk surface stays below it.
+function marketWalkPaving(B,at,y) {
+  const point=(u,w,h)=>{const [x,z]=at(u,w);return [x,h,z];};
+  const mortar=C('#706257'), cream=['#b9a28a','#c7af96','#b4a091','#ae977e','#cfb8a0','#b19a86'].map(C),
+    clay=['#956653','#a77960','#ad8067','#8d6454'].map(C);
+  const quad=(u0,w0,u1,w1,h,col)=>B.quadF(point(u0,w0,h),point(u0,w1,h),point(u1,w1,h),point(u1,w0,h),col,col,[0,1,0]);
+  quad(-1.5,-3.5,50.5,3.5,y+.006,mortar);
+  const hash=(i,j,k=0)=>{let h=Math.imul(i+57,374761393)^Math.imul(j+11,668265263)^Math.imul(k+7,1274126177);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
+  function stone(u0,w0,u1,w1,col){
+    if(u1-u0<.032||w1-w0<.032)return;
+    const gap=.006, bevel=.009,h=y+.015,low=y+.008;
+    const a=point(u0+gap,w0+gap,low),d=point(u1-gap,w0+gap,low);
+    const i=point(u0+gap+bevel,w0+gap+bevel,h),j=point(u0+gap+bevel,w1-gap-bevel,h),
+      k=point(u1-gap-bevel,w1-gap-bevel,h),l=point(u1-gap-bevel,w0+gap+bevel,h);
+    const edge=col.clone().multiplyScalar(.77),light=col.clone().multiplyScalar(1.035);
+    B.quadF(i,j,k,l,col,light,[0,1,0]);
+    B.quadF(a,i,l,d,edge,col,[0,1,0]);
+    B.quadF(d,l,k,point(u1-gap,w1-gap,low),edge,col,[0,1,0]);
+  }
+  const bounds=[-3.5,-3.23,-2.96,...Array.from({length:20},(_,i)=>-2.96+(i+1)*5.92/20),3.23,3.5];
+  for(let j=0;j+1<bounds.length;j++){
+    const border=j===0||j===bounds.length-2,width=border?.33:.48,shift=(j%2)*width*.5;
+    for(let i=-1;i<Math.ceil(52/width);i++){
+      const u=-1.5+i*width+shift,v=Math.min(50.5,u+width),a=Math.max(-1.5,u);
+      const cross=[-.95,11.5,24.5,37.5,49.9].some(x=>Math.abs((a+v)*.5-x)<.23);
+      const p=border||cross?clay:cream,col=p[Math.floor(hash(i,j)*p.length)].clone().multiplyScalar(.93+hash(i,j,1)*.12);
+      stone(a,bounds[j],v,bounds[j+1],col);
+    }
+  }
+}
+
 function marketRow(W) {
   const mf = W.marketFrame, at = (u, w) => [mf.o[0] + mf.U[0] * u + mf.Wv[0] * w, mf.o[1] + mf.U[1] * u + mf.Wv[1] * w], ry = -Math.atan2(mf.U[1], mf.U[0]);
   plate(W, W.marketStreet); occupy(W, 'poly', W.marketStreet);
+  if(W.walk)marketWalkPaving(W.marketPaving,at,BLOCK_Y);
   W.paint.push((c, X, Y, S, path) => {
-    path(W.marketStreet); c.fillStyle = '#ead9bb'; c.fill(); c.save(); path(W.marketStreet); c.clip();
+    path(W.marketStreet); c.fillStyle = '#c1aa90'; c.fill(); c.save(); path(W.marketStreet); c.clip();
     c.strokeStyle = 'rgba(180,140,100,.3)'; c.lineWidth = .07 * S;
     for (let u = -2; u < 52; u += .9) { const a = at(u, -4), b = at(u, 4); c.beginPath(); c.moveTo(X(a[0]), Y(a[1])); c.lineTo(X(b[0]), Y(b[1])); c.stroke(); }
     c.restore();
@@ -1961,8 +2001,8 @@ function marketRow(W) {
     T.solid.add(P.box, M(...p(0, .62, 0), 1.76, .05, .86, f.ry), C('#c79c6c'));
     for (let k = 0; k < 4; k++) T.solid.add(P.ico, M(...p(-.6 + k * .4, .7, rnd(-.15, .15)), .17, .12, .17, rnd(0, 3)), C(pick(fruit)));
     for (const [sx, sz] of [[-.82, -.4], [.82, -.4], [-.82, .55], [.82, .55]]) beam(T.solid, p(sx, 0, sz), p(sx, sz > 0 ? 1.45 : 1.65, sz), .05, C('#6b5a48'));
-    const n = 6;
-    for (let k = 0; k < n; k++) { const a = -.9 + k * 1.8 / n, bb = a + 1.8 / n; T.solid.quadF(p(a, 1.68, -.5), p(bb, 1.68, -.5), p(bb, 1.4, .72), p(a, 1.4, .72), k % 2 ? bc : ac, k % 2 ? bc : ac, sub3(p(0, 2, .6), p(0, 1, -.2))); }
+    const n = 6, awning = W.walk ? T.overhead : T.solid;
+    for (let k = 0; k < n; k++) { const a = -.9 + k * 1.8 / n, bb = a + 1.8 / n; awning.quadF(p(a, 1.68, -.5), p(bb, 1.68, -.5), p(bb, 1.4, .72), p(a, 1.4, .72), k % 2 ? bc : ac, k % 2 ? bc : ac, sub3(p(0, 2, .6), p(0, 1, -.2))); }
     if (chance(.8)) addInst(T, 'people', { x: x + rnd(-1, 1), y: BLOCK_Y, z: z + rnd(-.6, .6) * (w > 0 ? -1 : 1) + (w > 0 ? -1.3 : 1.3) * Math.cos(ry), s: 1, color: pick(PAL.car) });
   }
   for (let k = 0; k < 150; k++) { const u = rnd(-.5, 49.5), wv = chance(.6) ? rnd(-.7, .7) : pick([-1, 1]) * rnd(2.5, 3.2), [x, z] = at(u, wv), o = { x, y: BLOCK_Y, z, s: rnd(.95, 1.05), color: pick(PAL.car) };
@@ -1970,19 +2010,21 @@ function marketRow(W) {
     addInst(W, 'people', o); }
   for (let u = 3.7; u < 48; u += rnd(4, 7)) { const [x, z] = at(u, 0); addInst(outFor(W, x, z, 'umbrella', { u, w: 0 }), 'umbrellas', { x, y: BLOCK_Y, z, s: rnd(1.1, 1.3), color: pick(['#e8473b', '#f2c14e', '#2fa59a', '#ffffff', '#f07f3c']) }); }
   for (let u = 1; u < 49; u += 2.2) for (const w of [-3.15, 3.15]) if (chance(.45)) { const [x, z] = at(u, w), T = outFor(W, x, z, 'crate', { u, w }); T.solid.add(P.box, M(x, BLOCK_Y, z, .45, .3, .35, rnd(0, 1)), C(pick(['#b98a5a', '#9c7350', '#c9a06a']))); T.solid.add(P.ico, M(x, BLOCK_Y + .33, z, .16, .1, .14), C(pick(['#e2574c', '#f2c14e', '#7bc06b', '#f08a3c']))); }
+  // Keep suspended wires and lights out of the pedestrian height field.
+  const festoon = W.walk ? W.overhead : W.solid;
   // string lights zig-zag over the street
   for (let u = 1.5; u < 49; u += 4.2) {
     const a = at(u, -3.7), b = at(u + 2.1, 3.7), ya = BLOCK_Y + 2.9, n = 9;
     let prev = null;
     for (let k = 0; k <= n; k++) {
       const f = k / n, pt = [lerp(a[0], b[0], f), ya - Math.sin(Math.PI * f) * .55, lerp(a[1], b[1], f)];
-      if (prev) beam(W.solid, prev, pt, .018, C(W.NIGHT ? '#3b3b3b' : '#e9e4da'));
+      if (prev) beam(festoon, prev, pt, .018, C(W.NIGHT ? '#3b3b3b' : '#e9e4da'));
       if (k > 0 && k < n) {
-        if (W.NIGHT) { W.solid.add(P.ico, M(pt[0], pt[1] - .08, pt[2], .07, .07, .07), C('#fff3c4')); glow(W, pt[0], pt[1] - .08, pt[2], k % 3 ? '#ffd27a' : '#ff8fb0', 1.1, .8); }
+        if (W.NIGHT) { festoon.add(P.ico, M(pt[0], pt[1] - .08, pt[2], .07, .07, .07), C('#fff3c4')); glow(W, pt[0], pt[1] - .08, pt[2], k % 3 ? '#ffd27a' : '#ff8fb0', 1.1, .8); }
         else { // bunting: a small double-sided pennant
           const fc = C(pick(['#e8473b', '#f2c14e', '#2fa59a', '#3c7fc0', '#f07f3c', '#ffffff'])), dx = (b[0] - a[0]) / 7.9 * .16, dz = (b[1] - a[1]) / 7.9 * .16;
           const l = [pt[0] - dx, pt[1], pt[2] - dz], r = [pt[0] + dx, pt[1], pt[2] + dz], tip = [pt[0], pt[1] - .32, pt[2]];
-          W.solid.tri(l, r, tip, fc); W.solid.tri(r, l, tip, fc);
+          festoon.tri(l, r, tip, fc); festoon.tri(r, l, tip, fc);
         }
       }
       prev = pt;

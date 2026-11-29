@@ -1401,3 +1401,14 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Status:** Open for a separate animation correction; not part of the staged UI changes.
 - **Owner feedback (2026-11-29):** The reference frame shows Bruno and the lion in stiff, unnatural poses during the winning wrist lift in the basement gym.
 - **Acceptance:** Bruno's grip stays on the winner's wrist while it lifts and settles. Check both silhouettes, shoulder rotation, elbow bends, wrist alignment and clipping through lift, hold and release, including the phone-sized ceremony view.
+
+### GOTR-0150 — Stockroom lion at lower right and less top-down camera
+- **Status:** Unreleased visual review. [Model and phone-layout checkpoint](../checkpoints/delivery-rear-right.md).
+- **Owner feedback (2026-11-29):** Make the lion proportional to the cartons. Place him at the lower right (later clarification), with his back to the camera, in a believable standing pose. Match the city-walk reference for the lion's straight rear stance and floor perspective. Redesign the shelving and rear wall for a boxing gym.
+- **Scope:** Adjust character placement, camera angle, relaxed idle, floor contact and the lower carton layout. Use a purposeful boxing-equipment rack, masonry, lockers and training gloves. Follow-up: separate every physical carton footprint, remove the rejected wall gloves and their rail entirely and spread cartons while retaining a lower-right aisle and an inward-facing rear view. Carton mechanics and progression remain unchanged.
+
+### GOTR-0151 — Market Row paving and pedestrian clearance
+- **Status:** Combined local review candidate; not published.
+- **Owner feedback:** Invisible barriers between stalls and a designed floor throughout the market shopping strip.
+- **Scope:** Keep the physical stall/counter obstructions; remove overhead wires, shades and associated deco from the ground collision bake. Lay staggered warm limestone across the full Market Row pedestrian plaza with terracotta trim and entrance bands. Decorative pavers do not change the walk grid.
+- **Evidence plan:** Compare the earlier and updated Market grid on the same street frame, verify counters remain solid and run the day and night checks in `qa/free-walk-city/market-walk-clearance.cjs`.

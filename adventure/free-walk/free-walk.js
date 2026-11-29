@@ -23,7 +23,7 @@
  * World: metres, x east, z south, y up. */
 (() => {
   'use strict';
-  const MAP_SRC = './adventure/gloryland-map.js?v=20261129fairgamesart';
+  const MAP_SRC = './adventure/gloryland-map.js?v=20261129marketstone';
   const Core = () => window.FreeWalkCore;
   const STORY_IDS = ['bruno', 'market_stall', 'otto', 'docks_quay'];
   const PLACE_IDS = ['oldtown', 'market', 'docks', 'downtown', 'neon', 'dome', 'hill', 'tech', 'fair', 'cove', 'fort'];
@@ -424,11 +424,16 @@
   function cameraRay(town, x0, y0, z0, yaw, pitch, distance, foliage = true) {
     const g = town.grid, dx = Math.sin(yaw) * Math.cos(pitch), dz = Math.cos(yaw) * Math.cos(pitch), dy = Math.sin(pitch);
     const n = Math.ceil(distance / .38);
+    const wheel = Math.min(1, (town.wheelDolly?.(x0,z0) || 0) / .42);
     function obstruction(f) {
       const x = x0 + dx * f, y = y0 + dy * f, z = z0 + dz * f;
       let kind = 0;
-      for (const [a, b] of CAMERA_BODY) if (g.top(x + a, z + b) > y - .32) {
-        if (!g.allowed(x + a, z + b)) return 1;
+      // At the platform, taper the camera-body envelope near the actor.
+      // The center ray is always checked, and the full eye margin returns
+      // beyond 2.4 m; do not turn a low edge beside the actor into a wall.
+      const scale = 1 - wheel * Math.max(0, 1 - f / 2.4), margin = .09 + .23 * scale;
+      for (const [a, b] of CAMERA_BODY) if (g.top(x + a * scale, z + b * scale) > y - margin) {
+        if (!g.allowed(x + a * scale, z + b * scale)) return 1;
         kind = 2;
       }
       return kind;
@@ -502,7 +507,8 @@
   }
   function place(snap, dt = 1 / 60) {
     const R = run, d = DIST * R.zoom;
-    const goal = new THREE.Vector3(R.s.x, R.groundY + 1.25, R.s.z);
+    const dolly = R.town.wheelDolly?.(R.s.x, R.s.z) || 0;
+    const goal = new THREE.Vector3(R.s.x, R.groundY + 1.25 + dolly, R.s.z);
     if (snap) R.center.copy(goal); else R.center.lerp(goal, 1 - Math.exp(-dt * 12));
     const x = R.center.x, y = R.center.y, z = R.center.z;
     const target = R.pitchTarget ?? PITCH;
