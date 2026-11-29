@@ -113,12 +113,17 @@ function shift(g, goal = 101, rinseAt = .55, gap = .25) {
   const forged = JSON.stringify(raw).replace('"coins":15,"xp":0,"rule":"job-pay-v1"', '"coins":500,"xp":0,"rule":"job-pay-v1"'); assert.notEqual(forged, JSON.stringify(raw));
   const d2 = mem(); for (const [k, v] of disk.values) d2.setItem(k, k === key ? forged : v); assert.notEqual(new CareerStore(d2).wallet().coins, 500, 'a forged wage does not load');
 }
-// ---- the step: required after the first Brick bout; nobody else in the gym: Bruno's note, the Fighter talking to himself (EN/HE/RU)
+// ---- after Brick, current carton delivery and legacy mop cover the same stage without changing old saves
 {
   const ot = fs.readFileSync('adventure/oldtown.js', 'utf8'); assert.match(ot, /clean_gym: \{ kind: 'scene', scene: 'clean_gym' \}/);
   const s = SF.find('clean_gym'); assert.equal(s.side, undefined); assert.equal(SF.unlocks('first_brick').next, 'clean_gym'); assert.equal(s.stand, undefined, 'no stand-in any more');
   for (const k of ['job', 'job_0', 'job_1', 'job_2', 'job_3']) { const l = ST.lines.clean_gym[k][0]; assert.equal(l.who, 'fighter', k + ': alone at night'); for (const lang of ['en', 'he', 'ru']) assert.ok(l.text[lang] && l.text[lang].length < 80, k + ' ' + lang); }
-  assert.match(ST.lines.clean_gym.intro[0].text.en, /^Note on the door/); assert.match(ST.lines.clean_gym.outro[0].text.en, /^Note on the desk/);
+  assert.equal(ST.lines.clean_gym.intro[0].who, 'bruno');
+  assert.match(ST.lines.clean_gym.intro[0].text.en, /matching gear in those cartons/);
+  assert.match(ST.lines.clean_gym.outro[0].text.en, /on the shelf/);
+  assert.match(ot, /id === 'clean_gym' && window\.GymDelivery/);
+  assert.match(ot, /window\.GymDelivery\.open/);
+  assert.match(ot, /S\.play\(d0\.scene/, 'the old 3D scene remains as a fallback');
   const g = { adventure: A.fresh() }; A.recordMission(g, 'clean_gym', { marks: 25 }, true); assert.equal(SF.doneOf(g, s), true, 'one star finishes the required shift');
   const html = fs.readFileSync('index.html', 'utf8'); assert.ok(html.indexOf('adventure/story/mop-core.js') > html.indexOf('adventure/story/trials-core.js') && html.indexOf('adventure/story/mop-game.js') > html.indexOf('adventure/story/story-scenes.js'), 'load order');
   const man = fs.readFileSync('offline-manifest.json', 'utf8'); assert.ok(man.includes('mop-core.js') && man.includes('mop-game.js'), 'offline manifest');
@@ -130,6 +135,7 @@ function shift(g, goal = 101, rinseAt = .55, gap = .25) {
   assert.ok(g.direct && g.mount); assert.equal(g.set, 'dream_gym'); assert.equal(g.wear, 'street');
   assert.deepEqual(Object.keys(g.roles), ['fighter'], 'nobody else in the gym at night');
   assert.equal(g.keymap.r, 'rinse');
+  assert.equal(g.words.en.noteTitle, 'Note on the door', 'legacy note remains in the mop scene itself');
   for (const l of ['en', 'he', 'ru']) for (const k of ['title', 'goal', 'help', 'keyboard', 'finish', 'rinse', 'mop', 'clock', 'stroke', 'smear', 'rinsed', 'lightsOut', 'noteTitle', 'note', 'detail']) assert.ok(g.words[l][k], l + ' ' + k);
   const src = fs.readFileSync('adventure/story/mop-game.js', 'utf8'); assert.ok(!/setIndex\(\s*[^)]*\bbody\b/.test(src) && !/skin\.geometry\.setIndex/.test(src), 'no body index swaps');
   const pose = fs.readFileSync('adventure/story/dream-pose.js', 'utf8'); assert.match(pose, /st\.twist \|\| 0/); assert.match(pose, /hipYaw/);
@@ -166,7 +172,13 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
       await p.waitForTimeout(1000);
     }
     await wait(() => app.engine.coach?.anatomy && ringfighterGame.store.game());
-    await p.evaluate(() => { StoryScenes?.stop(); ringfighterGame.close(); });
+    await p.evaluate(() => {
+      StoryScenes?.stop(); ringfighterGame.close();
+      if (!window.GymDelivery?.open) throw Error('The normal carton delivery module did not load');
+      // Only this legacy browser case models a missing delivery module. The normal
+      // story path and full carton/wage flow are covered by qa/gym-delivery/phone.cjs.
+      window.GymDelivery = undefined;
+    });
     const begin = async (afterBrick = false) => {
       const gate = await p.evaluate(afterBrick => {
         const rg = ringfighterGame, st = rg.store; rg.close();
@@ -190,7 +202,7 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
       const next = p.locator('#sfBeat .sf-beat-main');
       if (afterBrick) {
         assert.deepEqual(gate, { selected: 'clean_gym', forced: false, devSkip: false });
-        assert.match(await next.textContent(), /Clean the gym/i);
+        assert.match(await p.locator('#sfBeat').innerText(), /Sort the gym delivery/i);
         await next.tap();
       }
       if (await next.count()) await next.tap();

@@ -1,0 +1,5 @@
+# Park paving and planter surface transitions
+
+Free Walk now makes the existing diagonal park walks distinct from adjacent grass with light stone paving, staggered joints, a stone shoulder and narrow soil reveal. Old Town fountain square retains the existing fountain, trees and raised planter collision; a surface-only soil and segmented stone band is fitted immediately around each existing planter. They reuse the world ground texture with a single flush non-collision stone trim batch for sharp close views. No step, fence, hidden collider or district restriction. The overhead Adventure map keeps the original paint.
+
+Run `node qa/free-walk-city/park-surfaces.cjs <local-proof-folder> eae3bcefed01f2fc9ac5b9bd851f23527bf47137` for controlled before/after on the real touch-enabled Free Walk at 393 × 852. It substitutes only the previous map script on its control page; compares all navigation-mask bits and terrain heights by hash, checks actual path/stone/grass pixels, and renders actual WebGL views. No physical phone or public deployment.

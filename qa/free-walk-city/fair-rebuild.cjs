@@ -1,0 +1,65 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {chromium}=require('playwright'),{serve,boot}=require('./serve.cjs');
+const folder=process.argv[2], look=process.argv[3]||'day';
+(async()=>{
+ if(folder)fs.mkdirSync(folder,{recursive:true});
+ const s=await serve(),b=await chromium.launch({args:['--no-sandbox']});
+ try{
+  const p=await b.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+  const errors=[],bad=[];p.on('pageerror',e=>errors.push(e.stack||e.message));
+  p.on('response',r=>{if(r.status()>=400&&/midnight-pier|gloryland-map|free-walk/.test(r.url()))bad.push(r.url());});
+  await boot(p,'http://localhost:'+s.address().port,'en','Fair Rebuild QA');
+  await p.evaluate(look=>FreeWalk.open({start:'fair',look}),look);
+  await p.waitForFunction(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy,null,{timeout:220000});
+  await p.waitForFunction(()=>FreeWalk.qa.town.scene.getObjectByName('Midnight Pier (authored)'),null,{timeout:16000});
+  const out=await p.evaluate(()=>{
+   const t=FreeWalk.qa.town,T=THREE,W=t.map;
+   const wheel=t.scene.getObjectByName('Midnight Pier (authored)'),rotor=t.scene.getObjectByName('Midnight carousel rotor');
+   const seats=t.scene.getObjectByName('Carousel ten fitted pods'),rods=t.scene.getObjectByName('Carousel ride posts');
+   const markers=[];wheel.traverse(o=>{if(/^Gondola[_ ]/.test(o.name))markers.push(o);});
+   const before=markers[0].getWorldPosition(new T.Vector3());
+   const rot0=rotor.rotation.y;
+   const matrix=(o,i)=>{const m=new T.Matrix4();o.getMatrixAt(i,m);return new T.Vector3().setFromMatrixPosition(m);};
+   const P=matrix(seats,0);
+   const upright=()=>markers.map(m=>new T.Vector3(0,1,0).applyQuaternion(m.getWorldQuaternion(new T.Quaternion())).y).every(y=>Math.abs(y-1)<1e-4);
+   const up0=upright();
+   W.update(1.4,FreeWalk.qa.camera,app.engine.renderer);
+   const M=matrix(seats,0),match=Array.from({length:seats.count},(_,i)=>{
+    const w=matrix(seats,i),r=matrix(rods,i);return Math.hypot(w.x-r.x,w.z-r.z)<1e-6&&w.y>=.60&&w.y<.85;
+   });
+   const scale=t.S,walk=[],block=[];
+   for(let i=0;i<24;i++){const a=i*Math.PI/12,so=(r)=>t.grid.allowed((84+Math.cos(a)*r)*scale,(-20+Math.sin(a)*r)*scale);walk.push(so(3.15));block.push(!so(2));}
+   const total=o=>(o.geometry.index?.count||o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);
+   return {markers:markers.length,up0,up1:upright(),wheelMotion:before.distanceTo(markers[0].getWorldPosition(new T.Vector3())),
+     seats:seats.count,rotated:rotor.rotation.y-rot0,lift:Math.abs(P.y-M.y),aligned:match.every(Boolean),clearRing:walk.filter(Boolean).length,
+     sealedInside:block.filter(Boolean).length,deckDraws:rotor.children.length,deckTris:rotor.children.reduce((v,o)=>v+total(o),0),
+     viewport:[innerWidth,innerHeight],touch:navigator.maxTouchPoints};
+  });
+  console.log(JSON.stringify(out));
+  assert.deepEqual(out.viewport,[393,852]);assert.ok(out.touch);
+  assert.equal(out.markers,16);assert.ok(out.up0&&out.up1&&out.wheelMotion>1);
+  assert.equal(out.seats,10);assert.ok(out.rotated>.2&&out.lift>.02&&out.aligned&&out.deckDraws===3&&out.deckTris<14000);
+  assert.ok(out.clearRing>=17&&out.sealedInside>=22);
+  assert.deepEqual(errors,[]);assert.deepEqual(bad,[]);
+  if(folder){
+   const images=await p.evaluate(()=>{
+    const T=THREE,t=FreeWalk.qa.town,R=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setSize(393,852);R.outputEncoding=T.sRGBEncoding;
+    const c=new T.PerspectiveCamera(57,393/852,.1,500),s=t.S;
+    const shots={
+      carousel:[[79,-34,3.3],[84,-20,2.1]],
+      carouselOverview:[[70,-35,10.8],[84,-20,2.1]],
+      canvas:[[63,-3,4.8],[79.5,-7,2.45]],
+      field:[[64,-36,20],[87,-16,3]],
+      wheel:[[110,8,14.5],[93,-13,8.5]]
+    };
+    const ret={};
+    for(const [id,[eye,aim]] of Object.entries(shots)){const proj=(p)=>new T.Vector3(p[0]*s,p[2]*s,p[1]*s);c.position.copy(proj(eye));c.lookAt(proj(aim));R.render(t.scene,c);ret[id]=R.domElement.toDataURL();}
+    R.dispose();R.forceContextLoss();return ret;
+   });
+   for(const [id,data] of Object.entries(images))fs.writeFileSync(path.join(folder,id+'-393.png'),Buffer.from(data.split(',')[1],'base64'));
+   fs.writeFileSync(path.join(folder,'fair.json'),JSON.stringify(out,null,2));
+  }
+  console.log('PASS actual Midnight Fair: authored wheel animated upright, carousel seats moved on posts, clear walking loop and solid visible deck');
+ }finally{await b.close();s.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -140,13 +140,22 @@
     const pts = []; if (!box.isEmpty()) { const lo = box.min, hi = box.max, mid = box.getCenter(V()); for (const x of [lo.x, mid.x, hi.x]) for (const y of [lo.y, mid.y, hi.y]) for (const z of [lo.z, mid.z, hi.z]) if ((x !== mid.x) + (y !== mid.y) + (z !== mid.z) >= 2) pts.push(V(x, y, z).lerp(mid, .12)); }
     handBoxes.set(hand, { key, pts }); return pts;
   }
-  function clearArm(c, side, target, pole, rest = false, orient = () => {}, out = null) {
+  function clearArm(c, side, target, pole, rest = false, orient = () => {}, out = null, strapContact = false) {
     const j = c.joints, prof = profile(c), glove = c.gloveMeshes?.[side]?.visible, hr = glove ? .11 : .05, t = target.clone(), pl = pole.clone();
-    let err = c.solve(j['arm' + side], j['elbow' + side], j['hand' + side], t, pl); orient();
+    let strapHandBudget = strapContact ? .016 : 0, err = c.solve(j['arm' + side], j['elbow' + side], j['hand' + side], t, pl); orient();
     for (let it = 0; it < 6; it++) {
       const sh = c.point(j['arm' + side]), el = c.point(j['elbow' + side]), ha = c.point(j['hand' + side]);
-      j['hand' + side].updateWorldMatrix(true, false); let dt = null; if (!rest) for (const q of handPoints(c, side)) { const d = clearance(c, prof, c.root.worldToLocal(j['hand' + side].localToWorld(q.clone())), .008, .022, side); if (d && (!dt || d.lengthSq() > dt.lengthSq())) dt = d; }
-      const dh0 = clearance(c, prof, ha, hr, rest ? .006 : .02, side), dh = dt && (!dh0 || dt.lengthSq() > dh0.lengthSq()) ? dt : dh0, dm = clearance(c, prof, ha.clone().lerp(el, .5), .068, .02, side), de = clearance(c, prof, el, .055, .012, side), du = sh.y - el.y > .12 ? clearance(c, prof, sh.clone().lerp(el, .7), .062, .006, side) : null;
+      j['hand' + side].updateWorldMatrix(true, false);
+      let dt = null;
+      if (!rest || strapHandBudget > 1e-4) for (const q of handPoints(c, side)) {
+        const d = clearance(c, prof, c.root.worldToLocal(j['hand' + side].localToWorld(q.clone())), .008, rest ? .006 : .022, side);
+        if (d && (!dt || d.lengthSq() > dt.lengthSq())) dt = d;
+      }
+      if (dt && rest) { // Keep contact gestures close to their prop, but account for the outer knuckles against clothes.
+        dt.clampLength(0, strapHandBudget);
+        strapHandBudget -= dt.length();
+      }
+      const dh0 = clearance(c, prof, ha, hr, rest ? .006 : .02, side), dh = rest && dt && dh0 ? dh0.add(dt) : dt && (!dh0 || dt.lengthSq() > dh0.lengthSq()) ? dt : dh0, dm = clearance(c, prof, ha.clone().lerp(el, .5), .068, .02, side), de = clearance(c, prof, el, .055, .012, side), du = sh.y - el.y > .12 ? clearance(c, prof, sh.clone().lerp(el, .7), .062, .006, side) : null;
       if (!dh && !dm && !de && !du) break;
       const arm = [de, du, dm].filter(Boolean).reduce((a, d) => d.lengthSq() > a.lengthSq() ? d : a, V());
       t.add(dh && dh.lengthSq() > arm.lengthSq() ? dh : arm).add(dh && arm.lengthSq() ? dh.clone().multiplyScalar(.3) : V());
@@ -379,7 +388,7 @@
       const k = dt > 0 && m.hand[side] ? 1 - Math.exp(-dt * 9) : 1;
       m.hw[side] = lerp(m.hw[side], name === 'hang' && !rr ? 1 : 0, k); const free = m.hw[side] * w; // how much of the free arm swing shows
       paws[side] = st.paws?.[side] || (ro ? (ro.paw && rw > .5 ? ro.paw : rw > .5 ? 'grip' : (window.Paws?.shapeFor(name) || 'relaxed')) : rr ? 'grip' : P.r > .5 && free > .5 ? 'fist' : (window.Paws?.shapeFor(name) || 'relaxed')); // an exact reach holds something (the mop): a grip; a jogging boxer closes his hands
-      const hand = rr && !ro ? V(...rr) : mirror(g.h, s), pole = mirror(g.pole, s), palm = mirror(g.palm, s); // reach: an exact hand target in rig space
+      const hand = rr && !ro ? V(...rr) : mirror(c.gestureAt?.[name] || g.h, s), pole = mirror(g.pole, s), palm = mirror(g.palm, s); // reach: an exact hand target in rig space; gestureAt: a rig's own target for a gesture (Bruno's authored head: the chin is lower and further forward)
       hand.z += carry > 0 ? .21 * carry : .15 * carry; hand.y += (carry > 0 ? .055 : .015) * Math.abs(carry) + .004 * breath * idle; hand.x += s * (.012 * w) - s * .015 * Math.max(0, carry); // a weight in the hand swings a little
       if (name !== 'hang' && name !== 'carry' && name !== 'strap' && name !== 'hips' && name !== 'cross' && name !== 'cross2') { const beat = (st.talk || 0) * Math.sin(t * 5.3 + s); hand.y += .022 * beat; hand.z += .018 * beat; } // the hand moves with the words
       m.hand[side] = m.hand[side] ? m.hand[side].lerp(hand, k) : hand; m.pole[side] = m.pole[side] ? turnTo(m.pole[side], pole, k) : pole; m.palm[side] = m.palm[side] ? turnTo(m.palm[side], palm, k) : palm; m.turn[side] = lerp(m.turn[side], g.turn, k);
@@ -392,7 +401,7 @@
         if (at) { target.lerp(V(...at), rw); if (ro.pole) aPole = aPole.clone().lerp(V(...ro.pole).normalize(), rw).normalize(); if (ro.palm) aPalm = aPalm.clone().lerp(V(...ro.palm).normalize(), rw).normalize(); if (ro.turn != null) aTurn = lerp(aTurn, ro.turn, rw); }
       }
       let glove = null; const asked = target.clone(), cleared = {}, orient = () => (glove = c.orientGlove(side, aTurn, aPalm, m.roll));
-      let err = clearArm(c, side, target, aPole, name === 'strap' || !!(ro?.rest && rw > 0), orient, cleared); // the strap hand rests on the strap; the last orientation is returned
+      let err = clearArm(c, side, target, aPole, name === 'strap' || !!(ro?.rest && rw > 0), orient, cleared, name === 'strap'); // held props keep their own exact contact
       // arm-fixes: the body clearance switches between the trunk's bones by height, so the push it gives the hand could appear
       // for a single frame (a 2.5 cm hand pop and an 8 deg shoulder jump as he stopped beside Otto's bag). The push is eased in
       // over ~40 ms and out over ~100 ms.

@@ -189,3 +189,17 @@ body.adv-calling .career-drill-cue{display:none!important}
 .adv-calls-bar{width:min(220px,60vw);height:5px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}
 .adv-calls-bar i{display:block;height:100%;background:#ffd36a}
 .adv-calls-flash{font-size:2.2rem;font-weight:900;text-shadow:0 2px 8px rgba(0,0,0,.6)}.adv-calls-flash.ok{color:#5ce39a}.adv-calls-flash.bad{color:#ff6b6b}
+
+/* Overhead delivery: no shelf or message sits over the active cartons. */
+.gym-delivery[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;background:#151313}
+.gym-delivery-head,.gym-delivery-footer{display:flex;gap:.75rem;align-items:center;justify-content:space-between;padding:.6rem max(14px,env(safe-area-inset-right)) .6rem max(14px,env(safe-area-inset-left))}
+.gym-delivery-head{padding-top:max(.6rem,env(safe-area-inset-top));border-bottom:1px solid #544136}
+.gym-delivery-head h2{font-size:clamp(1.12rem,4vw,1.5rem);margin:0}
+.gym-delivery-intro{margin:.45rem 1rem;color:#e6dbcc;font-size:.9rem;text-align:left}
+.gym-delivery-viewport{position:relative;overflow:hidden;min-width:0;min-height:0}
+.gym-delivery-viewport canvas,.gym-delivery-pads{position:absolute;inset:0;width:100%;height:100%}
+.gym-delivery-carton{position:absolute;border:0;background:transparent;border-radius:4px;padding:0;touch-action:manipulation}
+.gym-delivery-carton:focus-visible{outline:2px solid #f7df9f;outline-offset:-2px}
+.gym-delivery-footer{border-top:1px solid #544136;padding-bottom:max(.6rem,env(safe-area-inset-bottom));min-height:45px;font-size:.87rem}
+.gym-delivery-count{color:#f1d6a9;white-space:nowrap;font-variant-numeric:tabular-nums}
+.gym-delivery-status{flex:1;unicode-bidi:plaintext}

@@ -1,0 +1,5 @@
+# Free Walk bus shelter glazing
+
+The generated shelter used on low quality or when the station kit is unavailable now has an actual, tinted (19% opacity) surface in the rear and two side frames, and no opaque duplicate underneath. All four panes use one batch without depth writes. Visible steel bars stay opaque. The real open front is not filled. The walk blocks only the actual side/rear pane segments through the existing grid-disc mechanism; the batch itself is not rendered into the height field. Seats and signs remain in the existing position. The high-quality authored station asset/material survives untouched, as do the bus film, story transition, CityAssets loader paths and map location.
+
+The real 393 × 852 touch Free Walk QA is `node qa/free-walk-city/shelter-glazing.cjs <proof-dir>`. It opens both tiers, rays through each generated pane and both exposed axis orientations in the authored station glass, checks closed low back/sides and an accessible front, and saves tier proof locally. No physical handset or public release implied.

@@ -66,7 +66,7 @@
     first_brick: { kind: 'story_fight', place: 'gym', brick: true, any: true, after: 'dream_after_brick', rounds: 1, roundSeconds: 60, restSeconds: 0, opponent: L('Brick', 'בריק', 'Брик'),
       // Much stronger than the Fighter on day one (a regular partner is 0.85-1.15 power/tempo): a loss is expected, a win possible.
       foe: { power: 1.4, tempo: 1.18, skill: .1 } },
-    clean_gym: { kind: 'scene', scene: 'clean_gym' }, // GOTR-0099 side job A: direct floor cleaning in Bruno's Gym (adventure/story/mop-game.js)
+    clean_gym: { kind: 'scene', scene: 'clean_gym' }, // GOTR-0099 side job A: delivery in Bruno's Gym; legacy scene remains available
     // Coach-called combos (owner 2026-11-22, adventure/story/call-core.js): the player's real presses must follow the call in order and in time
     night_shadow: { kind: 'training', mode: 'none', duration: 40, calls: 'shadow' },
     night_bag: { kind: 'training', mode: 'heavy', duration: 45, calls: 'bag', after: 'dream_bag_break', imp: (r, h) => { const p = window.PowerMeter?.power(h, 'heavy'); if (playerOn() && p != null && p >= CALL_POWER && h.actor === 'lion') r.caller?.power(); } },
@@ -470,6 +470,15 @@
     if (d0?.kind === 'talk') { before(ctx, id, { force: true }); return; }
     if (d0?.kind === 'buy') { shop(ctx, id); return; }
     if (d0?.kind === 'story_fight') { storyFightStart(ctx, id); return; }
+    if (id === 'clean_gym' && window.GymDelivery) {
+      const play = (g?.adventure?.missions?.clean_gym?.plays || 0) + 1;
+      window.GymDelivery.open({ lang: lang(), onSave(pairs) {
+        const saved = ctx.store.gameAction({type:'adventure', adventure:'gym-delivery', pairs, play});
+        if (saved.ok) rg()?.apply?.();
+        return saved;
+      }, onDone: res => sceneDone(id, res) });
+      return;
+    }
     if (d0 && d0.kind === 'scene') { if (S) S.play(d0.scene, { onDone: res => sceneDone(id, res) }); return; }
     if (!begin(ctx, id)) return;
     const d = run.def, e = window.app.engine;
@@ -659,7 +668,7 @@
   const stamp = () => { lsSet('gotr.adv.last', String(Date.now())); };
   // Short tile labels (at most 10 characters); the full title is in the detail. Boxing terms stay English.
   const SHORT = {
-    clean_gym: L('Clean', 'ניקיון', 'Уборка'), night_shadow: L('Shadow', 'צל', 'Тень'), night_bag: L('Old bag', 'השק הישן', 'Мешок'), bag_drill: L('Bag drill', 'שק כפול', 'Вдвоём'),
+    clean_gym: L('Delivery', 'משלוח', 'Доставка'), night_shadow: L('Shadow', 'צל', 'Тень'), night_bag: L('Old bag', 'השק הישן', 'Мешок'), bag_drill: L('Bag drill', 'שק כפול', 'Вдвоём'),
     fight_prep: L('Prep', 'הכנה', 'Подготовка'), advanced_training: L('Advanced', 'מתקדם', 'Мастерство'),
     first_stance: L('Stance', 'עמידה', 'Стойка'), one_two_mitts: L('One-two', 'ימין-שמאל', 'Двойка'), bag_power: L('Power', 'כוח', 'Сила'), roll_under_hook: L('Roll', 'Roll', 'Roll'), rope_rhythm: L('Rope', 'חבל', 'Скакалка'),
     heavy_bag_van: L('New bag', 'שק חדש', 'Мешок'), teach_the_kid: L('Teach kid', 'ללמד', 'Малыш'), morning_sparring: L('Sparring', 'ספארינג', 'Спарринг'), snoring_guard: L('Guard', 'שומר', 'Сторож'),

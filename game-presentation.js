@@ -3,16 +3,18 @@
  const cached=new WeakMap();
  function materials(coach){
   if(cached.has(coach))return cached.get(coach);
-  const slots={gloves:new Set(),shorts:new Set(),boots:new Set(),belt:new Set()},base=new Map();
+  const slots={gloves:new Set(),shorts:new Set(),boots:new Set(),belt:new Set()},base=new Map(),baseMaps=new Map();
+  const bootUVMeshes=[];
+
   for(const side of ['L','R']){const g=coach.gloveMeshes?.[side];if(g?.material)slots.gloves.add(g.material);
    coach.joints?.['foot'+side]?.traverse(n=>{if(!n.isMesh||!['Sculpted boxing boot upper','Boxing boot upper','Boxing boot ankle','Boot tongue'].includes(n.name))return;
-    if(n.material===coach.black){n.material=n.material.clone();}slots.boots.add(n.material);
+    if(n.material===coach.black){n.material=n.material.clone();}slots.boots.add(n.material);bootUVMeshes.push(n);
    });}
   if(coach.shorts?.material)slots.shorts.add(coach.shorts.material);
   let band=coach.waistband||coach.joints?.hips?.children.find(n=>n.isMesh&&n.geometry?.type==='CylinderGeometry'&&n.geometry.parameters?.height===.061);
   if(band){if(band.material===coach.gold)band.material=band.material.clone();band.name='Cosmetic waistband';coach.waistband=band;slots.belt.add(band.material);}
-  for(const group of Object.values(slots))for(const m of group)base.set(m,m.color.clone());
-  const bm=[...slots.belt][0],value={slots,base,band:bm&&{color:bm.color.clone(),metalness:bm.metalness,roughness:bm.roughness}};
+  for(const group of Object.values(slots))for(const m of group){base.set(m,m.color.clone());baseMaps.set(m,m.map);}
+  const bm=[...slots.belt][0],value={slots,base,baseMaps,bootUVMeshes,band:bm&&{color:bm.color.clone(),metalness:bm.metalness,roughness:bm.roughness}};
   // The designed waistband is a fitted band over the top of the shorts (when the accessory fitter is
   // loaded); the plain trim cylinder and its printed label are kept and shown again without equipment.
   const fit=(typeof GameAccessories!=='undefined'?GameAccessories:globalThis.window?.GameAccessories)?.fit?.waistband;
@@ -69,14 +71,71 @@
   const value={map,bump};bandTextures.set(variant,value);return value;}
  function dressBand(mat,variant,base){const t=variant?waistbandTexture(variant):{map:null,bump:null},had=!!mat.map;
   mat.map=t.map;mat.bumpMap=t.bump;mat.bumpScale=.0006;if(t.map){mat.color.set(0xffffff);mat.metalness=.04;mat.roughness=.58;}else{mat.color.copy(base.color);mat.metalness=base.metalness;mat.roughness=base.roughness;}if(had!==!!t.map)mat.needsUpdate=true;}
+ // Delivery trims are drawn for the existing fitted / skinned equipment, not
+ // overlaid as solid meshes that could change glove contact or ankle clearance.
+ const deliveryFinishes=new Map();
+ function deliveryFinish(item){
+  if(deliveryFinishes.has(item.id))return deliveryFinishes.get(item.id);
+  const W=256,H=256,c=canvas(W,H),x=c?.getContext?.('2d');if(!x)return null;
+  const hex=n=>'#'+n.toString(16).padStart(6,'0'),base=hex(item.color),accent=hex(item.accent),style=item.style;
+  const fill=(ink,l,t,w,h)=>{x.fillStyle=ink;x.fillRect(l,t,w,h);};
+  fill(base,0,0,W,H);
+  const path=(ink,width,points)=>{x.beginPath();x.strokeStyle=ink;x.lineWidth=width;for(const [i,[a,b]] of points.entries())(i?x.lineTo(a,b):x.moveTo(a,b));x.stroke();};
+  if(item.slot==='gloves'){
+   fill('#202121',0,212,W,44);
+   fill(accent,0,205+style*2,W,7);
+   // Keep the padded panels clear and put the counted design mark near the cuff.
+   path(accent,3,[[60,174],[49,145],[54,94],[76,81]]);
+   path(accent,3,[[196,174],[207,145],[202,94],[180,81]]);
+   for(let i=0;i<=style;i++)fill(accent,106+11*i,183-i*4,8,6);
+  }else if(item.slot==='shorts'){
+   fill('#202121',0,0,W,23);
+   fill(accent,0,21,W,4);
+   for(let i=0;i<=style;i++)for(const side of [-1,1]){
+    const left=128+side*(64+i*8);
+    path(accent,3.5,[[left,47],[left+side*7,110],[left+side*12,221]]);
+   }
+   fill(accent,0,238,W,6);
+  }else{
+   fill('#202121',0,218,W,38);
+   path(accent,6,[[0,184],[70,182],[117,156],[177,158],[256,127]]);
+   for(let i=0;i<=style;i++)path(accent,3,[[83+i*9,145],[105+i*9,119],[130+i*9,118]]);
+   fill(accent,12+style*7,42,28,7);
+  }
+  x.globalAlpha=.12;
+  for(let i=2;i<W;i+=4)fill(i%8===2?'#0c0908':'#f9e7cf',i,0,1,H);
+  x.globalAlpha=1;
+  for(let y=45;y<207;y+=7){fill(accent,55,y,2,3);fill(accent,199,y,2,3);}
+  const map=new THREE.CanvasTexture(c);
+  map.encoding=THREE.sRGBEncoding;map.anisotropy=2;
+  if(item.slot==='gloves'){
+   // The glove sculpt stores a signed local planar UV, so center it in the atlas.
+   map.repeat.set(1.55,1.38);map.offset.set(.50,.60);
+  }
+  deliveryFinishes.set(item.id,map);return map;
+ }
  function apply(coach,equipment,catalog){if(!coach)return;const data=materials(coach);
+  const boots=catalog.find(c=>c.id===equipment?.boots);
+  if(boots?.delivery)for(const mesh of data.bootUVMeshes){
+   const geo=mesh.geometry, p=geo?.attributes?.position;
+   if(!p||geo.attributes.uv)continue;
+   geo.computeBoundingBox();
+   const {min,max}=geo.boundingBox,uv=new Float32Array(p.count*2);
+   for(let i=0;i<p.count;i++){
+    uv[i*2]=(p.getZ(i)-min.z)/Math.max(.001,max.z-min.z);
+    uv[i*2+1]=(p.getY(i)-min.y)/Math.max(.001,max.y-min.y);
+   }
+   geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  }
   for(const [slot,list] of Object.entries(data.slots)){
    const item=catalog.find(c=>c.id===equipment?.[slot]);
    if(slot==='belt'&&data.trunk){data.trunk.mesh.visible=!!item;for(const n of data.trunk.plain)n.visible=!item;}
-   for(const mat of list){if(slot==='belt'){dressBand(mat,item?.variant,data.band);continue;}if(item&&item.variant!=='default')mat.color.set(item.color).convertSRGBToLinear();else mat.color.copy(data.base.get(mat));}
+   for(const mat of list){if(slot==='belt'){dressBand(mat,item?.variant,data.band);continue;}const applied=item?.delivery?deliveryFinish(item):null, wanted=applied||data.baseMaps.get(mat)||null;
+    if(mat.map!==wanted){const had=!!mat.map;mat.map=wanted;if(had!==!!wanted)mat.needsUpdate=true;}
+    if(applied)mat.color.set(0xffffff);else if(item&&item.variant!=='default')mat.color.set(item.color).convertSRGBToLinear();else mat.color.copy(data.base.get(mat));}
   }
   // Boot variants are also distinct constructions (high-top, mid-top, panelled), not only colours.
-  const boots=catalog.find(c=>c.id===equipment?.boots);(typeof BoxingFootwear!=='undefined'?BoxingFootwear:globalThis.window?.BoxingFootwear)?.style?.(coach,boots?.variant||'default');
+  (typeof BoxingFootwear!=='undefined'?BoxingFootwear:globalThis.window?.BoxingFootwear)?.style?.(coach,boots?.variant||'default',boots?.construction);
  }
  // GOTR-0090: the Shop preview is its own studio shot, never "whatever the game camera sees". While it is open the Fighter's rig
  // stands alone in a small studio scene (backdrop, floor, three lights) with its own camera, whole body, centred, three-quarter to
@@ -118,7 +177,7 @@
    this.hadLive=this.stage.classList.contains('game-preview-live');
    // A story film (or any demo) holds the render hook and may hold the rig: it is paused while the Shop is open.
    this.hook=engine.fightIQDemo||null;engine.fightIQDemo=null;
-   for(const side of ['L','R'])for(const n of engine.coach.joints['hand'+side].children){if(n.isBone)continue;this.visibility.set(n,n.visible);n.visible=!/^Wrapped rope grip|^Professional focus mitt/.test(n.name);}
+   for(const side of ['L','R'])for(const n of engine.coach.joints['hand'+side].children){if(n.isBone||n.name.startsWith('Fitted delivery-wrap-'))continue;this.visibility.set(n,n.visible);n.visible=!/^Wrapped rope grip|^Professional focus mitt/.test(n.name);}
    // A paused film may have the Fighter in street clothes with a duffel bag: the Shop shows the kit (both come back on close).
    const cast=window.StoryCast,st=engine.coach.storyCast;if(st?.bag){this.visibility.set(st.bag,st.bag.visible);st.bag.visible=false;}
    if(cast?.outfit&&st?.outfit&&st.outfit!=='kit'){this.dress={name:st.outfit,tint:String(st.key||'').split('|')[1]||''};cast.outfit(engine.coach,'kit');}

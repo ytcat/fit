@@ -1,0 +1,7 @@
+# Upper brick glazing (unpublished 2.00 slice)
+
+Street-level generated brick buildings now retain their brick shell but omit the actual window rectangles on upper floors, including the lateral sides. Close views render a recessed translucent pane, separate opaque jambs/frames, rear wall, floor, and modeled lamps/tables or stocked shelves. At night a small physical lamp is emissive; the whole pane is not a glowing billboard. These are bounded decorative rooms, not enterable interiors.
+
+At distance the same original atlas UV closes the omitted areas; nearby upper rooms use groups of up to four nearest 18-map-unit tiles (two on low quality) with hysteresis. A tile is exclusively atlas or detailed, not a transparent whole-building mesh over the old painted wall. Ground storefronts, special/authored GLBs and the overview map remain as before. The actual street collision footprint is still derived from the same ground/roof and frontage. Plaster, apartment, office, industrial, decorative styles and bus shelters are not part of this slice.
+
+Focus checks: `node --test tests/city-storefronts.test.cjs tests/gym-door-glass.test.cjs tests/shop-window-depth.test.cjs tests/market-pedestrian-traffic.test.cjs tests/offline-version-match.test.cjs`; `node qa/free-walk-city/upper-glazing.cjs <proof-dir> day` (or `night`). The browser uses the real loaded game, 393×852 touch emulation; rays confirm actual object depth and a solid ground footprint. Visual evidence is in the private local QA proof directory, not a production or physical-phone test.

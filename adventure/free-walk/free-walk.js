@@ -23,7 +23,7 @@
  * World: metres, x east, z south, y up. */
 (() => {
   'use strict';
-  const MAP_SRC = './adventure/gloryland-map.js?v=20261127iphone5';
+  const MAP_SRC = './adventure/gloryland-map.js?v=20261129combinedfair';
   const Core = () => window.FreeWalkCore;
   const STORY_IDS = ['bruno', 'market_stall', 'otto', 'docks_quay'];
   const PLACE_IDS = ['oldtown', 'market', 'docks', 'downtown', 'neon', 'dome', 'hill', 'tech', 'fair', 'cove', 'fort'];
@@ -115,14 +115,11 @@
     const b = axis + off * u * u * (3 - 2 * u), gain = Math.min(1, (len - dead) / (radius - dead));
     return [Math.abs(Math.sin(b)) < 1e-8 ? 0 : gain * Math.sin(b), Math.abs(Math.cos(b)) < 1e-8 ? 0 : gain * Math.cos(b)];
   }
-  // Capture the rendered view when a touch direction is first aimed. Collision dodges and an eased
-  // camera must not rotate the same held thumb input. Re-arm on neutral or a deliberate new direction.
+  // One touch direction frame until neutral. Automatic camera avoidance never steers a held stick.
   function aimTouch(R, analog) {
     R.analog = analog;
-    if (!(Math.hypot(...analog) > 0)) { R.touchAim = null; return; }
-    const a = Math.atan2(analog[0], analog[1]);
-    if (!R.touchAim || Math.abs(Math.atan2(Math.sin(a - R.touchAim.a), Math.cos(a - R.touchAim.a))) >= Math.PI / 7)
-      R.touchAim = { a, yaw: R.camYaw ?? R.yaw };
+    if (!Math.hypot(...analog)) R.touchAim = null;
+    else if (!R.touchAim) R.touchAim = { yaw: R.camYaw ?? R.yaw };
   }
   function tiltLook(R, amount) {
     R.pitchTarget = Math.max(PITCH_UP, Math.min(PITCH_DOWN, (R.pitchTarget ?? PITCH) + amount));
@@ -139,10 +136,10 @@
       }
       if (ev && (!move || ev.pointerId !== move.id)) return;
       if (move) { const m = move; move = null; uncapture(m.surface, m.id); }
-      aimTouch(R, [0, 0]); R.full = 0;
+      aimTouch(R, [0, 0]); R.full = R.blockedTouch = 0;
       if (stop) { R.pace = null; R.touchPace = null; }
       thumb.style.transform = 'translate(-50%,-50%)'; glow.style.opacity = '0';
-      stick.style.left = stick.style.top = ''; pad.classList.remove('active');
+      stick.style.left = stick.style.top = ''; pad.classList.remove('active'); pad.classList.remove('blocked');
     }
     function point(ev) {
       if (look?.id === ev.pointerId) {
@@ -162,9 +159,9 @@
       const dx = ev.clientX - move.x, dy = ev.clientY - move.y;
       aimTouch(R, touchInput(dx, dy, move.r));
       if (move.surface !== pad) return;
-      const l = Math.max(1, Math.hypot(dx, dy) / move.r);
-      thumb.style.transform = `translate(calc(-50% + ${dx / l}px),calc(-50% + ${dy / l}px))`;
-      glow.style.opacity = String(Math.hypot(...R.analog)); glow.style.transform = `rotate(${Math.atan2(dx, -dy)}rad)`;
+      const [h, v] = R.analog;
+      thumb.style.transform = `translate(calc(-50% + ${h * move.r}px),calc(-50% - ${v * move.r}px))`;
+      glow.style.opacity = String(Math.hypot(h, v)); glow.style.transform = `rotate(${Math.atan2(h, v)}rad)`;
     }
     function down(ev, surface) {
       // The gameplay regions are siblings of HUD buttons, but also guard future embedded controls.
@@ -201,7 +198,13 @@
       }
       capture(surface, ev.pointerId);
     }
-    for (const surface of [pad, host, lookPad].filter(Boolean)) {
+    const surfaces = [pad, host, lookPad].filter(Boolean);
+    const outsideMove = ev => {
+      if (!surfaces.some(surface => ev.composedPath().includes(surface))) point(ev);
+    };
+    window.addEventListener?.('pointermove', outsideMove, { passive: false });
+    R.unbindMovement = () => window.removeEventListener?.('pointermove', outsideMove);
+    for (const surface of surfaces) {
       surface.addEventListener('pointerdown', ev => down(ev, surface));
       surface.addEventListener('pointermove', point);
       for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) surface.addEventListener(k, ev => release(ev, k !== 'pointerup'));
@@ -212,7 +215,7 @@
     const K = R.keys, lr = (K.has('ArrowRight') || K.has('KeyD') ? 1 : 0) - (K.has('ArrowLeft') || K.has('KeyA') ? 1 : 0), ud = (K.has('ArrowUp') || K.has('KeyW') ? 1 : 0) - (K.has('ArrowDown') || K.has('KeyS') ? 1 : 0);
     const keys = !!(lr || ud), h = keys ? lr : R.analog[0], v = keys ? ud : R.analog[1];
     R.full = Math.hypot(h, v) > .93 ? R.full + dt : 0;
-    const brisk = K.has('ShiftLeft') || K.has('ShiftRight') || R.full > .60;
+    const brisk = R.runOn || K.has('ShiftLeft') || K.has('ShiftRight') || R.full > .60;
     return { h, v, keys, speed: Core().SPEED * (brisk ? 2.42 : 1.53) };
   }
 
@@ -240,8 +243,7 @@
     R.wasPlaying = e.isPlaying; e.isPlaying = false;
     // ---- overlay (left-to-right in every language; each text line dir="auto")
     const d = el('dialog', 'story-scene free-walk'); d.lang = lang(); d.dataset.kind = 'walk'; d.dataset.story = walk ? 'walk' : plan.target ? 'target' : 'none';
-    const host = el('div', 'story-host'), hud = el('div', 'fw-hud'), title = el('small', 'fw-title', t('title')), zone = el('strong', 'fw-zone', '');
-    hud.append(title, zone);
+    const host = el('div', 'story-host');
     const exit = el('button', 'fw-exit', t('exit')); exit.type = 'button'; exit.setAttribute('aria-label', t('exitLabel')); exit.onclick = () => close('map');
     // the objective: set by the game from the story (owner 2026-11-25: "The game should select for me")
     const goalOf = () => walk ? t('goal_' + walk.step) : plan.target ? t('goalPlace', { place: targetName(plan.target) }) : plan.done ? t('goalDone') : '', goalText = goalOf();
@@ -257,20 +259,25 @@
     lookStick.append(lookThumb); lookPad.append(lookStick);
     lookPad.setAttribute('role','group'); lookPad.setAttribute('aria-label', t('lookStick'));
     const zoomBox = el('aside', 'fw-zoom'), plus = el('button', '', '+'), minus = el('button', '', '−'); plus.type = minus.type = 'button'; plus.setAttribute('aria-label', t('zoomIn')); minus.setAttribute('aria-label', t('zoomOut')); zoomBox.append(plus, minus);
-    const viewTools = el('div', 'fw-view-tools'); viewTools.append(exit, zoomBox);
+    const runButton = el('button', 'fw-run', t('runButton')); runButton.type = 'button'; runButton.setAttribute('aria-pressed', 'false');
+    runButton.onclick = () => { if (R.busy) return; R.runOn = !R.runOn; runButton.setAttribute('aria-pressed', String(R.runOn)); };
+    const skip = el('button', 'fw-skip', t('skipWalk')); skip.type = 'button'; skip.hidden = true;
+    skip.onclick = () => { if (R.walk && !R.busy && !R.lost) launchTicket(R); };
+    const topTools = el('div', 'fw-view-top'); topTools.append(zoomBox, exit);
+    const viewTools = el('div', 'fw-view-tools'); viewTools.append(topTools, runButton, skip);
     const back = el('button', 'fw-story', t('storyReturn')); back.type = 'button'; back.hidden = true; back.onclick = () => close('story');
     const notice = el('p', 'fw-notice', t('loading')); notice.setAttribute('role', 'status');
     const fade = el('div', 'fw-fade active');
-    d.append(host, hud, viewTools, nav, pad, keysHint, lookPad, back, fade, notice); document.body.append(d);
+    d.append(host, viewTools, nav, pad, keysHint, lookPad, back, fade, notice); document.body.append(d);
     d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.focus({ preventScroll: true });
     d.addEventListener('cancel', ev => { ev.preventDefault(); close('map'); });
-    Object.assign(R, { d, host, zone, goal, nav, arrow, dist, back, notice, fade, stick, thumb, glow, pad });
+    Object.assign(R, { d, host, goal, nav, arrow, dist, back, notice, fade, stick, thumb, glow, pad, skip });
     // the player's language can change while walking (or be applied after a resumed walk opened at boot): every line follows it
     R.relabel = () => {
-      d.lang = lang(); title.textContent = t('title'); exit.textContent = t('exit'); exit.setAttribute('aria-label', t('exitLabel'));
+      d.lang = lang(); runButton.textContent = t('runButton'); skip.textContent = t('skipWalk'); exit.textContent = t('exit'); exit.setAttribute('aria-label', t('exitLabel'));
       goal.textContent = goalOf(); help.textContent = t(plan.target ? 'walkHelp' : 'help'); keysHint.textContent = t('keysHint'); lookPad.setAttribute('aria-label', t('lookStick')); back.textContent = t('storyReturn');
       stick.setAttribute('aria-label', t('stick')); plus.setAttribute('aria-label', t('zoomIn')); minus.setAttribute('aria-label', t('zoomOut'));
-      if (!notice.hidden) notice.textContent = t(R.lost ? 'lost' : 'loading'); R.zone.textContent = ''; R.last.hud = -1; R.last.guide = -1;
+      if (!notice.hidden) notice.textContent = t(R.lost ? 'lost' : 'loading'); R.zone = ''; R.last.hud = -1; R.last.guide = -1;
     };
     // the story ticket: entering the ring of the current step's place opens that step once (re-checked live). A story walk
     // without session storage keeps its ticket in memory (still re-checked live), so the story never blocks.
@@ -287,11 +294,19 @@
     };
     const up = ev => R.keys.delete(ev.code);
     const release = bindMovement(R, host, pad, stick, thumb, glow, lookPad, lookThumb);
-    const blur = () => { R.keys.clear(); release(null, true); };
+    const blur = () => { R.keys.clear(); release(null, true); R.runOn = false; runButton.setAttribute('aria-pressed','false'); };
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', blur);
-    const hide = () => { if (document.hidden) { blur(); save(); } };
-    document.addEventListener('visibilitychange', hide); window.addEventListener('pagehide', save);
-    R.unlisten = () => { blur(); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur); document.removeEventListener('visibilitychange', hide); window.removeEventListener('pagehide', save); };
+    const pause = () => { blur(); save(); };
+    const hide = () => { if (document.hidden) pause(); };
+    // Safari may finish a gesture over its own toolbar without a final event on the capture surface.
+    const touchFinished = ev => { if (ev.touches.length === 0) release(null, ev.type === 'touchcancel'); };
+    const pointerFinished = ev => release(ev, ev.type === 'pointercancel');
+    for (const type of ['touchend', 'touchcancel']) window.addEventListener(type, touchFinished, { passive: true });
+    for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, pointerFinished, true);
+    document.addEventListener('visibilitychange', hide); window.addEventListener('pagehide', pause);
+    R.unlisten = () => { blur(); R.unbindMovement?.(); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur); document.removeEventListener('visibilitychange', hide); window.removeEventListener('pagehide', pause);
+      for (const type of ['touchend', 'touchcancel']) window.removeEventListener(type, touchFinished);
+      for (const type of ['pointerup', 'pointercancel']) window.removeEventListener(type, pointerFinished, true); };
     host.addEventListener('wheel', ev => { ev.preventDefault(); zoomBy(ev.deltaY > 0 ? .1 : -.1); }, { passive: false });
     function zoomBy(a) { R.zoomTarget = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round((R.zoomTarget + a) * 100) / 100)); plus.disabled = R.zoomTarget <= ZOOM_MIN; minus.disabled = R.zoomTarget >= ZOOM_MAX; }
     plus.onclick = () => zoomBy(-.15); minus.onclick = () => zoomBy(.15);
@@ -402,17 +417,27 @@
   function cameraRay(town, x0, y0, z0, yaw, pitch, distance, foliage = true) {
     const g = town.grid, dx = Math.sin(yaw) * Math.cos(pitch), dz = Math.cos(yaw) * Math.cos(pitch), dy = Math.sin(pitch);
     const n = Math.ceil(distance / .38);
-    let leaves = 0;
-    for (let k = 1; k <= n; k++) {
-      const f = distance * k / n, x = x0 + dx * f, y = y0 + dy * f, z = z0 + dz * f;
+    function obstruction(f) {
+      const x = x0 + dx * f, y = y0 + dy * f, z = z0 + dz * f;
       let kind = 0;
       for (const [a, b] of CAMERA_BODY) if (g.top(x + a, z + b) > y - .32) {
-        if (!g.allowed(x + a, z + b)) { kind = 1; break; }
+        if (!g.allowed(x + a, z + b)) return 1;
         kind = 2;
       }
-      // Stay on the visible side of the first hard column, including in an impossible corner.
-      if (kind) return { free: Math.max(.08, f - distance / n), kind, cover: leaves / n, eyeCover: 0 };
-      if (foliage && f >= 1 && town.cameraCover?.(x, y, z)) leaves++;
+      return kind;
+    }
+    let leaves = 0;
+    for (let k = 1; k <= n; k++) {
+      const f = distance * k / n, kind = obstruction(f);
+      if (kind) {
+        let lo = distance * (k - 1) / n, hi = f;
+        for (let j = 0; j < 4; j++) {
+          const middle = (lo + hi) * .5;
+          if (obstruction(middle)) hi = middle; else lo = middle;
+        }
+        return { free: Math.max(.08, lo - .10), kind, cover: leaves / n, eyeCover: 0 };
+      }
+      if (foliage && f >= 1 && town.cameraCover?.(x0 + dx * f, y0 + dy * f, z0 + dz * f)) leaves++;
     }
     const eyeCover = foliage && town.cameraCover?.(x0 + dx * distance, y0 + dy * distance, z0 + dz * distance) ? 1 : 0;
     return { free: distance, kind: 0, cover: leaves / n, eyeCover };
@@ -477,28 +502,62 @@
     // Once the orbit reaches eye level, tilt the lens toward the sky instead of lowering the
     // camera through the street. Leave some foreground and the Fighter visible for orientation.
     const orbitPitch = Math.max(PITCH_ORBIT_MIN, target);
-    const best = cameraView(R.town, x, y, z, R.yaw, d, snap ? 0 : R.camOffset, orbitPitch);
+    const selected = cameraView(R.town, x, y, z, R.yaw, d, snap ? 0 : R.camOffset, orbitPitch);
+    let best = selected;
+    if (!snap && R.camOffset && selected.off !== R.camOffset) {
+      const held = cameraRay(R.town, x, y, z, R.yaw + R.camOffset, orbitPitch, d);
+      const decisive = selected.free > held.free + 1.2 || (held.eyeCover && !selected.eyeCover);
+      const sameChoice = R.camCandidate === selected.off;
+      R.camCandidateTime = sameChoice ? (R.camCandidateTime || 0) + dt : 0;
+      R.camCandidate = selected.off;
+      if (!decisive && R.camCandidateTime < .17) best = { ...held, yaw: R.yaw + R.camOffset, off: R.camOffset, pitch: orbitPitch };
+    } else {
+      R.camCandidate = undefined; R.camCandidateTime = 0;
+    }
     R.camOffset = best.off;
     const easy = snap || R.camYaw === undefined;
-    let yaw = easy ? best.yaw : R.camYaw + angleDelta(best.yaw, R.camYaw) * (1 - Math.exp(-dt * 9));
-    let pitch = easy || R.camP === undefined ? best.pitch : R.camP + (best.pitch - R.camP) * (1 - Math.exp(-dt * 10));
-    let safe = easy ? best : cameraRay(R.town, x, y, z, yaw, pitch, d, false);
-    // Interpolated orbit directions can cut the corner even if the destination is clear.
-    // Only skip forward on a severe solid hit, never for a coarse tree crown or at manual zoom.
-    if (!easy && safe.free < Math.min(2.1, d * .39) && best.free > Math.max(3, safe.free + 1.7)) {
-      yaw = best.yaw; pitch = best.pitch; safe = best;
-    }
+    const yawStep = easy ? 0 : angleDelta(best.yaw, R.camYaw) * (1 - Math.exp(-dt * 9));
+    const yaw = easy ? best.yaw : R.camYaw + Math.max(-3.4 * dt, Math.min(3.4 * dt, yawStep));
+    const pitch = easy || R.camP === undefined ? best.pitch : R.camP + (best.pitch - R.camP) * (1 - Math.exp(-dt * 10));
+    // Keep the eased orbit even in a corner. Shorten only the checked ray, then ease back out.
+    const safe = easy ? best : cameraRay(R.town, x, y, z, yaw, pitch, d, false);
     R.camYaw = yaw; R.camP = pitch;
-    const want = Math.min(d, safe.free);
-    R.camD = easy || R.camD === undefined || want < R.camD ? want : R.camD + (want - R.camD) * (1 - Math.exp(-dt * 7));
+    const limit = Math.min(d, safe.free);
+    let want = limit;
+    const vx = R.camVX || 0, vz = R.camVZ || 0, remainingYaw = angleDelta(best.yaw, yaw);
+    if (!easy && (Math.hypot(vx, vz) > .8 || Math.abs(remainingYaw) > .12)) {
+      // Check where the camera will aim next as well as where the player is walking.
+      for (const ahead of [.14, .28]) {
+        const turn = remainingYaw * (1 - Math.exp(-ahead * 9));
+        const predictedYaw = yaw + Math.max(-3.4 * ahead, Math.min(3.4 * ahead, turn));
+        const probe = cameraRay(R.town, x + vx * ahead, y, z + vz * ahead, predictedYaw, pitch, limit, false);
+        want = Math.min(want, probe.free + ahead * 2);
+      }
+    }
+    const eased = R.camD + (want - R.camD) * (1 - Math.exp(-dt * (want < R.camD ? 13 : 7)));
+    R.camD = easy || R.camD === undefined ? limit : Math.min(limit, eased);
     const D = R.camD, cp = Math.cos(pitch);
     R.camera.position.set(x + Math.sin(yaw) * cp * D, y + Math.sin(pitch) * D, z + Math.cos(yaw) * cp * D);
     const sky = orbitPitch - target, lens = R.skyTilt ?? 0;
     R.skyTilt = snap ? sky : lens + (sky - lens) * (1 - Math.exp(-dt * 10));
     R.camera.lookAt(x, y + .2 + Math.tan(R.skyTilt) * D, z);
   }
+  // Walking into the arrival ring and the player's explicit shortcut must
+  // use the same fresh quest ticket, gates, confirmations and launch path.
+  function launchTicket(R) {
+    const offer = R.ticket;
+    if (!offer || R.launched || offer.target !== R.destination || !tickets().still(offer)) return false;
+    const tk = offer.mem ? offer : tickets().consume(R.ticket.nonce);
+    if (!tk) return false;
+    R.ticket = null; R.skip.hidden = true;
+    if (R.walk?.step === tk.step) { R.walkDone = true; arrive(tk.step); }
+    R.launched = tk.step;
+    setTimeout(() => { if (run === R) close('quest', tk); }, 0);
+    return true;
+  }
   function guide(ms) {
     const R = run, town = R.town, at = R.destination && town.targets[R.destination], C = Core();
+    R.skip.hidden = !(R.walk && R.ticket && !R.launched && R.ticket.target === R.destination && tickets().still(R.ticket) && (R.ticket.mem || tickets().read()?.nonce === R.ticket.nonce));
     if (!at) { R.dist.textContent = ''; R.arrow.hidden = true; R.back.hidden = true; R.arrived = false; return; }
     const straight = Math.hypot(at.x - R.s.x, at.z - R.s.z);
     R.arrived = straight <= C.ARRIVE;
@@ -506,8 +565,9 @@
       // a story walk that starts (or resumes) inside the ring has arrived; an ordinary walk needs a real entry
       const entered = R.walk && R.prevD == null ? straight <= C.ARRIVE : tickets().entered(R.prevD, straight); R.prevD = straight;
       if (entered) {
-        const tk = R.ticket.mem ? (tickets().still(R.ticket) ? R.ticket : null) : tickets().consume(R.ticket.nonce); R.ticket = null;
-        if (tk) { if (R.walk?.step === tk.step) { R.walkDone = true; arrive(tk.step); } R.launched = tk.step; setTimeout(() => close('quest', tk), 0); return; }
+        if (launchTicket(R)) return;
+        if (R.ticket && !R.ticket.mem) tickets().cancel(R.ticket.nonce);
+        R.ticket = null;
       }
     }
     R.back.hidden = !(R.arrived && !R.ticket && !R.launched && R.story && R.destination === R.story);
@@ -567,7 +627,14 @@
         R.touchPace = null;
         if (window.DreamPose?.pace) [vx, vz] = window.DreamPose.pace(R.pace || (R.pace = {}), vx, vz, R.turn, dt);
       }
+      const oldX = R.s.x, oldZ = R.s.z;
       town.grid.move(R.s, vx, vz, dt, town.blocked, steer);
+      R.camVX = (R.s.x - oldX) / dt; R.camVZ = (R.s.z - oldZ) / dt;
+      const speed = Math.hypot(vx, vz);
+      const obstructed = touchHeld && speed > .4 && Math.hypot(R.camVX, R.camVZ) < .12 * speed;
+      R.blockedTouch = obstructed ? (R.blockedTouch || 0) + dt : 0;
+      const blocked = R.blockedTouch > .18;
+      if (R.pad && blocked !== R.pad.classList.contains('blocked')) R.pad.classList.toggle('blocked', blocked);
       town.update(dt, R.s, R.camera);
       R.poseT += dt; R.zoom += (R.zoomTarget - R.zoom) * (1 - Math.exp(-dt * 10));
       const floor = town.grid.height(R.s.x, R.s.z), u = 1 - Math.exp(-dt * 12);
@@ -581,7 +648,7 @@
       R.blob.position.set(R.s.x, R.groundY + .03, R.s.z);
       if (R.ringMesh) { const k = .5 + .5 * Math.sin(R.poseT * 4); R.ringMesh.material.opacity = .55 + .4 * k; R.ringMesh.scale.setScalar(1 + .08 * k); }
       place(false, dt);
-      if (ms - R.last.hud > 400) { R.last.hud = ms; const p = C.district(R.s.x, R.s.z, town.places); const name = p ? placeName(p.id) : t('outskirts'); if (R.zone.textContent !== name) R.zone.textContent = name; R.district = p?.id || null; }
+      if (ms - R.last.hud > 400) { R.last.hud = ms; const p = C.district(R.s.x, R.s.z, town.places); const name = p ? placeName(p.id) : t('outskirts'); R.zone = name; R.district = p?.id || null; }
       if (ms - R.last.guide > 200) { R.last.guide = ms; guide(ms); }
       if (ms - R.last.save > 1000) { R.last.save = ms; save(); }
     }
@@ -628,7 +695,7 @@
   function snapshot() {
     const R = run; if (!R) return null;
     const P = R.perf;
-    return { s: R.s && { x: +R.s.x.toFixed(2), z: +R.s.z.toFixed(2), ry: +R.s.ry.toFixed(3), walking: !!R.s.walking }, busy: !!R.busy, district: R.district || null, zone: R.zone.textContent,
+    return { s: R.s && { x: +R.s.x.toFixed(2), z: +R.s.z.toFixed(2), ry: +R.s.ry.toFixed(3), walking: !!R.s.walking }, busy: !!R.busy, district: R.district || null, zone: R.zone || '',
       time: R.time, destination: R.destination, story: R.story, walk: R.walk ? R.walk.step : null, goal: R.goal.textContent, carry: R.carry || null, ticket: R.ticket ? R.ticket.step : null, launched: R.launched || null, arrived: R.arrived, storyReturn: !R.back.hidden, distance: R.dist.textContent, yaw: R.camYaw ?? R.yaw, zoom: R.zoom, camDist: R.camD, camPitch: R.camP,
       perf: { frames: P.n, meanMs: P.n ? +(P.sum / P.n * 1000).toFixed(1) : null, maxMs: +(P.max * 1000).toFixed(1), calls: P.calls, triangles: P.tris, cpuMs: P.cpu && +P.cpu.toFixed(1), buildMs: R.buildMs },
       town: R.town?.snapshot() || null };

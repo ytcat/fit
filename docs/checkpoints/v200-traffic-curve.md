@@ -1,0 +1,10 @@
+# 2.00 continuous traffic geometry checkpoint (unpublished)
+
+This private branch adds curved street-junction travel, not the final approved moving vehicle art. Its parent is the recovered fleet envelope work, not the separate Harbor study. Stock compact traffic stays the only default active model.
+
+Each accepted link transition is a tangent-continuous curve sampled by arc length. Geometry and collision use the same directed pose; the car no longer jumps directly between two offsets. A per-kind envelope chooses a cutback, limits turning speed and rejects geometrically unsupported turns rather than reversing instantaneously. Curve acceptance checks body corners/edge centres against the connected road corridors and rejects any oriented intersection with the Market Row rectangle. Entering cars reserve a junction and respect outgoing queue room; nearby players can stop a car before entry or while the actual swept body would hit them. Far-away pedestrians exit the arc check in bounded constant time. This code does not create crossroads signals or model real-world steering physics.
+
+Checks:
+- `node --test tests/traffic-fleet-size.test.cjs tests/traffic-junction-curve.test.cjs tests/market-pedestrian-traffic.test.cjs tests/free-walk-intersection-yield.test.cjs tests/free-walk.test.cjs tests/offline-version-match.test.cjs`
+- `node qa/free-walk-city/traffic-curve.cjs <proof-folder>` on real docks Free Walk in 393×852 touch Chromium. QA uses the normal rendered town and advances the same parking/braking state deterministically; it does not imply an iPhone run. It enumerates accepted model-size turns against the loaded map, then records actual near-turn position/heading, waiting, clearance and motion. The runtime vehicle in this test is a stock compact; van/truck/two-wheel widths are exercised by envelope checks, not final visible models.
+- This checkpoint is not a complete traffic release: exact models/credible drivers, tested rollout/full-device performance, broader junction concurrency and the rest of the agreed v2.00 gates remain. Do not publish this branch by itself.

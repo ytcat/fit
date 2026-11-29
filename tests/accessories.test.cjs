@@ -3,8 +3,8 @@ const assert=require('node:assert/strict'),{CareerStore}=require('../career-prog
 {const A=require('../game-accessories.js'),spend=id=>({id:'accessory:'+id,type:'spend',coins:-A.catalog.find(c=>c.id===id).price,xp:0});
  const old={owned:['headband','armbands','champion_belt'],equipped:['headband','armbands','champion_belt']};A.validate(old,old.owned.map(spend));
  for(const kind of ['belt','headband'])assert.ok(new Set(A.catalog.filter(c=>c.kind===kind).map(c=>c.design)).size>=2,'two designed '+kind+' constructions');
- const g={ledger:[{id:'earn',type:'award',coins:500,xp:0}],accessories:{owned:[],equipped:[]}};for(const c of A.catalog){A.action(g,{action:'buy',itemId:c.id});A.action(g,{action:'equip',itemId:c.id});}
- assert.equal(g.accessories.owned.length,A.catalog.length);assert.deepEqual([...g.accessories.equipped].sort(),['armbands','bandana','heritage_belt'],'a newly equipped belt/headband replaces the worn one of its kind');A.validate(g.accessories,g.ledger);
+ const g={ledger:[{id:'earn',type:'award',coins:500,xp:0}],accessories:{owned:[],equipped:[]}};const stock=A.catalog.filter(c=>!c.delivery);for(const c of stock){A.action(g,{action:'buy',itemId:c.id});A.action(g,{action:'equip',itemId:c.id});}
+ assert.equal(g.accessories.owned.length,stock.length);assert.deepEqual([...g.accessories.equipped].sort(),['armbands','bandana','heritage_belt'],'a newly equipped belt/headband replaces the worn one of its kind');A.validate(g.accessories,g.ledger);
  A.action(g,{action:'equip',itemId:'champion_belt'});assert.ok(g.accessories.equipped.includes('champion_belt')&&!g.accessories.equipped.includes('heritage_belt'));
  assert.throws(()=>A.validate({owned:['champion_belt','heritage_belt'],equipped:['champion_belt','heritage_belt']},['champion_belt','heritage_belt'].map(spend)),/Invalid/,'two belts at once is not a valid save');
  assert.throws(()=>A.validate({owned:['crown'],equipped:[]},[]),/Invalid/);assert.throws(()=>A.validate({owned:['bandana'],equipped:[]},[]),/Missing/);

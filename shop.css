@@ -150,3 +150,12 @@
 /* Wide, tall screens: a shorter preview gives the 3x2 product grid room for real-size thumbnails. */
 @media(min-width:600px) and (min-height:601px){.game-dialog.game-store .store-preview,.game-dialog.game-store .store-preview #stageContainer.game-preview-live{height:clamp(160px,22dvh,240px)!important}}
 /* GOTR-0029 follow-up: the balance is set dir=ltr (digits and coin), so its logical inset resolved to the right in Hebrew and covered the Fight label; pin it to the left there. */
+
+/* Expanded delivery categories scroll rather than squeezing product pictures out. */
+.game-dialog.game-store .store-products[data-many=true]{
+  grid-template-rows:none;grid-auto-rows:minmax(100px,max-content);align-content:start;
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
+}
+.game-dialog.game-store .store-products[data-many=true] .store-product{
+  grid-template-rows:minmax(53px,1fr) auto auto;
+}

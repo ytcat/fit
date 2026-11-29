@@ -75,6 +75,6 @@
  }
  // Shop variants pick a construction; the save format (boots_<variant>) is unchanged.
  const designs={default:'classic',midnight:'mid',jade:'panel',sunrise:'classic'};
- function style(coach,variant){const design=designs[variant]||'classic';for(const side of ['L','R']){const s=coach?.joints?.['foot'+side]?.userData.bootStyles;if(!s)continue;for(const name of Object.keys(s.styles)){s.styles[name].visible=s.feet[name].visible=name===design;}}return design;}
+ function style(coach,variant,construction){const design=['classic','mid','panel'].includes(construction)?construction:designs[variant]||'classic';for(const side of ['L','R']){const s=coach?.joints?.['foot'+side]?.userData.bootStyles;if(!s)continue;for(const name of Object.keys(s.styles)){s.styles[name].visible=s.feet[name].visible=name===design;}}return design;}
  window.BoxingFootwear={attach,style,designs};
 })();

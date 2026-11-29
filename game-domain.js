@@ -11,6 +11,13 @@
  // Belt-slot items are designed boxing-trunk waistbands (GOTR-0030); ids, prices and saves are unchanged.
  const waistbands={en:{default:'Gold pinstripe',midnight:'Navy racing stripe',jade:'Jade chevron',sunrise:'Sunrise wordmark'},he:{default:'פסי זהב',midnight:'פס מרוץ כחול',jade:'זיגזג ירקן',sunrise:'זריחה עם כיתוב'},ru:{default:'Золотая полоска',midnight:'Синяя с полосой',jade:'Нефритовый зигзаг',sunrise:'Рассвет с надписью'}};
  const catalog=slots.flatMap(slot=>palette.map(([variant,price,color])=>({id:slot+'_'+variant,slot,variant,price,color:variant==='default'?{gloves:0xc53d32,shorts:0x202535,boots:0x202535,belt:0xd8ad4a}[slot]:color,species:[...species],name:(slot==='belt'?'Waistband · '+waistbands.en[variant]:slot[0].toUpperCase()+slot.slice(1)+' · '+variant),names:slot==='belt'?{en:'Waistband · '+waistbands.en[variant],he:'רצועת מותניים · '+waistbands.he[variant],ru:'Пояс шорт · '+waistbands.ru[variant]}:{en:slot+' · '+variant,he:({gloves:'כפפות',shorts:'מכנסיים',boots:'נעליים'}[slot])+' · '+({default:'בסיס',midnight:'חצות',jade:'ירקן',sunrise:'זריחה'}[variant]),ru:({gloves:'Перчатки',shorts:'Шорты',boots:'Ботинки'}[slot])+' · '+({default:'базовый',midnight:'полночь',jade:'нефрит',sunrise:'рассвет'}[variant])}})));
+ const delivery=typeof module!=='undefined'?require('./adventure/story/gym-delivery-core.js'):window.GymDeliveryCore;
+ const deliverySlots={glove:'gloves',boot:'boots',shorts:'shorts'};
+ for(const item of delivery?.ITEMS||[])if(deliverySlots[item.family]){
+  const product=delivery.product(item);
+  const last=['classic','mid','panel','classic'][item.style];
+  catalog.push({...product,slot:deliverySlots[item.family],variant:product.id,construction:last,species:[...species],name:product.names.en});
+ }
  const combos=[
   {id:'first_rhythm',name:'First Rhythm',controllerId:'combo_one_two',sequence:['jab','cross'],requirement:'Complete one active activity',key:'completed',target:1},
   {id:'corner_turn',name:'Corner Turn',controllerId:'combo_three',sequence:['jab','cross','hook'],requirement:'Complete two rope drills',key:'rope',target:2},
@@ -99,7 +106,7 @@
   if(!g||g.version!==1||!g.school||typeof g.school.name!=='string'||!g.school.name.trim()||cleanName(g.school.name)!==g.school.name||g.school.name.length>48||!['sun','paw','shield','star'].includes(g.school.crest)||!['balance','precision','courage','patience'].includes(g.school.philosophy))fail('Invalid school.');
   if(g.venue===undefined)g.venue='default';if(!venueIds.includes(g.venue))fail('Invalid arena style.');
   const list=(a,max,predicate)=>Array.isArray(a)&&a.length<=max&&new Set(a).size===a.length&&a.every(predicate);
-  if(!list(g.inventory,16,x=>catalog.some(c=>c.id===x))||slots.some(s=>!g.inventory.includes(g.equipment?.[s])||!catalog.some(c=>c.id===g.equipment[s]&&c.slot===s)))fail('Invalid inventory.');
+  if(!list(g.inventory,catalog.length,x=>catalog.some(c=>c.id===x))||slots.some(s=>!g.inventory.includes(g.equipment?.[s])||!catalog.some(c=>c.id===g.equipment[s]&&c.slot===s)))fail('Invalid inventory.');
   if(!g.combos||!list(g.combos.owned,combos.length,x=>combos.some(c=>c.id===x))||!list(g.combos.training,5,x=>g.combos.owned.includes(x))||!list(g.combos.fight,3,x=>g.combos.owned.includes(x)))fail('Invalid combo loadout.');
   if(!g.activity||!['completed','rope','fights','defences','hits','seconds'].every(k=>integer(g.activity[k])))fail('Invalid activity counters.');
   if(!list(g.processed,20000,x=>typeof x==='string'&&x.length>0&&x.length<=120)||!list(g.quests,quests.length,x=>quests.some(q=>q.id===x)))fail('Invalid activity history.');
@@ -129,6 +136,15 @@
   if(a.type==='iq'){if(!iqRules||!p||!species.includes(a.species))fail('Learning is unavailable.');if(g.ledger.length>=20015)fail('History is full. Export a backup.');if(!g.learning)g.learning=iqRules.fresh();const result=iqRules.apply(g.learning,{...a,type:a.iqAction,usernameProfileId:p.id});if(result.transaction){g.ledger.push({...result.transaction,species:a.species});p.boxers[a.species].xp+=result.earnedXP;}return result;}
   if(a.type==='venue'){if(!venueIds.includes(a.venueId))fail('Unknown arena style.');g.venue=a.venueId;return {venueId:g.venue};}
   if(a.type==='accessory'){if(!accessories)fail('Accessories unavailable.');return accessories.action(g,{...a,free:freeMode()});}
+  if(a.type==='adventure'&&a.adventure==='gym-delivery'){
+   if(!adventureRules?.dreamDone?.(g,'first_brick'))fail('Complete the first bout first.');
+   if(a.pairs!==24||!Number.isInteger(a.play)||a.play<1||a.play>1e6)fail('Finish matching the twenty-four pairs first.');
+   const previous=g.adventure?.missions?.clean_gym?.plays||0;
+   if(a.play!==previous+1)fail('This delivery result was already recorded or is no longer current.');
+   const result=adventureRules.recordMission(g,'clean_gym',{marks:100},freeMode());
+   const wage=action(g,{type:'job',jobId:'clean_gym',stars:result.stars},p);
+   return {...result,pay:wage.coins,transactionId:wage.transactionId};
+  }
   if(a.type==='adventure'&&a.adventure==='story'){if(!adventureRules)fail('Adventure rules are unavailable.');return storyAction(g,a);}
   if(a.type==='adventure'){if(!adventureRules)fail('Adventure rules are unavailable.');return adventureRules.action(g,a,freeMode());}
   if(a.type==='world'){if(!worldRules)fail('World rules are unavailable.');return worldRules.action(g,a);}

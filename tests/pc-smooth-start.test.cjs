@@ -1,7 +1,6 @@
 // Owner 2026-11-25 (PC): "the video stuck all the time" and "the game starts with player training and after a second it
-// disappears and adventure starts". Static checks of the film warm-up and the boot cover, then a real Chromium run: a returning
-// Adventure player and a player whose last mode was Training each reload; the training stage must never be shown to the
-// Adventure player, the cover must lift exactly when the mode is on screen, and the Training player must stay in the gym.
+// disappears and adventure starts". Static checks of film warm-up and the boot cover, then a real Chromium run: the cover
+// lifts onto the first menu. Back resumes the player's previous mode without flashing the alternate activity.
 const assert = require('assert/strict'), fs = require('fs'), path = require('path'), http = require('http');
 process.chdir(path.join(__dirname, '..'));
 const read = f => fs.readFileSync(f, 'utf8');
@@ -16,7 +15,8 @@ const html = read('index.html'), shell = read('game-shell.js'), modes = read('mo
   assert.match(head, /t=setTimeout\(done,30000\)/, 'never a permanent cover'); assert.match(head, /game=classic/);
   assert.ok(!/dir=["']?rtl/.test(head), 'no right-to-left container');
   // the shell decides: Adventure home, or the gym for a Training player; the welcome card keeps the cover until it closes
-  assert.match(shell, /if\(current\(\)\)\{if\(window\.gotrBoot\?\.mode\(\)==='train'\)activity=true;else home\(\);window\.GameModes\?\.paint\(\);window\.gotrBoot\?\.done\(\);\}else window\.gotrBoot\?\.welcome\(\);/);
+  assert.ok(shell.indexOf('if(!window.GameMainMenu?.show())') < shell.lastIndexOf('window.gotrBoot?.done()'));
+  assert.ok(shell.includes("if(!window.GameMainMenu?.show()){if(window.gotrBoot?.mode()==='train')activity=true;else home();}"));
   assert.match(shell, /function home\(\)\{if\(!current\(\)\)\{e\.career\.profileDialog\(\);return;\}window\.gotrBoot\?\.mode\('adventure'\);/);
   assert.match(modes, /g\.activity = true; window\.gotrBoot\?\.mode\('train'\);/, 'Modes > Training is remembered');
   assert.match(modes, /pid = id; window\.gotrBoot\?\.done\(\);/, 'the welcome card lifts the cover when it closes');
@@ -60,23 +60,40 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
       if (await p.locator('dialog.career-welcome[open]').count()) { await p.locator('dialog.career-welcome[open] input[name=player]').fill('Boot QA'); await p.locator('dialog.career-welcome[open] button[type=submit]').click(); }
       await p.waitForTimeout(500);
     }
-    await p.waitForFunction(() => !document.documentElement.hasAttribute('data-boot') && ringfighterGame.modalTab === 'adventure', null, { timeout: 60000 });
-    // reload as a returning Adventure player: the first thing shown after the cover is the Adventure home
-    const watch = () => p.addInitScript(() => { new MutationObserver(() => { const d = document.documentElement; if (d && window.__seen && !d.hasAttribute('data-boot') && !window.__lift) window.__lift = { tab: window.ringfighterGame?.modalTab || null, gym: !!window.ringfighterGame && !window.ringfighterGame.modalTab }; if (d?.hasAttribute('data-boot')) window.__seen = true; }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-boot'] }); });
-    await p.close(); p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message)); await watch();
-    await p.goto(url); await p.waitForFunction(() => window.__lift, null, { timeout: 180000 });
-    assert.deepEqual(await p.evaluate(() => window.__lift), { tab: 'adventure', gym: false }, 'Adventure player: the cover lifts on the Adventure home');
-    // choose Training with the modes button, reload: the gym, no switch to Adventure afterwards
-    await p.locator('.gm-fab').click(); await p.locator('.gm-item[data-mode=train]').click();
-    await p.waitForFunction(() => !ringfighterGame.modalTab && localStorage.getItem('gotr.mode') === 'train', null, { timeout: 30000 });
-    await p.close(); p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message)); await watch();
-    await p.goto(url); await p.waitForFunction(() => window.__lift, null, { timeout: 180000 });
-    assert.deepEqual(await p.evaluate(() => window.__lift), { tab: null, gym: true }, 'Training player: the cover lifts on the gym');
-    await p.waitForTimeout(3000); assert.equal(await p.evaluate(() => ringfighterGame.modalTab), null, 'and stays in the gym');
-    // back to Adventure from the modes button: the next start is the Adventure home again
-    await p.locator('.gm-fab').click(); await p.locator('.gm-item[data-mode=adventure]').click();
-    assert.equal(await p.evaluate(() => localStorage.getItem('gotr.mode')), 'adventure');
+    const menu = () => p.locator('dialog.first-menu[open]');
+    const back = () => menu().getByRole('button', { name: 'Back' });
+    const ready = () => p.waitForFunction(() => !document.documentElement.hasAttribute('data-boot') && !!document.querySelector('dialog.first-menu[open]'), null, { timeout: 60000 });
+    await ready();
+    await menu().getByRole('button', { name: 'Adventure' }).click();
+    await p.waitForFunction(() => ringfighterGame.modalTab === 'adventure', null, { timeout: 60000 });
+
+    const watch = () => p.addInitScript(() => {
+      new MutationObserver(() => {
+        const d = document.documentElement;
+        if (d && window.__seen && !d.hasAttribute('data-boot') && !window.__lift) {
+          window.__lift = { menu: !!document.querySelector('dialog.first-menu[open]'), tab: window.ringfighterGame?.modalTab || null };
+        }
+        if (d?.hasAttribute('data-boot')) window.__seen = true;
+      }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-boot'] });
+    });
+    for (const last of ['adventure', 'train']) {
+      await p.close();
+      p = await ctx.newPage();
+      p.on('pageerror', err => errors.push(err.message));
+      await watch();
+      await p.goto(url);
+      await p.waitForFunction(() => window.__lift, null, { timeout: 180000 });
+      assert.deepEqual(await p.evaluate(() => window.__lift), { menu: true, tab: null });
+      assert.equal(await p.evaluate(() => localStorage.getItem('gotr.mode')), last);
+      await back().click();
+      await p.waitForFunction(last => last === 'train' ? ringfighterGame.activity && !ringfighterGame.modalTab : ringfighterGame.modalTab === 'adventure', last, { timeout: 60000 });
+      if (last === 'adventure') {
+        await p.locator('.gm-fab').click();
+        await p.locator('.gm-item[data-mode=train]').click();
+        await p.waitForFunction(() => localStorage.getItem('gotr.mode') === 'train', null, { timeout: 30000 });
+      }
+    }
     assert.deepEqual(errors, []);
-    console.log('PASS pc-smooth-start browser: cover until the mode is decided; Adventure and Training players boot into their own mode');
+    console.log('PASS pc-smooth-start browser: cover opens on the first menu; Back resumes Adventure and Training');
   } finally { await browser.close(); server.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
