@@ -132,15 +132,18 @@
       const ar=width/height, sx=Math.max(6.33,10.65*ar), sy=sx/ar;
       renderer.setSize(width,height,false);
       camera.left=-sx/2;camera.right=sx/2;camera.top=sy/2;camera.bottom=-sy/2;
-      camera.near=.02;camera.far=45;camera.position.set(0,12,9.0);
+      camera.near=.02;camera.far=45;camera.position.set(0,10,10.75);
       camera.lookAt(0,0,-.28);camera.updateProjectionMatrix();camera.updateMatrixWorld();
       boxes.forEach((b,i)=>{
         const {cellX:x,cellZ:z,halfWidth:hw}=art.pos(i),[l,t]=screen(x-hw,.29,z-.765),[r,k]=screen(x+hw,.29,z+.765);
         Object.assign(buttons[i].style,{left:l+'px',top:t+'px',width:(r-l)+'px',height:(k-t)+'px'});
       });
       // Align the baked rear view and its world-space floor shadow at the same mark.
-      const [fx,fy]=screen(art.handler.x,.02,art.handler.z),unit=width/sx,hh=Math.min(unit*3.02, Math.max(0, fy-5)*256/224);
-      Object.assign(handler.style,{left:(fx-hh*.375)+'px',top:(fy-hh*230/256)+'px',width:(hh*.75)+'px',height:hh+'px'});
+      const floorZero=screen(0,.02,0)[1], floorStep=screen(0,.02,1)[1]-floorZero;
+      const groundZ=Math.min(art.handler.z,(height-24-floorZero)/floorStep);
+      art.setHandlerGround(groundZ);
+      const [fx,fy]=screen(art.handler.x,.02,groundZ),unit=width/sx,hh=unit*3.02;
+      Object.assign(handler.style,{left:(fx-hh*.375)+'px',top:(fy-hh*229/256)+'px',width:(hh*.75)+'px',height:hh+'px'});
       const [il,it]=screen(-1.51+art.rackOffset,2.08,-5.36),[ir,ib]=screen(2.94+art.rackOffset,.02,-3.69);
       inspectionRect={x:Math.round(il),y:Math.max(1,Math.round(it)),w:Math.round(ir-il),h:Math.round(ib-it)};
       Object.assign(inspect.style,{left:inspectionRect.x+'px',top:inspectionRect.y+'px',width:inspectionRect.w+'px',height:inspectionRect.h+'px'});

@@ -1402,7 +1402,7 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Owner feedback (2026-11-29):** The reference frame shows Bruno and the lion in stiff, unnatural poses during the winning wrist lift in the basement gym.
 - **Acceptance:** Bruno's grip stays on the winner's wrist while it lifts and settles. Check both silhouettes, shoulder rotation, elbow bends, wrist alignment and clipping through lift, hold and release, including the phone-sized ceremony view.
 
-### GOTR-0150 — Stockroom lion at rear right
+### GOTR-0150 — Stockroom lion at lower right and less top-down camera
 - **Status:** Unreleased visual review. [Model and phone-layout checkpoint](../checkpoints/delivery-rear-right.md).
-- **Owner feedback (2026-11-29):** Make the lion proportional to the cartons. Place him at the upper right with his back to the camera, in a believable standing pose.
-- **Scope:** Adjust character placement, camera matching, relaxed idle, the shared ground mark and the rack's position. Cartons and progression remain unchanged.
+- **Owner feedback (2026-11-29):** Make the lion proportional to the cartons. Place him at the lower right (later clarification), with his back to the camera, in a believable standing pose. Lower the camera angle so the carton sides and floor depth read better.
+- **Scope:** Adjust character placement, camera angle, relaxed idle, floor contact and the lower carton layout. The rack stays in its original area and the carton mechanics and progression remain unchanged.

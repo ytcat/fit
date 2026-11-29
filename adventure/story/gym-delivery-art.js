@@ -354,15 +354,17 @@
     }
     const pos=(i)=>{
       // Real clusters and small aisles, rather than a rectangular memory-card matrix.
-      const rows=[4,3,5,4,5,3],starts=[0,4,7,12,16,21],row=starts.findIndex((v,j)=>i>=v&&i<v+rows[j]);
-      const cols=rows[row],col=i-starts[row],step=6.05/cols;
-      const cellX=(col-(cols-1)/2)*step,cellZ=-2.57+row*1.59;
+      const rows=[4,4,5,4,4,3],starts=[0,4,8,13,17,21],row=starts.findIndex((v,j)=>i>=v&&i<v+rows[j]);
+      const cols=rows[row],col=i-starts[row],aisle=row>=3,step=(aisle?4.28:6.05)/cols;
+      const cellX=(col-(cols-1)/2)*step-(aisle?.85:0),cellZ=-2.57+row*1.59;
       return {x:Math.max(-2.37,Math.min(2.37,cellX+(noise(i,1)-.5)*step*.28)),z:cellZ+(noise(i,2)-.5)*.43,yaw:(noise(i,10)-.5)*.77,
-        cellX,cellZ,halfWidth:step*.483,scale:(cols===5?1.21:cols===3?1.57:1.41)*(1+(noise(i,7)-.5)*.06)};
+        cellX,cellZ,halfWidth:step*.483,scale:(aisle?(cols===4?1.14:1.36):cols===5?1.21:cols===3?1.57:1.41)*(1+(noise(i,7)-.5)*.06)};
     };
     // Three shelves at distinct heights. Put stock on the real plank (not the floor).
-    const rack={left:-1.54,right:2.91,z:-4.54,height:[.27,1.12,1.97]}, rackOffset=-1.08;
-    const handler=Object.freeze({x:2.22,z:-3.66});
+    const rack={left:-1.54,right:2.91,z:-4.54,height:[.27,1.12,1.97]}, rackOffset=0;
+    const handler=Object.freeze({x:2.22,z:7.65});
+    let handlerShadow = null;
+    const setHandlerGround = z => { if (handlerShadow) handlerShadow.position.z = z; };
     const shelfPoint=(slot,side)=>{
       const row=Math.floor(slot/4), col=slot%4;
       return new T.Vector3(rackOffset+rack.left+.59+col*1.08+(side?1:-1)*.20,rack.height[row]+.05,rack.z-.26*row+.05);
@@ -380,7 +382,7 @@
     }
     function stage(scene){
       const p=g();scene.add(p);
-      const feet=mesh(p,cardTop,handler.x,.006,handler.z,1.06,.40,1,shadow);feet.rotation.x=-Math.PI/2;
+      const feet=mesh(p,cardTop,handler.x,.006,handler.z,1.06,.40,1,shadow);feet.rotation.x=-Math.PI/2;handlerShadow=feet;
       const wood=(key,tint)=>painted(key,texture(64,256,c=>{
         c.fillStyle=tint;c.fillRect(0,0,64,256);
         for(let i=0;i<63;i++){c.beginPath();c.strokeStyle=i%4?'rgba(49,24,12,.054)':'rgba(255,218,146,.067)';c.lineWidth=.7+noise(i,9);const x=noise(i,2)*64;c.moveTo(x,0);c.bezierCurveTo(x-2,80,x+4,135,x+1,256);c.stroke();}
@@ -394,7 +396,7 @@
       box(p,0,2.05,-5.73,15,4.1,.18,plaster);
       box(p,0,.68,-5.59,15,1.35,.06,deep);box(p,0,1.38,-5.55,15,.055,.05,brass);
       box(p,0,.09,-5.52,15,.18,.08,dark);
-      const loadingDoor=g();loadingDoor.position.x=5.08;p.add(loadingDoor);
+      const loadingDoor=g();loadingDoor.position.x=0;p.add(loadingDoor);
       const door=mat(0x5f4535);box(loadingDoor,-2.57,1.06,-5.55,1.44,2.12,.11,door);
       for(let i=0;i<6;i++)box(loadingDoor,-3.15+i*.229,1.06,-5.475,.217,2.07,.045,floor[i%4]);
       for(const x of [-3.28,-1.85])box(loadingDoor,x,1.10,-5.44,.075,2.23,.09,dark);
@@ -416,7 +418,7 @@
       batch(rackGroup);batch(loadingDoor);batch(p);return p;
     }
     function dispose() { for (const o of [...materials.values(), ...geometry.values(), ...own]) o.dispose(); }
-    return {gear,carton,stage,pos,shelfPoint,handler,rackOffset,dispose};
+    return {gear,carton,stage,pos,shelfPoint,handler,setHandlerGround,rackOffset,dispose};
   }
   const api={kit};
   if(typeof module!=='undefined')module.exports=api;else root.GymDeliveryArt=api;
