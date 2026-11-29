@@ -170,12 +170,13 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
       const e = app.engine, c = StoryCast.rig('rourke', e); window.__restore = StoryCast.asOpponent(e, 'rourke');
       ringfighterGame.startFight({ rounds: 1, roundSeconds: 60, restSeconds: 5, watch: true, seed: 77 }); GameVenues.apply(e, 'docks', 'en'); setInterval(() => { if (!e.arena?.fightView?.ringless) GameVenues.apply(e, 'docks', 'en'); }, 500); // staging only (the adventure sets the venue through the store)
       const shown = o => { for (let q = o; q && q !== c.root; q = q.parent) if (!q.visible) return false; return true; };
+      const damageMarks = new Set(c.damageMarks.map(({ mark }) => mark));
       const out = { frames: 0, kit: new Set(), ringless: 0, opponent: 0, hands: 0, punches: new Set() }, t0 = performance.now();
       const tick = () => {
         const view = e.arena?.fightView, m = view?.match;
         if (m && m.phase === 'round' && view.ringless?.id === 'docks') {
           out.frames++; out.ringless++; if (e.arena.rabbit === c) out.opponent++;
-          c.root.traverse(o => { if (o.isMesh && shown(o) && !o.userData.storyPart && o !== c.skin) out.kit.add(o.name || o.geometry.type); });
+          c.root.traverse(o => { if (o.isMesh && shown(o) && !o.userData.storyPart && o !== c.skin && !damageMarks.has(o)) out.kit.add(o.name || o.geometry.type); });
           if (['L', 'R'].every(s => c.joints['hand' + s].children.some(o => o.visible && (o.name === 'Hand wraps' || o.userData.wraps)))) out.hands++;
           const a = m.fighters.rabbit.action; if (a?.attack) out.punches.add(a.move);
         }

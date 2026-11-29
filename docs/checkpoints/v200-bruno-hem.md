@@ -1,0 +1,7 @@
+# Bruno lower-back towel hem, private study
+
+The hole is missing cloth geometry, not the cardigan breaking through: in the previous real WebGL walk frame the opening still shows background when every other mesh is hidden. Its sampled source-skin normal distance was already positive. The lower/back hem no longer rejects the tightly curved source normals below the old downward-normal cut. The exception is restricted to that hem band. The resulting connected drape is still driven by the original torso skin/weights.
+
+The failed higher crest from the previous study is removed from this branch's main drape. That higher visual goal still needs a supported, separate folded pad or a rigorously tested alternative; the existing shoulder float/penetration limits are unchanged. Red whistle and cord, the approved head bytes, cap/nape and other layers are unchanged. The only old acceptance-test change is the exact script query key, which is also now compared with the offline pack.
+
+QA: `CAST_FILE=<previous cast-market.js> node qa/bruno-head/tools/studio.cjs <out>/before qa/bruno-head/tools/hem-diagnostic.json`, then without CAST_FILE to `<out>/after`; `python qa/bruno-head/tools/hem-pixels.py <out>`. Actual 393 × 852 scene renders include walking, a left reach and crossed arms from the rear with/out other meshes. Keep the physical assembly separate pending the real final folded crest/cap/nape/clothes review and approval. No production change.

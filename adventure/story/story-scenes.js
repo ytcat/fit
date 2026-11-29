@@ -237,8 +237,9 @@
       dispose() { if (B) B.dispose(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); tex.dispose(); } };
   }
   /** The Fighter at the bag: guard, the punch driven by the rules (out to the leather, a short hold, back), the step back, the knock. */
-  function bagFighter(c, x, v, props) {
-    const T = Trials(), R = T.BAG, p = v.punch, t = x.t, base = { simulationTime: t, keepFaceClear: true, ...PUNCH_OPT };
+  function bagFighter(c, x, v) {
+    // Hit-stop freezes the trial clock, which drives the swinging bag and its contact windows.
+    const T = Trials(), R = T.BAG, p = v.punch, t = v.t, base = { simulationTime: t, keepFaceClear: true, ...PUNCH_OPT };
     const d = v.dodge; let ringStep = null;
     if (d && d.u < R.step) ringStep = { phase: d.u / R.step, ease: smooth(d.u / R.step), weight: 1, turn: 0, delta: [0, 0, -R.back] };
     else if (d && d.u > R.step + R.stay && d.u < R.step * 2 + R.stay) { const k = (d.u - R.step - R.stay) / R.step; ringStep = { phase: k, ease: smooth(k), weight: 1, turn: 0, delta: [0, 0, R.back] }; }
@@ -278,15 +279,15 @@
     const T = Trials(), R = T.BAG, f = x.rigs.fighter, b = x.rigs.brick, props = x.memo.props ||= bagProps(x.scene);
     props.pose(v.bag);
     x.place(f, { x: BAGF.x + (v.fx || 0), z: BAGF.z + (v.fz || 0), ry: Math.PI / 2 }); x.place(b, { x: BAGF.x + R.brick, z: BAGF.z + R.pivot[2], ry: -Math.PI / 2 });
-    bagFighter(f, x, v, props); bagBrick(b, x, v, props, dt);
+    bagFighter(f, x, v); bagBrick(b, x, v, props, dt);
     // the leather gives where the glove lands, then springs back (the bag's own dent: bag-break.js)
     const pc = v.punch?.contact, B = props.bag;
-    if (B && pc && x.t >= pc.t && x.memo.dentFor !== v.punch) {
+    if (B && pc && v.t >= pc.t && x.memo.dentFor !== v.punch) {
       const hand = f.joints['hand' + (/^(cross|rear_)/.test(v.punch.move) ? 'R' : 'L')].getWorldPosition(V()), l = B.group.worldToLocal(hand), r = Math.hypot(l.x, l.z) || 1;
       x.memo.dentFor = v.punch; x.memo.dent = { y: Math.max(-R.h + .08, Math.min(R.h - .08, l.y)), ax: l.x / r, az: l.z / r, t0: pc.t, k: v.punch.k === 'hook' ? 1.15 : 1 };
     }
     const dn = x.memo.dent;
-    if (B && dn) { const age = x.t - dn.t0, depth = .045 * dn.k * (age < R.hold ? 1 : Math.exp(-(age - R.hold) / .07)), fold = .02 * dn.k * Math.exp(-age / .12) * Math.cos(age * 30);
+    if (B && dn) { const age = v.t - dn.t0, depth = .045 * dn.k * (age < R.hold ? 1 : Math.exp(-(age - R.hold) / .07)), fold = .02 * dn.k * Math.exp(-age / .12) * Math.cos(age * 30);
       if (age > .5) { B.dent(null); x.memo.dent = null; props.dented = false; } else { B.dent({ y: dn.y, ax: dn.ax, az: dn.az, depth }, fold); props.dented = true; } }
     else if (B && props.dented) { B.dent(null); props.dented = false; } // a restart in the middle of a dent
     // where the glove will meet the leather on this swing: the ring closes there

@@ -178,7 +178,7 @@
     document.addEventListener('keydown', ev => { if (open && ev.key === 'Escape') { setOpen(false); fab.focus(); } });
     // A new or switched profile (welcome / profile dialog closed) lands on the Adventure home.
     let pid = rg().store.current()?.id || null;
-    const hook = n => n.addEventListener('close', () => setTimeout(() => { const id = rg().store.current()?.id || null; if (id && (id !== pid || (!rg().activity && !rg().modalTab))) rg().home(); pid = id; window.gotrBoot?.done(); }, 0), { once: true }); // the boot cover stays over the welcome card until its mode is known
+    const hook = n => n.addEventListener('close', () => setTimeout(() => { const id = rg().store.current()?.id || null; if (id && (id !== pid || (!rg().activity && !rg().modalTab)) && !window.GameMainMenu?.show()) rg().home(); pid = id; window.gotrBoot?.done(); }, 0), { once: true }); // the boot cover stays over the welcome card until its mode is known
     document.querySelectorAll('dialog.career-welcome').forEach(hook);
     new MutationObserver(muts => { for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1 && n.matches?.('dialog.career-welcome')) hook(n); }).observe(document.body, { childList: true });
     window.addEventListener('resize', place); setInterval(paint, 300); setInterval(paintRound, 250); paint();

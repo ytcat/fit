@@ -6,7 +6,7 @@ function setup(){const disk=memory(),s=new CareerStore(disk);s.create('School Ow
 function event(s,id,more={}){return {id,profileId:s.current().id,species:'lion',mode:'heavy',seconds:60,hits:30,attempts:40,...more};}
 function grant(s,id,more){const result=s.award(event(s,id,more));assert.ok(result,'valid activity '+id);return result;}
 {
- const {s,disk}=setup();assert.equal(s.wallet().coins,0);assert.equal(D.catalog.filter(c=>c.price>0).length,12);assert.equal(s.game().inventory.length,4);
+ const {s,disk}=setup();assert.equal(s.wallet().coins,0);assert.equal(D.catalog.filter(c=>c.price>0&&!c.delivery).length,12);assert.equal(s.game().inventory.length,4);
  const a=grant(s,'first');assert.equal(a.coins,35);assert.deepEqual(a.unlocks,['first_rhythm']);assert.deepEqual(s.game().combos.training,[]);assert.deepEqual(s.game().combos.fight,[]);assert.equal(s.wallet().xp,s.current().boxers.lion.xp);
  assert.equal(s.award(event(s,'first')),null);
  assert.equal(s.gameAction({type:'buy',itemId:'gloves_midnight'}).ok,true);assert.equal(s.wallet().coins,10);assert.equal(s.game().equipment.gloves,'gloves_default','purchase does not force equip');

@@ -40,6 +40,18 @@ for(const E of trafficRoads.edges){
  }
 }
 A.ok(neighborhood>100,'traffic still reaches the market perimeter');
+for(const kind of ['van','truck','motorcycle','bicycle','scooter']){
+ const routes=trafficRoads.edges.filter(e=>e.fleet.includes(kind));
+ A.ok(routes.length>5,kind+' has usable routes');
+ let nearMarket=0;
+ for(const e of routes)for(const d of [-1,1])for(let j=0;j<=30;j++){
+   const p=C.lanePose(trafficRoads,e.id,d,e.len*j/30);
+   for(const corner of C.footprint(p,{kind},.12))A.ok(keepOut(corner.x/scale,corner.z/scale),kind+' padded footprint clears Market Row');
+   if(near(p)<34)nearMarket++;
+ }
+ A.ok(nearMarket>25,kind+' can reach streets outside the plaza and is not removed from the city');
+}
+
 for(const r of map.layout.inst.cars?.list || [])A.ok(!within(local(r.x,r.z),.79),'parked map cars out of the market area');
-A.match(town,/const n = c.turn \|\| C.nextEdge\(trafficRoads,/,'runtime movement uses the same filtered graph');
+A.match(town,/function outgoing\(c\) \{[\s\S]*?return C\.nextEdge\(trafficRoads,/,'runtime movement uses the same filtered graph');
 console.log(`PASS market: playable graph ${roads.edges.length}; vehicle graph ${trafficRoads.edges.length}; ${neighborhood} nearby perimeter lane samples; ${exterior} outside-market paint vertices.`);

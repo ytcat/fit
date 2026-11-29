@@ -28,6 +28,8 @@
     noRoute: L('No path from here', 'אין דרך מכאן', 'Отсюда не пройти'),
     storyReturn: L('Back to the story mission', 'חזרה למשימת הסיפור', 'Вернуться к заданию'),
     stick: L('Movement stick (arrow keys or WASD)', 'ג׳ויסטיק תנועה (חצים או WASD)', 'Стик движения (стрелки или WASD)'),
+    runButton: L('Run', 'ריצה', 'Бег'),
+    skipWalk: L('Go to destination', 'הגעה ליעד', 'К цели'),
     zoomIn: L('Zoom in', 'התקרבות', 'Приблизить'),
     zoomOut: L('Zoom out', 'התרחקות', 'Отдалить'),
     day: L('Day', 'יום', 'День'),
@@ -313,11 +315,37 @@
    * car: { s (m along the lane), speed, lane: { len }, cruise }, player: lane-local { u (along, from the car's lane start), v (across) } or null,
    * ahead: metres to the car in front on the same lane (Infinity if none). Brakes so it always stops before a person in its path. */
   const CAR = Object.freeze({ halfLen: 2.1, halfWidth: 1.0, body: .35, safety: .9, look: 1.1, accel: 1.6, brake: 4.2, cruise: 7.5 });
-  function carStep(car, dt, player, ahead = Infinity) {
+  // Runtime dimensions belong to the vehicle model, not its visual-detail tier.
+  // Dimensions are measured in walking-world metres; unknown/legacy traffic uses CAR.
+  const FLEET = Object.freeze({
+    compact: CAR,
+    van: Object.freeze({ ...CAR, halfLen: 2.53, halfWidth: 1.25, accel: 1.27, brake: 3.7, cruise: 6.5 }),
+    bus: Object.freeze({ ...CAR, halfLen: 5.49, halfWidth: 1.69, minTurnRadius: 9.4, accel: .95, brake: 3.3, cruise: 5.8 }),
+    truck: Object.freeze({ ...CAR, halfLen: 4.0, halfWidth: 1.24, accel: 1.05, brake: 3.5, cruise: 6.1 }),
+    motorcycle: Object.freeze({ ...CAR, halfLen: 1.18, halfWidth: .44, look: .56, accel: 2.0, cruise: 7.8 }),
+    bicycle: Object.freeze({ ...CAR, halfLen: .94, halfWidth: .34, look: .48, accel: 1.14, cruise: 4.4 }),
+    scooter: Object.freeze({ ...CAR, halfLen: .78, halfWidth: .35, look: .50, accel: 1.25, cruise: 4.9 })
+  });
+  const trafficSize = car => Object.prototype.hasOwnProperty.call(FLEET, car?.kind) ? FLEET[car.kind] : CAR;
+  const bumperSpacing = (car, other) => trafficSize(car).halfLen + trafficSize(other).halfLen + 1.5;
+  const roadFits = (edge, vehicle) => {
+    if (!edge) return false;
+    const C = trafficSize(vehicle), offset = Math.min(edge.w / 4, 2.2);
+    return edge.len >= C.halfLen * 2 + 1.0 &&
+      C.halfWidth + .11 <= Math.min(offset, edge.w / 2 - offset);
+  };
+  function footprint(pose, vehicle, pad = 0) {
+    const C = trafficSize(vehicle);
+    return [-1, 1].flatMap(l => [-1, 1].map(w => ({
+      x: pose.x + pose.ux * l * (C.halfLen + pad) + pose.rx * w * (C.halfWidth + pad),
+      z: pose.z + pose.uz * l * (C.halfLen + pad) + pose.rz * w * (C.halfWidth + pad)
+    })));
+  }
+  function carStep(car, dt, player, ahead = Infinity, leader = null) {
     if (!finite(dt) || dt <= 0) return car;
-    const C = CAR, T = Math.min(dt, .1), n = Math.max(1, Math.ceil(T / (1 / 60))), h = T / n;
+    const C = trafficSize(car), start = car.s, space = bumperSpacing(car, leader), T = Math.min(dt, .1), n = Math.max(1, Math.ceil(T / (1 / 60))), h = T / n;
     for (let k = 0; k < n; k++) {
-      let room = Math.max(0, ahead - 2 * C.halfLen - 1.5);
+      let room = Math.max(0, ahead - space - (car.s - start));
       if (player && finite(player.u) && finite(player.v)) {
         const gap = player.u - car.s, side = Math.abs(player.v);
         if (gap > -C.halfLen && side < C.halfWidth + C.body + C.look) room = Math.min(room, Math.max(0, gap - C.halfLen - C.body - C.safety));
@@ -331,7 +359,7 @@
     return car;
   }
   /** Is a body at lane-local (u, v) inside the car's footprint (the car at s)? */
-  const carHits = (car, u, v) => Math.abs(u - car.s) < CAR.halfLen + CAR.body && Math.abs(v) < CAR.halfWidth + CAR.body;
+  const carHits = (car, u, v, margin = trafficSize(car).body) => { const C=trafficSize(car); return Math.abs(u - car.s) < C.halfLen + margin && Math.abs(v) < C.halfWidth + margin; };
 
   /* ---------------------------------------------------------------- the street network for cars
    * segments: [{ a: [x, z], b: [x, z], w }] metres (street centre lines). Ends closer than snap join into one node, so a
@@ -357,8 +385,8 @@
     return { x: A.x + ux * s - uz * off, z: A.z + uz * s + ux * off, ux, uz, rx: -uz, rz: ux, ry: Math.atan2(ux, uz), off, sx: A.x, sz: A.z };
   }
   /** The next street after edge e (driving dir): any other street at the end crossing; a dead end turns back. */
-  function nextEdge(g, e, dir, rnd = Math.random) {
-    const E = g.edges[e], end = dir > 0 ? E.b : E.a, out = g.nodes[end].edges.filter(k => k !== e);
+  function nextEdge(g, e, dir, rnd = Math.random, allowed = () => true) {
+    const E = g.edges[e], end = dir > 0 ? E.b : E.a, out = g.nodes[end].edges.filter(k => k !== e && allowed(g.edges[k]));
     if (!out.length) return { e, dir: -dir };
     // prefer going on (a small turn) over sharp turns, as traffic does
     const w = out.map(k => { const N = g.edges[k], d = N.a === end ? 1 : -1, dot = N.ux * d * E.ux * dir + N.uz * d * E.uz * dir; return { k, d, w: dot > .7 ? 3 : dot > -.3 ? 1.4 : .2 }; });
@@ -367,7 +395,109 @@
     return { e: w[0].k, dir: w[0].d };
   }
 
+  // Convert two directed lanes into a tangent-continuous turn. Arc length
+  // controls translation; heading is the derivative of the same position.
+  function junctionPath(g, e, dir, next, vehicle, allowed = () => true) {
+    const a=g.edges[e],b=g.edges[next?.e];
+    if(!a || !b || (dir>0?a.b:a.a)!==(next.dir>0?b.a:b.b))return null;
+    const u=lanePose(g,e,dir,a.len),v=lanePose(g,next.e,next.dir,0);
+    const dot=Math.max(-1,Math.min(1,u.ux*v.ux+u.uz*v.uz)), angle=Math.acos(dot);
+    // No abrupt reversing in the road. A valid U-turn needs an explicitly authored turnout.
+    if(angle>2.60)return null;
+    const size=trafficSize(vehicle);
+    const requested=Math.max(.8,Math.min(8.8,2.6+size.halfLen*.72+angle*1.42));
+    const on=Math.min(requested,a.len*.39), off=Math.min(requested,b.len*.39);
+    if(Math.min(on,off)<.8)return null;
+    const start=a.len-on,end=off, P=lanePose(g,e,dir,start), Q=lanePose(g,next.e,next.dir,end);
+    const tang=Math.max(.45,Math.hypot(Q.x-P.x,Q.z-P.z)*(.31+angle*.065));
+    const H={x:P.x+P.ux*tang,z:P.z+P.uz*tang},J={x:Q.x-Q.ux*tang,z:Q.z-Q.uz*tang};
+    function at(t){
+      const f=1-t, k=f*f*f,l=3*f*f*t,m=3*f*t*t,n=t*t*t;
+      const x=P.x*k+H.x*l+J.x*m+Q.x*n,z=P.z*k+H.z*l+J.z*m+Q.z*n;
+      const dx=f*f*(H.x-P.x)+2*f*t*(J.x-H.x)+t*t*(Q.x-J.x);
+      const dz=f*f*(H.z-P.z)+2*f*t*(J.z-H.z)+t*t*(Q.z-J.z);
+      const norm=Math.hypot(dx,dz);if(norm<1e-6)return null;
+      const ux=dx/norm,uz=dz/norm;
+      return {x,z,ux,uz,rx:-uz,rz:ux,ry:Math.atan2(ux,uz)};
+    }
+    const count=Math.max(32,Math.ceil((on+off+v.off+u.off)/.21));
+    const table=[], bounds=[Infinity,Infinity,-Infinity,-Infinity];let len=0,last=null,speed=Infinity;
+    for(let i=0;i<=count;i++){
+      const pose=at(i/count);if(!pose || !allowed(pose,vehicle))return null;
+      if(last){
+        const ds=Math.hypot(last.x-pose.x,last.z-pose.z);
+        if(ds<1e-6 || ds>.38)return null;
+        len+=ds;
+        const turn=Math.abs(Math.atan2(last.uz*pose.ux-last.ux*pose.uz,last.ux*pose.ux+last.uz*pose.uz));
+        if(turn>1e-5){
+          const radius=ds/turn;
+          if(radius<Math.max(1.15,size.minTurnRadius ?? size.halfLen*.78))return null;
+          speed=Math.min(speed,Math.sqrt(2.5*radius));
+        }
+      }
+      table.push({s:len,pose});last=pose;
+      bounds[0]=Math.min(bounds[0],pose.x);bounds[1]=Math.min(bounds[1],pose.z);
+      bounds[2]=Math.max(bounds[2],pose.x);bounds[3]=Math.max(bounds[3],pose.z);
+    }
+    return {start,end,len,at,table,count,bounds,speed,from:e,dir,next:{...next}};
+  }
+  function junctionPose(path,s){
+    const x=Math.max(0,Math.min(path.len,s)), A=path.table;
+    let l=0,r=path.count;
+    while(r-l>1){const m=(l+r)>>1;if(A[m].s<x)l=m;else r=m;}
+    const d=A[r].s-A[l].s;
+    return path.at((l+(d ? (x-A[l].s)/d : 0))/path.count);
+  }
+  const overlapsPoint=(pose,vehicle,point,margin=.35)=>{
+    const x=point.x-pose.x,z=point.z-pose.z;
+    return carHits({...vehicle,s:0},x*pose.ux+z*pose.uz,x*pose.rx+z*pose.rz,margin);
+  };
+  // Bound distance to the FIRST occupied pose, including when the front swings across the player.
+  function junctionRoom(path,s,vehicle,point,look=13,margin=.55){
+    if(!point)return Infinity;
+    const body=trafficSize(vehicle),r=Math.hypot(body.halfLen+margin+.25,body.halfWidth+margin+.25),b=path.bounds;
+    if(point.x<b[0]-r || point.x>b[2]+r || point.z<b[1]-r || point.z>b[3]+r)return Infinity;
+    const end=Math.min(path.len,s+look), spacing=.19;
+    for(let k=Math.max(0,s);;k=Math.min(end,k+spacing)){
+      if(overlapsPoint(junctionPose(path,k),vehicle,point,margin+spacing))return Math.max(0,k-s-spacing);
+      if(k>=end)return Infinity;
+    }
+  }
+  function junctionInsideRoad(g,pose,e,next,vehicle){
+    const ins=(p,id)=>{
+      const edge=g.edges[id],a=g.nodes[edge.a],dx=p.x-a.x,dz=p.z-a.z,wide=edge.w/2;
+      const longitudinal=dx*edge.ux+dz*edge.uz;
+      return longitudinal>=-wide && longitudinal<=edge.len+wide && Math.abs(dz*edge.ux-dx*edge.uz)<=wide;
+    };
+    const points=footprint(pose,vehicle,.09);
+    const mix=(p,q)=>({x:(p.x+q.x)/2,z:(p.z+q.z)/2});
+    return [...points,mix(points[0],points[1]),mix(points[2],points[3]),mix(points[0],points[2]),mix(points[1],points[3]),pose]
+      .every(p=>ins(p,e)||ins(p,next.e));
+  }
+
+  /** Top of opaque collision surfaces at each cell centre; no GPU/draw-order or depth-buffer state involved. */
+  function heightRaster(spec) {
+    const {x0,z0,cell,nx,nz}=spec, heights=new Float32Array(nx*nz).fill(-71);
+    const ix=(x)=>(x-x0)/cell-.5, iz=(z)=>(z-z0)/cell-.5;
+    function triangle(ax,ay,az,bx,by,bz,cx,cy,cz) {
+      const xA=ix(ax),xB=ix(bx),xC=ix(cx),zA=iz(az),zB=iz(bz),zC=iz(cz);
+      const u=xB-xA,v=zB-zA,w=xC-xA,q=zC-zA,det=u*q-v*w;
+      if(!finite(det)||Math.abs(det)<1e-9)return;
+      const l=Math.max(0,Math.ceil(Math.min(xA,xB,xC)-1e-6)),r=Math.min(nx-1,Math.floor(Math.max(xA,xB,xC)+1e-6));
+      const d=Math.max(0,Math.ceil(Math.min(zA,zB,zC)-1e-6)),t=Math.min(nz-1,Math.floor(Math.max(zA,zB,zC)+1e-6));
+      const i=1/det, wx=q*i, wz=-w*i, vx=-v*i, vz=u*i, dy1=by-ay,dy2=cy-ay;
+      for(let z=d;z<=t;z++){
+        let a=(l-xA)*wx+(z-zA)*wz,b=(l-xA)*vx+(z-zA)*vz;
+        for(let x=l,j=z*nx+l;x<=r;x++,j++,a+=wx,b+=vx){
+          if(a< -1e-6 || b< -1e-6 || a+b>1.000001)continue;
+          const y=ay+a*dy1+b*dy2;
+          if(y>heights[j])heights[j]=y;
+        }
+      }
+    }
+    return { ...spec, heights, triangle };
+  }
   const api = { COPY, LANGS, text, langOf, walkGrid, blockDiscs, keepConnected, grid, velocity, SAVE_PREFIX, LEGACY_KEY, saveKey, serialize, restore, legacyPlace,
-    district, STORY_TARGETS, storyTarget, ARRIVE, storyWalk, STORY_WALKS, walkFor, walkDue, WALK_PREFIX, walkKey, parseWalk, STEP_TIME, storyTime, busStop, TICKET_KEY, CAR, carStep, carHits, roadGraph, lanePose, nextEdge, SPEED: 2.22 };
+    district, STORY_TARGETS, storyTarget, ARRIVE, storyWalk, STORY_WALKS, walkFor, walkDue, WALK_PREFIX, walkKey, parseWalk, STEP_TIME, storyTime, busStop, TICKET_KEY, CAR, FLEET, trafficSize, bumperSpacing, roadFits, footprint, carStep, carHits, roadGraph, lanePose, nextEdge, junctionPath, junctionPose, junctionRoom, junctionInsideRoad, overlapsPoint, heightRaster, SPEED: 2.22 };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.FreeWalkCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

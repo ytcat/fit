@@ -20,11 +20,21 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     await p.addInitScript(() => { try { localStorage.setItem('gotr.adv.nointro', '1'); } catch { } });
     await p.goto('http://127.0.0.1:' + server.address().port + '/', { timeout: 300000 });
     await p.waitForFunction(() => window.ringfighterGame && app.engine.coach?.anatomy && window.StoryScenes && window.StoryTrials?.BagTrial && window.BagBreak, null, { timeout: 300000 });
-    await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); StoryScenes.play('carry_bag', { noIntro: true, timeScale: .5, onDone: () => { } }); }); // slow game time: a loaded test machine renders a few frames a second
+    const welcome = p.locator('dialog.career-welcome[open]');
+    await welcome.locator('input[name=player]').fill('Bag QA', { timeout: 180000 });
+    await welcome.locator('button[type=submit]').tap();
+    await p.locator('dialog.first-menu[open] [data-entry=adventure]').tap({ timeout: 60000 });
+    await p.evaluate(() => StoryScenes.play('carry_bag', { noIntro: true, timeScale: .5, onDone: () => { } }));
     await p.waitForFunction(() => app.engine.fightIQDemo?.sim && app.engine.fightIQDemo.memo?.props, null, { timeout: 300000 });
     // after every rendered frame: the closest glove to the leather; the keyboard bot answers swings 1 and 2 when the ring closes
     await p.evaluate(() => {
       const run = app.engine.fightIQDemo, f0 = run.frame, V = () => new THREE.Vector3(), M = window.__bag = { worst: 9, contacts: {}, frames: 0, cue: 0 };
+      const firstSwing = run.sim, step = firstSwing.step.bind(firstSwing);
+      // Chromium must deliver a real touch across the automation boundary. Hold only the first cue until that input arrives.
+      firstSwing.step = dt => {
+        if (firstSwing.i === 0 && !firstSwing.punch && !firstSwing.sw.verdict && firstSwing.sw.state === 'swing' && firstSwing.t >= firstSwing.sw.due) return firstSwing;
+        return step(dt);
+      };
       run.frame = d => { f0(d); const s = run.sim, v = s.view(), L = run.memo.props.mesh; L.updateMatrixWorld(true); const inv = L.matrixWorld.clone().invert(), u = L.userData;
         let gap = 9; for (const side of ['L', 'R']) { const q = run.rigs.fighter.joints['hand' + side].getWorldPosition(V()).applyMatrix4(inv); if (Math.abs(q.y) < u.h) gap = Math.min(gap, Math.hypot(q.x, q.z) - u.r - .06); }
         M.frames++; M.worst = Math.min(M.worst, gap); const c = s.punch?.contact; if (c && s.t >= c.t && s.t < c.t + .07) M.contacts[s.i] = Math.min(M.contacts[s.i] ?? 9, +gap.toFixed(3)); // closest the glove is while the hit lands (the bag then flies off it)
@@ -32,9 +42,16 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
         if (s.i === 1 && v.prompt && v.prompt !== 'back' && !s.punch && s.t >= v.due) for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { key: { straight: 'j', hook: 'k', uppercut: 'l' }[v.type], bubbles: true })); };
     });
     // swing 0: a real tap with coordinates on the pad's Straight button when the ring closes
-    await p.waitForFunction(() => { const s = app.engine.fightIQDemo.sim; return s.sw.state === 'swing' && s.t >= s.sw.due - .03; }, null, { timeout: 1200000, polling: 'raf' });
-    const box = await p.locator('.story-pad .fp-btn[data-pad="straight"]').boundingBox(); await p.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-    await p.waitForFunction(() => app.engine.fightIQDemo.sim.i >= 2 || app.engine.fightIQDemo.sim.mistakes > 0, null, { timeout: 1500000, polling: 500 });
+    await p.waitForFunction(() => { const s = app.engine.fightIQDemo.sim; return s.sw.state === 'swing' && s.t >= s.sw.due; }, null, { timeout: 180000, polling: 'raf' });
+    const straight = p.locator('.story-pad .fp-btn[data-pad="straight"]');
+    const box = await straight.boundingBox();
+    assert.ok(box, 'the straight button is visible at the cue');
+    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    await p.waitForFunction(({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-pad="straight"]'), { x, y }, { timeout: 10000 });
+    await p.touchscreen.tap(x, y);
+    await p.waitForFunction(() => app.engine.fightIQDemo.sim.acts === 1, null, { timeout: 20000 });
+    console.log('First real touch reached the bag trial at its cue');
+    await p.waitForFunction(() => app.engine.fightIQDemo.sim.i >= 2 || app.engine.fightIQDemo.sim.mistakes > 0, null, { timeout: 180000, polling: 500 });
     const out = await p.evaluate(() => { const run = app.engine.fightIQDemo, s = run.sim, b = run.rigs.brick; let links = 0; run.memo.props.group.traverse(n => { if (n.geometry?.type === 'TorusGeometry' && n.geometry.parameters.radius < .021) links++; });
       return { ...window.__bag, hits: s.hits, mistakes: s.mistakes, log: s.log.map(e => e.type), brick: b.character, species: b.species, links, kit: window.StoryCast.outfitOf(run.rigs.fighter), stats: StoryScenes.stats() }; });
     console.log('bag trial', JSON.stringify({ hits: out.hits, mistakes: out.mistakes, worst: +out.worst.toFixed(3), contacts: out.contacts, frames: out.frames, cue: out.cue, links: out.links, brick: out.brick, kit: out.kit, calls: out.stats?.calls }));

@@ -514,7 +514,7 @@ function build(scene, opts = {}) {
   const SCALE = opts.scale > 0 ? opts.scale : 1; // the free walk shows the same town in metres (3 m per map unit)
   const W = { disposables, scale: SCALE, walk: !!opts.walk, art: opts.walk ? opts.art : null,
     NIGHT, group, debugGrid: !!opts.debugGrid,
-    solid: new Batch(), overhead: new Batch(), ground: new Batch(), marks: new Batch(), glowSolid: new Batch(), beams: new Batch(),
+    solid: new Batch(), overhead: new Batch(), parkTrim: new Batch(), ground: new Batch(), marks: new Batch(), glowSolid: new Batch(), beams: new Batch(), upperGlass: new Map(), upperWindows: [],
     lang: ['he', 'ru'].includes(opts.lang) ? opts.lang : 'en', facade: {}, inst: {}, glow: { p: [], c: [], s: [], ph: [] }, pools: [], signs: [], places: [], blocks: [], roads: [], streets: [], cars: [],
     reserve: [], animated: [], paint: [], occ: [], beamList: [], ao: new Batch(), movers: [], low: LOW, time: TIME,
     cloudU: !NIGHT && !LOW ? { value: 0, scale: SCALE } : null,
@@ -542,16 +542,24 @@ function build(scene, opts = {}) {
   const solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
   add(new THREE.Mesh(W.solid.geometry(), solidMat)).name = 'solid';
   if (W.overhead.tris) add(new THREE.Mesh(W.overhead.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 }))).name = 'overhead'; // own material: add() decorates each material once // free walk: things people walk under (left out of the ground read from above)
+  if(W.parkTrim.tris){
+    const trim=add(new THREE.Mesh(W.parkTrim.geometry(),new THREE.MeshStandardMaterial({
+      vertexColors:true,roughness:.94,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
+    })),false,true);
+    trim.name='Park paving edging';trim.userData.fwSolid=false;
+  }
   const gm = groundMaterial(groundTex, SCALE); disposables.push(groundTex);
   if (NIGHT) gm.color.setRGB(.62, .7, .95);
   add(new THREE.Mesh(W.ground.geometry(), gm), false, true).name = 'ground';
   const marksMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   add(new THREE.Mesh(W.marks.geometry(), marksMat), false, true).name = 'road marks';
+  const facadeMats={};
   for (const s of Object.keys(FACADE)) {
     if (!W.facade[s].tris) continue;
     const mat = facadeMaterial(facadeTex[s], LIT, s === 'office' ? 0.45 : s === 'deco' ? 0.7 : 0.85, s === 'office' ? .75 : s === 'deco' ? .3 : .12);
     if (LIT && !NIGHT) mat.emissiveIntensity = 1.5; // dusk (the story sets' lit windows)
     disposables.push(facadeTex[s].map); if (facadeTex[s].emissive) disposables.push(facadeTex[s].emissive);
+    facadeMats[s]=mat;
     add(new THREE.Mesh(W.facade[s].geometry(), mat)).name = 'facade ' + s;
   }
   if (W.glowSolid.tris) add(new THREE.Mesh(W.glowSolid.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })), false, false).name = 'lit';
@@ -561,6 +569,8 @@ function build(scene, opts = {}) {
   buildSigns(W, add, disposables);
   if (NIGHT) buildNightFx(W, add, disposables);
   buildWheel(W, solidMat, disposables, opts.onArtReady);
+  const glaze=buildUpperGlazing(W,facadeMats);
+  buildCarousel(W, disposables);
   buildHarborArt(W);
   if (W.clouds && W.clouds.tris) add(new THREE.Mesh(W.clouds.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, emissive: new THREE.Color(.16, .17, .19) })), false, false).name = 'clouds';
 
@@ -597,6 +607,7 @@ function build(scene, opts = {}) {
       W.glowMat.uniforms.uTime.value = t;
       if (camera && renderer) { const h = renderer.domElement.height; W.glowMat.uniforms.uScale.value = SCALE * h / (2 * Math.tan(camera.fov * Math.PI / 360)); }
     }
+    glaze?.update(camera);
     for (const a of W.animated) a(t, dt);
   }
   function stats() {
@@ -615,7 +626,7 @@ function build(scene, opts = {}) {
   setCurrent((W.places.find(q => q.state === 'current') || {}).id);
   return {
     time: TIME, quality: LOW ? 'low' : 'high', setCurrent,
-    group, harbor: W.harbor, places: W.places, route: (a, b) => streetRoute(W, a, b), sun, hemi, fogColor, night: NIGHT, focusShadows, update, stats,
+    group, harbor: W.harbor, upperGlazing:glaze, places: W.places, route: (a, b) => streetRoute(W, a, b), sun, hemi, fogColor, night: NIGHT, focusShadows, update, stats,
     bounds: { x0: -108, x1: 108, z0: -74, z1: 66 },
     // The town plan for street level (adventure/free-walk): blocks, road ribbons, street segments between blocks, the
     // instanced props (trees, lamps, ...: { mesh, list }), the coast and the named landmarks. Map units, y up.
@@ -826,6 +837,11 @@ function sinkOf(W) {
 }
 const left = (W, x, z, kind, o) => !!(W.skip && !W.sinking && W.skip(x, z, kind, o, W));
 const outFor = (W, x, z, kind, o) => left(W, x, z, kind, o) ? sinkOf(W) : W;
+// The exact normalized glass apertures within each facade atlas cell.
+const UPPER_APERTURES=Object.freeze({
+  brick:[42,30,86,90], plaster:[44,26,84,88], apartment:[22,30,106,86],
+  deco:[30,38,104,84], office:[5,4,123,98], industrial:[10,17,118,35]
+});
 function building(W, o) {
   W = outFor(W, o.x, o.z, 'building', o);
   const st = FACADE[o.style], fr = frame(o.x, o.z, o.ry || 0), hw = o.w / 2, hd = o.d / 2, y0 = o.y0 ?? BLOCK_Y;
@@ -841,7 +857,45 @@ function building(W, o) {
       const a = corners[k], b = corners[(k + 1) % 4], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const bays = Math.max(1, Math.round(len / s.bay)), u1 = bays / 4, v0 = (yA - y0 - (style === 'shop' ? 0 : shopH)) / s.floor / 4 + vOff, v1 = v0 + (yB - yA) / s.floor / 4;
       const cA = C('#ffffff').multiplyScalar(aoA), cB = C('#ffffff').multiplyScalar(aoB);
-      B.quad([a[0], yA, a[1]], [b[0], yA, b[1]], [b[0], yB, b[1]], [a[0], yB, a[1]], cB, cA, [uOff, v0, uOff + u1, v0, uOff + u1, v1, uOff, v1], tint);
+      const opening=UPPER_APERTURES[style];
+      if(W.walk&&!W.sinking&&opening&&o.floors>=2&&len>=2.3){
+        // Preserve the exact atlas UV on the remaining masonry and on the
+        // far-only inserts. Only replace openings on floors above street level.
+        const yBase=y0+shopH;
+        const start=Math.round((yA-yBase)/s.floor),count=Math.round((yB-yA)/s.floor);
+        for(let row=0;row<count;row++){
+          const lo=yA+row*s.floor, hi=lo+s.floor;
+          const low=cA.clone().lerp(cB,row/count),high=cA.clone().lerp(cB,(row+1)/count);
+          const va=v0+row/4;
+          const face=(l,r,d,u,batch=B)=>{
+            const aa=[lerp(a[0],b[0],l),lerp(lo,hi,d),lerp(a[1],b[1],l)];
+            const bb=[lerp(a[0],b[0],r),aa[1],lerp(a[1],b[1],r)];
+            const ct=low.clone().lerp(high,u),cb=low.clone().lerp(high,d);
+            const lu=uOff+l*u1,ru=uOff+r*u1,dv=va+d/4,uv=va+u/4;
+            batch.quad(aa,bb,[bb[0],lerp(lo,hi,u),bb[2]],[aa[0],lerp(lo,hi,u),aa[2]],ct,cb,[lu,dv,ru,dv,ru,uv,lu,uv],tint);
+          };
+          const level=start+row,col0=Math.round(uOff*4),atlasRow=((3-Math.round(va*4))%4+4)%4;
+          // Leave the high tower (too far above a walking camera) and
+          // industrial no-window atlas cells exactly as originally painted.
+          if(level<1 || level>3 || (style==='industrial' && atlasRow%2)){face(0,1,0,1);continue;}
+          for(let j=0;j<bays;j++){
+            const left=(j+opening[0]/128)/bays,right=(j+opening[2]/128)/bays,lb=j/bays,rb=(j+1)/bays;
+            const sill=(128-opening[3])/128,head=(128-opening[1])/128;
+            face(lb,rb,0,sill);face(lb,rb,head,1);face(lb,left,sill,head);face(right,rb,sill,head);
+            const dx=b[0]-a[0],dz=b[1]-a[1],nx=-dz/len,nz=dx/len;
+            const center=(left+right)/2,xx=lerp(a[0],b[0],center),zz=lerp(a[1],b[1],center);
+            const base=Math.floor(xx/12)+':'+Math.floor(zz/12);
+            let id=base,n=0,D=W.upperGlass.get(id);
+            while(D?.points.length>=48){id=base+'.'+(++n);D=W.upperGlass.get(id);}
+            if(!D){D={near:new Batch(),pane:new Batch(),far:new Map(),lit:new Batch(),points:[]};W.upperGlass.set(id,D);}
+            if(!D.far.has(style))D.far.set(style,new Batch({uv:true,tint:true}));
+            face(left,right,sill,head,D.far.get(style));
+            const w=(right-left)*len,h=(head-sill)*s.floor,y=lo+sill*s.floor;
+            const balcony=style==='apartment'&&((atlasRow+col0+j)%2===0);
+            upperRoom(W,D,{x:xx,z:zz,y,w,h,nx,nz,dx:dx/len,dz:dz/len,side:k,floor:level,cell:j+level*13,style,balcony,ry:Math.atan2(-dz,dx)});
+          }
+        }
+      }else B.quad([a[0], yA, a[1]], [b[0], yA, b[1]], [b[0], yB, b[1]], [a[0], yB, a[1]], cB, cA, [uOff, v0, uOff + u1, v0, uOff + u1, v1, uOff, v1], tint);
     }
   };
   const aoAt = y => 0.74 + 0.26 * sstep(0, 2.6, y - y0);
@@ -861,6 +915,100 @@ function building(W, o) {
   else if (roof === 'gable') gableRoof(W, fr, o.w + .3, o.d + .3, top, o.roofH || Math.min(o.w, o.d) * .45, rc, o.tint);
   if (o.shop && o.awning) awnings(W, fr, o.w, o.d, y0 + shopH - 0.15, o.awning, o.awningSides || [0]);
   return top;
+}
+// True upper windows for generated facade families. Rooms
+// are real local recesses: masonry surrounds an empty hole at the wall plane.
+function upperRoom(W,D,a){
+  const {x,z,y,w,h,nx,nz,dx,dz,ry,cell,style,balcony}=a;
+  const q=(u,v,f)=>[x+dx*u+nx*f,y+v,z+dz*u+nz*f];
+  const L=-w/2,R=w/2,wall=style==='office'?.051:.095,dep=style==='industrial'?.44:.72,glass=wall+.045,fac=[nx,0,nz];
+  const B=D.near;
+  const face=(b,p,e,r,s,c,dir)=>b.quadF(q(...p),q(...e),q(...r),q(...s),c,c,dir);
+  const stone=C(style==='office'?'#b6c5cc':'#cabda6');
+  const frame=C(style==='industrial'?'#9eacaa':style==='office'?'#b9c9d3':'#eee1c8'),wood=C('#8e6249');
+  const decor=cell%3===0?'#526977':cell%3===1?'#80785e':'#78667e';
+  const rear=C(W.NIGHT?'#514438':decor),carpet=C(W.NIGHT?'#3e332c':'#5b5856');
+  // Reveals and bounded interior extend behind the transparent plane.
+  for(const [l,dir] of [[L,[dx,0,dz]],[R,[-dx,0,-dz]]])
+    face(B,[l,0,.005],[l,0,-dep],[l,h,-dep],[l,h,.005],stone,dir);
+  face(B,[L,0,.006],[R,0,.006],[R,0,-dep],[L,0,-dep],stone,[0,1,0]);
+  face(B,[L,h,.006],[R,h,.006],[R,h,-dep],[L,h,-dep],stone,[0,-1,0]);
+  face(B,[L,0,-dep],[R,0,-dep],[R,h,-dep],[L,h,-dep],rear,fac);
+  face(B,[L,.012,-dep],[R,.012,-dep],[R,.012,-wall],[L,.012,-wall],carpet,[0,1,0]);
+  const box=(u,v,f,ww,hh,dd,col)=>B.add(P.box,M(...q(u,v,f),ww,hh,dd,ry),col);
+  const bar=.018;
+  const mullions=style==='apartment'?[-w/6,w/6]:style==='industrial'?[-w/4,0,w/4]:[0];
+  for(const u of [L+bar*.5,R-bar*.5,...mullions])box(u,0,-wall,bar,h,.028,frame);
+  const transom=style==='brick'?[h*.49]:style==='plaster'?[h*40/62]:[];
+  for(const v of [0,...transom,h-bar])box(0,v,-wall,w,bar,.027,frame);
+  if(balcony){
+    const rail=C('#637a83');
+    box(0,-.021,.105,w+.083,.036,.22,stone);
+    for(const u of [L+.015,-w*.24,0,w*.24,R-.015])box(u,0,.18,.015,h*.34,.016,rail);
+    box(0,h*.34,.18,w,.022,.023,rail);
+  }
+  // A lit room: a small table with actual legs and a shade; other bays show
+  // a shelf and ceramic objects. The painted far atlas is not in this draw.
+  if(style==='industrial'){
+    box(0,.027,-.26,w*.70,h*.40,.09,C('#786957'));
+  }else if(cell%2===0){
+    box(-w*.11,.142,-.50,w*.66,.03,.185,wood);
+    for(const u of [-w*.39,w*.17])box(u,.018,-.49,.031,.13,.032,wood);
+    box(w*.12,.17,-.52,.018,.094,.018,frame);
+    B.add(P.cyl8,M(...q(w*.12,.244,-.52),.07,.081,.07,ry),C('#fcdda4'));
+    if(W.NIGHT)D.lit.add(P.cyl8,M(...q(w*.12,.247,-.52),.0705,.075,.0705,ry),C('#f6bc6e'));
+  }else{
+    for(const v of [.12,.24])box(0,v,-.54,w*.79,.024,.18,wood);
+    for(const [u,v,c] of [[-.23,.142,'#c88c71'],[0,.263,'#dfc49f'],[.23,.263,'#9bb6a8']])
+      B.add(P.cyl8,M(...q(u*w,v,-.51),.031,.066,.036,ry),C(c));
+  }
+  const tint=C(W.NIGHT?'#a6b0cc':'#c3e1ed');
+  face(D.pane,[L+bar,bar,-glass],[R-bar,bar,-glass],[R-bar,h-bar,-glass],[L+bar,h-bar,-glass],tint,fac);
+  const pos=q(0,h/2,0);
+  D.points.push({x:pos[0],z:pos[2]});
+  W.upperWindows.push({...a, paneDepth:glass, roomDepth:dep});
+}
+function buildUpperGlazing(W,atlases){
+  if(!W.upperGlass.size)return null;
+  const T=THREE, nearMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.84});
+  const glass=new T.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:W.NIGHT?.19:.25,roughness:.18,
+    metalness:.05,depthWrite:false,side:T.FrontSide});
+  const amber=new T.MeshBasicMaterial({vertexColors:true});
+  const tiles=[];
+  const mesh=(G,B,mat,name)=>{const m=new T.Mesh(B.geometry(),mat);m.name=name;G.add(m);W.disposables.push(m.geometry);return m;};
+  for(const [id,D] of W.upperGlass){
+    const far=new T.Group(),close=new T.Group();
+    far.name='Upper glass atlas '+id;close.name='Upper open rooms '+id;
+    for(const [style,geo] of D.far)mesh(far,geo,atlases[style],'Painted '+style+' upper windows far only');
+    const interior=mesh(close,D.near,nearMat,'Upper room interiors');
+    interior.receiveShadow=false;
+    const pane=mesh(close,D.pane,glass,'Actual upper glass panes');pane.renderOrder=2;
+    if(D.lit.tris)mesh(close,D.lit,amber,'Upper room warm lamps');
+    close.visible=false; W.group.add(far,close);
+    tiles.push({far,close,points:D.points,detailTris:close.children.reduce((s,m)=>s+m.geometry.attributes.position.count/3,0)});
+  }
+  W.disposables.push(nearMat,glass,amber);
+  const update=c=>{
+    if(!c)return;
+    const x=c.position.x/W.scale,z=c.position.z/W.scale;
+    const near=[];
+    for(const t of tiles){
+      let d2=Infinity;
+      for(const p of t.points)d2=Math.min(d2,(p.x-x)**2+(p.z-z)**2);
+      const lim=(t.close.visible?55:48)/W.scale;
+      if(d2<=lim*lim)near.push({t,d2});
+    }
+    const selected=new Set();
+    const limit=W.low?2:4,maxTris=W.low?15000:32000;
+    let numTris=0;
+    for(const {t} of near.sort((a,b)=>a.d2-b.d2)){
+      if(selected.size===limit)break;
+      if(numTris+t.detailTris>maxTris)continue;
+      numTris+=t.detailTris;selected.add(t);
+    }
+    for(const t of tiles){t.close.visible=selected.has(t);t.far.visible=!t.close.visible;}
+  };
+  return {update,tiles,windows:W.upperWindows};
 }
 function shade(c, k) { return c.clone().multiplyScalar(k); }
 /** Baked-look ambient occlusion: a soft dark skirt on the ground around a convex footprint (multiply blended). */
@@ -1487,7 +1635,21 @@ function townSquare(W) {
     path(b.pts); c.fillStyle = '#eadfca'; c.fill(); c.save(); path(b.pts); c.clip();
     c.strokeStyle = 'rgba(176,150,120,.35)'; c.lineWidth = .08 * S;
     for (let k = -8; k <= 8; k++) { c.beginPath(); const a = fr.p(k, -6), bb = fr.p(k, 6); c.moveTo(X(a[0]), Y(a[1])); c.lineTo(X(bb[0]), Y(bb[1])); c.stroke(); }
-    c.fillStyle = PAL.park; for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const q = fr.p(sx * (b.w / 2 - 1.6), sz * (b.d / 2 - 1.6)); c.beginPath(); c.arc(X(q[0]), Y(q[1]), 1.1 * S, 0, TAU); c.fill(); }
+    for (const [sx, sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]) {
+      const [x,z]=fr.p(sx*(b.w/2-1.6),sz*(b.d/2-1.6));
+      const ring=(radius,colour)=>{c.beginPath();c.arc(X(x),Y(z),radius*S,0,TAU);c.fillStyle=colour;c.fill();};
+      if(W.walk){
+        // Ground-level surrounding material; the older raised visible planter
+        // above this texture still supplies exactly the same collision.
+        ring(1.125,'#746b56');ring(1.084,'#c8b798');ring(1.002,'#69634b');ring(.947,'#7f9a5e');
+        c.lineWidth=.027*S;c.strokeStyle='#aa9879';
+        for(let k=0;k<16;k++){
+          const a=k*TAU/16;c.beginPath();
+          c.moveTo(X(x+Math.cos(a)*1.008),Y(z+Math.sin(a)*1.008));
+          c.lineTo(X(x+Math.cos(a)*1.077),Y(z+Math.sin(a)*1.077));c.stroke();
+        }
+      }else ring(1.1,PAL.park);
+    }
     c.restore();
   });
   // Authored art is optional. Keep the original geometry for the free-walk height field.
@@ -1502,6 +1664,8 @@ function townSquare(W) {
   if (art) {
     const model = art.clone(true);
     model.name = 'Old Town park fountain'; model.position.set(b.x, y, b.z); W.group.add(model);
+    detailParkFountain(W, model);
+    animateParkFountain(W, model);
     const geometry = fountainSolid.geometry(), material = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
     const proxy = new THREE.Mesh(geometry, material); proxy.name = 'Old Town park fountain collision';
     proxy.userData.fwSolid = true; W.group.add(proxy); W.disposables.push(geometry, material);
@@ -1510,7 +1674,25 @@ function townSquare(W) {
     const [tx, tz] = fr.p(sx * (b.w / 2 - 1.6), sz * (b.d / 2 - 1.6));
     const parkArt = sx === sz ? 'oldParkBroad' : 'oldParkUpright';
     addInst(W, 'trees', { x: tx, y, z: tz, s: rnd(.8, .95), parkArt });
+    if (W.walk) {
+      // A slim, flush segmented stone ring reads at eye level rather than
+      // relying just on the distant, filtered terrain texture.
+      for(let k=0;k<24;k++){
+        const a=k*TAU/24+.012,b=(k+1)*TAU/24-.012;
+        const v=(q,r)=>[tx+Math.cos(q)*r,y+.009,tz+Math.sin(q)*r];
+        const c=C(['#baac95','#cabca5','#b9ab9a'][k%3]);
+        W.parkTrim.quadF(v(a,.995),v(b,.995),v(b,1.099),v(a,1.099),c,c,[0,1,0]);
+      }
+      W.solid.add(P.cyl20, M(tx, y, tz, .80, .12, .80), C('#9b856a'));
+      W.solid.add(P.cyl20, M(tx, y + .12, tz, .83, .045, .83), C('#d5bf99'));
+      W.solid.add(P.cyl20, M(tx, y + .165, tz, .72, .013, .72), C('#65634a'));
+      for (let i = 0; i < 8; i++) {
+        const a = i * TAU / 8;
+        W.solid.add(P.ico, M(tx + .53 * Math.cos(a), y + .17, tz + .53 * Math.sin(a), .13, .09, .11), C(i % 2 ? '#6b814f' : '#4f693e'));
+      }
+    }
   }
+  if (W.walk) furnishFountainSquare(W, fr, y, b.w);
   // clock tower on the back corner
   const [cx, cz] = fr.p(-b.w / 2 + 1.4, -b.d / 2 + 1.4), ct = frame(cx, cz, fr.ry);
   W.solid.add(P.box, M(cx, y, cz, 1.7, 7.2, 1.7, fr.ry), C('#efe2c6'), { ao: .25 });
@@ -1527,6 +1709,234 @@ function townSquare(W) {
   }
   for (let k = 0; k < 7; k++) { const [px, pz] = fr.p(rnd(-b.w / 2 + 1, b.w / 2 - 1), rnd(-b.d / 2 + 1, b.d / 2 - 1)); if (Math.hypot(px - b.x, pz - b.z) > 2.1) addInst(W, 'people', { x: px, y, z: pz, s: 1, color: pick(PAL.car) }); }
   pool(W, b.x, b.z, 3, '#ffd9a0', .4);
+}
+
+/** Two outward-clear seating bays, with room on all four approaches to the fountain. */
+function furnishFountainSquare(W, square, y, width) {
+  const iron = C('#263d3a'), brass = C('#bb9964'), boards = ['#af7542', '#bd8650', '#935d38'].map(C);
+  for (const side of [-1, 1]) {
+    const [x,z] = square.p(side * Math.max(2.9, width * .27), 0);
+    const f = frame(x, z, square.ry - side * Math.PI / 2);
+    const piece = (proto, lx, h, lz, w, dy, d, color, tilt = 0) => {
+      const [px,pz] = f.p(lx, lz);
+      W.solid.add(proto, M(px,y+h,pz,w,dy,d,f.ry,tilt),color);
+    };
+    for (const a of [-.27,.27]) {
+      piece(P.box,a,0,.04,.037,.145,.145,iron);
+      piece(P.box,a,.025,-.092,.033,.275,.037,iron,-.14);
+      piece(P.box,a,.189,.034,.036,.043,.146,iron);
+      piece(P.cyl8,a,.231,.12,.020,.016,.020,brass);
+    }
+    piece(P.box,0,.127,.005,.62,.028,.191,C('#755034'));
+    for (let i=0;i<4;i++) piece(P.box,0,.155,-.07+i*.041,.62,.018,.036,boards[i%3]);
+    for (let i=0;i<3;i++) piece(P.box,0,.215+i*.036,-.098-i*.005,.62,.029,.017,boards[(i+1)%3],-.14);
+    piece(P.box,0,.304,-.112,.64,.018,.025,iron);
+
+    const [bx,bz] = square.p(side * Math.max(2.9, width * .27), .76);
+    W.solid.add(P.cyl12,M(bx,y,bz,.10,.24,.10),iron);
+    for(let i=0;i<12;i++){
+      const a=i*TAU/12;
+      W.solid.add(P.box,M(bx+.096*Math.cos(a),y+.026,bz+.096*Math.sin(a),.023,.200,.012,-a+Math.PI/2),boards[i%3]);
+    }
+    W.solid.add(P.cyl12,M(bx,y+.235,bz,.108,.024,.108),iron);
+    W.solid.add(P.cyl12,M(bx,y+.26,bz,.096,.009,.096),brass);
+    W.solid.add(P.cyl12,M(bx,y+.269,bz,.075,.006,.075),C('#152221'));
+  }
+}
+
+function detailParkFountain(W, model) {
+  const stone = new Batch(), jade = C('#477c78'), pale = C('#c9bca1'), gold = C('#a78452');
+  // The transparent water reveals the ceramic floor, including the slim grout gaps.
+  stone.add(P.cyl20, M(0,.263,0,1.42,.006,1.42), C('#a9aa92'));
+  for (let band=0;band<7;band++) {
+    const inner=.34+band*.15, outer=inner+.144, n=32+band*6;
+    for(let tile=0;tile<n;tile++){
+      const a=(tile+(band%2)*.5)*TAU/n+.005, b=a+TAU/n-.010;
+      const point=(r,h)=>[r*Math.cos(h),.274,r*Math.sin(h)];
+      const accent=band===0||band===6||((tile+3*band)%11<2);
+      const color=(accent?jade:pale).clone().multiplyScalar(.87+.13*((tile*17+band*7)%9)/8);
+      stone.quadF(point(inner,a),point(inner,b),point(outer,b),point(outer,a),color,color,[0,1,0]);
+    }
+  }
+  // A bronze bead and recessed ceramic panels give the rim a readable profile at street level.
+  for (let i=0;i<48;i++){
+    const a=i*TAU/48, radius=1.685;
+    stone.add(P.box,M(radius*Math.cos(a),.202,radius*Math.sin(a),.158,.042,.025,-a+Math.PI/2),i%4===0?gold:jade);
+  }
+  for(const [radius,y,thickness] of [[1.692,.196,.009],[1.692,.249,.009],[.355,.413,.012],[.538,1.043,.009]]){
+    const trim = new THREE.TorusGeometry(radius,thickness,5,64).rotateX(-Math.PI/2).translate(0,y,0);
+    const plain = trim.toNonIndexed();
+    stone.add(plain,M(0,0,0),gold);
+    trim.dispose();plain.dispose();
+  }
+  const geo=stone.geometry(), mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.68});
+  const waterClock = { value: 0 };
+  mat.onBeforeCompile = shader => {
+    shader.uniforms.fountainWaterClock = waterClock;
+    shader.vertexShader = 'varying vec3 fountainTile;\n' + shader.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nfountainTile = position;');
+    shader.fragmentShader = 'varying vec3 fountainTile; uniform float fountainWaterClock;\n' + shader.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        if (fountainTile.y > .258 && fountainTile.y < .278) {
+          vec2 p = fountainTile.xz;
+          float a = sin(dot(p, vec2(26.0, 19.0)) + sin(p.y * 18.0 - fountainWaterClock * 2.2));
+          float b = sin(dot(p, vec2(-17.0, 33.0)) + sin(p.x * 13.0 + fountainWaterClock * 1.7));
+          float caustic = smoothstep(.79, 1.0, 1.0 - abs(a + .53 * b));
+          diffuseColor.rgb *= .92 + .18 * caustic;
+        }`);
+  };
+  mat.customProgramCacheKey = () => 'old-town-fountain-mosaic';
+  const detail=new THREE.Mesh(geo,mat);detail.name='Fountain ceramic and bronze detail';
+  model.add(detail);W.disposables.push(geo,mat);
+  W.animated.push(time => { waterClock.value = time; });
+}
+
+/** Animate the authored jets and their six contact points. */
+function animateParkFountain(W, model) {
+  const jets = model.getObjectByName(THREE.PropertyBinding.sanitizeNodeName('Water jets and droplets • visual'));
+  const baked = model.getObjectByName(THREE.PropertyBinding.sanitizeNodeName('Contact ripples • visual'));
+  if (!jets?.isMesh || !baked?.geometry) return;
+  const vertices = baked.geometry.attributes.position, points = [];
+  // The approved GLB groups two rings of 48 vertices at each impact, in authored order.
+  const verticesPerImpact = 96;
+  if (vertices.count !== 6 * verticesPerImpact) return;
+  for (let i = 0; i < vertices.count; i += verticesPerImpact) {
+    const center = new THREE.Vector3();
+    for (let j = i; j < i + verticesPerImpact; j++) {
+      center.x += vertices.getX(j);
+      center.y += vertices.getY(j);
+      center.z += vertices.getZ(j);
+    }
+    points.push(center.divideScalar(verticesPerImpact));
+  }
+  // In the approved GLB each 91-vertex jet group has a 75-vertex arc followed by two static splash spikes.
+  // Draw the arc alone so the animated spray is the only water thrown back up at impact.
+  const arcVertices = 75, groupVertices = 91, index = jets.geometry.index;
+  if (index && jets.geometry.attributes.position.count === points.length * groupVertices) {
+    const arc = jets.geometry.clone();
+    arc.setIndex(Array.from(index.array).filter(vertex => vertex % groupVertices < arcVertices));
+    jets.geometry = arc;
+    W.disposables.push(arc);
+  }
+  const jetTime = { value: 0 }, flow = jets.material.clone();
+  flow.onBeforeCompile = shader => {
+    shader.uniforms.fountainTime = jetTime;
+    shader.vertexShader = 'varying vec3 fountainJet;\n' + shader.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nfountainJet = position;');
+    shader.fragmentShader = 'varying vec3 fountainJet; uniform float fountainTime;\n' + shader.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float travelled = length(fountainJet.xz);
+        float streak = sin(travelled * 58.0 - fountainTime * 32.0)
+                     + 0.47 * sin(travelled * 101.0 - fountainTime * 47.0 + fountainJet.z * 9.0);
+        diffuseColor.rgb *= 0.72 + 0.49 * smoothstep(0.1, 1.4, streak);`);
+  };
+  flow.transparent = true; flow.opacity = .58; flow.depthWrite = false;
+  jets.renderOrder = 2;
+  flow.customProgramCacheKey = () => 'old-town-fountain-flow';
+  jets.material = flow;
+
+  const water = model.getObjectByName(THREE.PropertyBinding.sanitizeNodeName('Upper surface of basin water'));
+  const cup = model.getObjectByName(THREE.PropertyBinding.sanitizeNodeName('Upper cup water'));
+  if (water?.isMesh && cup?.isMesh) {
+    const surface = water.material.clone();
+    surface.roughness = .23; surface.metalness = .04;
+    surface.transparent = true; surface.depthWrite = false;
+    water.renderOrder = cup.renderOrder = 1;
+    const impacts = points.map((p, i) => `jetImpact(p, vec2(${p.x.toFixed(4)}, ${p.z.toFixed(4)}), ${(i * .91).toFixed(2)}, slope, foam);`).join('\n');
+    surface.onBeforeCompile = shader => {
+      shader.uniforms.fountainTime = jetTime;
+      shader.vertexShader = 'varying vec3 fountainSurface;\n' + shader.vertexShader
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nfountainSurface = position;');
+      shader.fragmentShader = `varying vec3 fountainSurface;
+        uniform float fountainTime;
+        void jetImpact(vec2 p, vec2 center, float seed, inout vec2 slope, inout float foam) {
+          vec2 delta = p - center;
+          if (dot(delta, delta) > .0784) return;
+          vec2 forward = normalize(center), side = vec2(-forward.y, forward.x);
+          float along = dot(delta, forward), across = dot(delta, side);
+          float t = fountainTime;
+          // The angled stream pushes a narrow tongue of disturbed water past the landing point.
+          float tongue = max(along + .032, 0.0);
+          float width = .018 + tongue * .33;
+          float bent = across + (.006 + tongue * .10) * sin(t * 8.0 + along * 35.0 + seed);
+          float tail = (1.0 - smoothstep(.035, .19, along)) * smoothstep(-.050, -.016, along);
+          float wake = (1.0 - smoothstep(width * .4, width, abs(bent))) * tail;
+          float churn = sin(along * 110.0 - t * 19.0 + seed)
+                      * sin(across * 125.0 + along * 28.0 + t * 12.0);
+          float core = 1.0 - smoothstep(.007, .036, length(vec2(along * .76, bent)));
+          foam = max(foam, core * (.57 + .19 * churn) + wake * .46 * smoothstep(.12, .83, churn));
+          // Broken, off-axis capillary crests survive beyond the spray, then blend into the basin.
+          float reach = length(vec2(along * .72, across * 1.23));
+          float scatter = sin(along * 23.0 + across * 49.0 + t * 4.0 + seed);
+          float crest = cos(reach * 76.0 - t * 16.0 + scatter * .9);
+          float decay = (1.0 - smoothstep(.032, .18, reach)) * smoothstep(.015, .045, reach);
+          slope += (forward * crest + side * scatter * .7) * decay * .13
+                 + (forward * churn + side * scatter) * wake * .07;
+        }
+      ` + shader.fragmentShader.replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+        vec2 p = fountainSurface.xz;
+        vec2 slope = vec2(sin(dot(p, vec2(9.0, 13.0)) - fountainTime * 3.2),
+                          sin(dot(p, vec2(14.0, -7.0)) + fountainTime * 2.4)) * .047;
+        float foam = 0.0;
+        if (fountainSurface.y < .5) {
+          ${impacts}
+        }
+        normal = normalize(normal + mat3(viewMatrix) * vec3(slope.x, 0.0, slope.y));
+        float glancing = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
+        diffuseColor.rgb = mix(vec3(.033, .18, .177), vec3(.22, .43, .48), glancing * .66);
+        float depth = 1.0 - smoothstep(.70, 1.41, length(p));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.61, .79, .77), foam * .72);
+        diffuseColor.a = min(.82, .22 + depth * .12 + glancing * .44 + foam * .44);
+      `);
+    };
+    surface.customProgramCacheKey = () => 'old-town-fountain-water';
+    water.material = cup.material = surface;
+    W.disposables.push(surface);
+  }
+
+  const splashGeometry = new THREE.BufferGeometry(), origins = [], flight = [];
+  points.forEach((p, impact) => {
+    for (let i = 0; i < 9; i++) {
+      origins.push(p.x, p.y + .001, p.z);
+      const bearing = Math.atan2(p.z, p.x);
+      flight.push((i * .618 + impact * .137) % 1, bearing + Math.sin(i * 2.399 + impact) * 1.39, .31 + .14 * ((i + impact) % 5));
+    }
+  });
+  splashGeometry.setAttribute('position', new THREE.Float32BufferAttribute(origins, 3));
+  splashGeometry.setAttribute('flight', new THREE.Float32BufferAttribute(flight, 3));
+  const splashMaterial = new THREE.ShaderMaterial({
+    uniforms: { fountainTime: jetTime, focalPixels: { value: 360 } },
+    transparent: true, depthWrite: false,
+    vertexShader: `attribute vec3 flight; uniform float fountainTime; uniform float focalPixels; varying float fade;
+      void main() {
+        float lifetime = .16 + .20 * flight.z;
+        float age = fract(fountainTime / lifetime + flight.x);
+        float elapsed = age * lifetime;
+        vec3 p = position + vec3(cos(flight.y) * elapsed * (.19 + .28 * flight.z),
+          0.72 * flight.z * age * (1.0 - age), sin(flight.y) * elapsed * (.19 + .28 * flight.z));
+        vec4 eye = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * eye;
+        gl_PointSize = clamp(focalPixels * .020 / max(1.0, -eye.z), 1.0, 3.4);
+        fade = smoothstep(0.0, .12, age) * (1.0 - smoothstep(.5, 1.0, age));
+      }`,
+    fragmentShader: `varying float fade;
+      void main() {
+        float a = 1.0 - smoothstep(.18, .5, length(gl_PointCoord - .5));
+        gl_FragColor = vec4(.78, .93, .98, a * fade * .43);
+      }`
+  });
+  const splash = new THREE.Points(splashGeometry, splashMaterial);
+  splash.name = 'Fountain impact spray'; splash.renderOrder = 3;
+  splashGeometry.computeBoundingSphere(); splashGeometry.boundingSphere.radius += .3;
+  splash.onBeforeRender = renderer => {
+    splashMaterial.uniforms.focalPixels.value = renderer.domElement.height;
+  };
+  model.add(splash);
+  W.disposables.push(splashGeometry, splashMaterial);
+
+  baked.visible = false;
+  W.disposables.push(flow);
+  W.animated.push(time => { jetTime.value = time; });
 }
 
 /* ---- Market Row: stalls, string lights, the market hall */
@@ -1633,11 +2043,12 @@ function docks(W) {
   // Dockside Hangar (barrel vault, doors open to the south)
   const hx = -13.6, hz = 45.4, hl = 11.2, hw = 9.6, hfr = frame(hx, hz, Math.PI / 2);
   for (const sx of [-1, 1]) W.solid.add(P.box, M(hx + sx * (hw / 2 - .1), LAND_Y, hz, .2, 1.4, hl), C('#7b8b96'), { ao: .3 });
-  vault(W.solid, hfr, 0, 0, hl, hw / 2, .82, LAND_Y + 1.4, C('#9fb1bd'), C('#8b9eab'), C('#8296a4'), 14);
-  for (let k = -2; k <= 2; k++) { const zz = hz + k * hl / 5; W.solid.add(P.box, M(hx, LAND_Y + 1.4 + hw / 2 * .82 - .05, zz, .5, .18, .25), C('#6f7f8b')); }
+  const canopy=W.walk?W.overhead:W.solid;
+  vault(canopy, hfr, 0, 0, hl, hw / 2, .82, LAND_Y + 1.4, C('#9fb1bd'), C('#8b9eab'), C('#8296a4'), 14);
+  for (let k = -2; k <= 2; k++) { const zz = hz + k * hl / 5; canopy.add(P.box, M(hx, LAND_Y + 1.4 + hw / 2 * .82 - .05, zz, .5, .18, .25), C('#6f7f8b')); }
   // front gable: doors and sign
   const fz = hz + hl / 2 + .02;
-  litQuad(W, [hx - 2.6, LAND_Y, fz], [hx + 2.6, LAND_Y, fz], [hx + 2.6, LAND_Y + 3.2, fz], [hx - 2.6, LAND_Y + 3.2, fz], [0, 0, 1], '#ffb35c', '#1c2028');
+  if (!W.walk) litQuad(W, [hx - 2.6, LAND_Y, fz], [hx + 2.6, LAND_Y, fz], [hx + 2.6, LAND_Y + 3.2, fz], [hx - 2.6, LAND_Y + 3.2, fz], [0, 0, 1], '#ffb35c', '#1c2028');
   for (const sx of [-1, 1]) W.solid.add(P.box, M(hx + sx * 3.6, LAND_Y, fz + .12, 2.2, 3.4, .14), C('#c8452f'));
   sign(W, { text: 'DOCKSIDE HANGAR', x: hx, y: LAND_Y + 4.75, z: fz + .05, ry: 0, h: .75, style: 'board', bg: '#1d2430', fg: '#f4c152', glow: '#ff4fa0', board: .1 });
   pool(W, hx, fz + 2.8, 5.2, '#ffb066', .75, LAND_Y + .01, 1.2); glow(W, hx, LAND_Y + 1.8, fz + .3, '#ffb35c', 7, .5);
@@ -2138,6 +2549,136 @@ function techPier(W) {
   W.tech = { x: px, z: pz, top: y + 9 };
 }
 
+// Stitched pavilion canvas: tension between poles, lapped seams, a
+// hanging scalloped valance and a clearly closed double entry flap.
+function fairCanvas(W,x,z,r,wall,roof,y,a,b,n) {
+  const B=W.solid, top=W.walk?W.overhead:B, bands= W.low?3:6;
+  const cream=C('#f3daba'), cord=C('#59412b'), rust=C('#884b38');
+  const p=(q,rad,h)=>[x+Math.cos(q)*rad,y+h,z+Math.sin(q)*rad];
+  const skirt=(q,rad,h,angle)=>p(q,rad,h-.12*Math.sin(Math.PI*angle));
+  const crown=(q,f,angle)=>{
+    const height=wall+roof*Math.pow(1-f,.84)-Math.sin(Math.PI*f)*.46*Math.sin(Math.PI*angle);
+    return p(q,.11+(r*1.05-.11)*f,height);
+  };
+  const seam=(p,q,d=.029)=>beam(top,p,q,d,cream);
+  const onset=Math.PI/2-Math.PI/n;
+  for(let k=0;k<n;k++){
+    const q=onset+k*TAU/n, end=q+TAU/n, mid=(q+end)/2, hue=C(k%2?a:b);
+    for(let c=0;c<4;c++){
+      const u=c/4,v=(c+1)/4, Q=lerp(q,end,u),E=lerp(q,end,v);
+      const scale=f=>r*(1-.027*Math.sin(Math.PI*f));
+      const col=shade(hue,.83+.16*Math.sin(Math.PI*(u+v)/2));
+      B.quadF(p(Q,scale(u),0),p(E,scale(v),0),p(E,scale(v),wall),p(Q,scale(u),wall),col,shade(col,.77),[Math.cos(mid),0,Math.sin(mid)]);
+      top.quadF(skirt(Q,r*1.049,wall-.21,u),skirt(E,r*1.049,wall-.21,v),p(E,r*1.049,wall),p(Q,r*1.049,wall),col,shade(col,.82),[Math.cos(mid),0,Math.sin(mid)]);
+      for(let j=0;j<bands;j++){
+        const f=j/bands,g=(j+1)/bands;
+        top.quadF(crown(Q,f,u),crown(E,f,v),crown(E,g,v),crown(Q,g,u),shade(hue,1.05-g*.13),shade(col,.95),[Math.cos(mid),.7,Math.sin(mid)]);
+      }
+      seam(skirt(Q,r*1.053,wall-.21,u),skirt(E,r*1.053,wall-.21,v),.022);
+    }
+    for(let j=0;j<bands;j++)seam(crown(q,j/bands,0),crown(q,(j+1)/bands,0),.022);
+    rod(B,p(q,r*.99,0),p(q,r*.99,wall),.044,cord);
+    if(k%2===0){
+      const anchor=p(q,r*1.112,.035);
+      rod(B,p(q,r*1.015,wall*.87),anchor,.021,cord);
+      B.add(P.box,M(anchor[0],anchor[1],anchor[2],.12,.07,.12,-q),rust);
+    }
+  }
+  const door=(q,h)=>p(q,r*1.019,h);
+  for(const edge of [onset+.06,onset+TAU/n-.06])rod(B,door(edge,.04),door(edge,wall*.83),.071,cream);
+  rod(B,door(onset+.06,wall*.83),door(onset+TAU/n-.06,wall*.83),.082,rust);
+  const L=onset+.07,R=onset+TAU/n-.07,F=(L+R)/2;
+  for(const [q,e,col] of [[L,F,C('#46283b')],[F,R,C('#553344')]])
+    B.quadF(door(q,.035),door(e,.035),door(e,wall*.81),door(q,wall*.81),col,shade(col,.68),[0,0,1]);
+  rod(B,door(F,.08),door(F,wall*.80),.035,cord);
+  rod(top,p(0,0,wall+roof-.12),p(0,0,wall+roof+.63),.052,cord);
+  const flag=[p(0,0,wall+roof+.60),p(0,.61,wall+roof+.48),p(0,0,wall+roof+.28)];
+  top.tri(...flag,cream);top.tri(flag[0],flag[2],flag[1],cream);
+}
+
+function fairCarousel(W,x,z,y) {
+  const B=W.solid, top=W.walk?W.overhead:B, trim=C('#a87937'), dark=C('#354955'), ivory=C('#f4e3bd'), red=C('#8c263d');
+  const perimeter=2.72,p=(a,r,h)=>[x+Math.cos(a)*r,y+h,z+Math.sin(a)*r];
+  // Actual raised boarding platform and matching closed outer railing; no
+  // additional invisible radius or animated geometry in the contact field.
+  B.add(P.cyl20,M(x,y,z,perimeter,.42,perimeter),dark);
+  B.add(P.cyl20,M(x,y+.399,z,2.65,.058,2.65),trim);
+  const groups=20;
+  for(let k=0;k<groups;k++){
+    const a=k/groups*TAU,b=(k+1)/groups*TAU;
+    rod(B,p(a,perimeter,.43),p(a,perimeter,.92),.069,trim);
+    for(const h of [.55,.91])rod(B,p(a,perimeter,h),p(b,perimeter,h),.039,dark);
+    // Rounded fascia and the canvas's layered valance.
+    top.quadF(p(a,2.82,2.30),p(b,2.82,2.30),p(b,2.82,2.56),p(a,2.82,2.56),k%2?red:ivory,red,[Math.cos((a+b)/2),0,Math.sin((a+b)/2)]);
+    const crest=(r,h)=>top.quadF(p(a,r,h),p(b,r,h),p(b,r,h+.055),p(a,r,h+.055),trim,shade(trim,.78),[Math.cos((a+b)/2),0,Math.sin((a+b)/2)]);
+    crest(2.85,2.325);crest(2.85,2.53);
+    const rr=[2.83,2.45,1.68,.72,.14], hh=[2.58,2.69,2.91,3.27,3.50];
+    for(let j=0;j<rr.length-1;j++){
+      top.quadF(p(a,rr[j],hh[j]),p(b,rr[j],hh[j]),p(b,rr[j+1],hh[j+1]),p(a,rr[j+1],hh[j+1]),shade(k%2?red:ivory,1.05-j*.02),shade(k%2?red:ivory,.9),[Math.cos((a+b)/2),1,Math.sin((a+b)/2)]);
+      beam(top,p(a,rr[j]+.018,hh[j]+.016),p(a,rr[j+1]+.018,hh[j+1]+.016),.024,trim);
+    }
+    const at=p((a+b)/2,2.826,2.444);
+    const lit=k%2?C('#fff1b5'):C('#ffe0a1');
+    top.add(P.ico,M(at[0],at[1],at[2],.064,.064,.064),lit);
+    if(W.NIGHT) glow(W,at[0],at[1],at[2],'#ffd6a1',.51,.48);
+  }
+  B.add(P.cyl12,M(x,y+.43,z,.29,2.1,.29),red);
+  for(const h of [.53,.72,2.18,2.42])B.add(P.cyl12,M(x,y+h,z,.327,.075,.327),trim);
+  top.add(P.ico,M(x,y+3.50,z,.15,.23,.15),trim);
+  W.carousel={x,y,z};
+}
+
+function buildCarousel(W,disposables) {
+  if(!W.carousel)return;
+  const {x,y,z}=W.carousel, B=new Batch(), pole=new Batch(), deck=new Batch(), T=THREE;
+  const shell=C('#b84752'), padding=C('#2b4754'), gold=C('#d7a350'), dark=C('#432839');
+  // Wrap-around open pod, dished floor cushion, curved back/arms and a real
+  // restraint. One shared low-poly geometry, ten moving instances.
+  const ps=(a,r,h)=>[Math.cos(a)*r,h,Math.sin(a)*r*.87];
+  const n=13;
+  for(let k=0;k<n;k++){
+    const a=-2.92+k/n*4.31,b=-2.92+(k+1)/n*4.31;
+    const rise=u=>.26+.32*Math.pow(Math.sin(Math.PI*u),.76);
+    const A=rise(k/n),B0=rise((k+1)/n);
+    const d=[Math.cos((a+b)/2),0,Math.sin((a+b)/2)];
+    B.quadF(ps(a,.38,.04),ps(b,.38,.04),ps(b,.42,B0),ps(a,.42,A),shell,dark,d);
+    B.quadF(ps(a,.32,.13),ps(a,.38,A-.033),ps(b,.38,B0-.033),ps(b,.32,.13),padding,shade(padding,.73),d.map(v=>-v));
+    B.quadF(ps(a,.38,A-.033),ps(a,.42,A),ps(b,.42,B0),ps(b,.38,B0-.033),gold,shade(gold,.82),[0,1,0]);
+  }
+  B.add(P.cyl20,M(0,.021,0,.37,.11,.315),dark);
+  B.add(P.cyl20,M(0,.121,0,.312,.067,.27),padding);
+  rod(B,[-.25,.31,.18],[.28,.31,.18],.026,gold);
+  rod(B,[.28,.12,.18],[.28,.31,.18],.024,gold);
+  rod(B,[-.25,.12,.18],[-.25,.31,.18],.024,gold);
+  pole.add(P.cyl8,M(0,0,0,.029,1.83,.029),gold);
+  for(const h of [.07,1.74])pole.add(P.cyl8,M(0,h,0,.068,.043,.068),dark);
+  deck.add(P.cyl20,M(0,.412,0,2.498,.053,2.498),C('#995f41'));
+  for(let k=0;k<20;k++){
+    const a=k/20*TAU;deck.add(P.box,M(Math.cos(a)*2.44,.467,Math.sin(a)*2.44,.075,.016,.15,-a),gold);
+  }
+  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.64,metalness:.13});
+  const seatMat=mat.clone(),rodMat=mat.clone();
+  const rotor=new T.Group();rotor.name='Midnight carousel rotor';rotor.position.set(x,y,z);
+  const pad=new T.Mesh(deck.geometry(),mat);pad.name='Carousel moving deck';rotor.add(pad);
+  const seats=new T.InstancedMesh(B.geometry(),seatMat,10);seats.name='Carousel ten fitted pods';seats.frustumCulled=false;
+  const rods=new T.InstancedMesh(pole.geometry(),rodMat,10);rods.name='Carousel ride posts';rods.frustumCulled=false;
+  const colors=['#ffffff','#ffe5ac','#cee9ed','#f8d9f1','#d5f2c5'];
+  for(let k=0;k<10;k++){seats.setColorAt(k,C(colors[k%colors.length]));rods.setColorAt(k,C('#ffffff'));}
+  rotor.add(seats,rods);W.group.add(rotor);
+  const set=t=>{
+    rotor.rotation.y=t*.213;
+    for(let k=0;k<10;k++){
+      const a=k/10*TAU,xx=Math.cos(a)*1.91,zz=Math.sin(a)*1.91;
+      rods.setMatrixAt(k,M(xx,.47,zz));
+      const h=.73+.115*Math.sin(t*.94+k*Math.PI*.4);
+      seats.setMatrixAt(k,M(xx,h,zz,1,1,1,-a+.42));
+    }
+    seats.instanceMatrix.needsUpdate=rods.instanceMatrix.needsUpdate=true;
+  };set(0);W.animated.push(set);
+  disposables.push(mat,seatMat,rodMat,pad.geometry,seats.geometry,rods.geometry,
+    {dispose(){seats.dispose?.();rods.dispose?.();}});
+}
+
 /* ---- Midnight Fairground */
 function fairground(W) {
   const area = [[73, -33], [103, -33], [103, 3.2], [73, 3.2]];
@@ -2151,14 +2692,10 @@ function fairground(W) {
   const y = LAND_Y;
   // Ferris wheel facing the camera, rotating
   ferrisWheel(W, 94, -13, y);
-  tent(W, 79.5, -7, 5.4, 1.5, 4.6, y, '#6b3fa0', '#f28c28', 18);
-  tent(W, 76.5, -22.5, 3.2, 1.1, 2.9, y, '#e8473b', '#ffffff', 14);
-  tent(W, 89.5, -26, 2.6, 1, 2.4, y, '#2fa59a', '#f4f0e6', 12);
-  // carousel
-  const kx = 84, kz = -20;
-  W.solid.add(P.cyl20, M(kx, y, kz, 2.6, .3, 2.6), C('#f4c152'));
-  for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; rod(W.solid, [kx + Math.cos(a) * 2.2, y + .3, kz + Math.sin(a) * 2.2], [kx + Math.cos(a) * 2.2, y + 2.1, kz + Math.sin(a) * 2.2], .04, C('#f6efe0')); W.solid.add(P.box, M(kx + Math.cos(a) * 2.2, y + .7, kz + Math.sin(a) * 2.2, .2, .35, .55, -a), C(k % 2 ? '#ffffff' : '#f2c14e')); }
-  tent(W, kx, kz, 2.7, .25, 1.5, y + 2.05, '#e11d2e', '#fff4e0', 20);
+  fairCanvas(W,79.5,-7,5.4,1.5,4.6,y,'#603780','#fab24a',18);
+  fairCanvas(W,76.5,-22.5,3.2,1.1,2.9,y,'#a93246','#f6dfc1',14);
+  fairCanvas(W,89.5,-26,2.6,1,2.4,y,'#1b7778','#dceddb',12);
+  fairCarousel(W,84,-20,y);
   // haunted house
   const hx = 98.5, hz = -26.5, hf = frame(hx, hz, -.12);
   building(W, { x: hx, z: hz, ry: -.12, w: 6, d: 4.6, floors: 2, style: 'plaster', tint: C('#6d5a86'), roof: 'gable', roofColor: C('#3a2f4a'), roofH: 2.2, y0: y });
@@ -2709,7 +3246,36 @@ function paintGround(W) {
     if (b.kind === 'park') {
       c.save(); path(b.pts); c.clip();
       const fr = frame(b.x, b.z, b.ang);
-      line([fr.p(-b.w / 2, -b.d / 2), fr.p(b.w / 2, b.d / 2)], .9, PAL.sandDry); line([fr.p(-b.w / 2, b.d / 2), fr.p(b.w / 2, -b.d / 2)], .9, PAL.sandDry);
+      const paths=[[fr.p(-b.w/2,-b.d/2),fr.p(b.w/2,b.d/2)],[fr.p(-b.w/2,b.d/2),fr.p(b.w/2,-b.d/2)]];
+      if(W.walk){
+        // A shoulder made of flattened stone with a dark soil reveal between
+        // it and the grass. Same centre lines and usable floor, no step/fence.
+        for(const p of paths)line(p,1.39,'#737255');
+        for(const p of paths)line(p,1.21,'#c0b7a0');
+        for(const p of paths)line(p,.93,'#dcd2bc');
+        for(let lane=0;lane<paths.length;lane++){
+          const [[a,b0],[d,e]]=paths[lane],dx=d-a,dz=e-b0,l=Math.hypot(dx,dz),rx=-dz/l,rz=dx/l;
+          for(let k=.92,i=0;k<l-.92;k+=.48,i++){
+            const end=Math.min(k+.453,l-.86);
+            // The crossing stays open and visually continuous at the centre.
+            if(Math.abs((k+end)*.5-l*.5)<1.16)continue;
+            for(const side of [-1,1]){
+              const v=(u,o)=>[a+dx*u/l+rx*o*side,BLOCK_Y+.009,b0+dz*u/l+rz*o*side];
+              const c=C(['#c1b6a4','#a99f91','#c9beaa','#b5aa96'][(i+lane+side+1)%4]);
+              W.parkTrim.quadF(v(k,.48),v(end,.48),v(end,.611),v(k,.611),c,c,[0,1,0]);
+            }
+          }
+        }
+        for(const [[a,b],[d,e]] of paths){
+          const dx=d-a,dz=e-b,l=Math.hypot(dx,dz),rx=-dz/l,rz=dx/l;
+          for(let k=.35;k<l;k+=.51){
+            const x=a+dx*k/l,z=b+dz*k/l;
+            // Loose, lightly weathered staggered joints, wholly inside the
+            // paving so the narrow shoulder remains one continuous edge.
+            line([[x-rx*.43,z-rz*.43],[x+rx*.43,z+rz*.43]],.032,k%1>.5?'#c7bdab':'#cfc4b0');
+          }
+        }
+      }else for(const p of paths)line(p,.9,PAL.sandDry);
       c.restore();
     }
   }

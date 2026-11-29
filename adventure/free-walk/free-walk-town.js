@@ -35,38 +35,33 @@
   const MAX_CARS = 12, MAX_WALKERS = 10;
   const rng = seed => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
-  /** Top surface of everything solid, seen from straight above: one render into a byte target, depth unpacked to heights. */
-  function heightField(renderer, scene) {
-    const T = THREE, nx = Math.round((BOUNDS.x1 - BOUNDS.x0) * S / CELL), nz = Math.round((BOUNDS.z1 - BOUNDS.z0) * S / CELL);
-    const x0 = BOUNDS.x0 * S, z0 = BOUNDS.z0 * S, W = nx * CELL, H = nz * CELL, TOP = 250, NEAR = 1, FAR = 320;
-    const cam = new T.OrthographicCamera(-W / 2, W / 2, H / 2, -H / 2, NEAR, FAR);
-    cam.up.set(0, 0, -1); cam.position.set(x0 + W / 2, TOP, z0 + H / 2); cam.lookAt(x0 + W / 2, 0, z0 + H / 2); cam.updateMatrixWorld(true);
-    const rt = new T.WebGLRenderTarget(nx, nz, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: true, stencilBuffer: false });
-    const mat = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide });
-    const shown = [];
-    scene.traverse(o => { if ((o.isMesh || o.isPoints || o.isSprite || o.isLine) && o.visible) { shown.push(o); o.visible = solidMesh(o); } });
-    const was = { override: scene.overrideMaterial, fog: scene.fog, bg: scene.background, target: renderer.getRenderTarget(), clear: renderer.getClearColor(new T.Color()), alpha: renderer.getClearAlpha(), auto: renderer.shadowMap.autoUpdate, sm: renderer.shadowMap.enabled };
-    const buf = new Uint8Array(nx * nz * 4);
-    try {
-      scene.overrideMaterial = mat; scene.fog = null; scene.background = null; renderer.shadowMap.enabled = false;
-      renderer.setRenderTarget(rt); renderer.setClearColor(0xffffff, 1); renderer.clear(true, true, true);
-      renderer.render(scene, cam);
-      renderer.readRenderTargetPixels(rt, 0, 0, nx, nz, buf);
-    } finally {
-      scene.overrideMaterial = was.override; scene.fog = was.fog; scene.background = was.bg; renderer.shadowMap.enabled = was.sm;
-      renderer.setRenderTarget(was.target); renderer.setClearColor(was.clear, was.alpha);
-      for (const o of shown) o.visible = true;
-      rt.dispose(); mat.dispose();
-    }
-    const heights = new Float32Array(nx * nz), k = 255 / 256 / 255, f = [k / 16777216, k / 65536, k / 256, k];
-    for (let r = 0; r < nz; r++) {
-      const j = nz - 1 - r; // row 0 of the target is the bottom of the view: the south (+z) edge
-      for (let i = 0; i < nx; i++) {
-        const p = (r * nx + i) * 4, d = buf[p] * f[0] + buf[p + 1] * f[1] + buf[p + 2] * f[2] + buf[p + 3] * f[3];
-        heights[j * nx + i] = TOP - (NEAR + d * (FAR - NEAR));
+  /** Bake the actual fixed collision meshes, independent of renderer visibility,
+   * shadow/depth state and mobile render-target limits. No per-frame raster work. */
+  function heightField(scene) {
+    const T=THREE,nx=Math.round((BOUNDS.x1-BOUNDS.x0)*S/CELL),nz=Math.round((BOUNDS.z1-BOUNDS.z0)*S/CELL);
+    const field=Core().heightRaster({x0:BOUNDS.x0*S,z0:BOUNDS.z0*S,cell:CELL,nx,nz});
+    const local=new T.Matrix4(),instance=new T.Matrix4(),p=new T.Vector3();
+    scene.updateMatrixWorld(true);
+    scene.traverseVisible(o=>{
+      if(!solidMesh(o)||!o.geometry?.attributes.position)return;
+      const {geometry:g}=o,P=g.attributes.position,I=g.index;
+      const total=I?.count||P.count,first=Math.max(0,g.drawRange.start),end=Math.min(total,first+g.drawRange.count);
+      const c=o.isInstancedMesh?o.count:1,buf=new Float64Array(P.count*3);
+      for(let k=0;k<c;k++){
+        let m=o.matrixWorld;
+        if(o.isInstancedMesh){o.getMatrixAt(k,instance);m=local.multiplyMatrices(o.matrixWorld,instance);}
+        for(let v=0,a=0;v<P.count;v++,a+=3){
+          p.fromBufferAttribute(P,v).applyMatrix4(m);
+          buf[a]=p.x;buf[a+1]=p.y;buf[a+2]=p.z;
+        }
+        for(let v=first;v+2<end;v+=3){
+          const a=3*(I?I.getX(v):v),b=3*(I?I.getX(v+1):v+1),c=3*(I?I.getX(v+2):v+2);
+          field.triangle(buf[a],buf[a+1],buf[a+2],buf[b],buf[b+1],buf[b+2],buf[c],buf[c+1],buf[c+2]);
+        }
       }
-    }
-    return { x0, z0, cell: CELL, nx, nz, heights };
+    });
+    const {triangle,...data}=field;
+    return data;
   }
 
   /** Fixed ground decals, clipped against the same measured solid surfaces used by navigation.
@@ -154,9 +149,17 @@
     for (const [name, m] of Object.entries(map.meshes)) if (STREET_LIFE.has(name)) m.visible = false;
     if (map.meshes.ground) groundGrain(map.meshes.ground.material);
 
+    // Apply the same real replacement-set cuts before the collision bake;
+    // after that point, visual tiling does not change the geometry.
+    if(Look&&places3d?.cuts?.length)try{
+      for(const c of places3d.cuts)Look.clip(map.group,[c],c.yMin,/^(ground|sea|road marks|clouds)$/);
+    }catch(x){console.warn('walk cuts',x);}
+    if(Look&&places3d?.marks?.length)try{
+      Look.clip(map.group,places3d.marks,-Infinity,/^$/,/^road marks$/);
+    }catch(x){console.warn('walk marks',x);}
     /* ---- where a person can stand */
     const t0 = performance.now();
-    const field = heightField(renderer, scene);
+    const field = heightField(scene);
     const msHeight = performance.now() - t0;
     const cellOf = (x, z) => { const i = Math.floor((x - field.x0) / CELL), j = Math.floor((z - field.z0) / CELL); return i < 0 || j < 0 || i >= field.nx || j >= field.nz ? -1 : j * field.nx + i; };
     const segs = [];
@@ -226,6 +229,18 @@
     // movers use only links whose full lane and car footprint miss the plaza.
     // Allow 2.2 m for endpoint snapping; no post-build edge/index remapping.
     const trafficRoads = C.roadGraph(vehicleSegments.filter(s => GlorylandMap.marketRoadClear(lay.marketFrame, s.a, s.b, (Math.min(s.w / 4, 2.2) + 2.5 + 2.2) / S, S)), 2.2);
+    // Longer models need their own market/pavement clearance at the snapped
+    // endpoints too; eligibility is retained on the edge and never widened by LOD.
+    for (const edge of trafficRoads.edges) {
+      const a=trafficRoads.nodes[edge.a],b=trafficRoads.nodes[edge.b],offset=Math.min(edge.w/4,2.2);
+      edge.fleet=Object.keys(C.FLEET).filter(kind=>{
+        if(kind==='compact')return true;
+        const model={kind},body=C.trafficSize(model);
+        const radius=Math.hypot(body.halfLen,body.halfWidth)+.18;
+        return C.roadFits(edge,model)&&GlorylandMap.marketRoadClear(lay.marketFrame,
+          [a.x,a.z],[b.x,b.z],(offset+radius)/S,S);
+      });
+    }
     const crossing = (x, z) => { let best = null, bd = 75; for (const n of roads.nodes) { const d = Math.hypot(n.x - x, n.z - z); if (d < bd && grid.allowed(n.x, n.z)) { bd = d; best = n; } } return best ? { x: best.x, z: best.z } : null; };
     const places = map.places.map(p => { const x = p.anchor.x * S, z = p.anchor.z * S; const door = near(x, z), cross = crossing(x, z); return { id: p.id, kind: p.kind, x, z, r: (REACH[p.id] || 24) * S, spawn: cross && Math.hypot(cross.x - x, cross.z - z) < 45 ? cross : door, door }; });
     const L = lay.landmarks, mf = lay.marketFrame, mat2 = (u, w) => [(mf.o[0] + mf.U[0] * u + mf.Wv[0] * w) * S, (mf.o[1] + mf.U[1] * u + mf.Wv[1] * w) * S];
@@ -248,16 +263,34 @@
     }
 
     /* ---- the picture: tiles of the merged meshes (view and shadow culling), the films' light and the quality ladder */
-    if (Look && places3d?.cuts?.length) try { for (const c of places3d.cuts) Look.clip(map.group, [c], c.yMin, /^(ground|sea|road marks|clouds)$/); } catch (x) { console.warn('walk cuts', x); }
-    if (Look && places3d?.marks?.length) try { Look.clip(map.group, places3d.marks, -Infinity, /^$/, /^road marks$/); } catch (x) { console.warn('walk marks', x); }
     mark('walkable');
     let tiles = 0; if (Look) try { tiles = Look.tile(map.group, 96).length; } catch (x) { console.warn('walk tiles', x); }
     let look = null; if (Look) try { look = Look.attach({ renderer, scene, map, time: hour, tier }); keep.look = look; } catch (x) { console.warn('walk look', x); look = null; }
     // the town's own trees and lamps near the player in the films' detail (the map's low copies far away)
     let dress = null; if (Sets?.dressing) try { dress = Sets.dressing({ map, scene, city: window.CityAssets?.cached?.(['props'], false), time: hour, tier }); keep.dress = dress; } catch (x) { console.warn('walk dressing', x); dress = null; }
 
+    // Per-model and direction memoization; visible geometry follows this same
+    // sweep, not a separately animated or averaged heading.
+    const curveRoutes=opts.continuousTraffic===false ? null : new Map();
+    const cleanTurn=(e,next,pose,c)=>{
+      if(!C.junctionInsideRoad(trafficRoads,pose,e,next,c))return false;
+      // Market acceptance tests the whole swept rig via its oriented rectangle
+      // (a rectangle-vs-rectangle SAT, with small sampling padding).
+      const f=lay.marketFrame;if(!f)return true;
+      const half=C.trafficSize(c),ux=f.U[0],uz=f.U[1],rx=f.Wv[0],rz=f.Wv[1];
+      const dx=pose.x-(f.o[0]+ux*24.5)*S,dz=pose.z-(f.o[1]+uz*24.5)*S;
+      return [[ux,uz],[rx,rz],[pose.ux,pose.uz],[pose.rx,pose.rz]].some(([x,z])=>
+        Math.abs(dx*x+dz*z)>
+          (half.halfLen+.18)*Math.abs(x*pose.ux+z*pose.uz)+(half.halfWidth+.18)*Math.abs(x*pose.rx+z*pose.rz)+
+          26*S*Math.abs(x*ux+z*uz)+3.5*S*Math.abs(x*rx+z*rz));
+    };
+    const trafficQA=opts.trafficProbe;
     /* ---- traffic */
+    let cityBus=null;
+    if(art?.bus?.scene&&art?.movingBusFar?.scene&&curveRoutes)
+      try{cityBus=window.FreeWalkBus?.skin?.(art.bus,art.movingBusFar)||null;cityBus?.attach(scene);}catch(e){console.warn('free walk bus',e);}
     const carSrc = map.meshes.cars, cars = [], R = rng(1234);
+    let manualCars=false;
     const carMesh = carSrc ? new T.InstancedMesh(carSrc.geometry, carSrc.material, MAX_CARS) : null; // the map's own car, shared geometry
     if (carMesh) { carMesh.name = 'street cars'; carMesh.frustumCulled = false; for (let i = 0; i < MAX_CARS; i++) carMesh.setColorAt(i, new T.Color(1, 1, 1)); carMesh.count = 0; scene.add(carMesh); } // colours first: the colour buffer is sized by the count
     const palette = GlorylandMap.PAL.car.map(h => new T.Color(h).convertSRGBToLinear()), M4 = new T.Matrix4(), Q = new T.Quaternion(), E3 = new T.Euler(), P3 = new T.Vector3(), SC = new T.Vector3(S, S, S);
@@ -277,67 +310,207 @@
     }
     // The authored bonnet points along +X. Match the lane's +Z heading; the body fits the existing 4.2 × 2 m footprint.
     const detailPose = new T.Matrix4().makeRotationY(-Math.PI / 2), metres = new T.Vector3(1, 1, 1);
+    const routeFits = (edge, vehicle) => !vehicle.kind || vehicle.kind === 'compact' ||
+      (C.roadFits(edge, vehicle) && (!edge.fleet || edge.fleet.includes(vehicle.kind)));
+    function curve(c,next) {
+      const key=[c.kind||'compact',c.e,c.dir,next.e,next.dir].join(':');
+      if(!curveRoutes.has(key))curveRoutes.set(key,
+        C.junctionPath(trafficRoads,c.e,c.dir,next,c,(p,v)=>cleanTurn(c.e,next,p,v)));
+      return curveRoutes.get(key);
+    }
+    function viableExit(c){
+      const e=trafficRoads.edges[c.e],node=c.dir>0?e.b:e.a;
+      return trafficRoads.nodes[node].edges.some(i=>{
+        const edge=trafficRoads.edges[i],dir=edge.a===node?1:-1;
+        return i!==c.e && routeFits(edge,c) && !!curve(c,{e:i,dir});
+      });
+    }
+    // A long bus only picks a complete circuit validated by the same swept
+    // clearance used by the traffic solver. No stranded dead-end bus or U-turn.
+    const busCircuit=new Map();
+    const laneKey=c=>c.e*2+(c.dir<0?1:0);
+    function chooseBusCircuit(initial) {
+      const key=laneKey(initial);if(busCircuit.has(key))return busCircuit.get(key);
+      const queue=[{path:[initial],edges:new Set([initial.e]),last:0}],seen=new Set();
+      let found=null,checked=0;
+      for(let head=0;head<queue.length&&checked++<140&&!found;head++){
+        const state=queue[head],path=state.path,c=path[path.length-1];
+        if(path.length>19)continue;
+        const e=trafficRoads.edges[c.e],node=c.dir>0?e.b:e.a;
+        for(const id of trafficRoads.nodes[node].edges){
+          const f=trafficRoads.edges[id],next={kind:'bus',e:id,dir:f.a===node?1:-1};
+          if(id===c.e||!f.fleet?.includes('bus'))continue;
+          const A=curve(c,next);
+          if(!A||A.start<state.last+3||f.len-A.end<8)continue;
+          if(laneKey(next)===key&&path.length>=4){
+            const first=curve(initial,path[1]);
+            if(first&&first.start>=A.end+3){found=path;break;}
+          }
+          const n=laneKey(next);
+          if(state.edges.has(id)||seen.has(n))continue;
+          seen.add(n);queue.push({path:[...path,next],edges:new Set([...state.edges,id]),last:A.end});
+        }
+      }
+      busCircuit.set(key,found);return found;
+    }
+    function spawnBus(px,pz){
+      const eligible=[];
+      for(const e of trafficRoads.edges){
+        if(!e.fleet?.includes('bus')||e.len<22)continue;
+        for(const dir of [1,-1]){
+          const center=C.lanePose(trafficRoads,e.id,dir,e.len*.5),dist=Math.hypot(center.x-px,center.z-pz);
+          if(dist>=31&&dist<=145)eligible.push({e:e.id,dir,kind:'bus',dist});
+        }
+      }
+      eligible.sort((a,b)=>Math.abs(a.dist-63)-Math.abs(b.dist-63));
+      for(const c of eligible.slice(0,30)){
+        const loop=chooseBusCircuit(c);if(!loop)continue;
+        const A=curve(c,loop[1]),s=Math.min(trafficRoads.edges[c.e].len*.43,A.start-4);
+        if(s<3||cars.some(o=>{const a=carPose(o),b=C.lanePose(trafficRoads,c.e,c.dir,s);
+          return Math.hypot(a.x-b.x,a.z-b.z)<C.bumperSpacing(c,o)+1.2;})) continue;
+        const q=C.lanePose(trafficRoads,c.e,c.dir,s);
+        if(Math.hypot(q.x-px,q.z-pz)<25)continue;
+        return {e:c.e,dir:c.dir,s,kind:'bus',busLoop:loop,speed:4,cruise:5.8,color:palette[0]};
+      }
+      return null;
+    }
+    function outgoing(c) {
+      if(c.busLoop){
+        const i=c.busLoop.findIndex(x=>x.e===c.e&&x.dir===c.dir);
+        if(i>=0)return c.busLoop[(i+1)%c.busLoop.length];
+      }
+      const e=trafficRoads.edges[c.e],node=c.dir>0?e.b:e.a;
+      return C.nextEdge(trafficRoads,c.e,c.dir,R,edge=>routeFits(edge,c)&&
+        (!curveRoutes || !!curve(c,{e:edge.id,dir:edge.a===node?1:-1})));
+    }
+    const carPose=c=>c.arc?C.junctionPose(c.arc,c.travel):C.lanePose(trafficRoads,c.e,c.dir,c.s);
+    const reserveGap=(c,other)=>C.bumperSpacing(c,other);
+    // Advance movement in arc metres, and look through the outside front and
+    // inner tail rather than checking only the next lane centre.
+    function advanceArc(c,dt,p){
+      const A=c.arc;
+      let limit=C.junctionRoom(A,c.travel,c,p);
+      const exit=C.junctionPose(A,A.len),dx=p.x-exit.x,dz=p.z-exit.z;
+      if(dx*exit.ux+dz*exit.uz>0 && C.overlapsPoint(exit,c,p,.72))
+        limit=Math.min(limit,Math.max(0,A.len-c.travel-.19));
+      for(const o of cars)if(o!==c && o.e===A.next.e && o.dir===A.next.dir && o.s>=A.end){
+        const gap=o.s-A.end-reserveGap(c,o);
+        limit=Math.min(limit,Math.max(0,A.len-c.travel+gap));
+      }
+      const step={kind:c.kind,s:c.travel,speed:c.speed,cruise:Math.min(c.cruise,A.speed)};
+      C.carStep(step,dt,null,limit+reserveGap(c,null));
+      c.speed=step.speed;c.waiting=step.waiting;c.travel=step.s;
+      if(c.travel>=A.len){
+        c.s=A.end+(c.travel-A.len);
+        c.e=A.next.e;c.dir=A.next.dir;c.arc=null;c.turn=null;c.travel=0;
+      }
+    }
     function spawnCar(px, pz, minD, maxD) {
       for (let k = 0; k < 30; k++) {
         const e = Math.floor(R() * trafficRoads.edges.length), E = trafficRoads.edges[e]; if (!E) return null;
         const A = trafficRoads.nodes[E.a], B = trafficRoads.nodes[E.b], mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2, d = Math.hypot(mx - px, mz - pz);
         if (d < minD || d > maxD) continue;
-        const dir = R() < .5 ? 1 : -1, s = R() * E.len;
-        if (cars.some(c => c.e === e && c.dir === dir && Math.abs(c.s - s) < 12)) continue;
+        const dir = R() < .5 ? 1 : -1, at=R(), s=at*(curveRoutes ? Math.max(0,E.len-9) : E.len);
+        if(curveRoutes&&!viableExit({e,dir}))continue;
+        if (cars.some(c => c.e === e && c.dir === dir && Math.abs(c.s - s) < Math.max(12, C.bumperSpacing(null,c)))) continue;
         return { e, dir, s, speed: 4, cruise: 6 + R() * 2.5, color: palette[Math.floor(R() * palette.length)] };
       }
       return null;
     }
+    let busRetry=0;
     function updateCars(dt, p) {
-      for (let i = cars.length - 1; i >= 0; i--) { const q = C.lanePose(trafficRoads, cars[i].e, cars[i].dir, cars[i].s); if (Math.hypot(q.x - p.x, q.z - p.z) > 190) cars.splice(i, 1); }
+      if(!manualCars){
+      for (let i = cars.length - 1; i >= 0; i--) { const q = carPose(cars[i]); if (Math.hypot(q.x - p.x, q.z - p.z) > 190) cars.splice(i, 1); }
+      busRetry-=dt;
+      if(cityBus&&busRetry<=0&&cars.length<MAX_CARS&&!cars.some(c=>c.kind==='bus')){
+        const b=spawnBus(p.x,p.z);if(b)cars.push(b);busRetry=3;
+      }
       while (cars.length < MAX_CARS) { const c = spawnCar(p.x, p.z, cars.length < 4 ? 25 : 60, 170); if (!c) break; cars.push(c); }
+      }
       for (const c of cars) {
-        const E = trafficRoads.edges[c.e], q = C.lanePose(trafficRoads, c.e, c.dir, c.s);
-        let ahead = Infinity; for (const o of cars) if (o !== c && o.e === c.e && o.dir === c.dir && o.s > c.s) ahead = Math.min(ahead, o.s - c.s);
+        if(c.arc){advanceArc(c,dt,p);continue;}
+        const E = trafficRoads.edges[c.e], q = carPose(c);
+        const size = C.trafficSize(c);
+        let ahead = Infinity, leader = null;
+        for (const o of cars) if (o !== c && o.e === c.e && o.dir === c.dir && o.s > c.s) {
+          const centreDistance = o.s-c.s;
+          if(centreDistance-C.bumperSpacing(c,o)<ahead-C.bumperSpacing(c,leader)){
+            ahead=centreDistance;leader=o;
+          }
+        }
         // the person in lane coordinates of this street; near a crossing also anyone just in front of the bonnet
         const dx = p.x - q.sx, dz = p.z - q.sz, local = { u: dx * q.ux + dz * q.uz, v: dx * q.rx + dz * q.rz - q.off };
         const fx = p.x - q.x, fz = p.z - q.z, front = fx * q.ux + fz * q.uz, side = Math.abs(fx * q.rx + fz * q.rz);
-        const person = front > 0 && front < 7 && side < 2.2 ? { u: c.s + front, v: 0 } : local;
+        const person = front > 0 && front < 4.9+size.halfLen && side < size.halfWidth+1.2 ? { u: c.s + front, v: 0 } : local;
+        if(curveRoutes){
+          if(E.len-c.s>16){C.carStep(c,dt,person,ahead,leader);continue;}
+          c.turn ||= outgoing(c);
+          const A=curve(c,c.turn);
+          const entry=A?.start??E.len-Math.min(3.3,E.len*.25);
+          const node=c.dir>0?E.b:E.a;
+          const locked=A && cars.some(o=>o!==c&&(
+            (o.arc&&(o.dir>0?trafficRoads.edges[o.e].b:trafficRoads.edges[o.e].a)===node) ||
+            (o.e===A.next.e && o.dir===A.next.dir && o.s<A.end+reserveGap(c,o))));
+          const occupied=!A || locked || C.junctionRoom(A,0,c,p)<Infinity;
+          const before=c.s;
+          const room=entry-before;
+          if(occupied) ahead=Math.min(ahead,Math.max(0,room)+reserveGap(c,leader));
+          const normal=c.cruise;
+          if(A) c.cruise=Math.min(normal,Math.sqrt(A.speed*A.speed+2*size.brake*Math.max(0,room)));
+          C.carStep(c,dt,person,ahead,leader);
+          c.cruise=normal;
+          if(c.s>=entry){
+            if(occupied){c.s=Math.max(before,entry);c.speed=0;c.waiting=true;}
+            else{
+              // Manual fixture seeds are allowed in the approach but routine
+              // spawning is before the cutback, so entry never snaps backwards.
+              c.arc=A;c.travel=Math.max(0,c.s-entry);c.s=entry;
+            }
+          }
+          continue;
+        }
         // Reserve one outgoing lane for the approach, so a waiting car does not
         // re-roll the turn every frame. Brake before the edge changes heading.
         let stopAt = Infinity;
-        if (E.len - c.s < 12) {
-          c.turn ||= C.nextEdge(trafficRoads, c.e, c.dir, R);
+        if (E.len - c.s < 9.9+size.halfLen) {
+          c.turn ||= outgoing(c);
           const exit = C.lanePose(trafficRoads, c.turn.e, c.turn.dir, 0);
           const ex = p.x - exit.x, ez = p.z - exit.z;
           const along = ex * exit.ux + ez * exit.uz, across = Math.abs(ex * exit.rx + ez * exit.rz);
-          const length = C.CAR.halfLen + C.CAR.body;
-          if (across < C.CAR.halfWidth + C.CAR.body && along > -length &&
+          const length = size.halfLen + size.body;
+          if (across < size.halfWidth + size.body && along > -length &&
               along < length + 6) {
             stopAt = E.len - .1;
             // Use carStep's ordinary leader braking, but with a virtual stop line.
-            ahead = Math.min(ahead, Math.max(0, stopAt - c.s) + 2 * C.CAR.halfLen + 1.5);
+            ahead = Math.min(ahead, Math.max(0, stopAt - c.s) + C.bumperSpacing(c,leader));
           }
         }
         const previous = c.s;
-        C.carStep(c, dt, person, ahead);
+        C.carStep(c, dt, person, ahead, leader);
         if (Number.isFinite(stopAt) && c.s >= Math.max(previous, stopAt)) {
           c.s = Math.max(previous, stopAt);
           c.speed = 0;
           c.waiting = true;
         }
         if (c.s >= E.len) {
-          const n = c.turn || C.nextEdge(trafficRoads, c.e, c.dir, R);
+          const n = c.turn || outgoing(c);
           c.s -= E.len; c.e = n.e; c.dir = n.dir; c.turn = null;
         }
       }
       if (!carMesh) return;
       for (const c of cars) {
-        const q = C.lanePose(trafficRoads, c.e, c.dir, c.s);
+        const q = carPose(c);
         c.x = q.x; c.z = q.z; c.ry = q.ry; c.ux = q.ux; c.uz = q.uz;
         c.distance = Math.hypot(c.x - p.x, c.z - p.z);
       }
-      const near = detail.length ? cars.filter(c => c.distance <= (c.detailed ? 52 : 42))
+      const near = detail.length ? cars.filter(c => !(cityBus&&c.kind==='bus') && c.distance <= (c.detailed ? 52 : 42))
         .sort((a, b) => a.distance - b.distance).slice(0, 2) : [];
       let stockCount = 0, detailCount = 0;
+      cityBus?.begin();
       for (const c of cars) {
         c.detailed = near.includes(c);
         const y = grid.allowed(c.x, c.z) ? grid.height(c.x, c.z) : landY;
+        if(cityBus&&c.kind==='bus'){cityBus.place(c,carPose(c),y,dt);continue;}
         M4.compose(P3.set(c.x, y, c.z), Q.setFromEuler(E3.set(0, c.ry, 0)), c.detailed ? metres : SC);
         if (c.detailed) {
           M4.multiply(detailPose);
@@ -358,9 +531,19 @@
     }
     // a stopped (or moving) car is solid for the person
     function blocked(x, z) {
-      for (const c of cars) { if (c.x === undefined) continue; const dx = x - c.x, dz = z - c.z, u = dx * c.ux + dz * c.uz, v = dx * -c.uz + dz * c.ux; if (Math.abs(u) < C.CAR.halfLen + .3 && Math.abs(v) < C.CAR.halfWidth + .3) return true; }
+      for (const c of cars) { if (c.x === undefined) continue; const dx = x - c.x, dz = z - c.z, u = dx * c.ux + dz * c.uz, v = dx * -c.uz + dz * c.ux; if (C.carHits({ kind: c.kind, s: 0 }, u, v, .3)) return true; }
       return false;
     }
+
+    trafficQA?.({
+      seed(records){
+        manualCars=true;
+        cars.splice(0,cars.length,...records.map(c=>({...c,color:palette[0]})));
+      },
+      step: updateCars,
+      cars:()=>cars.map(c=>({...c,arc:!!c.arc,pose:carPose(c)})),
+      curve, bus:()=>cityBus?.read?.()||null
+    });
 
     /* ---- people on the pavements: a loop around a block near the player */
     const loops = [];
@@ -531,7 +714,7 @@
     mark('total');
     function update(dt, p, camera) {
       time += dt;
-      updateCars(dt, p); updateWalkers(dt, p); updateBirds(dt, p);
+      if(!manualCars)updateCars(dt,p); updateWalkers(dt, p); updateBirds(dt, p);
       near0.x = p.x; near0.z = p.z;
       containerDetail?.update(p);
       map.harbor?.update(p);
@@ -539,7 +722,7 @@
       look?.update(dt, p, camera); places3d?.update(p, camera); dress?.update(p);
     }
     function snapshot() {
-      return { cars: cars.map(c => ({ x: +(c.x ?? 0).toFixed(2), z: +(c.z ?? 0).toFixed(2), speed: +c.speed.toFixed(2), waiting: !!c.waiting })), walkers: walkers.length, containerDetail: containerDetail?.snapshot() || [], harbor: map.harbor?.snapshot() || [],
+      return { cars: cars.map(c => ({ x: +(c.x ?? 0).toFixed(2), z: +(c.z ?? 0).toFixed(2), speed: +c.speed.toFixed(2), ry:+(c.ry ?? 0).toFixed(4), edge:c.e, dir:c.dir, arc:!!c.arc, waiting: !!c.waiting })), walkers: walkers.length, containerDetail: containerDetail?.snapshot() || [], harbor: map.harbor?.snapshot() || [],
         grid: { nx: grid.nx, nz: grid.nz, cell: CELL, walkable: walk.reduce((n, v) => n + v, 0), pockets }, roads: { nodes: roads.nodes.length, edges: roads.edges.length, trafficEdges: trafficRoads.edges.length }, loops: loops.length, look: look?.stats() || null, dressing: dress?.stats() || null, sets: places3d ? { built: places3d.sets.map(s => s.id), models: places3d.models } : null, tiles, flocks: flocks.filter(Boolean).map(F => ({ x: +F.x.toFixed(1), z: +F.z.toFixed(1), flushed: F.flushed >= 0 })), msHeight: Math.round(msHeight), build: { ...ms, start: undefined }, parked: !!parkedAt, map: map.stats() };
     }
     /* ---- the same town again in this session (owner: the walk is opened often): closing parks it (its GPU copies freed, the
@@ -560,6 +743,7 @@
     }
     function dispose() {
       for (const m of [...pool, ...walkers.map(w => w.m)]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); m.skeleton?.dispose?.(); } walkers.length = 0; pool.length = 0;
+      cityBus?.remove(scene);
       if (carMesh) { scene.remove(carMesh); carMesh.dispose?.(); }
       scene.remove(scene.getObjectByName('detailed moving traffic'));
       for (const { mesh } of detail) { mesh.dispose?.(); mesh.geometry.dispose(); }
@@ -574,7 +758,10 @@
     }
     const tileMeshes = () => map.group.children.filter(o => o.userData.tileOf);
     return { scene, map, grid, cameraCover, places, targets, roads, trafficRoads, night, update, blocked, snapshot, dispose, park, resume, ready, S, tier,
-      views: places3d?.views || {}, look: () => look?.stats() || null, quality: level => look?.lock(level), settled: () => Promise.resolve(true) };
+      turnProbe:curveRoutes?{curve,pose:carPose,busLoops:()=>trafficRoads.edges.flatMap(e=>(e.fleet?.includes('bus')?[1,-1]:[]).flatMap(dir=>{
+        const base={kind:'bus',e:e.id,dir},loop=chooseBusCircuit(base);
+        return loop?[{...base,loop,anchor:C.lanePose(trafficRoads,e.id,dir,e.len*.5)}]:[];
+      })),bus:()=>{const b=cars.find(c=>c.kind==='bus');return b?{e:b.e,dir:b.dir,s:b.s,arc:!!b.arc,speed:b.speed,waiting:!!b.waiting,loop:b.busLoop?.map(({e,dir})=>({e,dir})),pose:carPose(b),skin:cityBus?.read?.(),population:cars.length}:null;}}:null, views: places3d?.views || {}, look: () => look?.stats() || null, quality: level => look?.lock(level), settled: () => Promise.resolve(true) };
   }
   /** Builds the town; on any failure everything made so far is released and the error is passed on (the mode shows a notice). */
   let parked = null; // { key, town, timer }: the last town, kept for PARK_MS after the walk closed

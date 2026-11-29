@@ -2,7 +2,8 @@
 //   node qa/gotr-0089/tools/film.cjs <name> [width] [height]
 // Env: APP_URL (default http://127.0.0.1:8489/), SHOTS="label:t,..." (scene seconds; "map:x" = x seconds into the map dive),
 //      BLOCK=1 aborts every .glb request (the generated set must still play), COLS (frames per row, default all),
-//      SINGLE=1 writes each frame as its own picture too, WAIT=0 does not wait for the city assets before the film starts.
+//      SINGLE=1 writes individual frames, WAIT=0 skips waiting for city assets before playback.
+//      MATCHED=1 compares identical high-quality street poses with the scene clock frozen (not for map shots).
 // Writes qa/gotr-0089/<name>.webp and qa/gotr-0089/<name>.json (calls / triangles of every frame, console errors).
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const URL = process.env.APP_URL || 'http://127.0.0.1:8489/', OUT = process.env.OUT_DIR || path.join(__dirname, '..');
@@ -11,6 +12,7 @@ const DEF = 'dive:map:3.1,sky:2.6,arrives:5.6,doors:8.0,step-off:8.6,face:11.0,s
   const [name = 'film', w = 402, h = 690] = process.argv.slice(2);
   const shots = (process.env.SHOTS || DEF).split(',').map(s => { const q = s.split(':'); return q.length === 3 ? { label: q[0], map: true, t: +q[2] } : { label: q[0], t: +q[1] }; });
   const b = await chromium.launch({ args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'] });
+  const matched = process.env.MATCHED === '1';
   const p = await b.newPage({ viewport: { width: +w, height: +h }, ...(process.env.TOUCH === '1' ? { isMobile: true, hasTouch: true, serviceWorkers: 'block' } : {}) }), log = [], glb = [];
   p.on('pageerror', e => log.push('PAGEERROR ' + e.message)); p.on('console', m => { if (['error', 'warning'].includes(m.type())) log.push(m.type() + ' ' + m.text().slice(0, 240)); });
   await p.addInitScript(() => { try { localStorage.setItem('gotr.adv.nointro', '1'); } catch { /* private mode */ } });
@@ -20,12 +22,30 @@ const DEF = 'dive:map:3.1,sky:2.6,arrives:5.6,doors:8.0,step-off:8.6,face:11.0,s
   await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); setInterval(() => document.querySelectorAll('dialog[open]:not(.dream-scene)').forEach(d => d.close()), 300); });
   const city = process.env.WAIT === '0' ? null : await p.evaluate(() => window.CityAssets ? window.CityAssets.preload().then(() => window.CityAssets.status()) : null);
   const frames = [], files = [], wait = async () => { const n0 = await p.evaluate(() => app.engine.renderer.info.render.frame); await p.waitForFunction(n => app.engine.renderer.info.render.frame >= n + 3, n0, { timeout: 300000 }); };
-  const start = map => p.evaluate(map => { window.__done = null; StoryScenes.stop(); StoryScenes.play('dream_opening', { noMap: !map, onDone: r => { window.__done = r; } }); }, map);
+  const start = map => p.evaluate(({ map, matched }) => {
+    window.__done = null; StoryScenes.stop();
+    if (matched) DreamScenes.quality('high');
+    StoryScenes.play('dream_opening', { noMap: !map, onDone: r => { window.__done = r; } });
+  }, { map, matched });
   let mode = null;
   for (const s of shots) {
     if (mode !== !!s.map) { mode = !!s.map; await start(mode); await p.waitForFunction(() => DreamScenes.debug && DreamScenes.debug.phase !== 'load', null, { timeout: 300000 }); }
-    if (s.map) await p.evaluate(t => { DreamScenes.debug.mapT = t; }, s.t); else await p.evaluate(t => DreamScenes.seek(t), s.t);
-    await wait(); if (!s.map) { await p.evaluate(t => DreamScenes.seek(t), s.t); await wait(); }
+    if (matched) {
+      if (s.map) throw Error('MATCHED is only for street shots');
+      await p.evaluate(t => {
+        const run = DreamScenes.debug;
+        if (!run.qaFixedClock) {
+          const step = run.frame;
+          if (typeof step !== 'function') throw Error('Film frame is not available');
+          run.frame = () => step(0);
+          run.fadeIn = 0;
+          document.querySelector('dialog.dream-scene .dream-fade').style.opacity = '0';
+          run.qaFixedClock = true;
+        }
+        DreamScenes.seek(t);
+      }, s.t);
+    } else if (s.map) await p.evaluate(t => { DreamScenes.debug.mapT = t; }, s.t); else await p.evaluate(t => DreamScenes.seek(t), s.t);
+    await wait(); if (!s.map && !matched) { await p.evaluate(t => DreamScenes.seek(t), s.t); await wait(); }
     const png = path.join(OUT, `.${name}-${frames.length}.png`); await p.screenshot({ path: png, timeout: 300000 }); files.push(png);
     const st = await p.evaluate(() => { const d = DreamScenes.debug, f = d.rigs?.fighter, o = d.set?.objects; const trees = d.set?.group.getObjectByName('city art (GLB)')?.children.filter(n => /^Old Town .*tree$/.test(n.name)).map(n => [n.name,n.visible]) || []; return { ...DreamScenes.stats(), trees, t: +d.t.toFixed(2), city: !!o?.city?.active, fighter: f && f.root.visible ? f.root.position.toArray().map(v => +v.toFixed(3)) : null, bus: o?.bus ? +o.bus.position.x.toFixed(2) : null }; });
     frames.push({ label: s.label, ...st }); console.log(s.label, JSON.stringify(st));

@@ -82,7 +82,20 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     // GOTR-0122: this test pins the film chain itself (the device fallback: no free walk, the films chain directly as before);
     // the story walks between the films are covered by tests/story-walk.test.cjs and qa/story-walk/play.cjs
     await p.evaluate(() => { if (window.FreeWalk) window.FreeWalk.available = () => false; });
-    await ctx(); await p.evaluate(() => { window.__plays = []; const S = StoryScenes, play = S.play; S.play = (id, o) => { window.__plays.push(id); return play.call(S, id, o); }; });
+    await ctx(); await p.evaluate(() => {
+      window.__plays = []; window.__ottoStarts = [];
+      const S = StoryScenes, play = S.play;
+      S.play = (id, o) => {
+        window.__plays.push(id);
+        if (id !== 'dream_otto_shop') return play.call(S, id, o);
+        const check = {}; window.__ottoStarts.push(check);
+        check.started = play.call(S, id, { ...o, onDone: result => {
+          check.error = result?.error || null;
+          return o?.onDone?.(result);
+        } });
+        return check.started;
+      };
+    });
     for (const id of ['dream_arrival','dream_gym_talk','first_brick','clean_gym','night_shadow','night_bag']) assert.ok(await p.evaluate(id => id==='clean_gym'
       ? __ctx.store.gameAction({type:'adventure',adventure:'mission',missionId:id,measured:{marks:25}}).ok
       : AdventureOldTown.devSkip(__ctx,id),id),'seed '+id);
@@ -100,10 +113,29 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     await p.evaluate(() => DreamScenes.seek(7)); await p.waitForTimeout(1500);
     const snatch = await p.evaluate(() => { const f = StoryCast.rig('fang', app.engine), hb = StoryCast.market.handbag(StoryCast.rig('hazel', app.engine)); let o = hb, inFang = false; while (o) { if (o === f.root) inFang = true; o = o.parent; } return { inFang, scale: f.root.scale.toArray(), wear: f.castWear }; });
     assert.ok(snatch.inFang, 'Fang has the handbag'); assert.deepEqual(snatch.scale, [-1, 1, 1], 'Fang mirrored like every rig'); assert.equal(snatch.wear, 'jacket');
-    await p.evaluate(() => DreamScenes.seek(16)); await p.waitForTimeout(1500);
-    assert.equal(await p.evaluate(() => StoryCast.rig('fang', app.engine).castWear), 'fight', 'the jacket is off before the fight');
-    await p.evaluate(() => DreamScenes.seek(3)); await p.waitForTimeout(1500); assert.equal(await p.evaluate(() => StoryCast.rig('fang', app.engine).castWear), 'jacket', 'seeking back puts the jacket on');
-    await p.evaluate(() => DreamScenes.seek(18.3)); await p.waitForTimeout(1500); assert.equal(await p.evaluate(() => StoryCast.rig('fang', app.engine).castWear), 'fight', 'jumping over the jacket beat still takes it off');
+    // Sample after the authored removal beat, not in the middle of its 2.2-second motion.
+    const jacketDone = rob.actors.fang.keys.find(k => k.act === 'jacketoff').t + MC.JACKET_T + 0.1;
+    assert.ok(jacketDone < rob.duration, 'the jacket is removed before the robbery film ends');
+    const checkJacket = async (t, wear, label) => {
+      await p.evaluate(t => DreamScenes.seek(t), t);
+      try {
+        await p.waitForFunction(t => DreamScenes.playing === 'dream_market_robbery' && DreamScenes.debug.t > t, t, { timeout: 15000, polling: 100 });
+      } catch (err) {
+        const state = await p.evaluate(() => ({
+          playing: DreamScenes.playing, phase: DreamScenes.debug?.phase, t: DreamScenes.debug?.t,
+          attire: DreamScenes.debug?.rigs?.fang?.castWear, demo: !!app.engine.fightIQDemo
+        }));
+        throw new Error(label + ': no rendered frame after seek ' + t + ' ' + JSON.stringify({ state, errors }), { cause: err });
+      }
+      const actual = await p.evaluate(() => ({
+        playing: DreamScenes.playing, t: DreamScenes.debug?.t, attire: DreamScenes.debug?.rigs?.fang?.castWear,
+        activeRig: DreamScenes.debug?.rigs?.fang === StoryCast.rig('fang', app.engine)
+      }));
+      assert.equal(actual.attire, wear, label + ': ' + JSON.stringify({ actual, errors }));
+    };
+    await checkJacket(jacketDone, 'fight', 'the jacket is off before the fight');
+    await checkJacket(3, 'jacket', 'seeking back puts the jacket on');
+    await checkJacket(18.3, 'fight', 'jumping over the jacket beat still takes it off');
     // the film ends -> the street fight with Fang (ringless street, bare hands)
     await p.evaluate(() => DreamScenes.seek(18.7));
     await wait(() => !DreamScenes.playing && AdventureOldTown.run?.id === 'market_robber' && app.engine.arena?.fightView);
@@ -126,8 +158,24 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     await p.evaluate(() => document.querySelector('dialog.dream-scene .dream-skip').click());
     await wait(() => !DreamScenes.playing && document.getElementById('sfBeat'));
     assert.equal(await p.evaluate(() => GameDomain.ownsGear(ringfighterGame.store.game(), 'heavy_bag')), false, 'Skip buys nothing');
-    await p.evaluate(() => { AdventureOldTown.closeBeat(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); AdventureOldTown.before(__ctx, 'buy_heavy_bag'); });
-    await wait(() => DreamScenes.playing === 'dream_otto_shop' && DreamScenes.debug?.phase === 'play');
+    // Software-rendered Chromium can deliver the click before its navigation wait drains.
+    // Keep real input and let the following map/replay assertions verify the in-page transition.
+    await p.locator('#sfBeat .adv-alt').click({ timeout: 60000 }); // Back from the counter, as a player would.
+    const quest = p.locator('.sf-quest').filter({ hasText: 'Otto' });
+    await quest.locator('.sf-primary').click({ timeout: 60000 });
+    try {
+      await p.waitForFunction(() => window.__ottoStarts[1]?.started === false ||
+        window.__ottoStarts[1]?.error ||
+        (DreamScenes.playing === 'dream_otto_shop' && DreamScenes.debug?.phase === 'play'), null, { timeout: 45000 });
+      const entry = await p.evaluate(() => window.__ottoStarts[1]);
+      assert.ok(entry?.started && !entry.error, 'the replay started without a scene error');
+    } catch (err) {
+      const diag = await p.evaluate(() => ({
+        attempts: window.__ottoStarts, playing: DreamScenes.playing,
+        phase: DreamScenes.debug?.phase, demo: !!app.engine.fightIQDemo
+      })).catch(() => ({ pageClosed: p.isClosed() }));
+      throw new Error('Otto replay did not enter play: ' + JSON.stringify(diag), { cause: err });
+    }
     await p.evaluate(() => DreamScenes.seek(30)); await p.waitForTimeout(1500);
     assert.equal(await p.evaluate(() => !document.querySelector('.dream-buy').hidden && DreamScenes.debug.t), MC.scenes.dream_otto_shop.buy.t, 'the film waits at the purchase with a Buy button');
     await p.evaluate(() => document.querySelector('.dream-buy').click()); await p.waitForTimeout(600);

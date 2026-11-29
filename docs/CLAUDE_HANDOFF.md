@@ -13,6 +13,10 @@
 
 ## 1. Open work from Claude (do these)
 
+Codex recovered the approved Bruno head branch for the unreleased 2.00 reconstruction. The current source and gates are in [the release checkpoint](checkpoints/v200-reconstruction.md).
+
+2026-11-29 05:20 UTC. Codex restored and verified the legacy [bag trial](checkpoints/v200-bag-clock-recovery.md) on private `wip/v200-bag-contact-proof` at `117c861`. [Rourke #13](checkpoints/v200-rourke-waist-recovery.md) passed the focused app bout on `0c10772`; matched idle/walk proof is saved privately. Otto #14 lower collar is isolated at `2654429` and passed the exact market route and 15 WebGL views. Fur-to-collar joins remain visible, so #14 stays open. The shared release baseline remains `f85c306`.
+
 | # | Item | Where | State | Next step |
 |---|---|---|---|---|
 | 1 | **Bruno's TRELLIS.2 head (GOTR-0139)** | `agent/bruno-head` @ `f0bcbc0` | **Owner approved the look ("Good go", 2026-11-27).** Not merged. | Merge `origin/main`; redo the join sheets on the final head; run the 29 related tests and the full suite; send the seam close-ups; release. The exact steps are in the backlog entry and in `docs/checkpoints/bruno-trellis-head.md` on the branch. |

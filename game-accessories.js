@@ -3,6 +3,11 @@
  // `kind` groups mutually exclusive items (one belt, one headband); `design` picks the
  // modelled construction. Old saves only contain the first three ids and stay valid.
  const catalog=[{id:'headband',kind:'headband',design:'tied',price:20,names:{en:'Head ribbon',he:'סרט ראש',ru:'Повязка'}},{id:'bandana',kind:'headband',design:'side',price:30,names:{en:'Side-knot bandana',he:'בנדנה עם קשר צד',ru:'Бандана с боковым узлом'}},{id:'armbands',kind:'armbands',design:'tied',price:20,names:{en:'Arm ribbons',he:'סרטי זרוע',ru:'Ленты на руки'}},{id:'champion_belt',kind:'belt',design:'crest',price:40,names:{en:'Champion-style belt',he:'חגורה בסגנון אלוף',ru:'Пояс в стиле чемпиона'}},{id:'heritage_belt',kind:'belt',design:'medallion',price:60,names:{en:'Heritage medallion belt',he:'חגורת מדליון',ru:'Пояс с медальоном'}}];
+ const delivery=typeof module!=='undefined'?require('./adventure/story/gym-delivery-core.js'):window.GymDeliveryCore;
+ for(const item of delivery.ITEMS.filter(x=>['belt','wrap','headguard'].includes(x.family))){
+  const kind=item.family==='headguard'?'headband':item.family;
+  catalog.push({...delivery.product(item),kind,design:'delivery-'+item.color});
+ }
  const fresh=()=>({owned:[],equipped:[]}),kindOf=id=>catalog.find(c=>c.id===id)?.kind;
  function validate(a,ledger){const kinds=Array.isArray(a?.equipped)?a.equipped.map(kindOf):[];if(!a||!Array.isArray(a.owned)||!Array.isArray(a.equipped)||a.owned.length>catalog.length||a.equipped.length>catalog.length||new Set(a.owned).size!==a.owned.length||new Set(a.equipped).size!==a.equipped.length||a.owned.some(id=>!catalog.some(c=>c.id===id))||a.equipped.some(id=>!a.owned.includes(id))||new Set(kinds).size!==kinds.length)throw Error('Invalid cosmetic accessories.');for(const id of a.owned){const item=catalog.find(c=>c.id===id);if(!ledger.some(t=>t.id==='accessory:'+id&&(t.type==='spend'&&t.coins===-item.price||t.type==='grant'&&t.coins===0)&&t.xp===0))throw Error('Missing accessory purchase.');}}
  function action(g,a){g.accessories=g.accessories||fresh();const item=catalog.find(c=>c.id===a.itemId);if(!item)throw Error('Unknown accessory.');const state=g.accessories;if(a.action==='buy'){if(state.owned.includes(item.id))throw Error('Already owned.');if(!a.free&&g.ledger.reduce((n,t)=>n+t.coins,0)<item.price)throw Error('Earn more coins through training.');g.ledger.push(a.free?{id:'accessory:'+item.id,type:'grant',coins:0,xp:0,rule:'dev-free-v1'}:{id:'accessory:'+item.id,type:'spend',coins:-item.price,xp:0,rule:'cosmetic-accessory-v1'});state.owned.push(item.id);}else if(a.action==='equip'){if(!state.owned.includes(item.id))throw Error('Own this accessory first.');state.equipped=state.equipped.includes(item.id)?state.equipped.filter(id=>id!==item.id):[...state.equipped.filter(id=>kindOf(id)!==item.kind),item.id];}else throw Error('Unknown accessory action.');return {itemId:item.id};}
@@ -168,9 +173,109 @@
    for(const t of [-1,1]){const pts=[];for(let i=0;i<=3;i++){const a=i/3;pts.push(o.clone().addScaledVector(along,.006+a*.075).addScaledVector(across,t*(.006+a*.012)).addScaledVector(n,.003+.006*a));}parts.push({g:ribbon(pts,across,.018,.021,.005)});}
    const knot=new THREE.Mesh(merge(parts),k.ribbon);knot.name='Arm ribbon knot '+side;knot.castShadow=true;bone.add(knot);knots.push(knot);}
   mesh.userData.knots=knots;return knots;}
+ // Apply the carton belt's colored strap, brass face and matching center relief
+ // to the same tested, wearer-specific fitted surface used by the full-size belts.
+ const deliveryMats=new Map();
+ function deliveryBelt(coach,item){
+  const B=beltBand(coach),[yb,ym,yt]=B.ys,T=STRAP,strip=[{g:strap(B,yb,yt,T)}],brass=[],relief=[];
+  for(const y of [yb+.006,yt-.006])relief.push({g:piping(B,y,T+.0007,.0013)});
+  const rounded=item.style%2===1, outline=rounded?oval(.118,.076,2,40):roundRect(.228,.142,.015);
+  const front=curvedSeat(B,ym,.128,.0016);
+  brass.push({g:ext(shape(outline),.0055,.002),w:front});
+  const inset=rounded?oval(.099,.057,2,40):roundRect(.196,.11,.010);
+  relief.push({g:ext(shape(outline,[inset]),.0016,.0005,.0075),w:front});
+  relief.push({g:ext(shape(oval(.030,.028,2,24)),.002,.0006,.008),w:front});
+  for(let i=0;i<=item.style;i++)relief.push({g:ext(shape(roundRect(.009,.019,.002)),.001,.0005,.008),m:M((i-item.style/2)*.025,-.047),w:front});
+  for(const side of [-1,1]) {
+   const sideSeat=seat(B,B.thetaAt(side*.196),ym,T+.001);
+   brass.push({g:ext(shape(roundRect(.047,.048,.007)),.003,.001),w:sideSeat});
+  }
+  let mats=deliveryMats.get(item.id);
+  if(!mats){
+   const material=(color,metalness)=>new THREE.MeshStandardMaterial({color,metalness,roughness:metalness?.46:.76});
+   mats=[material(item.color,0),material(0xd6a95d,.61),material(item.accent,.16)];deliveryMats.set(item.id,mats);
+  }
+  const group=new THREE.Group();
+  for(const [i,parts] of [strip,brass,relief].entries()){
+   const mesh=new THREE.Mesh(merge(parts),mats[i]);mesh.name=['Delivery belt strap','Delivery belt plate','Delivery belt relief'][i];
+   mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
+  }
+  return group;
+ }
+ function clothSet(item){
+  // Cached per color; no per-fighter textures or additional render targets.
+  const key='cloth:'+item.id;
+  if(!deliveryMats.has(key))deliveryMats.set(key,[
+   new THREE.MeshStandardMaterial({color:new THREE.Color(item.color).convertSRGBToLinear(),roughness:.76}),
+   new THREE.MeshStandardMaterial({color:new THREE.Color(item.accent).convertSRGBToLinear(),roughness:.64})
+  ]);
+  return deliveryMats.get(key);
+ }
+ function clothParts(parts,materials,names){
+  const g=new THREE.Group();
+  for(let i=0;i<parts.length;i++){
+   const m=new THREE.Mesh(merge(parts[i]),materials[i]);m.name=names[i];m.castShadow=true;g.add(m);
+  }
+  return g;
+ }
+ // A padded open headguard follows the already fitted forehead, with coverage above
+ // the brows and open channels for both ears. Pads remain above the brow line.
+ function deliveryHeadguard(coach,item){
+  const fit=HEAD_FIT[coach.species==='rabbit'?'rabbit':'lion'],yc=fit.yc+.011,h=.046+item.style*.0015;
+  const B=headFit(coach,[yc-h/2,yc,yc+h/2],fit.tilt);
+  const main=[{g:strap(B,B.ys[0],B.ys[2],.0078,.0028,96)}],trim=[];
+  for(const y of [B.ys[0]+.006,B.ys[2]-.006])trim.push({g:piping(B,y,.0077,.0013,84)});
+  // Brow and temple pads separated by notches. Geometry is on the forehead,
+  // not a solid helmet clipping the snout or enclosing an upright ear.
+  const sections=[[0,.121],[.91,.067],[-.91,.067]];
+  for(const [th,w] of sections){
+   // The lion's brow fur can project above the skin fit. Seat the pads on that
+   // local outer envelope without stretching the back strap over the mane.
+   let outside=.008;
+   if(coach.species==='lion')for(let j=-2;j<=2;j++){
+    const theta=th+B.thetaAt(j*w/4),r=maneRadius(coach,theta,yc-h*.45,yc+h*.45,fit.tilt,yc);
+    if(r>0)outside=Math.max(outside,Math.min(.060,r+.045-B.radius(theta,yc)+.004));
+   }
+   const seatPad=curvedSeat({
+    ...B,
+    frame:(angle,height,lift)=>B.frame(angle+th,height,lift),
+    thetaAt:s=>B.thetaAt(s)
+   },yc,w*.5,outside);
+   const mh=(th===0?.037:.030)+item.style*.0008;
+   main.push({g:ext(shape(roundRect(w,mh,.011)),.008,.003),w:seatPad});
+   trim.push({g:ext(shape(roundRect(w*.66,.004,.002)),.001,.0009,.013),w:seatPad});
+  }
+  const g=clothParts([main,trim],clothSet(item),['Delivery padded headguard','Delivery headguard stitching']);
+  pitch(-fit.tilt,yc).decompose(g.position,g.quaternion,g.scale);return g;
+ }
+ // The fastening is outside the wrist above the glove cuff. Each ring uses the
+ // same hand-bone frame as the existing cuff; wraps do not participate in hits.
+ function deliveryWrap(coach,item){
+  const holder=new THREE.Group(),rings=48,ys=[.060,.081,.102];
+  const shapeByY=[[.071,.063],[.070,.063],[.068,.061]];
+  const profile=shapeByY.map(([rx,rz])=>Float32Array.from({length:rings},(_,i)=>{
+   const q=i*TAU/rings;return 1/Math.hypot(Math.sin(q)/rx,Math.cos(q)/rz);
+  }));
+  const B=band(ys,profile,rings);
+  holder.userData.knots=[];
+  for(const side of ['L','R']){
+   const base=[{g:strap(B,ys[0],ys[2],.0045,.0017,64)}],edges=[];
+   for(let i=0;i<=item.style;i++)edges.push({g:piping(B,ys[0]+.007+i*.008,.0044,.0010,36)});
+   const clasp=seat(B,side==='L'?-1.2:1.2,ys[1],.0051);
+   edges.push({g:ext(shape(roundRect(.025,.021,.004)),.0009,.001),w:clasp});
+   const g=clothParts([base,edges],clothSet(item),['Delivery cloth wrap','Delivery wrap piping']);
+   g.name='Fitted '+item.id+' '+side;coach.joints['hand'+side].add(g);holder.userData.knots.push(g);
+  }
+  return holder;
+ }
  function build(coach,item){const g=new THREE.Group();g.name='Cosmetic '+item.id;
   if(item.kind==='armbands'){const mesh=fittedBands(coach,materials().ribbon);armKnots(coach,mesh);return mesh;}
-  if(item.kind==='belt'){coach.joints.hips.add(g);g.add(belt(coach,item.design));}else{coach.joints.head.add(g);g.add(headband(coach,item.design));}
+  if(item.kind==='wrap'){
+   coach.root.add(g);g.userData.knots=deliveryWrap(coach,item).userData.knots;return g;
+  }
+  if(item.delivery?.family==='headguard'){coach.joints.head.add(g);g.add(deliveryHeadguard(coach,item));return g;}
+
+  if(item.kind==='belt'){coach.joints.hips.add(g);g.add(item.delivery?deliveryBelt(coach,item):belt(coach,item.design));}else{coach.joints.head.add(g);g.add(headband(coach,item.design));}
   return g;}
  function look(coach,ids=[]){if(!coach)return;let groups=looks.get(coach);if(!groups&&!ids.length)return;if(!groups){groups={};looks.set(coach,groups);}
   // One item per kind: the last id wins, so a Shop preview replaces the equipped belt or headband.

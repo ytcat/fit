@@ -372,7 +372,7 @@
   };
 
   /* ---------------------------------------------------------------- authored heads (TRELLIS.2): Fang (owner 2026-11-24: "fang looks good"),
-   * Mrs. Hazel (owner 2026-11-25: "perfect") */
+   * Mrs. Hazel (owner 2026-11-25: "perfect"), Coach Bruno (owner 2026-11-26: "yes") */
   // assets/characters/<id>/<id>-head.glb, made by tools/blender/<id>_head_game.py from assets/characters/<id>/trellis/: the head (with
   // Fang's ears and neck ruff; with Hazel's ears and the kerchief over her head) as one static mesh (~16k triangles, one 1024 px JPEG), already in
   // the head joint's frame (metres, +Z toward the nose, origin at the joint), so it is simply a child of the head joint and turns,
@@ -384,10 +384,46 @@
   // no second face pokes through it. The mouth stays closed: the jaw channel still runs on the hidden skin, nothing shows it.
   const HEADS = {
     fang: { url: './assets/characters/fang/fang-head.glb?v=2026112402', label: 'Fang', fold: { from: 1.775, to: 1.805, column: { zc: -.12, rx: .17, rz: .16, margin: .55, maxX: .3 } }, hide: [] },
-    hazel: { url: './assets/characters/hazel/hazel-head.glb?v=2026112502', label: 'Hazel', fold: { from: 1.745, to: 1.775, column: { zc: -.03, rx: .085, rz: .09, margin: .85, maxX: .16 } }, hide: ['Hazel: headscarf'] }
+    hazel: { url: './assets/characters/hazel/hazel-head.glb?v=2026112502', label: 'Hazel', fold: { from: 1.745, to: 1.775, column: { zc: -.03, rx: .085, rz: .09, margin: .85, maxX: .16 } }, hide: ['Hazel: headscarf'] },
     // Hazel's code jaw starts right above her cardigan (y 1.77-1.81, front z to 0.3): her skin above the neckline goes into a column inside
     // the model's neck, eased in from 1.745 so the dress neckline slopes in to meet it (owner 2026-11-25: "what is in her neck?")
+    bruno: { url: './assets/characters/bruno/bruno-head.glb?v=2026112604', label: 'Bruno', fold: { from: 1.75, to: 1.78, column: { zc: 0, rx: .215, rz: .2, margin: .7, maxX: .2 } }, hide: [], gestures: { chin: [.06, 1.645, .385], waveOff: { x0: .47, amp: .09, z: .22 } }, eyes: [[-.0681, .1931, .248], [.07, .1922, .2472]], face: { jaw: .8, blink: 1.25 }, bodyFur: '#4f3f34' }
+    // Coach Bruno (story-cast.js; owner 2026-11-26: "yes"): his ears, flat cap, brows, eyes, nose, mouth and cheek ruff are all children
+    // of the head joint and leave with the code head; his whistle and cord stay, his towel is swapped (brunoTowel). The model's neck
+    // tube (tools/blender/bruno_head_game.py: centre z 0, 0.2 x 0.15/0.17 at the collar, tapering to the nape) goes down into the
+    // cardigan collar (1.775): the skin above the collar goes into a column well inside it, eased in from 1.75 so the cardigan's
+    // neckline meets the neck. gestures.chin: the hand-to-chin gesture under the model's chin (the code head's target put the paw
+    // 1-4 cm into the muzzle). eyes: the pupils (head-joint frame, from the script's REPORT) for QA and tests/bruno-head-eyes.
   };
+  // This is a cloth colour finish on the existing cap, not a rebake of Bruno's face.
+  // Rest head coordinates keep the stripes aligned across UV islands, turns and jaw motion.
+  function brunoCap(mat) {
+    if (mat.userData.brunoCap) return;
+    mat.userData.brunoCap = true;
+    mat.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBrunoCap;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBrunoCap = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBrunoCap;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          vec3 c = vBrunoCap;
+          float crown = smoothstep(.325, .339, c.y) * (1.0 - smoothstep(.148, .161, abs(c.x)));
+          float peak = smoothstep(.271, .280, c.y) * smoothstep(.157, .171, c.z) * (1.0 - smoothstep(.165, .179, abs(c.x)));
+          float ear = smoothstep(.143, .155, abs(c.x)) * (1.0 - smoothstep(.092, .109, abs(c.z - .0524)));
+          float cap = max(crown, peak) * (1.0 - ear);
+          float period = (c.x + .006 * sin((.0524 - c.z) * 11.67)) / .0198;
+          float pixel = clamp(fwidth(period), .004, .24);
+          if (cap > 0.0) {
+            float stripeDistance = abs(fract(period + .5) - .5);
+            float stripe = (1.0 - smoothstep(.09 - pixel * .43, .13 + pixel * .5, stripeDistance)) * (1.0 - smoothstep(.12, .24, pixel));
+            float oldLight = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722));
+            float relief = clamp((oldLight - .065) * .74, -.030, .042);
+            vec3 gray = clamp(vec3(.205, .207, .219) + relief - stripe * .055, 0.0, 1.0);
+            diffuseColor.rgb = mix(diffuseColor.rgb, gray, cap);
+          }
+        `);
+    };
+    mat.customProgramCacheKey = () => 'bruno-cap-mouse-grey-1';
+  }
   const headFiles = {};
   const fileOf = id => headFiles[id] || (headFiles[id] = { id, state: 'idle', promise: null, scene: null, rigs: new Set() });
   function loadHead(id = 'fang') {
@@ -422,15 +458,24 @@
     if (on) {
       const name = cfg.label + ': authored head', group = h.group || (h.group = (() => {
         const g = new THREE.Group(), m = f.scene.clone(true); g.name = name; g.userData.storyPart = true; g.userData.mane = true; g.add(m);
+        // the parts the face acting moves (Bruno, round 5): meshes with a 'jaw' morph, the eyelids (nodes named *Lid*, turned about x)
+        const face = g.userData.face = { jaw: [], lids: [] };
+        m.traverse(o => { const k = o.morphTargetDictionary?.jaw; if (k !== undefined) { o.morphTargetInfluences.fill(0); face.jaw.push([o, k]); } if (/Lid[LR]$/.test(o.name)) face.lids.push([o, o.quaternion.clone()]); if (o.isMesh) o.userData.part = o.name; });
+        // fur cards (Bruno, main review round 5c): faded out where a card faces the camera, so the strands show on the outline only
+        // (alpha-tested: the fade erodes the strands, nothing is blended or sorted)
+        m.traverse(o => { const mt = o.isMesh && o.material; if (!mt || !/fur cards/.test(mt.name) || mt.userData.edgeFade) return; mt.userData.edgeFade = true;
+          mt.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a *= 1.0 - smoothstep(.3, .72, abs(dot(normalize(vNormal), normalize(vViewPosition))));\n#include <alphatest_fragment>'); };
+          mt.customProgramCacheKey = () => 'bruno-fur-cards-edge'; });
+        if (h.id === 'bruno') m.traverse(o => { if (o.isMesh && o.userData.part === 'brunoHead') brunoCap(o.material); });
         g.traverse(o => { o.userData.storyPart = true; o.userData.mane = true; if (o.isMesh) { o.name = name; o.castShadow = true; o.receiveShadow = true; } });
         return g;
       })());
       const off = o => { if (o.isMesh || o.isLine || o.isPoints || o.isSprite) { h.hidden.push([o, o.layers.mask]); o.layers.disableAll(); } };
       h.hidden = []; for (const c of head.children) if (c !== group) c.traverse(off);
       if (cfg.hide.length) rig.root.traverse(o => { if (cfg.hide.includes(o.name)) off(o); });
-      skinHead(rig, true); head.add(group); h.on = true;
+      skinHead(rig, true); head.add(group); h.on = true; if (cfg.gestures) rig.gestureAt = cfg.gestures; if (h.id === 'bruno') towelOn(rig, true); if (cfg.bodyFur) bodyTint(rig, cfg.bodyFur, true);
     } else {
-      h.group?.parent?.remove(h.group); for (const [o, mask] of h.hidden) o.layers.mask = mask; h.hidden = []; skinHead(rig, false); h.on = false;
+      h.group?.parent?.remove(h.group); for (const [o, mask] of h.hidden) o.layers.mask = mask; h.hidden = []; skinHead(rig, false); h.on = false; if (rig.gestureAt === cfg.gestures) rig.gestureAt = null; if (h.id === 'bruno') towelOn(rig, false); if (cfg.bodyFur) bodyTint(rig, cfg.bodyFur, false);
     }
     return h.on;
   }
@@ -454,6 +499,43 @@
     const k = Math.min(1, dt * 6); h.nod = (h.nod || 0) + (want - (h.nod || 0)) * k; h.lift = (h.lift || 0) + (lift - (h.lift || 0)) * k;
     g.rotation.x = Math.abs(h.nod) < 1e-4 ? 0 : h.nod;
     if (h.lift > 1e-4) { nodV.set(0, h.lift, 0).transformDirection(nodQ.copy(m).invert()).multiplyScalar(h.lift); g.position.copy(nodV); } else g.position.set(0, 0, 0);
+  }
+  /** The body's visible fur (his paws: the rest is under his clothes) in the model head's fur colour while the model is on (Bruno,
+   *  main review round 5: the paws were lighter and more orange than the head); the paws' own material is swapped for a tinted copy
+   *  (the shared paw material and the code head's look are untouched) and put back when the code head returns. */
+  function bodyTint(rig, hex, on) {
+    const h = rig.castHead, g = rig.skin.geometry, P = rig.castBase?.position || g.attributes.position;
+    const coat = window.Paws?.coatOf?.(rig, SC.defs?.[rig.character]?.fur) || new THREE.Color(1, 1, 1), want = new THREE.Color(hex).convertSRGBToLinear();
+    const f = [want.r / Math.max(1e-4, coat.r), want.g / Math.max(1e-4, coat.g), want.b / Math.max(1e-4, coat.b)];
+    // the skin's bare wrist between the sleeve's cuff and the paw (|x| 0.917-0.945 at rest, past the cuff; the paws sample their coat further out)
+    if (on && !h.furSaved) {
+      h.furSaved = [];
+      for (const C of new Set([g.attributes.color, rig.castBase?.color, rig.castFight?.color].filter(Boolean))) {
+        if (C.count !== P.count) continue;
+        for (let i = 0; i < P.count; i++) { const ax = Math.abs(P.getX(i)); if (ax > .917 && ax < .945 && P.getY(i) > 1.4) { h.furSaved.push([C, i, C.getX(i), C.getY(i), C.getZ(i)]); C.setXYZ(i, C.getX(i) * f[0], C.getY(i) * f[1], C.getZ(i) * f[2]); } }
+        C.needsUpdate = true;
+      }
+    } else if (!on && h.furSaved) { for (const [C, i, r, gg, b] of h.furSaved) { C.setXYZ(i, r, gg, b); C.needsUpdate = true; } h.furSaved = null; }
+    for (const s of ['L', 'R']) rig.joints['hand' + s]?.traverse(o => {
+      if (!o.isMesh || !o.userData.paw) return;
+      if (!on) { if (o.userData.furBase) { o.material = o.userData.furBase; o.userData.furBase = null; } return; }
+      if (o.userData.furBase) return;
+      const base = o.material, m = base.clone();
+      m.onBeforeCompile = base.onBeforeCompile; m.customProgramCacheKey = base.customProgramCacheKey; m.name = base.name + ' (head fur)';
+      m.color.setRGB(...f); o.userData.furBase = base; o.material = m;
+    });
+  }
+  /** The authored head's face acting (Bruno, round 5): the jaw morph opens with his speech (StoryCast.talk drives the code mouth's
+   *  inner part: its height is the amount) or a hit (anatomy channel 12), eased; the lids blink on the rigs' own blink rhythm. */
+  const faceQ = new THREE.Quaternion(), X_AXIS = new THREE.Vector3(1, 0, 0);
+  function headFace(rig, time) {
+    const h = rig.castHead, F = h?.on && h.group?.userData.face; if (!F || (!F.jaw.length && !F.lids.length)) return;
+    const cfg = HEADS[h.id].face || {}, fa = rig.faceActing, talk = fa?.inner?.visible ? clamp((fa.inner.scale.y - .001) / .016) : 0;
+    const want = Math.max(talk * (cfg.jaw ?? .8), rig.anatomy?.value?.[12] || 0), dt = time - (h.faceT ?? time); h.faceT = time;
+    h.jaw = (h.jaw || 0) + (want - (h.jaw || 0)) * (dt > 0 ? Math.min(1, dt * 18) : 1);
+    for (const [o, k] of F.jaw) o.morphTargetInfluences[k] = h.jaw;
+    const ph = ((time % 4.6) + 4.6) % 4.6, blink = ph > 4.4 ? Math.sin((ph - 4.4) / .2 * Math.PI) ** 2 : 0;
+    for (const [o, q0] of F.lids) o.quaternion.copy(q0).multiply(faceQ.setFromAxisAngle(X_AXIS, blink * (cfg.blink ?? 1.25)));
   }
   // the skin above the collar (head and neck bones) folds toward the neck axis: fully on the head, fading out down to the collar
   function skinHead(rig, on) {
@@ -919,6 +1001,147 @@
     if (u < .8) return { arms: { L: 'hang', R: 'point' }, lean: .02, look: { yaw: -.5, pitch: .15 } };
     const roll = Math.sin((u - .8) / .2 * Math.PI * 2); return { arms: { L: 'shrug', R: 'shrug' }, lean: .04 * roll, look: { yaw: .1 * roll, pitch: -.05 } };
   }
+  // Coach Bruno is built by story-cast.js: the same authored-head path at the end of his build (the code head stays until the file
+  // is ready, never both), and the ground rule on his own update
+  const BRUNO = SC.defs.bruno;
+  if (BRUNO && !BRUNO.castHeadHook) {
+    const finish = BRUNO.finish; BRUNO.castHeadHook = true;
+    BRUNO.finish = function (rig) {
+      finish.call(this, rig);
+      const base = rig.updateMane.bind(rig);
+      rig.updateMane = time => { base(time); if (rig.castHead) { headGround(rig, time); headFace(rig, time); } };
+      brunoTowel(rig);
+      authoredHead(rig);
+    };
+  }
+  /** Bruno's towel with the authored head (main review 2026-11-26: the old towel crossed the shoulder at the base of the neck, inside
+   *  the model's neck tube; a rigid replacement stood off the shoulder as a hoop and read as a sash). While the model is on, the
+   *  towel's part of his merged towel-and-whistle mesh is not drawn (draw range from the cord on; whistle and cord stay) and this one
+   *  shows: ONE layer of terry cloth on his cardigan, a skinned shell that copies the body's own bone weights (like Hazel's
+   *  headscarf), so it lies flat on the chest, over the trapezius beside the neck and down the back and follows the shoulder when the
+   *  arm rises. The band: centre x -0.155 on the chest and the back (as the old towel, 0.15 wide), easing out to -0.262 and gathered
+   *  to 0.11 wide over the shoulder, between the neck tube (r 0.2) and the arm's root (the raised arm's skin must not rise over it); the ends hang straight down (front to y 1.33, back to 1.40) and are closed
+   *  (the shell's walls); no arm skin (coachArmBlend) and nothing above the collar line. Its boundary vertices are relaxed along the
+   *  boundary so the hems are straight, not the skin's triangle steps. Built once, at rest. */
+  function brunoTowel(rig) {
+    const orig = rig.root.getObjectByName('Bruno: towel and whistle'); if (!orig || rig.castTowel) return;
+    const C0 = orig.geometry.attributes.color, red = lin('#b3261e'); let cord = 0;
+    for (let i = 0; i < C0.count; i++) if (Math.abs(C0.getX(i) - red.r) < .01 && Math.abs(C0.getY(i) - red.g) < .01 && Math.abs(C0.getZ(i) - red.b) < .01) { cord = i; break; }
+    const g = rig.skin.geometry, P = g.attributes.position, N = g.attributes.normal, AB = g.attributes.coachArmBlend, idx = g.index.array, topo = g.userData.storyTopo, rep = topo ? topo.rep : null, n0 = P.count;
+    const SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, CL = g.attributes.coachLinear;
+    const T = BRUNO_TOWEL, cx = y => T.x0 + (T.x1 - T.x0) * smooth((y - T.bend) / T.bendLen), terry = lin('#86a7bd'), hem = lin('#c1cbd0'), blue = lin('#526f8c'), tmp = new THREE.Color();
+    const p = V(), n = V(), info = new Array(n0);
+    for (let i = 0; i < n0; i++) {
+      if (rep && rep[i] !== i) continue; p.fromBufferAttribute(P, i); n.fromBufferAttribute(N, i);
+      const lowerBack=p.z<-.06&&p.y>=T.back&&p.y<T.back+.080;
+      if (p.x > 0 || p.y > T.top || (AB && AB.getX(i) > T.arm) || (n.y < -.35&&!lowerBack)) continue;
+      const ax = -p.x, front = p.z > 0, hw = T.hw + (T.hwTop - T.hw) * smooth((p.y - 1.6) / .12), c0 = cx(p.y);
+      // on the chest the inner hem stays clear of the cardigan's open front (its edge, story-cast.js brunoClothes, sweeps out to |x|
+      // ~0.13 at the collar: draped over that step the hem frayed), and at the top of the chest it is rounded off (`chamfer`): the
+      // corner where the head's jowl comes down when he walks
+      let lo = c0 - hw; const hi = c0 + hw;
+      if (front) lo = Math.max(lo, .016 + .085 * smooth((p.y - 1.30) / .42) + .03 + T.openGap + T.chamfer * smooth((p.y - T.chamferY) / T.chamferLen));
+      lo = Math.max(lo, T.neckIn * smooth((p.y - T.neckY) / .03)); // over the top the inner hem keeps out from under the head's cheek fur
+      if (ax < lo || ax > hi) continue;
+      const u = (ax - (lo + hi) / 2) / ((hi - lo) / 2);
+      if (front ? p.y < T.front : p.y < T.back) continue;
+      const end = front ? p.y - T.front : p.y - T.back, stripe = end > .025 && end < .05, edge = smooth((Math.abs(u) - .8) / .2);
+      const c = tmp.copy(stripe ? blue : terry).lerp(hem, stripe ? 0 : edge * .6).multiplyScalar(1 - .05 * Math.sin(p.y * 900 + ax * 700) * Math.sin(p.z * 800)).clone();
+      info[i] = { d: T.d + .004 * edge, c };
+    }
+    const R = i => rep ? rep[i] : i, out = new Map(), inn = new Map(), pos = [], col = [], si = [], sw = [], cl = [], tri = [], src = []; let towelTurned = -1;
+    const vert = (i, inner) => {
+      const m = inner ? inn : out; if (m.has(i)) return m.get(i); const r = info[i], d = inner ? .002 : r.d, k = pos.length / 3;
+      p.fromBufferAttribute(P, i); if (nS.has(i)) n.copy(nS.get(i)); else n.fromBufferAttribute(N, i); pos.push(p.x + n.x * d, p.y + n.y * d, p.z + n.z * d); const c = inner ? r.c.clone().multiplyScalar(.8) : r.c; col.push(c.r, c.g, c.b);
+      si.push(SI.getX(i), SI.getY(i), SI.getZ(i), SI.getW(i)); sw.push(SW.getX(i), SW.getY(i), SW.getZ(i), SW.getW(i)); cl.push(CL ? CL.getX(i) : 0); src.push(inner ? -1 - i : i); m.set(i, k); return k;
+    };
+    const edges = new Map(), faces = [];
+    for (let t = 0; t < idx.length; t += 3) {
+      const a = R(idx[t]), b = R(idx[t + 1]), c = R(idx[t + 2]); if (a === b || b === c || a === c || !info[a] || !info[b] || !info[c]) continue;
+      faces.push([a, b, c]);
+    }
+    // one piece only: the largest connected set of faces (no stray islands of cloth)
+    const parent = new Map(), find = x => { while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x))); x = parent.get(x); } return x; };
+    for (const f of faces) for (const v of f) if (!parent.has(v)) parent.set(v, v);
+    for (const [a, b, c] of faces) { parent.set(find(b), find(a)); parent.set(find(c), find(a)); }
+    const size = new Map(); for (const [a] of faces) { const r = find(a); size.set(r, (size.get(r) || 0) + 1); }
+    let main = null, best = -1; for (const [r, k] of size) if (k > best) { best = k; main = r; }
+    // the offset follows a smoothed normal (the cloth stream's own normals are noisy at the shoulder crest: offsetting along them
+    // turned 224 of the towel's triangles inside out at rest)
+    const nS = new Map(), adjS = new Map();
+    for (const [a, b, c] of faces) { if (find(a) !== main) continue; for (const [x, y] of [[a, b], [b, c], [c, a]]) { if (!adjS.has(x)) adjS.set(x, new Set()); if (!adjS.has(y)) adjS.set(y, new Set()); adjS.get(x).add(y); adjS.get(y).add(x); } }
+    for (const i of adjS.keys()) nS.set(i, V().fromBufferAttribute(N, i));
+    for (let it = 0; it < T.smoothN; it++) { const nx = new Map(); for (const [i, nb] of adjS) { const v = nS.get(i).clone(); for (const j of nb) v.add(nS.get(j)); nx.set(i, v.normalize()); } for (const [i, v] of nx) nS.set(i, v); }
+    for (const [a, b, c] of faces) {
+      if (find(a) !== main) continue;
+      tri.push(vert(a), vert(b), vert(c));
+      for (const [x, y] of [[a, b], [b, c], [c, a]]) { const key = x < y ? x + ':' + y : y + ':' + x, e = edges.get(key); if (e) e.n++; else edges.set(key, { u: x, v: y, n: 1 }); }
+    }
+    // the skin has rows of sliver triangles along the crease at the front of the shoulder top (edges of 1-2 mm); on the cloth they
+    // turn over in any pose. The cloth's interior vertices are relaxed in its own plane (`tangent` passes: toward the mean of their
+    // neighbours, the normal part removed), so its triangles are even; each keeps its bones (a few mm along the surface)
+    { const no = pos.length / 3, isB = new Uint8Array(no), ed = new Map(), adj = Array.from({ length: no }, () => new Set()), nrm = new Array(no);
+      for (let t = 0; t < tri.length; t += 3) for (const [a, b] of [[tri[t], tri[t + 1]], [tri[t + 1], tri[t + 2]], [tri[t + 2], tri[t]]]) { const k = a < b ? a + ':' + b : b + ':' + a; ed.set(k, (ed.get(k) || 0) + 1); adj[a].add(b); adj[b].add(a); }
+      for (const [k, n] of ed) if (n === 1) for (const v of k.split(':')) isB[+v] = 1;
+      for (const [i, k] of out) nrm[k] = nS.get(i) || V().fromBufferAttribute(N, i);
+      const p0 = pos.slice(0, no * 3); // each vertex stays within `tangentMax` of where it was made (its bones are that point's)
+      for (let it = 0; it < T.tangent; it++) { const nx = [];
+        for (let k = 0; k < no; k++) { if (isB[k] || !adj[k].size) continue; let mx = 0, my = 0, mz = 0; for (const j of adj[k]) { mx += pos[j * 3]; my += pos[j * 3 + 1]; mz += pos[j * 3 + 2]; } const m = adj[k].size, dv = V(mx / m - pos[k * 3], my / m - pos[k * 3 + 1], mz / m - pos[k * 3 + 2]), nn = nrm[k]; dv.addScaledVector(nn, -dv.dot(nn)); nx.push([k, dv.multiplyScalar(.5)]); }
+        for (const [k, dv] of nx) { pos[k * 3] += dv.x; pos[k * 3 + 1] += dv.y; pos[k * 3 + 2] += dv.z; const o = V(pos[k * 3] - p0[k * 3], pos[k * 3 + 1] - p0[k * 3 + 1], pos[k * 3 + 2] - p0[k * 3 + 2]); if (o.length() > T.tangentMax) { o.setLength(T.tangentMax); pos[k * 3] = p0[k * 3] + o.x; pos[k * 3 + 1] = p0[k * 3 + 1] + o.y; pos[k * 3 + 2] = p0[k * 3 + 2] + o.z; } } }
+    }
+    // straight hems: boundary vertices relaxed along the boundary (outer and inner layer alike)
+    const bnd = [...edges.values()].filter(e => e.n === 1), nb = new Map();
+    for (const e of bnd) { if (!nb.has(e.u)) nb.set(e.u, []); if (!nb.has(e.v)) nb.set(e.v, []); nb.get(e.u).push(e.v); nb.get(e.v).push(e.u); }
+    const orig0 = new Map(); // a hem vertex moves at most `tangentMax` from where it was made
+    const relax = (map, it) => { for (let k = 0; k < it; k++) { const nxt = []; for (const [i, list] of nb) { if (list.length !== 2 || !map.has(i) || !map.has(list[0]) || !map.has(list[1])) continue; const o = map.get(i) * 3, A = map.get(list[0]) * 3, B = map.get(list[1]) * 3; nxt.push([o, [0, 1, 2].map(q => pos[o + q] * .5 + (pos[A + q] + pos[B + q]) * .25)]); } for (const [o, v] of nxt) { if (!orig0.has(o)) orig0.set(o, [pos[o], pos[o + 1], pos[o + 2]]); const z = orig0.get(o), dd = Math.hypot(v[0] - z[0], v[1] - z[1], v[2] - z[2]), kf = dd > T.tangentMax ? T.tangentMax / dd : 1; for (let q = 0; q < 3; q++) pos[o + q] = z[q] + (v[q] - z[q]) * kf; } } };
+    relax(out, T.relax);
+    // no triangle of the cloth turned inside out by the offset (concave crease at the shoulder crest): story-cast's untangle, on the
+    // towel's own top surface against the cardigan under it
+    { const no = out.size, base = new Float32Array(no * 3), top = Float32Array.from(pos.slice(0, no * 3)), q = V();
+      for (const [i, k] of out) { q.fromBufferAttribute(P, i); base[k * 3] = q.x; base[k * 3 + 1] = q.y; base[k * 3 + 2] = q.z; }
+      const deg = new Int32Array(no + 1), lists = Array.from({ length: no }, () => new Set());
+      for (let t = 0; t < tri.length; t += 3) for (const [a, b] of [[tri[t], tri[t + 1]], [tri[t + 1], tri[t + 2]], [tri[t + 2], tri[t]]]) { lists[a].add(b); lists[b].add(a); }
+      for (let k = 0; k < no; k++) deg[k + 1] = deg[k] + lists[k].size; const nbA = new Int32Array(deg[no]); lists.forEach((l, k) => { let o = deg[k]; for (const j of l) nbA[o++] = j; });
+      const pin = new Uint8Array(no); for (const i of nb.keys()) if (out.has(i)) pin[out.get(i)] = 1; // the hems stay where relax put them
+      towelTurned = SC.untangle({ rep: Int32Array.from({ length: no }, (_, k) => k), start: deg, nb: nbA, index: Uint32Array.from(tri) }, base, top, 60, { pin });
+      for (let k = 0; k < no * 3; k++) pos[k] = top[k]; }
+    for (const e of bnd) { const A = vert(e.u), B = vert(e.v), Ai = vert(e.u, true), Bi = vert(e.v, true); tri.push(A, Ai, B, B, Ai, Bi); } // closed hems and ends
+    relax(inn, T.relax);
+    // cloth, not skin: the bone weights are smoothed over the towel (`smoothW` passes), so it spans the skin's tight creases at the
+    // shoulder top (where arms-down skin folds over itself) instead of folding with them
+    { const nvt = pos.length / 3, adj = Array.from({ length: nvt }, () => new Set());
+      for (let t = 0; t < tri.length; t += 3) for (const [a, b] of [[tri[t], tri[t + 1]], [tri[t + 1], tri[t + 2]], [tri[t + 2], tri[t]]]) { adj[a].add(b); adj[b].add(a); }
+      let W = Array.from({ length: nvt }, (_, k) => { const m = new Map(); for (let q = 0; q < 4; q++) if (sw[k * 4 + q] > 0) m.set(si[k * 4 + q], (m.get(si[k * 4 + q]) || 0) + sw[k * 4 + q]); return m; }), L = cl.slice();
+      for (let it = 0; it < T.smoothW; it++) {
+        W = W.map((m, k) => { const o = new Map(m); for (const [b, w] of o) o.set(b, w * .5); const nb = [...adj[k]], f = .5 / Math.max(1, nb.length); for (const j of nb) for (const [b, w] of W[j]) o.set(b, (o.get(b) || 0) + w * f); return o; });
+        L = L.map((v, k) => { const nb = [...adj[k]]; return nb.length ? v * .5 + nb.reduce((a, j) => a + L[j], 0) * .5 / nb.length : v; });
+      }
+      W.forEach((m, k) => { const top = [...m].sort((a, b) => b[1] - a[1]).slice(0, 4), tot = top.reduce((a, q) => a + q[1], 0) || 1; for (let q = 0; q < 4; q++) { si[k * 4 + q] = top[q] ? top[q][0] : 0; sw[k * 4 + q] = top[q] ? top[q][1] / tot : 0; } cl[k] = L[k]; });
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(pos.length / 3 * 2).fill(0), 2)); geo.setIndex(tri); geo.computeVertexNormals();
+    // the same surface deformation as the cardigan under it (main review round 3: with an arm raised the cardigan came through the
+    // towel): the skin's shader also moves it by the anatomy morph, the muscle definition and mass, and the shoulder corrective. The
+    // towel is installed as a body surface whose per-vertex data come from the skin vertex it was made from (the fur path: roots,
+    // avatarFurFlex 0, so no fur drift), and then takes the dressed stream's own (cloth-reduced) morph, definition and mass rows.
+    const roots = Uint32Array.from(src, q => q < 0 ? -1 - q : q), nv = roots.length;
+    const copy = (name, A = g.attributes[name]) => { if (!A) return null; const sz = A.itemSize, arr = new A.array.constructor(nv * sz); for (let k = 0; k < nv; k++) for (let q = 0; q < sz; q++) arr[k * sz + q] = A.array[roots[k] * sz + q]; return new THREE.BufferAttribute(arr, sz, A.normalized); };
+    if (AB) geo.setAttribute('coachArmBlend', copy('coachArmBlend'));
+    geo.setAttribute('avatarFurFlex', new THREE.Float32BufferAttribute(new Float32Array(nv), 1)); geo.userData.furRoots = roots; geo.userData.shoulderRoots = roots;
+    const colours = geo.attributes.color, m = rig.skinned(geo, vmat({ roughness: .95, side: THREE.DoubleSide, skinning: true }), true);
+    geo.setAttribute('color', colours);
+    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); geo.setAttribute('coachLinear', new THREE.Float32BufferAttribute(cl, 1));
+    for (const k of ['avatarMuscle', 'avatarMuscleNormal', 'avatarDefinition', 'avatarDefinitionNormal', 'avatarMass']) { const A = copy(k); if (A && geo.attributes[k]) geo.setAttribute(k, A); }
+    m.name = 'Bruno: towel (authored head)'; m.userData.storyPart = true; m.castShadow = true; m.receiveShadow = true; m.visible = false;
+    rig.castTowel = { orig, alt: m, cord, turned: towelTurned, src: Int32Array.from(src), outer: out.size, faces: tri.length / 3, islands: size.size, hemVerts: nb.size }; // src: the skin vertex of each towel vertex (inner layer: -1 - index)
+  }
+  // the towel band (rest coordinates, Bruno's left: x < 0): centre |x| x0 on the chest and back, easing to x1 over the shoulder from
+  // y `bend` over `bendLen`; half width hw, gathered to hwTop over the shoulder (between the neck, r 0.2, and the arm's root ~0.32); the front end at y `front`, the back end at `back`; top: the collar line; d: cloth offset
+  const BRUNO_TOWEL = { x0: .155, x1: .262, bend: 1.64, bendLen: .12, hw: .075, hwTop: .056, front: 1.33, back: 1.40, top: 1.772, d: .01, relax: 6, smoothW: 12, smoothN: 25, tangent: 12, tangentMax: .005, arm: .05, openGap: .02, chamfer: .05, chamferY: 1.66, chamferLen: .09, neckIn: .245, neckY: 1.72 };
+  function towelOn(rig, on) {
+    const t = rig.castTowel; if (!t) return;
+    t.orig.geometry.setDrawRange(on ? t.cord : 0, Infinity); t.alt.visible = !!on;
+  }
   // the street fight: Fang takes the Opponent slot in his fight clothes (tank top, bare fists); back in the jacket afterwards
   const baseOpponent = SC.asOpponent;
   SC.asOpponent = (engine, id) => {
@@ -927,5 +1150,5 @@
     return () => { restore(); wear(c, 'jacket'); };
   };
   SC.market = { ids: Object.keys(DEFS), barehanded: ['fang'], handbag: rig => rig?.castProps?.handbag || null, wear, jacketOff, settle, version: 3,
-    head: headApi('fang'), heads: { fang: headApi('fang'), hazel: headApi('hazel') } };
+    head: headApi('fang'), heads: { fang: headApi('fang'), hazel: headApi('hazel'), bruno: headApi('bruno') } };
 })();

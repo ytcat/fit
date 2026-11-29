@@ -23,7 +23,7 @@
 (() => {
   'use strict';
   const S = 3;
-  const PUBLIC_ART = ['harborGull', 'ferrisWheel', 'movingHatchback', 'oldParkFountain', 'oldParkBroad', 'oldParkUpright'];
+  const PUBLIC_ART = ['harborGull', 'ferrisWheel', 'bus', 'movingBusFar', 'movingHatchback', 'oldParkFountain', 'oldParkBroad', 'oldParkUpright'];
   const MODELS = ['oldtown', 'station', 'hazelStall', 'props', 'marketProps', 'dockProps', 'stopProps'];
   // the films' sign words (dream-sets.js, market-sets.js, the map's SIGN_TEXT) in the player's language
   const WORDS = {
@@ -187,7 +187,33 @@
         for (const x of [sx - 2.05, sx, sx + 2.05]) box(B, x, 0, z - .55, .09, 2.55, .09, '#3d4654');
         for (const x of [sx - 2.05, sx + 2.05]) box(B, x, 0, z + .75, .07, 2.5, .07, '#3d4654');
         X.OV.add(P.box, M(sx, 2.5, z + .1, 4.5, .09, 1.75), C('#2f5d8a'));
-        box(B, sx, .32, z - .57, 4.0, 2.0, .04, '#bcd8e8'); for (const zz of [z - .1, z - .24, z - .38]) box(B, sx - .2, .45, zz, 2.9, .05, .11, '#9a7350');
+        // Real openings: a shared, transparent batch inside the steel bars.
+        // No solid pale panel sits behind the old fallback glass position.
+        const panes=new c.K.Batch(), back=z-.57, side=z+.30;
+        const bottom=.35,top=2.32,tint=C('#bfd9dd'),metal='#3d4654';
+        for(const y of [bottom-.033,top]){
+          box(B,sx,y,back,4.02,.044,.055,metal);
+          for(const sign of [-1,1])box(B,sx+sign*2.05,y,(back+side)/2,.055,.044,side-back,metal);
+        }
+        for(const sign of [-1,1]){
+          const edge=sx+sign*2.05;
+          box(B,edge,bottom-.022,side,.055,top-bottom+.06,.055,metal);
+          panes.quadF([edge,bottom,back+.026],[edge,bottom,side-.026],
+            [edge,top,side-.026],[edge,top,back+.026],tint,tint,[sign,0,0]);
+          const a=sx+sign*.029,b=sx+sign*2.01;
+          panes.quadF([a,bottom,back],[b,bottom,back],
+            [b,top,back],[a,top,back],tint,tint,[0,0,1]);
+        }
+        const glass=c.add(new THREE.Mesh(panes.geometry(),new THREE.MeshStandardMaterial({
+          vertexColors:true,transparent:true,opacity:.19,roughness:.18,metalness:.03,depthWrite:false,side:THREE.DoubleSide
+        })),false,false);
+        glass.name='Low shelter toughened glass';glass.renderOrder=2;glass.userData.fwSolid=false;
+        // The pane is visually see-through but physical. Grid contacts are
+        // projected only from the visible side/back segments, never the mouth.
+        c.objects.fwShelterEdges=[[sx-2.05,back,sx+2.05,back],
+          [sx-2.05,back,sx-2.05,side],[sx+2.05,back,sx+2.05,side]];
+        for(const zz of [z-.1,z-.24,z-.38])box(B,sx-.2,.45,zz,2.9,.05,.11,'#9a7350');
+        for(const x of [sx-1.41,sx+1.02])box(B,x,0,z-.25,.067,.46,.27,metal);
         cyl(B, sx + 3.1, 0, z + 1.2, .05, 2.9, '#8f98a4', P.cyl6); B.add(P.cyl12, M(sx + 3.1, 2.62, z + 1.24, .36, .06, .36, 0, Math.PI / 2), C('#2f6fc0'));
         lamp(-13.0, 12.9); bin(-12.4, sz - .7);
       }
@@ -348,8 +374,15 @@
         box(B, 0, DH, -.05, DW * 2 + .5, .35, .3, '#5f6b74'); for (const s2 of [-1, 1]) box(B, s2 * (DW + .1), 0, -.05, .3, DH, .3, '#5f6b74'); // door frame
         for (const s2 of [-1, 1]) { box(B, s2 * (DW + 3.4), 0, .12, 6.4, DH + .3, .16, '#c8452f'); for (let k = 0; k < 7; k++) box(B, s2 * (DW + .5 + k * .95), .2, .22, .06, DH - .2, .04, '#a8392a'); box(B, s2 * (DW + 3.4), DH + .3, .1, 6.6, .12, .3, '#3b4350'); } // the slid-open door leaves on their rail
         // the hall is in the vault's shade: light walls and floor (corrugated sheet, concrete) so it reads as a hall, not a hole
-        const D = 9; box(B, 0, -.02, -D / 2 - .1, DW * 2, .03, D, '#9a958a'); box(B, 0, 0, -D - .2, DW * 2, DH, .2, lit ? '#6a5e52' : '#a9b3bb'); box(B, 0, DH, -D / 2 - .1, DW * 2, .2, D, '#7d858c');
-        for (const s2 of [-1, 1]) box(B, s2 * DW, 0, -D / 2 - .1, .2, DH, D, '#9aa5ae');
+        const D = 9; box(B, 0, -.02, -D / 2 - .1, DW * 2, .03, D, '#9a958a'); box(B, 0, 0, -D - .2, DW * 2, DH, .2, lit ? '#6a5e52' : '#a9b3bb'); box(X.OV, 0, DH, -D / 2 - .1, DW * 2, .2, D, '#7d858c');
+        c.objects.fwHangarEdges=[[-DW,-D-.2,DW,-D-.2],
+          [-DW,-D-.2,-DW,.0],[DW,-D-.2,DW,.0],
+          [-R,-.10,-DW,-.10],[DW,-.10,R,-.10]];
+        for (const s2 of [-1, 1]) {
+          box(B, s2 * DW, 0, -D / 2 - .1, .2, DH, D, '#9aa5ae');
+          // Faded safety stripes follow the open mouth, not across it.
+          for(let k=0;k<9;k++)box(B,s2*(DW-.85),.011,-4.4+k*.78,.105,.008,.41,'#c6a255');
+        }
         for (let k = -3; k <= 3; k++) box(B, k * 2.2, 0, -D - .05, .12, DH, .12, '#6f7a83'); // the back wall's frame
         for (const x of [-6.6, 6.6]) for (let k = 0; k < 3; k++) box(B, x, 2.2 + k * 2.4, -D - .02, 1.2, .9, .05, lit ? '#f0c070' : '#dfe9ef'); // high windows
         for (const [x, z, n] of [[-5.6, -6.5, 2], [-4.6, -7.4, 1], [5.2, -6.8, 2], [6.2, -5.2, 1]]) for (let k = 0; k < n; k++) c.prop('Dock_crate', x + k * .2, k * .72, z, k * .3) || box(B, x, k * .72, z, .9, .7, .9, '#8a6a48');
@@ -424,6 +457,10 @@
     // trunks and posts are thin: they block the walk as discs
     const disc = (id, lx, lz, r) => { const f = F[id]; if (!f) return; const p = toWorld(f, lx, lz); discs.push([p.x, p.z, r]); };
     for (const [x, z] of [[-4.6, 13.05], [6.2, 13.05], [-13.0, 12.9]]) disc('gym', x, z, .25); disc('gym', 11.4, 12.35, .45);
+    for(const s of sets) for(const [x,z,u,v] of [...(s.set.objects.fwShelterEdges||[]),...(s.set.objects.fwHangarEdges||[])]){
+      const n=Math.ceil(Math.hypot(u-x,v-z)/.19);
+      for(let j=0;j<=n;j++)disc(s.id,x+(u-x)*j/n,z+(v-z)*j/n,.065);
+    }
     for (const [x, z] of [[-17.5, -11.2], [0, -11.2], [17.5, -11.2], [-9, 11.2], [9, 11.2]]) disc('market', x, z, .25);
     for (const [x, z] of [[-12, -8.9], [12.5, -9.0], [-6.8, 8.8], [17.5, 8.9]]) disc('market', x, z, .4);
     for (const x of [-18, -6, 6, 18]) for (const z of [-10.6, 10.6]) disc('market', x + .8 * (Math.abs(x) === 6 ? 1 : -1) * Math.sign(z), z, .2);

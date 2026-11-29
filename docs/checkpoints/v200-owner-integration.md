@@ -1,0 +1,7 @@
+# 2.00 owner integration checkpoint
+
+Codex's terminal handoff is restorable from the public 1.99 base. The isolated branch starts at `a95e20c`: bag contact timing and Rourke's checked waist, plus the scope ledger. Other partial coat/neck/art branches and the test-only 2.00 stamp were not joined. No public or default branch update/deployment.
+
+The missing GOTR-0136 UI is implemented at `686e7e7`: remove the redundant district/title overlay while walking, bring zoom controls to the top row, expose a real toggled Run and a safe localized destination shortcut. Walking or tapping into the next story step use the same fresh quest ticket and normal quest action. No quest starts from a cancelled ticket, and the ordinary story gates are preserved. Auto sprint, existing dual sticks and desktop Shift remain intact.
+
+Actual 393×852 Chromium mobile player proof: EN/HE/RU all LTR and non-overlapping; approximately 0.759m ordinary motion and 0.994m with Run for the same test interval; expired/cancelled ticket does not launch; actual button tap starts `dream_gym_talk` once. Eight focused unit checks passed. Reproduce with `node --require ../pw-use-workspace.cjs qa/free-walk-city/hud.cjs <proof-dir>`. A pre-edit full diagnostic was cancelled, not a full-suite receipt. Complete release work still includes auth and exact final suite/phone/offline gates after closing scope in `v200-scope-reconciliation.md`.

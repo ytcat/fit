@@ -1,0 +1,128 @@
+{
+  "who": "bruno",
+  "size": [
+    393,
+    852
+  ],
+  "frames": [
+    {
+      "name": "front",
+      "head": true,
+      "pose": "stand",
+      "cam": {
+        "yaw": 0,
+        "pitch": 0.08,
+        "look": "head",
+        "off": [
+          0,
+          0.15,
+          0
+        ],
+        "dist": 1.87,
+        "fov": 40
+      }
+    },
+    {
+      "name": "three-quarter",
+      "head": true,
+      "pose": "talk",
+      "cam": {
+        "yaw": 0.79,
+        "pitch": 0.08,
+        "look": "head",
+        "off": [
+          0,
+          0.15,
+          0
+        ],
+        "dist": 1.87,
+        "fov": 40
+      }
+    },
+    {
+      "name": "side",
+      "head": true,
+      "pose": "stand",
+      "cam": {
+        "yaw": 1.571,
+        "pitch": 0.04,
+        "look": "head",
+        "off": [
+          0,
+          0.15,
+          0
+        ],
+        "dist": 1.87,
+        "fov": 40
+      }
+    },
+    {
+      "name": "rear",
+      "head": true,
+      "pose": "stand",
+      "cam": {
+        "yaw": 3.142,
+        "pitch": 0.02,
+        "look": "head",
+        "off": [
+          0,
+          0.15,
+          0
+        ],
+        "dist": 1.87,
+        "fov": 40
+      }
+    },
+    {
+      "name": "rear-raised",
+      "head": true,
+      "pose": "raise",
+      "cam": {
+        "yaw": 2.43,
+        "pitch": -0.12,
+        "look": "head",
+        "off": [
+          0,
+          0.15,
+          0
+        ],
+        "dist": 1.87,
+        "fov": 40
+      }
+    },
+    {
+      "name": "cap-top",
+      "head": true,
+      "pose": "stand",
+      "cam": {
+        "yaw": 0.38,
+        "pitch": 0.46,
+        "look": "head",
+        "dist": 1.65,
+        "off": [
+          0,
+          0.15,
+          0
+        ],
+        "fov": 40
+      }
+    },
+    {
+      "name": "other-side",
+      "head": true,
+      "pose": "stand",
+      "cam": {
+        "yaw": -1.57,
+        "pitch": 0.18,
+        "look": "head",
+        "dist": 1.87,
+        "off": [
+          0,
+          0.15,
+          0
+        ],
+        "fov": 40
+      }
+    }
+  ]
+}

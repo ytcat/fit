@@ -253,11 +253,13 @@
    *  and its front panel folded down over the fly, the straps tied round the waist; turned-up hems over the boots. Bare above. */
   function rourkeClothes(rig) {
     const canvas = lin('#2b3139'), worn = lin('#4e535a'), patch = lin('#22272e'), thread = lin('#8a6a40'), seam = lin('#16191e'), strap = lin('#383f49'), tmp = new THREE.Color();
-    const G = rig.castGlossOf = new Float32Array(rig.skin.geometry.attributes.position.count), S = rig.castScaleGloss; let i = -1;
+    const skinColor = rig.skin.geometry.attributes.color, scaleGloss = rig.castScaleGloss, skin = new THREE.Color();
+    const clothGloss = rig.castGlossOf = new Float32Array(skinColor.count); let i = -1;
     return v => {
-      i++; const ax = Math.abs(v.x), s = v.x < 0 ? -1 : 1; G[i] = S ? S[i] : .4;
-      if (v.y > 1.125 || v.y < .112 || v.arm > .5) return null;
-      G[i] = 0;
+      i++; const ax = Math.abs(v.x), s = v.x < 0 ? -1 : 1; clothGloss[i] = scaleGloss[i];
+      if (v.y >= 1.125 || v.y < .112 || v.arm > .5) return null;
+      const coverage = smooth((1.125 - v.y) / .024);
+      clothGloss[i] *= 1 - coverage;
       const cx = .15 + (1 - v.y) * .07, ang = Math.atan2(v.z, ax - cx), front = smooth(v.z / .04);
       // the rolled bib: a fat roll of canvas round the waist, folds pinched where the straps tie it
       const roll = band(v.y, 1.03, 1.115, .012), rollProfile = Math.sin(Math.PI * clamp((v.y - 1.025) / .095)), around = Math.atan2(v.x, v.z + .01);
@@ -265,7 +267,10 @@
         const pinch = Math.max(bell(around, 0, .09), bell(Math.abs(around), 2.4, .12)), fold = .004 * Math.sin(around * 9 + v.y * 60) * (1 - pinch);
         const strapBand = bell(v.y, 1.07, .012) * (1 - pinch * .5), c = tmp.copy(canvas).lerp(worn, .25 + .2 * rollProfile).lerp(strap, clamp(strapBand * 1.2)).lerp(seam, .5 * bell(rollProfile, 0, .25)).clone();
         c.multiplyScalar(1 - .06 * Math.sin(v.y * 700 + around * 40));
-        return { d: (.017 + .021 * rollProfile * (1 - .5 * pinch) + fold) * roll + .015 * (1 - roll), c, move: tube(v, .33, .27, .25, smooth((1.1 - v.y) / .05) * .6, -.01) };
+        // Ease the upper edge into the scales across several rows of the continuous body mesh.
+        c.lerp(skin.fromBufferAttribute(skinColor, i), 1 - coverage);
+        const rollDepth = (.017 + .021 * rollProfile * (1 - .5 * pinch) + fold) * roll + .015 * (1 - roll);
+        return { d: rollDepth * coverage, c, loose: coverage, move: tube(v, .33, .27, .25, smooth((1.1 - v.y) / .05) * .6, -.01) };
       }
       if (v.y < 1.06) {
         // the bib folded down over the front: a panel with a stitched edge and the chest pocket upside down on it
@@ -280,7 +285,8 @@
         const crease = .003 * Math.sin(v.y * 100 + ang * 3) * bell(v.y, .3, .14) + .004 * Math.sin(v.y * 60) * bell(v.y, .55, .05) * front;
         return { d: .016 + .009 * hem + crease + .011 * bib + .002 * knee + .002 * pocket, c, move: v.y < .93 ? trouser(v, lerp(.124, .136, smooth((v.y - .5) / .4)), smooth((.93 - v.y) / .1)) : tube(v, .33, .27, .25, .5 * smooth((1.06 - v.y) / .05), -.01) };
       }
-      const c = tmp.copy(canvas).lerp(worn, .2).clone(); return { d: .016, c, move: tube(v, .33, .27, .25, .5, -.01) };
+      const c = tmp.copy(canvas).lerp(worn, .2).lerp(skin.fromBufferAttribute(skinColor, i), 1 - coverage);
+      return { d: .016 * coverage, c, loose: coverage, move: tube(v, .33, .27, .25, .5 * coverage, -.01) };
     };
   }
 

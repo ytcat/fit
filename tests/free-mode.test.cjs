@@ -35,7 +35,7 @@ assert.equal(s.gameAction({type:'buy',itemId:'gloves_sunrise'}).ok,false,'alread
 assert.ok(s.award({id:'a1',profileId:s.current().id,species:'lion',mode:'heavy',seconds:60,hits:30,attempts:40}));const earned=s.wallet().coins;assert.ok(earned>0);
 
 // Reload validates the grants, also after switching to live.
-for(const channel of ['dev','live']){setChannel(channel);const r=new CareerStore(disk);assert.equal(r.error||'','',channel);assert.equal(r.game().combos.owned.length,D.combos.length);assert.equal(r.game().equipment.gloves,'gloves_sunrise');assert.equal(r.wallet().coins,earned);}
+for(const channel of ['dev','live']){setChannel(channel);const r=new CareerStore(disk);assert.equal(r.error||'','',channel);assert.equal(r.game().combos.owned.length,D.combos.length);assert.equal(r.game().equipment.gloves,D.catalog.filter(c=>c.slot==='gloves'&&c.price>0).at(-1).id);assert.equal(r.wallet().coins,earned);}
 
 // Forged grants are rejected.
 setChannel('live');

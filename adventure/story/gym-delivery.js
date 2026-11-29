@@ -1,0 +1,146 @@
+/* Overhead, touch-first gym delivery: this modal owns its renderer and only calls the story save on completion. */
+(function (root) {
+  'use strict';
+  const copy = {
+    en: ['Bruno’s delivery', 'Open two cartons. Put matching gear on the shelf.', 'Carton', 'Match!', 'Not a pair.', 'All gear sorted.', 'Coins earned:', 'Continue', 'Leave', 'The result was not saved. Try again.', 'Save result', '3D could not start.'],
+    he: ['המשלוח של ברונו', 'פתחו שני קרטונים. שימו ציוד תואם על המדף.', 'קרטון', 'יש זוג!', 'זה לא זוג.', 'כל הציוד מסודר.', 'מטבעות שהרווחתם:', 'המשך', 'יציאה', 'התוצאה לא נשמרה. נסו שוב.', 'שמירת התוצאה', 'לא ניתן להפעיל את התצוגה התלת־ממדית.'],
+    ru: ['Доставка Бруно', 'Откройте две коробки. Сложите одинаковые вещи на полку.', 'Коробка', 'Пара!', 'Это разные вещи.', 'Всё снаряжение разложено.', 'Заработано монет:', 'Далее', 'Выйти', 'Результат не сохранён. Повторите.', 'Сохранить', 'Не удалось запустить трёхмерную сцену.']
+  };
+  let active = null;
+  function open({ lang, onSave, onDone }) {
+    if (active) return false;
+    const T=root.THREE, words=copy[lang]||copy.en;
+    const [title,intro,cartonWord,matchWord,missWord,doneWord,wageWord,nextWord,leaveWord,saveError,saveWord,graphicsError]=words;
+    const el=(tag, cls, value='')=>{const n=document.createElement(tag);n.className=cls;n.textContent=value;return n;};
+    const d=el('dialog','story-scene gym-delivery');d.dir='ltr';
+    d.setAttribute('aria-label',title);
+    const head=el('header','gym-delivery-head'), heading=el('h2','',title), leave=el('button','story-btn',leaveWord),
+      instruction=el('p','gym-delivery-intro',intro), viewport=el('div','gym-delivery-viewport'),
+      pads=el('div','gym-delivery-pads'), bottom=el('footer','gym-delivery-footer'),
+      count=el('span','gym-delivery-count','0 / 24'), status=el('span','gym-delivery-status'),
+      next=el('button','story-btn story-btn-main',nextWord);
+    head.append(heading,leave);bottom.append(count,status,next);next.hidden=true;
+    status.setAttribute('role','status');d.append(head,instruction,viewport,bottom);
+    for(const b of [leave,next])b.type='button';
+    let renderer;
+    try { if (!T || !root.GymDeliveryCore || !root.GymDeliveryArt) throw Error('Missing scene');
+      renderer=new T.WebGLRenderer({alpha:false,antialias:true,powerPreference:'low-power'});
+    } catch {
+      document.body.append(d);d.showModal();status.textContent=graphicsError;
+      const close=()=>{d.remove();onDone?.({skipped:true});};leave.onclick=close;d.oncancel=e=>{e.preventDefault();close();};return true;
+    }
+    const seed=root.crypto?.getRandomValues?.(new Uint32Array(1))?.[0] ?? Date.now();
+    const game=new root.GymDeliveryCore.Delivery(seed), art=root.GymDeliveryArt.kit(T),
+      scene=new T.Scene(), camera=new T.OrthographicCamera(), buttons=[], boxes=[];
+    const angular=new T.DirectionalLight(0xffe5bd,.52);angular.position.set(-3,8,2);
+    scene.background=new T.Color(0x151313);
+    scene.add(angular,new T.HemisphereLight(0xfff2dd,0x7a5440,.57));art.stage(scene);
+    renderer.setPixelRatio(Math.min(1.6,root.devicePixelRatio||1));renderer.outputEncoding=T.sRGBEncoding;
+    renderer.domElement.setAttribute('aria-hidden','true'); viewport.append(renderer.domElement,pads);
+    let frame=0, deadline=0, width=0,height=0,closed=false,saved=null,busy=false;
+    const reduce=!!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const smooth=t=>t*t*(3-2*t), p=new T.Vector3();
+    const ensureDraw=()=>{if(!frame&&!closed)frame=requestAnimationFrame(draw);};
+    let audio=null;
+    function sound(kind){
+      try{
+        const A=root.AudioContext||root.webkitAudioContext;if(!A||root.app?.muted||root.SoundManager?.muted)return;
+        audio??=new A();audio.resume().catch(()=>{});const now=audio.currentTime;
+        (kind==='match'?[440,659]:kind==='miss'?[190,133]:[216]).forEach((freq,i)=>{
+          const a=audio.createOscillator(),v=audio.createGain(),t=now+i*.09;a.type=kind==='open'?'triangle':'sine';
+          a.frequency.setValueAtTime(freq,t);v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(.054,t+.02);
+          v.gain.exponentialRampToValueAtTime(.0001,t+.14);a.connect(v).connect(audio.destination);a.start(t);a.stop(t+.15);
+        });
+      }catch{ /* audio is optional */ }
+    }
+    function itemShown(i,state){
+      const b=boxes[i]; b.item??=art.gear(state.item,state.side);
+      if(!b.item.parent)b.group.add(b.item);
+      b.packing.visible=true;b.item.position.y=.069;b.item.visible=true;
+    }
+    function save(){
+      if(saved||busy||!game.completed)return;
+      busy=true;
+      try { const result=onSave?.(game.view().matched);if(result?.ok)saved=result; }
+      catch { /* show retry instead of pretending success */ }
+      busy=false;
+      status.textContent=saved?(saved.pay>0?doneWord+' '+wageWord+' '+saved.pay:doneWord):saveError;
+      next.hidden=false;next.textContent=saved?nextWord:saveWord;next.focus({preventScroll:true});
+    }
+    function tap(i){
+      const event=game.tap(i);if(!event)return;
+      const view=game.view();
+      itemShown(i,view.boxes[i]);boxes[i].target=-1.97;sound('open');
+      buttons[i].setAttribute('aria-pressed','true');ensureDraw();
+      if(!view.pending){status.textContent='';return;}
+      deadline=window.setTimeout(()=>{
+        if(closed)return;
+        const result=game.resolve(event.token);if(!result)return;
+        if(result.kind==='match'){
+          status.textContent=matchWord;sound('match');
+          for(const [j,id] of result.ids.entries()){
+            const b=boxes[id];scene.attach(b.item);
+            const row=Math.floor(result.shelf/8),col=result.shelf%8;
+            b.travel={ from:b.item.position.clone(), to:new T.Vector3(-2.506+col*.718+(j?1:-1)*.132,.102,-4.84+row*.64), start:performance.now() };
+            b.group.visible=false;buttons[id].hidden=true;
+          }
+          count.textContent=game.view().matched+' / 24';
+          if(result.completed)save();
+        }else{
+          status.textContent=missWord;sound('miss');
+          for(const id of result.ids){boxes[id].target=0;buttons[id].setAttribute('aria-pressed','false');}
+        }
+        ensureDraw();
+      },reduce?340:event.kind==='match'?570:920);
+    }
+    for(let i=0;i<48;i++){
+      const b=art.carton(i);b.group.position.set((i%6-2.5)*.94,0,-2.46+Math.floor(i/6)*.96);
+      scene.add(b.group);boxes.push({...b,target:0,item:null,travel:null});
+      const button=el('button','gym-delivery-carton');button.type='button';
+      button.setAttribute('aria-label',cartonWord+' '+(i+1));button.setAttribute('aria-pressed','false');button.dataset.carton=String(i);
+      button.onclick=()=>tap(i);pads.append(button);buttons.push(button);
+    }
+    function screen(x,y,z){p.set(x,y,z).project(camera);return [(p.x*.5+.5)*width,(.5-p.y*.5)*height];}
+    function layout(){
+      width=viewport.clientWidth;height=viewport.clientHeight;if(!width||!height)return;
+      const ar=width/height, sx=Math.max(6.2,10.5*ar), sy=sx/ar;
+      renderer.setSize(width,height,false);
+      camera.left=-sx/2;camera.right=sx/2;camera.top=sy/2;camera.bottom=-sy/2;
+      camera.near=.02;camera.far=45;camera.position.set(0,14,2.05);
+      camera.lookAt(0,0,-.25);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+      boxes.forEach((b,i)=>{
+        const {x,z}=b.group.position,[l,t]=screen(x-.43,.24,z-.43),[r,k]=screen(x+.43,.24,z+.43);
+        Object.assign(buttons[i].style,{left:l+'px',top:t+'px',width:(r-l)+'px',height:(k-t)+'px'});
+      });
+      ensureDraw();
+    }
+    function draw(now){
+      frame=0;if(closed)return;let animating=false;
+      for(const b of boxes){
+        if(b.group.visible){
+          const gap=b.target-b.lid.rotation.x;
+          if(Math.abs(gap)>.004){b.lid.rotation.x+=gap*(reduce?1:.21);animating=true;}
+          else {b.lid.rotation.x=b.target;if(b.target===0&&b.item){b.item.visible=false;b.packing.visible=false;}}
+        }
+        if(b.travel){
+          const {from,to,start}=b.travel,t=Math.min(1,(now-start)/(reduce?1:410)),u=smooth(t);
+          b.item.position.copy(from).lerp(to,u);b.item.position.y+=.40*Math.sin(Math.PI*u);
+          b.item.scale.setScalar(1-.34*u);
+          if(t===1)b.travel=null;else animating=true;
+        }
+      }
+      renderer.render(scene,camera);if(animating)ensureDraw();
+    }
+    const resize=new ResizeObserver(layout);
+    function finish(skip){
+      if(closed)return;
+      closed=true; active=null;clearTimeout(deadline);cancelAnimationFrame(frame);resize.disconnect();
+      renderer.dispose();art.dispose();audio?.close().catch(()=>{});d.remove();
+      onDone?.(skip?{skipped:true}:{skipped:false,mission:{stars:saved.stars,pay:saved.pay},saved});
+    }
+    next.onclick=()=>saved?finish(false):save();
+    leave.onclick=()=>finish(!saved);d.oncancel=e=>{e.preventDefault();finish(!saved);};
+    active=d;document.body.append(d);d.showModal();resize.observe(viewport);layout();return true;
+  }
+  root.GymDelivery={open};
+})(window);

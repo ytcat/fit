@@ -15,17 +15,21 @@ const near = (a, b, e, m) => assert.ok(Math.abs(a - b) <= e, `${m}: ${a} != ${b}
   // ---- loader: one request per file (cache), a failure falls back and is retried later, a slow file never blocks
   const calls = {}, pending = [];
   CA._setLoader(() => ({ load(url, ok, _p, err) { const n = url.split('/').pop().split('?')[0]; calls[n] = (calls[n] || 0) + 1; if (/bus|hazel/.test(n)) setTimeout(() => ok({ scene: new THREE.Group(), animations: [] }), 1); else if (/station/.test(n)) setTimeout(() => err(Error('404')), 1); else if (/oldtown/.test(n)) pending.push(ok); } }));
-  assert.deepEqual(CA.status(), { harborcranefar: 'idle', harborcranemid: 'idle', harborcranenear: 'idle', harborshipfar: 'idle', harborshipmid: 'idle', harborshipnear: 'idle', harborContainer: 'idle', harborGull: 'idle', ferrisWheel: 'idle', movingHatchback: 'idle', oldParkFountain: 'idle', oldParkBroad: 'idle', oldParkUpright: 'idle', tree: 'idle', car: 'idle', bus: 'idle', station: 'idle', oldtown: 'idle', hazelStall: 'idle', props: 'idle', gymProps: 'idle', marketProps: 'idle', dockProps: 'idle', ringProps: 'idle', stopProps: 'idle' });
+  assert.deepEqual(CA.status(), { harborcranefar: 'idle', harborcranemid: 'idle', harborcranenear: 'idle', harborshipfar: 'idle', harborshipmid: 'idle', harborshipnear: 'idle', harborContainer: 'idle', harborGull: 'idle', ferrisWheel: 'idle', movingBusFar: 'idle', movingHatchback: 'idle', oldParkFountain: 'idle', oldParkBroad: 'idle', oldParkUpright: 'idle', tree: 'idle', car: 'idle', bus: 'idle', station: 'idle', oldtown: 'idle', hazelStall: 'idle', props: 'idle', gymProps: 'idle', marketProps: 'idle', dockProps: 'idle', ringProps: 'idle', stopProps: 'idle' });
   const t0 = Date.now(), r1 = await CA.ready(60);
   assert.ok(Date.now() - t0 < 400, 'ready() returns after its timeout even while a file is still loading');
   assert.ok(r1.bus && r1.tree === null && r1.station === null && r1.oldtown === null, 'only what is ready is used');
-  assert.deepEqual(CA.status(), { harborcranefar: 'idle', harborcranemid: 'idle', harborcranenear: 'idle', harborshipfar: 'idle', harborshipmid: 'idle', harborshipnear: 'idle', harborContainer: 'idle', harborGull: 'idle', ferrisWheel: 'idle', movingHatchback: 'idle', oldParkFountain: 'idle', oldParkBroad: 'idle', oldParkUpright: 'idle', tree: 'loading', car: 'loading', bus: 'ready', station: 'failed', oldtown: 'loading', hazelStall: 'idle', props: 'loading', gymProps: 'idle', marketProps: 'idle', dockProps: 'idle', ringProps: 'idle', stopProps: 'loading' }); // the street and bus-stop props join the opening preload, the gym's, market's, docks' and ring's do not
+  assert.deepEqual(CA.status(), { harborcranefar: 'idle', harborcranemid: 'idle', harborcranenear: 'idle', harborshipfar: 'idle', harborshipmid: 'idle', harborshipnear: 'idle', harborContainer: 'idle', harborGull: 'idle', ferrisWheel: 'idle', movingBusFar: 'idle', movingHatchback: 'idle', oldParkFountain: 'idle', oldParkBroad: 'idle', oldParkUpright: 'idle', tree: 'loading', car: 'loading', bus: 'ready', station: 'failed', oldtown: 'loading', hazelStall: 'idle', props: 'loading', gymProps: 'idle', marketProps: 'idle', dockProps: 'idle', ringProps: 'idle', stopProps: 'loading' }); // the street and bus-stop props join the opening preload, the gym's, market's, docks' and ring's do not
   await CA.ready(30); await CA.preload(['bus']);
   assert.equal(calls['gloryland-bus.glb'], 1, 'the bus is fetched once (cache)'); assert.equal(calls['gloryland-oldtown.glb'], 1, 'a slow file is not requested twice');
   assert.equal(calls['gloryland-station.glb'], 2, 'a failed file is tried again next time');
   pending[0]({ scene: new THREE.Group(), animations: [] }); await new Promise(r => setTimeout(r, 5));
   assert.equal(CA.status().oldtown, 'ready', 'a late file is ready for the next play');
   assert.equal(calls['hazel-fruit-stall-city.glb'], undefined, 'opening preload does not fetch market art');
+  assert.equal(calls['gloryland-bus-distance.glb'], undefined, 'the arrival film does not preload the moving bus distance model');
+  assert.ok((await CA.ready(60, ['movingBusFar'])).movingBusFar, 'Free Walk can request the bus distance model separately');
+  await CA.ready(60, ['movingBusFar']);
+  assert.equal(calls['gloryland-bus-distance.glb'], 1, 'moving bus distance model is shared on renewed walks');
   const market = await CA.ready(60, ['hazelStall']);
   assert.deepEqual(Object.keys(market), ['hazelStall']);
   assert.ok(market.hazelStall);

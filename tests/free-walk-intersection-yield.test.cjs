@@ -30,7 +30,7 @@ function fixture() {
   const grid = { allowed: () => true, height: () => 0 }, landY = 0;
   const traffic = vm.runInNewContext(match.groups.traffic +
     '\n;({ cars, updateCars, blocked, carMesh })', {
-    C, T, trafficRoads: roads, art: null, scene, map, GlorylandMap, grid, landY, MAX_CARS: 1, S, rng: () => () => .5,
+    C, T, trafficRoads: roads, curveRoutes: null, trafficQA: null, art: null, scene, map, GlorylandMap, grid, landY, MAX_CARS: 1, S, rng: () => () => .5,
   }, { filename: 'free-walk-town.js (native traffic closure)' });
   const vehicle = { e: 0, dir: 1, s: 19.9, speed: 7.5, cruise: 7.5, color: new T.Color() };
   traffic.cars.push(vehicle);

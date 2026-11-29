@@ -78,9 +78,9 @@
     first_brick: { intro: [S('brick', "This one? He won't last a minute.", 'זה? הוא לא יחזיק דקה.', 'Этот? Да он и минуты не продержится.'), S('bruno', 'Hands up, kid. Just stay on your feet.', 'ידיים למעלה, ילד. רק תישאר על הרגליים.', 'Руки выше, парень. Просто устой на ногах.')],
       outro: [S('bruno', 'You lost, but you kept getting up. Deal: you clean, I train you.', 'הפסדת, אבל קמת כל פעם. עסקה: אתה מנקה, אני מאמן.', 'Проиграл, но вставал. Уговор: ты убираешь, я тренирую.'), S('fighter', 'Deal! When do we start?', 'סגרנו! מתי מתחילים?', 'Договорились! Когда начинаем?')],
       outro_won: [S('bruno', 'You beat Brick on day one. Huh. Deal: you clean, I train you.', 'ניצחת את בריק ביום הראשון. מעניין. עסקה: אתה מנקה, אני מאמן.', 'Побил Брика в первый же день? Ну надо же. Уговор: убираешь, я тренирую.'), S('fighter', 'Deal! When do we start?', 'סגרנו! מתי מתחילים?', 'Договорились! Когда начинаем?')],
-      reply: [S('bruno', "You already did. Mop's over there.", 'כבר התחלת. המגב שם.', 'Уже начали. Швабра вон там.')] },
-    clean_gym: { intro: [S('bruno', 'Note on the door: "Gym\'s yours tonight. Floor before midnight. — B."', 'פתק על הדלת: "האולם שלך הלילה. הרצפה עד חצות. — ב."', 'Записка на двери: «Зал твой. Пол — до полуночи. — Б.»'), S('fighter', "Everyone's gone. Just me, the mop and the floor.", 'כולם הלכו. רק אני, המגב והרצפה.', 'Все ушли. Только я, швабра и пол.')],
-      outro: [S('bruno', 'Note on the desk: "Floor shines. Your pay is in the envelope. — B."', 'פתק על השולחן: "הרצפה מבריקה. השכר במעטפה. — ב."', 'Записка на столе: «Пол блестит. Деньги в конверте. — Б.»')],
+      reply: [S('bruno', "You already did. The cartons are over there.", 'כבר התחלת. הקרטונים שם.', 'Уже начали. Коробки вон там.')] },
+    clean_gym: { intro: [S('bruno', 'Find the matching gear in those cartons.', 'מצאו את זוגות הציוד שבקרטונים.', 'Найди в коробках парные вещи.')],
+      outro: [S('bruno', 'Good work. Everything is on the shelf. Here is your pay.', 'עבודה טובה. הכול על המדף. הנה השכר.', 'Хорошая работа. Всё на полке. Вот твоя плата.')],
       // GOTR-0099 night shift (adventure/story/mop-game.js): the Fighter alone in the gym. job = before the shift, job_<stars> = after it
       job: [S('fighter', 'Quiet. Lights go out at midnight. Better get moving.', 'שקט. האורות כבים בחצות. כדאי להתחיל.', 'Тихо. В полночь свет погаснет. Пора за дело.')],
       job_0: [S('fighter', 'Lights out, and the floor is still dirty. Once more.', 'האורות כבו והרצפה עדיין מלוכלכת. עוד פעם.', 'Свет погас, а пол всё ещё грязный. Ещё раз.')],
