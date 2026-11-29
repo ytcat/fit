@@ -1,0 +1,9 @@
+# Midnight Fair decoration preview
+
+Extends the isolated supported-festoon preview on 2.02. The owner asked for a noticeable decoration pass of the fair itself, not another single prop. Staging only; do not merge or deploy while the owner is testing.
+
+- Redesigned the entrance as a plum-and-brass marquee with a shaped crown, columns, two readable faces using the existing game localization, and attached bulbs.
+- Tied the palette together using cloth pennants attached to the established grounded cables, a bordered pavement runner with inlaid motifs, and bench/planter bays by the entrance and carousel.
+- The treatment uses procedural geometry and existing batches/lighting/ground atlas. It adds no asset downloads or point lights. It does not alter the wheel, carousel, games, saves, or the player's current version.
+- Run `node qa/free-walk-city/fair-rebuild.cjs OUTPUT day` and `... OUTPUT night` to check the main approach, carousel circulation, supported lights and ride motion. The version consistency test passed.
+- Treat this branch as the successor to the standalone festoon preview, not an independent patch to apply on top of it a second time. See [roadmap #49](https://github.com/ytcat/fit/issues/49).

@@ -34,14 +34,15 @@ const folder=process.argv[2], look=process.argv[3]||'day';
    const poles=t.scene.getObjectByName('Midnight Fair festoon poles');
    const anchors=poles?.userData.anchors||[];
    const entrance=[-1,0,1].map(dx=>t.grid.allowed((86+dx*.4)*scale,1.5*scale));
-   return {anchorCount:anchors.length,anchorSolid:poles?.userData.fwSolid,entrance:entrance.filter(Boolean).length,markers:markers.length,up0,up1:upright(),wheelMotion:before.distanceTo(markers[0].getWorldPosition(new T.Vector3())),
+   const pathClear=[3.12,2,1,0,-1,-2.2,-3.4,-4.5,-6,-8].flatMap(z=>[-.52,0,.52].map(dx=>t.grid.allowed((86+dx)*scale,z*scale)));
+   return {pathClear:pathClear.filter(Boolean).length,anchorCount:anchors.length,anchorSolid:poles?.userData.fwSolid,entrance:entrance.filter(Boolean).length,markers:markers.length,up0,up1:upright(),wheelMotion:before.distanceTo(markers[0].getWorldPosition(new T.Vector3())),
      seats:seats.count,rotated:rotor.rotation.y-rot0,lift:Math.abs(P.y-M.y),aligned:match.every(Boolean),clearRing:walk.filter(Boolean).length,
      sealedInside:block.filter(Boolean).length,deckDraws:rotor.children.length,deckTris:rotor.children.reduce((v,o)=>v+total(o),0),
      viewport:[innerWidth,innerHeight],touch:navigator.maxTouchPoints};
   });
   console.log(JSON.stringify(out));
   assert.deepEqual(out.viewport,[393,852]);assert.ok(out.touch);
-  assert.equal(out.anchorCount,8);assert.ok(out.anchorSolid&&out.entrance>=2);
+  assert.equal(out.pathClear,30);assert.equal(out.anchorCount,8);assert.ok(out.anchorSolid&&out.entrance>=2);
   assert.equal(out.markers,16);assert.ok(out.up0&&out.up1&&out.wheelMotion>1);
   assert.equal(out.seats,10);assert.ok(out.rotated>.2&&out.lift>.02&&out.aligned&&out.deckDraws===3&&out.deckTris<14000);
   assert.ok(out.clearRing>=17&&out.sealedInside>=22);
@@ -51,6 +52,9 @@ const folder=process.argv[2], look=process.argv[3]||'day';
     const T=THREE,t=FreeWalk.qa.town,R=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setSize(393,852);R.outputEncoding=T.sRGBEncoding;
     const c=new T.PerspectiveCamera(57,393/852,.1,500),s=t.S;
     const shots={
+      entry:[[86,8.4,1.9],[86,.0,2.8]],
+      promenade:[[86.9,2.0,2.6],[86.5,-8,.85]],
+      plaza:[[87,-14,3.8],[82,-23,1.4]],
       festoons:[[86,3.7,2],[87,-15,2]],
       carousel:[[79,-34,3.3],[84,-20,2.1]],
       carouselOverview:[[70,-35,10.8],[84,-20,2.1]],

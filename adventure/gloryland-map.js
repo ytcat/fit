@@ -2679,6 +2679,72 @@ function buildCarousel(W,disposables) {
     {dispose(){seats.dispose?.();rods.dispose?.();}});
 }
 
+// Heritage fair palette: repeat the same finishes from the gate to the seating.
+const FAIR_TRIM = { plum: '#492944', wine: '#8e3e55', brass: '#d9a35f', cream: '#f5dfb5', teal: '#326d6c' };
+function fairMarquee(W, x, y, z) {
+  const B = W.solid, H = W.walk ? W.overhead : B, F = FAIR_TRIM;
+  const box = (batch, lx, ly, lz, w, h, d, tint) => batch.add(P.box, M(x+lx,y+ly,z+lz,w,h,d), C(tint));
+  for (const s of [-1,1]) {
+    const a = s*2.6;
+    box(B,a,0,0,.62,.19,.68,F.plum);
+    box(B,a,.19,0,.44,2.78,.43,F.wine);
+    for (const j of [-1,1]) box(B,a+j*.14,.23,.226,.047,2.70,.055,F.brass);
+    for (const h of [.21,.25,2.65,2.83]) box(B,a,h,0,.52,.062,.53,F.brass);
+    box(B,a,2.89,0,.6,.17,.58,F.plum);
+    B.add(P.sph,M(x+a,y+3.8,z,.13,.14,.13),C(F.brass));
+  }
+  // The flat lintel and the shallow rising crown are overhead, not invisible walls.
+  box(H,0,2.98,0,5.69,.62,.46,F.plum);
+  box(H,0,2.94,0,5.82,.071,.52,F.brass);
+  for (let k=0;k<14;k++) {
+    const a=-2.9+k*5.8/14,b=-2.9+(k+1)*5.8/14;
+    const curve=u=>3.62+.58*Math.cos(u/2.9*Math.PI/2);
+    const pa=curve(a),pb=curve(b);
+    for (const d of [-1,1]) {
+      const f=z+d*.227;
+      H.quadF([x+a,y+3.52,f],[x+b,y+3.52,f],[x+b,y+pb,f],[x+a,y+pa,f],C(F.plum),C(F.wine),[0,0,d]);
+      beam(H,[x+a,y+pa,f],[x+b,y+pb,f],.043,C(F.brass));
+    }
+    H.quadF([x+a,y+pa,z-.227],[x+b,y+pb,z-.227],[x+b,y+pb,z+.227],[x+a,y+pa,z+.227],C(F.brass),C(F.brass),[0,1,0]);
+  }
+  for (const d of [-1,1]) {
+    const face=z+d*.272;
+    const medal=(u,v)=>[x+u,y+3.86+v,face];
+    H.quadF(medal(-.23,0),medal(0,-.20),medal(.23,0),medal(0,.20),C(F.brass),C(F.cream),[0,0,d]);
+    sign(W,{text:'MIDNIGHT FAIR',x,y:y+3.58,z:face,ry:d===1?0:Math.PI,h:.45,style:'letters',fg:F.cream,glow:'#f9b970',outline:'rgba(40,18,28,.9)'});
+    for (let k=-8;k<=8;k++) {
+      const u=k*.312;
+      H.add(P.sph,M(x+u,y+3.07,face,.042,.047,.042),C(F.cream));
+      if (W.NIGHT && k%2===0) glow(W,x+u,y+3.12,face+d*.024,'#ffbd76',.35,.30);
+    }
+  }
+  for (const a of [-2.6,2.6]) pool(W,x+a*.82,z-.28,1.44,'#ffc27b',.24,y+.011);
+}
+
+function fairRestBay(W, x, y, z, yaw) {
+  const B=W.solid,F=FAIR_TRIM, fr=frame(x,z,yaw);
+  const piece=(u,h,v,w,t,d,c)=>{
+    const [a,b]=fr.p(u,v);B.add(P.box,M(a,y+h,b,w,t,d,yaw),C(c));
+  };
+  for (const u of [-.39,.39]) {
+    piece(u,0,0,.067,.16,.22,F.plum);
+    piece(u,.12,-.09,.051,.24,.045,F.plum);
+  }
+  for (const v of [-.07,0,.07]) piece(0,.156,v,.97,.037,.056,'#a06747');
+  for (const h of [.23,.297]) piece(0,h,-.105,.97,.047,.041,'#a06747');
+  for (const u of [-.89,.89]) {
+    const [px,pz]=fr.p(u,0);
+    B.add(P.cyl12,M(px,y,pz,.213,.176,.213),C(F.teal));
+    B.add(P.cyl12,M(px,y+.15,pz,.236,.05,.236),C(F.brass));
+    B.add(P.cyl12,M(px,y+.187,pz,.193,.016,.193),C('#514536'));
+    for(let k=0;k<5;k++) {
+      const a=k*TAU/5, dx=Math.cos(a), dz=Math.sin(a), h=.085+(k%3)*.02;
+      rod(B,[px+dx*.04,y+.198,pz+dz*.04],[px+dx*.12,y+.198+h,pz+dz*.12],.008,C('#577453'));
+      B.add(P.ico,M(px+dx*.12,y+.198+h,pz+dz*.12,.049,.034,.049),C(k%2?F.cream:'#dc8190'));
+    }
+  }
+}
+
 /* ---- Midnight Fairground */
 function fairground(W) {
   const area = [[73, -33], [103, -33], [103, 3.2], [73, 3.2]];
@@ -2687,7 +2753,20 @@ function fairground(W) {
     path(area); c.fillStyle = '#d6bf96'; c.fill(); c.save(); path(area); c.clip();
     for (let k = 0; k < 300; k++) { c.globalAlpha = .18; c.fillStyle = k % 2 ? '#c9ae84' : '#e2cfaa'; c.beginPath(); c.arc(X(rnd(73, 103)), Y(rnd(-33, 3)), rnd(.4, 1.4) * S, 0, TAU); c.fill(); }
     c.globalAlpha = 1; c.restore();
-    line([[86, 3], [86, -8], [80, -16], [80, -28]], 1.6, '#eadbc0'); line([[86, -8], [96, -18], [98, -22]], 1.6, '#eadbc0');
+    const lanes = [[[86,3.2],[86,-8],[80,-16],[80,-28]],[[86,-8],[96,-18],[98,-22]]];
+    // Inlaid border and muted stone center link the same entrance and ride routes.
+    for (const p of lanes) line(p,2.15,'#ae775d');
+    for (const p of lanes) line(p,1.99,'#f2d4a7');
+    for (const p of lanes) line(p,1.86,'#d4b69a');
+    for (const p of lanes) line(p,.045,'#e8caab');
+    const medallion=(x,z,r)=>{
+      const circle=(size,tint)=>{c.fillStyle=tint;c.beginPath();c.arc(X(x),Y(z),size*S,0,TAU);c.fill();};
+      circle(r,'#996550');circle(r-.08,'#edd3a8');circle(r-.20,'#b4846c');
+      c.beginPath();
+      for(let i=0;i<8;i++){const a=i*TAU/8,k=(i%2?.30:.68)*r;c.lineTo(X(x)+Math.sin(a)*k*S,Y(z)-Math.cos(a)*k*S);}
+      c.closePath();c.fillStyle='#efd7ac';c.fill();
+    };
+    medallion(86,-2.2,1.25);medallion(86,-8,1.48);
   });
   const y = LAND_Y;
   // Ferris wheel facing the camera, rotating
@@ -2704,11 +2783,9 @@ function fairground(W) {
   W.solid.add(P.cone4, M(tq[0] + .2, y + 5.2, tq[1], 1.35, 2.6, 1.35, -.2 + Math.PI / 4, 0, .08), C('#2e2540'));
   for (let k = -2; k <= 2; k++) { const q = hf.p(k * 1.05, 2.31); litQuad(W, [q[0] - .22, y + 1.2, q[1]], [q[0] + .22, y + 1.2, q[1]], [q[0] + .22, y + 1.75, q[1]], [q[0] - .22, y + 1.75, q[1]], [Math.sin(-.12), 0, Math.cos(-.12)], '#7dff8a', '#2d2a35'); glow(W, q[0], y + 1.5, q[1] + .2, '#5cff8a', 1.6, .6); }
   { const q = hf.p(.3, 2.35); sign(W, { text: 'HAUNTED HOUSE', x: q[0], y: y + 3.45, z: q[1], ry: -.12, h: .5, style: 'letters', fg: '#9dff9a', glow: '#5cff8a', outline: 'rgba(20,10,30,.95)' }); }
-  // entrance arch
-  const ex = 86, ez = 3;
-  for (const s of [-2.6, 2.6]) { W.solid.add(P.box, M(ex + s, y, ez, .7, 3.6, .7), C('#3b2a52')); W.solid.add(P.cone4, M(ex + s, y + 3.6, ez, .6, 1, .6, Math.PI / 4), C('#f28c28')); }
-  W.solid.add(P.box, M(ex, y + 2.75, ez, 5.6, .7, .3), C('#3b2a52'));
-  sign(W, { text: 'MIDNIGHT FAIR', x: ex, y: y + 3.42, z: ez + .17, ry: 0, h: .62, style: 'letters', fg: '#ffb347', glow: '#ff8a2a', outline: 'rgba(30,14,40,.95)' });
+  fairMarquee(W,86,y,3);
+  fairRestBay(W,88.7,y,-3.4,-Math.PI/2);
+  fairRestBay(W,81.15,y,-24.1,.34);
   // stalls, string lights and the crowd
   const kioskCollision = new Batch(), [ksx, ksy, ksz] = FAIR_KIOSK_SCALE;
   for (let k = 0; k < 9; k++) {
@@ -2746,6 +2823,16 @@ function fairground(W) {
         cableBatch.add(P.cyl6, M(x, h - .084, z, .035, .087, .035), enamel);
         cableBatch.add(P.ico, M(x, h - .108, z, .078, .087, .078), C(W.NIGHT ? '#fff3c4' : pick(['#f2c14e', '#e8473b', '#8fe3db'])));
         glow(W, x, h - .077, z, pick(['#ffcf6a', '#ff6fb5', '#8f7bff', '#7dffdf']), .8, .8);
+        // Rounded lanterns and stitched pennants alternate on the same supported cable.
+        if (k%2===0) {
+          const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz),ux=dx/l,uz=dz/l;
+          const fcol=C([FAIR_TRIM.wine,FAIR_TRIM.cream,FAIR_TRIM.teal,FAIR_TRIM.brass][(i+k/2)%4]);
+          const dst=(u,v,w=0)=>[x+ux*u-uz*w,h+v,z+uz*u+ux*w];
+          const A=dst(-.19,-.018),B=dst(.19,-.018),Q=dst(.025,-.41,.062);
+          cableBatch.tri(A,B,Q,fcol);cableBatch.tri(B,A,Q,fcol);
+          beam(cableBatch,A,B,.017,C(FAIR_TRIM.brass));
+        }
+
       }
       prev = pt;
     }
