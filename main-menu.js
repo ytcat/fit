@@ -77,7 +77,7 @@
         try { if (select.value !== store().current().id) career().activateProfile(select.value); }
         catch (err) { message(status, errorCopy(words, err)); return; }
         enter('adventure');
-      }, true);
+      });
       resumeSave.dataset.adventureAction = 'continue';
       const newGame = menuRow(words.newGame, () => draw('new', true));
       newGame.dataset.adventureAction = 'new';
@@ -87,7 +87,7 @@
       const input = nameField(words, '');
       const label = make('label', 'first-menu-save-label', words.player); label.append(input);
       form.append(make('p', '', words.keep), label);
-      const start = menuRow(words.newGame, () => {}, true);
+      const start = menuRow(words.newGame, () => {});
       start.type = 'submit'; start.dataset.adventureAction = 'start';
       form.append(start);
       form.addEventListener('submit', event => {
@@ -144,8 +144,9 @@
       if (options === window.app.engine.fightOptions) show();
     }, { once: true });
   }
-  function menuRow(label, action) {
+  function menuRow(label, action, delayed = false) {
     const node = button('', 'first-menu-choice', () => {
+      if (!delayed) { action(); return; }
       if (pendingHomeChoice || view !== 'home' || !dialog?.open) return;
       const origin = dialog;
       node.classList.add('is-selected');
@@ -218,11 +219,11 @@
       scene.append(art, profile);
       const choices = make('nav', 'first-menu-choices');
       for (const mode of entries) {
-        const row = menuRow(window.GameModes.copy[lang][mode], () => mode === 'adventure' ? draw('adventure', true) : enter(mode));
+        const row = menuRow(window.GameModes.copy[lang][mode], () => mode === 'adventure' ? draw('adventure', true) : enter(mode), true);
         row.dataset.entry = mode;
         choices.append(row);
       }
-      const settings = menuRow(words.settings, () => draw('settings', true));
+      const settings = menuRow(words.settings, () => draw('settings', true), true);
       settings.classList.add('first-menu-settings-row');
       choices.append(settings);
       dialog.replaceChildren(scene, choices);

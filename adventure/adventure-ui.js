@@ -43,7 +43,7 @@
     const tools = el('div', 'adv-tools'), seg = el('div', 'adv-seg'), dayB = button(w.day, () => setTime('day'), 'adv-seg-b'), nightB = button(w.night, () => setTime('night'), 'adv-seg-b'), allB = button(w.all, () => { card.hidden = true; fly(home()); }, 'adv-chip');
     seg.append(dayB, nightB); tools.append(seg, allB);
     // GOTR-0118: free walk across the whole town, any time (resumes where the player last walked)
-    const FWC = window.FreeWalkCore, walkB = window.FreeWalk && FWC ? button(FWC.text(lang, 'freeWalk'), () => window.FreeWalk.open({ start: 'resume' }), 'adv-chip adv-walk') : null;
+    const FWC = window.FreeWalkCore, walkB = window.FreeWalk && FWC ? button(FWC.text(lang, 'entry'), () => window.FreeWalk.open({ start: 'resume' }), 'adv-chip adv-walk') : null;
     if (walkB) { walkB.title = FWC.text(lang, 'freeWalkHint'); tools.append(walkB); }
     stage.append(status, pinsEl, tools);
     modal.append(stage, card, el('p', 'adv-hint', w.hint));

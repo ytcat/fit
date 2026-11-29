@@ -235,7 +235,8 @@
     const e = engine(), C = Core();
     if (!e?.renderer || !e.coach?.root || !window.FreeWalkTown || !C || e.fightIQDemo || window.StoryScenes?.playing) return false;
     if (!profileId()) { game()?.home?.(); return false; }
-    const plan = storyPlan(), walk = plan.walk && (!opts.walk || opts.walk === plan.walk.step) ? plan.walk : null;
+    const plan = opts.arrivalReplay ? { time: 'morning', target: null, walk: null, done: false } : storyPlan();
+    const walk = plan.walk && (!opts.walk || opts.walk === plan.walk.step) ? plan.walk : null;
     if (opts.walk && !walk) return false; // the story moved on: the caller goes on without a walk
     game()?.close?.();
     window.FreeWalkTown?.prepare?.(4000); // walk-town-look: the films' street models load alongside the map script
@@ -282,8 +283,8 @@
     // the story ticket: entering the ring of the current step's place opens that step once (re-checked live). A story walk
     // without session storage keeps its ticket in memory (still re-checked live), so the story never blocks.
     const live = storyNow();
-    tickets().clear();
-    if (live && !live.boss && live.target === R.destination) { R.ticket = tickets().arm(live.target) || (walk ? { ...live, nonce: null, mem: true } : null); R.prevD = null; }
+    if (!opts.arrivalReplay) tickets().clear();
+    if (!opts.arrivalReplay && live && !live.boss && live.target === R.destination) { R.ticket = tickets().arm(live.target) || (walk ? { ...live, nonce: null, mem: true } : null); R.prevD = null; }
     // input
     const down = ev => {
       if (R.closed) return;
@@ -376,7 +377,7 @@
   /** What the Fighter carries on this walk: his duffel (off the bus), or the new heavy bag on his right shoulder (the carry of
    *  Otto's film, market-sets.js, settled on the shoulder). Optional: without the props he walks empty-handed. */
   function takeCarry(town) {
-    const R = run, c = R.rig, kind = R.walk?.carry; R.carry = null;
+    const R = run, c = R.rig, kind = R.opts.arrivalReplay ? 'duffel' : R.walk?.carry; R.carry = null;
     try {
       if (kind === 'duffel' && window.StoryCast?.bag) { window.StoryCast.bag(c, 'shoulder'); R.carry = 'duffel'; }
       else if (kind === 'heavybag' && window.MarketProps?.create && window.BagBreak?.bag) {
@@ -401,6 +402,11 @@
         const ry = routeHeading(town, at, town.targets[R.walk.to]), step = R.walk.from === 'bus_stop' ? 0 : 4, x = at.x + Math.sin(ry) * step, z = at.z + Math.cos(ry) * step, ok = town.grid.allowed(x, z);
         R.faceRoute = true; return { x: ok ? x : at.x, z: ok ? z : at.z, ry, dist: 0, walking: false };
       }
+    }
+    if (o.arrivalReplay && town.targets.bus_stop) {
+      const at = town.targets.bus_stop, ry = routeHeading(town, at, town.targets.bruno);
+      R.faceRoute = true;
+      return { x: at.x, z: at.z, ry, dist: 0, walking: false };
     }
     const at = o.start && o.start !== 'resume' ? (town.places.find(p => p.id === o.start)?.spawn || town.targets[o.start] || null) : null;
     if (at) return { x: at.x, z: at.z, ry: Math.PI, dist: 0, walking: false };
@@ -481,7 +487,7 @@
     return Math.atan2(to[0] - a.x, to[1] - a.z);
   }
   function save() {
-    const R = run; if (!R?.s || !R.town || R.busy) return;
+    const R = run; if (!R?.s || !R.town || R.busy || R.opts.arrivalReplay) return;
     write(Core().saveKey(profileId()), Core().serialize(R.s));
     if (R.walk && !R.walkDone) walkWrite({ step: R.walk.step, phase: 'walk', open: !R.closed, x: Math.round(R.s.x * 100) / 100, z: Math.round(R.s.z * 100) / 100, ry: Math.round(R.s.ry * 1000) / 1000 });
   }

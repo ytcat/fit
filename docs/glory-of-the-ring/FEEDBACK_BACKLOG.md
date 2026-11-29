@@ -1386,3 +1386,18 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Owner feedback (2026-11-29):** Adventure's red line should not be permanent. All Home rows start black; just the selected row turns red, then opens its destination after one second.
 - **Acceptance:** Same dark default and pressed behavior for all six separate Home actions, no switch on a second tap during the pending choice, Escape cancels, and returning Home restores neutral styling. Existing Adventure save choices and Settings behavior remain unchanged.
 - **Evidence:** `qa/first-menu/phone.cjs` checks four touch viewports, neutral styling, the immediate red state, the delay, tap locking, and the Settings and Adventure routes.
+
+### GOTR-0147 — Continue at street level after stepping off the bus
+- **Status:** Staged; not live.
+- **Owner feedback (2026-11-29):** The arrival scene went to the map instead of city walking. Remove the wording “Free Walk” everywhere on player-facing screens.
+- **Acceptance:** First arrival opens the street at the bus stop with Bruno as the destination. Replays also open at the same street location, without resetting the save or arming an unrelated mission. Map stays available as a manual action. EN, HE and RU use the existing walking affordance without a separate mode heading.
+
+### GOTR-0148 — Keep the returning player chooser out of fights
+- **Status:** Staged; not live.
+- **Owner feedback (2026-11-29):** The “Your fighter” profile window was visible over the fight screen.
+- **Acceptance:** Never show the profile chooser in fight setup or during a fight when a profile is selected. Preserve first-time onboarding and out-of-fight profiles and backup.
+
+### GOTR-0149 — Natural winner wrist lift after the first Brick fight
+- **Status:** Open for a separate animation correction; not part of the staged UI changes.
+- **Owner feedback (2026-11-29):** The reference frame shows Bruno and the lion in stiff, unnatural poses during the winning wrist lift in the basement gym.
+- **Acceptance:** Bruno's grip stays on the winner's wrist while it lifts and settles. Check both silhouettes, shoulder rotation, elbow bends, wrist alignment and clipping through lift, hold and release, including the phone-sized ceremony view.

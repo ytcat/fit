@@ -98,6 +98,7 @@ const src = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 {
   const SF = require('../adventure/story-flow.js');
   const plays = [], opens = [], arrived = [];
+  let finishFilm = null, recorded = 0;
   let walkOk = false, due = { step: 'dream_gym_talk', ...C.walkFor('dream_gym_talk') };
   const g = { adventure: { ...A.fresh(), story: { done: ['dream_arrival'] } } };
   const node = () => ({ remove() {}, classList: { remove() {}, add() {}, toggle() {} }, append() {}, setAttribute() {}, style: {}, dataset: {} });
@@ -105,9 +106,9 @@ const src = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
   global.localStorage = { getItem: () => null, setItem() {} };
   global.requestAnimationFrame = f => setTimeout(f, 0);
   global.window = { AdventureProgress: A, StoryFlow: SF, FreeWalkCore: C, app: { lang: 'en' }, dispatchEvent() {},
-    ringfighterGame: { store: { game: () => g, current: () => ({ id: 'p1' }), gameAction: a => A.action(g, a, true) }, close() {}, open() {}, apply() {} },
-    StoryScenes: { sceneIds: ['dream_gym_talk', 'dream_opening'], play: (id, o) => { plays.push([id, o?.until]); return true; } },
-    FreeWalk: { storyWalk: () => due, available: () => true, willWalk: () => true, arrive: id => { arrived.push(id); due = null; }, open: o => { opens.push(o.walk); return Promise.resolve(walkOk); } } };
+    ringfighterGame: { store: { game: () => g, current: () => ({ id: 'p1' }), gameAction: a => { recorded++; A.action(g, a, true); return { ok: true }; } }, close() {}, open() {}, apply() {} },
+    StoryScenes: { sceneIds: ['dream_gym_talk', 'dream_opening'], play: (id, o) => { plays.push([id, o?.until]); finishFilm = o?.onDone; return true; } },
+    FreeWalk: { storyWalk: () => due, available: () => true, willWalk: () => true, arrive: id => { arrived.push(id); due = null; }, open: o => { opens.push(o.arrivalReplay ? "arrival replay" : o.walk); return Promise.resolve(walkOk); } } };
   require('../adventure/oldtown.js');
   const OT = window.AdventureOldTown, ctx = { store: window.ringfighterGame.store, change: () => true };
   (async () => {
@@ -122,6 +123,22 @@ const src = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
     assert.deepEqual(opens, ['dream_gym_talk', 'dream_gym_talk'], 'no walk once walked'); assert.equal(plays.length, 2);
     // d. the arrival film is cut at the bus stop only when a walk follows it
     g.adventure.story.done = []; OT.launch(ctx, 'dream_arrival'); assert.deepEqual(plays[2], ['dream_opening', 15.6]);
+    // e. Finish the first opening, then replay it: both enter the city but only the first advances the save.
+    due = { step: 'dream_gym_talk', ...C.walkFor('dream_gym_talk') };
+    walkOk = true;
+    const before = recorded;
+    finishFilm({ skipped: false });
+    await new Promise(r => setTimeout(r, 5));
+    assert.equal(recorded, before + 1);
+    assert.equal(opens.at(-1), 'dream_gym_talk');
+    const story = JSON.stringify(g.adventure.story);
+    OT.launch(ctx, 'dream_arrival');
+    assert.deepEqual(plays.at(-1), ['dream_opening', 15.6]);
+    finishFilm({ skipped: false });
+    await new Promise(r => setTimeout(r, 5));
+    assert.equal(opens.at(-1), 'arrival replay');
+    assert.equal(recorded, before + 1);
+    assert.equal(JSON.stringify(g.adventure.story), story);
     console.log('story-walk: ok');
   })().catch(e => { console.error(e); process.exit(1); });
 }

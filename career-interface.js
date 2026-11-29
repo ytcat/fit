@@ -48,8 +48,12 @@
    recap='';applyFighter();paint(true);return p;
   }
   function editPlayerName(name){const p=store.rename(name);paint(true);return p;}
+  const inFightFlow=()=>e.targetMode==='fight'||!!document.querySelector('dialog.fight-dialog[open]');
   function profileDialog(){
-   const w=t(),first=!store.data.profiles.length,busy=!!active||e.targetMode==='fight',d=make('dialog','training-dialog career-dialog career-welcome'),top=make('div','practice-control-heading'),title=make('h2','',first?w.choose:w.yours),close=make('button','','×');close.type='button';close.setAttribute('aria-label',w.close);close.onclick=()=>d.close();top.append(title,close);d.append(top);d.dir='ltr';
+   const first=!store.data.profiles.length;
+   if(!first&&inFightFlow())return;
+   const w=t(),busy=!!active||e.targetMode==='fight',d=make('dialog','training-dialog career-dialog career-welcome'),top=make('div','practice-control-heading'),title=make('h2','',first?w.choose:w.yours),close=make('button','','×');close.type='button';close.setAttribute('aria-label',w.close);close.onclick=()=>d.close();top.append(title,close);d.append(top);d.dir='ltr';
+   if(!first)d.classList.add('career-returning');
    if(first)d.append(make('p','career-dialog-intro',w.intro));
    if(e.account){const note=make('p','career-storage-note',e.account.status||'');d.append(note);e.account.controls(d,()=>{paint(true);d.close();});}
    let chosen=store.species()||e.coach?.species||window.CoachRoster?.preferred?.()||'lion';
@@ -71,7 +75,10 @@
    go.type=no.type='button';go.disabled=busy;no.onclick=()=>{reset.open=false;};go.onclick=()=>{try{CareerProgress.resetDevice(localStorage,sessionStorage);}catch{}location.reload();};rrow.append(go,no);reset.append(rsum,ask,rrow);if(!first)d.append(reset);
    d.addEventListener('close',()=>{if(!store.current())try{store.guest(chosen);applyFighter();}catch(err){recap=say(err.message);}d.remove();paint(true);},{once:true});document.body.append(d);d.showModal();d.tabIndex=-1;d.focus?.({preventScroll:true});
   }
-  function paint(force=false){const species=e.coach?.species||'lion',p=store.current(),r=store.rank(species),values=store.ratings(species),mode=e.targetMode||'none',fight=mode==='fight';const key=[app.lang,p?.id,species,r.xp,mode,!!e.coach,e.compactLayout,active?.id,Math.floor(active?.seconds||0),e.isPlaying,recap,store.error,e.account?.status].join('|');if(!force&&key===lastPaint)return;lastPaint=key;
+  function paint(force=false){const species=e.coach?.species||'lion',p=store.current(),r=store.rank(species),values=store.ratings(species),mode=e.targetMode||'none',fight=mode==='fight';const key=[app.lang,p?.id,species,r.xp,mode,inFightFlow(),!!e.coach,e.compactLayout,active?.id,Math.floor(active?.seconds||0),e.isPlaying,recap,store.error,e.account?.status].join('|');if(!force&&key===lastPaint)return;lastPaint=key;
+   const blockedProfile=!!p&&inFightFlow();
+   profileButton.hidden=blockedProfile;profileButton.disabled=blockedProfile;
+   if(blockedProfile)document.querySelector('dialog.career-returning[open]')?.close();
    const w=t();profileButton.textContent=p?shown(p):w.player;profileButton.dir='auto';details.textContent=w.stats;rank.textContent=rankName(r.name);xp.textContent=r.xp+' '+w.xp;bar.setAttribute('aria-label',w.progress);for(const k of CareerProgress.attrs){statNodes[k].label.textContent=w.attrs[k]||k;statNodes[k].meter.setAttribute('aria-label',w.attrs[k]||k);}bar.value=r.next?(r.xp-r.floor)/(r.next-r.floor):1;for(const k of CareerProgress.attrs){statNodes[k].value.textContent=String(values[k]);statNodes[k].meter.value=values[k];}
    const boxer=p?.boxers[species];record.textContent=w[species]+' · '+(boxer?.wins||0)+' '+w.wld[0]+' / '+(boxer?.losses||0)+' '+w.wld[1]+' / '+(boxer?.draws||0)+' '+w.wld[2];hint.textContent=fight?w.fightHint:w.focus[mode]||'';
    start.hidden=fight;start.disabled=!e.coach;const left=active?Math.ceil((active.duration||60)-active.seconds):0;start.textContent=active?(e.compactLayout?w.finish.replace('{n}',left):w.finishLong):(e.compactLayout?w.train:w.trainLong);start.setAttribute('aria-label',active?w.roundStop.replace('{n}',left):w.roundStart);session.textContent=active?(e.isPlaying?w.training:w.paused)+' · '+left+({he:' ש׳',ru:' с'}[app.lang]||'s')+' · '+active.hits+' '+w.hits+' · '+active.jumps+' '+w.jumps:fight?w.fight:w.idle;result.textContent=say(store.error)||recap;

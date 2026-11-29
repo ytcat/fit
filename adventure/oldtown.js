@@ -429,9 +429,14 @@
   // Film steps (beats 0-1). The 3D scene comes from agent/dream-1 (StoryScenes ids dream_opening / dream_gym_talk); without it the
   // lines are shown as a portrait conversation. Skip always advances. On the first run the films chain: arrival -> talk -> Brick.
   function playFilm(ctx, id) {
-    const S = window.StoryScenes, d = DEFS[id], s = SF().find(id), g = ctx.store.game(), fresh = !snaps[id]?.done;
-    const finish = res => { recordStory(ctx, id); filmDone(ctx, id, res, fresh); };
-    const until = id === 'dream_arrival' && fresh && FWalk()?.willWalk?.('dream_gym_talk') ? OPENING_CUT : undefined; // GOTR-0122
+    const S = window.StoryScenes, d = DEFS[id], s = SF().find(id), g = ctx.store.game(), fresh = !SF().doneOf(g, s);
+    const finish = res => {
+      // A replay must not write the player's Adventure progress again.
+      if (id !== 'dream_arrival' || fresh) recordStory(ctx, id);
+      filmDone(ctx, id, res, fresh);
+    };
+    const streetCut = id === 'dream_arrival' && (fresh ? FWalk()?.willWalk?.('dream_gym_talk') : FWalk()?.available?.());
+    const until = streetCut ? OPENING_CUT : undefined; // GOTR-0122
     if (S && (S.sceneIds || []).includes(d.scene)) { rg()?.close?.(); mark(d.scene); S.play(d.scene, { onDone: finish, until }); return; }
     const fb = SF().firstBrick(g);
     conversation(g, s, [said(id, 'intro', fb), said(id, 'outro', fb)], () => finish({ id, skipped: true, fallback: true }));
@@ -439,6 +444,14 @@
   function filmDone(ctx, id, res, fresh) {
     const i = A().dreamSteps.indexOf(id), next = A().dreamSteps[i + 1];
     if (fresh && next && walkGate(next)) return; // GOTR-0122: arrival -> walk to the gym; the apology -> walk to the market
+    // Replay the same street handoff without replacing an unfinished quest, its checkpoint or its destination.
+    const F = FWalk();
+    if (!fresh && id === 'dream_arrival' && F?.available?.()) {
+      const fallback = () => { if (!F.playing) openMap(CH[1].pin, () => afterBeat(id, { ok: true })); };
+      try { Promise.resolve(F.open({ arrivalReplay: true })).then(ok => { if (!ok) fallback(); }, fallback); }
+      catch { fallback(); }
+      return;
+    }
     if (fresh && next && DEFS[next]?.kind === 'film') { snaps[next] = { done: SF().doneOf(ctx.store.game(), SF().find(next)), stars: 0, level: A().level(ctx.store.game()) }; playFilm(ctx, next); return; }
     if (fresh && next === 'first_brick') { launch(ctx, next); return; }
     if (fresh && next === 'market_robber' && before(ctx, next)) return; // beat 5 -> the robbery film -> the street fight (GOTR-0096)
