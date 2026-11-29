@@ -1,6 +1,6 @@
 // Owner 2026-11-25 (PC): "the video stuck all the time" and "the game starts with player training and after a second it
 // disappears and adventure starts". Static checks of film warm-up and the boot cover, then a real Chromium run: the cover
-// lifts onto the first menu. Back resumes the player's previous mode without flashing the alternate activity.
+// lifts onto the first menu. Escape resumes the player's previous mode without flashing the alternate activity.
 const assert = require('assert/strict'), fs = require('fs'), path = require('path'), http = require('http');
 process.chdir(path.join(__dirname, '..'));
 const read = f => fs.readFileSync(f, 'utf8');
@@ -61,10 +61,10 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
       await p.waitForTimeout(500);
     }
     const menu = () => p.locator('dialog.first-menu[open]');
-    const back = () => menu().getByRole('button', { name: 'Back' });
     const ready = () => p.waitForFunction(() => !document.documentElement.hasAttribute('data-boot') && !!document.querySelector('dialog.first-menu[open]'), null, { timeout: 60000 });
     await ready();
     await menu().getByRole('button', { name: 'Adventure' }).click();
+    await menu().locator('[data-adventure-action=continue]').click();
     await p.waitForFunction(() => ringfighterGame.modalTab === 'adventure', null, { timeout: 60000 });
 
     const watch = () => p.addInitScript(() => {
@@ -85,7 +85,8 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
       await p.waitForFunction(() => window.__lift, null, { timeout: 180000 });
       assert.deepEqual(await p.evaluate(() => window.__lift), { menu: true, tab: null });
       assert.equal(await p.evaluate(() => localStorage.getItem('gotr.mode')), last);
-      await back().click();
+      assert.equal(await menu().getByRole('button', { name: 'Back' }).count(),0,'root menu has no Back arrow');
+      await p.keyboard.press('Escape');
       await p.waitForFunction(last => last === 'train' ? ringfighterGame.activity && !ringfighterGame.modalTab : ringfighterGame.modalTab === 'adventure', last, { timeout: 60000 });
       if (last === 'adventure') {
         await p.locator('.gm-fab').click();
@@ -94,6 +95,6 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
       }
     }
     assert.deepEqual(errors, []);
-    console.log('PASS pc-smooth-start browser: cover opens on the first menu; Back resumes Adventure and Training');
+    console.log('PASS pc-smooth-start browser: cover opens on the first menu; Escape resumes Adventure and Training');
   } finally { await browser.close(); server.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

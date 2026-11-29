@@ -67,7 +67,7 @@
   // GOTR-0063: closing a menu by hand with no training, fight or mission running goes back to the Adventure home.
   function userClose(){const wasHome=modal?.classList.contains('game-home');close();if(!activity&&!wasHome)home();}
   function homePin(){const O=window.AdventureOldTown,A=window.AdventureProgress,g=game();let n=1;if(O?.CH&&A&&g)while(O.CH[n+1]&&A.chapterOpen(g,n+1,false))n++;return O?.CH?.[n]?.pin||'oldtown';}
-  function home(){if(!current()){e.career.profileDialog();return;}window.gotrBoot?.mode('adventure');
+  function home(){if(!current()){e.career.profileDialog();return;}window.gotrBoot?.mode('adventure');window.gotrBoot?.adventure?.(current().id);
    // A free-roam arrival offers a way back to the native quest card, never a way to launch a step.
    const chapter1Return=window.location.hash==='#chapter1-story';
    if(chapter1Return)try{window.history.replaceState(window.history.state,'',window.location.pathname+window.location.search);}catch{ /* history unavailable */ }
@@ -157,7 +157,13 @@
   const learn=button(window.FightIQUI?.copy[app.lang]?.title||'Fight Academy',()=>open('learn'),'game-button iq-entry');document.querySelector('.ringside-toolbar')?.append(learn);window.addEventListener('ringfighter-award',reward);window.addEventListener('shadowbox-character',()=>paint(true));window.addEventListener('shadowbox-ready',()=>paint(true));setInterval(paint,350);paint(true);window.ringfighterGame={open,close,home,quick,apply,store,startFight,startTraining,station,moveName,comboName,get isModalOpen(){return !!modal;},get modalTab(){return modal?.dataset.tab||null;},get activity(){return activity;},set activity(v){activity=!!v;}};window.GameModes?.attach();
   // Boot (owner 2026-11-25): the player lands in the mode they were in, decided behind the boot cover (index.html gotrBoot):
   // the Adventure home, or the training gym for a player whose last chosen mode was Training. No profile: the welcome card first.
-  if(current()){if(!window.GameMainMenu?.show()){if(window.gotrBoot?.mode()==='train')activity=true;else home();}window.GameModes?.paint();window.gotrBoot?.done();}else window.gotrBoot?.welcome();
+  if(current()){
+   // Safari may restart the current tab under pressure. A profile-owned Adventure transition stays in the story;
+   // a genuinely fresh tab (no session flag) still opens the main menu.
+   if(window.gotrBoot?.adventure?.()===current().id)home();
+   else {if(!window.GameMainMenu?.show()){if(window.gotrBoot?.mode()==='train')activity=true;else home();}}
+   window.GameModes?.paint();window.gotrBoot?.done();
+  }else window.gotrBoot?.welcome();
  }
  if(document.readyState==='loading'||!window.app)document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();
