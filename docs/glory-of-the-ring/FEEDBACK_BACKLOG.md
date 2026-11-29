@@ -1367,3 +1367,8 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 
 ### GOTR-0143 — Bruno holds his arms forward and moves stiffly
 - **Status:** RELEASED v2.01, [PR #52](https://github.com/ytcat/fit/pull/52). Brief alternate gestures with arms down while listening and a relaxed swing on the later walk; approved head, cap and towel retained. [Phone-view motion evidence](../checkpoints/bruno-motion-201.md).
+
+### GOTR-0144 — Option 3 name overlay and parallel action strips
+- **Status:** READY FOR QA on `wip/menu-option-3-visual`; not live.
+- **Owner feedback (2026-11-29):** Put the name higher on the image between the lion's legs with depth so the options can move up without scrolling. Fix the other crooked strips as well as Adventure's. Do not shrink the lion or group the options.
+- **Acceptance/evidence:** Original lion remains the same size by width. Centered bold name and pencil sit in the art. Six separate actions, no scroll in the four specified touch viewports, parallel action strips. [Review handoff](../checkpoints/option-3-name-in-scene.md).

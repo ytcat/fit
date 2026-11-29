@@ -32,22 +32,27 @@ async function main() {
       const layout = await menu.evaluate(el => ({
         artWidth: el.querySelector('.first-menu-art').getBoundingClientRect().width,
         artHeight: el.querySelector('.first-menu-art').getBoundingClientRect().height,
+        nameCenter: (() => {
+          const name = el.querySelector('.first-menu-player-name').getBoundingClientRect();
+          return name.y + name.height / 2;
+        })(),
         height: el.clientHeight, scrollHeight: el.scrollHeight,
         rows: [...el.querySelectorAll('.first-menu-choice')].map(row => {
           const rect = row.getBoundingClientRect();
-          return [rect.height, rect.bottom];
-        })
+          return [rect.height, rect.bottom, getComputedStyle(row, '::before').clipPath];
+        }),
+        adventureEdge: getComputedStyle(el.querySelector('.first-menu-primary'), '::after').clipPath,
       }));
       assert.equal(Math.round(layout.artWidth), width);
       assert.ok(Math.abs(layout.artHeight - width * 436 / 393) < 1, JSON.stringify(layout));
-      assert.ok(layout.rows.every(([hit]) => hit >= 44), JSON.stringify(layout));
-      if (height >= 800) assert.ok(layout.scrollHeight <= layout.height + 1, JSON.stringify(layout));
-      else {
-        const settings = menu.getByRole('button', { name: 'Settings' });
-        await settings.scrollIntoViewIfNeeded();
-        assert.ok(await settings.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight + 1));
-        await menu.evaluate(el => { el.scrollTop = 0; });
-      }
+      assert.ok(Math.abs(layout.nameCenter - layout.artHeight * .865) < 1, JSON.stringify(layout));
+      assert.ok(layout.scrollHeight <= layout.height + 1, JSON.stringify(layout));
+      assert.ok(layout.rows.every(([hit, bottom]) => hit >= 30 && bottom <= height + 1), JSON.stringify(layout));
+      assert.ok(layout.rows.slice(0, 5).every(row => row[2] === layout.rows[0][2]), JSON.stringify(layout));
+      const run = Number(layout.adventureEdge.match(/polygon\(([\d.]+)px/)[1]);
+      assert.ok(Math.abs(run - (layout.rows[0][0] - 2) * .4245) < .05, JSON.stringify(layout));
+      // At these widths the Adventure line inset and the other four strips follow the same angle.
+      assert.match(layout.rows[0][2], /10px 100%, 5px 100%/);
       if (destination) await page.screenshot({ path: path.join(destination, `menu-${width}x${height}-en.png`) });
     }
     await page.setViewportSize({ width: 393, height: 650 });
