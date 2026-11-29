@@ -24,6 +24,7 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     await welcome.locator('input[name=player]').fill('Bag QA', { timeout: 180000 });
     await welcome.locator('button[type=submit]').tap();
     await p.locator('dialog.first-menu[open] [data-entry=adventure]').tap({ timeout: 60000 });
+    await p.locator('dialog.first-menu[open] [data-adventure-action=continue]').tap({ timeout: 60000 });
     await p.evaluate(() => StoryScenes.play('carry_bag', { noIntro: true, timeScale: .5, onDone: () => { } }));
     await p.waitForFunction(() => app.engine.fightIQDemo?.sim && app.engine.fightIQDemo.memo?.props, null, { timeout: 300000 });
     // after every rendered frame: the closest glove to the leather; the keyboard bot answers swings 1 and 2 when the ring closes

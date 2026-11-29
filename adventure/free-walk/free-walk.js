@@ -404,7 +404,7 @@
     }
     const at = o.start && o.start !== 'resume' ? (town.places.find(p => p.id === o.start)?.spawn || town.targets[o.start] || null) : null;
     if (at) return { x: at.x, z: at.z, ry: Math.PI, dist: 0, walking: false };
-    const legacy = !raw ? C.legacyPlace(read(C.LEGACY_KEY)) : null; // the v1.92 Chapter 1 roam: start in the same district
+    const legacy = !raw && !window.ringfighterGame?.store.current()?.scopedStory ? C.legacyPlace(read(C.LEGACY_KEY)) : null; // the v1.92 Chapter 1 roam: start in the same district
     const fallback = town.targets[legacy || R.destination || 'oldtown'] || town.places[0].spawn;
     return C.restore(raw, town.grid, { x: fallback.x, z: fallback.z, ry: Math.PI });
   }

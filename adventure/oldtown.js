@@ -337,8 +337,10 @@
     hook(); strip(run); paintStrip(); paintCalls(); return true;
   }
   // GOTR-0056: story scenes are seen once per browser (a replay of the step shows the short lines instead).
-  const seen = k => { try { return localStorage.getItem('gotr-scene-' + k) === '1'; } catch { return false; } };
-  const mark = k => { try { localStorage.setItem('gotr-scene-' + k, '1'); } catch { /* fine without storage */ } };
+  // Old saves retain their original seen-film flags; a newly created Adventure has its own film history.
+  const sceneKey = (p, k) => p?.scopedStory ? 'gotr-scene-' + p.id + ':' + k : 'gotr-scene-' + k;
+  const seen = k => { try { return localStorage.getItem(sceneKey(rg()?.store.current(), k)) === '1'; } catch { return false; } };
+  const mark = k => { try { localStorage.setItem(sceneKey(rg()?.store.current(), k), '1'); } catch { /* fine without storage */ } };
   // GOTR-0078: the older Brick scenes star Mack as the Coach, so the Dream rematch plays none (Bruno speaks in the summary instead).
   const BOSS_SCENE = { brick: [null, 'dream_chapter_end'], king_hyena: ['hyena_intro', 'hyena_outro'] };
 
