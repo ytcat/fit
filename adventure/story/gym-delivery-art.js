@@ -442,18 +442,6 @@
       }));
       box(p,.71,2.96,-5.55,3.67,1.14,.09,iron);
       box(p,.71,2.96,-5.49,3.57,1.04,.03,placard);
-      const gold=mat(0xc8a36a,.42), leather=mat(0x77332d), welt=mat(0xa24f45), canvas=mat(0xe5d5b6);
-      function hanger(x,side){
-        const h=g();h.name='Hanging boxing glove';p.add(h);h.position.set(x,2.55,-5.34);h.rotation.z=side*.14;
-        box(h,0,.65,0,.026,.47,.028,gold);
-        box(h,0,.28,.07,.23,.23,.19,welt);
-        box(h,0,.35,.075,.225,.060,.20,canvas);
-        oval(h,-side*.04,-.05,.10,.39,.56,.31,leather);
-        oval(h,side*.13,.067,.14,.16,.26,.19,welt);
-      }
-      box(p,-2.57,3.14,-5.45,1.21,.18,.13,iron);
-      hanger(-2.84,-1);hanger(-2.30,1);
-
       // Three clear, load-bearing levels; contents use the very same rack
       // coordinates. Toe plates and braces make the rack distinct from UI.
       const rackGroup=g();rackGroup.name='Boxing storage rack';rackGroup.position.x=rackOffset;p.add(rackGroup);

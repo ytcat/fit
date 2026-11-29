@@ -31,10 +31,7 @@ const { serve, boot } = require('../free-walk-city/serve.cjs');
           if(cam.isPerspectiveCamera&&scene.getObjectByName('Boxing storage rack')){
             const span=z=>new THREE.Vector3(1,0,z).project(cam).x-new THREE.Vector3(0,0,z).project(cam).x;
             window.stockroomPerspective=span(6)/span(-4);
-            const r=new THREE.Box3().setFromObject(scene.getObjectByName('Boxing storage rack'));
-            const gloves=[];scene.traverse(o=>{if(o.name==='Hanging boxing glove')gloves.push(new THREE.Box3().setFromObject(o));});
-            window.stockroomGlovesClear=gloves.length===2&&gloves.every(g=>!g.intersectsBox(r));
-
+            window.stockroomLockerClear=!!scene.getObjectByName('Gym lockers')&&!scene.getObjectByName('Hanging boxing glove');
           }
           return draw(scene,cam);
         };}
@@ -52,7 +49,7 @@ const { serve, boot } = require('../free-walk-city/serve.cjs');
         const body={left:r.left+33/192*r.width,right:r.left+164/192*r.width,top:r.top+6/256*r.height,bottom:r.top+238/256*r.height};
         const hit=targets.every(e=>{const a=e.getBoundingClientRect();return e===document.elementFromPoint(a.left+a.width/2,a.top+a.height/2);});
         const underAvatar=targets.some(e=>{const a=e.getBoundingClientRect();return a.left<body.right&&a.right>body.left&&a.top<body.bottom-4&&a.bottom>body.top;});
-        return {body,perspective:window.stockroomPerspective,cartonGap:window.stockroomCartonGap,glovesClear:window.stockroomGlovesClear,viewport:{left:view.left,right:view.right,top:view.top,height:view.height}, hit, underAvatar,
+        return {body,perspective:window.stockroomPerspective,cartonGap:window.stockroomCartonGap,lockerClear:window.stockroomLockerClear,viewport:{left:view.left,right:view.right,top:view.top,height:view.height}, hit, underAvatar,
           minTouch:Math.min(...targets.flatMap(e=>{const r=e.getBoundingClientRect();return [r.width,r.height];})),sprite:getComputedStyle(document.querySelector('.gym-delivery-handler')).backgroundImage,
           cartonMedianWidth:targets.map(e=>e.getBoundingClientRect().width).sort((a,b)=>a-b)[12]};
       });
@@ -61,7 +58,7 @@ const { serve, boot } = require('../free-walk-city/serve.cjs');
       assert.ok(m.body.top >= m.viewport.top + m.viewport.height*.60 && m.body.bottom <= m.viewport.top + m.viewport.height - 10);
       assert.ok((m.body.bottom-m.body.top)/m.cartonMedianWidth > 1.7, 'person reads at a believable size next to cartons');
       assert.ok(m.perspective > 1.22 && m.minTouch >= 42, 'real perspective and legible touch targets');
-      assert.ok(m.glovesClear && m.cartonGap > .09, 'gloves clear of shelf; no intersecting carton flap sweeps');
+      assert.ok(m.lockerClear && m.cartonGap > .09, 'locker retained without wall gloves; no intersecting carton flap sweeps');
       assert.ok(m.hit && !m.underAvatar, 'all carton touch targets stay clear of the figure');
       assert.match(m.sprite,/lion-stocktake-rear\.webp/);
       if(process.argv[2]) await p.screenshot({path:path.join(process.argv[2],`stockroom-${w}x${h}.png`)});
