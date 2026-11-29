@@ -4,7 +4,7 @@
 
 **Owner, 2026-11-27:** "ChatGPT will continue … combine everything that is opened from your place and put this in git with clear instructions … ChatGPT has to have all the visibility what you are doing all the time."
 
-**Snapshot:** 2026-11-29. Live: **v2.00**, [PR #50](https://github.com/ytcat/fit/pull/50), merge `ed957cd0`. Public game: https://ytcat.github.io/fit/.
+**Snapshot:** 2026-11-29. Live: **v2.01**, [PR #52](https://github.com/ytcat/fit/pull/52), merge `d9a65b36`. Public game: https://ytcat.github.io/fit/.
 
 - **Everything is pushed.** Every Claude branch is on GitHub. There is no local-only work; Claude's cloud container is temporary.
 - **Fixes already on `main`:** GOTR-0128, GOTR-0130 and GOTR-0131 shipped in v1.99 and are included in v2.00.
@@ -13,9 +13,11 @@
 
 ## 1. Open work from Claude (do these)
 
+Use v2.01 as the current baseline. The phone menu, Adventure reload recovery, stockroom cartons and Bruno motion shipped together; see [release ledger](glory-of-the-ring/RELEASES.md). The next Fair environment slice is separate and unversioned.
+
 Bruno GOTR-0139 is shipped. Use the current game on `main`, not the earlier authoring branch, as the baseline for any approved future change. See the [release ledger](glory-of-the-ring/RELEASES.md) and [tracking issue #49](https://github.com/ytcat/fit/issues/49).
 
-2026-11-29 05:20 UTC. Codex restored and verified the legacy [bag trial](checkpoints/v200-bag-clock-recovery.md) on private `wip/v200-bag-contact-proof` at `117c861`. [Rourke #13](checkpoints/v200-rourke-waist-recovery.md) passed the focused app bout on `0c10772`; matched idle/walk proof is saved privately. Otto #14 lower collar is isolated at `2654429` and passed the exact market route and 15 WebGL views. Fur-to-collar joins remain visible, so #14 stays open. That was an earlier private checkpoint; the shared release baseline is now v2.00 at `ed957cd0`.
+2026-11-29 05:20 UTC. Codex restored and verified the legacy [bag trial](checkpoints/v200-bag-clock-recovery.md) on private `wip/v200-bag-contact-proof` at `117c861`. [Rourke #13](checkpoints/v200-rourke-waist-recovery.md) passed the focused app bout on `0c10772`; matched idle/walk proof is saved privately. Otto #14 lower collar is isolated at `2654429` and passed the exact market route and 15 WebGL views. Fur-to-collar joins remain visible, so #14 stays open. That was an earlier private checkpoint; the historical v2.00 baseline was `ed957cd0`.
 
 | # | Item | Where | State | Next step |
 |---|---|---|---|---|
@@ -26,7 +28,7 @@ Bruno GOTR-0139 is shipped. Use the current game on `main`, not the earlier auth
 
 ## 2. Parked (do not touch without the owner)
 
-- **Brick (bulldog):** on hold by the owner.
+- **Brick (bulldog):** paused at provider quota, not part of v2.01. The approved original reference processed successfully, but the free TRELLIS.2 generation quota was exhausted before a new GLB. Keep the current game head.
   - `agent/dream-1` and `agent/dream-1b` hold older code-head trials, which the owner rejected.
   - ChatGPT's art handoff is on `art/review-handoff-2026-11-25`.
 - **Stale branches:** `agent/head` and `agent/story-flow` (2026-11-12) were superseded by later releases. Do not merge them.

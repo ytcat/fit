@@ -1354,3 +1354,16 @@ GOTR-0066 · v1.72 · Old Town arrival uses the authored compact car with a gene
 GOTR-0066 · v1.73 · The Market Row robbery and reward films use Hazel's authored fruit stall. The preceding apology film starts the download in the background. The generated stall remains available when the model cannot finish loading. The surrounding market and other street sets remain in progress.
 
 GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `b1bf20e`, with a three-bone breeze animation and a generated fallback. `tests/city-assets.test.cjs` checks the animation, replay, cache isolation, and geometry budget.
+
+
+### GOTR-0140 — Compact phone menu and separate Adventure saves
+- **Status:** RELEASED v2.01, [PR #52](https://github.com/ytcat/fit/pull/52). Edit player name inline, no extra top-level Back, choose New Game or Continue without replacing an existing save. Checked at 393×650.
+
+### GOTR-0141 — Return to Adventure after same-tab reload
+- **Status:** RELEASED v2.01, [PR #52](https://github.com/ytcat/fit/pull/52). A deliberate reload could reopen the root menu; Adventure now restores the current profile and story state. Verified opening-film handoff and post-Brick result through phone-size Chromium. The exact original Safari cause was not separately observed.
+
+### GOTR-0142 — 24 cartons, dimensional packing and readable gear
+- **Status:** RELEASED v2.01, [PR #52](https://github.com/ytcat/fit/pull/52). Cartons have opposing long flaps and short end flaps, more irregular placement and crumpled newspaper, enlarged Shop gear, a real rack and an upright animated player. Real touch completed all 12 pairs and paid once; existing 2.00 Shop equipment and prior wage were preserved.
+
+### GOTR-0143 — Bruno holds his arms forward and moves stiffly
+- **Status:** RELEASED v2.01, [PR #52](https://github.com/ytcat/fit/pull/52). Brief alternate gestures with arms down while listening and a relaxed swing on the later walk; approved head, cap and towel retained. [Phone-view motion evidence](../checkpoints/bruno-motion-201.md).
