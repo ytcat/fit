@@ -75,8 +75,6 @@ body dialog.first-menu::backdrop { background: var(--menu-bg); }
   background: linear-gradient(#646565, #313232);
 }
 .first-menu-choice::after { inset: 2px; background: linear-gradient(#222, #101010); }
-.first-menu-primary::before { background: linear-gradient(#fb7561, #9a1a12); }
-.first-menu-primary::after { background: linear-gradient(#d52c22, #a91b13); }
 .first-menu-arrow { font-weight: 500; font-style: normal; margin-left: 8px; }
 .first-menu h1 { width: min(calc(100% - 38px), 394px); margin: 18px 0 28px; font-size: clamp(42px, 13vw, 60px); font-style: italic; }
 .first-menu h1::after { content: ''; display: block; width: 135px; height: 5px; margin-top: 8px; background: linear-gradient(90deg, var(--menu-red), transparent); }
@@ -247,24 +245,18 @@ body dialog.first-menu[data-menu-page="home"] {
   inset: 1px 0;
   width: auto;
   clip-path: polygon(calc(5px + var(--slash-run)) 0, calc(10px + var(--slash-run)) 0, 10px 100%, 5px 100%);
-  background: #66696b;
+  background: #343536;
 }
 .first-menu[data-menu-page="home"] .first-menu-choice::after {
-  inset: auto 4px 0 28px;
-  height: 1px;
-  clip-path: none;
-  background: linear-gradient(90deg, #62636675, #62636620);
-}
-.first-menu[data-menu-page="home"] .first-menu-primary::before { background: #ff352e; }
-.first-menu[data-menu-page="home"] .first-menu-primary::after {
   inset: 1px 0 1px 18px;
-  height: auto;
   clip-path: polygon(var(--slash-run) 0, 97.1% 0, 100% 50%, 97.1% 100%, 0 100%);
-  background: linear-gradient(98deg, #df251a, #ff3626 84%, #ea2523);
+  background: linear-gradient(98deg, #1c1c1c, #111);
 }
 .first-menu[data-menu-page="home"] .first-menu-settings-row { padding-inline-start: 53px; }
 .first-menu[data-menu-page="home"] .first-menu-settings-row::before {
   content: '⚙';
+  z-index: 0;
+  pointer-events: none;
   left: 12px;
   inset-block: 0;
   display: grid;
@@ -275,5 +267,8 @@ body dialog.first-menu[data-menu-page="home"] {
   font: 24px/1 system-ui, sans-serif;
   filter: grayscale(1) brightness(1.6);
 }
-.first-menu[data-menu-page="home"] .first-menu-settings-row::after { inset: 0 4px auto 11px; }
+.first-menu[data-menu-page="home"] .first-menu-choice.is-selected:not(.first-menu-settings-row)::before { background: #ff352e; }
+.first-menu[data-menu-page="home"] .first-menu-choice.is-selected::after {
+  background: linear-gradient(98deg, #c92319, #e72d20 84%, #d32220);
+}
 .first-menu[data-menu-page="home"] .first-menu-arrow { font-size: 26px; line-height: 1; }

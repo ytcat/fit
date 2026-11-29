@@ -6,7 +6,8 @@
   };
   const languages = { en: 'English', he: 'עברית', ru: 'Русский' };
   const entries = ['adventure', 'train', 'fight', 'world', 'learn'];
-  let dialog = null, view = 'home';
+  const HOME_SELECTION_MS = 1000;
+  let dialog = null, view = 'home', pendingHomeChoice = null;
   const career = () => window.app.engine.career;
   const store = () => window.ringfighterGame.store;
 
@@ -112,7 +113,14 @@
     node.addEventListener('click', action);
     return node;
   }
+  function clearHomeChoice() {
+    if (!pendingHomeChoice) return;
+    window.clearTimeout(pendingHomeChoice.timer);
+    pendingHomeChoice.row.classList.remove('is-selected');
+    pendingHomeChoice = null;
+  }
   function close() {
+    clearHomeChoice();
     const open = dialog;
     dialog = null;
     open?.close();
@@ -136,8 +144,18 @@
       if (options === window.app.engine.fightOptions) show();
     }, { once: true });
   }
-  function menuRow(label, action, primary = false) {
-    const node = button('', 'first-menu-choice' + (primary ? ' first-menu-primary' : ''), action);
+  function menuRow(label, action) {
+    const node = button('', 'first-menu-choice', () => {
+      if (pendingHomeChoice || view !== 'home' || !dialog?.open) return;
+      const origin = dialog;
+      node.classList.add('is-selected');
+      const timer = window.setTimeout(() => {
+        if (pendingHomeChoice?.row !== node) return;
+        clearHomeChoice();
+        if (dialog === origin && origin.open && node.isConnected && view === 'home') action();
+      }, HOME_SELECTION_MS);
+      pendingHomeChoice = { row: node, timer };
+    });
     const title = make('span', '', label);
     title.dir = 'auto';
     const arrow = make('span', 'first-menu-arrow', '›');
@@ -146,6 +164,7 @@
     return node;
   }
   function draw(page = 'home', focus = false) {
+    clearHomeChoice();
     view = page;
     const lang = labels[window.app.lang] ? window.app.lang : 'en';
     const words = labels[lang];
@@ -199,7 +218,7 @@
       scene.append(art, profile);
       const choices = make('nav', 'first-menu-choices');
       for (const mode of entries) {
-        const row = menuRow(window.GameModes.copy[lang][mode], () => mode === 'adventure' ? draw('adventure', true) : enter(mode), mode === 'adventure');
+        const row = menuRow(window.GameModes.copy[lang][mode], () => mode === 'adventure' ? draw('adventure', true) : enter(mode));
         row.dataset.entry = mode;
         choices.append(row);
       }
@@ -220,7 +239,8 @@
     dialog.dir = 'ltr';
     dialog.addEventListener('cancel', event => {
       event.preventDefault();
-      if (view !== 'home') draw(view === 'new' ? 'adventure' : 'home', true);
+      if (pendingHomeChoice) clearHomeChoice();
+      else if (view !== 'home') draw(view === 'new' ? 'adventure' : 'home', true);
       else resume();
     });
     draw();

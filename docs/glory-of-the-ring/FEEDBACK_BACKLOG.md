@@ -1380,3 +1380,9 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Status:** Implemented for review, not released.
 - **Owner feedback (2026-11-29):** Remove EN entirely from the home menu.
 - **Scope:** Remove the shortcut (also HE/RU when selected); Settings still offers English, Hebrew and Russian. No change to the six home actions, layout, original artwork or save behavior.
+
+### GOTR-0146 — Neutral Home rows and timed tap feedback
+- **Status:** Staged on the v2.03 candidate. Publication remains paused at the owner's request.
+- **Owner feedback (2026-11-29):** Adventure's red line should not be permanent. All Home rows start black; just the selected row turns red, then opens its destination after one second.
+- **Acceptance:** Same dark default and pressed behavior for all six separate Home actions, no switch on a second tap during the pending choice, Escape cancels, and returning Home restores neutral styling. Existing Adventure save choices and Settings behavior remain unchanged.
+- **Evidence:** `qa/first-menu/phone.cjs` checks four touch viewports, neutral styling, the immediate red state, the delay, tap locking, and the Settings and Adventure routes.

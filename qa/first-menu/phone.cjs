@@ -24,6 +24,39 @@ async function main() {
     assert.equal(await menu.locator('.first-menu-art filter feColorMatrix').count(), 1);
     assert.equal(await menu.locator('.first-menu-bar').count(), 0);
     assert.equal(await menu.getByRole('button', { name: 'Language', exact: true }).count(), 0);
+    const idleColors = await menu.locator('.first-menu-choice').evaluateAll(rows => rows.map(row => getComputedStyle(row, '::after').backgroundImage));
+    assert.equal(new Set(idleColors).size, 1, 'all six rows have the same idle background');
+    assert.match(idleColors[0], /rgb\(28, 28, 28\).*rgb\(17, 17, 17\)/);
+
+    async function tapAndVerifySelection(choice, destination, doubleTap = false) {
+      await menu.evaluate((el, { destination, doubleTap }) => {
+        window.menuSelectionProof = [];
+        el.addEventListener('click', event => {
+          const row = event.target.closest('.first-menu-choice');
+          if (!row) return;
+          const start = performance.now();
+          if (doubleTap) [...el.querySelectorAll('.first-menu-choice')].find(candidate => candidate !== row).click();
+          window.menuSelectionProof.push({
+            selected: [...el.querySelectorAll('.is-selected')].map(node => node === row),
+            home: el.dataset.menuPage,
+            color: getComputedStyle(row, '::after').backgroundImage,
+          });
+          const observer = new MutationObserver(() => {
+            if (el.dataset.menuPage !== destination) return;
+            window.menuSelectionProof.push(performance.now() - start);
+            observer.disconnect();
+          });
+          observer.observe(el, { attributes: true, attributeFilter: ['data-menu-page'] });
+        }, { once: true });
+      }, { destination, doubleTap });
+      await choice.tap();
+      await page.waitForFunction(() => window.menuSelectionProof?.length === 2);
+      const [firstFrame, elapsed] = await page.evaluate(() => window.menuSelectionProof);
+      assert.deepEqual(firstFrame.selected, [true], 'only the touched row is selected, even on a second tap');
+      assert.equal(firstFrame.home, 'home', 'menu stays on Home while red');
+      assert.match(firstFrame.color, /rgb\(201, 35, 25\)/);
+      assert.ok(elapsed >= 995, `navigation did not wait one second: ${elapsed}ms`);
+    }
     for (const [width, height] of [[393, 852], [393, 650], [375, 667], [320, 568]]) {
       await page.setViewportSize({ width, height });
       const layout = await menu.evaluate(el => ({
@@ -38,7 +71,7 @@ async function main() {
           const rect = row.getBoundingClientRect();
           return [rect.height, rect.bottom, getComputedStyle(row, '::before').clipPath];
         }),
-        adventureEdge: getComputedStyle(el.querySelector('.first-menu-primary'), '::after').clipPath,
+        adventureEdge: getComputedStyle(el.querySelector('[data-entry=adventure]'), '::after').clipPath,
       }));
       assert.equal(Math.round(layout.artWidth), width);
       assert.ok(Math.abs(layout.artHeight - width * 436 / 393) < 1, JSON.stringify(layout));
@@ -61,7 +94,7 @@ async function main() {
       return { center: Math.abs(box.x + box.width / 2 - row.x - row.width / 2), transform: getComputedStyle(el).transform, clipped: el.scrollWidth > el.clientWidth + 1 };
     });
     assert.ok(display.center < 1 && display.transform === 'none' && !display.clipped, JSON.stringify(display));
-    await menu.getByRole('button', { name: 'Settings' }).tap();
+    await tapAndVerifySelection(menu.getByRole('button', { name: 'Settings' }), 'settings', true);
     assert.ok(await menu.getByRole('button', { name: 'English' }).isVisible());
     const field = menu.getByLabel('Player name');
     assert.equal(await field.inputValue(), 'Alexander Stone');
@@ -86,13 +119,13 @@ async function main() {
     assert.equal(await menu.locator('.first-menu-bar').count(), 0);
     const adventure = menu.getByRole('button', { name: 'Приключение' });
     if (destination) await page.screenshot({ path: path.join(destination, 'menu-393-ru.png') });
-    await adventure.tap();
+    await tapAndVerifySelection(adventure, 'adventure');
     assert.ok(await menu.locator('[data-adventure-action=new]').isVisible());
     await menu.locator('[data-adventure-action=continue]').tap();
     await page.locator('dialog.game-home[open]').waitFor({ timeout: 30000 });
     assert.equal(await menu.count(), 0);
     assert.deepEqual(errors, []);
-    console.log('PASS four touchscreen viewports, Settings-only language and name, localized LTR settings, sound and Adventure Continue');
+    console.log('PASS four touchscreen viewports, Settings-only language and name, localized LTR settings, sound, one-second tap feedback and Adventure Continue');
   } finally {
     await browser.close();
     server.close();
