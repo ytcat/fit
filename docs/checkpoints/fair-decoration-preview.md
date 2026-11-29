@@ -11,3 +11,5 @@ Extends the isolated supported-festoon preview on 2.02. The owner asked for a no
 Owner visual follow-up: the flat cream runner looked painted. Replaced the stars and bright bands with staggered neutral stone pavers, slender mortar joints, irregular tone and height, and beveled edges cut along the same route. The detail remains in the existing non-colliding paving batch, with no external texture or extra draw call. Build key: `20261129fairstone`.
 
 Owner scale follow-up: canvas pavilions use roughly 2.5–2.7 m sidewalls, 4–5 m peaks and 2.16 m entrance height. Nine service booths have a ~1.09 m worktop, ~2.8 m frontage and more head clearance. The revised booth collider matches its wider footprint; the stone route and all ride geometry remain unchanged. Cache key `20261129fairscale`.
+
+The nine booths sit clear of the wheel boarding platform. Phone QA compares each roof footprint against the authored concrete foundation and checks the nearby walking aisle.

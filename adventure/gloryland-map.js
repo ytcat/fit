@@ -2847,10 +2847,13 @@ function fairground(W) {
   fairRestBay(W,81.15,y,-24.1,.34);
   // stalls, string lights and the crowd
   const kioskCollision = new Batch(), [ksx, ksy, ksz] = FAIR_KIOSK_SCALE;
+  const booths = [[94.7,-20.5],[96.9,-20.5],[99.1,-20.5],
+    [93.4,-3.2],[95.6,-3.2],[97.8,-3.2],
+    [88.5,-8.2],[90.7,-7.1],[92.9,-6.6]];
   for (let k = 0; k < 9; k++) {
-    // Retain the RNG consumption and the pivots of the old temporary counters.
+    // Retain RNG consumption; move the booths outside the authored boarding platform.
     pick(PAL.awning);
-    const x = 88.5 + (k % 3) * 2.2, z = -13 + Math.floor(k / 3) * 2.4;
+    const [x,z] = booths[k];
     fairKiosk(W, x, y, z, k);
     if (W.walk) {
       // Low stall hardware only; the invisible proxy shares the new scaled base, not the old footprint.
@@ -2860,7 +2863,7 @@ function fairground(W) {
   if (W.walk) {
     const geometry = kioskCollision.geometry(), material = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
     const proxy = new THREE.Mesh(geometry, material); proxy.name = 'Fair kiosks collision';
-    proxy.userData.fwSolid = true; W.group.add(proxy); W.disposables.push(geometry, material);
+    proxy.userData.fwSolid = true; proxy.userData.booths = booths; W.group.add(proxy); W.disposables.push(geometry, material);
   }
   const strands = [[[74, 2.4], [83, -4]], [[89, 2.4], [96, -6]], [[80, -14], [92, -21]], [[76, -29], [94, -31]]];
   const poles = new Batch(), cableBatch = W.walk ? W.overhead : W.solid;

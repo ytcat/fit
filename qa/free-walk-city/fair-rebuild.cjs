@@ -41,7 +41,17 @@ const folder=process.argv[2], look=process.argv[3]||'day';
    const kioskCounter=down(88.64,-8.01,2.75),kioskRoof=down(88.64,-8.01,5);
    const kioskBlocked=!t.grid.allowed(88.5*scale,-8.2*scale), kAisle=t.grid.allowed(88.5*scale,-7.12*scale);
    const tentRoofs=[[81.1,-7],[76.5,-22.5],[89.5,-26]].map(([x,z])=>down(x+.14,z,8));
-   return {kioskCounter,kioskRoof,kioskBlocked,kAisle,tentRoofs,pathClear:pathClear.filter(Boolean).length,anchorCount:anchors.length,anchorSolid:poles?.userData.fwSolid,entrance:entrance.filter(Boolean).length,markers:markers.length,up0,up1:upright(),wheelMotion:before.distanceTo(markers[0].getWorldPosition(new T.Vector3())),
+   const concrete=wheel.getObjectByName('01 Fixed support and boarding platform • Concrete');
+   let foundation;
+   wheel.traverse(m=>{if(m.isMesh&&m.material.name==='Concrete')foundation??=m;});
+   const mesh=concrete||foundation;
+   mesh.geometry.computeBoundingBox();
+   const base=mesh.geometry.boundingBox, slots=t.scene.getObjectByName('Fair kiosks collision').userData.booths;
+   const clearBooths=slots.filter(([x,z])=>{
+    const pts=[-.52,.52].flatMap(dx=>[-.39,.39].map(dz=>mesh.worldToLocal(from(x+dx,z+dz,1.2))));
+    return ['x','z'].some(axis=>Math.min(...pts.map(p=>p[axis]))>base.max[axis]+.25||Math.max(...pts.map(p=>p[axis]))<base.min[axis]-.25);
+   }).length;
+   return {clearBooths,kioskCounter,kioskRoof,kioskBlocked,kAisle,tentRoofs,pathClear:pathClear.filter(Boolean).length,anchorCount:anchors.length,anchorSolid:poles?.userData.fwSolid,entrance:entrance.filter(Boolean).length,markers:markers.length,up0,up1:upright(),wheelMotion:before.distanceTo(markers[0].getWorldPosition(new T.Vector3())),
      seats:seats.count,rotated:rotor.rotation.y-rot0,lift:Math.abs(P.y-M.y),aligned:match.every(Boolean),clearRing:walk.filter(Boolean).length,
      sealedInside:block.filter(Boolean).length,deckDraws:rotor.children.length,deckTris:rotor.children.reduce((v,o)=>v+total(o),0),
      viewport:[innerWidth,innerHeight],touch:navigator.maxTouchPoints};
@@ -50,6 +60,7 @@ const folder=process.argv[2], look=process.argv[3]||'day';
   assert.deepEqual(out.viewport,[393,852]);assert.ok(out.touch);
   assert.ok(out.kioskCounter>1.02&&out.kioskCounter<1.18,'real worktop at waist height');
   assert.ok(out.kioskRoof>2.40&&out.kioskRoof<2.85,'real kiosk roof at visitor scale');
+  assert.equal(out.clearBooths,9,'all booth roofs clear the Ferris wheel foundation');
   assert.ok(out.kioskBlocked&&out.kAisle,'visible base blocks, service aisle stays open');
   assert.ok(out.tentRoofs.every(h=>h>3.9&&h<5.3),'all three canvas roofs at pavilion scale');
   assert.equal(out.pathClear,30);assert.equal(out.anchorCount,8);assert.ok(out.anchorSolid&&out.entrance>=2);
