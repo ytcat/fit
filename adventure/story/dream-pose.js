@@ -26,6 +26,8 @@
     hang: { h: [.335, .985, .055], pole: [.25, -.1, -1], palm: [-1, 0, 0], turn: .35 },
     strap: { h: [.175, 1.50, .225], pole: [.3, -1, -.3], palm: [0, 0, -1], turn: .6 },   // holding the bag strap at the chest
     open: { h: [.30, 1.20, .36], pole: [.7, -.8, -.3], palm: [0, 1, 0], turn: .9 },        // palm up: explaining
+    coachAsk: { h: [.39, 1.10, .245], pole: [.57, -.58, -.68], palm: [-.25, .94, .22], turn: .69 },  // elbow stays close, palm asks or explains
+    coachGuide: { h: [.39, 1.13, .34], pole: [.58, -.79, -.2], palm: [-.40, .21, .89], turn: .56 },    // restrained, open-handed direction
     fist: { h: [.085, 1.43, .255], pole: [.9, -.45, -.1], palm: [0, 0, -1], turn: .6 },    // fist on the chest: a promise
     point: { h: [.2, 1.47, .64], pole: [.6, -.8, 0], palm: [0, -1, 0], turn: .4 },
     hips: { h: [.305, 1.085, .03], pole: [1, .1, -.55], palm: [-1, 0, .2], turn: .5 },

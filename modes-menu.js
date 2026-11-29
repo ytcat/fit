@@ -49,7 +49,7 @@
   function go(id) {
     setOpen(false); const g = rg(), e = eng(); if (!g || !e) return;
     if (id === 'adventure') { g.home(); return; }
-    if (id === 'world' || id === 'learn') { g.open(id); return; }
+    if (id === 'world' || id === 'learn') { window.gotrBoot?.adventure?.(null); g.open(id); return; }
     if (id === 'train') { // free training at the last station, with the station picker open
       const fromActivity = g.activity && !g.modalTab && e.targetMode !== 'fight' && !window.AdventureOldTown?.run;
       window.AdventureOldTown?.leave?.(); g.close(); g.activity = true; window.gotrBoot?.mode('train'); // the next start opens in the gym

@@ -26,7 +26,7 @@
   const scenes = {
     /* Beat 5. Morning, Bruno's Gym: the old bag on the floor. The Fighter owns up; Bruno grumbles, then sends him to the market. */
     dream_apology: {
-      set: 'dream_gym', place: 'gym', duration: 34.5, chapter: 1, tap: true, gymBag: 'broken', outfit: { fighter: 'street' },
+      set: 'dream_gym', place: 'gym', duration: 34.5, chapter: 1, tap: true, naturalBruno: true, gymBag: 'broken', outfit: { fighter: 'street' },
       camera: [
         { t: 0, pos: [-1.4, 1.95, 4.8], look: [2.4, .8, -2.2] },                               // the hall in the morning: him and the bag
         { t: 3.2, pos: [-.9, 1.75, 4.1], look: [2.5, .85, -2.2], ease: 'smooth' },
@@ -65,16 +65,14 @@
           { t: 0, x: 8.3, z: -6.9, act: 'off', face: [4.2, -1.3] },
           { t: .6, act: 'idle' },
           { t: .6, x: 8.3, z: -6.9 },
-          { t: 5.4, x: 4.15, z: -1.2, face: 'fighter', look: [3.0, .3, -2.7], arms: { L: 'hips', R: 'hips' } },
-          { t: 5.8, look: 'fighter', arms: { L: 'hips', R: 'point' } },                          // "What happened to my bag?"
-          { t: 9.4, arms: { L: 'cross', R: 'cross2' } },
-          { t: 13.0, look: [3.0, .3, -2.7], arms: { L: 'hips', R: 'hips' } },                    // "Forty years..."
-          { t: 16.6, look: 'fighter', arms: { L: 'cross', R: 'cross2' } },
-          { t: 20.2, look: [5.6, 3.2, -2.5], arms: { L: 'hips', R: 'chin' } },                   // the snapped chain: "Hm."
+          { t: 5.4, x: 4.15, z: -1.2, face: 'fighter', look: [3.0, .3, -2.7] },
+          { t: 5.8, look: 'fighter', arms: { R: 'coachGuide' } }, { t: 6.67, arms: {} },       // "What happened?"
+          { t: 13.0, look: [3.0, .3, -2.7], arms: { L: 'coachAsk' } }, { t: 13.85, arms: {} },
+          { t: 16.6, look: 'fighter' },
+          { t: 20.2, look: [5.6, 3.2, -2.5], arms: { R: 'chin' } }, { t: 21.03, arms: {} },
           { t: 22.0, look: 'fighter' },
-          { t: 23.8, arms: { L: 'hips', R: 'thumb' } },                                          // "Market Row. ... Go."
-          { t: 27.4, arms: { L: 'cross', R: 'cross2' } },
-          { t: 30.4, look: [3.0, .3, -2.7], arms: { L: 'hips', R: 'hips' } }                    // alone with the bag
+          { t: 23.8, arms: { R: 'thumb' } }, { t: 24.65, arms: {} },                           // point him back toward town
+          { t: 30.4, look: [3.0, .3, -2.7] }                                                   // alone, looking at the bag
         ] }
       },
       props: {},

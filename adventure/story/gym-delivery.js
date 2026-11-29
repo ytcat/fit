@@ -17,7 +17,7 @@
     const head=el('header','gym-delivery-head'), heading=el('h2','',title), leave=el('button','story-btn',leaveWord),
       instruction=el('p','gym-delivery-intro',intro), viewport=el('div','gym-delivery-viewport'),
       pads=el('div','gym-delivery-pads'), bottom=el('footer','gym-delivery-footer'),
-      count=el('span','gym-delivery-count','0 / 24'), status=el('span','gym-delivery-status'),
+      count=el('span','gym-delivery-count','0 / '+(root.GymDeliveryCore?.COUNT||12)), status=el('span','gym-delivery-status'),
       next=el('button','story-btn story-btn-main',nextWord);
     head.append(heading,leave);bottom.append(count,status,next);next.hidden=true;
     status.setAttribute('role','status');d.append(head,instruction,viewport,bottom);
@@ -32,14 +32,34 @@
     const seed=root.crypto?.getRandomValues?.(new Uint32Array(1))?.[0] ?? Date.now();
     const game=new root.GymDeliveryCore.Delivery(seed), art=root.GymDeliveryArt.kit(T),
       scene=new T.Scene(), camera=new T.OrthographicCamera(), buttons=[], boxes=[];
-    const angular=new T.DirectionalLight(0xffe5bd,.52);angular.position.set(-3,8,2);
+    const angular=new T.DirectionalLight(0xffe5bd,1.10);angular.position.set(-3,8,2);
     scene.background=new T.Color(0x151313);
-    scene.add(angular,new T.HemisphereLight(0xfff2dd,0x7a5440,.57));art.stage(scene);
+    scene.add(angular,new T.HemisphereLight(0xfff2dd,0x795541,.92));art.stage(scene);
     renderer.setPixelRatio(Math.min(1.6,root.devicePixelRatio||1));renderer.outputEncoding=T.sRGBEncoding;
-    renderer.domElement.setAttribute('aria-hidden','true'); viewport.append(renderer.domElement,pads);
+    renderer.domElement.setAttribute('aria-hidden','true');
+    // Pre-rendered poses of the actual street player, not a second full skinned rig or a second GL context.
+    const handler=el('div','gym-delivery-handler');handler.setAttribute('aria-hidden','true');
+    const inspect=el('div','gym-delivery-inspect'),inspectLabels=el('div','gym-delivery-labels');
+    inspect.setAttribute('aria-live','polite');inspect.append(inspectLabels);inspect.hidden=true;
+    viewport.append(renderer.domElement,handler,pads,inspect);
+    const inspectionScene=new T.Scene(), inspectionCamera=new T.OrthographicCamera(), previewItems=[];
+    inspectionScene.background=new T.Color(0x303a35);
+    const key=new T.DirectionalLight(0xffedcc,1.42);key.position.set(-1.7,3,2.4);
+    inspectionScene.add(key,new T.HemisphereLight(0xffffff,0x8f726a,1.1));
+    let inspectionRect=null;
+    function inspectItem(state){
+      const item=art.gear(state.item,state.side);
+      item.rotation.y=state.side?.16:-.16;previewItems.push(item);inspectionScene.add(item);
+      const label=el('span','',root.GymDeliveryCore.product(state.item).names[lang]||root.GymDeliveryCore.product(state.item).names.en);label.dir='auto';
+      inspectLabels.append(label);inspect.hidden=false;
+    }
+    function clearInspect(){
+      for(const item of previewItems)inspectionScene.remove(item);
+      previewItems.length=0;inspect.hidden=true;inspectLabels.replaceChildren();
+    }
     let frame=0, deadline=0, width=0,height=0,closed=false,saved=null,busy=false;
     const reduce=!!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const smooth=t=>t*t*(3-2*t), p=new T.Vector3();
+    const smooth=t=>t*t*(3-2*t), p=new T.Vector3(),shelfScale=new T.Vector3(1,1,1);
     const ensureDraw=()=>{if(!frame&&!closed)frame=requestAnimationFrame(draw);};
     let audio=null;
     function sound(kind){
@@ -56,7 +76,8 @@
     function itemShown(i,state){
       const b=boxes[i]; b.item??=art.gear(state.item,state.side);
       if(!b.item.parent)b.group.add(b.item);
-      b.packing.visible=true;b.item.position.y=.069;b.item.visible=true;
+      // Gear is initially low in the box. Draw raises it only as the flaps clear.
+      b.item.position.y=.075;b.item.scale.setScalar(.88);b.item.visible=false;
     }
     function save(){
       if(saved||busy||!game.completed)return;
@@ -70,32 +91,37 @@
     function tap(i){
       const event=game.tap(i);if(!event)return;
       const view=game.view();
-      itemShown(i,view.boxes[i]);boxes[i].target=-1.97;sound('open');
+      itemShown(i,view.boxes[i]);inspectItem(view.boxes[i]);boxes[i].target=1;sound('open');
       buttons[i].setAttribute('aria-pressed','true');ensureDraw();
       if(!view.pending){status.textContent='';return;}
       deadline=window.setTimeout(()=>{
         if(closed)return;
-        const result=game.resolve(event.token);if(!result)return;
+        const result=game.resolve(event.token);if(!result)return;clearInspect();
         if(result.kind==='match'){
           status.textContent=matchWord;sound('match');
           for(const [j,id] of result.ids.entries()){
-            const b=boxes[id];scene.attach(b.item);
-            const row=Math.floor(result.shelf/8),col=result.shelf%8;
-            b.travel={ from:b.item.position.clone(), to:new T.Vector3(-2.506+col*.718+(j?1:-1)*.132,.102,-4.84+row*.64), start:performance.now() };
+            const b=boxes[id];
+            // A slow/temporarily hidden tab can reach the game's match timer before
+            // the visual tween finishes. Transfer a fully visible piece of stock.
+            b.item.visible=true;b.item.position.y=b.h*.64;b.item.scale.setScalar(1.45);
+            scene.attach(b.item);
+            const baseScale=b.item.scale.clone();
+            b.travel={ from:b.item.position.clone(), to:art.shelfPoint(result.shelf,j),baseScale,start:performance.now() };
             b.group.visible=false;buttons[id].hidden=true;
           }
-          count.textContent=game.view().matched+' / 24';
+          count.textContent=game.view().matched+' / '+view.total;
           if(result.completed)save();
         }else{
           status.textContent=missWord;sound('miss');
           for(const id of result.ids){boxes[id].target=0;buttons[id].setAttribute('aria-pressed','false');}
         }
         ensureDraw();
-      },reduce?340:event.kind==='match'?570:920);
+      },event.kind==='match'?1050:1550);
     }
-    for(let i=0;i<48;i++){
-      const b=art.carton(i);b.group.position.set((i%6-2.5)*.94,0,-2.46+Math.floor(i/6)*.96);
-      scene.add(b.group);boxes.push({...b,target:0,item:null,travel:null});
+    const boxCount=game.view().boxes.length;
+    for(let i=0;i<boxCount;i++){
+      const b=art.carton(i),loc=art.pos(i);b.group.position.set(loc.x,0,loc.z);b.group.rotation.y=loc.yaw;b.group.scale.setScalar(loc.scale);
+      scene.add(b.group);boxes.push({...b,target:0,opening:0,item:null,travel:null});
       const button=el('button','gym-delivery-carton');button.type='button';
       button.setAttribute('aria-label',cartonWord+' '+(i+1));button.setAttribute('aria-pressed','false');button.dataset.carton=String(i);
       button.onclick=()=>tap(i);pads.append(button);buttons.push(button);
@@ -103,33 +129,61 @@
     function screen(x,y,z){p.set(x,y,z).project(camera);return [(p.x*.5+.5)*width,(.5-p.y*.5)*height];}
     function layout(){
       width=viewport.clientWidth;height=viewport.clientHeight;if(!width||!height)return;
-      const ar=width/height, sx=Math.max(6.2,10.5*ar), sy=sx/ar;
+      const ar=width/height, sx=Math.max(6.33,10.65*ar), sy=sx/ar;
       renderer.setSize(width,height,false);
       camera.left=-sx/2;camera.right=sx/2;camera.top=sy/2;camera.bottom=-sy/2;
-      camera.near=.02;camera.far=45;camera.position.set(0,14,2.05);
-      camera.lookAt(0,0,-.25);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+      camera.near=.02;camera.far=45;camera.position.set(0,12,9.0);
+      camera.lookAt(0,0,-.28);camera.updateProjectionMatrix();camera.updateMatrixWorld();
       boxes.forEach((b,i)=>{
-        const {x,z}=b.group.position,[l,t]=screen(x-.43,.24,z-.43),[r,k]=screen(x+.43,.24,z+.43);
+        const {cellX:x,cellZ:z,halfWidth:hw}=art.pos(i),[l,t]=screen(x-hw,.29,z-.765),[r,k]=screen(x+hw,.29,z+.765);
         Object.assign(buttons[i].style,{left:l+'px',top:t+'px',width:(r-l)+'px',height:(k-t)+'px'});
       });
+      // Keep the planted soles at the stockroom's original floor mark. The
+      // upright sprite's feet reach pixel 238 in a 256px-high frame.
+      const [fx,fy]=screen(-2.36,.02,-3.76),unit=width/sx,hh=unit*2.38;
+      Object.assign(handler.style,{left:(fx-hh*.375)+'px',top:(fy-hh*238/256-unit*.115)+'px',width:(hh*.75)+'px',height:hh+'px'});
+      const [il,it]=screen(-1.51,2.08,-5.36),[ir,ib]=screen(2.94,.02,-3.69);
+      inspectionRect={x:Math.round(il),y:Math.max(1,Math.round(it)),w:Math.round(ir-il),h:Math.round(ib-it)};
+      Object.assign(inspect.style,{left:inspectionRect.x+'px',top:inspectionRect.y+'px',width:inspectionRect.w+'px',height:inspectionRect.h+'px'});
       ensureDraw();
+    }
+    function drawInspection(){
+      if(!previewItems.length||!inspectionRect)return;
+      const {x,y,w,h}=inspectionRect,n=previewItems.length,lw=Math.floor(w/n),ih=Math.max(10,h-22);
+      renderer.setScissorTest(true);
+      for(let j=0;j<n;j++){
+        previewItems.forEach((item,k)=>{item.visible=j===k;});
+        const ar=lw/ih,span=Math.max(.49,.55/ar);
+        Object.assign(inspectionCamera,{left:-span*ar/2,right:span*ar/2,top:span/2,bottom:-span/2,near:.01,far:10});
+        inspectionCamera.position.set(.29,.80,.65);inspectionCamera.lookAt(0,.105,0);inspectionCamera.updateProjectionMatrix();
+        renderer.setViewport(x+j*lw,height-y-ih,lw,ih);renderer.setScissor(x+j*lw,height-y-ih,lw,ih);renderer.render(inspectionScene,inspectionCamera);
+      }
+      renderer.setScissorTest(false);renderer.setViewport(0,0,width,height);
     }
     function draw(now){
       frame=0;if(closed)return;let animating=false;
       for(const b of boxes){
         if(b.group.visible){
-          const gap=b.target-b.lid.rotation.x;
-          if(Math.abs(gap)>.004){b.lid.rotation.x+=gap*(reduce?1:.21);animating=true;}
-          else {b.lid.rotation.x=b.target;if(b.target===0&&b.item){b.item.visible=false;b.packing.visible=false;}}
+          const gap=b.target-b.opening;
+          if(Math.abs(gap)>.004){
+            b.opening+=gap*(reduce?1:.21);b.flaps.fold(b.opening);animating=true;
+          }else if(gap!==0){
+            b.opening=b.target;b.flaps.fold(b.opening);
+          }
+          if(b.item){
+            const lift=smooth(Math.max(0,Math.min(1,(b.opening-.69)/.26)));
+            b.item.position.y=.075+(b.h*.64-.075)*lift;b.item.scale.setScalar(.88+.57*lift);
+            b.item.visible=b.opening>.68;b.packing.visible=b.opening>.20;
+          }
         }
         if(b.travel){
           const {from,to,start}=b.travel,t=Math.min(1,(now-start)/(reduce?1:410)),u=smooth(t);
           b.item.position.copy(from).lerp(to,u);b.item.position.y+=.40*Math.sin(Math.PI*u);
-          b.item.scale.setScalar(1-.34*u);
+          b.item.scale.copy(b.travel.baseScale).lerp(shelfScale,u);
           if(t===1)b.travel=null;else animating=true;
         }
       }
-      renderer.render(scene,camera);if(animating)ensureDraw();
+      renderer.render(scene,camera);drawInspection();if(animating)ensureDraw();
     }
     const resize=new ResizeObserver(layout);
     function finish(skip){

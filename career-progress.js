@@ -21,7 +21,7 @@
    if(typeof p.name==='string')p.name=domain.cleanName(p.name);
    if(typeof p.id!=='string'||p.id.length>90||seen.has(p.id)||typeof p.name!=='string'||!p.name.trim()||p.name.length>32||!p.boxers)throw Error('Invalid player in backup.');seen.add(p.id);
    for(const species of ['lion','rabbit']){const b=p.boxers[species];if(!b||!['xp','sessions','wins','losses','draws'].every(k=>number(b[k]))||!attrs.every(k=>number(b.points?.[k]))||!Array.isArray(b.awards)||b.awards.length>200||b.awards.some(a=>typeof a!=='string'||a.length>120))throw Error('Invalid boxer progress.');}
-   if(p.species!==undefined&&!fighters.includes(p.species))throw Error('Invalid player in backup.');
+   if((p.species!==undefined&&!fighters.includes(p.species))||(p.scopedStory!==undefined&&typeof p.scopedStory!=='boolean'))throw Error('Invalid player in backup.');
    if(p.game!==undefined)domain.validate(p.game,p);
   }
   if(data.active!==null&&!data.profiles.some(p=>p.id===data.active))throw Error('Invalid active player.');
@@ -40,9 +40,16 @@
   wallet(profile=this.current()){const g=this.game(profile);return g?domain.wallet(g):{coins:0,xp:0,transactions:0};}
   gameAction(action){try{return this.transaction(()=>{const p=this.current();if(!p)throw Error('Choose a player first.');return {ok:true,...domain.action(p.game,action,p)};});}catch(e){return {ok:false,error:e.message};}}
   current(){return this.data.profiles.find(p=>p.id===this.data.active)||null;}
-  create(name,guest=false,species){
+  create(name,guest=false,species,scopedStory=false){
    name=domain.cleanName(name).slice(0,32).trim();if(!name)throw Error('Enter a player name.');if(this.data.profiles.length>=30)throw Error('This device already has 30 players.');if(this.data.profiles.some(p=>p.name.toLowerCase()===name.toLowerCase()))throw Error('That name already exists. Choose it from saved players.');
-   return this.transaction(()=>{const p={id:id(),name,guest,boxers:{lion:blank(),rabbit:blank()}};if(fighters.includes(species))p.species=species;p.game=domain.fresh(p);this.data.profiles.push(p);this.data.active=p.id;return p;});
+   return this.transaction(()=>{const p={id:id(),name,guest,boxers:{lion:blank(),rabbit:blank()}};if(fighters.includes(species))p.species=species;if(scopedStory)p.scopedStory=true;p.game=domain.fresh(p);this.data.profiles.push(p);this.data.active=p.id;return p;});
+  }
+  rename(name){
+   const active=this.current();if(!active)throw Error('Choose a player first.');
+   name=domain.cleanName(name).slice(0,32).trim();if(!name)throw Error('Enter a player name.');
+   if(this.data.profiles.some(p=>p.id!==active.id&&p.name.toLowerCase()===name.toLowerCase()))throw Error('That name already exists. Choose it from saved players.');
+   if(name===active.name&&!active.guest)return active;
+   return this.transaction(()=>{const p=this.current();p.name=name;p.guest=false;return p;});
   }
   select(key){if(!this.data.profiles.some(p=>p.id===key))return false;try{return this.transaction(()=>{this.data.active=key;return true;});}catch{return false;}}
   guest(species){const p=this.data.profiles.find(p=>p.guest);if(p){if(!this.select(p.id))throw Error(this.error);if(species)this.setSpecies(species);return this.current();}let name='Guest',n=1;while(this.data.profiles.some(p=>p.name===name))name='Guest '+(++n);return this.create(name,true,species);}

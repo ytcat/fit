@@ -345,6 +345,12 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
         } else {
           const tired = a.act === 'tired';
           const state = { t: run.clock, dt, plant: !!scene0.plant, dist: a.dist, ground: scene0.ground ? (gx, gz) => C.groundAt(scene0, gx, gz, run.t) : null, walk: a.walking ? 1 : 0, arms: a.arms || {}, reach: props?.reach(k, run.t), look: lookFor(a, k, s), lean: (a.lean || 0) + (tired ? .03 * Math.sin(run.clock * 3.4) : 0), drop: a.drop || 0, talk: talking === k ? 1 : 0, listen: talking && talking !== k ? 1 : 0, nod: 0 };
+          if (k === 'bruno' && scene0.naturalBruno && !a.walking) {
+            // On the floor marks, shift a little weight under his ribs, not a rigid mirrored pose.
+            // A held line is still alive (clock), without restarting the speech gesture or moving the feet.
+            const w = .022 * Math.sin(run.clock * .87) + .010 * Math.cos(run.clock * 1.37);
+            state.shift = w; state.hipYaw = -w * .62; state.twist = w * .85;
+          }
           Pose().civil(c, state);
           if (k === 'otto' && ottoVisual) ottoState = state;
         }

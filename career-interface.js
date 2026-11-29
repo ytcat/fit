@@ -37,6 +37,17 @@
   // First screen and player menu: the fighter (Lion or Rabbit) is the main choice; the name is optional (GOTR-0031 R1).
   function setFighter(species){if(!['lion','rabbit'].includes(species))return false;const p=store.current();if(p&&(active||e.targetMode==='fight'))return false;if(e.coach&&e.roster&&e.coach.species!==species&&!e.roster.select(species))return false;if(!e.coach)try{storage?.setItem('shadowbox-coach',species);}catch{}if(p)store.setSpecies(species);return true;}
   function applyFighter(){const p=store.current();if(!p||!e.coach||!e.roster||active||e.targetMode==='fight')return;const own=store.species(p);if(own!==e.coach.species)e.roster.select(own);}
+  function activateProfile(id){
+   if(active||e.targetMode==='fight')throw Error(t().busy);
+   if(store.current()?.id!==id&&!store.select(id))throw Error(store.error||t().player);
+   recap='';applyFighter();paint(true);return store.current();
+  }
+  function createAdventure(name){
+   if(active||e.targetMode==='fight')throw Error(t().busy);
+   const p=store.create(name,false,store.species()||'lion',true);
+   recap='';applyFighter();paint(true);return p;
+  }
+  function editPlayerName(name){const p=store.rename(name);paint(true);return p;}
   function profileDialog(){
    const w=t(),first=!store.data.profiles.length,busy=!!active||e.targetMode==='fight',d=make('dialog','training-dialog career-dialog career-welcome'),top=make('div','practice-control-heading'),title=make('h2','',first?w.choose:w.yours),close=make('button','','×');close.type='button';close.setAttribute('aria-label',w.close);close.onclick=()=>d.close();top.append(title,close);d.append(top);d.dir='ltr';
    if(first)d.append(make('p','career-dialog-intro',w.intro));
@@ -112,7 +123,7 @@
    const data={id:entry.id,profileId:entry.profileId,species:entry.species,mode:'fight',control:entry.watchSeen?'watch':'play',seconds:(m.round-1)*m.roundSeconds+Math.min(m.roundSeconds,m.roundTime),hits:t.landed,attempts:t.thrown,defences:t.blocked+t.evaded,jumps:0,result:m.result.winner?(m.result.winner===entry.species?'win':'loss'):'draw',evidence};
    const award=submitAward(data,view);if(award){recap=fill((words[app.lang]||words.en).bout,{xp:award.xp,rank:rankName(award.rank)});}else if(pending.has(data.id))recap=(words[app.lang]||words.en).pending;paint(true);
   }
-  e.career={store,onFrame,onFight,fightOptions,startSession,startTraining:startSession,finish,retryAwards,get pendingAwards(){return JSON.parse(JSON.stringify([...pending.values()]));},paint,profileDialog,get active(){return active;}};profileButton.onclick=profileDialog;start.onclick=()=>{if(!active&&e.coach&&e.targetMode!=='fight'&&e.player&&!e.player.enabled){e.player.setEnabled(true);window.fighterPad?.paint?.();}return startSession();};
+  e.career={store,onFrame,onFight,fightOptions,startSession,startTraining:startSession,finish,retryAwards,get pendingAwards(){return JSON.parse(JSON.stringify([...pending.values()]));},paint,profileDialog,activateProfile,createAdventure,editPlayerName,get active(){return active;}};profileButton.onclick=profileDialog;start.onclick=()=>{if(!active&&e.coach&&e.targetMode!=='fight'&&e.player&&!e.player.enabled){e.player.setEnabled(true);window.fighterPad?.paint?.();}return startSession();};
   window.addEventListener('pagehide',finish);window.addEventListener('shadowbox-character',()=>{finish();if(store.current()&&e.coach)store.setSpecies(e.coach.species);paint(true);});window.addEventListener('shadowbox-ready',applyFighter);setInterval(()=>paint(),250);paint(true);if(!store.current())profileDialog();
  }
  if(document.readyState==='loading'||!window.app)document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
