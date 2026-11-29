@@ -106,9 +106,6 @@ body dialog.first-menu::backdrop { background: var(--menu-bg); }
 body dialog.first-menu { height: 100dvh; padding-bottom: env(safe-area-inset-bottom, 0px); }
 .first-menu-language { margin-left: auto; }
 .first-menu[data-menu-page="home"] .first-menu-bar { flex-basis: 54px; padding-top: 6px; }
-.first-menu[data-menu-page="home"] .first-menu-art {
-  width: min(100%, 430px, max(108px, calc((100dvh - 426px - env(safe-area-inset-bottom, 0px)) * .901)));
-}
 .first-menu[data-menu-page="home"] .first-menu-choices { flex: none; padding: 4px 0 8px; }
 .first-menu-profile { width: min(calc(100% - 38px), 394px); min-width: 0; }
 .first-menu-profile-row { display: flex; align-items: center; gap: 7px; min-height: 44px; }
@@ -123,3 +120,182 @@ body dialog.first-menu { height: 100dvh; padding-bottom: env(safe-area-inset-bot
 .first-menu-adventure, .first-menu-new-form, .first-menu-save-label { display: grid; gap: 10px; }
 .first-menu-save-label .first-menu-name-input { width: 100%; }
 .first-menu-new-form p { margin: 0; }
+
+/* Option 3: a full-bleed gym scene above flat, slashed navigation rows. */
+body dialog.first-menu { --menu-bg: #0d0f13; }
+body dialog.first-menu[data-menu-page="home"] {
+  --scene-width: min(100vw, 430px);
+  --scene-height: calc(var(--scene-width) * 436 / 393);
+  /* Six separate rows share the space left below the full-size lion. */
+  --home-row: clamp(30px, calc((100dvh - var(--scene-height) - env(safe-area-inset-bottom, 0px) - 30px) / 6), 44px);
+  --slash-run: calc((var(--home-row) - 2px) * .4245);
+}
+.first-menu-scene {
+  position: relative;
+  flex: none;
+  width: min(100%, 430px);
+}
+.first-menu-home-profile {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: min(calc(100% - 38px), 320px);
+  height: 27px;
+  margin: 0 auto;
+  color: #fff0d9;
+  text-align: center;
+}
+.first-menu-home-profile::before, .first-menu-home-profile::after {
+  content: '';
+  flex: 0 1 29px;
+  height: 1px;
+  background: #715a478c;
+}
+.first-menu-home-profile .first-menu-player-name {
+  flex: 0 1 auto;
+  margin-inline: 11px;
+  font-size: 18px;
+  font-weight: 780;
+  line-height: 1.15;
+}
+.first-menu-settings-profile { margin-top: 24px; width: 100%; }
+.first-menu-settings-profile label { display: block; margin-bottom: 7px; font-weight: 680; }
+.first-menu[data-menu-page="home"] .first-menu-bar {
+  position: absolute;
+  z-index: 1;
+  top: max(4px, env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 13px;
+}
+.first-menu .first-menu-language {
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  font-size: 14px;
+}
+.first-menu .first-menu-language:focus-visible {
+  outline: none;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.first-menu[data-menu-page="home"] .first-menu-art {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  /* The lion keeps the approved width-based scale at every height. */
+  --scene-half: min(50vw, 215px);
+  height: auto;
+  aspect-ratio: 393 / 436;
+  overflow: hidden;
+  background: var(--menu-bg);
+  --scene-art: url('./assets/brand/first-menu-option-3.png?v=20261128menu1');
+}
+.first-menu[data-menu-page="home"] .first-menu-art::before,
+.first-menu[data-menu-page="home"] .first-menu-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--scene-art) center 14.4230769% / auto 195.412844% no-repeat;
+}
+.first-menu[data-menu-page="home"] .first-menu-art::before {
+  background-size: 100% 195.412844%;
+  filter: blur(16px) brightness(.62);
+  transform: scale(1.09);
+  mask-image: linear-gradient(transparent 26%, #000 52%, #000 84%, transparent);
+}
+.first-menu[data-menu-page="home"] .first-menu-art::after {
+  mask-image:
+    linear-gradient(90deg,
+      transparent max(0px, calc(50% - var(--scene-half))),
+      #000 max(26px, calc(50% - var(--scene-half) + 26px)),
+      #000 min(calc(100% - 26px), calc(50% + var(--scene-half) - 26px)),
+      transparent min(100%, calc(50% + var(--scene-half)))),
+    linear-gradient(transparent 28%, #000 35%, #000 93%, transparent);
+  mask-composite: intersect;
+}
+.first-menu-gym-ceiling {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 42%;
+  background: radial-gradient(ellipse at 23% 92%, #3c3029, transparent 57%), #111419;
+  mask-image: linear-gradient(#000 0% 71%, transparent 100%);
+}
+.first-menu-gym-ceiling::before,
+.first-menu-gym-ceiling::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  background-image: var(--scene-art);
+  background-repeat: no-repeat;
+  transform-origin: top;
+}
+/* Pull the original upper gym pixels upward, keeping its lamp cable and wall lighting. */
+.first-menu-gym-ceiling::before {
+  height: 11.35%;
+  background-size: 100% auto;
+  background-position: center 21.9%;
+  transform: scaleY(8);
+  filter: blur(1.8px) brightness(.91);
+  mask-image: linear-gradient(90deg, #000 0% 29%,transparent 40% 61%,#000 72%);
+}
+.first-menu-gym-ceiling::after {
+  height: 29%;
+  background-size: 185% auto;
+  background-position: right 19.25%;
+  transform: scaleY(3.4);
+  filter: blur(6px) brightness(.77);
+  mask-image: linear-gradient(90deg, transparent 6%,#000 41% 64%,transparent 90%);
+}
+.first-menu-logo-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--scene-art) center 14.4230769% / auto 195.412844% no-repeat;
+  filter: url(#first-menu-logo-key) drop-shadow(0 2px 2px #0008);
+  clip-path: polygon(12% 0, 88% 0, 88% 25%, 45% 25%, 43% 26%, 32% 26%, 32% 23%, 12% 23%);
+}
+.first-menu-art-filters { position: absolute; width: 0; height: 0; }
+.first-menu[data-menu-page="home"] .first-menu-choices { gap: 0; padding: 0; }
+.first-menu[data-menu-page="home"] .first-menu-choice {
+  min-height: var(--home-row);
+  height: var(--home-row);
+  font-size: clamp(15px, calc(var(--home-row) * .41), 18px);
+  font-weight: 780;
+  filter: none;
+  padding-inline: 32px 15px;
+}
+.first-menu[data-menu-page="home"] .first-menu-choice::before {
+  inset: 1px 0;
+  width: auto;
+  clip-path: polygon(calc(5px + var(--slash-run)) 0, calc(10px + var(--slash-run)) 0, 10px 100%, 5px 100%);
+  background: #66696b;
+}
+.first-menu[data-menu-page="home"] .first-menu-choice::after {
+  inset: auto 4px 0 28px;
+  height: 1px;
+  clip-path: none;
+  background: linear-gradient(90deg, #62636675, #62636620);
+}
+.first-menu[data-menu-page="home"] .first-menu-primary::before { background: #ff352e; }
+.first-menu[data-menu-page="home"] .first-menu-primary::after {
+  inset: 1px 0 1px 18px;
+  height: auto;
+  clip-path: polygon(var(--slash-run) 0, 97.1% 0, 100% 50%, 97.1% 100%, 0 100%);
+  background: linear-gradient(98deg, #df251a, #ff3626 84%, #ea2523);
+}
+.first-menu[data-menu-page="home"] .first-menu-settings-row { padding-inline-start: 53px; }
+.first-menu[data-menu-page="home"] .first-menu-settings-row::before {
+  content: '⚙';
+  left: 12px;
+  inset-block: 0;
+  display: grid;
+  align-items: center;
+  width: auto;
+  clip-path: none;
+  background: none;
+  font: 24px/1 system-ui, sans-serif;
+  filter: grayscale(1) brightness(1.6);
+}
+.first-menu[data-menu-page="home"] .first-menu-settings-row::after { inset: 0 4px auto 11px; }
+.first-menu[data-menu-page="home"] .first-menu-arrow { font-size: 26px; line-height: 1; }

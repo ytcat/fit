@@ -19,29 +19,45 @@
   }
   function message(node, value = '') { node.textContent = value; node.hidden = !value; }
   function errorCopy(words, error) { return /player name|already exists/i.test(error.message) ? words.invalid : words.saveError; }
-  function nameEditor(words, lang) {
-    const form = make('form', 'first-menu-profile');
+  function nameEditor(words) {
+    const form = make('form', 'first-menu-profile first-menu-settings-profile');
+    const title = make('label', '', words.player);
     const row = make('div', 'first-menu-profile-row');
-    const value = make('span', 'first-menu-player-name', window.CareerProgress.displayName(store().current(), lang));
-    value.dir = 'auto';
-    const input = nameField(words, store().current().name), status = make('p', 'first-menu-notice');
+    const input = nameField(words, store().current().name);
+    input.id = 'first-menu-profile-name';
+    title.htmlFor = input.id;
+    const status = make('p', 'first-menu-notice');
     status.setAttribute('role', 'status'); message(status);
-    const edit = button(words.edit, 'first-menu-compact', () => {
-      row.replaceChildren(input, save, cancel); message(status);
-      input.focus({preventScroll:true}); input.select();
-    });
-    const save = button(words.save, 'first-menu-compact', () => {}); save.type = 'submit';
-    const cancel = button(words.cancel, 'first-menu-compact', () => { reset(); edit.focus({preventScroll:true}); });
-    function reset() { input.value = store().current().name; row.replaceChildren(value, edit); message(status); }
+    const save = button(words.save, 'first-menu-compact', () => {});
+    save.type = 'submit';
     form.addEventListener('submit', event => {
       event.preventDefault();
       try {
-        const p = career().editPlayerName(input.value);
-        value.textContent = window.CareerProgress.displayName(p, lang);
-        reset(); message(status, words.saved); edit.focus({preventScroll:true});
+        const profile = career().editPlayerName(input.value);
+        input.value = profile.name;
+        message(status, words.saved);
       } catch (err) { message(status, errorCopy(words, err)); }
     });
-    reset(); form.append(row, status); return form;
+    input.addEventListener('input', () => message(status));
+    row.append(input, save);
+    form.append(title, row, status);
+    return form;
+  }
+
+  function logoChromaKey() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'first-menu-art-filters');
+    svg.setAttribute('aria-hidden', 'true');
+    const filter = document.createElementNS(ns, 'filter');
+    filter.setAttribute('id', 'first-menu-logo-key');
+    filter.setAttribute('color-interpolation-filters', 'sRGB');
+    const key = document.createElementNS(ns, 'feColorMatrix');
+    key.setAttribute('type', 'matrix');
+    // Keep the original gold/red title and gloves; key out the cool gray matte.
+    key.setAttribute('values', '1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  5 0 -4 0 -.05');
+    filter.append(key); svg.append(filter);
+    return svg;
   }
 
   function adventurePanel(words, lang, makeNew) {
@@ -165,7 +181,7 @@
       });
       sound.setAttribute('role', 'switch');
       sound.setAttribute('aria-checked', String(!audio.muted));
-      panel.append(language, choices, sound);
+      panel.append(language, choices, sound, nameEditor(words));
       dialog.replaceChildren(bar, heading, panel);
     } else if (page === 'adventure' || page === 'new') {
       dialog.replaceChildren(bar, make('h1', '', title), adventurePanel(words, lang, page === 'new'));
@@ -173,17 +189,27 @@
       const language = button(lang.toUpperCase(), 'first-menu-square first-menu-language', () => draw('settings', true));
       language.setAttribute('aria-label', words.language);
       bar.append(language);
+      const scene = make('div', 'first-menu-scene');
       const art = make('div', 'first-menu-art');
       art.setAttribute('role', 'img');
       art.setAttribute('aria-label', 'Glory of the Ring');
+      art.append(make('span', 'first-menu-gym-ceiling'), make('span', 'first-menu-logo-overlay'), logoChromaKey());
+      const profile = make('div', 'first-menu-home-profile');
+      const name = make('span', 'first-menu-player-name', window.CareerProgress.displayName(store().current(), lang));
+      name.dir = 'auto';
+      name.title = name.textContent;
+      profile.append(name);
+      scene.append(art, profile);
       const choices = make('nav', 'first-menu-choices');
       for (const mode of entries) {
         const row = menuRow(window.GameModes.copy[lang][mode], () => mode === 'adventure' ? draw('adventure', true) : enter(mode), mode === 'adventure');
         row.dataset.entry = mode;
         choices.append(row);
       }
-      choices.append(menuRow(words.settings, () => draw('settings', true)));
-      dialog.replaceChildren(bar, art, nameEditor(words, lang), choices);
+      const settings = menuRow(words.settings, () => draw('settings', true));
+      settings.classList.add('first-menu-settings-row');
+      choices.append(settings);
+      dialog.replaceChildren(bar, scene, choices);
     }
     dialog.dataset.menuPage = page;
     dialog.classList.toggle('first-menu-settings-open', page === 'settings');
