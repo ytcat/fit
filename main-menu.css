@@ -138,7 +138,7 @@ body dialog.first-menu[data-menu-page="home"] {
 .first-menu[data-menu-page="home"] .first-menu-scene .first-menu-profile {
   position: absolute;
   z-index: 1;
-  top: min(93.8%, calc(100% - 22px));
+  top: min(94.9%, calc(100% - 22px));
   left: 50%;
   transform: translate(-50%, -22px);
 }
@@ -213,18 +213,18 @@ body dialog.first-menu[data-menu-page="home"] {
 .first-menu[data-menu-page="home"] .first-menu-profile-display {
   justify-content: center;
   gap: 1px;
-  padding-inline-start: 50px; /* Offset the adjacent 44px pencil so the name itself is centered. */
+  padding-inline-start: 34px; /* Optical center of the floor gap, between the left toe and right heel. */
 }
 .first-menu-profile-display .first-menu-player-name {
   flex: 0 1 auto;
-  max-width: min(35vw, 126px);
+  max-width: min(35vw, 116px);
   padding: 0 .06em;
   font-size: clamp(21px, 6.4vw, 27px);
   font-weight: 850;
   line-height: 1.18;
   letter-spacing: .015em;
   color: #f2cf9d;
-  transform: perspective(145px) rotateX(37deg) scaleX(.88);
+  transform: perspective(145px) rotateX(37deg) scaleX(.80);
   text-shadow: 0 1px 1px #1d140db0;
 }
 /* Warm worn ink follows the gym floor's plane; no badge or raised outline. */
@@ -257,12 +257,13 @@ body dialog.first-menu[data-menu-page="home"] {
   border: 0;
   background: transparent;
   color: #e0ba87;
+  transform: translateX(-11px);
   filter: drop-shadow(0 1px 1px #24180d);
 }
 .first-menu-name-edit svg {
   width: 15px;
   height: 15px;
-  transform: translateX(-3px) perspective(100px) rotateX(19deg);
+  transform: translateY(8px) perspective(100px) rotateX(19deg);
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;

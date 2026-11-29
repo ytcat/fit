@@ -45,7 +45,7 @@ async function main() {
       }));
       assert.equal(Math.round(layout.artWidth), width);
       assert.ok(Math.abs(layout.artHeight - width * 436 / 393) < 1, JSON.stringify(layout));
-      assert.ok(Math.abs(layout.nameCenter - Math.min(layout.artHeight * .938, layout.artHeight - 22)) < 2, JSON.stringify(layout));
+      assert.ok(Math.abs(layout.nameCenter - Math.min(layout.artHeight * .949, layout.artHeight - 22)) < 2, JSON.stringify(layout));
       assert.ok(layout.scrollHeight <= layout.height + 1, JSON.stringify(layout));
       assert.ok(layout.rows.every(([hit, bottom]) => hit >= 30 && bottom <= height + 1), JSON.stringify(layout));
       assert.ok(layout.rows.slice(0, 5).every(row => row[2] === layout.rows[0][2]), JSON.stringify(layout));
@@ -64,8 +64,11 @@ async function main() {
       const box = el.getBoundingClientRect(), row = el.parentElement.getBoundingClientRect();
       return { centerError: Math.abs(box.x + box.width / 2 - row.x - row.width / 2), weight: getComputedStyle(el).fontWeight, size: parseFloat(getComputedStyle(el).fontSize), plane: getComputedStyle(el).transform };
     });
-    assert.ok(nameStyle.centerError <= 1 && Number(nameStyle.weight) >= 800 && nameStyle.size >= 24 && nameStyle.plane.startsWith('matrix3d('), JSON.stringify(nameStyle));
-    await pen.tap();
+    assert.ok(nameStyle.centerError >= 7 && nameStyle.centerError <= 9 && Number(nameStyle.weight) >= 800 && nameStyle.size >= 24 && nameStyle.plane.startsWith('matrix3d('), JSON.stringify(nameStyle));
+    const nib = await pen.locator('svg').boundingBox();
+    const pressedPen = await page.evaluate(({x, y}) => document.elementFromPoint(x, y)?.closest('.first-menu-name-edit') !== null, { x: nib.x + nib.width / 2, y: nib.y + nib.height / 2 });
+    assert.ok(pressedPen);
+    await page.touchscreen.tap(nib.x + nib.width / 2, nib.y + nib.height / 2);
     await menu.getByRole('textbox', { name: 'Player name' }).fill('Menu Preview');
     await menu.getByRole('button', { name: 'Save', exact: true }).tap();
     assert.equal(await menu.locator('.first-menu-player-name').textContent(), 'Menu Preview');
