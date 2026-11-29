@@ -13,3 +13,5 @@ Owner visual follow-up: the flat cream runner looked painted. Replaced the stars
 Owner scale follow-up: canvas pavilions use roughly 2.5–2.7 m sidewalls, 4–5 m peaks and 2.16 m entrance height. Nine service booths have a ~1.09 m worktop, ~2.8 m frontage and more head clearance. The revised booth collider matches its wider footprint; the stone route and all ride geometry remain unchanged. Cache key `20261129fairscale`.
 
 The nine booths sit clear of the wheel boarding platform. Phone QA compares each roof footprint against the authored concrete foundation and checks the nearby walking aisle.
+
+Owner art follow-up: nine kiosks now depict five planned game types (rings, duck targets, ball toss, boxing and high striker), with translated signs, fitted roof cloth, trim, prizes or distinct equipment. These are set dressing only; no new game interaction, rewards or payments. Canvas crowns were corrected from an over-deep .46 map-unit sag to .065, with a more legible peak and seam, reinforced edges, stake/rope hardware and flap ties. No change to the stone route or rides. Cache key `20261129fairgamesart`.

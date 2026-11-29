@@ -1360,6 +1360,8 @@ const SIGN_WORDS = {
   'BOXING CLUB': ['מועדון אגרוף', 'БОКСЁРСКИЙ КЛУБ'], 'BOXING': ['אגרוף', 'БОКС'], 'CITY SPORTS HALL': ['היכל הספורט', 'ГОРОДСКОЙ СПОРТЗАЛ'],
   'HARBOR DOME': ['כיפת הנמל', 'КУПОЛ ГАВАНИ'], 'CHAMPIONSHIP ARENA': ['זירת האליפות', 'АРЕНА ЧЕМПИОНАТА'],
   'PIRATE COVE': ['מפרץ הפיראטים', 'ПИРАТСКАЯ БУХТА'], 'TECH PIER': ['מזח הטכנולוגיה', 'ТЕХНОПИРС'],
+  'RING TOSS': ['קליעת טבעות', 'КОЛЬЦЕБРОС'], 'DUCK TARGETS': ['מטרות ברווזים', 'УТОЧКИ'],
+  'BALL TOSS': ['קליעת כדורים', 'БРОСОК МЯЧА'], 'HIGH STRIKER': ['מבחן כוח', 'СИЛОМЕР'],
   'HAUNTED HOUSE': ['בית הרוחות', 'ДОМ С ПРИЗРАКАМИ'], 'MIDNIGHT FAIR': ['יריד חצות', 'ПОЛНОЧНАЯ ЯРМАРКА'], 'NEON STRIP': ['שדרת הניאון', 'НЕОНОВАЯ УЛИЦА'],
   'HOTEL': ['מלון', 'ОТЕЛЬ'], 'GLORY INN': ['מלון גלורי', 'ГЛОРИ ИНН'], 'DINER': ['דיינר', 'ДАЙНЕР'], 'OPEN 24H': ['פתוח 24/7', 'КРУГЛОСУТОЧНО'],
   'ARCADE': ['משחקייה', 'АРКАДА'], 'PLAY': ['שחקו', 'ИГРАЙ'], 'DANCE': ['ריקודים', 'ТАНЦЫ'], 'KO BAR': ['בר KO', 'KO БАР'],
@@ -2555,9 +2557,9 @@ function fairCanvas(W,x,z,r,wall,roof,y,a,b,n) {
   const B=W.solid, top=W.walk?W.overhead:B, bands= W.low?3:6;
   const cream=C('#f3daba'), cord=C('#59412b'), rust=C('#884b38');
   const p=(q,rad,h)=>[x+Math.cos(q)*rad,y+h,z+Math.sin(q)*rad];
-  const skirt=(q,rad,h,angle)=>p(q,rad,h-.12*Math.sin(Math.PI*angle));
+  const skirt=(q,rad,h,angle)=>p(q,rad,h-.043*Math.sin(Math.PI*angle));
   const crown=(q,f,angle)=>{
-    const height=wall+roof*Math.pow(1-f,.84)-Math.sin(Math.PI*f)*.46*Math.sin(Math.PI*angle);
+    const height=wall+roof*Math.pow(1-f,.88)-Math.sin(Math.PI*f)*.065*Math.sin(Math.PI*angle);
     return p(q,.11+(r*1.05-.11)*f,height);
   };
   const seam=(p,q,d=.029)=>beam(top,p,q,d,cream);
@@ -2574,13 +2576,19 @@ function fairCanvas(W,x,z,r,wall,roof,y,a,b,n) {
         const f=j/bands,g=(j+1)/bands;
         top.quadF(crown(Q,f,u),crown(E,f,v),crown(E,g,v),crown(Q,g,u),shade(hue,1.05-g*.13),shade(col,.95),[Math.cos(mid),.7,Math.sin(mid)]);
       }
-      seam(skirt(Q,r*1.053,wall-.21,u),skirt(E,r*1.053,wall-.21,v),.022);
+      seam(skirt(Q,r*1.052,wall-.21,u),skirt(E,r*1.052,wall-.21,v),.017);
+      beam(top,p(Q,r*1.051,wall),p(E,r*1.051,wall),.025,cord);
+      beam(B,p(Q,scale(u)*1.003,.09),p(E,scale(v)*1.003,.09),.022,cord);
     }
     for(let j=0;j<bands;j++)seam(crown(q,j/bands,0),crown(q,(j+1)/bands,0),.022);
+    beam(B,p(q,r*1.008,.06),p(q,r*1.008,wall-.015),.014,cream);
     rod(B,p(q,r*.99,0),p(q,r*.99,wall),.044,cord);
     if(k%2===0){
       const anchor=p(q,r*1.112,.035);
-      rod(B,p(q,r*1.015,wall*.87),anchor,.021,cord);
+      const tie = p(q,r*1.023,wall*.88);
+      rod(B,tie,anchor,.019,cord);
+      rod(B,p(q,r*1.019,wall*.84),p(q,r*1.019,wall*.925),.035,rust);
+      rod(B,[anchor[0],y+.028,anchor[2]],[anchor[0],y+.102,anchor[2]],.03,cord);
       B.add(P.box,M(anchor[0],anchor[1],anchor[2],.12,.07,.12,-q),rust);
     }
   }
@@ -2592,6 +2600,10 @@ function fairCanvas(W,x,z,r,wall,roof,y,a,b,n) {
   for(const [q,e,col] of [[L,F,C('#46283b')],[F,R,C('#553344')]])
     B.quadF(door(q,.035),door(e,.035),door(e,doorH-.02),door(q,doorH-.02),col,shade(col,.68),[0,0,1]);
   rod(B,door(F,.08),door(F,doorH-.026),.022,cord);
+  for(const q of [L+(F-L)*.39,F+(R-F)*.61]){
+    const pin=door(q,.40);B.add(P.sph,M(pin[0],pin[1],pin[2]+.015,.028,.028,.026),cream);
+  }
+  top.add(P.cyl12,M(x,y+wall+roof-.045,z,.115,.081,.115),cord);
   rod(top,p(0,0,wall+roof-.12),p(0,0,wall+roof+.63),.052,cord);
   const flag=[p(0,0,wall+roof+.60),p(0,.61,wall+roof+.48),p(0,0,wall+roof+.28)];
   top.tri(...flag,cream);top.tri(flag[0],flag[2],flag[1],cream);
@@ -2830,9 +2842,9 @@ function fairground(W) {
   ferrisWheel(W, 94, -13, y);
   // World metres are three times map units: 15.3 / 11.1 / 9.9 m canvas diameters,
   // with approximately 2.6 m side walls and 4–5 m peaks instead of 10–18 m roofs.
-  fairCanvas(W,81.1,-7,2.55,.90,.76,y,'#603780','#fab24a',16);
-  fairCanvas(W,76.5,-22.5,1.85,.86,.64,y,'#a93246','#f6dfc1',14);
-  fairCanvas(W,89.5,-26,1.65,.84,.57,y,'#1b7778','#dceddb',12);
+  fairCanvas(W,81.1,-7,2.55,.90,.91,y,'#603780','#fab24a',16);
+  fairCanvas(W,76.5,-22.5,1.85,.86,.81,y,'#a93246','#f6dfc1',14);
+  fairCanvas(W,89.5,-26,1.65,.84,.76,y,'#1b7778','#dceddb',12);
   fairCarousel(W,84,-20,y);
   // haunted house
   const hx = 98.5, hz = -26.5, hf = frame(hx, hz, -.12);
@@ -2932,51 +2944,114 @@ function fairground(W) {
 }
 // Free Walk scale: 2.8 m counter width, 1.8 m base depth and 1.09 m worktop.
 const FAIR_KIOSK_SCALE = [.60, .381, .54];
+const FAIR_GAMES = ['RING TOSS','DUCK TARGETS','BALL TOSS','BOXING','HIGH STRIKER'];
 function fairKiosk(W, x, y, z, k) {
-  const kind = (k + Math.floor(k / 3)) % 3;
+  const kind=[0,1,2,3,4,0,2,1,4][k];
   const [cloth, linen, wood, accent] = [
-    ['#a63b4c', '#f3e3c5', '#78472f', '#f5b55b'],
-    ['#2d6874', '#e5ddbb', '#6a4b38', '#69c5ca'],
-    ['#65508a', '#e8d5da', '#594135', '#e5bc62'],
+    ['#9e3d49','#f4deb0','#643d2e','#cb8c42'],
+    ['#266c74','#e8e0c4','#4f3932','#d89b39'],
+    ['#59457d','#f0dfd0','#574034','#ca943d'],
+    ['#80344c','#eddbc7','#533630','#d99543'],
+    ['#2d625d','#f1deaf','#604032','#dbaa5b'],
   ][kind].map(C);
-  const [sx, sy, sz] = FAIR_KIOSK_SCALE;
-  const put = (geo, xx, yy, zz, w, h, d, tint, rx = 0) => {
-    // The worktop stays at waist height, while the opening gets usable headroom.
-    const headroom = .19, shift = v => v + Math.max(0,v-.95)*headroom;
-    const m = M(xx, shift(yy), zz, w, shift(yy+h)-shift(yy), d, 0, rx);
-    // Apply nonuniform scaling in the kiosk frame after each local rotation.
-    const e = m.elements;
-    for (let j = 0; j < 16; j += 4) { e[j] *= sx; e[j + 1] *= sy; e[j + 2] *= sz; }
-    e[12] += x; e[13] += y; e[14] += z;
-    W.overhead.add(geo, m, tint);
+  const brass=C('#b88a4d'), dark=C('#352a2a'), ivory=C('#f5dcb2'), R=W.overhead;
+  const [sx,sy,sz]=FAIR_KIOSK_SCALE;
+  const shift=v=>v+Math.max(0,v-.95)*.19;
+  const at=(u,h,v)=>[x+u*sx,y+shift(h)*sy,z+v*sz];
+  const put=(geo,u,h,v,w,t,d,col,rx=0,ry=0)=>{
+    const m=M(u,shift(h),v,w,shift(h+t)-shift(h),d,ry,rx),e=m.elements;
+    for(let j=0;j<16;j+=4){e[j]*=sx;e[j+1]*=sy;e[j+2]*=sz;}
+    e[12]+=x;e[13]+=y;e[14]+=z;R.add(geo,m,col);
   };
-  // Keep every detail within the now pedestrian-scale kiosk footprint. Front opens onto the +Z aisle.
-  put(P.box, 0, 0, 0, 1.50, .12, 1.10, wood);
-  for (const u of [-.69, .69]) for (const v of [-.50, .50]) put(P.box, u, .12, v, .10, 1.94, .10, wood);
-  put(P.box, 0, .12, -.48, 1.36, 1.69, .07, wood);
-  put(P.box, 0, .12, .39, 1.36, .76, .16, wood);
-  for (let i = 0; i < 7; i++) put(P.box, (i - 3) * .188, .18, .480, .175, .62, .035, i % 2 ? wood : accent);
-  put(P.box, 0, .86, .32, 1.56, .09, .56, linen);
-  // Narrow fabric panels trace a peaked roof; stripes are geometric and share the existing solid batch.
-  for (let i = 0; i < 7; i++) {
-    const u = (i - 3) * .238, tint = (i + k) % 2 ? cloth : linen;
-    for (const s of [-1, 1]) put(P.box, u, 2.04, s * .317, .241, .035, .669, tint, s * .236);
-    put(P.box, u, 1.92, .624, .239, .105 + (i % 2 ? .035 : 0), .036, tint);
+  const box=(...p)=>put(P.box,...p), orb=(...p)=>put(P.sph,...p), cyl=(...p)=>put(P.cyl12,...p);
+  box(0,0,0,1.50,.12,1.10,wood);
+  box(0,.12,-.49,1.36,1.88,.07,shade(cloth,.56));
+  box(0,.12,.38,1.36,.74,.15,wood);
+  for(const u of [-.69,.69])for(const v of [-.50,.50]){
+    box(u,.12,v,.10,1.94,.10,wood);box(u,.12,v,.15,.09,.14,dark);
+    for(const h of [.27,.82,1.96])box(u,h,v,.113,.032,.111,brass);
   }
-  if (kind === 0) { // Snack stand: popper cabinet and striped cups.
-    put(P.box, -.36, .95, .32, .42, .08, .31, cloth);
-    put(P.box, -.36, 1.03, .32, .34, .33, .25, accent);
-    put(P.box, -.36, 1.36, .32, .42, .09, .30, cloth);
-    for (const u of [.05, .23, .41]) put(P.cyl8, u, .95, .43, .054, .13, .054, linen);
-  } else if (kind === 1) { // Ride tickets: kiosk window and slot, open to the queue.
-    put(P.box, 0, 1.02, -.31, 1.27, .07, .19, accent);
-    put(P.box, .32, .95, .31, .42, .18, .28, cloth);
-    put(P.box, .32, 1.02, .455, .20, .032, .015, linen);
-    put(P.box, -.26, 1.43, -.429, .34, .24, .025, accent);
-    put(P.box, .24, 1.43, -.429, .34, .24, .025, accent);
-  } else { // Ring toss: peg-and-hoop counter, tiered prize shelf.
-    put(P.box, 0, 1.21, -.31, 1.22, .075, .23, accent);
-    for (const u of [-.35, 0, .35]) { put(P.ico, u, 1.30, -.32, .104, .126, .104, linen); put(P.cyl8, u, .95, .37, .035, .14, .035, accent); }
+  for(let i=0;i<7;i++){
+    const u=(i-3)*.185;
+    box(u,.21,.477,.176,.57,.034,i%2?cloth:shade(cloth,.78));
+    box(u,.245,.499,.013,.500,.014,shade(wood,.8));
+    orb(u,.756,.505,.016,.015,.014,brass);
+  }
+  for(const h of [.182,.792])box(0,h,.50,1.38,.047,.043,brass);
+  box(0,.86,.32,1.56,.09,.56,wood);box(0,.938,.32,1.59,.012,.58,shade(linen,.91));
+  box(0,.868,.61,1.57,.052,.024,brass);
+  for(const u of [-.69,.69])box(u,1.99,0,.088,.085,1.07,wood);
+  const panel=(u,t,v)=>at(u,t,v);
+  for(let i=0;i<7;i++){
+    const a=-.84+i*.24,b=a+.24,tint=(i+k)%2?cloth:linen;
+    for(const d of [-1,1]){
+      const e=d*.647;
+      R.quadF(panel(a,2.08,e),panel(b,2.08,e),panel(b,2.35,0),panel(a,2.35,0),tint,shade(tint,.82),[0,1,0]);
+      R.quadF(panel(a,2.08,e),panel(b,2.08,e),panel(b,1.92,e),panel(a,1.92,e),tint,shade(tint,.76),[0,0,d]);
+      beam(R,panel(a,2.085,e),panel(a,2.355,0),.009,shade(linen,.92));
+    }
+  }
+  beam(R,panel(-.845,2.351,0),panel(.845,2.351,0),.025,brass);
+  const [sx0,by,sz0]=at(0,2.02,.67);
+  box(0,1.79,.656,1.35,.245,.067,dark);
+  box(0,1.79,.698,1.38,.026,.03,brass);
+  sign(W,{text:FAIR_GAMES[kind],x:sx0,y:by-.022,z:sz0+.033,ry:0,h:.084,style:'letters',fg:'#ffe6b5',glow:'#ffd195',outline:'rgba(37,19,23,.9)'});
+  for(const u of [-.60,-.40,.40,.60]){
+    const q=at(u,1.83,.701);
+    orb(u,1.83,.701,.026,.026,.026,ivory);
+    if(W.NIGHT)glow(W,q[0],q[1],q[2]+.006,'#ffbf73',.22,.24);
+  }
+  const prize=(u,h,col)=>{
+    orb(u,h,-.395,.079,.095,.054,col);
+    orb(u,h+.116,-.378,.059,.061,.046,col);
+    for(const a of [-.046,.046])orb(u+a,h+.176,-.377,.025,.032,.021,col);
+    orb(u,h+.117,-.334,.032,.026,.014,ivory);
+  };
+  if(kind<=2){
+    box(0,1.52,-.381,1.29,.057,.196,brass);
+    for(let j=0;j<4;j++)prize(-.45+j*.30,1.57,[C('#b97867'),C('#9d856c'),C('#87a097'),C('#c59c65')][j]);
+  }
+  if(kind===0){ // Rings, turned wood pegs and a return tray.
+    box(0,.96,-.12,1.26,.063,.35,shade(cloth,.82));
+    for(const u of [-.42,0,.42]){cyl(u,1.021,-.12,.043,.24,.043,brass);orb(u,1.256,-.12,.05,.036,.047,ivory);}
+    box(-.39,.951,.39,.48,.045,.26,dark);
+    for(let j=0;j<3;j++){
+      const u=-.395+j*.115;
+      for(let i=0;i<12;i++){
+        const f=i*TAU/12,g=(i+1)*TAU/12;
+        beam(R,at(u+.066*Math.cos(f),1.018,.39+.07*Math.sin(f)),at(u+.066*Math.cos(g),1.018,.39+.07*Math.sin(g)),.015,[ivory,accent,cloth][j]);
+      }
+    }
+  }else if(kind===1){ // Painted duck silhouettes on a staged gallery rail.
+    box(0,1.005,-.17,1.24,.073,.19,dark);
+    for(const [h,v] of [[1.10,-.09],[1.33,-.33]])box(0,h,v,1.20,.034,.064,accent);
+    for(const [u,h,v] of [[-.40,1.14,-.08],[0,1.14,-.08],[.40,1.14,-.08],[-.21,1.37,-.31],[.21,1.37,-.31]]){
+      orb(u,h,v,.106,.056,.038,ivory);orb(u-.069,h+.072,v,.052,.049,.036,accent);
+      orb(u-.117,h+.066,v+.017,.044,.019,.022,C('#d97e42'));
+      orb(u-.081,h+.086,v+.032,.010,.010,.008,dark);
+    }
+  }else if(kind===2){ // Three recessed round baskets and a shallow ball tray.
+    box(0,1.001,-.04,1.25,.050,.33,dark);
+    for(const u of [-.41,0,.41]){
+      cyl(u,1.049,-.055,.133,.156,.133,wood);cyl(u,1.199,-.055,.159,.038,.159,brass);
+      cyl(u,1.231,-.055,.112,.008,.112,dark);
+    }
+    box(-.43,.952,.36,.35,.035,.25,wood);
+    for(const [u,v] of [[-.53,.34],[-.42,.31],[-.32,.41]])orb(u,.991,v,.046,.044,.042,C('#c85d63'));
+  }else if(kind===3){ // Arcade boxing machine: upholstered speed bag and inset numeric display.
+    box(0,1.00,-.30,.77,.58,.29,shade(cloth,.69));box(0,1.53,-.16,.53,.19,.047,dark);
+    for(const u of [-.15,0,.15])box(u,1.568,-.130,.062,.084,.010,accent);
+    box(0,1.38,-.13,.31,.063,.27,brass);rod(R,at(0,1.39,.04),at(0,1.324,.04),.018,brass);
+    orb(0,1.15,.04,.12,.16,.12,C('#aa4240'));orb(0,1.303,.04,.059,.054,.061,wood);
+    box(0,.96,.10,.58,.059,.22,dark);
+  }else{ // High-striker game model: bell, track, marker, mallet and impact pad.
+    box(0,1.00,-.33,.53,.72,.15,wood);box(0,1.07,-.233,.11,.57,.026,dark);
+    for(let j=0;j<7;j++)box(.15,1.086+j*.082,-.223,.106,.017,.022,brass);
+    cyl(0,1.685,-.22,.117,.056,.114,brass);
+    box(0,1.22,-.210,.154,.044,.025,ivory);
+    cyl(.20,.951,.29,.17,.052,.17,dark);cyl(.20,1.00,.29,.103,.039,.103,accent);
+    rod(R,at(-.53,1.00,.37),at(-.15,1.045,.30),.023,wood);
+    box(-.16,1.015,.28,.174,.109,.20,dark,0,.24);
   }
 }
 
