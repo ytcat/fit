@@ -154,6 +154,7 @@
     // Independently of the hidden pairs: five carton profiles, seven print runs and a numbered dispatch slip.
     const cardboard=[0xb38551,0x8f5e39,0xc19b6b,0x99836a,0xa07145].map(c=>mat(c));
     const profiles=[[.72,.69,.31],[.82,.54,.26],[.55,.78,.40],[.64,.62,.44],[.76,.65,.35]];
+    const openAngles=Object.freeze({major:[1.73,1.76],end:[1.83,1.88]});
     const inside=mat(0x805937);
     const frac=n=>n-Math.floor(n);
     const noise=(i,c)=>frac(Math.sin((i+3)*17.317+c*57.293)*43758.54);
@@ -332,11 +333,11 @@
         // Break the split tape at the middle, open the two major leaves, then clear the
         // lower ends. Traversing the same path in reverse keeps closing order physical.
         mains.forEach(([a,side],k)=>{
-          a.rotation.z=-side*phase(u,k*.10,.89+k*.10)*(k===0?2.18:2.33);
+          a.rotation.z=-side*phase(u,k*.10,.89+k*.10)*openAngles.major[k];
         });
         ends.forEach(([b,side],k)=>{
           b.visible=u>.19; // at rest they are tucked underneath the meeting major flaps
-          b.rotation.x=side*phase(u,.35+k*.06,1)*(side<0?1.99:2.76);
+          b.rotation.x=side*phase(u,.35+k*.06,1)*openAngles.end[k];
         });
       };
       fold(0);return {fold,mains,ends};
@@ -355,11 +356,20 @@
     const pos=(i)=>{
       // Real clusters and small aisles, rather than a rectangular memory-card matrix.
       const rows=[4,4,5,4,4,3],starts=[0,4,8,13,17,21],row=starts.findIndex((v,j)=>i>=v&&i<v+rows[j]);
-      const cols=rows[row],col=i-starts[row],aisle=row>=3,step=(aisle?4.10:6.05)/cols;
-      const edgeInset=col===0&&aisle?[.07,.17,.31][row-3]:0;
-      const cellX=(col-(cols-1)/2)*step-(aisle?.90:0)+edgeInset,cellZ=-2.57+row*1.59;
-      return {x:Math.max(-2.37,Math.min(2.37,cellX+(noise(i,1)-.5)*step*.28)),z:cellZ+(noise(i,2)-.5)*.43,yaw:(noise(i,10)-.5)*.77,
-        cellX,cellZ,halfWidth:step*.483,scale:(aisle?(cols===4?1.14:1.36):cols===5?1.21:cols===3?1.57:1.41)*(1+(noise(i,7)-.5)*.06)};
+      const cols=rows[row],col=i-starts[row],aisle=row>=4,step=(aisle?3.87:6.05)/cols;
+      const cellX=(col-(cols-1)/2)*step-(aisle?.685:0),cellZ=-2.57+row*1.59+(row===5?.26:0);
+      const halfWidth=step*.483, dx=(noise(i,1)-.5)*step*.15,dz=(noise(i,2)-.5)*.30;
+      const yaw=(noise(i,10)-.5)*.69, [w,d]=profiles[Math.floor(noise(i,14)*profiles.length)];
+      const c=Math.abs(Math.cos(yaw)),r=Math.abs(Math.sin(yaw));
+      const preferred=(aisle?(cols===4?1.25:1.48):cols===5?1.30:1.52)*(1+(noise(i,7)-.5)*.09);
+      // Bound the complete flap sweep inside its bay, not just the closed box.
+      // The stiff leaves are open past upright, but never enter a neighbour's bay.
+      const openW=w*(1-Math.cos(openAngles.major[1]))+.025;
+      const openD=d*(1-.58*Math.cos(openAngles.end[1]))+.025;
+      const footW=openW*c+openD*r,footD=openW*r+openD*c;
+      const scale=Math.min(preferred,2*(halfWidth-Math.abs(dx)-.057)/footW,
+        2*(.765-Math.abs(dz)-.077)/footD);
+      return {x:cellX+dx,z:cellZ+dz,yaw,cellX,cellZ,halfWidth,scale,footW,footD};
     };
     // Three shelves at distinct heights. Put stock on the real plank (not the floor).
     const rack={left:-1.54,right:2.91,z:-4.54,height:[.27,1.12,1.97]}, rackOffset=0;
@@ -434,14 +444,15 @@
       box(p,.71,2.96,-5.49,3.57,1.04,.03,placard);
       const gold=mat(0xc8a36a,.42), leather=mat(0x77332d), welt=mat(0xa24f45), canvas=mat(0xe5d5b6);
       function hanger(x,side){
-        const h=g();p.add(h);h.position.set(x,2.10,-5.32);h.rotation.z=side*.14;
+        const h=g();h.name='Hanging boxing glove';p.add(h);h.position.set(x,2.55,-5.34);h.rotation.z=side*.14;
         box(h,0,.65,0,.026,.47,.028,gold);
         box(h,0,.28,.07,.23,.23,.19,welt);
         box(h,0,.35,.075,.225,.060,.20,canvas);
         oval(h,-side*.04,-.05,.10,.39,.56,.31,leather);
         oval(h,side*.13,.067,.14,.16,.26,.19,welt);
       }
-      hanger(-1.31,-1);hanger(-.76,1);
+      box(p,-2.57,3.14,-5.45,1.21,.18,.13,iron);
+      hanger(-2.84,-1);hanger(-2.30,1);
 
       // Three clear, load-bearing levels; contents use the very same rack
       // coordinates. Toe plates and braces make the rack distinct from UI.

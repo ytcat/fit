@@ -12,12 +12,29 @@ const { serve, boot } = require('../free-walk-city/serve.cjs');
     const errors=[];p.on('pageerror',e=>errors.push(e.message));
     await boot(p, 'http://localhost:'+server.address().port, 'en', 'Delivery Layout QA');
     await p.evaluate(() => {
+      const originalKit=GymDeliveryArt.kit;
+      GymDeliveryArt.kit=(T)=>{
+        const art=originalKit(T), pieces=Array.from({length:24},(_,i)=>art.pos(i));
+        let narrowestGap=Infinity;
+        for(let i=0;i<pieces.length;i++)for(let j=i+1;j<pieces.length;j++){
+          const a=pieces[i],b=pieces[j];
+          const dx=Math.abs(a.x-b.x)-(a.footW*a.scale+b.footW*b.scale)/2;
+          const dz=Math.abs(a.z-b.z)-(a.footD*a.scale+b.footD*b.scale)/2;
+          narrowestGap=Math.min(narrowestGap,Math.max(dx,dz));
+        }
+        window.stockroomCartonGap=narrowestGap;
+        return art;
+      };
       const Base=THREE.WebGLRenderer;
       THREE.WebGLRenderer=class extends Base {
         constructor(...a){super(...a);const draw=this.render.bind(this);this.render=(scene,cam)=>{
           if(cam.isPerspectiveCamera&&scene.getObjectByName('Boxing storage rack')){
             const span=z=>new THREE.Vector3(1,0,z).project(cam).x-new THREE.Vector3(0,0,z).project(cam).x;
             window.stockroomPerspective=span(6)/span(-4);
+            const r=new THREE.Box3().setFromObject(scene.getObjectByName('Boxing storage rack'));
+            const gloves=[];scene.traverse(o=>{if(o.name==='Hanging boxing glove')gloves.push(new THREE.Box3().setFromObject(o));});
+            window.stockroomGlovesClear=gloves.length===2&&gloves.every(g=>!g.intersectsBox(r));
+
           }
           return draw(scene,cam);
         };}
@@ -32,10 +49,10 @@ const { serve, boot } = require('../free-walk-city/serve.cjs');
       const m = await p.evaluate(() => {
         const view=document.querySelector('.gym-delivery-viewport').getBoundingClientRect(), r=document.querySelector('.gym-delivery-handler').getBoundingClientRect();
         const targets=[...document.querySelectorAll('.gym-delivery-carton')];
-        const body={left:r.left+31/192*r.width,right:r.left+164/192*r.width,top:r.top+6/256*r.height,bottom:r.top+237/256*r.height};
+        const body={left:r.left+33/192*r.width,right:r.left+164/192*r.width,top:r.top+6/256*r.height,bottom:r.top+238/256*r.height};
         const hit=targets.every(e=>{const a=e.getBoundingClientRect();return e===document.elementFromPoint(a.left+a.width/2,a.top+a.height/2);});
         const underAvatar=targets.some(e=>{const a=e.getBoundingClientRect();return a.left<body.right&&a.right>body.left&&a.top<body.bottom-4&&a.bottom>body.top;});
-        return {body,perspective:window.stockroomPerspective,viewport:{left:view.left,right:view.right,top:view.top,height:view.height}, hit, underAvatar,
+        return {body,perspective:window.stockroomPerspective,cartonGap:window.stockroomCartonGap,glovesClear:window.stockroomGlovesClear,viewport:{left:view.left,right:view.right,top:view.top,height:view.height}, hit, underAvatar,
           minTouch:Math.min(...targets.flatMap(e=>{const r=e.getBoundingClientRect();return [r.width,r.height];})),sprite:getComputedStyle(document.querySelector('.gym-delivery-handler')).backgroundImage,
           cartonMedianWidth:targets.map(e=>e.getBoundingClientRect().width).sort((a,b)=>a-b)[12]};
       });
@@ -44,6 +61,7 @@ const { serve, boot } = require('../free-walk-city/serve.cjs');
       assert.ok(m.body.top >= m.viewport.top + m.viewport.height*.60 && m.body.bottom <= m.viewport.top + m.viewport.height - 10);
       assert.ok((m.body.bottom-m.body.top)/m.cartonMedianWidth > 1.7, 'person reads at a believable size next to cartons');
       assert.ok(m.perspective > 1.22 && m.minTouch >= 42, 'real perspective and legible touch targets');
+      assert.ok(m.glovesClear && m.cartonGap > .09, 'gloves clear of shelf; no intersecting carton flap sweeps');
       assert.ok(m.hit && !m.underAvatar, 'all carton touch targets stay clear of the figure');
       assert.match(m.sprite,/lion-stocktake-rear\.webp/);
       if(process.argv[2]) await p.screenshot({path:path.join(process.argv[2],`stockroom-${w}x${h}.png`)});

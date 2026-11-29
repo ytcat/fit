@@ -74,7 +74,7 @@ function knownPairs() {
         const observed=await handler.evaluate((el,t)=>{
           const a=el.getAnimations()[0];a.pause();a.currentTime=t;
           const r=el.getBoundingClientRect(),css=getComputedStyle(el);
-          const floor=r.y+r.height*237/256;
+          const floor=r.y+r.height*238/256;
           return {offset:css.backgroundPositionX,bounds:{x:r.x,y:r.y,w:r.width,h:r.height},floor};
         },ms);
         await capture('lion-'+name+'-'+width+'.png');
@@ -86,7 +86,7 @@ function knownPairs() {
       assert.deepEqual(upright.bounds,peak.bounds,'stance must not slide with animation frames');
       // Sprite frame has transparent gutters; validate its actual opaque silhouette.
       const {x,y,w,h}=peak.bounds;
-      assert.ok(h*230/256>108&&x+w*31/192>=0&&x+w*164/192<=width&&y+h*6/256>=0,JSON.stringify(peak.bounds));
+      assert.ok(h*230/256>108&&x+w*33/192>=0&&x+w*164/192<=width&&y+h*6/256>=0,JSON.stringify(peak.bounds));
       await page.emulateMedia({reducedMotion:'reduce'});
     };
     await checkIdle(393);

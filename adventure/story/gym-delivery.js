@@ -148,11 +148,11 @@
         Object.assign(buttons[i].style,{left:l+'px',top:touchTop+'px',width:(r-l)+'px',height:(k-touchTop)+'px'});
       });
       let lo=0,hi=9;
-      for(let i=0;i<22;i++){const m=(lo+hi)/2;if(screen(0,.02,m)[1]<height-23)lo=m;else hi=m;}
-      const groundZ=(lo+hi)/2, unit=screen(1,.02,groundZ)[0]-width/2, groundX=.345*width/unit;
+      for(let i=0;i<22;i++){const m=(lo+hi)/2;if(screen(0,.02,m)[1]<height*.934)lo=m;else hi=m;}
+      const groundZ=(lo+hi)/2, unit=screen(1,.02,groundZ)[0]-width/2, groundX=.362*width/unit;
       art.setHandlerGround(groundX,groundZ);
-      const [fx,fy]=screen(groundX,.02,groundZ),hh=Math.min(width*.465,height*.258);
-      Object.assign(handler.style,{left:(fx-hh*.375)+'px',top:(fy-hh*237/256)+'px',width:(hh*.75)+'px',height:hh+'px'});
+      const [fx,fy]=screen(groundX,.02,groundZ),hh=Math.min(width*.421,height*.250);
+      Object.assign(handler.style,{left:(fx-hh*.375)+'px',top:(fy-hh*238/256)+'px',width:(hh*.75)+'px',height:hh+'px'});
       const [il,it]=screen(-1.51+art.rackOffset,2.08,-5.36),[ir,ib]=screen(2.94+art.rackOffset,.02,-3.69);
       inspectionRect={x:Math.round(il),y:Math.max(1,Math.round(it)),w:Math.round(ir-il),h:Math.round(ib-it)};
       Object.assign(inspect.style,{left:inspectionRect.x+'px',top:inspectionRect.y+'px',width:inspectionRect.w+'px',height:inspectionRect.h+'px'});
