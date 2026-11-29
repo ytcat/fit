@@ -1,5 +1,5 @@
 {
-  "version": "v201-20261129",
+  "version": "v202-20261129",
   "urls": [
     "./index.html",
     "./fight-iq-content.json",
@@ -54,7 +54,7 @@
     "./occlusion-guard.js?v=2026111302",
     "./club-world.js?v=20261123lang",
     "./club-interface.css?v=20261124lang",
-    "./version.js?v=202611290201",
+    "./version.js?v=202611290202",
     "./club-interface.js?v=20261124lang",
     "./ringfighter-controls.css?v=2026111012",
     "./ringfighter-controls.js?v=2026111112",
