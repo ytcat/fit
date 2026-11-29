@@ -1045,33 +1045,10 @@ User tested the published build. Wording below is the user's request, lightly cl
   - Round 4: the owner said "Bruno looked terrible".
   - Then the owner said: "No, don't keep his old head. I need you to improve the new one. I want him to look much more natural with more face details."
   - After the look pass (rounds 5 to 5c) the owner said: **"Good go"** (2026-11-27). The look is APPROVED.
-- **Recovery:** Approved head source `f0bcbc0` is staged on `wip/v200-reconstruction`. Final wardrobe, seams, browser checks and owner review remain open. See [the release checkpoint](../checkpoints/v200-reconstruction.md).
-- **Status:** READY TO INTEGRATE. Branch `agent/bruno-head`, tip `f0bcbc0`. Not merged, not released. Handoff: `docs/checkpoints/bruno-trellis-head.md` on that branch.
-- **On the branch:**
-  - The head: `assets/characters/bruno/bruno-head.glb`, 25k triangles, 1.43 MB, built by `tools/blender/bruno_head_game.py`. The default run rebuilds the file byte for byte.
-  - Face detail baked from the 98k TRELLIS source as a normal map; the face takes 50% of the atlas at 2048.
-  - Real eyes with blinks, a jaw that opens with his speech, a lip line, a mouth with teeth and tongue, and a glossy nose with nostrils.
-  - Dark chocolate fur, with about 140 alpha-tested fur cards on the outline. They fade where they face the camera.
-  - A neck tube with a taper and fur.
-  - Paws and wrist skin tinted to the head colour (Bruno only, while the model head is on).
-  - A flat towel skinned to the body. The old towel shows only with the code head.
-  - Bruno's own hand-to-chin and referee wave-off gestures.
-  - The code head stays as the fallback while loading or if the file fails.
-- **Tests on the branch:** `bruno-head`, `bruno-head-eyes`, `bruno-head-uv-seams` and `head-seams` (Bruno, 229 poses). They cover:
-  - 0 contacts head vs towel and fur cards vs towel and body, over 97 walking frames;
-  - 0 paws inside the head in all nine films and the referee poses;
-  - an eye-brightness floor;
-  - limits on the colour step across UV seams.
-- **To finish (in order):**
-  1. Merge `origin/main` (v1.99) into the branch. Resolve the `?v=` cache keys (cast-market.js, dream-scenes.js, dream-pose.js, index.html) and regenerate `offline-manifest.json`.
-  2. Redo the join sheets on the FINAL head; the round-4 sheets are out of date. Cover 6 poses (stand, talk, walk, point, count, raise) × 6 views (front, side, back, below, 3/4, back 3/4), plus towel-cord, towel-arm, chin, referee and portrait. Use the tools in `qa/bruno-head/tools/`. Owner rule (AGENTS.md): every join, every view, at rest and in motion.
-  3. Run the 29 related tests one at a time. The list is in the handoff. Then run the full suite: `bash scripts/run-tests.sh -j 2`.
-  4. Send the owner the seam close-ups, then release under the AGENTS.md publishing checklist.
-- **Known limits:**
-  - In close-ups the cream brows show some low-poly facets.
-  - A faint lighter band between the brows (from their shape, not a seam).
-  - The amber eyes are bright in the films.
-  - Not checked on a real phone.
+- **Status:** RELEASED in **v2.00**, [PR #50](https://github.com/ytcat/fit/pull/50), merge `ed957cd0`. Public version and owner load confirmed 2026-11-29. Use `main` as the source of truth; do not merge the old `agent/bruno-head` branch.
+- **Shipped:** original approved authored head at `assets/characters/bruno/bruno-head.glb` (SHA-256 `6202dc022dcb4d0dcc86f657a0e15659570463545f4fd83adda00be9d91777d7`), gray pinstriped cap and approved blue towel with closed rear hem. No later collar, nape or thick-fold experiments. Code head preserved as a loading/error fallback.
+- **Verification on frozen release runtime:** seven real WebGL views at 393×852, head/eyes/UV-seam and full release suite, and towel/head clearance sampled across six poses with no contacts under 5 mm. Release GitHub checks passed; save/offline upgrade also passed. These are browser/device-size checks, not an assertion that detailed joins were physically checked on an iPhone.
+- **Future only:** new wardrobe concepts or owner-requested physical-phone seam close-ups, if needed. Don't reopen the release integration or restore the previous towel.
 
 ### GOTR-0138 — Market robbery film: Fang does not read as snatching the bag, fleeing Hazel, and being stopped
 - **Reported:** 2026-11-25 (owner manual QA on v1.97/v1.98, iPhone; reminder of an earlier remark: "I don't like how Fang come and get the bag. Doesn't look he's coming taking the bag by force and then running from Hazel and then the player is stopping him suddenly. It doesn't look like this at all").
