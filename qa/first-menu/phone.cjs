@@ -43,7 +43,16 @@ async function main() {
       if (destination) await page.screenshot({ path: path.join(destination, `menu-${width}x${height}-en.png`) });
     }
     await page.setViewportSize({ width: 393, height: 650 });
-    await menu.getByRole('button', { name: 'Edit name' }).tap();
+    const pen = menu.getByRole('button', { name: 'Edit name' });
+    assert.equal(await pen.locator('svg').count(), 1);
+    assert.equal(await pen.textContent(), '');
+    assert.ok(await pen.evaluate(el => el.offsetWidth >= 44 && el.offsetHeight >= 44));
+    const nameStyle = await menu.locator('.first-menu-player-name').evaluate(el => {
+      const box = el.getBoundingClientRect(), row = el.parentElement.getBoundingClientRect();
+      return { centerError: Math.abs(box.x + box.width / 2 - row.x - row.width / 2), weight: getComputedStyle(el).fontWeight };
+    });
+    assert.ok(nameStyle.centerError <= 1 && Number(nameStyle.weight) >= 700, JSON.stringify(nameStyle));
+    await pen.tap();
     await menu.getByRole('textbox', { name: 'Player name' }).fill('Menu Preview');
     await menu.getByRole('button', { name: 'Save', exact: true }).tap();
     assert.equal(await menu.locator('.first-menu-player-name').textContent(), 'Menu Preview');

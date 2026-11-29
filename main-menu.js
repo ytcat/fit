@@ -26,13 +26,24 @@
     value.dir = 'auto';
     const input = nameField(words, store().current().name), status = make('p', 'first-menu-notice');
     status.setAttribute('role', 'status'); message(status);
-    const edit = button(words.edit, 'first-menu-compact', () => {
+    const edit = button('', 'first-menu-name-edit', () => {
+      row.classList.remove('first-menu-profile-display');
       row.replaceChildren(input, save, cancel); message(status);
       input.focus({preventScroll:true}); input.select();
     });
+    edit.setAttribute('aria-label', words.edit);
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+    const pencil = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    pencil.setAttribute('d', 'M13.5 6.5l4 4M5 15l11-11a2.8 2.8 0 0 1 4 4L9 19l-5 1 1-5Z');
+    svg.append(pencil); edit.append(svg);
     const save = button(words.save, 'first-menu-compact', () => {}); save.type = 'submit';
     const cancel = button(words.cancel, 'first-menu-compact', () => { reset(); edit.focus({preventScroll:true}); });
-    function reset() { input.value = store().current().name; row.replaceChildren(value, edit); message(status); }
+    function reset() {
+      input.value = store().current().name;
+      row.classList.add('first-menu-profile-display');
+      row.replaceChildren(value, edit); message(status);
+    }
     form.addEventListener('submit', event => {
       event.preventDefault();
       try {
