@@ -2726,12 +2726,42 @@ function fairground(W) {
     const proxy = new THREE.Mesh(geometry, material); proxy.name = 'Fair kiosks collision';
     proxy.userData.fwSolid = true; W.group.add(proxy); W.disposables.push(geometry, material);
   }
-  for (const [a, b] of [[[74, 2.4], [83, -4]], [[89, 2.4], [96, -6]], [[80, -14], [92, -21]], [[76, -29], [94, -31]]]) {
+  const strands = [[[74, 2.4], [83, -4]], [[89, 2.4], [96, -6]], [[80, -14], [92, -21]], [[76, -29], [94, -31]]];
+  const poles = new Batch(), cableBatch = W.walk ? W.overhead : W.solid;
+  const enamel = C('#302e37'), brass = C('#a18056'), wire = C('#333039');
+  const ropeY = y + 2.35, pools = ['#ffb05e', '#ffb66c', '#eab4c8', '#bcaaff'];
+  strands.forEach(([a, b], i) => {
+    for (const [x, z] of [a, b]) {
+      poles.add(P.cyl8, M(x, y, z, .095, 2.43, .095), enamel);
+      poles.add(P.cyl8, M(x, y, z, .17, .16, .17), enamel);
+      poles.add(P.cyl8, M(x, ropeY - .03, z, .133, .062, .133), brass);
+      poles.add(P.ico, M(x, y + 2.43, z, .074, .063, .074), brass);
+    }
     let prev = null; const n = 12;
-    for (let k = 0; k <= n; k++) { const f = k / n, pt = [lerp(a[0], b[0], f), y + 3.1 - Math.sin(Math.PI * f) * .7, lerp(a[1], b[1], f)]; if (prev) beam(W.solid, prev, pt, .025, C('#3b3b3b')); if (k && k < n) { W.solid.add(P.ico, M(pt[0], pt[1] - .08, pt[2], .08, .08, .08), C(W.NIGHT ? '#fff3c4' : pick(['#f2c14e', '#e8473b', '#8fe3db']))); glow(W, pt[0], pt[1] - .08, pt[2], pick(['#ffcf6a', '#ff6fb5', '#8f7bff', '#7dffdf']), 1.2, .9); } prev = pt; }
-  }
+    for (let k = 0; k <= n; k++) {
+      const f = k / n, pt = [lerp(a[0], b[0], f), ropeY - Math.sin(Math.PI * f) * .42, lerp(a[1], b[1], f)];
+      if (prev) beam(cableBatch, prev, pt, .028, wire);
+      if (k && k < n) {
+        const [x, h, z] = pt;
+        cableBatch.add(P.cyl6, M(x, h - .084, z, .035, .087, .035), enamel);
+        cableBatch.add(P.ico, M(x, h - .108, z, .078, .087, .078), C(W.NIGHT ? '#fff3c4' : pick(['#f2c14e', '#e8473b', '#8fe3db'])));
+        glow(W, x, h - .077, z, pick(['#ffcf6a', '#ff6fb5', '#8f7bff', '#7dffdf']), .8, .8);
+      }
+      prev = pt;
+    }
+    for (const f of [.29, .71]) pool(W, lerp(a[0], b[0], f), lerp(a[1], b[1], f), 1.9, pools[i], .23, y + .01);
+  });
+  const poleGeo = poles.geometry(), poleMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .68 });
+  const poleMesh = new THREE.Mesh(poleGeo, poleMat);
+  poleMesh.name = 'Midnight Fair festoon poles';
+  poleMesh.userData.fwSolid = true;
+  poleMesh.userData.anchors = strands.flat();
+  poleMesh.receiveShadow = true;
+  W.group.add(poleMesh);
+  W.disposables.push(poleGeo, poleMat);
   for (let k = 0; k < 60; k++) addInst(W, 'people', { x: rnd(75, 101), y, z: rnd(-31, 1), s: 1, color: pick(PAL.car) });
-  for (let k = 0; k < 6; k++) pool(W, rnd(76, 100), rnd(-30, 0), 4, pick(['#b47bff', '#ff8a2a', '#ff5fb0']), .45, y + .01);
+  // Keep the town RNG stable when replacing arbitrary ground spill positions.
+  for (let k = 0; k < 6; k++) { rnd(76, 100); rnd(-30, 0); pick(['#b47bff', '#ff8a2a', '#ff5fb0']); }
   // drop tower
   const tx = 100, tz = -10;
   W.solid.add(P.cyl12, M(tx, y, tz, .9, .5, .9), C('#3b2a52'));

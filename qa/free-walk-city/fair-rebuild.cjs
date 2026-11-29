@@ -4,7 +4,7 @@ const {chromium}=require('playwright'),{serve,boot}=require('./serve.cjs');
 const folder=process.argv[2], look=process.argv[3]||'day';
 (async()=>{
  if(folder)fs.mkdirSync(folder,{recursive:true});
- const s=await serve(),b=await chromium.launch({args:['--no-sandbox']});
+ const s=await serve(),b=await chromium.launch({executablePath:process.env.GOTR_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--enable-unsafe-swiftshader']});
  try{
   const p=await b.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,deviceScaleFactor:1});
   const errors=[],bad=[];p.on('pageerror',e=>errors.push(e.stack||e.message));
@@ -31,13 +31,17 @@ const folder=process.argv[2], look=process.argv[3]||'day';
    const scale=t.S,walk=[],block=[];
    for(let i=0;i<24;i++){const a=i*Math.PI/12,so=(r)=>t.grid.allowed((84+Math.cos(a)*r)*scale,(-20+Math.sin(a)*r)*scale);walk.push(so(3.15));block.push(!so(2));}
    const total=o=>(o.geometry.index?.count||o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);
-   return {markers:markers.length,up0,up1:upright(),wheelMotion:before.distanceTo(markers[0].getWorldPosition(new T.Vector3())),
+   const poles=t.scene.getObjectByName('Midnight Fair festoon poles');
+   const anchors=poles?.userData.anchors||[];
+   const entrance=[-1,0,1].map(dx=>t.grid.allowed((86+dx*.4)*scale,1.5*scale));
+   return {anchorCount:anchors.length,anchorSolid:poles?.userData.fwSolid,entrance:entrance.filter(Boolean).length,markers:markers.length,up0,up1:upright(),wheelMotion:before.distanceTo(markers[0].getWorldPosition(new T.Vector3())),
      seats:seats.count,rotated:rotor.rotation.y-rot0,lift:Math.abs(P.y-M.y),aligned:match.every(Boolean),clearRing:walk.filter(Boolean).length,
      sealedInside:block.filter(Boolean).length,deckDraws:rotor.children.length,deckTris:rotor.children.reduce((v,o)=>v+total(o),0),
      viewport:[innerWidth,innerHeight],touch:navigator.maxTouchPoints};
   });
   console.log(JSON.stringify(out));
   assert.deepEqual(out.viewport,[393,852]);assert.ok(out.touch);
+  assert.equal(out.anchorCount,8);assert.ok(out.anchorSolid&&out.entrance>=2);
   assert.equal(out.markers,16);assert.ok(out.up0&&out.up1&&out.wheelMotion>1);
   assert.equal(out.seats,10);assert.ok(out.rotated>.2&&out.lift>.02&&out.aligned&&out.deckDraws===3&&out.deckTris<14000);
   assert.ok(out.clearRing>=17&&out.sealedInside>=22);
@@ -47,6 +51,7 @@ const folder=process.argv[2], look=process.argv[3]||'day';
     const T=THREE,t=FreeWalk.qa.town,R=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setSize(393,852);R.outputEncoding=T.sRGBEncoding;
     const c=new T.PerspectiveCamera(57,393/852,.1,500),s=t.S;
     const shots={
+      festoons:[[86,3.7,2],[87,-15,2]],
       carousel:[[79,-34,3.3],[84,-20,2.1]],
       carouselOverview:[[70,-35,10.8],[84,-20,2.1]],
       canvas:[[63,-3,4.8],[79.5,-7,2.45]],
