@@ -7,3 +7,5 @@ Extends the isolated supported-festoon preview on 2.02. The owner asked for a no
 - The treatment uses procedural geometry and existing batches/lighting/ground atlas. It adds no asset downloads or point lights. It does not alter the wheel, carousel, games, saves, or the player's current version.
 - Run `node qa/free-walk-city/fair-rebuild.cjs OUTPUT day` and `... OUTPUT night` to check the main approach, carousel circulation, supported lights and ride motion. The version consistency test passed.
 - Treat this branch as the successor to the standalone festoon preview, not an independent patch to apply on top of it a second time. See [roadmap #49](https://github.com/ytcat/fit/issues/49).
+
+Owner visual follow-up: the flat cream runner looked painted. Replaced the stars and bright bands with staggered neutral stone pavers, slender mortar joints, irregular tone and height, and beveled edges cut along the same route. The detail remains in the existing non-colliding paving batch, with no external texture or extra draw call. Build key: `20261129fairstone`.

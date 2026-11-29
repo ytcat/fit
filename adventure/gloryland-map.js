@@ -2746,30 +2746,69 @@ function fairRestBay(W, x, y, z, yaw) {
 }
 
 const FAIR_LANES = [[[86,3.2],[86,-8],[80,-16],[80,-28]],[[86,-8],[96,-18],[98,-22]]];
-const FAIR_STONE = [[2.15,'#ae775d'],[1.99,'#ead0a0'],[1.83,'#d4b69a']];
-const FAIR_INLAYS = [[86,-2.2,1.25],[86,-8,1.48]];
+const FAIR_STONE = [[2.15,'#82776a'],[1.98,'#a49a8d']];
 function fairWalkPaving(B,y) {
-  const disk=(x,z,r,h,col,n=24)=>{
-    for(let i=0;i<n;i++){
-      const a=i*TAU/n,b=(i+1)*TAU/n;
-      B.tri([x,h,z],[x+r*Math.cos(b),h,z+r*Math.sin(b)],[x+r*Math.cos(a),h,z+r*Math.sin(a)],col);
+  const runs=FAIR_LANES.flatMap(path=>path.slice(1).map(([u,v],i)=>{
+    const [x,z]=path[i],dx=u-x,dz=v-z;
+    return [x,z,dx,dz,dx*dx+dz*dz];
+  }));
+  // Rounded mortar bed follows the existing route. The cap stays inside the fair entrance.
+  const bedY=y+.008, mortar=C('#777065');
+  for(const path of FAIR_LANES){
+    for(const [x,z] of path)for(let i=0;i<24;i++){
+      const a=i*TAU/24,b=(i+1)*TAU/24;
+      B.tri([x,bedY,z],[x+1.06*Math.cos(b),bedY,z+1.06*Math.sin(b)],[x+1.06*Math.cos(a),bedY,z+1.06*Math.sin(a)],mortar);
     }
+  }
+  for(const [x,z,dx,dz,q] of runs){
+    const d=1.06/Math.sqrt(q),a=dz*d,b=-dx*d,u=x+dx,v=z+dz;
+    B.quadF([x-a,bedY,z-b],[u-a,bedY,v-b],[u+a,bedY,v+b],[x+a,bedY,z+b],mortar,mortar,[0,1,0]);
+  }
+  const field=(x,z)=>{
+    let d=Infinity;
+    for(const [a,b,dx,dz,q] of runs){
+      const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/q));
+      d=Math.min(d,(x-a-t*dx)**2+(z-b-t*dz)**2);
+    }
+    return 1.045-Math.sqrt(d);
   };
-  FAIR_STONE.forEach(([w,tint],k)=>{
-    const h=y+.009+k*.002,r=w/2,col=C(tint);
-    for(const path of FAIR_LANES){
-      for(const [x,z] of path)disk(x,z,r,h,col,16);
-      for(let i=1;i<path.length;i++){
-        const [x,z]=path[i-1],[u,v]=path[i],d=r/Math.hypot(u-x,v-z),a=(v-z)*d,b=(x-u)*d;
-        B.quadF([x-a,h,z-b],[u-a,h,v-b],[u+a,h,v+b],[x+a,h,z+b],col,col,[0,1,0]);
+  const palette=['#989084','#a79b8c','#a1978d','#8f8981','#aba497','#9e9383'].map(C);
+  const random=(i,j,k=0)=>{
+    let h=Math.imul(i+61,374761393)^Math.imul(j+29,668265263)^Math.imul(k+13,144664877);
+    h=Math.imul(h^(h>>>13),1274126177);
+    return ((h^(h>>>16))>>>0)/4294967296;
+  };
+  const width=.245,depth=.185;
+  for(let j=0;j<181;j++){
+    const z=-29.13+j*depth, stagger=(j%2)*width*.5;
+    for(let i=0;i<86;i++){
+      const x=78.75+i*width+stagger;
+      if(field(x+width*.5,z+depth*.5)<-.15)continue;
+      const ox=(random(i,j,1)-.5)*.009,oz=(random(i,j,2)-.5)*.006;
+      const ax=x+.009+ox,bx=x+width-.009+ox,az=z+.008+oz,bz=z+depth-.008+oz;
+      const corners=[[ax,az],[ax,bz],[bx,bz],[bx,az]];
+      const poly=[];
+      // Clip boundary pavers to the curve instead of leaving rectangular steps.
+      for(let k=0;k<4;k++){
+        const a=corners[k],b=corners[(k+1)%4],f=field(...a),g=field(...b);
+        if(f>=0)poly.push(a);
+        if((f>=0)!==(g>=0)){
+          const t=f/(f-g);poly.push([lerp(a[0],b[0],t),lerp(a[1],b[1],t)]);
+        }
       }
-    }
-  });
-  for(const [x,z,r] of FAIR_INLAYS){
-    disk(x,z,r,y+.016,C('#996550'));disk(x,z,r-.08,y+.018,C('#edd3a8'));disk(x,z,r-.20,y+.020,C('#b4846c'));
-    for(let i=0;i<8;i++){
-      const V=j=>{const a=j*TAU/8,k=(j%2?.30:.68)*r;return [x+Math.sin(a)*k,y+.022,z-Math.cos(a)*k];};
-      B.tri([x,y+.022,z],V(i+1),V(i),C('#efd7ac'));
+      if(poly.length<3)continue;
+      const cx=poly.reduce((v,p)=>v+p[0],0)/poly.length,cz=poly.reduce((v,p)=>v+p[1],0)/poly.length;
+      const nearEdge=field(cx,cz)<.18, top=palette[Math.floor(random(i,j,3)*palette.length)].clone()
+        .multiplyScalar((nearEdge?.91:1)*(.94+random(i,j,4)*.12));
+      const bevel=(a,k)=>[lerp(a[0],cx,.075),y+.016+random(i,j,5)*.003+(random(i,j,8+k)-.5)*.0015,lerp(a[1],cz,.075)];
+      const inner=poly.map(bevel);
+      const bevelColor=top.clone().multiplyScalar(.86),middle=top.clone().multiplyScalar(.97+random(i,j,6)*.065);
+      const height=inner.reduce((v,p)=>v+p[1],0)/inner.length;
+      for(let k=0;k<poly.length;k++){
+        const m=(k+1)%poly.length,a=poly[k],b=poly[m];
+        B.quadF([a[0],y+.009,a[1]],[b[0],y+.009,b[1]],inner[m],inner[k],bevelColor,top,[0,1,0]);
+        B.tri([cx,height,cz],inner[k],inner[m],middle,top,top);
+      }
     }
   }
 }
