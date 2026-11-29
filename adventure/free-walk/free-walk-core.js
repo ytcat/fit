@@ -164,7 +164,18 @@
       for (let k = 0; k < n; k++) {
         const x = s.x + vx * h, z = s.z + vz * h;
         if (free(x, z)) { s.x = x; s.z = z; }
-        else if (steer === 'straight') {
+        else if (steer === 'lateral') {
+          // A sideways thumb may skim a shallow edge but must not be turned
+          // into forward/backward travel by an axis-aligned fallback.
+          const dx = x - s.x, dz = z - s.z;
+          let skim = false;
+          for (const a of [.13, -.13, .26, -.26, .39, -.39, .52, -.52, .65, -.65, .75, -.75]) {
+            const c = Math.cos(a), t = Math.sin(a);
+            const sx = s.x + (dx*c-dz*t)*c, sz = s.z + (dx*t+dz*c)*c;
+            if (free(sx, sz)) { s.x = sx; s.z = sz; skim = true; break; }
+          }
+          if (!skim) break;
+        } else if (steer === 'straight') {
           // Keep a straight touchscreen drag on its line and take the reachable part of the last
           // substep. Do not run the axis-slide fallback (it can drift along a car or rotate at a corner).
           let lo = 0, hi = 1; const dx = x - s.x, dz = z - s.z;

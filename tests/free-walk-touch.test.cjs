@@ -53,21 +53,21 @@ function harness(wall = false) {
   vec(r.analog,0,0);
   host.event('pointermove',283,246);
   let ms=2000;
-  for(let i=0;i<45;i++){r.camYaw=.16+i*.014;step(1/60,ms+=17,false);}
+  for(let i=0;i<45;i++)step(1/60,ms+=17,false);
   near(r.s.x,0);
   assert.ok(r.s.z < -1.1);
   assert.equal(r.yaw,0,'automatic camera following not involved during touch');
   host.event('pointermove',281,248,2);
   const aim=r.touchAim;
-  assert.equal(aim.yaw,0);
+  assert.equal(aim.offset,0);
   host.event('pointermove',286,245);
   assert.equal(r.touchAim,aim);
   r.camYaw=.7;
   host.event('pointermove',325,255);
-  near(r.touchAim.yaw,0, .00001); // the same held gesture stays in its original reference frame
+  near(r.touchAim.offset,0); // no automatic offset changes throughout one held gesture
   host.event('pointermove',280,300);
   assert.equal(r.touchAim,null,'neutral re-arms');
-  r.camYaw=.7; host.event('pointermove',280,242); near(r.touchAim.yaw,.7);
+  r.camYaw=.7; host.event('pointermove',280,242); near(r.touchAim.offset,.7);
   host.event('pointercancel',280,300);
   assert.equal(r.touchPace,null);
   assert.equal(host.hasPointerCapture(1),false);
@@ -123,7 +123,7 @@ function harness(wall = false) {
   for(let i=0;i<30;i++){r.camYaw=.32; step(1/60,2000+i*17,false); }
   assert.ok(r.s.x<0 && r.s.z<-0.35);
 }
-console.log('Free Walk touch input: center drag, joystick, cardinal/diagonal, yaw lock and re-aim, HUD, release, keyboard/orbit and sprint collision passed.');
+console.log('Free Walk touch input: center drag, joystick, cardinal/diagonal, wall camera lock and re-aim, HUD, release, keyboard/orbit and sprint collision passed.');
 
 // Sprint pace only: get up to steady speed on held full touch, cross neither the closed grid row nor
 // a parked-car blocker at max speed; normal stick and keyboard pace were checked above.
