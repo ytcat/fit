@@ -158,9 +158,11 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     await p.evaluate(() => document.querySelector('dialog.dream-scene .dream-skip').click());
     await wait(() => !DreamScenes.playing && document.getElementById('sfBeat'));
     assert.equal(await p.evaluate(() => GameDomain.ownsGear(ringfighterGame.store.game(), 'heavy_bag')), false, 'Skip buys nothing');
-    await p.locator('#sfBeat .adv-alt').click({ timeout: 15000 }); // Back from the counter, as a player would.
+    // Software-rendered Chromium can deliver the click before its navigation wait drains.
+    // Keep real input and let the following map/replay assertions verify the in-page transition.
+    await p.locator('#sfBeat .adv-alt').click({ timeout: 60000 }); // Back from the counter, as a player would.
     const quest = p.locator('.sf-quest').filter({ hasText: 'Otto' });
-    await quest.locator('.sf-primary').click({ timeout: 15000 });
+    await quest.locator('.sf-primary').click({ timeout: 60000 });
     try {
       await p.waitForFunction(() => window.__ottoStarts[1]?.started === false ||
         window.__ottoStarts[1]?.error ||
