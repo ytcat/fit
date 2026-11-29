@@ -190,7 +190,7 @@
 
     /* Beat 1. The gym hall. He has no money, one bag and a dream. "Words are cheap. Show me." Brick steps forward. */
     dream_gym_talk: {
-      set: 'dream_gym', place: 'gym', duration: 44, chapter: 1, tap: true, outfit: { fighter: 'street' },
+      set: 'dream_gym', place: 'gym', duration: 44, chapter: 1, tap: true, naturalBruno: true, outfit: { fighter: 'street' },
       bag: [{ t: 0, on: 'shoulder' }, { t: 4.2, on: 'floor', at: [-1.5, .55, .5] }],
       camera: [
         { t: 0, pos: [-1.2, 2.3, 8.6], look: [.6, 1.25, -1.5] },                               // the hall: ring, bags, Bruno
@@ -229,16 +229,15 @@
           { t: 37.5, look: 'brick' }, { t: 40, face: 'brick', arms: {} }
         ] },
         bruno: { rig: 'bruno', keys: [
-          { t: 0, x: B[0], z: B[1], face: [3.6, -2.2], arms: { L: 'hips', R: 'hips' }, look: { yaw: 0, pitch: 0 } },
+          { t: 0, x: B[0], z: B[1], face: [3.6, -2.2], arms: {}, look: { yaw: 0, pitch: 0 } },
           { t: 2.6, look: { yaw: -1, pitch: 0 } },
-          { t: 3.4, face: 'fighter', look: 'fighter', arms: { L: 'cross', R: 'cross2' } },    // "What do you want?"
-          { t: 12, arms: { L: 'cross', R: 'chin' } },                                          // "Training costs money."
-          { t: 16, arms: { L: 'cross', R: 'cross2' } },
-          { t: 20, arms: { L: 'hips', R: 'open' } },                                           // "Everybody has a dream. What's yours?"
-          { t: 24, arms: { L: 'hips', R: 'hips' } },
-          { t: 32, arms: { L: 'hips', R: 'point' } },                                          // "Words are cheap. Show me."
-          { t: 36, arms: { L: 'hips', R: 'thumb' }, look: { yaw: .9, pitch: 0 } },             // "Brick!"
-          { t: 38.5, arms: { L: 'cross', R: 'cross2' }, look: 'fighter' }
+          { t: 3.4, face: 'fighter', look: 'fighter' },                                          // notices the new arrival
+          { t: 4.06, arms: { R: 'coachAsk' } }, { t: 4.94, arms: {} },                           // one quiet palm, then listen
+          { t: 12.05, arms: { L: 'coachAsk' } }, { t: 13.05, arms: {} },                         // "Training costs money."
+          { t: 20.05, arms: { R: 'coachAsk' } }, { t: 21.2, arms: {} },                          // "What's yours?"
+          { t: 32.05, arms: { R: 'coachGuide' } }, { t: 33.12, arms: {} },                       // invite him to prove it
+          { t: 36, arms: { R: 'thumb' }, look: { yaw: .9, pitch: 0 } },                         // brief cue to Brick
+          { t: 36.84, arms: {} }, { t: 38.5, look: 'fighter' }
         ] },
         brick: { rig: 'brick', keys: [
           { t: 0, x: 4.3, z: -2.1, face: [5.6, -2.5], act: 'box' },
@@ -268,7 +267,7 @@
   /* Beat 2, after the fight. Bruno's job offer; the loss is the expected story, a win is remembered. */
   function afterBrick(win) {
     return {
-      set: 'dream_gym', place: 'gym', duration: 24, chapter: 1, tap: true, outcome: win ? 'win' : 'loss', outfit: { fighter: 'kit' },
+      set: 'dream_gym', place: 'gym', duration: 24, chapter: 1, tap: true, naturalBruno: true, outcome: win ? 'win' : 'loss', outfit: { fighter: 'kit' },
       camera: [
         { t: 0, pos: [-1.0, 1.25, 4.3], look: [-.55, 1.2, .8] },
         { t: 4, pos: [0, 1.5, 4.5], look: [0, 1.3, .8], ease: 'smooth' },
@@ -292,9 +291,10 @@
         ] },
         bruno: { rig: 'bruno', keys: [
           { t: 0, x: 3.0, z: 1.6, look: 'fighter', arms: {} },
-          { t: 2.8, x: B[0], z: B[1], face: 'fighter', arms: win ? { L: 'hips', R: 'chin' } : { L: 'hips', R: 'hips' } },
-          { t: 4, arms: { L: 'hips', R: 'open' } }, { t: 8, arms: { L: 'hips', R: 'hips' } },
-          { t: 12, arms: { L: 'hips', R: 'point' } }, { t: 16, arms: { L: 'hips', R: 'thumb' } }, { t: 20, arms: { L: 'cross', R: 'cross2' } }
+          { t: 2.8, x: B[0], z: B[1], face: 'fighter' },                                        // keep the loose arm swing through the stop
+          { t: 4, arms: { R: 'coachAsk' } }, { t: 4.83, arms: {} },
+          { t: 12, arms: { L: 'coachAsk' } }, { t: 12.86, arms: {} },                            // spell out the deal, one hand at a time
+          { t: 16, arms: { R: 'thumb' } }, { t: 16.80, arms: {} }
         ] },
         brick: { rig: 'brick', keys: [{ t: 0, x: 3.9, z: -1.2, face: 'fighter', look: 'fighter', arms: win ? {} : { L: 'pound', R: 'pound' }, lean: win ? .1 : 0 }] }
       },
