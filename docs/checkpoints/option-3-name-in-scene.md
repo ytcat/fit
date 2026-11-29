@@ -1,6 +1,6 @@
 # Option 3 menu: name in the art, no scroll on short phones
 
-Review only. Do not merge or deploy without owner approval. Current live version remains 2.01.
+This is the historical design and review sequence. The final original-photo revision was approved and released in v2.02 via [PR #54](https://github.com/ytcat/fit/pull/54). Pages was verified 2026-11-29 16:22 UTC. Earlier draft variants below did not ship.
 
 - Keep the approved original lion art and its width-based scale. Place the bold player name/pencil within the image between the legs, with layered shadows. Keep the editor navigable and independent from the decorative image in the accessibility tree.
 - Keep all six actions separate. Reclaim the former name row, then size the action rows from the viewport space left below the full illustration. Normal/tall layouts retain 44 px rows; short tested layouts use 30–44 px without cropping the art. Shorter, atypical viewports may still scroll rather than hide controls.
