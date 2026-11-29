@@ -4,6 +4,10 @@ const s=new CareerStore(storage),p=s.create('Alex'),event={id:'rope-1',profileId
 const a=s.award(event);assert.ok(a.xp>0);assert.ok(a.gains.footwork>a.gains.speed);assert.equal(a.gains.power,0);assert.equal(s.award(event),null);assert.equal(s.current().boxers.rabbit.xp,0);
 const loaded=new CareerStore(storage);assert.equal(loaded.current().boxers.lion.xp,a.xp);assert.ok(loaded.ratings('lion').footwork>20);assert.equal(loaded.ratings('lion').power,20);
 assert.equal(s.award({...event,id:'short',seconds:4}),null);assert.equal(s.award({...event,id:'idle',jumps:0}),null);
+const identity=s.current().id,preRename=JSON.stringify(s.game());
+assert.equal(s.rename('  עמי  ').name,'עמי');assert.equal(s.current().id,identity);
+assert.equal(JSON.stringify(s.game()),preRename);assert.equal(new CareerStore(storage).current().name,'עמי');
+assert.throws(()=>s.rename('   '),/Enter a player name/);
 const second=s.create('Jamie');s.award({...event,id:'bag-1',mode:'heavy',seconds:60,hits:40,attempts:50});assert.equal(second.boxers.lion.xp,0,'reward stays with the player captured at session start');
 const source=s.export(),count=s.import(source);assert.equal(count,2);assert.equal(s.data.profiles.length,4);assert.throws(()=>s.import('{"version":1,"profiles":[{}]}'));assert.equal(s.data.profiles.length,4);
 const bad=JSON.parse(source).data;bad.profiles[0].boxers.lion.points.power=-100;assert.throws(()=>s.import(JSON.stringify(bad)));assert.equal(s.data.profiles.length,4);

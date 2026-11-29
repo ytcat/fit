@@ -138,7 +138,7 @@
   if(a.type==='accessory'){if(!accessories)fail('Accessories unavailable.');return accessories.action(g,{...a,free:freeMode()});}
   if(a.type==='adventure'&&a.adventure==='gym-delivery'){
    if(!adventureRules?.dreamDone?.(g,'first_brick'))fail('Complete the first bout first.');
-   if(a.pairs!==24||!Number.isInteger(a.play)||a.play<1||a.play>1e6)fail('Finish matching the twenty-four pairs first.');
+   if(a.pairs!==delivery.COUNT||!Number.isInteger(a.play)||a.play<1||a.play>1e6)fail('Finish matching all delivery pairs first.');
    const previous=g.adventure?.missions?.clean_gym?.plays||0;
    if(a.play!==previous+1)fail('This delivery result was already recorded or is no longer current.');
    const result=adventureRules.recordMission(g,'clean_gym',{marks:100},freeMode());

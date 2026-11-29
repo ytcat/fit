@@ -5,7 +5,7 @@
   function kit(T) {
     const materials = new Map(), geometry = new Map(), own = new Set();
     const cached = (m, k, make) => { if (!m.has(k)) m.set(k, make()); return m.get(k); };
-    const mat = (c, metalness = 0) => cached(materials, [c,metalness].join(':'), () => new T.MeshStandardMaterial({ color:c, roughness: metalness ? .42 : .78, metalness }));
+    const mat = (c, metalness = 0) => cached(materials, [c,metalness].join(':'), () => new T.MeshStandardMaterial({ color:new T.Color(c).convertSRGBToLinear(), roughness: metalness ? .42 : .78, metalness }));
     const cube = () => cached(geometry,'cube',() => new T.BoxGeometry(1,1,1));
     const ball = () => cached(geometry,'ball',() => new T.SphereGeometry(1,12,8));
     const drum = () => cached(geometry,'drum',() => new T.CylinderGeometry(1,1,1,14));
@@ -17,14 +17,98 @@
     const oval = (p,x,y,z,w,h,d,m) => mesh(p,ball(),x,y,z,w,h,d,m);
     const cyl = (p,x,y,z,w,h,d,m) => mesh(p,drum(),x,y,z,w,h,d,m);
     const dark = mat(0x202121), cream = mat(0xd5c6ab), metal = mat(0xd6a95d,.65);
+    const prototypes=new Map(),lods=new WeakMap();
+    // The locker can show a full-size fighter. A carton needs the same silhouette and finish at up to ~130 px,
+    // not hundreds of thousands of duplicated triangles for off-body gear. Cluster dense closed surfaces once;
+    // keep small stitching, piping, labels and authored hard-surface details unchanged. Never modify the rig.
+    function displayLod(src){
+      if(lods.has(src))return lods.get(src);
+      const P=src.attributes.position,idx=src.index?.array,U=src.attributes.uv,N=src.attributes.normal;
+      if((idx?.length||P.count)<10500||!N){lods.set(src,src);return src;}
+      src.computeBoundingBox();const {min,max}=src.boundingBox,step=Math.max(max.x-min.x,max.y-min.y,max.z-min.z)/39;
+      const by=new Map(),v=[],nor=[],uv=[],cnt=[],remap=new Uint32Array(P.count);
+      for(let j=0;j<P.count;j++){const x=P.getX(j),y=P.getY(j),z=P.getZ(j),k=Math.round((x-min.x)/step)+64*Math.round((y-min.y)/step)+4096*Math.round((z-min.z)/step);
+        let id=by.get(k);if(id===undefined){id=cnt.length;by.set(k,id);v.push(0,0,0);nor.push(0,0,0);uv.push(0,0);cnt.push(0);}
+        const q=id*3,r=id*2;v[q]+=x;v[q+1]+=y;v[q+2]+=z;nor[q]+=N.getX(j);nor[q+1]+=N.getY(j);nor[q+2]+=N.getZ(j);
+        if(U){uv[r]+=U.getX(j);uv[r+1]+=U.getY(j);}cnt[id]++;remap[j]=id;
+      }
+      const tri=[];for(let j=0;j<(idx?.length||P.count);j+=3){const a=remap[idx?idx[j]:j],b=remap[idx?idx[j+1]:j+1],c=remap[idx?idx[j+2]:j+2];if(a!==b&&b!==c&&a!==c)tri.push(a,b,c);}
+      for(let i=0;i<cnt.length;i++){const q=i*3,r=i*2,L=Math.hypot(nor[q],nor[q+1],nor[q+2])||1;for(let j=0;j<3;j++){v[q+j]/=cnt[i];nor[q+j]/=L;}if(U){uv[r]/=cnt[i];uv[r+1]/=cnt[i];}}
+      const gg=new T.BufferGeometry();gg.setIndex(tri);gg.setAttribute('position',new T.Float32BufferAttribute(v,3));gg.setAttribute('normal',new T.Float32BufferAttribute(nor,3));
+      if(U)gg.setAttribute('uv',new T.Float32BufferAttribute(uv,2));own.add(gg);lods.set(src,gg);return gg;
+    }
+    function stockModel(item,side){
+      const coach=root.app?.engine?.coach;if(!coach||!root.GamePresentation?.deliveryFinish||!root.GameAccessories?.stockModel)return null;
+      const key=item.id+':'+((item.family==='glove'||item.family==='wrap')?side:0), hit=prototypes.get(key);
+      if(hit)return hit.clone(true);
+      const prod=core.product(item), Tbody=g(), slot={glove:'gloves',boot:'boots',shorts:'shorts'}[item.family];
+      if(!slot){
+        const part=root.GameAccessories.stockModel(coach,prod,side);if(!part)return null;
+        part.traverse(n=>{if(n.geometry)own.add(n.geometry);});Tbody.add(part);
+      }else{
+        const design=root.GamePresentation.deliveryFinish({...prod,slot});
+        const fabric=cached(materials,'shop:'+prod.id,()=>new T.MeshStandardMaterial({color:0xffffff,map:design,side:T.DoubleSide,roughness:item.family==='glove'?.49:.76}));
+        const add=(geo,material,parent=Tbody)=>{const n=new T.Mesh(geo,material);parent.add(n);return n;};
+        if(slot==='gloves'){
+          const sculpt=root.LionCoach?.gloveGeometry;if(!sculpt)return null;
+          const hand=g();hand.rotation.order='YXZ';hand.rotation.set(Math.PI/2,2.15,0);hand.scale.x=side?1:-1;Tbody.add(hand);
+          add(sculpt,fabric,hand);cyl(hand,0,.017,0,.066,.069,.060,dark);const rim=add(cached(geometry,'straprim',()=>new T.TorusGeometry(.064,.0025,6,36)),mat(prod.accent),hand);
+          rim.rotation.x=Math.PI/2;rim.position.y=.052;rim.scale.y=.91;
+          box(hand,0,.016,-.059,.052,.023,.002,cream);
+        }else if(slot==='shorts'){
+          if(!root.LionCoach?.shortsGeometry)return null;
+          const fold=g();fold.rotation.x=-.96;fold.scale.z=.55;Tbody.add(fold);
+          add(root.LionCoach.shortsGeometry,fabric,fold);if(root.LionCoach.pipingGeometry)add(root.LionCoach.pipingGeometry,mat(prod.accent),fold);
+          cyl(fold,0,1.083,0,.244,.062,.18,dark);box(fold,0,1.086,.184,.099,.043,.004,cream);
+        }else{
+          // A disconnected copy of the actual Shop boot construction. No attachment to or change of the fighter.
+          if(!root.BoxingFootwear)return null;
+          const boot=g();root.BoxingFootwear.attach(boot,{species:'lion'});const style=['classic','mid','panel','classic'][item.style];
+          const groups=boot.userData.bootStyles;
+          const disposable=new Set();boot.traverse(n=>{if(n.isMesh){own.add(n.geometry);disposable.add(n.material);}});
+          for(const m of disposable)own.add(m);
+          for(const [name,n] of Object.entries(groups.styles))if(name!==style){n.parent.remove(n);groups.feet[name].parent.remove(groups.feet[name]);}
+          // Chosen shaft/panels must be visible even when not classic.
+          groups.styles[style].visible=groups.feet[style].visible=true;
+          boot.traverse(n=>{if(!n.isMesh)return;
+            if(['Sculpted boxing boot upper','Boxing boot upper','Boxing boot ankle','Boot tongue'].includes(n.name)){
+              const geo=n.geometry,P=geo.attributes.position;
+              if(!geo.attributes.uv){geo.computeBoundingBox();const {min,max}=geo.boundingBox,uv=new Float32Array(P.count*2);
+                for(let i=0;i<P.count;i++){uv[i*2]=(P.getZ(i)-min.z)/Math.max(.001,max.z-min.z);uv[2*i+1]=(P.getY(i)-min.y)/Math.max(.001,max.y-min.y);}
+                geo.setAttribute('uv',new T.BufferAttribute(uv,2));}
+              n.material=fabric;
+            }
+          });
+          boot.userData={};boot.rotation.y=-.35;Tbody.add(boot);
+        }
+      }
+      // Normalize a detached model to the carton: fit the whole model and rest it on the packing.
+      Tbody.traverse(n=>{if(n.isMesh)n.geometry=displayLod(n.geometry);});
+      const bounds=new T.Box3().setFromObject(Tbody),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
+      const sc=.41/Math.max(size.x,size.z,size.y);Tbody.scale.setScalar(sc);Tbody.position.set(-center.x*sc,.025-bounds.min.y*sc,-center.z*sc);
+      const pack=g();pack.name='Shop stock '+prod.id;pack.add(Tbody);prototypes.set(key,pack);
+      return pack.clone(true);
+    }
     function gear(item, side = 0) {
+      const fitted=stockModel(item,side);if(fitted){fitted.userData={itemId:item.id,side,shop:true};return fitted;}
       const p=g(), leather=mat(core.designs[item.color].tint), seam=mat(core.designs[item.color].accent);
       const mirror=side ? 1 : -1;
       switch (item.family) {
-        case 'glove':
+        case 'glove': {
+          // Live mission: use the exact shared, undeformed fight/Shop glove sculpt, never mutate it.
+          const sculpt=root.LionCoach?.gloveGeometry;
+          if(sculpt){
+            const glove=g();glove.name='Fitted Shop glove';glove.rotation.set(Math.PI/2+.10,0,.14*mirror);
+            glove.position.set(0,.15,.13);glove.scale.set(mirror*1.5,1.5,1.5);p.add(glove);
+            const skin=new T.Mesh(sculpt,leather);glove.add(skin);
+            cyl(glove,0,.016,0,.067,.071,.060,dark);cyl(glove,0,.050,0,.066,.006,.061,seam);
+            box(glove,0,.017,-.060,.058,.028,.003,cream);
+            break;
+          }
           oval(p,0,.12,-.08,.16,.105,.157,leather); oval(p,mirror*.128,.10,-.005,.073,.074,.09,leather);
           box(p,0,.08,.114,.22,.115,.127,dark); box(p,0,.144,.12,.213,.014,.024,seam);
           break;
+        }
         case 'boot':
           oval(p,0,.044,0,.122,.038,.229,dark); oval(p,0,.089,-.043,.106,.062,.15,leather);
           oval(p,0,.104,.088,.095,[.093,.059,.081,.098][item.style],.122,leather); box(p,0,.083,-.11,.19,.018,.11,seam);
@@ -67,69 +151,137 @@
       for(let i=0;i<=item.style;i++) box(p,-.043+i*.026,.193,-.058-i*.009,.014,.004,.014,styleMark);
       p.userData={itemId:item.id,side}; return p;
     }
-    const cardboard = [mat(0xac8056),mat(0xb68d61),mat(0xa37750)], edge=mat(0x72573c), tape=mat(0xc5a170), paper=mat(0xe3d3b5), ink=mat(0x4a4335);
-    function grain(materials, wood = false) {
-      const canvas = document.createElement('canvas');canvas.width=canvas.height=128;
-      const ctx=canvas.getContext('2d'), data=ctx.createImageData(128,128);
-      let seed=251;
-      for(let y=0;y<128;y++)for(let x=0;x<128;x++){
-        seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-        const tracks=wood?Math.sin(x*1.38+Math.sin(y*.054)*.56)*7:Math.sin(x*2.4)*5;
-        const color=239+tracks+(seed/4294967296-.5)*(wood?19:13);
-        const i=(y*128+x)*4;data.data[i]=data.data[i+1]=data.data[i+2]=color;data.data[i+3]=255;
-      }
-      ctx.putImageData(data,0,0);const tex=new T.CanvasTexture(canvas);tex.anisotropy=2;own.add(tex);
-      for(const m of materials)m.map=tex;
+    // Independently of the hidden pairs: five carton profiles, seven print runs and a numbered dispatch slip.
+    const cardboard=[0xb38551,0x8f5e39,0xc19b6b,0x99836a,0xa07145].map(c=>mat(c));
+    const profiles=[[.72,.69,.31],[.82,.54,.26],[.55,.78,.40],[.64,.62,.44],[.76,.65,.35]];
+    const paper=mat(0xe7d8b7),inside=mat(0x805937);
+    const frac=n=>n-Math.floor(n);
+    const noise=(i,c)=>frac(Math.sin((i+3)*17.317+c*57.293)*43758.54);
+    function texture(w,h,paint) {
+      const c=document.createElement('canvas');c.width=w;c.height=h;
+      paint(c.getContext('2d'),w,h);const tex=new T.CanvasTexture(c);tex.encoding=T.sRGBEncoding;tex.anisotropy=2;own.add(tex);return tex;
     }
-    grain(cardboard);
-    function carton(i) {
-      const p=g(), width=.79, depth=.79, wall=.025, h=.235;
-      const exterior=cardboard[i%cardboard.length], interior=cardboard[0];
-      box(p,0,.026,0,width,.052,depth,interior);
-      for(const s of [-1,1]) {
-        box(p,s*(width-wall)/2,h/2,0,wall,h,depth,exterior);
-        box(p,0,h/2,s*(depth-wall)/2,width,h,wall,exterior);
-      }
-      const lid=g(); lid.position.set(0,h,-depth/2);p.add(lid);
-      box(lid,0,0,depth/2,width+.029,.037,depth+.02,exterior);
-      box(lid,0,.023,depth/2,.091,.009,depth+.024,tape);
-      box(lid,-.204,.024,.51,.172,.008,.096,paper);
-      for(let j=0;j<4;j++) box(lid,-.236+j*.022,.03,.512,.009,.002,.049,ink);
-      for(const s of [-1,1]) box(p,s*.355,.215,0,.027,.020,.71,edge);
-      const packing=g();packing.visible=false;p.add(packing);
-      for(let j=0;j<5;j++){
-        const crinkle=box(packing,-.25+j*.124,.058,(j%2?-.19:.17),.16,.029,.1,paper);
-        crinkle.rotation.y=(j%3-.9)*.53;
-      }
-      const bubbles=(i%3===1); if(bubbles)for(let j=0;j<9;j++) oval(packing,-.25+(j%3)*.057,.077,-.25+Math.floor(j/3)*.057,.025,.012,.025,cream);
-      return { group:p,lid,packing };
+    function painted(key,map) {
+      return cached(materials,key,()=>new T.MeshStandardMaterial({map,roughness:.96}));
     }
-    function stage(scene) {
-      const p=g();scene.add(p);
-      const floor=[mat(0x895d3c),mat(0x946b46),mat(0x9c7049),mat(0x835a3a)];
-      grain(floor,true);
-      box(p,0,-.09,0,7.55,.12,14.1,mat(0x3e2b20));
-      for(let col=0;col<15;col++){
-        const x=-3.48+col*.496;
-        for(let row=0;row<7;row++){
-          const z=-6.85+row*2.47+(col%3)*.75;
-          box(p,x,-.032,z,.482,.02,2.455,floor[(col*7+row*3)%floor.length]);
+    const stamp=['▲ ▲','G / R','07','◇','↟ ↟','G • R','▼'];
+    function lidPrint(i,tint) {
+      const y=noise(i,8),a=i%7, dark=['#453526','#663a28','#425145','#3c4b4d'][i%4];
+      return painted('lid'+i,texture(128,128,ctx=>{
+        ctx.fillStyle='#'+tint.clone().convertLinearToSRGB().getHexString();ctx.fillRect(0,0,128,128);
+        for(let k=0;k<500;k++){
+          ctx.fillStyle=k%2?'rgba(23,12,6,.07)':'rgba(255,250,221,.13)';
+          ctx.fillRect(noise(i+k,2)*128,noise(i+k,3)*128,1+noise(i+k,4)*5,.8);
         }
+        // One or two cloth/kraft tape strips; wear, scuffs and uneven folds at the edges.
+        ctx.save();ctx.translate(64,64);ctx.rotate((y-.5)*.07+(a===4?Math.PI/2:0));
+        ctx.fillStyle=['#b69b72','#c7ae84','#b39775','#b99b6b','#c6b596','#a78b6f','#c9ae79'][a];ctx.fillRect(-8,-84,16,168);
+        ctx.fillStyle='rgba(53,40,32,.34)';ctx.fillRect(.5,-84,1.5,168);
+        if(a===2||a===5){ctx.fillStyle='#8a7357';ctx.fillRect(-90,-36,180,8);ctx.fillRect(-90,35,180,8);}ctx.restore();
+        const lx=i%2?8:76,ly=7+Math.floor(noise(i,5)*27);
+        ctx.save();ctx.translate(lx,ly);ctx.rotate((noise(i,6)-.5)*.18);ctx.fillStyle='#e8dbc5';ctx.fillRect(0,0,43,23);
+        ctx.fillStyle='#37352f';ctx.font='bold 8px monospace';ctx.fillText(String(110+i),3,9);
+        for(let k=0;k<14;k++)ctx.fillRect(3+k*2.6,12,noise(i,k+5)*1.8+.65,7);ctx.restore();
+        ctx.fillStyle=dark;ctx.font='bold 18px sans-serif';ctx.fillText(stamp[a],i%2?75:10,106);
+        if(a===0||a===3){ctx.strokeStyle=dark;ctx.lineWidth=2;ctx.strokeRect(i%2?73:7,87,39,24);}
+        ctx.strokeStyle='rgba(44,29,18,.42)';ctx.lineWidth=1.2;
+        for(let k=0;k<3;k++){const x=noise(i,k)*120;ctx.beginPath();ctx.moveTo(x,127);ctx.lineTo(x+5,120);ctx.lineTo(x+8,122);ctx.stroke();}
+      }));
+    }
+    const shadow=(()=>{const tex=texture(32,32,c=>{const gd=c.createRadialGradient(16,16,1,16,16,16);gd.addColorStop(0,'rgba(33,20,15,.73)');gd.addColorStop(.63,'rgba(33,20,15,.36)');gd.addColorStop(1,'rgba(33,20,15,0)');c.fillStyle=gd;c.fillRect(0,0,32,32);});const m=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false});own.add(m);return m;})();
+    const cardTop=cached(geometry,'carton-top',()=>new T.PlaneGeometry(1,1));
+    function sideStock(i,base){
+      const k='parcel-side'+i;if(materials.has(k))return materials.get(k);
+      return painted(k,texture(96,64,c=>{
+        c.fillStyle='#'+base.color.clone().convertLinearToSRGB().getHexString();c.fillRect(0,0,96,64);
+        for(let j=0;j<96;j+=2){c.fillStyle='rgba(58,39,26,.05)';c.fillRect(j,0,.65,64);}
+        c.strokeStyle='rgba(61,38,24,.36)';c.lineWidth=1.15;
+        for(let j=0;j<3;j++){const x=noise(i,j*3)*90;c.beginPath();c.moveTo(x,64);c.lineTo(x+3,55);c.lineTo(x+2,52-noise(i,j)*5);c.stroke();}
+        c.fillStyle='rgba(232,204,159,.30)';c.fillRect(0,60,96,3);
+        if(i%3!==0){c.fillStyle='rgba(212,185,140,.56)';c.fillRect(i%3===1?38:55,0,10,18);}
+        if(i%4===1){c.fillStyle='#5b4636';c.font='bold 11px monospace';c.fillText('↑ ↑',6,51);}
+      }));
+    }
+    function carton(i) {
+      const p=g(), idx=Math.floor(noise(i,14)*profiles.length),[w,d,h]=profiles[idx], wall=.029,
+        outside=cardboard[Math.floor(noise(i,11)*cardboard.length)],sideMat=sideStock(i,outside);
+      const shade=mesh(p,cardTop,.035,.008,.047,w*1.55,d*1.52,1,shadow);shade.rotation.x=-Math.PI/2;
+      box(p,0,.043,0,w,.05,d,inside);
+      for(const side of [-1,1]){box(p,side*(w-wall)/2,h*.5,0,wall,h,d,sideMat);box(p,0,h*.5,side*(d-wall)/2,w,h,wall,sideMat);}
+      const lid=g();lid.position.set(0,h,-d/2);p.add(lid);
+      box(lid,0,0,d/2,w+.013,.024,d+.012,outside);
+      const flap=new T.PlaneGeometry(1,1,4,4),v=flap.attributes.position;
+      for(let k=0;k<v.count;k++){const x=v.getX(k),y=v.getY(k),corner=Math.max(0,(x*(i%2?-1:1)+y-.47));
+        v.setXYZ(k,x+corner*.029*(i%2?1:-1),y-corner*.025,.007+.011*Math.sin(i+y*5)+corner*.13);}
+      flap.computeVertexNormals();own.add(flap);
+      const top=mesh(lid,flap,0,.019,d/2,w+.015,d+.014,1,lidPrint(i,outside.color));top.rotation.x=-Math.PI/2;
+      const packing=g();p.add(packing);packing.visible=false;
+      for(let j=0;j<4;j++){const crinkle=box(packing,(j%2?1:-1)*w*.31,.08,(j<2?1:-1)*d*.29,w*.24,.035,d*.2,paper);crinkle.rotation.set(.19*j,noise(i,j)*1.6,.13*j);}
+      if(i%3===1)for(let j=0;j<4;j++)oval(packing,-w*.30+(j%2)*.055,.093,-d*.28+Math.floor(j/2)*.055,.043,.017,.045,cream);
+      batch(p);batch(packing);return {group:p,lid,packing,h};
+    }
+    const pos=(i)=>{
+      // Real clusters and small aisles, rather than a rectangular memory-card matrix.
+      const rows=[4,3,5,4,5,3],starts=[0,4,7,12,16,21],row=starts.findIndex((v,j)=>i>=v&&i<v+rows[j]);
+      const cols=rows[row],col=i-starts[row],step=6.05/cols;
+      const cellX=(col-(cols-1)/2)*step,cellZ=-2.57+row*1.59;
+      return {x:Math.max(-2.37,Math.min(2.37,cellX+(noise(i,1)-.5)*step*.28)),z:cellZ+(noise(i,2)-.5)*.43,yaw:(noise(i,10)-.5)*.77,
+        cellX,cellZ,halfWidth:step*.483,scale:(cols===5?1.21:cols===3?1.57:1.41)*(1+(noise(i,7)-.5)*.06)};
+    };
+    // Three shelves at distinct heights. Put stock on the real plank (not the floor).
+    const rack={left:-1.54,right:2.91,z:-4.54,height:[.27,1.12,1.97]};
+    const shelfPoint=(slot,side)=>{
+      const row=Math.floor(slot/4), col=slot%4;
+      return new T.Vector3(rack.left+.59+col*1.08+(side?1:-1)*.20,rack.height[row]+.05,rack.z-.26*row+.05);
+    };
+    // All immobile architecture uses shared instanced geometry, not one draw per board/bolt.
+    function batch(parent){
+      parent.updateMatrixWorld(true);
+      const batches=new Map(),source=[...parent.children];
+      for(const n of source){if(!n.isMesh)continue;const k=n.geometry.uuid+n.material.uuid;
+        if(!batches.has(k))batches.set(k,[]);batches.get(k).push(n);}
+      for(const children of batches.values()){
+        if(children.length<2)continue;const first=children[0],inst=new T.InstancedMesh(first.geometry,first.material,children.length);
+        children.forEach((n,i)=>{inst.setMatrixAt(i,n.matrix);parent.remove(n);});parent.add(inst);
       }
-      box(p,0,-.006,.865,5.80,.022,7.69,mat(0xcaba96));
-      const steel=mat(0x474340,.16), wood=mat(0x9b7451);
-      for(let row=0;row<3;row++) {
-        const z=-4.84+row*.64;
-        box(p,0,.04,z,5.80,.075,.55,wood);
-        box(p,0,.092,z-.29,5.76,.106,.038,steel);
-        box(p,0,.092,z+.29,5.76,.106,.038,steel);
-        for(let j=1;j<8;j++)box(p,-2.863+j*.718,.083,z,.015,.017,.53,edge);
+    }
+    function stage(scene){
+      const p=g();scene.add(p);
+      const feet=mesh(p,cardTop,-2.36,.006,-3.76,.94,.37,1,shadow);feet.rotation.x=-Math.PI/2;
+      const wood=(key,tint)=>painted(key,texture(64,256,c=>{
+        c.fillStyle=tint;c.fillRect(0,0,64,256);
+        for(let i=0;i<63;i++){c.beginPath();c.strokeStyle=i%4?'rgba(49,24,12,.054)':'rgba(255,218,146,.067)';c.lineWidth=.7+noise(i,9);const x=noise(i,2)*64;c.moveTo(x,0);c.bezierCurveTo(x-2,80,x+4,135,x+1,256);c.stroke();}
+      }));
+      const floor=['#885a3d','#7b5138','#966b49','#815a3e'].map((v,i)=>wood('floor'+i,v));
+      box(p,0,-.09,0,15,.12,19,mat(0x402c22));
+      for(let col=0;col<26;col++)for(let row=-3;row<4;row++){const z=row*2.87+((col*7)%5)*.49;
+        box(p,-7.12+col*.565,-.033,z,.556,.023,2.854,floor[(col*5+row+12)%4]);}
+      // Weathered painted back wall, rubbed kick plate and loading door.
+      const plaster=mat(0x6f7368), deep=mat(0x384540), dark=mat(0x283331,.32), brass=mat(0xd3ac6d,.48);
+      box(p,0,2.05,-5.73,15,4.1,.18,plaster);
+      box(p,0,.68,-5.59,15,1.35,.06,deep);box(p,0,1.38,-5.55,15,.055,.05,brass);
+      box(p,0,.09,-5.52,15,.18,.08,dark);
+      const door=mat(0x5f4535);box(p,-2.57,1.06,-5.55,1.44,2.12,.11,door);
+      for(let i=0;i<6;i++)box(p,-3.15+i*.229,1.06,-5.475,.217,2.07,.045,floor[i%4]);
+      for(const x of [-3.28,-1.85])box(p,x,1.10,-5.44,.075,2.23,.09,dark);
+      box(p,-2.57,2.21,-5.44,1.5,.087,.09,dark);box(p,-2.04,.96,-5.43,.14,.04,.09,brass);
+      // A dark rear board and diagonal steel braces make the vertical gaps read as open shelving.
+      const timber=wood('rack','#a17352'), fascia=mat(0x5e4434),back=mat(0x4a4136);
+      box(p,.68,1.02,-5.35,4.51,2.04,.065,back);
+      for(const x of [-.44,1.79]){const brace=box(p,x,1.04,-5.29,.043,2.87,.033,dark);brace.rotation.z=(x<0?-1:1)*.76;}
+      for(const x of [-1.47,.69,2.82])box(p,x,1.025,-5.27,.045,2.04,.040,brass);
+      for(const x of [rack.left,rack.right])for(const z of [rack.z-.61,rack.z+.25]) {
+        box(p,x,1.03,z,.058,2.06,.062,dark);box(p,x,.04,z,.115,.066,.12,dark);
       }
-      for(const side of [-1,1])box(p,side*2.884,.13,-4.2,.078,.21,1.86,steel);
-      return p;
+      for(let i=0;i<3;i++){const z=rack.z-.26*i,y=rack.height[i],mid=(rack.left+rack.right)/2;
+        box(p,mid,y,z,4.50,.085,.46,timber);box(p,mid,y-.037,z+.23,4.53,.073,.035,fascia);
+        for(const x of [rack.left+.04,rack.right-.04]){box(p,x,y-.095,z,.092,.11,.61,dark);box(p,x,y,z+.257,.043,.047,.025,brass);}
+      }
+      for(const x of [rack.left,rack.right]){box(p,x,1.03,rack.z-.17,.042,.049,.89,dark);}
+      batch(p);return p;
     }
     function dispose() { for (const o of [...materials.values(), ...geometry.values(), ...own]) o.dispose(); }
-    return { gear, carton, stage, dispose };
+    return {gear,carton,stage,pos,shelfPoint,dispose};
   }
   const api={kit};
   if(typeof module!=='undefined')module.exports=api;else root.GymDeliveryArt=api;

@@ -250,7 +250,7 @@
  }
  // The fastening is outside the wrist above the glove cuff. Each ring uses the
  // same hand-bone frame as the existing cuff; wraps do not participate in hits.
- function deliveryWrap(coach,item){
+ function deliveryWrap(coach,item,looseSide=null){
   const holder=new THREE.Group(),rings=48,ys=[.060,.081,.102];
   const shapeByY=[[.071,.063],[.070,.063],[.068,.061]];
   const profile=shapeByY.map(([rx,rz])=>Float32Array.from({length:rings},(_,i)=>{
@@ -258,13 +258,13 @@
   }));
   const B=band(ys,profile,rings);
   holder.userData.knots=[];
-  for(const side of ['L','R']){
+  for(const side of looseSide?[looseSide]:['L','R']){
    const base=[{g:strap(B,ys[0],ys[2],.0045,.0017,64)}],edges=[];
    for(let i=0;i<=item.style;i++)edges.push({g:piping(B,ys[0]+.007+i*.008,.0044,.0010,36)});
    const clasp=seat(B,side==='L'?-1.2:1.2,ys[1],.0051);
    edges.push({g:ext(shape(roundRect(.025,.021,.004)),.0009,.001),w:clasp});
    const g=clothParts([base,edges],clothSet(item),['Delivery cloth wrap','Delivery wrap piping']);
-   g.name='Fitted '+item.id+' '+side;coach.joints['hand'+side].add(g);holder.userData.knots.push(g);
+   g.name='Fitted '+item.id+' '+side;if(looseSide)return g;coach.joints['hand'+side].add(g);holder.userData.knots.push(g);
   }
   return holder;
  }
@@ -290,5 +290,13 @@
   tied:item?.kind==='armbands'?'<path d="M14 30 Q30 22 46 30 L46 38 Q30 30 14 38Z M34 46 Q50 38 66 46 L66 54 Q50 46 34 54Z" fill="#9c2c22"/><circle cx="30" cy="30" r="4" fill="#7d231b"/><path d="M29 33 L22 46 L27 46Z M31 33 L36 45 L32 47Z" fill="#9c2c22"/><circle cx="50" cy="46" r="4" fill="#7d231b"/><path d="M49 49 L43 62 L48 62Z M51 49 L57 61 L53 63Z" fill="#9c2c22"/>':'<path d="M12 34 Q40 18 68 34 L67 42 Q40 27 13 42Z" fill="#9c2c22"/><ellipse cx="62" cy="41" rx="5" ry="4" fill="#7d231b"/><path d="M60 44 L54 68 L59 66 L61 69Z M64 44 L68 66 L64 65 L62 68Z" fill="#9c2c22"/>',
   side:'<path d="M10 32 Q40 14 70 32 L69 44 Q40 27 11 44Z" fill="#1c2b4b"/><path d="M11 34 Q40 17 69 34 M11 42 Q40 25 69 42" stroke="#e9dfc6" stroke-width="1.5" fill="none"/><ellipse cx="16" cy="40" rx="6" ry="5" fill="#16233d"/><path d="M13 44 L6 58 L11 57 L12 61Z M18 44 L22 58 L18 57 L16 60Z" fill="#1c2b4b"/>'}[d];
   return svg?'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80"><ellipse cx="40" cy="71" rx="28" ry="5" fill="#000" opacity=".25"/>'+svg+'</svg>'):null;}
- const api={catalog,fresh,validate,action,look,icon,fit:{belt:c=>beltBand(c),strapThickness:STRAP,waistband:trunkWaistband}};if(typeof module!=='undefined')module.exports=api;else window.GameAccessories=api;
+ // The detached stockroom and the fitted Shop use the very same constructions.
+ // Only geometries are owned by the caller; shared materials stay owned by the Shop.
+ function stockModel(coach,item,side){
+  if(item.delivery?.family==='headguard')return deliveryHeadguard(coach,item);
+  if(item.delivery?.family==='belt')return deliveryBelt(coach,item);
+  if(item.delivery?.family==='wrap')return deliveryWrap(coach,item,side?'R':'L');
+  return null;
+ }
+ const api={stockModel,catalog,fresh,validate,action,look,icon,fit:{belt:c=>beltBand(c),strapThickness:STRAP,waistband:trunkWaistband}};if(typeof module!=='undefined')module.exports=api;else window.GameAccessories=api;
 })();

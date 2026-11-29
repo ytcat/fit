@@ -1,12 +1,88 @@
 (() => {
   const labels = {
-    en: { back: 'Back', settings: 'Settings', language: 'Language', sound: 'Sound' },
-    he: { back: 'חזרה', settings: 'הגדרות', language: 'שפה', sound: 'צליל' },
-    ru: { back: 'Назад', settings: 'Настройки', language: 'Язык', sound: 'Звук' }
+    en: { back: 'Back', settings: 'Settings', language: 'Language', sound: 'Sound', player: 'Player name', edit: 'Edit name', save: 'Save', cancel: 'Cancel', newGame: 'New Game', continueGame: 'Continue', saves: 'Saved adventure', keep: 'This starts a separate save. Your current adventure stays saved.', invalid: 'Enter a name. Choose a different one if it is already used.', saveError: 'Could not save. Check browser storage and try again.', saved: 'Name saved.' },
+    he: { back: 'חזרה', settings: 'הגדרות', language: 'שפה', sound: 'צליל', player: 'שם השחקן', edit: 'עריכת שם', save: 'שמירה', cancel: 'ביטול', newGame: 'משחק חדש', continueGame: 'המשך', saves: 'הרפתקה שמורה', keep: 'ההרפתקה החדשה תישמר בנפרד. השמירה הקיימת תישאר.', invalid: 'יש להזין שם שאינו בשימוש.', saveError: 'השמירה נכשלה. כדאי לבדוק את אחסון הדפדפן ולנסות שוב.', saved: 'השם נשמר.' },
+    ru: { back: 'Назад', settings: 'Настройки', language: 'Язык', sound: 'Звук', player: 'Имя игрока', edit: 'Изменить имя', save: 'Сохранить', cancel: 'Отмена', newGame: 'Новая игра', continueGame: 'Продолжить', saves: 'Сохранённая игра', keep: 'Будет создано отдельное сохранение. Текущее приключение останется.', invalid: 'Введите имя, которое ещё не используется.', saveError: 'Не удалось сохранить. Проверьте хранилище браузера.', saved: 'Имя сохранено.' }
   };
   const languages = { en: 'English', he: 'עברית', ru: 'Русский' };
   const entries = ['adventure', 'train', 'fight', 'world', 'learn'];
-  let dialog = null;
+  let dialog = null, view = 'home';
+  const career = () => window.app.engine.career;
+  const store = () => window.ringfighterGame.store;
+
+  function nameField(words, value) {
+    const input = make('input', 'first-menu-name-input');
+    input.name = 'playerName'; input.maxLength = 32; input.required = true;
+    input.autocomplete = 'nickname'; input.dir = 'auto'; input.value = value;
+    input.setAttribute('aria-label', words.player);
+    return input;
+  }
+  function message(node, value = '') { node.textContent = value; node.hidden = !value; }
+  function errorCopy(words, error) { return /player name|already exists/i.test(error.message) ? words.invalid : words.saveError; }
+  function nameEditor(words, lang) {
+    const form = make('form', 'first-menu-profile');
+    const row = make('div', 'first-menu-profile-row');
+    const value = make('span', 'first-menu-player-name', window.CareerProgress.displayName(store().current(), lang));
+    value.dir = 'auto';
+    const input = nameField(words, store().current().name), status = make('p', 'first-menu-notice');
+    status.setAttribute('role', 'status'); message(status);
+    const edit = button(words.edit, 'first-menu-compact', () => {
+      row.replaceChildren(input, save, cancel); message(status);
+      input.focus({preventScroll:true}); input.select();
+    });
+    const save = button(words.save, 'first-menu-compact', () => {}); save.type = 'submit';
+    const cancel = button(words.cancel, 'first-menu-compact', () => { reset(); edit.focus({preventScroll:true}); });
+    function reset() { input.value = store().current().name; row.replaceChildren(value, edit); message(status); }
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      try {
+        const p = career().editPlayerName(input.value);
+        value.textContent = window.CareerProgress.displayName(p, lang);
+        reset(); message(status, words.saved); edit.focus({preventScroll:true});
+      } catch (err) { message(status, errorCopy(words, err)); }
+    });
+    reset(); form.append(row, status); return form;
+  }
+
+  function adventurePanel(words, lang, makeNew) {
+    const panel = make('section', 'first-menu-settings first-menu-adventure');
+    const status = make('p', 'first-menu-notice'); status.setAttribute('role','status'); message(status);
+    if (!makeNew) {
+      const label = make('label', 'first-menu-save-label', words.saves);
+      const select = make('select', 'first-menu-name-input');
+      select.setAttribute('aria-label', words.saves);
+      for (const p of store().data.profiles) {
+        const option = make('option', '', window.CareerProgress.displayName(p, lang));
+        option.value = p.id; option.selected = p.id === store().current().id; select.append(option);
+      }
+      label.append(select); panel.append(label);
+      const resumeSave = menuRow(words.continueGame, () => {
+        try { if (select.value !== store().current().id) career().activateProfile(select.value); }
+        catch (err) { message(status, errorCopy(words, err)); return; }
+        enter('adventure');
+      }, true);
+      resumeSave.dataset.adventureAction = 'continue';
+      const newGame = menuRow(words.newGame, () => draw('new', true));
+      newGame.dataset.adventureAction = 'new';
+      panel.append(resumeSave, newGame);
+    } else {
+      const form = make('form', 'first-menu-new-form');
+      const input = nameField(words, '');
+      const label = make('label', 'first-menu-save-label', words.player); label.append(input);
+      form.append(make('p', '', words.keep), label);
+      const start = menuRow(words.newGame, () => {}, true);
+      start.type = 'submit'; start.dataset.adventureAction = 'start';
+      form.append(start);
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        try { career().createAdventure(input.value); }
+        catch (err) { message(status, errorCopy(words, err)); return; }
+        enter('adventure');
+      });
+      panel.append(form);
+    }
+    panel.append(status); return panel;
+  }
 
   function make(tag, className, text) {
     const node = document.createElement(tag);
@@ -53,16 +129,17 @@
     node.append(title, arrow);
     return node;
   }
-  function draw(settings = false, focus = false) {
+  function draw(page = 'home', focus = false) {
+    view = page;
     const lang = labels[window.app.lang] ? window.app.lang : 'en';
     const words = labels[lang];
     dialog.lang = lang;
-    dialog.setAttribute('aria-label', settings ? words.settings : 'Glory of the Ring');
+    const title = page === 'settings' ? words.settings : page === 'new' ? words.newGame : page === 'adventure' ? window.GameModes.copy[lang].adventure : 'Glory of the Ring';
+    dialog.setAttribute('aria-label', title);
     const bar = make('div', 'first-menu-bar');
-    const back = button('←', 'first-menu-square', () => settings ? draw(false, true) : resume());
-    back.setAttribute('aria-label', words.back);
-    bar.append(back);
-    if (settings) {
+    const back = page === 'home' ? null : button('←', 'first-menu-square', () => draw(page === 'new' ? 'adventure' : 'home', true));
+    if (back) { back.setAttribute('aria-label', words.back); bar.append(back); }
+    if (page === 'settings') {
       const heading = make('h1', '', words.settings);
       const panel = make('section', 'first-menu-settings');
       const language = make('h2', '', words.language);
@@ -70,7 +147,7 @@
       for (const [code, name] of Object.entries(languages)) {
         const option = button(name, '', () => {
           document.getElementById('lang' + code.toUpperCase()).click();
-          draw(true, true);
+          draw('settings', true);
         });
         option.lang = code;
         option.dir = 'auto';
@@ -90,8 +167,10 @@
       sound.setAttribute('aria-checked', String(!audio.muted));
       panel.append(language, choices, sound);
       dialog.replaceChildren(bar, heading, panel);
+    } else if (page === 'adventure' || page === 'new') {
+      dialog.replaceChildren(bar, make('h1', '', title), adventurePanel(words, lang, page === 'new'));
     } else {
-      const language = button(lang.toUpperCase(), 'first-menu-square first-menu-language', () => draw(true, true));
+      const language = button(lang.toUpperCase(), 'first-menu-square first-menu-language', () => draw('settings', true));
       language.setAttribute('aria-label', words.language);
       bar.append(language);
       const art = make('div', 'first-menu-art');
@@ -99,15 +178,16 @@
       art.setAttribute('aria-label', 'Glory of the Ring');
       const choices = make('nav', 'first-menu-choices');
       for (const mode of entries) {
-        const row = menuRow(window.GameModes.copy[lang][mode], () => enter(mode), mode === 'adventure');
+        const row = menuRow(window.GameModes.copy[lang][mode], () => mode === 'adventure' ? draw('adventure', true) : enter(mode), mode === 'adventure');
         row.dataset.entry = mode;
         choices.append(row);
       }
-      choices.append(menuRow(words.settings, () => draw(true, true)));
-      dialog.replaceChildren(bar, art, choices);
+      choices.append(menuRow(words.settings, () => draw('settings', true)));
+      dialog.replaceChildren(bar, art, nameEditor(words, lang), choices);
     }
-    dialog.classList.toggle('first-menu-settings-open', settings);
-    if (focus) back.focus();
+    dialog.dataset.menuPage = page;
+    dialog.classList.toggle('first-menu-settings-open', page === 'settings');
+    if (focus) (back || dialog.querySelector('[data-entry=adventure]'))?.focus({preventScroll:true});
   }
   function show() {
     if (!window.ringfighterGame?.store.current() || !window.GameModes) return false;
@@ -117,7 +197,7 @@
     dialog.dir = 'ltr';
     dialog.addEventListener('cancel', event => {
       event.preventDefault();
-      if (dialog.classList.contains('first-menu-settings-open')) draw(false, true);
+      if (view !== 'home') draw(view === 'new' ? 'adventure' : 'home', true);
       else resume();
     });
     draw();

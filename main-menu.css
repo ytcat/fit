@@ -101,3 +101,25 @@ body dialog.first-menu::backdrop { background: var(--menu-bg); }
   background: radial-gradient(circle at 11px 50%, white 6px, transparent 7px), #52545a;
 }
 .first-menu-sound[aria-checked="true"]::after { background: radial-gradient(circle at 27px 50%, white 6px, transparent 7px), #c62119; }
+
+/* Fit the approved image and the complete root menu into Safari's visible viewport. */
+body dialog.first-menu { height: 100dvh; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.first-menu-language { margin-left: auto; }
+.first-menu[data-menu-page="home"] .first-menu-bar { flex-basis: 54px; padding-top: 6px; }
+.first-menu[data-menu-page="home"] .first-menu-art {
+  width: min(100%, 430px, max(108px, calc((100dvh - 426px - env(safe-area-inset-bottom, 0px)) * .901)));
+}
+.first-menu[data-menu-page="home"] .first-menu-choices { flex: none; padding: 4px 0 8px; }
+.first-menu-profile { width: min(calc(100% - 38px), 394px); min-width: 0; }
+.first-menu-profile-row { display: flex; align-items: center; gap: 7px; min-height: 44px; }
+.first-menu-player-name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.first-menu-name-input, .first-menu .first-menu-compact {
+  min-height: 44px; box-sizing: border-box; border: 1px solid #626670; border-radius: 9px; padding: 7px 10px;
+  background: #171b22; color: inherit; font: inherit; font-size: 16px;
+}
+.first-menu-profile-row .first-menu-name-input { flex: 1; width: 0; min-width: 0; }
+.first-menu .first-menu-compact { flex-shrink: 0; white-space: nowrap; }
+.first-menu-notice { margin: 4px 0; font-size: 13px; }
+.first-menu-adventure, .first-menu-new-form, .first-menu-save-label { display: grid; gap: 10px; }
+.first-menu-save-label .first-menu-name-input { width: 100%; }
+.first-menu-new-form p { margin: 0; }

@@ -30,7 +30,7 @@
       S('clean_gym', L('Sort the gym delivery', 'לסדר את המשלוח במכון', 'Разобрать доставку в зале'),
         L('Match the gear and shelve Bruno’s delivery.', 'מצאו את הזוגות במשלוח של ברונו וסדרו על המדף.', 'Найди пары и разложи доставку Бруно на полке.'),
         L('Sorted Bruno’s delivery and earned a wage.', 'סידרתם את המשלוח של ברונו וקיבלתם שכר.', 'Разобрал доставку Бруно и получил плату.'),
-        { who: 'bruno', beat: 'A', goal: L('Find all 24 pairs in the cartons.', 'מצאו את כל 24 הזוגות בקרטונים.', 'Найди в коробках все 24 пары.'), unlock: L('the gym at night', 'האולם בלילה', 'ночной зал') }),
+        { who: 'bruno', beat: 'A', goal: L('Find all 12 pairs in the cartons.', 'מצאו את כל 12 הזוגות בקרטונים.', 'Найди в коробках все 12 пар.'), unlock: L('the gym at night', 'האולם בלילה', 'ночной зал') }),
       S('night_shadow', L('Night Shadowboxing', 'Shadowboxing בלילה', 'Shadowboxing ночью'),
         L('Night, the gym is empty. Just you and your shadow.', 'לילה, האולם ריק. רק אתם והצל.', 'Ночь, зал пуст. Только ты и твоя тень.'),
         L('Trained Shadowboxing alone at night.', 'התאמנתם Shadowboxing לבד בלילה.', 'Ночью в одиночку тренировал Shadowboxing.'),
