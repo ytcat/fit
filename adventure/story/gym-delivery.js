@@ -76,7 +76,8 @@
     function itemShown(i,state){
       const b=boxes[i]; b.item??=art.gear(state.item,state.side);
       if(!b.item.parent)b.group.add(b.item);
-      b.packing.visible=true;b.item.position.y=b.h*.64;b.item.scale.setScalar(1.45);b.item.visible=true;
+      // Gear is initially low in the box. Draw raises it only as the flaps clear.
+      b.item.position.y=.075;b.item.scale.setScalar(.88);b.item.visible=false;
     }
     function save(){
       if(saved||busy||!game.completed)return;
@@ -90,7 +91,7 @@
     function tap(i){
       const event=game.tap(i);if(!event)return;
       const view=game.view();
-      itemShown(i,view.boxes[i]);inspectItem(view.boxes[i]);boxes[i].target=-1.97;sound('open');
+      itemShown(i,view.boxes[i]);inspectItem(view.boxes[i]);boxes[i].target=1;sound('open');
       buttons[i].setAttribute('aria-pressed','true');ensureDraw();
       if(!view.pending){status.textContent='';return;}
       deadline=window.setTimeout(()=>{
@@ -99,7 +100,11 @@
         if(result.kind==='match'){
           status.textContent=matchWord;sound('match');
           for(const [j,id] of result.ids.entries()){
-            const b=boxes[id];scene.attach(b.item);
+            const b=boxes[id];
+            // A slow/temporarily hidden tab can reach the game's match timer before
+            // the visual tween finishes. Transfer a fully visible piece of stock.
+            b.item.visible=true;b.item.position.y=b.h*.64;b.item.scale.setScalar(1.45);
+            scene.attach(b.item);
             const baseScale=b.item.scale.clone();
             b.travel={ from:b.item.position.clone(), to:art.shelfPoint(result.shelf,j),baseScale,start:performance.now() };
             b.group.visible=false;buttons[id].hidden=true;
@@ -116,7 +121,7 @@
     const boxCount=game.view().boxes.length;
     for(let i=0;i<boxCount;i++){
       const b=art.carton(i),loc=art.pos(i);b.group.position.set(loc.x,0,loc.z);b.group.rotation.y=loc.yaw;b.group.scale.setScalar(loc.scale);
-      scene.add(b.group);boxes.push({...b,target:0,item:null,travel:null});
+      scene.add(b.group);boxes.push({...b,target:0,opening:0,item:null,travel:null});
       const button=el('button','gym-delivery-carton');button.type='button';
       button.setAttribute('aria-label',cartonWord+' '+(i+1));button.setAttribute('aria-pressed','false');button.dataset.carton=String(i);
       button.onclick=()=>tap(i);pads.append(button);buttons.push(button);
@@ -159,9 +164,17 @@
       frame=0;if(closed)return;let animating=false;
       for(const b of boxes){
         if(b.group.visible){
-          const gap=b.target-b.lid.rotation.x;
-          if(Math.abs(gap)>.004){b.lid.rotation.x+=gap*(reduce?1:.21);animating=true;}
-          else {b.lid.rotation.x=b.target;if(b.target===0&&b.item){b.item.visible=false;b.packing.visible=false;}}
+          const gap=b.target-b.opening;
+          if(Math.abs(gap)>.004){
+            b.opening+=gap*(reduce?1:.21);b.flaps.fold(b.opening);animating=true;
+          }else if(gap!==0){
+            b.opening=b.target;b.flaps.fold(b.opening);
+          }
+          if(b.item){
+            const lift=smooth(Math.max(0,Math.min(1,(b.opening-.69)/.26)));
+            b.item.position.y=.075+(b.h*.64-.075)*lift;b.item.scale.setScalar(.88+.57*lift);
+            b.item.visible=b.opening>.68;b.packing.visible=b.opening>.20;
+          }
         }
         if(b.travel){
           const {from,to,start}=b.travel,t=Math.min(1,(now-start)/(reduce?1:410)),u=smooth(t);

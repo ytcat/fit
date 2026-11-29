@@ -165,19 +165,22 @@
       return cached(materials,key,()=>new T.MeshStandardMaterial({map,roughness:.96}));
     }
     const stamp=['▲ ▲','G / R','07','◇','↟ ↟','G • R','▼'];
-    function lidPrint(i,tint) {
-      const y=noise(i,8),a=i%7, dark=['#453526','#663a28','#425145','#3c4b4d'][i%4];
-      return painted('lid'+i,texture(128,128,ctx=>{
+    function cartonClosurePrint(i,tint) {
+      const a=i%7, dark=['#453526','#663a28','#425145','#3c4b4d'][i%4];
+      return cached(materials,'closure'+i,()=>new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.96,map:texture(256,128,ctx=>{
         ctx.fillStyle='#'+tint.clone().convertLinearToSRGB().getHexString();ctx.fillRect(0,0,128,128);
         for(let k=0;k<500;k++){
           ctx.fillStyle=k%2?'rgba(23,12,6,.07)':'rgba(255,250,221,.13)';
           ctx.fillRect(noise(i+k,2)*128,noise(i+k,3)*128,1+noise(i+k,4)*5,.8);
         }
         // One or two cloth/kraft tape strips; wear, scuffs and uneven folds at the edges.
-        ctx.save();ctx.translate(64,64);ctx.rotate((y-.5)*.07+(a===4?Math.PI/2:0));
-        ctx.fillStyle=['#b69b72','#c7ae84','#b39775','#b99b6b','#c6b596','#a78b6f','#c9ae79'][a];ctx.fillRect(-8,-84,16,168);
-        ctx.fillStyle='rgba(53,40,32,.34)';ctx.fillRect(.5,-84,1.5,168);
-        if(a===2||a===5){ctx.fillStyle='#8a7357';ctx.fillRect(-90,-36,180,8);ctx.fillRect(-90,35,180,8);}ctx.restore();
+        ctx.save();ctx.translate(64,64);
+        ctx.fillStyle=['#b69b72','#c7ae84','#b39775','#b99b6b','#c6b596','#a78b6f','#c9ae79'][a];ctx.fillRect(-8,-64,16,128);
+        ctx.fillStyle='rgba(53,40,32,.34)';ctx.fillRect(-.5,-64,1,128);
+        if(a===2||a===5){ctx.fillStyle='#8a7357';ctx.fillRect(-64,-36,128,8);ctx.fillRect(-64,35,128,8);}
+        if(a===4){ctx.fillStyle='#c7aa7b88';ctx.fillRect(-64,10,128,12);}ctx.restore();
+        ctx.strokeStyle='rgba(68,43,27,.39)';ctx.lineWidth=.9;
+        for(const x of [2.5,125.5]){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,128);ctx.stroke();}
         const lx=i%2?8:76,ly=7+Math.floor(noise(i,5)*27);
         ctx.save();ctx.translate(lx,ly);ctx.rotate((noise(i,6)-.5)*.18);ctx.fillStyle='#e8dbc5';ctx.fillRect(0,0,43,23);
         ctx.fillStyle='#37352f';ctx.font='bold 8px monospace';ctx.fillText(String(110+i),3,9);
@@ -186,7 +189,23 @@
         if(a===0||a===3){ctx.strokeStyle=dark;ctx.lineWidth=2;ctx.strokeRect(i%2?73:7,87,39,24);}
         ctx.strokeStyle='rgba(44,29,18,.42)';ctx.lineWidth=1.2;
         for(let k=0;k<3;k++){const x=noise(i,k)*120;ctx.beginPath();ctx.moveTo(x,127);ctx.lineTo(x+5,120);ctx.lineTo(x+8,122);ctx.stroke();}
-      }));
+        // Atlas upper right: matte inner kraft liner. Keep the printed exterior at its original 128².
+        const inner=tint.clone().convertLinearToSRGB().lerp(new T.Color(0x9d724a),.38);
+        ctx.save();ctx.translate(128,0);ctx.scale(1,.5);
+        ctx.fillStyle='#'+inner.getHexString();ctx.fillRect(0,0,128,128);
+        for(let k=0;k<430;k++){
+          ctx.fillStyle=k%2?'rgba(59,40,22,.16)':'rgba(242,219,179,.16)';
+          ctx.fillRect(noise(i+k,17)*128,1+noise(i+k,21)*125,1+noise(i+k,9)*5,1);
+        }
+        ctx.fillStyle='#4e352555';ctx.fillRect(8,1,1,126);
+        ctx.fillStyle='#e6c38d55';ctx.fillRect(9,1,2,126);ctx.restore();
+        // Atlas lower right: dark wavy medium in between the two thin undyed liners.
+        ctx.save();ctx.translate(128,64);ctx.scale(1,.5);
+        ctx.fillStyle='#674936';ctx.fillRect(0,0,128,128);
+        ctx.strokeStyle='#c6a26c';ctx.lineWidth=10;ctx.beginPath();
+        for(let x=0;x<129;x++)ctx.lineTo(x,64+44*Math.sin(x*Math.PI/4));ctx.stroke();
+        ctx.fillStyle='#d0a773';ctx.fillRect(0,0,128,10);ctx.fillRect(0,118,128,12);ctx.restore();
+      })}));
     }
     const shadow=(()=>{const tex=texture(32,32,c=>{const gd=c.createRadialGradient(16,16,1,16,16,16);gd.addColorStop(0,'rgba(33,20,15,.73)');gd.addColorStop(.63,'rgba(33,20,15,.36)');gd.addColorStop(1,'rgba(33,20,15,0)');c.fillStyle=gd;c.fillRect(0,0,32,32);});const m=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false});own.add(m);return m;})();
     const cardTop=cached(geometry,'carton-top',()=>new T.PlaneGeometry(1,1));
@@ -264,22 +283,74 @@
       const wrinkled=geo.toNonIndexed();geo.dispose();wrinkled.computeVertexNormals();own.add(wrinkled);
       const shreds=new T.Mesh(wrinkled,print());shreds.name='Crumpled newsprint';return shreds;
     }
+    function corrugatedPanel(i,w,d,span,length,side,major,liner){
+      const p=[],uv=[],delta=.0085,steps=5,cells=steps-1;
+      const point=(t,f,face)=>{
+        // Keep the scored fold straight. Dents grow toward the loose corners, not into the hinge.
+        const edge=Math.pow(t,1.6),corner=Math.pow(Math.abs(2*f-1),2)*edge;
+        const along=length*t+(noise(i,30+Math.round(f*10))-.48)*.012*edge;
+        const across=span*(f-.5)+(noise(i,67+Math.round(t*10))-.48)*.014*corner;
+        const y=face*delta/2+edge*(Math.sin(t*4.4+f*10+i)*.006+corner*.009);
+        return major ? [-side*along,y,across] : [across,y,-side*along];
+      };
+      const faceUV=(t,f,v,outer)=>{
+        if(!outer||!major)return [.514+.465*t,.521+.463*f];
+        const u=(v[0]+side*w*.5)/w+.5,z=v[2]/d+.5;
+        return [Math.max(.002,Math.min(.495,u*.5)),Math.max(.007,Math.min(.993,1-z))];
+      };
+      const triangle=(a,b,c,ua,ub,uc,up=0)=>{
+        const cross=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);
+        if(up&&up*cross<0){[b,c]=[c,b];[ub,uc]=[uc,ub];}
+        p.push(...a,...b,...c);uv.push(...ua,...ub,...uc);
+      };
+      for(const face of [-1,1])for(let x=0;x<cells;x++)for(let y=0;y<cells;y++){
+        const samples=[[x/cells,y/cells],[(x+1)/cells,y/cells],[(x+1)/cells,(y+1)/cells],[x/cells,(y+1)/cells]];
+        const q=samples.map(([t,f])=>point(t,f,face)),a=samples.map(([t,f],i)=>faceUV(t,f,q[i],face>0));
+        triangle(q[0],q[1],q[2],a[0],a[1],a[2],face);triangle(q[0],q[2],q[3],a[0],a[2],a[3],face);
+      }
+      for(const edge of [s=>[1,s],s=>[s,0],s=>[s,1]])for(let k=0;k<cells;k++){
+        const a=edge(k/cells),b=edge((k+1)/cells),p1=point(...a,1),p2=point(...b,1),p3=point(...b,-1),p4=point(...a,-1);
+        const u0=.505+(k%2)*.238,u1=u0+.236;
+        triangle(p1,p2,p3,[u0,.489],[u1,.489],[u1,.015]);triangle(p1,p3,p4,[u0,.489],[u1,.015],[u0,.015]);
+      }
+      const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      geo.computeVertexNormals();own.add(geo);
+      return new T.Mesh(geo,liner);
+    }
+    function closure(carton,i,w,d,h,liner){
+      const mains=[],ends=[];
+      for(const side of [-1,1]){
+        const a=g(),b=g();a.name=side<0?'Left major cardboard flap':'Right major cardboard flap';
+        b.name=side<0?'Rear inner cardboard flap':'Front inner cardboard flap';
+        a.position.set(side*w*.5,h+.006,0);b.position.set(0,h-.010,side*d*.5);
+        a.add(corrugatedPanel(i+(side<0?1:97),w,d,d-.006,w*.5-.0048,side,true,liner));
+        b.add(corrugatedPanel(i+side*17,w,d,w-.045,d*(side<0?.29:.24),side,false,liner));
+        carton.add(a,b);mains.push([a,side]);ends.push([b,side]);
+      }
+      const phase=(x,from,to)=>{const n=Math.max(0,Math.min(1,(x-from)/(to-from)));return n*n*(3-2*n);};
+      const fold=u=>{
+        // Break the split tape at the middle, open the two major leaves, then clear the
+        // lower ends. Traversing the same path in reverse keeps closing order physical.
+        mains.forEach(([a,side],k)=>{
+          a.rotation.z=-side*phase(u,k*.10,.89+k*.10)*(k===0?2.18:2.33);
+        });
+        ends.forEach(([b,side],k)=>{
+          b.visible=u>.19; // at rest they are tucked underneath the meeting major flaps
+          b.rotation.x=side*phase(u,.35+k*.06,1)*(side<0?1.99:2.76);
+        });
+      };
+      fold(0);return {fold,mains,ends};
+    }
     function carton(i) {
       const p=g(), idx=Math.floor(noise(i,14)*profiles.length),[w,d,h]=profiles[idx], wall=.029,
         outside=cardboard[Math.floor(noise(i,11)*cardboard.length)],sideMat=sideStock(i,outside);
       const shade=mesh(p,cardTop,.035,.008,.047,w*1.55,d*1.52,1,shadow);shade.rotation.x=-Math.PI/2;
       box(p,0,.043,0,w,.05,d,inside);
       for(const side of [-1,1]){box(p,side*(w-wall)/2,h*.5,0,wall,h,d,sideMat);box(p,0,h*.5,side*(d-wall)/2,w,h,wall,sideMat);}
-      const lid=g();lid.position.set(0,h,-d/2);p.add(lid);
-      box(lid,0,0,d/2,w+.013,.024,d+.012,outside);
-      const flap=new T.PlaneGeometry(1,1,4,4),v=flap.attributes.position;
-      for(let k=0;k<v.count;k++){const x=v.getX(k),y=v.getY(k),corner=Math.max(0,(x*(i%2?-1:1)+y-.47));
-        v.setXYZ(k,x+corner*.029*(i%2?1:-1),y-corner*.025,.007+.011*Math.sin(i+y*5)+corner*.13);}
-      flap.computeVertexNormals();own.add(flap);
-      const top=mesh(lid,flap,0,.019,d/2,w+.015,d+.014,1,lidPrint(i,outside.color));top.rotation.x=-Math.PI/2;
+      const flaps=closure(p,i,w,d,h,cartonClosurePrint(i,outside.color));
       const packing=g();p.add(packing);packing.visible=false;
       packing.add(newspaper(i,w,d,h));
-      batch(p);return {group:p,lid,packing,h};
+      batch(p);return {group:p,flaps,packing,h};
     }
     const pos=(i)=>{
       // Real clusters and small aisles, rather than a rectangular memory-card matrix.

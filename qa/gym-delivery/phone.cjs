@@ -46,13 +46,17 @@ function knownPairs() {
     await quest.locator('.sf-primary').tap({timeout:60000});
     await page.evaluate(()=>{
       const old=GymDeliveryArt.kit,Renderer=THREE.WebGLRenderer;
-      window.stockReview={ids:[],bad:[],frames:[],cartons:[]};THREE.WebGLRenderer=class extends Renderer{
+      window.stockReview={ids:[],bad:[],frames:[],cartons:[],flapPath:[]};THREE.WebGLRenderer=class extends Renderer{
         constructor(...args){super(...args);const original=this.render;
           this.render=(s,c)=>{const out=original.call(this,s,c);if(s.children.length>20)stockReview.frames.push([this.info.render.calls,this.info.render.triangles]);return out;};}
       };
-      GymDeliveryArt.kit=function(T){const kit=old(T),gear=kit.gear,carton=kit.carton;kit.carton=i=>{const part=carton(i);stockReview.cartons[i]=part;return part;};kit.gear=function(it,side){const obj=gear(it,side);stockReview.ids.push(it.id);if(!obj.userData.shop)stockReview.bad.push(it.id);return obj;};return kit;};
+      GymDeliveryArt.kit=function(T){const kit=old(T),gear=kit.gear,carton=kit.carton;kit.carton=i=>{const part=carton(i);stockReview.cartons[i]=part;const fold=part.flaps.fold;part.flaps.fold=p=>{
+        fold(p);if(p>0&&p<.6)stockReview.flapPath.push(part.flaps.mains.map(([m])=>m.rotation.z).concat(part.flaps.ends.map(([m])=>m.rotation.x)));
+      };return part;};kit.gear=function(it,side){const obj=gear(it,side);stockReview.ids.push(it.id);if(!obj.userData.shop)stockReview.bad.push(it.id);return obj;};return kit;};
 
     });
+    // Keep the unrelated map static on software WebGL, then use normal motion in the delivery itself.
+    await page.emulateMedia({reducedMotion:'no-preference'});
     await page.locator('#sfBeat .sf-beat-main').tap();
     const dialog=page.locator('dialog.gym-delivery[open]'), cartons=dialog.locator('button.gym-delivery-carton');
     await dialog.waitFor();
@@ -97,9 +101,18 @@ function knownPairs() {
     assert.ok(await dialog.locator('.gym-delivery-handler').evaluate(n=>{const r=n.getBoundingClientRect();return r.height>116&&getComputedStyle(n).backgroundImage.includes('lion-stocktake');}));
     assert.ok(await page.evaluate(()=>!!LionCoach.gloveGeometry && GymDeliveryCore.ITEMS.length===24));
 
-    const cartonProof=async id=>{
-      const proof=await page.evaluate(id=>{
-        const carton=stockReview.cartons[id];if(!carton.packing.visible)throw Error('Expected the actual opened delivery carton');
+    const cartonProof=async(id,phase)=>{
+      const proof=await page.evaluate(({id,phase})=>{
+        const carton=stockReview.cartons[id],opened=phase==='open';
+        if(carton.packing.visible!==opened)throw Error('Expected actual carton in state '+phase);
+        const [left,right]=carton.flaps.mains.map(([mesh])=>mesh),[back,front]=carton.flaps.ends.map(([mesh])=>mesh);
+        if(left.parent!==carton.group||right.parent!==carton.group||!(left.position.x<0&&right.position.x>0))throw Error('Major hinges must attach to opposite rims');
+        if(opened&&(left.rotation.z<Math.PI/2||right.rotation.z>-Math.PI/2||front.rotation.x<Math.PI/2||back.rotation.x>-Math.PI/2))throw Error('Every flap must fold outward without covering the gift');
+        if(!opened&&[left.rotation.z,right.rotation.z,back.rotation.x,front.rotation.x].some(Boolean))throw Error('Flaps did not reset');
+        const {Vector3}=THREE;
+        const insideEnds=(part,sign)=>new Vector3(sign*.2,0,0).applyEuler(part.rotation).add(part.position);
+        if(opened&&(insideEnds(left,1).x>=left.position.x||insideEnds(right,-1).x<=right.position.x))throw Error('Part extends across the cavity instead of outwards');
+
         const news=carton.packing.getObjectByName('Crumpled newsprint'),P=news?.geometry.getAttribute('position');
         if(!P||!news.material.map||P.count!==600)throw Error('Missing folded printed antique paper');
         let low=Infinity,high=-Infinity;
@@ -109,26 +122,29 @@ function knownPairs() {
         const T=THREE,r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,powerPreference:'low-power'});
         try{
           const g=carton.group.clone(true);
-          g.position.set(0,0,0);g.rotation.set(0,0,0);g.scale.setScalar(1);g.getObjectByName('Crumpled newsprint').visible=true;
+          g.position.set(0,0,0);g.rotation.set(0,0,0);g.scale.setScalar(1);
           const s=new T.Scene();s.background=new T.Color(0x554637);
           const light=new T.DirectionalLight(0xffe5bd,1.10);light.position.set(-3,8,2);
           s.add(g,light,new T.HemisphereLight(0xfff2dd,0x795541,.92));
-          const c=new T.OrthographicCamera(-.67,.67,.56,-.56,.03,6);c.position.set(.65,2.3,1.5);c.lookAt(0,.22,-.15);
+          const c=new T.OrthographicCamera(-.78,.78,.65,-.65,.03,6);c.position.set(.65,2.3,1.5);c.lookAt(0,.22,-.15);
           r.outputEncoding=T.sRGBEncoding;r.setSize(528,440);r.render(s,c);
           return r.domElement.toDataURL('image/webp',.94).split(',')[1];
         }finally{r.dispose();r.forceContextLoss();}
-      },id);
-      if(process.argv[2])fs.writeFileSync(path.join(process.argv[2],'delivery-open-carton-newsprint.webp'),Buffer.from(proof,'base64'));
+      },{id,phase});
+      if(process.argv[2])fs.writeFileSync(path.join(process.argv[2],'delivery-carton-'+phase+'.webp'),Buffer.from(proof,'base64'));
     };
+    if(process.argv[2])await cartonProof(a,'closed');
     await cartons.nth(a).tap();await page.waitForTimeout(220);await capture('delivery-open-393.png');
     assert.ok(await dialog.locator('.gym-delivery-inspect').isVisible());
     await cartons.nth(b).tap();
     await page.waitForFunction(([a,b])=>[a,b].every(i=>document.querySelector('[data-carton="'+i+'"]')?.getAttribute('aria-pressed')==='false'),[a,b]);
     assert.equal(await dialog.locator('.gym-delivery-count').textContent(),'0 / 12');
+    await page.waitForFunction(([a,b])=>[a,b].every(i=>{const c=stockReview.cartons[i];return !c.packing.visible&&c.flaps.mains.every(([p])=>p.rotation.z===0)&&c.flaps.ends.every(([p])=>!p.visible&&p.rotation.x===0);}),[a,b]);
     for(const [index,[x,y]] of pairs.entries()){
       await cartons.nth(x).tap();
       const id=await page.evaluate(()=>stockReview.ids.at(-1));
-      if(process.argv[2]&&id.startsWith('glove-')&&!global.gloveProof){await page.waitForTimeout(260);await capture('delivery-shop-glove-393.png');await cartonProof(x);global.gloveProof=true;}
+      if(process.argv[2]&&id.startsWith('glove-')&&!global.gloveProof){await page.waitForFunction(i=>stockReview.cartons[i].flaps.ends[1][0].rotation.x>2.75,x);
+        await capture('delivery-shop-glove-393.png');await cartonProof(x,'open');global.gloveProof=true;}
       await cartons.nth(y).tap();
       await page.waitForFunction(n=>document.querySelector('.gym-delivery-count')?.textContent===n+' / 12',index+1,{timeout:10000});
       if(index===5)await capture('delivery-mid-393.png');
@@ -142,6 +158,7 @@ function knownPairs() {
     await dialog.waitFor({state:'hidden'});
     assert.equal(await page.evaluate(()=>StoryFlow.state(ringfighterGame.store.game(),1).current.id),'night_shadow');
     assert.deepEqual(errors,[]);
+    assert.ok(await page.evaluate(()=>stockReview.flapPath.some(([l,r,b,f])=>l>.12&&r<-.03&&Math.abs(l+r)>.05&&b===0&&f===0)),'normal motion: independent majors separate first, the tucked end flaps follow');
     const perf=await page.evaluate(()=>{const a=stockReview.frames;return{drawsAtStart:a[0],peakDraws:Math.max(...a.map(v=>v[0])),peakTris:Math.max(...a.map(v=>v[1])),frames:a.length};});
     console.log('Renderer counters, no physical-device FPS claim:',JSON.stringify(perf));
     const checked=await page.evaluate(()=>({families:[...new Set(stockReview.ids.map(v=>v.split('-')[0]))],bad:stockReview.bad}));
