@@ -6,7 +6,7 @@ const { serve } = require('../free-walk-city/serve.cjs');
 async function main() {
   const destination = process.argv[2];
   const server = await serve();
-  const browser = await chromium.launch({ args: ['--no-sandbox'] });
+  const browser = await chromium.launch({ executablePath: process.env.GOTR_CHROMIUM_EXECUTABLE || undefined, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
   try {
     const page = await browser.newPage({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
     const errors = [];
@@ -21,10 +21,35 @@ async function main() {
     await menu.waitFor({ timeout: 30000 });
     assert.equal(await menu.locator('.first-menu-choice').count(), 6);
     assert.equal(await menu.getAttribute('dir'), 'ltr');
-    const art = await menu.locator('.first-menu-art').boundingBox();
-    assert.equal(Math.round(art.width), 393);
-    assert.equal(Math.round(art.height), 436);
-    if (destination) await page.screenshot({ path: path.join(destination, 'menu-393-en.png') });
+    const initial = await menu.locator('.first-menu-language').evaluate(el => ({
+      text: el.textContent, background: getComputedStyle(el).backgroundColor,
+      border: getComputedStyle(el).borderTopWidth, outline: getComputedStyle(el).outlineStyle,
+      hit: el.getBoundingClientRect().height
+    }));
+    assert.deepEqual(initial, { text: 'EN', background: 'rgba(0, 0, 0, 0)', border: '0px', outline: 'none', hit: 44 });
+    for (const [width, height] of [[393, 852], [393, 650], [375, 667], [320, 568]]) {
+      await page.setViewportSize({ width, height });
+      const layout = await menu.evaluate(el => ({
+        artWidth: el.querySelector('.first-menu-art').getBoundingClientRect().width,
+        height: el.clientHeight, scrollHeight: el.scrollHeight,
+        rows: [...el.querySelectorAll('.first-menu-choice')].map(row => {
+          const rect = row.getBoundingClientRect();
+          return [rect.height, rect.bottom];
+        })
+      }));
+      assert.equal(Math.round(layout.artWidth), width);
+      assert.ok(layout.scrollHeight <= layout.height + 1, JSON.stringify(layout));
+      assert.ok(layout.rows.every(([hit, bottom]) => hit >= 44 && bottom <= height), JSON.stringify(layout));
+      if (destination) await page.screenshot({ path: path.join(destination, `menu-${width}x${height}-en.png`) });
+    }
+    await page.setViewportSize({ width: 393, height: 650 });
+    await menu.getByRole('button', { name: 'Edit name' }).tap();
+    await menu.getByRole('textbox', { name: 'Player name' }).fill('Menu Preview');
+    await menu.getByRole('button', { name: 'Save', exact: true }).tap();
+    assert.equal(await menu.locator('.first-menu-player-name').textContent(), 'Menu Preview');
+    await menu.getByRole('button', { name: 'Language' }).tap();
+    assert.ok(await menu.getByRole('button', { name: 'English' }).isVisible());
+    await menu.getByRole('button', { name: 'Back' }).tap();
 
     await menu.getByRole('button', { name: 'Settings' }).tap();
     await menu.getByRole('button', { name: 'עברית' }).tap();
@@ -41,10 +66,12 @@ async function main() {
     const adventure = menu.getByRole('button', { name: 'Приключение' });
     if (destination) await page.screenshot({ path: path.join(destination, 'menu-393-ru.png') });
     await adventure.tap();
+    assert.ok(await menu.locator('[data-adventure-action=new]').isVisible());
+    await menu.locator('[data-adventure-action=continue]').tap();
     await page.locator('dialog.game-home[open]').waitFor({ timeout: 30000 });
     assert.equal(await menu.count(), 0);
     assert.deepEqual(errors, []);
-    console.log('PASS 393×852 touchscreen menu, localized LTR settings, sound and Adventure entry');
+    console.log('PASS four touchscreen viewports, plain language button, edit name, localized LTR settings, sound and Adventure Continue');
   } finally {
     await browser.close();
     server.close();

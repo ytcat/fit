@@ -182,7 +182,9 @@
         row.dataset.entry = mode;
         choices.append(row);
       }
-      choices.append(menuRow(words.settings, () => draw('settings', true)));
+      const settings = menuRow(words.settings, () => draw('settings', true));
+      settings.classList.add('first-menu-settings-row');
+      choices.append(settings);
       dialog.replaceChildren(bar, art, nameEditor(words, lang), choices);
     }
     dialog.dataset.menuPage = page;
