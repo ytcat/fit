@@ -4,7 +4,7 @@
 
 **Owner, 2026-11-27:** "ChatGPT will continue … combine everything that is opened from your place and put this in git with clear instructions … ChatGPT has to have all the visibility what you are doing all the time."
 
-**Snapshot:** 2026-11-29. Live: **v2.01**, [PR #52](https://github.com/ytcat/fit/pull/52), merge `d9a65b36`. Public game: https://ytcat.github.io/fit/.
+**Snapshot:** 2026-11-29. Live: **v2.02**, [PR #54](https://github.com/ytcat/fit/pull/54), merge `4803acb8`. Public game: https://ytcat.github.io/fit/.
 
 - **Everything is pushed.** Every Claude branch is on GitHub. There is no local-only work; Claude's cloud container is temporary.
 - **Fixes already on `main`:** GOTR-0128, GOTR-0130 and GOTR-0131 shipped in v1.99 and are included in v2.00.
@@ -13,7 +13,7 @@
 
 ## 1. Open work from Claude (do these)
 
-Use v2.01 as the current baseline. The phone menu, Adventure reload recovery, stockroom cartons and Bruno motion shipped together; see [release ledger](glory-of-the-ring/RELEASES.md). The next Fair environment slice is separate and unversioned.
+Use v2.02 as the current baseline. It ships the owner-approved standalone phone menu revision (GOTR-0144); Adventure recovery, stockroom cartons and Bruno motion carried forward unchanged from v2.01. Exact validation and a byte-identical offline profile migration passed. See the [release ledger](glory-of-the-ring/RELEASES.md). The next Fair environment slice is separate and unversioned.
 
 Bruno GOTR-0139 is shipped. Use the current game on `main`, not the earlier authoring branch, as the baseline for any approved future change. See the [release ledger](glory-of-the-ring/RELEASES.md) and [tracking issue #49](https://github.com/ytcat/fit/issues/49).
 
