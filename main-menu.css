@@ -219,7 +219,12 @@ body dialog.first-menu { --menu-bg: #0d0f13; }
   clip-path: polygon(4.6% 0, 97.1% 0, 100% 50%, 97.1% 100%, 0 100%);
   background: linear-gradient(98deg, #df251a, #ff3626 84%, #ea2523);
 }
-.first-menu[data-menu-page="home"] .first-menu-primary::before { top: 1px; bottom: 1px; }
+.first-menu[data-menu-page="home"] .first-menu-primary::before {
+  inset: 1px 0;
+  width: auto;
+  /* Match the adjacent 4.6% edge; its clip box is 18px narrower. */
+  clip-path: polygon(calc(4.6% + 4.172px) 0, calc(4.6% + 11.172px) 0, 12px 100%, 5px 100%);
+}
 .first-menu[data-menu-page="home"] .first-menu-settings-row { margin-top: 10px; padding-inline-start: 53px; }
 .first-menu[data-menu-page="home"] .first-menu-settings-row::before {
   content: '⚙';
