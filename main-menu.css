@@ -40,7 +40,6 @@ body dialog.first-menu::backdrop { background: var(--menu-bg); }
   border-radius: 9px;
   background: #151515;
 }
-.first-menu-square.first-menu-language { border-color: var(--menu-red); font-size: 13px; font-weight: 750; font-style: italic; }
 .first-menu-art {
   width: min(100%, 430px);
   aspect-ratio: 393 / 436;
@@ -104,8 +103,6 @@ body dialog.first-menu::backdrop { background: var(--menu-bg); }
 
 /* Fit the approved image and the complete root menu into Safari's visible viewport. */
 body dialog.first-menu { height: 100dvh; padding-bottom: env(safe-area-inset-bottom, 0px); }
-.first-menu-language { margin-left: auto; }
-.first-menu[data-menu-page="home"] .first-menu-bar { flex-basis: 54px; padding-top: 6px; }
 .first-menu[data-menu-page="home"] .first-menu-choices { flex: none; padding: 4px 0 8px; }
 .first-menu-profile { width: min(calc(100% - 38px), 394px); min-width: 0; }
 .first-menu-profile-row { display: flex; align-items: center; gap: 7px; min-height: 44px; }
@@ -160,25 +157,6 @@ body dialog.first-menu[data-menu-page="home"] {
 }
 .first-menu-settings-profile { margin-top: 24px; width: 100%; }
 .first-menu-settings-profile label { display: block; margin-bottom: 7px; font-weight: 680; }
-.first-menu[data-menu-page="home"] .first-menu-bar {
-  position: absolute;
-  z-index: 1;
-  top: max(4px, env(safe-area-inset-top, 0px));
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 0 13px;
-}
-.first-menu .first-menu-language {
-  border: 0;
-  background: transparent;
-  border-radius: 0;
-  font-size: 14px;
-}
-.first-menu .first-menu-language:focus-visible {
-  outline: none;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
 .first-menu[data-menu-page="home"] .first-menu-art {
   position: relative;
   isolation: isolate;

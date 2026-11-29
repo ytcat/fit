@@ -1375,3 +1375,8 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Visual follow-up:** The owner asked for larger lettering that feels like part of the illustration. The review uses a warm, slightly weathered floor treatment in perspective, without changing the lion composition or the navigation.
 - **Owner's selected revision:** Use variation 3, a straight centered name above Adventure. No main-menu pencil; edit name in Settings only. Continue the gym background behind the logo without a fixed gray panel or horizontal seam. This supersedes the earlier floor lettering review.
 - **Backdrop follow-up:** The owner rejected the artificial ceiling beams. The extended ceiling now samples the upper wall and lamp lighting from the approved original gym artwork.
+
+### GOTR-0145 — Remove main-menu language shortcut
+- **Status:** Implemented for review, not released.
+- **Owner feedback (2026-11-29):** Remove EN entirely from the home menu.
+- **Scope:** Remove the shortcut (also HE/RU when selected); Settings still offers English, Hebrew and Russian. No change to the six home actions, layout, original artwork or save behavior.

@@ -22,12 +22,8 @@ async function main() {
     assert.equal(await menu.locator('.first-menu-choice').count(), 6);
     assert.equal(await menu.getAttribute('dir'), 'ltr');
     assert.equal(await menu.locator('.first-menu-art filter feColorMatrix').count(), 1);
-    const initial = await menu.locator('.first-menu-language').evaluate(el => ({
-      text: el.textContent, background: getComputedStyle(el).backgroundColor,
-      border: getComputedStyle(el).borderTopWidth, outline: getComputedStyle(el).outlineStyle,
-      hit: el.getBoundingClientRect().height
-    }));
-    assert.deepEqual(initial, { text: 'EN', background: 'rgba(0, 0, 0, 0)', border: '0px', outline: 'none', hit: 44 });
+    assert.equal(await menu.locator('.first-menu-bar').count(), 0);
+    assert.equal(await menu.getByRole('button', { name: 'Language', exact: true }).count(), 0);
     for (const [width, height] of [[393, 852], [393, 650], [375, 667], [320, 568]]) {
       await page.setViewportSize({ width, height });
       const layout = await menu.evaluate(el => ({
@@ -65,10 +61,8 @@ async function main() {
       return { center: Math.abs(box.x + box.width / 2 - row.x - row.width / 2), transform: getComputedStyle(el).transform, clipped: el.scrollWidth > el.clientWidth + 1 };
     });
     assert.ok(display.center < 1 && display.transform === 'none' && !display.clipped, JSON.stringify(display));
-    await menu.getByRole('button', { name: 'Language' }).tap();
-    assert.ok(await menu.getByRole('button', { name: 'English' }).isVisible());
-    await menu.getByRole('button', { name: 'Back' }).tap();
     await menu.getByRole('button', { name: 'Settings' }).tap();
+    assert.ok(await menu.getByRole('button', { name: 'English' }).isVisible());
     const field = menu.getByLabel('Player name');
     assert.equal(await field.inputValue(), 'Alexander Stone');
     await field.fill('A longer menu profile name');
@@ -89,6 +83,7 @@ async function main() {
     if (destination) await page.screenshot({ path: path.join(destination, 'settings-393-ru.png') });
 
     await menu.getByRole('button', { name: 'Назад' }).tap();
+    assert.equal(await menu.locator('.first-menu-bar').count(), 0);
     const adventure = menu.getByRole('button', { name: 'Приключение' });
     if (destination) await page.screenshot({ path: path.join(destination, 'menu-393-ru.png') });
     await adventure.tap();
@@ -97,7 +92,7 @@ async function main() {
     await page.locator('dialog.game-home[open]').waitFor({ timeout: 30000 });
     assert.equal(await menu.count(), 0);
     assert.deepEqual(errors, []);
-    console.log('PASS four touchscreen viewports, plain language button, edit name, localized LTR settings, sound and Adventure Continue');
+    console.log('PASS four touchscreen viewports, Settings-only language and name, localized LTR settings, sound and Adventure Continue');
   } finally {
     await browser.close();
     server.close();
