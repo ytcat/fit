@@ -2584,13 +2584,14 @@ function fairCanvas(W,x,z,r,wall,roof,y,a,b,n) {
       B.add(P.box,M(anchor[0],anchor[1],anchor[2],.12,.07,.12,-q),rust);
     }
   }
-  const door=(q,h)=>p(q,r*1.019,h);
-  for(const edge of [onset+.06,onset+TAU/n-.06])rod(B,door(edge,.04),door(edge,wall*.83),.071,cream);
-  rod(B,door(onset+.06,wall*.83),door(onset+TAU/n-.06,wall*.83),.082,rust);
-  const L=onset+.07,R=onset+TAU/n-.07,F=(L+R)/2;
+  // Give each tent a person-sized closed entrance, independent of its roof panel count.
+  const door=(q,h)=>p(q,r*1.021,h), F=Math.PI/2;
+  const half=Math.asin(.24/(r*1.021)),L=F-half,R=F+half,doorH=.72;
+  for(const edge of [L,R])rod(B,door(edge,.025),door(edge,doorH),.032,cream);
+  rod(B,door(L,doorH),door(R,doorH),.044,rust);
   for(const [q,e,col] of [[L,F,C('#46283b')],[F,R,C('#553344')]])
-    B.quadF(door(q,.035),door(e,.035),door(e,wall*.81),door(q,wall*.81),col,shade(col,.68),[0,0,1]);
-  rod(B,door(F,.08),door(F,wall*.80),.035,cord);
+    B.quadF(door(q,.035),door(e,.035),door(e,doorH-.02),door(q,doorH-.02),col,shade(col,.68),[0,0,1]);
+  rod(B,door(F,.08),door(F,doorH-.026),.022,cord);
   rod(top,p(0,0,wall+roof-.12),p(0,0,wall+roof+.63),.052,cord);
   const flag=[p(0,0,wall+roof+.60),p(0,.61,wall+roof+.48),p(0,0,wall+roof+.28)];
   top.tri(...flag,cream);top.tri(flag[0],flag[2],flag[1],cream);
@@ -2827,9 +2828,11 @@ function fairground(W) {
   if(W.walk)fairWalkPaving(W.parkTrim,y);
   // Ferris wheel facing the camera, rotating
   ferrisWheel(W, 94, -13, y);
-  fairCanvas(W,79.5,-7,5.4,1.5,4.6,y,'#603780','#fab24a',18);
-  fairCanvas(W,76.5,-22.5,3.2,1.1,2.9,y,'#a93246','#f6dfc1',14);
-  fairCanvas(W,89.5,-26,2.6,1,2.4,y,'#1b7778','#dceddb',12);
+  // World metres are three times map units: 15.3 / 11.1 / 9.9 m canvas diameters,
+  // with approximately 2.6 m side walls and 4–5 m peaks instead of 10–18 m roofs.
+  fairCanvas(W,81.1,-7,2.55,.90,.76,y,'#603780','#fab24a',16);
+  fairCanvas(W,76.5,-22.5,1.85,.86,.64,y,'#a93246','#f6dfc1',14);
+  fairCanvas(W,89.5,-26,1.65,.84,.57,y,'#1b7778','#dceddb',12);
   fairCarousel(W,84,-20,y);
   // haunted house
   const hx = 98.5, hz = -26.5, hf = frame(hx, hz, -.12);
@@ -2924,8 +2927,8 @@ function fairground(W) {
   if (W.NIGHT) { for (let k = 0; k < 10; k++) glow(W, bx - 3.2 + k * .71, y + 2.5, bz + 2.4, k % 2 ? '#ffd34a' : '#ff8a2a', .9, .9); pool(W, bx, bz, 4, '#b47bff', .5, y + .1); }
   W.fair = { x: 88, z: -14, top: 20 };
 }
-// Surveyed in Free Walk world metres (map scale 3): ~1.03 m counter, ~2.32 m roof.
-const FAIR_KIOSK_SCALE = [.46, .36, .39];
+// Free Walk scale: 2.8 m counter width, 1.8 m base depth and 1.09 m worktop.
+const FAIR_KIOSK_SCALE = [.60, .381, .54];
 function fairKiosk(W, x, y, z, k) {
   const kind = (k + Math.floor(k / 3)) % 3;
   const [cloth, linen, wood, accent] = [
@@ -2935,7 +2938,9 @@ function fairKiosk(W, x, y, z, k) {
   ][kind].map(C);
   const [sx, sy, sz] = FAIR_KIOSK_SCALE;
   const put = (geo, xx, yy, zz, w, h, d, tint, rx = 0) => {
-    const m = M(xx, yy, zz, w, h, d, 0, rx);
+    // The worktop stays at waist height, while the opening gets usable headroom.
+    const headroom = .19, shift = v => v + Math.max(0,v-.95)*headroom;
+    const m = M(xx, shift(yy), zz, w, shift(yy+h)-shift(yy), d, 0, rx);
     // Apply nonuniform scaling in the kiosk frame after each local rotation.
     const e = m.elements;
     for (let j = 0; j < 16; j += 4) { e[j] *= sx; e[j + 1] *= sy; e[j + 2] *= sz; }
