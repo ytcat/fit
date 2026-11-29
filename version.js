@@ -1,2 +1,2 @@
 /* Player-visible release number. The integrator bumps it on every publish; history in docs/glory-of-the-ring/RELEASES.md. */
-window.APP_VERSION=Object.freeze({number:'2.02',date:'2026-11-29',channel:'dev'});
+window.APP_VERSION=Object.freeze({number:'2.03',date:'2026-11-29',channel:'dev'});

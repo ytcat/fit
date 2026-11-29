@@ -186,9 +186,6 @@
     } else if (page === 'adventure' || page === 'new') {
       dialog.replaceChildren(bar, make('h1', '', title), adventurePanel(words, lang, page === 'new'));
     } else {
-      const language = button(lang.toUpperCase(), 'first-menu-square first-menu-language', () => draw('settings', true));
-      language.setAttribute('aria-label', words.language);
-      bar.append(language);
       const scene = make('div', 'first-menu-scene');
       const art = make('div', 'first-menu-art');
       art.setAttribute('role', 'img');
@@ -209,7 +206,7 @@
       const settings = menuRow(words.settings, () => draw('settings', true));
       settings.classList.add('first-menu-settings-row');
       choices.append(settings);
-      dialog.replaceChildren(bar, scene, choices);
+      dialog.replaceChildren(scene, choices);
     }
     dialog.dataset.menuPage = page;
     dialog.classList.toggle('first-menu-settings-open', page === 'settings');
