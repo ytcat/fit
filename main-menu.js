@@ -19,40 +19,45 @@
   }
   function message(node, value = '') { node.textContent = value; node.hidden = !value; }
   function errorCopy(words, error) { return /player name|already exists/i.test(error.message) ? words.invalid : words.saveError; }
-  function nameEditor(words, lang) {
-    const form = make('form', 'first-menu-profile');
+  function nameEditor(words) {
+    const form = make('form', 'first-menu-profile first-menu-settings-profile');
+    const title = make('label', '', words.player);
     const row = make('div', 'first-menu-profile-row');
-    const value = make('span', 'first-menu-player-name', window.CareerProgress.displayName(store().current(), lang));
-    value.dir = 'auto';
-    const input = nameField(words, store().current().name), status = make('p', 'first-menu-notice');
+    const input = nameField(words, store().current().name);
+    input.id = 'first-menu-profile-name';
+    title.htmlFor = input.id;
+    const status = make('p', 'first-menu-notice');
     status.setAttribute('role', 'status'); message(status);
-    const edit = button('', 'first-menu-name-edit', () => {
-      row.classList.remove('first-menu-profile-display');
-      row.replaceChildren(input, save, cancel); message(status);
-      input.focus({preventScroll:true}); input.select();
-    });
-    edit.setAttribute('aria-label', words.edit);
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
-    const pencil = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    pencil.setAttribute('d', 'M13.5 6.5l4 4M5 15l11-11a2.8 2.8 0 0 1 4 4L9 19l-5 1 1-5Z');
-    svg.append(pencil); edit.append(svg);
-    const save = button(words.save, 'first-menu-compact', () => {}); save.type = 'submit';
-    const cancel = button(words.cancel, 'first-menu-compact', () => { reset(); edit.focus({preventScroll:true}); });
-    function reset() {
-      input.value = store().current().name;
-      row.classList.add('first-menu-profile-display');
-      row.replaceChildren(value, edit); message(status);
-    }
+    const save = button(words.save, 'first-menu-compact', () => {});
+    save.type = 'submit';
     form.addEventListener('submit', event => {
       event.preventDefault();
       try {
-        const p = career().editPlayerName(input.value);
-        value.textContent = window.CareerProgress.displayName(p, lang);
-        reset(); message(status, words.saved); edit.focus({preventScroll:true});
+        const profile = career().editPlayerName(input.value);
+        input.value = profile.name;
+        message(status, words.saved);
       } catch (err) { message(status, errorCopy(words, err)); }
     });
-    reset(); form.append(row, status); return form;
+    input.addEventListener('input', () => message(status));
+    row.append(input, save);
+    form.append(title, row, status);
+    return form;
+  }
+
+  function logoChromaKey() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'first-menu-art-filters');
+    svg.setAttribute('aria-hidden', 'true');
+    const filter = document.createElementNS(ns, 'filter');
+    filter.setAttribute('id', 'first-menu-logo-key');
+    filter.setAttribute('color-interpolation-filters', 'sRGB');
+    const key = document.createElementNS(ns, 'feColorMatrix');
+    key.setAttribute('type', 'matrix');
+    // Keep the original gold/red title and gloves; key out the cool gray matte.
+    key.setAttribute('values', '1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  5 0 -4 0 -.05');
+    filter.append(key); svg.append(filter);
+    return svg;
   }
 
   function adventurePanel(words, lang, makeNew) {
@@ -176,7 +181,7 @@
       });
       sound.setAttribute('role', 'switch');
       sound.setAttribute('aria-checked', String(!audio.muted));
-      panel.append(language, choices, sound);
+      panel.append(language, choices, sound, nameEditor(words));
       dialog.replaceChildren(bar, heading, panel);
     } else if (page === 'adventure' || page === 'new') {
       dialog.replaceChildren(bar, make('h1', '', title), adventurePanel(words, lang, page === 'new'));
@@ -188,7 +193,13 @@
       const art = make('div', 'first-menu-art');
       art.setAttribute('role', 'img');
       art.setAttribute('aria-label', 'Glory of the Ring');
-      scene.append(art, nameEditor(words, lang));
+      art.append(make('span', 'first-menu-gym-ceiling'), make('span', 'first-menu-logo-overlay'), logoChromaKey());
+      const profile = make('div', 'first-menu-home-profile');
+      const name = make('span', 'first-menu-player-name', window.CareerProgress.displayName(store().current(), lang));
+      name.dir = 'auto';
+      name.title = name.textContent;
+      profile.append(name);
+      scene.append(art, profile);
       const choices = make('nav', 'first-menu-choices');
       for (const mode of entries) {
         const row = menuRow(window.GameModes.copy[lang][mode], () => mode === 'adventure' ? draw('adventure', true) : enter(mode), mode === 'adventure');
