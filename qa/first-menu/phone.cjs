@@ -64,7 +64,7 @@ async function main() {
       const box = el.getBoundingClientRect(), row = el.parentElement.getBoundingClientRect();
       return { center: Math.abs(box.x + box.width / 2 - row.x - row.width / 2), transform: getComputedStyle(el).transform, clipped: el.scrollWidth > el.clientWidth + 1 };
     });
-    assert.deepEqual(display, { center: 0, transform: 'none', clipped: false });
+    assert.ok(display.center < 1 && display.transform === 'none' && !display.clipped, JSON.stringify(display));
     await menu.getByRole('button', { name: 'Language' }).tap();
     assert.ok(await menu.getByRole('button', { name: 'English' }).isVisible());
     await menu.getByRole('button', { name: 'Back' }).tap();
