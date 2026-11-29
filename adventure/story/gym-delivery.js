@@ -31,7 +31,7 @@
     }
     const seed=root.crypto?.getRandomValues?.(new Uint32Array(1))?.[0] ?? Date.now();
     const game=new root.GymDeliveryCore.Delivery(seed), art=root.GymDeliveryArt.kit(T),
-      scene=new T.Scene(), camera=new T.OrthographicCamera(), buttons=[], boxes=[];
+      scene=new T.Scene(), camera=new T.PerspectiveCamera(), buttons=[], boxes=[];
     const angular=new T.DirectionalLight(0xffe5bd,1.10);angular.position.set(-3,8,2);
     scene.background=new T.Color(0x151313);
     scene.add(angular,new T.HemisphereLight(0xfff2dd,0x795541,.92));art.stage(scene);
@@ -131,19 +131,28 @@
       width=viewport.clientWidth;height=viewport.clientHeight;if(!width||!height)return;
       const ar=width/height, sx=Math.max(6.33,10.65*ar), sy=sx/ar;
       renderer.setSize(width,height,false);
-      camera.left=-sx/2;camera.right=sx/2;camera.top=sy/2;camera.bottom=-sy/2;
-      camera.near=.02;camera.far=45;camera.position.set(0,10,10.75);
-      camera.lookAt(0,0,-.28);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+      // Finite-distance view, like the street camera: plank seams converge
+      // and the same-sized cartons get smaller toward the back of the room.
+      camera.position.set(0,19,24);
+      const aimZ=.12, distance=Math.hypot(19,24-aimZ);
+      camera.aspect=ar;camera.fov=2*Math.atan(sy/(2*distance))*180/Math.PI;
+      camera.near=.03;camera.far=75;
+      camera.lookAt(0,0,aimZ);camera.updateProjectionMatrix();camera.updateMatrixWorld();
       boxes.forEach((b,i)=>{
-        const {cellX:x,cellZ:z,halfWidth:hw}=art.pos(i),[l,t]=screen(x-hw,.29,z-.765),[r,k]=screen(x+hw,.29,z+.765);
-        Object.assign(buttons[i].style,{left:l+'px',top:t+'px',width:(r-l)+'px',height:(k-t)+'px'});
+        const {cellX:x,cellZ:z,halfWidth:hw}=art.pos(i);
+        // Use the common row edge so the invisible targets cannot overlap
+        // when nearer row edges grow in perspective.
+        const [l]=screen(x-hw,.29,z),[r]=screen(x+hw,.29,z);
+        const [,t]=screen(0,.29,z-.765),[,k]=screen(0,.29,z+.765);
+        const touchTop=Math.min(t,k-42.25);
+        Object.assign(buttons[i].style,{left:l+'px',top:touchTop+'px',width:(r-l)+'px',height:(k-touchTop)+'px'});
       });
-      // Align the baked rear view and its world-space floor shadow at the same mark.
-      const floorZero=screen(0,.02,0)[1], floorStep=screen(0,.02,1)[1]-floorZero;
-      const groundZ=Math.min(art.handler.z,(height-24-floorZero)/floorStep);
-      art.setHandlerGround(groundZ);
-      const [fx,fy]=screen(art.handler.x,.02,groundZ),unit=width/sx,hh=unit*3.02;
-      Object.assign(handler.style,{left:(fx-hh*.375)+'px',top:(fy-hh*229/256)+'px',width:(hh*.75)+'px',height:hh+'px'});
+      let lo=0,hi=9;
+      for(let i=0;i<22;i++){const m=(lo+hi)/2;if(screen(0,.02,m)[1]<height-23)lo=m;else hi=m;}
+      const groundZ=(lo+hi)/2, unit=screen(1,.02,groundZ)[0]-width/2, groundX=.345*width/unit;
+      art.setHandlerGround(groundX,groundZ);
+      const [fx,fy]=screen(groundX,.02,groundZ),hh=Math.min(width*.465,height*.258);
+      Object.assign(handler.style,{left:(fx-hh*.375)+'px',top:(fy-hh*237/256)+'px',width:(hh*.75)+'px',height:hh+'px'});
       const [il,it]=screen(-1.51+art.rackOffset,2.08,-5.36),[ir,ib]=screen(2.94+art.rackOffset,.02,-3.69);
       inspectionRect={x:Math.round(il),y:Math.max(1,Math.round(it)),w:Math.round(ir-il),h:Math.round(ib-it)};
       Object.assign(inspect.style,{left:inspectionRect.x+'px',top:inspectionRect.y+'px',width:inspectionRect.w+'px',height:inspectionRect.h+'px'});

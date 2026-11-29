@@ -17,14 +17,14 @@ const {serve,root}=require('../free-walk-city/serve.cjs');
    const w=192,h=256,frames=24,sheet=document.createElement('canvas');sheet.width=w*frames;sheet.height=h;
    const ctx=sheet.getContext('2d');r.setSize(w,h);r.setClearColor(0,0);r.outputEncoding=T.sRGBEncoding;
    s.add(rig.root,new T.HemisphereLight(0xfff1dc,0xceaca1,.95));const light=new T.DirectionalLight(0xffdfac,1.2);light.position.set(-2,4,3);s.add(light);
-   cam.position.set(-2.50,5.62,-4.50);cam.lookAt(0,.97,0);DreamPose.reset(rig);
-   const feet={L:[-.154,0,.063,-.13],R:[.154,0,-.048,.15]};
+   cam.position.set(-.88,5.30,-5.60);cam.lookAt(0,1.06,0);DreamPose.reset(rig);
+   const feet={L:[-.118,0,.026,-.10],R:[.118,0,-.019,.11]};
    let firstFeet,minHips=Infinity,maxHips=-Infinity,maxSlip=0;
    for(let i=0;i<frames;i++){const a=i*2*Math.PI/frames,b=(1-Math.cos(a))*.5;
     DreamPose.civil(rig,{t:3.3*i/frames,dt:0,walk:0,dist:0,feet,
-      lean:.009+.015*b,drop:0,hipYaw:-.026*b,twist:.07*b,shift:.021*b-.010,
-      look:{yaw:-.08-.23*b,pitch:-.035-.075*b},arms:{R:'hang',L:'hang'},
-      reach:{R:[.345+.017*b,.983+.025*b,.065+.033*b]},paws:{R:'relaxed',L:'relaxed'}});
+      lean:.012+.012*b,drop:0,hipYaw:-.026*b,twist:.07*b,shift:.021*b-.010,
+      look:{yaw:-.018-.12*b,pitch:-.035-.075*b},arms:{R:'hang',L:'hang'},
+      reach:{R:[.315+.018*b,.970+.020*b,.066+.024*b],L:[-.315,.971,.059]},paws:{R:'relaxed',L:'relaxed'}});
     const joints=DreamPose.feet(rig),hips=rig.joints.hips.position.y;firstFeet??=joints;
     maxSlip=Math.max(maxSlip,...joints.map((f,j)=>Math.hypot(...f.map((v,k)=>v-firstFeet[j][k]))));
     minHips=Math.min(minHips,hips);maxHips=Math.max(maxHips,hips);

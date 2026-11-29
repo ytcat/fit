@@ -1404,5 +1404,5 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 
 ### GOTR-0150 — Stockroom lion at lower right and less top-down camera
 - **Status:** Unreleased visual review. [Model and phone-layout checkpoint](../checkpoints/delivery-rear-right.md).
-- **Owner feedback (2026-11-29):** Make the lion proportional to the cartons. Place him at the lower right (later clarification), with his back to the camera, in a believable standing pose. Lower the camera angle so the carton sides and floor depth read better.
-- **Scope:** Adjust character placement, camera angle, relaxed idle, floor contact and the lower carton layout. The rack stays in its original area and the carton mechanics and progression remain unchanged.
+- **Owner feedback (2026-11-29):** Make the lion proportional to the cartons. Place him at the lower right (later clarification), with his back to the camera, in a believable standing pose. Match the city-walk reference for the lion's straight rear stance and floor perspective. Redesign the shelving and rear wall for a boxing gym.
+- **Scope:** Adjust character placement, camera angle, relaxed idle, floor contact and the lower carton layout. Use a purposeful boxing-equipment rack, masonry, lockers and training gloves. Carton mechanics and progression remain unchanged.
