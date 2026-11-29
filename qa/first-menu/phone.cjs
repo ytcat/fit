@@ -14,7 +14,7 @@ async function main() {
     await page.addInitScript(() => localStorage.setItem('gotr.adv.nointro', '1'));
     await page.goto('http://localhost:' + server.address().port);
     const welcome = page.locator('dialog.career-welcome[open]');
-    await welcome.locator('input[name=player]').fill('Menu QA', { timeout: 180000 });
+    await welcome.locator('input[name=player]').fill('Leo King', { timeout: 180000 });
     await welcome.locator('button[type=submit]').tap();
 
     const menu = page.locator('dialog.first-menu[open]');
@@ -45,7 +45,7 @@ async function main() {
       }));
       assert.equal(Math.round(layout.artWidth), width);
       assert.ok(Math.abs(layout.artHeight - width * 436 / 393) < 1, JSON.stringify(layout));
-      assert.ok(Math.abs(layout.nameCenter - layout.artHeight * .865) < 1, JSON.stringify(layout));
+      assert.ok(Math.abs(layout.nameCenter - Math.min(layout.artHeight * .938, layout.artHeight - 22)) < 2, JSON.stringify(layout));
       assert.ok(layout.scrollHeight <= layout.height + 1, JSON.stringify(layout));
       assert.ok(layout.rows.every(([hit, bottom]) => hit >= 30 && bottom <= height + 1), JSON.stringify(layout));
       assert.ok(layout.rows.slice(0, 5).every(row => row[2] === layout.rows[0][2]), JSON.stringify(layout));
@@ -62,9 +62,9 @@ async function main() {
     assert.ok(await pen.evaluate(el => el.offsetWidth >= 44 && el.offsetHeight >= 44));
     const nameStyle = await menu.locator('.first-menu-player-name').evaluate(el => {
       const box = el.getBoundingClientRect(), row = el.parentElement.getBoundingClientRect();
-      return { centerError: Math.abs(box.x + box.width / 2 - row.x - row.width / 2), weight: getComputedStyle(el).fontWeight };
+      return { centerError: Math.abs(box.x + box.width / 2 - row.x - row.width / 2), weight: getComputedStyle(el).fontWeight, size: parseFloat(getComputedStyle(el).fontSize), plane: getComputedStyle(el).transform };
     });
-    assert.ok(nameStyle.centerError <= 1 && Number(nameStyle.weight) >= 700, JSON.stringify(nameStyle));
+    assert.ok(nameStyle.centerError <= 1 && Number(nameStyle.weight) >= 800 && nameStyle.size >= 24 && nameStyle.plane.startsWith('matrix3d('), JSON.stringify(nameStyle));
     await pen.tap();
     await menu.getByRole('textbox', { name: 'Player name' }).fill('Menu Preview');
     await menu.getByRole('button', { name: 'Save', exact: true }).tap();

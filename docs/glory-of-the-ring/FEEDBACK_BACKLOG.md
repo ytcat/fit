@@ -1372,3 +1372,4 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Status:** READY FOR QA on `wip/menu-option-3-visual`; not live.
 - **Owner feedback (2026-11-29):** Put the name higher on the image between the lion's legs with depth so the options can move up without scrolling. Fix the other crooked strips as well as Adventure's. Do not shrink the lion or group the options.
 - **Acceptance/evidence:** Original lion remains the same size by width. Centered bold name and pencil sit in the art. Six separate actions, no scroll in the four specified touch viewports, parallel action strips. [Review handoff](../checkpoints/option-3-name-in-scene.md).
+- **Visual follow-up:** The owner asked for larger lettering that feels like part of the illustration. The review uses a warm, slightly weathered floor treatment in perspective, without changing the lion composition or the navigation.

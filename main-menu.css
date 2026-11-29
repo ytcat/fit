@@ -138,7 +138,7 @@ body dialog.first-menu[data-menu-page="home"] {
 .first-menu[data-menu-page="home"] .first-menu-scene .first-menu-profile {
   position: absolute;
   z-index: 1;
-  top: 86.5%;
+  top: min(93.8%, calc(100% - 22px));
   left: 50%;
   transform: translate(-50%, -22px);
 }
@@ -217,10 +217,35 @@ body dialog.first-menu[data-menu-page="home"] {
 }
 .first-menu-profile-display .first-menu-player-name {
   flex: 0 1 auto;
-  font-size: 16px;
-  font-weight: 800;
-  color: #fff3df;
-  text-shadow: 0 1px #75533a, 0 2px #20140d, 0 4px 5px #000, 0 0 10px #000;
+  max-width: min(35vw, 126px);
+  padding: 0 .06em;
+  font-size: clamp(21px, 6.4vw, 27px);
+  font-weight: 850;
+  line-height: 1.18;
+  letter-spacing: .015em;
+  color: #f2cf9d;
+  transform: perspective(145px) rotateX(37deg) scaleX(.88);
+  text-shadow: 0 1px 1px #1d140db0;
+}
+/* Warm worn ink follows the gym floor's plane; no badge or raised outline. */
+@supports ((background-clip: text) or (-webkit-background-clip: text)) {
+  .first-menu-profile-display .first-menu-player-name {
+    background-image:
+      repeating-linear-gradient(173deg, transparent 0 2px, #4530201c 2px 3px, transparent 3px 5px),
+      linear-gradient(177deg, #d3ac7d 3%, #f4d4a5 50%, #e2b780 96%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: none;
+    filter: drop-shadow(0 1px 1px #24180da0);
+  }
+}
+@media (forced-colors: active) {
+  .first-menu-profile-display .first-menu-player-name {
+    background: none;
+    color: CanvasText;
+    filter: none;
+  }
 }
 .first-menu .first-menu-name-edit {
   flex: 0 0 44px;
@@ -228,15 +253,16 @@ body dialog.first-menu[data-menu-page="home"] {
   display: grid;
   justify-items: start;
   align-items: center;
-  padding: 0 0 0 5px;
+  padding: 0;
   border: 0;
   background: transparent;
-  color: #fff3df;
-  filter: drop-shadow(0 2px 2px #000);
+  color: #e0ba87;
+  filter: drop-shadow(0 1px 1px #24180d);
 }
 .first-menu-name-edit svg {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
+  transform: translateX(-3px) perspective(100px) rotateX(19deg);
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;

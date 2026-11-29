@@ -8,3 +8,7 @@ Review only. Do not merge or deploy without owner approval. Current live version
 - Run `node qa/first-menu/phone.cjs OUTPUT_DIRECTORY` with Playwright and Chromium. Four touch viewport layouts passed geometry assertions with no scroll: 393×852, 393×650, 375×667 and 320×568. Career interface, profile persistence and offline version tests passed. Physical iPhone Safari has not been tested.
 
 Next: review the 393×650 runtime screenshot; wait for explicit publishing approval. No save model, artwork, or live deployment changes.
+
+## Floor lettering revision
+
+The owner asked for a larger name that belongs to the scene, not text floating over the lion. The name is now 21–27 px (about 25 px at 393 px width). It uses the gym light's warm tones, subtle texture and floor-plane perspective. No pill, dimensional outline or added image asset. The separate pencil keeps its 44 px touch target. The editor still displays the full name when a long display label is truncated.
