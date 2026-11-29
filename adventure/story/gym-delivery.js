@@ -138,11 +138,10 @@
         const {cellX:x,cellZ:z,halfWidth:hw}=art.pos(i),[l,t]=screen(x-hw,.29,z-.765),[r,k]=screen(x+hw,.29,z+.765);
         Object.assign(buttons[i].style,{left:l+'px',top:t+'px',width:(r-l)+'px',height:(k-t)+'px'});
       });
-      // Keep the planted soles at the stockroom's original floor mark. The
-      // upright sprite's feet reach pixel 238 in a 256px-high frame.
-      const [fx,fy]=screen(-2.36,.02,-3.76),unit=width/sx,hh=unit*2.38;
-      Object.assign(handler.style,{left:(fx-hh*.375)+'px',top:(fy-hh*238/256-unit*.115)+'px',width:(hh*.75)+'px',height:hh+'px'});
-      const [il,it]=screen(-1.51,2.08,-5.36),[ir,ib]=screen(2.94,.02,-3.69);
+      // Align the baked rear view and its world-space floor shadow at the same mark.
+      const [fx,fy]=screen(art.handler.x,.02,art.handler.z),unit=width/sx,hh=Math.min(unit*3.02, Math.max(0, fy-5)*256/224);
+      Object.assign(handler.style,{left:(fx-hh*.375)+'px',top:(fy-hh*230/256)+'px',width:(hh*.75)+'px',height:hh+'px'});
+      const [il,it]=screen(-1.51+art.rackOffset,2.08,-5.36),[ir,ib]=screen(2.94+art.rackOffset,.02,-3.69);
       inspectionRect={x:Math.round(il),y:Math.max(1,Math.round(it)),w:Math.round(ir-il),h:Math.round(ib-it)};
       Object.assign(inspect.style,{left:inspectionRect.x+'px',top:inspectionRect.y+'px',width:inspectionRect.w+'px',height:inspectionRect.h+'px'});
       ensureDraw();

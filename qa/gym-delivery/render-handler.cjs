@@ -3,7 +3,7 @@
 const { chromium }=require('playwright'),fs=require('node:fs'),path=require('node:path');
 const {serve,root}=require('../free-walk-city/serve.cjs');
 (async()=>{
- const server=await serve(),browser=await chromium.launch({args:['--no-sandbox','--enable-unsafe-swiftshader']});
+ const server=await serve(),browser=await chromium.launch({executablePath:process.env.GOTR_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--enable-unsafe-swiftshader']});
  try {
   const page=await browser.newPage(),base='http://localhost:'+server.address().port;
   await page.route('**/delivery-studio',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>Delivery asset studio</title>'}));
@@ -13,18 +13,18 @@ const {serve,root}=require('../free-walk-city/serve.cjs');
    const [data,corr,equip]=await Promise.all(['coach-surface-v2','shoulder-correctives-v2','equipment-surfaces-r76'].map(n=>fetch('./assets/models/'+n+'.json').then(r=>r.json())));
    data.shoulderCorrectives=corr;window.EQUIPMENT_SURFACES=equip;
    const rig=new LionCoach(data,{species:'lion'});rig.root.scale.set(-1,1,1);StoryCast.outfit(rig,'street');
-   const T=THREE,s=new T.Scene(),r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true}),cam=new T.OrthographicCamera(-.9,.9,1.22,-1.22,.01,40);
+   const T=THREE,s=new T.Scene(),r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true}),cam=new T.OrthographicCamera(-.73,.73,.973,-.973,.01,40);
    const w=192,h=256,frames=24,sheet=document.createElement('canvas');sheet.width=w*frames;sheet.height=h;
    const ctx=sheet.getContext('2d');r.setSize(w,h);r.setClearColor(0,0);r.outputEncoding=T.sRGBEncoding;
    s.add(rig.root,new T.HemisphereLight(0xfff1dc,0xceaca1,.95));const light=new T.DirectionalLight(0xffdfac,1.2);light.position.set(-2,4,3);s.add(light);
-   cam.position.set(-1.65,2.20,4.55);cam.lookAt(0,1.07,0);DreamPose.reset(rig);
-   const feet={L:[-.136,0,.024,-.12],R:[.136,0,-.025,.15]};
+   cam.position.set(-2.50,6.68,-4.50);cam.lookAt(0,.97,0);DreamPose.reset(rig);
+   const feet={L:[-.154,0,.063,-.13],R:[.154,0,-.048,.15]};
    let firstFeet,minHips=Infinity,maxHips=-Infinity,maxSlip=0;
    for(let i=0;i<frames;i++){const a=i*2*Math.PI/frames,b=(1-Math.cos(a))*.5;
     DreamPose.civil(rig,{t:3.3*i/frames,dt:0,walk:0,dist:0,feet,
-      lean:.004+.022*b,drop:0,hipYaw:-.034*b,twist:.10*b,shift:.024*b-.011,
-      look:{yaw:.04-.32*b,pitch:.014-.05*b},arms:{R:'hang',L:'hang'},
-      reach:{R:[.354+.037*b,1.004+.066*b,.066+.105*b]},paws:{R:'relaxed',L:'relaxed'}});
+      lean:.009+.015*b,drop:0,hipYaw:-.026*b,twist:.07*b,shift:.021*b-.010,
+      look:{yaw:-.08-.23*b,pitch:-.035-.075*b},arms:{R:'hang',L:'hang'},
+      reach:{R:[.345+.017*b,.983+.025*b,.065+.033*b]},paws:{R:'relaxed',L:'relaxed'}});
     const joints=DreamPose.feet(rig),hips=rig.joints.hips.position.y;firstFeet??=joints;
     maxSlip=Math.max(maxSlip,...joints.map((f,j)=>Math.hypot(...f.map((v,k)=>v-firstFeet[j][k]))));
     minHips=Math.min(minHips,hips);maxHips=Math.max(maxHips,hips);
@@ -42,7 +42,7 @@ const {serve,root}=require('../free-walk-city/serve.cjs');
    }
    r.dispose();return {encoded:sheet.toDataURL('image/webp',.91).split(',')[1],stats:{minHips,maxHips,maxSlip,first:bounds[0],peak:bounds[12]}};
   });
-  fs.writeFileSync(path.join(root,'assets/adventure/delivery/lion-stocktake-upright.webp'),Buffer.from(img.encoded,'base64'));
+  fs.writeFileSync(path.join(root,'assets/adventure/delivery/lion-stocktake-rear.webp'),Buffer.from(img.encoded,'base64'));
   console.log(JSON.stringify(img.stats));
  } finally {await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

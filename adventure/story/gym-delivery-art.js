@@ -361,10 +361,11 @@
         cellX,cellZ,halfWidth:step*.483,scale:(cols===5?1.21:cols===3?1.57:1.41)*(1+(noise(i,7)-.5)*.06)};
     };
     // Three shelves at distinct heights. Put stock on the real plank (not the floor).
-    const rack={left:-1.54,right:2.91,z:-4.54,height:[.27,1.12,1.97]};
+    const rack={left:-1.54,right:2.91,z:-4.54,height:[.27,1.12,1.97]}, rackOffset=-1.08;
+    const handler=Object.freeze({x:2.22,z:-3.66});
     const shelfPoint=(slot,side)=>{
       const row=Math.floor(slot/4), col=slot%4;
-      return new T.Vector3(rack.left+.59+col*1.08+(side?1:-1)*.20,rack.height[row]+.05,rack.z-.26*row+.05);
+      return new T.Vector3(rackOffset+rack.left+.59+col*1.08+(side?1:-1)*.20,rack.height[row]+.05,rack.z-.26*row+.05);
     };
     // All immobile architecture uses shared instanced geometry, not one draw per board/bolt.
     function batch(parent){
@@ -379,7 +380,7 @@
     }
     function stage(scene){
       const p=g();scene.add(p);
-      const feet=mesh(p,cardTop,-2.36,.006,-3.76,.94,.37,1,shadow);feet.rotation.x=-Math.PI/2;
+      const feet=mesh(p,cardTop,handler.x,.006,handler.z,1.06,.40,1,shadow);feet.rotation.x=-Math.PI/2;
       const wood=(key,tint)=>painted(key,texture(64,256,c=>{
         c.fillStyle=tint;c.fillRect(0,0,64,256);
         for(let i=0;i<63;i++){c.beginPath();c.strokeStyle=i%4?'rgba(49,24,12,.054)':'rgba(255,218,146,.067)';c.lineWidth=.7+noise(i,9);const x=noise(i,2)*64;c.moveTo(x,0);c.bezierCurveTo(x-2,80,x+4,135,x+1,256);c.stroke();}
@@ -393,27 +394,29 @@
       box(p,0,2.05,-5.73,15,4.1,.18,plaster);
       box(p,0,.68,-5.59,15,1.35,.06,deep);box(p,0,1.38,-5.55,15,.055,.05,brass);
       box(p,0,.09,-5.52,15,.18,.08,dark);
-      const door=mat(0x5f4535);box(p,-2.57,1.06,-5.55,1.44,2.12,.11,door);
-      for(let i=0;i<6;i++)box(p,-3.15+i*.229,1.06,-5.475,.217,2.07,.045,floor[i%4]);
-      for(const x of [-3.28,-1.85])box(p,x,1.10,-5.44,.075,2.23,.09,dark);
-      box(p,-2.57,2.21,-5.44,1.5,.087,.09,dark);box(p,-2.04,.96,-5.43,.14,.04,.09,brass);
+      const loadingDoor=g();loadingDoor.position.x=5.08;p.add(loadingDoor);
+      const door=mat(0x5f4535);box(loadingDoor,-2.57,1.06,-5.55,1.44,2.12,.11,door);
+      for(let i=0;i<6;i++)box(loadingDoor,-3.15+i*.229,1.06,-5.475,.217,2.07,.045,floor[i%4]);
+      for(const x of [-3.28,-1.85])box(loadingDoor,x,1.10,-5.44,.075,2.23,.09,dark);
+      box(loadingDoor,-2.57,2.21,-5.44,1.5,.087,.09,dark);box(loadingDoor,-2.04,.96,-5.43,.14,.04,.09,brass);
       // A dark rear board and diagonal steel braces make the vertical gaps read as open shelving.
+      const rackGroup=g();rackGroup.position.x=rackOffset;p.add(rackGroup);
       const timber=wood('rack','#a17352'), fascia=mat(0x5e4434),back=mat(0x4a4136);
-      box(p,.68,1.02,-5.35,4.51,2.04,.065,back);
-      for(const x of [-.44,1.79]){const brace=box(p,x,1.04,-5.29,.043,2.87,.033,dark);brace.rotation.z=(x<0?-1:1)*.76;}
-      for(const x of [-1.47,.69,2.82])box(p,x,1.025,-5.27,.045,2.04,.040,brass);
+      box(rackGroup,.68,1.02,-5.35,4.51,2.04,.065,back);
+      for(const x of [-.44,1.79]){const brace=box(rackGroup,x,1.04,-5.29,.043,2.87,.033,dark);brace.rotation.z=(x<0?-1:1)*.76;}
+      for(const x of [-1.47,.69,2.82])box(rackGroup,x,1.025,-5.27,.045,2.04,.040,brass);
       for(const x of [rack.left,rack.right])for(const z of [rack.z-.61,rack.z+.25]) {
-        box(p,x,1.03,z,.058,2.06,.062,dark);box(p,x,.04,z,.115,.066,.12,dark);
+        box(rackGroup,x,1.03,z,.058,2.06,.062,dark);box(rackGroup,x,.04,z,.115,.066,.12,dark);
       }
       for(let i=0;i<3;i++){const z=rack.z-.26*i,y=rack.height[i],mid=(rack.left+rack.right)/2;
-        box(p,mid,y,z,4.50,.085,.46,timber);box(p,mid,y-.037,z+.23,4.53,.073,.035,fascia);
-        for(const x of [rack.left+.04,rack.right-.04]){box(p,x,y-.095,z,.092,.11,.61,dark);box(p,x,y,z+.257,.043,.047,.025,brass);}
+        box(rackGroup,mid,y,z,4.50,.085,.46,timber);box(rackGroup,mid,y-.037,z+.23,4.53,.073,.035,fascia);
+        for(const x of [rack.left+.04,rack.right-.04]){box(rackGroup,x,y-.095,z,.092,.11,.61,dark);box(rackGroup,x,y,z+.257,.043,.047,.025,brass);}
       }
-      for(const x of [rack.left,rack.right]){box(p,x,1.03,rack.z-.17,.042,.049,.89,dark);}
-      batch(p);return p;
+      for(const x of [rack.left,rack.right]){box(rackGroup,x,1.03,rack.z-.17,.042,.049,.89,dark);}
+      batch(rackGroup);batch(loadingDoor);batch(p);return p;
     }
     function dispose() { for (const o of [...materials.values(), ...geometry.values(), ...own]) o.dispose(); }
-    return {gear,carton,stage,pos,shelfPoint,dispose};
+    return {gear,carton,stage,pos,shelfPoint,handler,rackOffset,dispose};
   }
   const api={kit};
   if(typeof module!=='undefined')module.exports=api;else root.GymDeliveryArt=api;
