@@ -149,10 +149,11 @@ body dialog.first-menu { --menu-bg: #0d0f13; }
   position: relative;
   isolation: isolate;
   width: min(100%, 430px);
-  --hero-h: min(111vw, clamp(186px, calc(100dvh - 332px - env(safe-area-inset-bottom, 0px)), 477px));
-  --scene-half: calc(var(--hero-h) * .450688);
-  height: var(--hero-h);
-  aspect-ratio: auto;
+  /* The artwork may scroll with the menu in a short browser window.
+     Match its approved width-based scale: do not resize the lion by viewport height. */
+  --scene-half: min(50vw, 215px);
+  height: auto;
+  aspect-ratio: 393 / 436;
   overflow: hidden;
   background: var(--menu-bg);
   --scene-art: url('./assets/brand/first-menu-option-3.png?v=20261128menu1');

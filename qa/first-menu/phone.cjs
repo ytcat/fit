@@ -31,6 +31,7 @@ async function main() {
       await page.setViewportSize({ width, height });
       const layout = await menu.evaluate(el => ({
         artWidth: el.querySelector('.first-menu-art').getBoundingClientRect().width,
+        artHeight: el.querySelector('.first-menu-art').getBoundingClientRect().height,
         height: el.clientHeight, scrollHeight: el.scrollHeight,
         rows: [...el.querySelectorAll('.first-menu-choice')].map(row => {
           const rect = row.getBoundingClientRect();
@@ -38,8 +39,15 @@ async function main() {
         })
       }));
       assert.equal(Math.round(layout.artWidth), width);
-      assert.ok(layout.scrollHeight <= layout.height + 1, JSON.stringify(layout));
-      assert.ok(layout.rows.every(([hit, bottom]) => hit >= 44 && bottom <= height), JSON.stringify(layout));
+      assert.ok(Math.abs(layout.artHeight - width * 436 / 393) < 1, JSON.stringify(layout));
+      assert.ok(layout.rows.every(([hit]) => hit >= 44), JSON.stringify(layout));
+      if (height >= 800) assert.ok(layout.scrollHeight <= layout.height + 1, JSON.stringify(layout));
+      else {
+        const settings = menu.getByRole('button', { name: 'Settings' });
+        await settings.scrollIntoViewIfNeeded();
+        assert.ok(await settings.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight + 1));
+        await menu.evaluate(el => { el.scrollTop = 0; });
+      }
       if (destination) await page.screenshot({ path: path.join(destination, `menu-${width}x${height}-en.png`) });
     }
     await page.setViewportSize({ width: 393, height: 650 });
