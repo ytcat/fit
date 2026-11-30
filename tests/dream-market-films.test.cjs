@@ -178,12 +178,34 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     }
     await p.evaluate(() => DreamScenes.seek(30)); await p.waitForTimeout(1500);
     assert.equal(await p.evaluate(() => !document.querySelector('.dream-buy').hidden && DreamScenes.debug.t), MC.scenes.dream_otto_shop.buy.t, 'the film waits at the purchase with a Buy button');
-    await p.evaluate(() => document.querySelector('.dream-buy').click()); await p.waitForTimeout(600);
-    assert.equal(await p.evaluate(() => GameDomain.ownsGear(ringfighterGame.store.game(), 'heavy_bag') && StoryFlow.doneOf(ringfighterGame.store.game(), StoryFlow.find('buy_heavy_bag'))), true, 'the purchase completes beat 7');
+    await p.evaluate(() => document.querySelector('.dream-buy').click());
+    // The film buys through an async save transaction. Under software WebGL,
+    // wall-clock time alone says nothing about the state of that transaction.
+    try {
+      await p.waitForFunction(() => {
+        const game = ringfighterGame.store.game();
+        return GameDomain.ownsGear(game, 'heavy_bag') &&
+          StoryFlow.doneOf(game, StoryFlow.find('buy_heavy_bag')) &&
+          DreamScenes.playing === 'dream_otto_shop' &&
+          document.querySelector('.dream-buy')?.hidden;
+      }, null, { timeout: 30000, polling: 100 });
+    } catch (err) {
+      const state = await p.evaluate(() => {
+        const game = ringfighterGame.store.game();
+        return {
+          ownsGear: GameDomain.ownsGear(game, 'heavy_bag'),
+          beatComplete: StoryFlow.doneOf(game, StoryFlow.find('buy_heavy_bag')),
+          playing: DreamScenes.playing, t: DreamScenes.debug?.t,
+          buttonHidden: document.querySelector('.dream-buy')?.hidden
+        };
+      });
+      throw new Error('The purchase did not complete beat 7: ' + JSON.stringify({ state, errors }), { cause: err });
+    }
     const free = await p.evaluate(() => GameDomain.freeMode()); // dev skip needs the development build, where every purchase is a grant (story-flow.test.cjs checks the real charge)
     assert.equal(await p.evaluate(() => GameDomain.wallet(ringfighterGame.store.game()).coins), free ? paid : paid - price, 'the bag price is charged (or granted in the development build)');
-    await p.evaluate(() => DreamScenes.seek(29)); await p.waitForTimeout(1500);
-    assert.ok(await p.evaluate(() => DreamScenes.debug.t) > MC.scenes.dream_otto_shop.buy.t, 'the film goes on after the purchase');
+    await p.evaluate(() => DreamScenes.seek(29));
+    await p.waitForFunction(t => DreamScenes.playing === 'dream_otto_shop' && DreamScenes.debug?.t > t,
+      MC.scenes.dream_otto_shop.buy.t, { timeout: 15000, polling: 100 });
     await p.evaluate(() => document.querySelector('dialog.dream-scene .dream-skip').click()); await wait(() => !DreamScenes.playing); await p.waitForTimeout(1200);
     const after = await rigState();
     assert.deepEqual(after.scale, beforeShop.scale, 'root scale handed back'); assert.equal(after.outfit, beforeShop.outfit, 'outfit handed back'); assert.deepEqual(before.scale, [-1, 1, 1]);
