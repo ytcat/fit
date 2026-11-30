@@ -625,7 +625,7 @@ function build(scene, opts = {}) {
       if (camera && renderer) { const h = renderer.domElement.height; W.glowMat.uniforms.uScale.value = SCALE * h / (2 * Math.tan(camera.fov * Math.PI / 360)); }
     }
     glaze?.update(camera);
-    for (const a of W.animated) a(t, dt);
+    for (const a of W.animated) a(t, dt, camera);
   }
   function stats() {
     let tris = 0, inst = 0, meshes = 0;
@@ -682,7 +682,7 @@ function build(scene, opts = {}) {
     // The town plan for street level (adventure/free-walk): blocks, road ribbons, street segments between blocks, the
     // instanced props (trees, lamps, ...: { mesh, list }), the coast and the named landmarks. Map units, y up.
     layout: { blocks: W.blocks, roads: W.roads, streets: W.streets, land: LAND, landY: LAND_Y, blockY: BLOCK_Y, scale: SCALE,
-      sidewalkCrossings: W.sidewalkCrossings || [], inst: W.instMeshes || {}, marketFrame: W.marketFrame, fairMaze: W.fairMaze, fairAttractions: W.fairAttractions, fairAttendants: W.fairAttendants, fairOperatingHours: W.fairOperatingHours, landmarks: { homeGym: W.homeGym, marketHall: W.marketHall, hangar: W.hangar, boxingClub: W.boxingClub, dome: W.dome, arena: W.arena, fort: W.fort, cove: W.cove, tech: W.tech, fair: W.fair, neonSign: W.neonSign } },
+      sidewalkCrossings: W.sidewalkCrossings || [], inst: W.instMeshes || {}, marketFrame: W.marketFrame, fairCirculation: W.fairCirculation, fairMaze: W.fairMaze, fairAttractions: W.fairAttractions, fairAttendants: W.fairAttendants, fairOperatingHours: W.fairOperatingHours, landmarks: { homeGym: W.homeGym, marketHall: W.marketHall, hangar: W.hangar, boxingClub: W.boxingClub, dome: W.dome, arena: W.arena, fort: W.fort, cove: W.cove, tech: W.tech, fair: W.fair, neonSign: W.neonSign } },
     meshes: Object.fromEntries(group.children.filter(o => o.name).map(o => [o.name, o])),
     animate: step => W.animated.push(step),
     dispose() { scene.remove(group); for (const d of disposables) d && d.dispose && d.dispose(); }
@@ -1526,6 +1526,7 @@ function sign(W, o) {
   const FS = 56, pad = o.style === 'letters' ? 11 : 20, en = o.text; o.text = signText(W, en); o.rtl = W.lang === 'he';
   if (o.style === 'blade') { o.cw = 88; o.ch = [...o.text].length * 60 + 2 * pad; }
   else { o.cw = Math.ceil(textW(o.text, FS) * 0.9 + 2 * pad); o.ch = 86; const enW = Math.ceil(textW(en, FS) * 0.9 + 2 * pad); if (o.cw > enW) o.h *= enW / o.cw; }
+  if (o.maxWidth) o.h = Math.min(o.h, o.maxWidth * o.ch / o.cw);
   o.w = o.h * o.cw / o.ch; o.pad = pad; o.fs = FS;
   if (o.board) {
     const fr = frame(o.x, o.z, o.ry), [bx, bz] = fr.p(0, -o.board / 2);
@@ -3016,6 +3017,55 @@ function fairMarquee(W, x, y, z) {
   for (const a of [-2.6,2.6]) pool(W,x+a*.82,z-.28,1.44,'#ffc27b',.24,y+.011);
 }
 
+function fairWalkMarquee(W, x, y, z, yaw, span, keepLegacyPhases) {
+  const fr=frame(x,z,yaw), at=(u,h,v)=>{const [a,b]=fr.p(u*span,v);return [a,y+h,b];};
+  const normal=(u,v)=>[u*Math.cos(yaw)+v*Math.sin(yaw),0,-u*Math.sin(yaw)+v*Math.cos(yaw)];
+  const B = W.solid, H = W.overhead, F = FAIR_TRIM;
+  const box = (batch, lx, ly, lz, w, h, d, tint) => batch.add(P.box, M(...at(lx,ly,lz),w*span,h,d,yaw), C(tint));
+  for (const s of [-1,1]) {
+    const a = s*2.6;
+    box(B,a,0,0,.62,.19,.68,F.plum);
+    box(B,a,.19,0,.44,2.78,.43,F.wine);
+    for (const j of [-1,1]) box(B,a+j*.14,.23,.226,.047,2.70,.055,F.brass);
+    for (const h of [.21,.25,2.65,2.83]) box(B,a,h,0,.52,.062,.53,F.brass);
+    box(B,a,2.89,0,.6,.17,.58,F.plum);
+    box(H,a,3.06,0,.22,.73,.23,F.wine);
+    box(H,a,3.74,0,.30,.083,.31,F.brass);
+    H.add(P.ico1,M(...at(a,3.8,0),.13,.14,.13),C(F.brass));
+  }
+  // The flat lintel and the shallow rising crown are overhead, not invisible walls.
+  box(H,0,2.98,0,5.69,.62,.46,F.plum);
+  box(H,0,2.94,0,5.82,.071,.52,F.brass);
+  for (let k=0;k<14;k++) {
+    const a=-2.9+k*5.8/14,b=-2.9+(k+1)*5.8/14;
+    const curve=u=>3.62+.58*Math.cos(u/2.9*Math.PI/2);
+    const pa=curve(a),pb=curve(b);
+    for (const d of [-1,1]) {
+      const f=d*.227;
+      H.quadF(at(a,3.52,f),at(b,3.52,f),at(b,pb,f),at(a,pa,f),C(F.plum),C(F.wine),normal(0,d));
+      beam(H,at(a,pa,f),at(b,pb,f),.043,C(F.brass));
+    }
+    H.quadF(at(a,pa,-.227),at(b,pb,-.227),at(b,pb,.227),at(a,pa,.227),C(F.brass),C(F.brass),[0,1,0]);
+  }
+  for (const d of [-1,1]) {
+    const face=d*.272;
+    const medal=(u,v)=>at(u,3.86+v,face);
+    H.quadF(medal(-.23,0),medal(0,-.20),medal(.23,0),medal(0,.20),C(F.brass),C(F.cream),normal(0,d));
+    const [sx,sy,sz]=at(0,3.58,face);
+    const plaque=fairSign(W,{text:'MIDNIGHT FAIR',x:sx,y:sy,z:sz,ry:yaw+(d===1?0:Math.PI),h:.45*span,style:'letters',fg:F.cream,glow:'#f9b970',outline:'rgba(40,18,28,.9)'});
+    if(keepLegacyPhases)plaque.legacyPhases=nightSignGlowCount(plaque);
+    for (let k=-8;k<=8;k++) {
+      const u=k*.312;
+      H.add(P.ico,M(...at(u,3.07,face),.042,.047,.042),C(F.cream));
+      fairDetailGlow(W,...at(u,3.105,face+d*.024),'#ffbd76',.42,.58);
+      if(W.NIGHT&&keepLegacyPhases&&k%2===0)R();
+    }
+  }
+  for (const a of [-2.6,2.6]) {
+    const [ax,az]=fr.p(a*.82*span,-.28);pool(W,ax,az,1.65,'#ffc27b',.45,y+.027);
+  }
+}
+
 function fairRestBay(W, x, y, z, yaw) {
   if(W.walk) {
     // A flush stone pullout joins the main path; seating remains outside the through lane.
@@ -3040,6 +3090,16 @@ function fairRestBay(W, x, y, z, yaw) {
   for (const h of [.23,.297]) piece(0,h,-.105,.97,.047,.041,'#a06747');
   for (const u of [-.89,.89]) {
     const [px,pz]=fr.p(u,0);
+    if(W.walk&&u>0){
+      B.add(P.cyl12,M(px,y,pz,.187,.28,.187),C(F.teal));
+      B.add(P.cyl12,M(px,y+.023,pz,.196,.035,.196),C(F.plum));
+      B.add(P.cyl12,M(px,y+.245,pz,.193,.029,.193),C(F.brass));
+      const [mx,mz]=fr.p(u,.085);
+      B.add(P.box,M(mx,y+.275,mz,.195,.052,.136,yaw),C('#1c2c30'));
+      B.add(P.sph,M(px,y+.308,pz,.18,.05,.156),C(F.teal));
+      piece(u,.173,.100,.066,.039,.028,F.brass);
+      continue;
+    }
     B.add(P.cyl12,M(px,y,pz,.213,.176,.213),C(F.teal));
     B.add(P.cyl12,M(px,y+.15,pz,.236,.05,.236),C(F.brass));
     B.add(P.cyl12,M(px,y+.187,pz,.193,.016,.193),C('#514536'));
@@ -3059,6 +3119,15 @@ function fairLaneRow(a,b,distances,side) {
   const nx=-dz*side,nz=dx*side, yaw=Math.atan2(-nx,-nz);
   return distances.map(t=>[a[0]+dx*t+nx*setBack,a[1]+dz*t+nz*setBack,yaw]);
 }
+// Open portals at the paved approach and park-edge connections; only walking
+// gets the larger street furniture. Chart/model positions remain identical.
+const FAIR_GATEWAYS = [
+  { id:'main', x:86, z:3, yaw:0, span:1, path:[[86,4],[86,1.65]] },
+  { id:'west', x:74.55, z:-27.9, yaw:-Math.PI/2, span:.85, path:[[73.1,-27.9],[77.55,-28],[78.40,-28.53],[80,-28]] },
+  { id:'south', x:80, z:-31.1, yaw:Math.PI, span:.86, path:[[80,-32.6],[80,-28]] },
+  { id:'east', x:102.08, z:-7.05, yaw:Math.PI/2, span:.84, path:[[103.55,-7.05],[100.9,-7.05],[99.43,-7.9],[98.34,-8.02]] },
+];
+const FAIR_WALK_LANES = [...FAIR_LANES,...FAIR_GATEWAYS.slice(1).map(g=>g.path)];
 const FAIR_STONE = [[2.15,'#82776a'],[1.98,'#a49a8d']];
 function fairWalkPaving(B,y) {
   const runs=FAIR_LANES.flatMap(path=>path.slice(1).map(([u,v],i)=>{
@@ -3126,6 +3195,25 @@ function fairWalkPaving(B,y) {
   }
 }
 
+// Additional outer approaches use real flush stone, with coarse 2-triangle
+// pavers instead of the dense bevelled core of the historic midway.
+function fairGateAprons(B,y){
+  const edge=C('#777065'), palettes=['#a69c8e','#9c9389','#b4a493','#9e9688'].map(C);
+  for(const {path} of FAIR_GATEWAYS.slice(1))for(let i=1;i<path.length;i++){
+    const [x,z]=path[i-1],[dx,dz]=[path[i][0]-x,path[i][1]-z];
+    const run=Math.hypot(dx,dz),ux=dx/run,uz=dz/run;
+    const point=(l,w,h)=>[x+ux*l+uz*w,y+h,z+uz*l-ux*w];
+    const quad=(a,b,c,d,h,col)=>B.quadF(point(a,c,h),point(a,d,h),point(b,d,h),point(b,c,h),col,col,[0,1,0]);
+    quad(-.035,run+.035,-1.045,1.045,.009,edge);
+    const n=Math.ceil(run/.34);
+    for(let j=0;j<n;j++)for(let w=0;w<6;w++){
+      const a=j*run/n+.012,b=(j+1)*run/n-.012,c=-1.035+w*.345;
+      const col=palettes[Math.floor(hash2(x+j*19,z+w*13)*palettes.length)];
+      quad(a,b,c+.011,c+.334,.016,col);
+    }
+  }
+}
+
 function fairSign(W,s){return sign(W,{...s,fairFixture:true});}
 // Keep new Fair lighting variation independent of the stream that places other districts and cars.
 function fairDetailGlow(W,x,y,z,hex,size,k=1){
@@ -3156,6 +3244,7 @@ const FAIR_TRADES = [
 // Flyers, photographs, prizes and refreshments are non-game booths too,
 // not just the ticket counter. Preserve all authored aerial props.
 const fairTradesIn=W=>W.walk?[]:FAIR_TRADES;
+const fairPath=(W,a)=>W.walk&&a.id==='teal-big-top'?[...a.path.slice(0,2),[90.37,-21.10],[90.36,-22.05],...a.path.slice(2)]:a.path;
 function fairDistrictGround(W,y){
   const B=W.parkTrim;
   // Landings use different masonry finishes without turning into disconnected colored slabs.
@@ -3171,8 +3260,8 @@ function fairDistrictGround(W,y){
     [99.9,-9.74,1.53,1.74,'#8d7c91','#b4a0a8'],     // drop-tower basalt and egg powder
     [89.2,-2.01,1.14,2.06,'#7c8c72','#a9ad8c'],     // maze ticket and exit apron
   ];
-  const runs=[...FAIR_ATTRACTIONS,...fairTradesIn(W).map(o=>({path:o.access}))].flatMap(o=>o.path.slice(1).map(([x,z],i)=>{
-    const a=o.path[i],dx=x-a[0],dz=z-a[1];return [a[0],a[1],dx,dz,dx*dx+dz*dz];}));
+  const runs=[...FAIR_ATTRACTIONS,...fairTradesIn(W).map(o=>({path:o.access}))].flatMap(o=>fairPath(W,o).slice(1).map(([x,z],i)=>{
+    const a=fairPath(W,o)[i],dx=x-a[0],dz=z-a[1];return [a[0],a[1],dx,dz,dx*dx+dz*dz];}));
   const oldRuns=FAIR_LANES.flatMap(o=>o.slice(1).map(([x,z],i)=>{
     const a=o[i],dx=x-a[0],dz=z-a[1];return[a[0],a[1],dx,dz,dx*dx+dz*dz];
   }));
@@ -3238,8 +3327,10 @@ function fairLandscaping(W,y){
     }
   }
   // Grounded amber path bollards and the appropriate entrance side, not a runway down the center.
-  for(const [x,z] of [[88.63,-4.32],[88.64,.19],[91.05,-7.50],[95.78,-7.32],[98.08,-8.94],
-    [87.55,-14.31],[83.04,-15.77],[79.0,-21.25],[79.36,-2.31],[93.54,-21.88],[98.76,-22.89],[90.38,-24.39],[82.24,-4.60]]){
+  for(const [x,z] of (W.walk
+    ? [[88.64,.19],[90.84,-9.2],[95.78,-6.83],[97.36,-9.02],[87.40,-14.1],[82.8,-15.45],[78.37,-21.25],[79.36,-2.31],[93.16,-21.95],[96.95,-23.2],[90.55,-24.72],[81.88,-3.50]]
+    : [[88.63,-4.32],[88.64,.19],[91.05,-7.50],[95.78,-7.32],[98.08,-8.94],
+    [87.55,-14.31],[83.04,-15.77],[79.0,-21.25],[79.36,-2.31],[93.54,-21.88],[98.76,-22.89],[90.38,-24.39],[82.24,-4.60]])){
     B.add(P.cyl8,M(x,y,z,.074,.525,.074),C('#3c4044'));
     B.add(P.cyl8,M(x,y,z,.112,.069,.112),beige);
     R.add(P.cyl8,M(x,y+.50,z,.095,.062,.095),C('#7a6643'));
@@ -3614,6 +3705,224 @@ function fairAttractionPlaques(W,y){
   }
 }
 
+// Keep the original bird's-eye pavilion and its random sequence untouched.
+// The enclosed walking-scale ride uses a support deck, never its roof, in terrain baking.
+function fairBumperPavilion(W,bx,y,bz){
+  const B=new Batch(),R=W.overhead,D=W.parkTrim,deck=.155,fx=3.08,fz=2.05,gate=1.7;
+  const navy=C('#174450'),blue=C('#286773'),rib=C('#e1cfaa'),brass=C('#bb965c'),red=C('#9b5348');
+  const base=C('#57545a'),steel=C('#404c54'),rails=C('#33363a'),slate=C('#555d6b'),gasket=C('#37363e');
+  const p=(x,h,z)=>[bx+x,y+h,bz+z];
+  const put=(b,proto,x,h,z,dx,dy,dz,color,ry=0)=>b.add(proto,M(bx+x,y+h,bz+z,dx,dy,dz,ry),color);
+  const box=(b,x,h,z,dx,dy,dz,c)=>put(b,P.box,x,h,z,dx,dy,dz,c);
+  const bar=(b,a,d,w,c)=>beam(b,p(...a),p(...d),w,c);
+  const pin=(b,x,h,z,r,dt,c)=>put(b,P.cyl8,x,h,z,r,dt,r,c);
+  // Riveted concrete plinth and metal driving surface: .465 m above the fair path.
+  box(B,0,0,0,6.30,.105,4.26,base);
+  box(B,0,.105,0,6.28,.032,4.24,slate);
+  box(B,0,.137,0,6.25,deck-.137,4.20,steel);
+  for(const s of [-1,1]){
+    box(B,0,.071,s*2.136,6.30,.029,.028,rib);
+    box(B,s*3.151,.071,0,.028,.029,4.20,rib);
+  }
+  for(let k=-4;k<=4;k++){
+    const u=k*.69;
+    box(D,u,deck+.0006,0,.013,.0005,4.16,gasket);
+    for(const side of [-1,1])for(const i of [-1,0,1])
+      put(D,P.cyl6,u+i*.18,deck+.001,side*1.96,.022,.005,.022,shade(base,1.18));
+  }
+  for(const s of [-1,1]){
+    box(D,0,deck+.002,s*1.87,5.95,.001,.025,brass);
+    box(D,s*2.982,deck+.002,0,.025,.001,3.75,brass);
+  }
+  // Entry steps and swing gate are closed; this is scenery, not a playable ride.
+  for(const [h,z,d] of [[.052,2.316,.19],[.104,2.185,.19]])
+    box(B,gate,0,z,1.35,h,d,slate);
+  for(const [h,z] of [[.053,2.402],[.105,2.272]])
+    box(D,gate,h,z,1.24,.003,.027,brass);
+  const post=(x,z,heavy=false)=>{
+    box(B,x,0,z,heavy?.143:.10,deck+.48,heavy?.143:.10,navy);
+    box(B,x,0,z,.19,.092,.19,steel);
+    box(B,x,deck+.47,z,.14,.037,.14,brass);
+  };
+  const fence=(x,z,a,d,gate=false)=>{
+    const dx=a-x,dz=d-z,l=Math.hypot(dx,dz),n=Math.ceil(l/.158);
+    const at=(t,h)=>[x+t*dx,deck+h,z+t*dz];
+    // The thick continuous toe guard is visible, no invisible blocking slab.
+    const ry=Math.atan2(-dz,dx);
+    put(B,P.box,(x+a)*.5,deck-.031,(z+d)*.5,l,.15,.19,rails,ry);
+    for(const [h,c,w] of [[.126,rails,.057],[.34,navy,.044],[.465,brass,.050]])
+      bar(B,at(0,h),at(1,h),w,c);
+    for(let k=1;k<n;k++){
+      const [X,h,Z]=at(k/n,.09);box(B,X,h,Z,.026,.367,.026,gate?red:navy);
+    }
+  };
+  const ring=[[-fx,fz],[-fx,-fz],[0,-fz],[fx,-fz],[fx,fz],[gate+.68,fz],[gate-.68,fz],[0,fz],[-fx,fz]];
+  for(let i=0;i<ring.length-1;i++){
+    const [x,z]=ring[i],[a,d]=ring[i+1];post(x,z,i<4||i===5||i===6);
+    fence(x,z,a,d,i===5);
+  }
+  // Gate handles, latch and hinge collars are attached to the real gate bars.
+  box(B,gate,deck+.33,fz+.034,.13,.060,.08,brass);
+  for(const s of [-1,1])for(const h of [.15,.38])
+    box(B,gate+s*.63,deck+h,fz+.028,.085,.064,.048,slate);
+  // Steel columns and an opaque barrel canopy. The underframe/conductor
+  // lattice lives well above the riders, independent of terrain collision.
+  const height=z=>2.08+.54*(1-(z/2.32)**2);
+  for(const x of [-3.09,0,3.09])for(const z of [-2.04,2.04]){
+    box(B,x,0,z,.22,.13,.22,base);
+    box(B,x,.12,z,.102,1.98,.102,navy);
+    box(B,x,.19,z,.144,.108,.144,rib);
+    box(R,x,1.91,z,.143,.157,.143,rib);
+    bar(R,[x,1.82,z],[x+.20*(x>0?-1:1),2.095,z],.041,rib);
+  }
+  const width=3.43;
+  for(let j=0;j<14;j++){
+    const a=lerp(-2.32,2.32,j/14),d=lerp(-2.32,2.32,(j+1)/14);
+    const ha=height(a),hd=height(d),c=j%2?blue:navy;
+    R.quadF(p(-width,ha,a),p(width,ha,a),p(width,hd,d),p(-width,hd,d),c,c,[0,1,0]);
+    R.quadF(p(-width,ha-.022,a),p(width,ha-.022,a),p(width,hd-.022,d),p(-width,hd-.022,d),c,c,[0,-1,0]);
+    for(const x of [-width,-1.72,0,1.72,width])bar(R,[x,ha-.042,a],[x,hd-.042,d],x===0?.037:.046,rib);
+    for(const s of [-1,1]){
+      const x=s*width;
+      R.quadF(p(x,2.065,a),p(x,2.065,d),p(x,hd,d),p(x,ha,a),j%2?navy:blue,navy,[s,0,0]);
+    }
+  }
+  for(const s of [-1,1]){
+    const z=s*2.307;
+    box(R,0,1.95,z,6.95,.157,.102,navy);
+    box(R,0,1.932,z,6.98,.031,.135,brass);
+    box(R,0,2.100,z,6.93,.031,.131,rib);
+    for(let k=0;k<19;k++){
+      const x=-3.29+k*.365;
+      pin(R,x,1.975,z+s*.061,.047,.052,brass);
+      const rr=k%3===0?'#ffde8d':k%3===1?'#ffae62':'#fff0be';
+      put(R,P.ico,x,2.00,z+s*.096,.031,.026,.032,C(rr));
+      if(W.NIGHT)fairDetailGlow(W,bx+x,y+2.015,bz+z+s*.122,rr,.48,.72);
+    }
+  }
+  for(let k=-6;k<=6;k++){
+    const x=k*.49;
+    bar(R,[x,1.56,-2.13],[x,1.56,2.13],.012,rails);
+  }
+  for(let k=-3;k<=3;k++){
+    const z=k*.67;
+    bar(R,[-3.15,1.56,z],[3.15,1.56,z],.013,rails);
+    for(const s of [-1,1])bar(R,[s*3.11,1.56,z],[s*3.11,height(z)-.07,z],.018,rails);
+  }
+  for(const x of [-2.3,-.76,.76,2.3]) {
+    box(R,x,1.69,0,.64,.049,.16,slate);
+    box(R,x,1.679,0,.54,.012,.121,C('#ffedcb'));
+    if(W.NIGHT){fairDetailGlow(W,bx+x,y+1.678,bz,'#ffe5b8',.56,.40);pool(W,bx+x,bz,1.44,'#f7c390',.38,y+deck+.003);}
+  }
+  const g=B.geometry(),m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.80});
+  const model=new THREE.Mesh(g,m);model.name='Midnight Fair bumper pavilion deck and safety fence';
+  model.userData.fwSolid=true;model.receiveShadow=true;W.group.add(model);W.disposables.push(g,m);
+  if(W.NIGHT){pool(W,bx+gate,bz+2.3,1.1,'#f7c497',.37,y+.008);}
+  fairBumperCars(W,bx,y+deck,bz);
+}
+
+function fairBumperCars(W,bx,deck,bz){
+  const skin=new Batch(),kit=new Batch(),black=C('#28272b'),rubber=C('#34333b');
+  const leather=C('#6e4340'),chrome=C('#b8b5af'),matte=C('#4e474b'),glass=C('#f9df9b'),ruby=C('#d66545');
+  const P0=(x,y,z)=>[x,y,z], N=18, arcs=[];
+  for(let i=0;i<N;i++)arcs.push([Math.sin(i/N*TAU),Math.cos(i/N*TAU)]);
+  // Rounded rubber ring touches the floor at the chassis, tapered pressed-metal
+  // body has an inset cockpit, not a solid oval under an attached seat.
+  const rim=(row,i)=>{
+    const [w,h,l,z=0]=row,[a,b]=arcs[i%N];
+    return P0(a*w*(b>.4?.928:1),h,b*l+z);
+  };
+  const rings=(B,rows,colors)=>{
+    for(let k=0;k<rows.length-1;k++)for(let i=0;i<N;i++){
+      const [a,b]=arcs[i];B.quadF(rim(rows[k],i),rim(rows[k],i+1),rim(rows[k+1],i+1),rim(rows[k+1],i),
+        colors[k+1],colors[k],k===rows.length-2&&B===skin?[0,1,0]:[a,.25,b]);
+    }
+  };
+  rings(kit,[[.274,.014,.371],[.306,.032,.418],[.302,.079,.416],[.281,.096,.395]],[black,rubber,black,matte]);
+  rings(skin,[[.266,.082,.382],[.287,.111,.389],[.269,.192,.374],[.234,.228,.339],[.145,.173,.208,-.035]],
+    ['#a5a6a3','#e6e1dc','#fffaf4','#fffdfa','#c0b8b0'].map(C));
+  const part=(g,x,h,z,sx,sy,sz,c,ry=0)=>
+    kit.add(g,M(x,h,z,sx,sy,sz,ry),c);
+  part(P.cyl12,0,.0009,0,.268,.001,.38,C('#343943'));
+  part(P.box,0,.12,-.022,.284,.036,.418,black);
+  part(P.box,0,.164,-.117,.243,.042,.183,leather);
+  part(P.box,0,.195,-.213,.267,.125,.052,leather);
+  part(P.box,0,.210,.111,.271,.051,.105,matte);
+  part(P.cyl8,0,.250,.095,.017,.068,.017,chrome);
+  part(P.cyl12,0,.314,.084,.061,.011,.061,black);
+  part(P.cyl8,0,.324,.084,.021,.009,.021,chrome);
+  for(const s of [-1,1]){
+    part(P.ico,s*.134,.167,.304,.045,.026,.022,chrome);
+    part(P.ico,s*.134,.171,.329,.033,.020,.012,glass);
+    part(P.ico,s*.124,.144,-.345,.037,.014,.015,ruby);
+    part(P.box,s*.231,.116,-.005,.043,.035,.136,chrome);
+  }
+  part(P.cyl8,.207,.203,-.208,.025,.052,.025,black);
+  part(P.cyl6,.207,.25,-.208,.008,1.56-.25-(deck-LAND_Y),.008,chrome);
+  part(P.box,.207,1.56-(deck-LAND_Y)-.013,-.208,.068,.016,.036,chrome);
+  const count=7,colors=['#d93954','#f1aa37','#2aabaf','#2e6ac2','#8359ba','#72a756','#cd657a'];
+  const instance=(b,name,rough,metal)=>{
+    const g=b.geometry(),mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:rough,metalness:metal});
+    const o=new THREE.InstancedMesh(g,mat,count);
+    o.name=name;o.userData.fwSolid=false;o.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    o.frustumCulled=false; // explicit attraction-distance gate below, rather than a stale origin-based box
+    W.group.add(o);W.disposables.push(g,mat);return o;
+  };
+  const a=instance(skin,'Midnight Fair bumper car colored shells',.36,.12), b=instance(kit,'Midnight Fair bumper car trim and power shoes',.71,.08);
+  colors.forEach((v,i)=>a.setColorAt(i,C(v)));
+  const slots=[[-2.05,-.98],[0,-1.12],[1.94,-.96],[-2.18,.87],[-.74,.97],[.69,.75],[2.13,.77]];
+  const cars=slots.map(([x,z],i)=>({x,z,u:0,v:0,yaw:.72+i*.89,phase:i*1.97}));
+  const radius=.446,xMax=2.518,zMax=1.389;
+  function advance(h,t){
+    for(const [i,q] of cars.entries()){
+      const heading=t*(i%2?-.32:.26)+q.phase+Math.sin(t*.21+q.phase)*.85;
+      q.u=lerp(q.u,Math.sin(heading)*(.44+(i%3)*.055),h*1.2);
+      q.v=lerp(q.v,Math.cos(heading)*(.44+(i%3)*.055),h*1.2);
+      q.u-=q.x*.07*h;q.v-=q.z*.10*h;
+      q.x+=q.u*h;q.z+=q.v*h;
+      if(Math.abs(q.x)>xMax)q.u*=-.47;
+      if(Math.abs(q.z)>zMax)q.v*=-.47;
+      q.x=clamp(q.x,-xMax,xMax);q.z=clamp(q.z,-zMax,zMax);
+    }
+    for(let k=0;k<5;k++)for(let i=0;i<count;i++)for(let j=i+1;j<count;j++){
+      const q=cars[i],r=cars[j],dx=r.x-q.x,dz=r.z-q.z,d=Math.hypot(dx,dz);
+      if(d>=2*radius)continue;
+      const x=d?dx/d:1,z=d?dz/d:0,space=(2*radius-d+.0007)*.5;
+      q.x=clamp(q.x-x*space,-xMax,xMax);r.x=clamp(r.x+x*space,-xMax,xMax);
+      q.z=clamp(q.z-z*space,-zMax,zMax);r.z=clamp(r.z+z*space,-zMax,zMax);
+      const close=(q.u-r.u)*x+(q.v-r.v)*z;
+      if(close>0){const j=close*.61;q.u-=j*x;q.v-=j*z;r.u+=j*x;r.v+=j*z;}
+    }
+    for(const q of cars)if(Math.hypot(q.u,q.v)>.045){
+      const want=Math.atan2(q.u,q.v),d=Math.atan2(Math.sin(want-q.yaw),Math.cos(want-q.yaw));
+      q.yaw+=clamp(d,-2.16*h,2.16*h);
+    }
+  }
+  function draw(){
+    for(let i=0;i<count;i++){
+      const q=cars[i],mat=M(bx+q.x,deck,bz+q.z,1,1,1,q.yaw);
+      a.setMatrixAt(i,mat);b.setMatrixAt(i,mat);
+    }
+    a.instanceMatrix.needsUpdate=b.instanceMatrix.needsUpdate=true;
+  }
+  draw();
+  // The show operates after dark. Daytime scenery parks the same cars on the deck.
+  // Fixed simulation steps, two draw calls, and no update across town.
+  let sim=0,acc=0;
+  W.animated.push((t,dt,camera)=>{
+    if(camera){
+      const p=camera.position,s=W.scale;
+      a.visible=b.visible=Math.hypot(p.x-bx*s,p.z-bz*s)<86;
+      if(!a.visible)return;
+    }
+    if(!W.NIGHT)return;
+    const h=1/60;
+    acc+=Math.min(Math.max(dt,0),.08);
+    while(acc>=h){acc-=h;sim+=h;advance(h,sim);}
+    draw();
+  });
+}
+
 /* ---- Midnight Fairground */
 function fairground(W) {
   const area = [[73, -33], [103, -33], [103, 3.2], [73, 3.2]];
@@ -3625,7 +3934,7 @@ function fairground(W) {
     if(!W.walk) for(const [w,col] of FAIR_STONE)for(const p of FAIR_LANES)line(p,w,col);
   });
   const y = LAND_Y;
-  if(W.walk)fairWalkPaving(W.parkTrim,y);
+  if(W.walk){fairWalkPaving(W.parkTrim,y);fairGateAprons(W.parkTrim,y);}
   fairDistrictGround(W,y);
   fairLandscaping(W,y);
   // Ferris wheel facing the camera, rotating
@@ -3638,17 +3947,24 @@ function fairground(W) {
   fairCarousel(W,84,-20,y);
   fairHauntedHouse(W,y);
   fairMaze(W,y);
-  fairMarquee(W,86,y,3);
-  fairRestBay(W,87.61,y,-4.35,-Math.PI/2);
-  fairRestBay(W,81.61,y,-24.1,-Math.PI/2);
+  if (W.walk) {
+    for (const g of FAIR_GATEWAYS) fairWalkMarquee(W,g.x,y,g.z,g.yaw,g.span,g.id==='main');
+    for (const bay of FAIR_STREET_REST) fairRestBay(W,bay.x,y,bay.z,bay.yaw);
+  } else {
+    fairMarquee(W,86,y,3);
+    fairRestBay(W,87.61,y,-4.35,-Math.PI/2);
+    fairRestBay(W,81.61,y,-24.1,-Math.PI/2);
+  }
   // stalls, string lights and the crowd
-  const kioskCollision = new Batch(), [ksx, ksy, ksz] = FAIR_KIOSK_SCALE;
+  const kioskCollision = new Batch();
   const entrance=FAIR_LANES[0], spur=FAIR_LANES[1];
   const rows = [
     ...fairLaneRow(spur[2],spur[3],[1.05,2.70,4.35],-1),
     ...fairLaneRow(entrance[0],entrance[1],[2.05,3.57,5.09],1),
     ...fairLaneRow(entrance[0],entrance[1],[2.05,3.57,5.09],-1)
   ];
+  // Put the real boxing game inside the Fair instead of at the marquee.
+  if(W.walk) [rows[1],rows[3]]=[rows[3],rows[1]];
   const booths = rows.map(([x,z])=>[x,z]);
   for (let k = 0; k < 9; k++) {
     // Retain RNG consumption; move the booths outside the authored boarding platform.
@@ -3656,6 +3972,7 @@ function fairground(W) {
     const [x,z,yaw] = rows[k];
     fairKiosk(W, x, y, z, k, yaw);
     if (W.walk) {
+      const [ksx,ksy,ksz]=fairKioskScale(W,k);
       // Low stall hardware only; the invisible proxy shares the new scaled base, not the old footprint.
       kioskCollision.add(P.box, M(x, y, z, 1.50 * ksx, .95 * ksy, 1.10 * ksz, yaw), C('#ffffff'));
     }
@@ -3665,38 +3982,54 @@ function fairground(W) {
   trades.forEach(o=>fairTradeKiosk(W,y,o));
   const theme=['ring-toss','duck-targets','ball-toss','boxing','high-striker'];
   W.fairAttendants=rows.map(([x,z,yaw],i)=>({id:'fair-booth-'+(i+1),kind:'stall',theme:theme[[0,1,2,3,4,0,2,1,4][i]],
-    x:x-.59*Math.sin(yaw)+.41*Math.cos(yaw),z:z-.59*Math.cos(yaw)-.41*Math.sin(yaw),yaw}));
+    x:x-.59*Math.sin(yaw)+.41*Math.cos(yaw),z:z-.59*Math.cos(yaw)-.41*Math.sin(yaw),yaw,
+    // Keep original entry-reference anchors (the payment rings use them).
+    // At street height the attendant stands on the counter's shoulder instead of behind its rear wall.
+    ...(W.walk?{present:[.68,.79,.93].flatMap(v=>[.48,-.48,.57,-.57].map(u=>frame(x,z,yaw).p(u,v)))}:{})}));
   for(const o of trades)W.fairAttendants.push({id:o.id,kind:'stall',theme:o.theme,x:o.attend?.[0]??o.x-.58*Math.sin(o.yaw),z:o.attend?.[1]??o.z-.58*Math.cos(o.yaw),yaw:o.yaw});
   for(const {id,theme,attend:[x,z,yaw]} of FAIR_ATTRACTIONS)W.fairAttendants.push({id,kind:'attraction',theme,x,z,yaw});
-  W.fairAttractions=FAIR_ATTRACTIONS.map(({attend,...a})=>({...a,path:a.path.map(p=>p.slice())})).concat(
+  W.fairAttractions=FAIR_ATTRACTIONS.map(({attend,...a})=>({...a,path:fairPath(W,a).map(p=>p.slice())})).concat(
     trades.map(o=>({id:o.id,theme:o.theme,playability:'decorative',path:o.access.map(p=>p.slice())})));
   if (W.walk) {
     const geometry = kioskCollision.geometry(), material = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
     const proxy = new THREE.Mesh(geometry, material); proxy.name = 'Fair kiosks collision';
     proxy.userData.fwSolid = true; proxy.userData.booths = booths; proxy.userData.rows = rows; W.group.add(proxy); W.disposables.push(geometry, material);
   }
-  const strands = [[[74, 2.4], [83, -4]], [[89, 2.4], [96, -6]], [[80, -14], [92, -21]], [[76, -29], [94, -31]]];
+  const originalStrands = [[[74, 2.4], [83, -4]], [[89, 2.4], [96, -6]], [[80, -14], [92, -21]], [[76, -29], [94, -31]]];
+  // Walking fixtures stay in the verge/planting margins, not at the Ferris
+  // boarding turn, booth counter queues, or the through-lane centreline.
+  const strands = W.walk ? FAIR_STREET_STRANDS : originalStrands;
+  if (W.walk) for(let i=0;i<4*11;i++){
+    if(!W.NIGHT)pick(['#f2c14e','#e8473b','#8fe3db']);
+    pick(['#ffcf6a','#ff6fb5','#8f7bff','#7dffdf']);
+    if(W.NIGHT)R();
+  }
   const poles = new Batch(), cableBatch = W.walk ? W.overhead : W.solid;
   const enamel = C('#302e37'), brass = C('#a18056'), wire = C('#333039');
-  const ropeY = y + 2.35, pools = ['#ffb05e', '#ffb66c', '#eab4c8', '#bcaaff'];
+  const ropeY = y + (W.walk ? 2.82 : 2.35), pools = ['#ffb05e', '#ffb66c', '#eab4c8', '#bcaaff'];
+  const anchored=new Set();
   strands.forEach(([a, b], i) => {
     for (const [x, z] of [a, b]) {
-      poles.add(P.cyl8, M(x, y, z, .095, 2.43, .095), enamel);
+      const key=x+','+z;if(anchored.has(key))continue;anchored.add(key);
+      poles.add(P.cyl8, M(x, y, z, .095, ropeY-y+.08, .095), enamel);
       poles.add(P.cyl8, M(x, y, z, .17, .16, .17), enamel);
       poles.add(P.cyl8, M(x, ropeY - .03, z, .133, .062, .133), brass);
-      poles.add(P.ico, M(x, y + 2.43, z, .074, .063, .074), brass);
+      poles.add(P.ico, M(x, ropeY + .08, z, .074, .063, .074), brass);
     }
-    let prev = null; const n = 12;
+    let prev = null; const n = W.walk ? Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.68) : 12;
     for (let k = 0; k <= n; k++) {
       const f = k / n, pt = [lerp(a[0], b[0], f), ropeY - Math.sin(Math.PI * f) * .42, lerp(a[1], b[1], f)];
       if (prev) beam(cableBatch, prev, pt, .028, wire);
       if (k && k < n) {
         const [x, h, z] = pt;
         cableBatch.add(P.cyl6, M(x, h - .084, z, .035, .087, .035), enamel);
-        cableBatch.add(P.ico, M(x, h - .108, z, .078, .087, .078), C(W.NIGHT ? '#fff3c4' : pick(['#f2c14e', '#e8473b', '#8fe3db'])));
-        glow(W, x, h - .077, z, pick(['#ffcf6a', '#ff6fb5', '#8f7bff', '#7dffdf']), .8, .8);
+        const jewel=['#ffcf6a','#f797a9','#b2a7fa','#92ead0'];
+        const tint=W.walk ? jewel[(k+i*3)%jewel.length] : (W.NIGHT ? '#fff3c4' : pick(['#f2c14e','#e8473b','#8fe3db']));
+        cableBatch.add(P.ico, M(x, h - .108, z, .078, .087, .078), C(tint));
+        if(W.walk)fairDetailGlow(W,x,h-.076,z,tint,.69,.72);
+        else glow(W,x,h-.077,z,pick(['#ffcf6a','#ff6fb5','#8f7bff','#7dffdf']),.8,.8);
         // Rounded lanterns and stitched pennants alternate on the same supported cable.
-        if (k%2===0) {
+        if (k%(W.walk?3:2)===0) {
           const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz),ux=dx/l,uz=dz/l;
           const fcol=C([FAIR_TRIM.wine,FAIR_TRIM.cream,FAIR_TRIM.teal,FAIR_TRIM.brass][(i+k/2)%4]);
           const dst=(u,v,w=0)=>[x+ux*u-uz*w,h+v,z+uz*u+ux*w];
@@ -3708,7 +4041,7 @@ function fairground(W) {
       }
       prev = pt;
     }
-    for (const f of [.29, .71]) pool(W, lerp(a[0], b[0], f), lerp(a[1], b[1], f), 1.9, pools[i], .23, y + .01);
+    for (const f of (W.walk?[.23,.5,.77]:[.29,.71])) pool(W, lerp(a[0], b[0], f), lerp(a[1], b[1], f), W.walk?1.90:1.9, pools[i%pools.length], W.walk?.32:.23, W.walk?y+.029:y+.01);
   });
   const poleGeo = poles.geometry(), poleMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .68 });
   const poleMesh = new THREE.Mesh(poleGeo, poleMat);
@@ -3718,6 +4051,7 @@ function fairground(W) {
   poleMesh.receiveShadow = true;
   W.group.add(poleMesh);
   W.disposables.push(poleGeo, poleMat);
+  if(W.walk)W.fairCirculation={gates:FAIR_GATEWAYS,rest:FAIR_STREET_REST,strands,lanes:FAIR_WALK_LANES};
   // Preserve the original placement and later heading draws without displaying placeholder Fair figures.
   for (let k = 0; k < 60; k++) addInst(W,'people',{x:rnd(75,101),y,z:rnd(-31,1),s:1,color:pick(PAL.car),retiredFairPerson:true});
   // Keep the town RNG stable when replacing arbitrary ground spill positions.
@@ -3731,50 +4065,53 @@ function fairground(W) {
   glow(W, tx, y + 14, tz, '#ff5fb0', 1.6, 1);
   if (W.NIGHT) for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; glow(W, tx + Math.cos(a) * 1.3, y + 8.5, tz + Math.sin(a) * 1.3, k % 2 ? '#ffd34a' : '#ff5fb0', 1.1, .9); }
   for (let k = 0; k < 7; k++) glow(W, tx, y + 1.5 + k * 1.6, tz + .35, '#b47bff', .9, .8);
-  // bumper cars pavilion
-  const bx = 78.5, bz = -1.2;
-  W.solid.add(P.box, M(bx, y, bz, 6.4, .08, 4.2), C('#2b2f3a'));
-  for (const [sx, sz] of [[-3, -1.9], [3, -1.9], [-3, 1.9], [3, 1.9], [0, -1.9], [0, 1.9]]) rod(W.solid, [bx + sx, y, bz + sz], [bx + sx, y + 2.2, bz + sz], .07, C('#e9e4f2'));
-  W.solid.add(P.box, M(bx, y + 2.2, bz, 6.8, .35, 4.6), C('#6b3fa0'));
-  for (let k = 0; k < 9; k++) W.solid.add(P.box, M(bx - 3.1 + k * .78, y + 2.2, bz + 2.31, .39, .35, .02), C(k % 2 ? '#f28c28' : '#ffd34a'));
-  // The map view keeps the original miniatures. Walking view alone gains
-  // rounded rubber bumpers, painted shells, seats and controller poles.
-  const carFloor=new Batch(), carLook=new Batch();
-  const rubber=C('#262533'), edge=C('#454553'), seat=C('#352c36'), silver=C('#afabbc');
-  for (let k = 0; k < 7; k++) {
-    // Preserve every earlier draw, in exactly its existing order.
+  // Preserve the original overhead model and random draws, including all
+  // subsequent district lighting and world placement.
+  const bx=78.5,bz=-1.2;
+  if(!W.walk){
+    W.solid.add(P.box,M(bx,y,bz,6.4,.08,4.2),C('#2b2f3a'));
+    for(const [sx,sz] of [[-3,-1.9],[3,-1.9],[-3,1.9],[3,1.9],[0,-1.9],[0,1.9]])
+      rod(W.solid,[bx+sx,y,bz+sz],[bx+sx,y+2.2,bz+sz],.07,C('#e9e4f2'));
+    W.solid.add(P.box,M(bx,y+2.2,bz,6.8,.35,4.6),C('#6b3fa0'));
+    for(let k=0;k<9;k++)W.solid.add(P.box,M(bx-3.1+k*.78,y+2.2,bz+2.31,.39,.35,.02),C(k%2?'#f28c28':'#ffd34a'));
+  }
+  for(let k=0;k<7;k++){
     const x=bx+rnd(-2.4,2.4),z=bz+rnd(-1.5,1.5),yaw=rnd(0,TAU);
     const color=C(pick(['#e8473b','#f2c14e','#2fa59a','#3c7fc0','#d63d6d']));
-    (W.walk?carFloor:W.solid).add(P.box,M(x,y+.08,z,.55,.3,.4,yaw),color);
-    if(!W.walk)continue;
-    const f=frame(x,z,yaw);
-    const part=(p,lx,lz,h,sx,sy,sz,c,turn=0)=>{
-      const [px,pz]=f.p(lx,lz);
-      carLook.add(p,M(px,y+h,pz,sx,sy,sz,yaw+turn),c);
-    };
-    part(P.cyl12,0,0,.081,.258,.055,.197,rubber);
-    part(P.cyl12,0,0,.136,.235,.067,.179,color);
-    part(P.cyl12,0,.071,.203,.214,.034,.104,shade(color,1.12));
-    part(P.box,0,-.063,.202,.284,.042,.15,seat);
-    part(P.box,0,-.132,.23,.279,.097,.036,seat);
-    part(P.cyl8,0,.040,.235,.018,.075,.018,silver);
-    part(P.cyl12,0,.040,.307,.057,.013,.057,edge);
-    for(const side of [-1,1])part(P.ico,side*.115,.137,.241,.036,.017,.026,C('#f9cf8e'));
-    part(P.cyl6,.18,-.136,.182,.008,.63,.008,silver);
-    part(P.ico,.18,-.136,.811,.013,.014,.013,C('#c8bec9'));
+    if(!W.walk)W.solid.add(P.box,M(x,y+.08,z,.55,.3,.4,yaw),color);
   }
-  if(W.walk){
-    const make=(batch,name,material,solid)=>{const g=batch.geometry(),m=new THREE.Mesh(g,material);m.name=name;m.userData.fwSolid=solid;m.receiveShadow=!solid;W.group.add(m);W.disposables.push(g,material);};
-    make(carFloor,'Midnight Fair bumper car unchanged collision',new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false}),true);
-    make(carLook,'Midnight Fair detailed bumper cars',new THREE.MeshStandardMaterial({vertexColors:true,roughness:.65}),false);
+  if(W.NIGHT){
+    for(let k=0;k<10;k++){
+      if(W.walk)R();
+      else glow(W,bx-3.2+k*.71,y+2.5,bz+2.4,k%2?'#ffd34a':'#ff8a2a',.9,.9);
+    }
+    if(!W.walk)pool(W,bx,bz,4,'#b47bff',.5,y+.1);
   }
-  if (W.NIGHT) { for (let k = 0; k < 10; k++) glow(W, bx - 3.2 + k * .71, y + 2.5, bz + 2.4, k % 2 ? '#ffd34a' : '#ff8a2a', .9, .9); pool(W, bx, bz, 4, '#b47bff', .5, y + .1); }
+  if(W.walk)fairBumperPavilion(W,bx,y,bz);
   fairAttractionPlaques(W,y);
   W.fairOperatingHours={activities:'night', attendants:'night', publicPaths:'always', maze:'always'};
   W.fair = { x: 88, z: -14, top: 20 };
 }
 // Free Walk scale: 2.8 m counter width, 1.8 m base depth and 1.09 m worktop.
-const FAIR_KIOSK_SCALE = [.60, .381, .54];
+const FAIR_KIOSK_SCALE = [.60, .381, .54]; // authored aerial mesh, unchanged
+// Most constrained centres are 1.52 map units apart. A 1.28 map-unit canopy
+// (3.83m in the street) leaves a physical break without narrowing the aisle.
+const FAIR_WALK_KIOSK_SCALE = [.76, .445, .61];
+const fairKioskScale = (W,k) => !W.walk?FAIR_KIOSK_SCALE:k===0?[.68,.445,.56]:FAIR_WALK_KIOSK_SCALE;
+const FAIR_STREET_REST = [
+  {x:88.1,z:-4.52,yaw:0},{x:81.62,z:-24.1,yaw:-Math.PI/2},
+  {x:83.93,z:4.14,yaw:Math.PI/2},{x:93.24,z:-5.07,yaw:Math.PI},
+  {x:85.96,z:-18.22,yaw:Math.PI*.2},{x:92.31,z:-25.23,yaw:Math.PI*.14},
+  {x:77.1,z:-29.37,yaw:.18},
+];
+const FAIR_STREET_STRANDS = [
+  [[83.43,3.65],[88.64,3.65]], [[82.98,-3.49],[89.60,-2.98]],
+  [[84.10,-10.66],[88.49,-5.34]], [[90.81,-9.22],[95.40,-6.06]],
+  [[95.40,-6.06],[100.72,-6.25]], [[84.10,-10.66],[89.78,-13.91]],
+  [[79.28,-12.08],[85.18,-14.99]], [[78.15,-17.16],[86.72,-17.82]],
+  [[79.06,-22.36],[86.51,-23.33]], [[86.51,-23.33],[94.1,-23.12]],
+  [[76.51,-30.12],[83.18,-30.23]], [[83.18,-30.23],[90.18,-29.63]],
+];
 const FAIR_GAMES = ['RING TOSS','DUCK TARGETS','BALL TOSS','BOXING','HIGH STRIKER'];
 function fairKiosk(W, x, y, z, k, yaw) {
   const kind=[0,1,2,3,4,0,2,1,4][k];
@@ -3786,7 +4123,7 @@ function fairKiosk(W, x, y, z, k, yaw) {
     ['#2d625d','#f1deaf','#604032','#dbaa5b'],
   ][kind].map(C);
   const brass=C('#b88a4d'), dark=C('#352a2a'), ivory=C('#f5dcb2'), R=W.overhead;
-  const [sx,sy,sz]=FAIR_KIOSK_SCALE, fr=frame(x,z,yaw), rotation=new THREE.Matrix4().makeRotationY(yaw);
+  const [sx,sy,sz]=fairKioskScale(W,k), fr=frame(x,z,yaw), rotation=new THREE.Matrix4().makeRotationY(yaw);
   const shift=v=>v+Math.max(0,v-.95)*.19;
   const at=(u,h,v)=>{const [a,b]=fr.p(u*sx,v*sz); return [a,y+shift(h)*sy,b];};
   const put=(geo,u,h,v,w,t,d,col,rx=0,ry=0)=>{
@@ -3823,10 +4160,22 @@ function fairKiosk(W, x, y, z, k, yaw) {
     }
   }
   beam(R,panel(-.845,2.351,0),panel(.845,2.351,0),.025,brass);
-  const [sx0,by,sz0]=at(0,2.02,.7311);
-  box(0,1.79,.656,1.35,.245,.067,dark);
-  box(0,1.79,.698,1.38,.026,.03,brass);
-  sign(W,{text:FAIR_GAMES[kind],x:sx0,y:by-.022,z:sz0,ry:yaw,h:.084,style:'letters',fg:'#ffe6b5',glow:'#ffd195',outline:'rgba(37,19,23,.9)'});
+  if(W.walk){
+    // A full-width enamel fascia, positioned below the ridge and in front of the canvas.
+    // Keep the area of the plaque fixed across languages and leave room for the brass border.
+    box(0,1.755,.653,1.67,.51,.12,dark);
+    box(0,1.775,.757,1.60,.462,.036,brass);
+    box(0,1.80,.784,1.54,.412,.027,shade(cloth,.48));
+    const [a,b,c]=at(0,2.222,.815);
+    sign(W,{text:FAIR_GAMES[kind],x:a,y:b,z:c,ry:yaw,h:.186,maxWidth:1.45*sx,style:'letters',
+      fg:'#fff2cc',glow:'#ffe1a2',outline:'rgba(33,22,22,.96)'});
+    for(const u of [-.762,.762])for(const h of [1.837,2.177])orb(u,h,.816,.024,.024,.024,ivory);
+  }else{
+    const [sx0,by,sz0]=at(0,2.02,.7311);
+    box(0,1.79,.656,1.35,.245,.067,dark);
+    box(0,1.79,.698,1.38,.026,.03,brass);
+    sign(W,{text:FAIR_GAMES[kind],x:sx0,y:by-.022,z:sz0,ry:yaw,h:.084,style:'letters',fg:'#ffe6b5',glow:'#ffd195',outline:'rgba(37,19,23,.9)'});
+  }
   for(const u of [-.60,-.40,.40,.60]){
     const q=at(u,1.83,.701);
     orb(u,1.83,.701,.026,.026,.026,ivory);

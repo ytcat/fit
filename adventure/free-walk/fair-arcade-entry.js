@@ -1,14 +1,15 @@
-/* Actual street entrances for two staffed skill booths. Never debit just for entering a ring. */
+/* Actual street entrances for three staffed skill booths. Never debit just for entering a ring. */
 (() => {
   'use strict';
   const catalog = [
     { station:'fair-booth-3', game:'basket-toss', theme:'ball-toss', api:'FairBasketGame' },
-    { station:'fair-booth-4', game:'boxing-machine', theme:'boxing', api:'FairBoxingGame' }
+    { station:'fair-booth-4', game:'boxing-machine', theme:'boxing', api:'FairBoxingGame' },
+    { station:'fair-booth-5', game:'high-striker', theme:'high-striker', api:'FairStrikerGame' }
   ];
   const locale = {
-    en: { basket:'Three Basket Toss', boxing:'The Midnight Bell', closed:'Closed. Opens during night chapters or missions.',route:'Finish the current story route to play.',enter:'Play', pay:'Pay 5 coins and play', cancel:'Cancel', back:'Back to the fair', retry:'Retry saving', occupied:'A game is occupied in another tab.', low:'You need 5 earned coins.', fault:'The booth could not open. No coins were charged.', save:'Could not save this round.', basketRule:'Five throws. Land one ball in each basket to win 15 coins.', boxingRule:'Three punches. Score at least 1,050 on one punch to win 5 to 15 coins.', lost:'Round complete. No prize this time.', ended:'Round ended. No prize.', won:n=>'Prize: '+n+' coins.' },
-    he: { basket:'קליעה לשלושה סלים', boxing:'פעמון חצות', closed:'סגור. נפתח בפרקים או במשימות שמתרחשים בלילה.',route:'כדי לשחק, סיימו קודם את המסלול הנוכחי של הסיפור.',enter:'לשחק', pay:'לשלם 5 מטבעות ולשחק', cancel:'ביטול', back:'חזרה ליריד', retry:'לנסות לשמור שוב', occupied:'משחק יריד כבר פעיל בכרטיסייה אחרת.', low:'צריך להרוויח 5 מטבעות לפני המשחק.', fault:'הביתן לא נפתח. לא חויבתם במטבעות.', save:'שמירת הסיבוב לא הצליחה.', basketRule:'חמש זריקות. קלעו כדור אחד לכל סל כדי לזכות ב־15 מטבעות.', boxingRule:'שלוש מכות. השיגו לפחות 1,050 נקודות במכה אחת כדי לזכות ב־5 עד 15 מטבעות.', lost:'הסיבוב הסתיים. הפעם אין פרס.', ended:'הסיבוב הסתיים ללא פרס.', won:n=>'זכיתם ב־'+n+' מטבעות.' },
-    ru: { basket:'Три корзины', boxing:'Полуночный колокол', closed:'Закрыто. Открывается в ночных главах и заданиях.',route:'Сначала завершите текущий сюжетный маршрут.',enter:'Играть', pay:'Заплатить 5 монет и играть', cancel:'Отмена', back:'На ярмарку', retry:'Повторить сохранение', occupied:'В другой вкладке уже идёт игра.', low:'Нужно заработать 5 монет.', fault:'Павильон не открылся. Монеты не списаны.', save:'Не удалось сохранить раунд.', basketRule:'Пять бросков. Попадите в каждую корзину, чтобы выиграть 15 монет.', boxingRule:'Три удара. Наберите не менее 1 050 очков одним ударом и выиграйте от 5 до 15 монет.', lost:'Раунд окончен. Приза нет.', ended:'Раунд завершён без приза.', won:n=>'Приз: '+n+' монет.' }
+    en: { basket:'Three Basket Toss', boxing:'The Midnight Bell',striker:'High Striker',strikerRule:'Three swings. Hold to build power, then release. 1,000 points wins 10 coins; 1,500 wins 15.', closed:'Closed. Opens during night chapters or missions.',route:'Finish the current story route to play.',enter:'Play', pay:'Pay 5 coins and play', cancel:'Cancel', back:'Back to the fair', retry:'Retry saving', occupied:'A game is occupied in another tab.', low:'You need 5 earned coins.', fault:'The booth could not open. No coins were charged.', save:'Could not save this round.', basketRule:'Five throws. Land one ball in each basket to win 15 coins.', boxingRule:'Three punches. Score at least 1,050 on one punch to win 5 to 15 coins.', lost:'Round complete. No prize this time.', ended:'Round ended. No prize.', won:n=>'Prize: '+n+' coins.' },
+    he: { basket:'קליעה לשלושה סלים', boxing:'פעמון חצות',striker:'מבחן הפטיש',strikerRule:'שלוש מכות. החזיקו כדי לצבור כוח ושחררו. 1,000 נקודות מזכות ב־10 מטבעות ו־1,500 ב־15.', closed:'סגור. נפתח בפרקים או במשימות שמתרחשים בלילה.',route:'כדי לשחק, סיימו קודם את המסלול הנוכחי של הסיפור.',enter:'לשחק', pay:'לשלם 5 מטבעות ולשחק', cancel:'ביטול', back:'חזרה ליריד', retry:'לנסות לשמור שוב', occupied:'משחק יריד כבר פעיל בכרטיסייה אחרת.', low:'צריך להרוויח 5 מטבעות לפני המשחק.', fault:'הביתן לא נפתח. לא חויבתם במטבעות.', save:'שמירת הסיבוב לא הצליחה.', basketRule:'חמש זריקות. קלעו כדור אחד לכל סל כדי לזכות ב־15 מטבעות.', boxingRule:'שלוש מכות. השיגו לפחות 1,050 נקודות במכה אחת כדי לזכות ב־5 עד 15 מטבעות.', lost:'הסיבוב הסתיים. הפעם אין פרס.', ended:'הסיבוב הסתיים ללא פרס.', won:n=>'זכיתם ב־'+n+' מטבעות.' },
+    ru: { basket:'Три корзины', boxing:'Полуночный колокол',striker:'Силомер с молотом',strikerRule:'Три удара. Удерживайте для набора силы и отпустите. 1 000 очков дают 10 монет, 1 500 — 15.', closed:'Закрыто. Открывается в ночных главах и заданиях.',route:'Сначала завершите текущий сюжетный маршрут.',enter:'Играть', pay:'Заплатить 5 монет и играть', cancel:'Отмена', back:'На ярмарку', retry:'Повторить сохранение', occupied:'В другой вкладке уже идёт игра.', low:'Нужно заработать 5 монет.', fault:'Павильон не открылся. Монеты не списаны.', save:'Не удалось сохранить раунд.', basketRule:'Пять бросков. Попадите в каждую корзину, чтобы выиграть 15 монет.', boxingRule:'Три удара. Наберите не менее 1 050 очков одним ударом и выиграйте от 5 до 15 монет.', lost:'Раунд окончен. Приза нет.', ended:'Раунд завершён без приза.', won:n=>'Приз: '+n+' монет.' }
   };
   const uid=()=>globalThis.crypto.randomUUID();
   function points(town) {
@@ -49,7 +50,7 @@
       ring.position.set(s.x,town.grid.height(s.x,s.z),s.z);ring.visible=false;town.scene.add(ring);return {...s,ring};
     });
     let near, requested, attempt, instance, release, work=false, closed=false, pendingResult, leaving=false, note='', key='', timer=null, overlay=false;
-    const text=()=>locale[lang()]||locale.en, isBasket=s=>s?.game==='basket-toss';
+    const text=()=>locale[lang()]||locale.en, keyFor=s=>s?.game==='basket-toss'?'basket':s?.game==='high-striker'?'striker':'boxing';
     const current=()=>store.current()?.id===profile;
     const can=()=>!closed&&current()&&available();
     const status=s=>!town.night||!town.hasFairAttendant(s.station)?'closed':onStoryRoute()?'route':'';
@@ -72,8 +73,8 @@
       wrap.hidden=!near||overlay;
       if(!near)return;
       const L=text();
-      heading.dir=message.dir=offer.dir=cancel.dir=result.dir=actionButton.dir='auto';heading.textContent=L[isBasket(near)?'basket':'boxing'];
-      message.textContent=block?L[block]:note?L[note]:requested?L[isBasket(near)?'basketRule':'boxingRule']:'';
+      heading.dir=message.dir=offer.dir=cancel.dir=result.dir=actionButton.dir='auto';heading.textContent=L[keyFor(near)];
+      message.textContent=block?L[block]:note?L[note]:requested?L[keyFor(near)+'Rule']:'';
       message.hidden=!message.textContent;
       offer.hidden=!!block;
       offer.textContent=requested?L.pay:L.enter;offer.disabled=cancel.disabled=work;
@@ -91,7 +92,7 @@
       const L=text();receipt.hidden=false;
       result.textContent=state==='won'?L.won(domain.prize(attempt.gameId,score)):L[state==='lost'?'lost':'ended'];
       actionButton.textContent=L.back;actionButton.onclick=clearGame;
-      if(leaving||!instance)actionButton.focus({preventScroll:true});
+      if(leaving||!instance||attempt.gameId==='high-striker')actionButton.focus({preventScroll:true});
     }
     async function settle(move,data){
       if(!attempt||work||pendingResult?.saved||closed)return;
@@ -130,7 +131,7 @@
         keepOverlay(true);gameHost.inert=true;
         try{
           instance=window[choice.api].open({parent:gameHost,lang:lang(),onExit:exit,onFinish:value=>{
-            if(value?.id===choice.game)settle('finish',{score:value.score,tries:value.punches??value.throws});
+            if(value?.id===choice.game)settle('finish',{score:value.score,tries:value.tries??value.punches??value.throws});
           }});
           if(!instance||instance.snapshot?.()?.fault){note='fault';return;}
         }catch{note='fault';return;}

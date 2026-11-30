@@ -29,11 +29,13 @@ const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
    throw error;
   }
   const clear=await page.evaluate(()=>{
-   const T=FreeWalk.qa.town,G=T.grid,base=T.targets.fair,dirs=[[-1,0],[1,0],[0,-1],[0,1]];
-   for(let dz=-26;dz<=26;dz+=2)for(let dx=-26;dx<=26;dx+=2){
-    const x=base.x+dx,z=base.z+dz;
-    if(!G.allowed(x,z)||!dirs.every(([vx,vz])=>Array.from({length:19},(_,i)=>[x+vx*i*.5,z+vz*i*.5]).every(([x,z])=>G.allowed(x,z)&&G.top(x,z)<G.height(x,z)+.4&&!T.blocked(x,z))))continue;
-    if(FreeWalk.qa.teleport(x,z)){FreeWalk.qa.yaw=0;return {x,z};}
+   const T=FreeWalk.qa.town,G=T.grid,dirs=Array.from({length:16},(_,i)=>[Math.cos(i*Math.PI/8),Math.sin(i*Math.PI/8)]);
+   for(const base of [T.targets.fair,...T.places.map(p=>p.spawn)].filter(Boolean)){
+    for(let dz=-26;dz<=26;dz+=2)for(let dx=-26;dx<=26;dx+=2){
+     const x=base.x+dx,z=base.z+dz;
+     if(!G.allowed(x,z)||!dirs.every(([vx,vz])=>Array.from({length:21},(_,i)=>[x+vx*i*.5,z+vz*i*.5]).every(([x,z])=>G.allowed(x,z)&&G.top(x,z)<G.height(x,z)+.4&&!T.blocked(x,z))))continue;
+     if(FreeWalk.qa.teleport(x,z)){FreeWalk.qa.yaw=0;return {x,z};}
+    }
    }
   });
   assert.ok(clear,'found an open square on the actual city raster');
@@ -43,32 +45,35 @@ const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
   const L=await center('dialog.free-walk .fw-pad .fw-stick'),R=await center('dialog.free-walk .fw-look-pad .fw-stick');
   const input=await page.context().newCDPSession(page),snap=()=>page.evaluate(()=>FreeWalk.snapshot());
   const touch=(type,points)=>input.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(([id,p,dx=0,dy=0])=>({id,x:p.x+dx,y:p.y+dy}))});
+  const stepMany=n=>page.evaluate(n=>followHudProbe.tick(n),n);
   if(process.env.GOTR_HUD_ONLY!=='1'){
-  const left=[[1,L,-34]], before=await snap();
-  await touch('touchStart',[[1,L]]);await touch('touchMove',left);
-  await page.waitForFunction(s=>{const a=FreeWalk.snapshot();return s.x-a.s.x>2&&Math.abs(a.yaw-Math.PI/2)<.14},before.s,{timeout:21000,polling:100});
-  const afterLeft=await snap();
-  assert.ok(Math.abs(afterLeft.s.z-before.s.z)<.18,'held left does not spiral as the camera turns');
-  await touch('touchEnd',[]);await page.waitForTimeout(300);
-  const rest=await snap();
-  // Cover a held manual rotation while the walking stick is still engaged.
-  const forward=[[1,L,0,-29]];
-  await touch('touchStart',[[1,L]]);await touch('touchMove',forward);
-  await touch('touchStart',[...forward,[2,R]]);
-  await touch('touchMove',[...forward,[2,R,28,0]]);
-  await page.waitForFunction(a=>Math.abs(FreeWalk.snapshot().yaw-a)>.42,rest.yaw,{timeout:10000});
-  const afterManual=await snap();
-  assert.ok(angle(afterManual.yaw,rest.yaw)>.42,'right stick overrides follow while walking');
-  await touch('touchEnd',[[2,R,28,0]]);
-  const follow=await snap();
-  await page.waitForFunction(s=>{
-   const a=FreeWalk.snapshot(),dx=a.s.x-s.x,dz=a.s.z-s.z,target=Math.atan2(-dx,-dz);
-   return Math.hypot(dx,dz)>1.1&&Math.abs(Math.atan2(Math.sin(a.yaw-target),Math.cos(a.yaw-target)))<.18;
-  },follow.s,{timeout:21000,polling:125});
-  await touch('touchEnd',[]);
-  console.log('PASS native 393x852: one-stick left straight, manual override during move, release resumes walking view');
+   // Native touch input and production collision/camera updates, with a fixed
+   // frame budget so software renderer delays do not move us into another lane.
+   await page.evaluate(({x,z})=>followHudProbe.reset(x,z),clear);
+   const left=[[1,L,-34]], before=await snap();
+   await touch('touchStart',[[1,L]]);await touch('touchMove',left);
+   await stepMany(64);
+   const afterLeft=await snap(),dx=afterLeft.s.x-before.s.x,dz=afterLeft.s.z-before.s.z;
+   const forwardDist=-dx*Math.cos(before.yaw)+dz*Math.sin(before.yaw);
+   const cross=dx*Math.sin(before.yaw)+dz*Math.cos(before.yaw);
+   assert.ok(forwardDist>2&&Math.abs(cross)<.18,JSON.stringify({start:before.yaw,after:afterLeft.yaw,dx,dz,forwardDist,cross}));
+   assert.ok(angle(afterLeft.yaw,before.yaw+Math.PI/2)<.14,'camera follows the actual leftward walk');
+   await touch('touchEnd',[]);await stepMany(16);
+   const rest=await snap(),forward=[[1,L,0,-29]];
+   await touch('touchStart',[[1,L]]);await touch('touchMove',forward);
+   await touch('touchStart',[...forward,[2,R]]);
+   await touch('touchMove',[...forward,[2,R,28,0]]);
+   await stepMany(28);
+   const afterManual=await snap();
+   assert.ok(angle(afterManual.yaw,rest.yaw)>.42,'right stick overrides follow while walking');
+   await touch('touchEnd',[[2,R,28,0]]);
+   const follow=await snap();
+   await stepMany(58);
+   const end=await snap(),mx=end.s.x-follow.s.x,mz=end.s.z-follow.s.z,heading=Math.atan2(-mx,-mz);
+   assert.ok(Math.hypot(mx,mz)>1.1&&angle(end.yaw,heading)<.18,JSON.stringify({follow:follow.s,end:end.s,yaw:end.yaw,heading}));
+   await touch('touchEnd',[]);
+   console.log('PASS native 393x852: one-stick left straight, manual override during move, release resumes walking view');
   }
-  await page.waitForTimeout(300);
   await page.evaluate(({x,z})=>followHudProbe.reset(x,z),clear);
   const runButton=page.locator('.fw-view-tools .fw-run'),runPos=await center('.fw-view-tools .fw-run');
   const steps=n=>page.evaluate(n=>followHudProbe.tick(n),n);

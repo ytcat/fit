@@ -58,7 +58,11 @@ const old=cp.execFileSync('git',['show',prior+':'+path],{encoding:'utf8'}),sourc
    assert.ok(after.amberPixels>before.amberPixels+350,'marker visibly amber in '+time);
    assert.deepEqual(before.ids.filter(x=>!removed.includes(x)),after.ids);
    for(const id of removed)assert.ok(before.ids.includes(id)&&!after.ids.includes(id));
-   assert.deepEqual(before.routes.filter(x=>!removed.includes(x.id)),after.routes);
+   // The walking approach alone detours around the newly lit teal-tent verge.
+   // Keep every other route and all original overhead geometry byte-exact.
+   const expectedRoutes=before.routes.filter(x=>!removed.includes(x.id)).map(o=>o.id==='teal-big-top'
+     ? {...o,path:[...o.path.slice(0,2),[90.37,-21.10],[90.36,-22.05],...o.path.slice(2)]}:o);
+   assert.deepEqual(after.routes,expectedRoutes);
   }
   assert.deepEqual(errors,[]);
   fs.writeFileSync(out+'/ring-render.json',JSON.stringify(proof,null,2));

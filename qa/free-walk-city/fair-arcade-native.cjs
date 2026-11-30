@@ -3,7 +3,10 @@
 const assert=require('node:assert/strict'),{chromium}=require('playwright'),{serve}=require('./serve.cjs');
 const {CareerStore}=require('../../career-progress.js'),A=require('../../adventure-progress.js'),C=require('../../adventure/free-walk/free-walk-core.js');
 (async()=>{
- const server=await serve(),b=await chromium.launch({executablePath:process.env.GOTR_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--enable-unsafe-swiftshader']});
+ const deployed=process.env.GOTR_FAIR_QA_URL,expected=process.env.GOTR_FAIR_QA_EXPECT;
+ const server=deployed?null:await serve();
+ const gameUrl=deployed||'http://127.0.0.1:'+server.address().port+'/?gfx=low';
+ const b=await chromium.launch({...(deployed&&process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{}),executablePath:process.env.GOTR_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
  try{
   const ctx=await b.newContext({viewport:{width:393,height:852},hasTouch:true,isMobile:true,deviceScaleFactor:1,serviceWorkers:'block'});
   const data=new Map(),seed=new CareerStore({getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)});
@@ -13,24 +16,25 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   let coins=seed.wallet().coins;assert.ok(coins>=10);
   data.set(C.walkKey(id),JSON.stringify({step:'docks_fight',phase:'arrived',open:false,t:Date.now()}));
   data.set('gotr.adv.intro.'+id,'1');
-  data.set(C.saveKey(id),C.serialize({x:259.77,z:3.45,ry:Math.PI/2}));
+  data.set(C.saveKey(id),C.serialize({x:279.92,z:-62.47,ry:Math.PI/2}));
   data.set('shadowbox-language','en');
   await ctx.addInitScript(kv=>{for(const [k,v] of kv)if(localStorage.getItem(k)===null)localStorage.setItem(k,v);},[...data]);
   const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
-  await p.goto('http://127.0.0.1:'+server.address().port+'/?gfx=low',{waitUntil:'domcontentloaded',timeout:50000});
+  await p.goto(gameUrl,{waitUntil:'domcontentloaded',timeout:50000});
   await p.waitForFunction(()=>!!window.FreeWalk&&window.app?.engine?.coach?.anatomy,null,{timeout:95000});
+  if(expected) assert.equal(await p.evaluate(()=>window.APP_VERSION?.number),expected);
   if(process.env.GOTR_FAIR_INPUT_ONLY)await p.evaluate(()=>{app.engine.renderer.render=()=>{};const open=FreeWalkTown.build;FreeWalkTown.build=(...a)=>{const t=open(...a);t.ready=async()=>true;return t;};});
   await p.locator('.first-menu [data-entry=adventure]').tap({timeout:70000});
   await p.locator('.first-menu [data-adventure-action=continue]').tap({timeout:70000});
   const snap=()=>p.evaluate(()=>FreeWalk.snapshot()),wallet=()=>p.evaluate(()=>ringfighterGame.store.wallet().coins);
-  await p.waitForFunction(()=>FreeWalk.snapshot()?.fairSkillEntries.filter(s=>s.visible).length===2,null,{timeout:110000});
+  await p.waitForFunction(()=>FreeWalk.snapshot()?.fairSkillEntries.filter(s=>s.visible).length===3,null,{timeout:110000});
   const show=n=>p.locator('.fw-arcade').getByRole('button',{name:n,exact:true});
   assert.equal(await p.locator('.fw-arcade-title').textContent(),'The Midnight Bell');
   const old=await snap();assert.equal(old.time,'night');assert.equal(await wallet(),coins);
   if(process.env.OUT)await p.screenshot({path:process.env.OUT+'/fair-street-boxing.png'});
   await show('Play').tap();assert.equal(await wallet(),coins);await show('Cancel').tap();assert.equal(await wallet(),coins);
   // Simulate a second tab holding the shared Fair ticket without changing the save.
-  const hold=await ctx.newPage();await hold.goto('http://127.0.0.1:'+server.address().port+'/favicon.ico');
+  const hold=await ctx.newPage();await hold.goto(new URL('favicon.ico',gameUrl).href);
   await hold.evaluate(async id=>{window.hold=new Promise(resolve=>{navigator.locks.request('ringfighter-fair-maze:'+id,()=>new Promise(done=>{window.unlock=done;resolve(true);}));});await hold;},id);
   await show('Play').tap();await show('Pay 5 coins and play').tap();
   await p.getByText('A game is occupied in another tab.').waitFor();assert.equal(await wallet(),coins);
@@ -119,7 +123,45 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await p.locator('.fw-arcade-receipt button').tap();
   assert.equal((await snap()).arcadeOpen,false);assert.deepEqual((await snap()).s,outside);
   assert.equal(await p.evaluate(()=>ringfighterGame.store.game().ledger.filter(x=>x.gameId==='basket-toss'&&x.type==='earn').length),earnedBefore+1);
+  // At the actual marquee-side Hammer stall, play three held touchscreen swings.
+  const hammerEntry=(await snap()).fairSkillEntries.find(s=>s.game==='high-striker');
+  assert.ok(hammerEntry?.visible);
+  assert.ok(await p.evaluate(({x,z})=>FreeWalk.qa.teleport(x,z),hammerEntry));
+  await p.waitForFunction(()=>document.querySelector('.fw-arcade-title')?.textContent==='High Striker');
+  const hammerStreet=(await snap()).s; coins=await wallet();
+  if(process.env.OUT)await p.screenshot({path:process.env.OUT+'/fair-street-hammer.png'});
+  await show('Play').tap();assert.equal(await wallet(),coins);
+  await show('Pay 5 coins and play').tap();
+  const holdButton=p.locator('.fair-striker-hit');await holdButton.waitFor();
+  await p.waitForFunction(()=>!document.querySelector('.fw-arcade-game').inert);
+  assert.equal(await wallet(),coins-5);
+  const hbox=await holdButton.boundingBox();assert.ok(hbox?.height>=44 && hbox.y+hbox.height<=852);
+  const touch=await ctx.newCDPSession(p);
+  const point={x:hbox.x+hbox.width/2,y:hbox.y+hbox.height/2,id:1};
+  const strikeFeedback=p.locator('.fair-striker-feedback');
+  // Playwright's installed clock also supplies Event.timeStamp. Pause it
+  // before native touches, then advance that same time source, not wall-clock.
+  await p.clock.pauseAt(await p.evaluate(()=>Date.now()+5000));
+  for(const [n,holdMs] of [1040,700,840].entries()) {
+   await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+   assert.equal(await holdButton.textContent(),'Release to swing');
+   await p.clock.runFor(holdMs);
+   await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   const feedback=await strikeFeedback.textContent(),expectedScore=await p.evaluate(ms=>FairStrikerGame.score(ms),holdMs);
+   assert.match(feedback,new RegExp('Swing '+(n+1)+' / 3'));
+   assert.equal(Number(feedback.split('·')[1]),expectedScore,'scored native hold should match the exact controlled duration');
+   await p.clock.runFor(930);
+  }
+  await p.clock.resume();
+  await touch.detach();
+  await p.locator('.fw-arcade-receipt').getByText(/Prize: \d+ coins/).waitFor({timeout:15000});
+  const striker=await p.evaluate(()=>ringfighterGame.store.game().fairStriker);
+  assert.equal(striker.state,'won');assert.ok(striker.score>=1000);
+  assert.equal(await wallet(),coins-5+10+Math.floor(5*(striker.score-1000)/500));
+  if(process.env.OUT)await p.screenshot({path:process.env.OUT+'/fair-earned-hammer.png'});
+  await p.locator('.fw-arcade-receipt button').tap();
+  assert.equal((await snap()).arcadeOpen,false);assert.deepEqual((await snap()).s,hammerStreet);
   assert.deepEqual(errors,[]);
-  console.log('PASS night touch 393×852: approaching and cancelling free, cross-tab occupied, boxing paid once and genuine scored prize, basket forfeit and native three-hit prize, same street poses');
- }finally{await b.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
+  console.log('PASS night touch 393×852: approaching and cancelling free, cross-tab occupied, boxing and high striker paid once with real scored prizes, basket forfeit and native three-hit prize, same street poses');
+ }finally{await b.close();if(server){server.closeAllConnections();await new Promise(r=>server.close(r));}}
 })().catch(e=>{console.error(e);process.exitCode=1;});

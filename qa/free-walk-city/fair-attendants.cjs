@@ -76,7 +76,7 @@ for(const mode of ['day','morning','baseline-night','night']){
     assert.equal(a.yaw,s.yaw);
     assert.ok(G.allowed(a.x,a.z),'grounded actual body: '+s.id);
     const shift=Math.hypot(a.x-s.x*S,a.z-s.z*S);
-    assert.ok(shift<=.49&&(['fair-booth-9','ferris-wheel','drop-tower'].includes(s.id)?shift>0:shift===0));
+    if(s.present){assert.ok(s.present.some(([x,z])=>Math.hypot(a.x-x*S,a.z-z*S)<.001),'shoulder position clear '+s.id+JSON.stringify(s.present.map(([x,z])=>[x,z,G.allowed(x*S,z*S)])))}else assert.ok(shift<=.49&&(['fair-booth-9','ferris-wheel','drop-tower'].includes(s.id)?shift>0:shift===0));
     assert.equal(a.y,G.height(a.x,a.z));
    }
    function distance([ax,az],[bx,bz],x,z){
