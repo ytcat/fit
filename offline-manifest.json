@@ -1,5 +1,5 @@
 {
-  "version": "v212-20261130StreetPass1",
+  "version": "v212-20261130StreetPass2",
   "urls": [
     "./index.html",
     "./fight-iq-content.json",
@@ -68,7 +68,7 @@
     "./ringside-layout.css?v=20261123lang",
     "./ringside-layout.js?v=20261123lang",
     "./game-shell.css?v=20261123lang",
-    "./adventure/adventure.css?v=20261130StableMap211BoldPins",
+    "./adventure/adventure.css?v=20261130AnchoredPins212",
     "./adventure/oldtown.css?v=20261123lang",
     "./design-system.css?v=20261123lang",
     "./shop.css?v=20261130rd205",
@@ -158,9 +158,9 @@
     "./adventure/free-walk/fair-maze.js?v=20261130cityArt209",
     "./adventure/free-walk/fair-boxing-game.js?v=20261130FairSkill2",
     "./adventure/free-walk/fair-basket-game.js?v=20261130FairSkill2",
-    "./adventure/free-walk/fair-arcade-entry.js?v=20261130FairSkill2",
-    "./adventure/free-walk/free-walk.js?v=20261130StreetPass212_20261130FairSkill2Map",
-    "./adventure/adventure-ui.js?v=20261130StreetPass212",
+    "./adventure/free-walk/fair-arcade-entry.js?v=20261130FairHours212",
+    "./adventure/free-walk/free-walk.js?v=20261130StreetPass212_FairHours",
+    "./adventure/adventure-ui.js?v=20261130AnchoredPins212",
     "./adventure/gloryland-map.js?v=20261130StreetPass212",
     "./main-menu.css?v=20261130walkCamera208",
     "./assets/brand/first-menu-option-3.png?v=20261128menu1",

@@ -140,3 +140,9 @@
 .adv-live-map .adv-nav-pin[aria-pressed=true] .adv-pin-icon{background:#b0e7d7;color:#142b33;box-shadow:0 2px 7px #142b3388}
 .adv-live-map .adv-nav-pin:focus-visible .adv-pin-icon{outline:2px dashed #f7fffc;outline-offset:2px}
 .adv-stage[data-routing=on] .adv-nav-pin.adv-hidden.adv-route-visible{display:grid!important}
+
+/* Canvas pins share presentation timing with the city. Keep a DOM hit target
+   and keyboard focus, but don't paint a second asynchronous copy of the art. */
+.adv-live-map .adv-pin-in-scene .adv-pin-icon{visibility:hidden}
+.adv-live-map .adv-pin-in-scene:focus-visible .adv-pin-icon{visibility:visible;background:none;box-shadow:none}
+.adv-live-map .adv-pin-in-scene:focus-visible .adv-pin-icon svg{visibility:hidden}

@@ -6,9 +6,9 @@
     { station:'fair-booth-4', game:'boxing-machine', theme:'boxing', api:'FairBoxingGame' }
   ];
   const locale = {
-    en: { basket:'Three Basket Toss', boxing:'The Midnight Bell', enter:'Play', pay:'Pay 5 coins and play', cancel:'Cancel', back:'Back to the fair', retry:'Retry saving', occupied:'A game is occupied in another tab.', low:'You need 5 earned coins.', fault:'The booth could not open. No coins were charged.', save:'Could not save this round.', basketRule:'Five throws. Land one ball in each basket to win 15 coins.', boxingRule:'Three punches. Score at least 1,050 on one punch to win 5 to 15 coins.', lost:'Round complete. No prize this time.', ended:'Round ended. No prize.', won:n=>'Prize: '+n+' coins.' },
-    he: { basket:'קליעה לשלושה סלים', boxing:'פעמון חצות', enter:'לשחק', pay:'לשלם 5 מטבעות ולשחק', cancel:'ביטול', back:'חזרה ליריד', retry:'לנסות לשמור שוב', occupied:'משחק יריד כבר פעיל בכרטיסייה אחרת.', low:'צריך להרוויח 5 מטבעות לפני המשחק.', fault:'הביתן לא נפתח. לא חויבתם במטבעות.', save:'שמירת הסיבוב לא הצליחה.', basketRule:'חמש זריקות. קלעו כדור אחד לכל סל כדי לזכות ב־15 מטבעות.', boxingRule:'שלוש מכות. השיגו לפחות 1,050 נקודות במכה אחת כדי לזכות ב־5 עד 15 מטבעות.', lost:'הסיבוב הסתיים. הפעם אין פרס.', ended:'הסיבוב הסתיים ללא פרס.', won:n=>'זכיתם ב־'+n+' מטבעות.' },
-    ru: { basket:'Три корзины', boxing:'Полуночный колокол', enter:'Играть', pay:'Заплатить 5 монет и играть', cancel:'Отмена', back:'На ярмарку', retry:'Повторить сохранение', occupied:'В другой вкладке уже идёт игра.', low:'Нужно заработать 5 монет.', fault:'Павильон не открылся. Монеты не списаны.', save:'Не удалось сохранить раунд.', basketRule:'Пять бросков. Попадите в каждую корзину, чтобы выиграть 15 монет.', boxingRule:'Три удара. Наберите не менее 1 050 очков одним ударом и выиграйте от 5 до 15 монет.', lost:'Раунд окончен. Приза нет.', ended:'Раунд завершён без приза.', won:n=>'Приз: '+n+' монет.' }
+    en: { basket:'Three Basket Toss', boxing:'The Midnight Bell', closed:'Closed. Opens during night chapters or missions.',route:'Finish the current story route to play.',enter:'Play', pay:'Pay 5 coins and play', cancel:'Cancel', back:'Back to the fair', retry:'Retry saving', occupied:'A game is occupied in another tab.', low:'You need 5 earned coins.', fault:'The booth could not open. No coins were charged.', save:'Could not save this round.', basketRule:'Five throws. Land one ball in each basket to win 15 coins.', boxingRule:'Three punches. Score at least 1,050 on one punch to win 5 to 15 coins.', lost:'Round complete. No prize this time.', ended:'Round ended. No prize.', won:n=>'Prize: '+n+' coins.' },
+    he: { basket:'קליעה לשלושה סלים', boxing:'פעמון חצות', closed:'סגור. נפתח בפרקים או במשימות שמתרחשים בלילה.',route:'כדי לשחק, סיימו קודם את המסלול הנוכחי של הסיפור.',enter:'לשחק', pay:'לשלם 5 מטבעות ולשחק', cancel:'ביטול', back:'חזרה ליריד', retry:'לנסות לשמור שוב', occupied:'משחק יריד כבר פעיל בכרטיסייה אחרת.', low:'צריך להרוויח 5 מטבעות לפני המשחק.', fault:'הביתן לא נפתח. לא חויבתם במטבעות.', save:'שמירת הסיבוב לא הצליחה.', basketRule:'חמש זריקות. קלעו כדור אחד לכל סל כדי לזכות ב־15 מטבעות.', boxingRule:'שלוש מכות. השיגו לפחות 1,050 נקודות במכה אחת כדי לזכות ב־5 עד 15 מטבעות.', lost:'הסיבוב הסתיים. הפעם אין פרס.', ended:'הסיבוב הסתיים ללא פרס.', won:n=>'זכיתם ב־'+n+' מטבעות.' },
+    ru: { basket:'Три корзины', boxing:'Полуночный колокол', closed:'Закрыто. Открывается в ночных главах и заданиях.',route:'Сначала завершите текущий сюжетный маршрут.',enter:'Играть', pay:'Заплатить 5 монет и играть', cancel:'Отмена', back:'На ярмарку', retry:'Повторить сохранение', occupied:'В другой вкладке уже идёт игра.', low:'Нужно заработать 5 монет.', fault:'Павильон не открылся. Монеты не списаны.', save:'Не удалось сохранить раунд.', basketRule:'Пять бросков. Попадите в каждую корзину, чтобы выиграть 15 монет.', boxingRule:'Три удара. Наберите не менее 1 050 очков одним ударом и выиграйте от 5 до 15 монет.', lost:'Раунд окончен. Приза нет.', ended:'Раунд завершён без приза.', won:n=>'Приз: '+n+' монет.' }
   };
   const uid=()=>globalThis.crypto.randomUUID();
   function points(town) {
@@ -26,7 +26,7 @@
       return [];
     });
   }
-  function mount({host,town,store,lang,position,available,freeze}) {
+  function mount({host,town,store,lang,position,available,onStoryRoute=()=>false,freeze}) {
     const profile=store?.current?.()?.id, domain=window.FairArcadeDomain;
     if(!profile||!domain||!store.atomic||!globalThis.crypto?.randomUUID)return null;
     const node=(tag,cls,parent)=>{const el=document.createElement(tag);el.className=cls;parent.append(el);return el;};
@@ -52,21 +52,30 @@
     const text=()=>locale[lang()]||locale.en, isBasket=s=>s?.game==='basket-toss';
     const current=()=>store.current()?.id===profile;
     const can=()=>!closed&&current()&&available();
+    const status=s=>!town.night||!town.hasFairAttendant(s.station)?'closed':onStoryRoute()?'route':'';
     function paint(){
-      for(const s of stations)s.ring.visible=can()&&town.hasFairAttendant(s.station);
+      for(const s of stations){
+        s.ring.visible=can()&&!overlay;
+        const unavailable=status(s);
+        s.ring.children[0].material.color.setHex(unavailable?0x27303c:0x163c3b);
+        s.ring.children[1].material.color.setHex(unavailable?0xb0b9c9:0x81e3b9);
+      }
       const at=position();
       const next=stations.filter(s=>s.ring.visible&&Math.hypot(at.x-s.x,at.z-s.z)<1.32)
         .sort((a,b)=>Math.hypot(at.x-a.x,at.z-a.z)-Math.hypot(at.x-b.x,at.z-b.z))[0];
       if(near!==next&&!work){requested=null;note='';}
       near=next;
-      const label=[lang(),near?.game,requested?.game,note,work,overlay].join('|');
+      const block=near?status(near):'';
+      if(block&&!work)requested=null;
+      const label=[lang(),near?.game,requested?.game,block,note,work,overlay].join('|');
       if(label===key)return;key=label;
       wrap.hidden=!near||overlay;
       if(!near)return;
       const L=text();
       heading.dir=message.dir=offer.dir=cancel.dir=result.dir=actionButton.dir='auto';heading.textContent=L[isBasket(near)?'basket':'boxing'];
-      message.textContent=note?L[note]:requested?L[isBasket(near)?'basketRule':'boxingRule']:'';
+      message.textContent=block?L[block]:note?L[note]:requested?L[isBasket(near)?'basketRule':'boxingRule']:'';
       message.hidden=!message.textContent;
+      offer.hidden=!!block;
       offer.textContent=requested?L.pay:L.enter;offer.disabled=cancel.disabled=work;
       cancel.textContent=L.cancel;cancel.hidden=!requested;
     }
@@ -107,7 +116,7 @@
       if(attempt)settle('forfeit');
     }
     offer.onclick=async()=>{
-      if(work||!near||!can()||!town.hasFairAttendant(near.station))return;
+      if(work||!near||!can()||status(near))return;
       if(!requested){requested=near;note='';paint();return;}
       const choice=requested;
       work=true;paint();
@@ -115,7 +124,7 @@
         release=await store.fairLease(profile);
         if(!release){note='occupied';return;}
         store.refresh(profile); // another tab may just have earned coins; keep this tab's selected profile
-        if(!can()||near!==choice||!town.hasFairAttendant(choice.station))return;
+        if(!can()||near!==choice||status(choice))return;
         if(store.wallet().coins<domain.FEE){note='low';return;}
         // Prove the renderer is ready before charging; prevent input until the transaction commits.
         keepOverlay(true);gameHost.inert=true;
@@ -142,12 +151,12 @@
     cancel.onclick=()=>{requested=null;note='';paint();};
     return {
       get active(){return overlay;}, get busy(){return work;},
-      snapshot:()=>stations.map(({game,x,z,ring})=>({game,x,z,visible:ring.visible})),
+      snapshot:()=>stations.map(s=>({game:s.game,x:s.x,z:s.z,visible:s.ring.visible&&!status(s),closedVisible:s.ring.visible&&!!status(s)})),
       tick:paint,
       leave(){if(!overlay)return !work;if(!work){if(pendingResult?.saved)clearGame();else if(typeof instance?.exit==='function')instance.exit();else gameHost.querySelector('.fair-punch-exit')?.click();}return false;},
       pagehide(){closed=true;clearTimeout(timer);if(!work)unlock();},
       pageshow(){closed=false;clearGame();},
-      dispose(){closed=true;clearGame();for(const s of stations){s.ring.removeFromParent();for(const c of s.ring.children){c.geometry.dispose();c.material.dispose();}}wrap.remove();shell.remove();}
+      dispose(){closed=true;clearGame();for(const s of stations){town.scene.remove(s.ring);for(const c of s.ring.children){c.geometry.dispose();c.material.dispose();}}wrap.remove();shell.remove();}
     };
   }
   window.FairArcadeEntry={mount,points};
