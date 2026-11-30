@@ -37,22 +37,22 @@ require('../adventure/free-walk/free-walk-sets.js');
  const market=walk.sets.find(s=>s.id==='market');
  const status=()=>walk.marketStats();
  const stable=market.stalls.map(e=>e.root.children.filter(o=>o.userData.fwSolid));
- assert.equal(status().stock,7);assert.equal(status().authored.length,0);assert.equal(status().fallback.length,5);
- assert.equal(market.set.group.children.filter(o=>o.name.startsWith('Market loading fallback')).length,5);
+ assert.equal(status().stock,0);assert.equal(status().authored.length,0);assert.equal(status().fallback.length,26);
+ assert.equal(market.stalls.filter(s=>s.root.children.some(o=>o.name.startsWith('Market loading fallback'))).length,26);
  assert.ok(stable.every(l=>l.length===5));
  hold=false;
  // Test a real failed fish request and delayed asset arrival into THIS SAME set.
  for(const [file,release] of stuck)release(!file.startsWith('fish'));
  const until=Date.now()+6000;
  while(status().fallback.length && Date.now()<until)await new Promise(r=>setTimeout(r,40));
- assert.deepEqual(status(),{stock:7,authored:['baker','olive','spice','fish','textile'],fallback:[]});
+ assert.deepEqual(status(),{stock:0,authored:M.banks.flatMap(b=>b.kinds),fallback:[]});
  assert.equal(calls.get('fish-mid.glb'),2);assert.equal(calls.get('baker-mid.glb'),1);
- assert.equal(market.set.group.children.filter(o=>o.name.startsWith('Market loading fallback')).length,0);
+ assert.equal(market.stalls.filter(s=>s.root.children.some(o=>o.name.startsWith('Market loading fallback'))).length,0);
  for(const [i,e] of market.stalls.entries()){
   assert.deepEqual(e.root.children.filter(o=>o.userData.fwSolid),stable[i]);
   let meshCount=0;e.root.getObjectByName('Authored mid stall '+e.id).traverse(o=>meshCount+=Number(!!o.isMesh));
-  assert.ok(meshCount>0);
+  assert.ok(meshCount>0&&meshCount<=3,'low tier is the same authored geometry, compacted into material batches');
  }
- console.log('PASS real walk set + actual GLTF geometry: five late replacements, seven static stock slots, recovery from transient failed fish, same collision objects');
+ console.log('PASS real walk set + actual GLTF geometry: 26 late replacements with five reused authored vendor types, recovery from transient failed fish, same collision objects');
  walk.dispose();
 })().catch(e=>{console.error(e);process.exitCode=1});
