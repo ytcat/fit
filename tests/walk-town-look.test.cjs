@@ -92,7 +92,9 @@ const HE = /[֐-׿]/, RU = /[Ѐ-ӿ]/;
   assert.match(t, /gl\.fenceSync\(gl\.SYNC_GPU_COMMANDS_COMPLETE, 0\)/); assert.match(t, /gl\.clientWaitSync\(f, 0, 0\)/, 'the fence is polled, never waited on');
   assert.match(t, /cam\.layers\.set\(WARM_LAYER\)/, 'a slice picks its objects by layer (every light stays: the programs are the walk\'s)');
   const fw = src('adventure/free-walk/free-walk.js');
-  assert.match(fw, /defer: true \}\);/); assert.match(fw, /await town\.ready\?\.\(f => say\(\.4 \+ f \* \.6\), \(\) => !R\.closed\)/);
+  assert.match(fw, /defer: true \}\);/); assert.match(fw, /await pending\.ready\?\.\(f => say\(\.4 \+ f \* \.6\), \(\) => !R\.closed && !R\.lost && !contextLost\(e\.renderer\)\)/);
+  assert.match(fw, /if \(ready === false \|\| R\.closed \|\| R\.lost \|\| contextLost\(e\.renderer\)\) \{ discard\(\); return false; \}/, 'a failed candidate cannot become the active city');
+  assert.match(fw, /\(pending\.destroy \|\| pending\.dispose\)\.call\(pending\)/, 'a failed allocation is destroyed rather than being parked for the next open');
   assert.match(fw, /notice\.textContent = t\('loading'\) \+ ' ' \+ Math\.round\(f \* 100\) \+ '%'/, 'the cover shows how far the loading got (digits: every language)');
   assert.match(fw, /e\.fightIQDemo = R\.hold = \{ frame\(\) \{\} \}/); assert.match(fw, /R\.hold && e\.fightIQDemo === R\.hold\)\) e\.fightIQDemo = null/, 'the arena is not drawn behind the cover, and the engine gets its frame back on close'); assert.ok(!/SL\.walker\(/.test(t.slice(t.indexOf('function spawnWalker'), t.indexOf('function updateWalkers'))), 'no walker is made while walking');
   // the chase camera keeps out of market umbrellas and the sets' awnings / stall roofs (story-walk note): they are in the crown map

@@ -1,0 +1,90 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const { CareerStore } = require('../../career-progress.js');
+const { serve } = require('./serve.cjs');
+
+(async () => {
+  const server = await serve();
+  const browser = await chromium.launch({ executablePath: process.env.GOTR_CHROMIUM_EXECUTABLE, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
+  const transient = process.argv.includes('--transient'), resume = process.argv.includes('--continue');
+  try {
+    const page = await browser.newPage({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+    const data = new Map();
+    const seed = new CareerStore({ getItem: k => data.get(k) ?? null, setItem: (k,v) => data.set(k,String(v)), removeItem: k => data.delete(k) });
+    await seed.withWrite(() => seed.create('Disposable arrival QA'));
+    // The CareerStore/data format is unchanged from 2.05. Model the save
+    // left by that release after the opening but before the walk to Bruno.
+    if (resume) assert.ok((await seed.actionAsync({type:'adventure',adventure:'story',step:'dream_arrival'})).ok);
+    await page.addInitScript(({key,value,completed}) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key,value);
+      if(completed) localStorage.setItem('gotr.adv.intro.'+completed,'1');
+    }, { key: seed.key, value: data.get(seed.key), completed: resume ? seed.current().id : null });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto('http://localhost:' + server.address().port + '/', { timeout: 90000 });
+    await page.waitForFunction(() => !!window.FreeWalk && window.app?.engine?.coach?.anatomy, null, {timeout: 120000});
+    await page.evaluate(transient => {
+      const trace = window.arrivalTrace={tries:[],storyMaps:0,builds:[],discarded:0};
+      const observer = new MutationObserver(events => {
+        for (const ev of events) for (const n of ev.addedNodes) if (n.matches?.('dialog.game-home')) trace.storyMaps++;
+      });
+      observer.observe(document.body, {childList:true});
+      const open = FreeWalk.open;
+      FreeWalk.open = opts => { trace.tries.push(opts); return open(opts); };
+      if (transient) {
+        const build = FreeWalkTown.build;
+        FreeWalkTown.build = opts => {
+          const town = build(opts);
+          trace.builds.push(opts.quality);
+          if (trace.builds.length===1) {
+            town.ready = async () => { throw Error('QA: first allocated town cannot finish warming'); };
+            const destroy=town.destroy;
+            town.destroy=() => { trace.discarded++; return destroy(); };
+          }
+          return town;
+        };
+      }
+    }, transient);
+    await page.locator('.first-menu [data-entry=adventure]').tap({timeout: 60000});
+    await page.locator(resume?'.first-menu [data-adventure-action=continue]':'.first-menu [data-adventure-action=new]').tap({timeout: 60000});
+    const snap = () => page.evaluate(() => ({
+      scene:window.StoryScenes?.playing, phase:window.DreamScenes?.debug?.phase, time:window.DreamScenes?.debug?.t,
+      city:window.FreeWalk?.snapshot(), map:!!document.querySelector('dialog.game-home[open]'), trace:window.arrivalTrace,
+      step:window.FreeWalk?.storyNow()
+    }));
+    try {
+      if (!resume) {
+        await page.waitForFunction(() => DreamScenes.playing==='dream_opening' && DreamScenes.debug?.phase==='play', null, {timeout: 140000});
+        await page.evaluate(() => DreamScenes.seek(14.85)); // advance to the visible exit, do not bypass the actual cut
+      }
+      await page.waitForFunction(() => FreeWalk.qa.town && !FreeWalk.snapshot()?.busy && !DreamScenes.playing, null, {timeout: 150000});
+    } catch (error) { throw new Error('New Game bus handoff: '+JSON.stringify(await snap()),{cause:error}); }
+    const state=await snap();
+    assert.equal(state.map,false);
+    assert.equal(state.trace.storyMaps,0,'no detached story map before or after the opening');
+    if(resume){assert.equal(state.trace.tries[0].resumePosition,true);assert.equal(state.trace.tries[0].arrivalStart,undefined);}
+    assert.equal(state.city.destination,'bruno');
+    assert.equal(state.city.walk,'dream_gym_talk');
+    assert.equal(state.city.ticket,'dream_gym_talk');
+    assert.equal(state.city.carry,'duffel');
+    const fromStop=await page.evaluate(() => {const s=FreeWalk.snapshot().s, a=FreeWalk.qa.town.targets.bus_stop; return Math.hypot(s.x-a.x,s.z-a.z);});
+    assert.ok(fromStop<1,'the player starts at the bus stop: '+fromStop);
+    const stick=await page.locator('dialog.free-walk .fw-pad .fw-stick').boundingBox();
+    assert.ok(stick?.width&&stick?.height);
+    const input=await page.context().newCDPSession(page);
+    const x=stick.x+stick.width/2,y=stick.y+stick.height/2;
+    const touch=(type,dy)=>input.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y:y+dy,id:1}]});
+    await touch('touchStart',0);
+    try {
+      await touch('touchMove',-Math.min(34,stick.height*.45));
+      await page.waitForFunction(a=>{const q=FreeWalk.snapshot()?.s;return q&&Math.hypot(a.x-q.x,a.z-q.z)>.18},state.city.s,{timeout:16000,polling:100});
+    } finally { await touch('touchEnd',0); }
+    assert.equal((await snap()).step.step,'dream_gym_talk','moving does not complete Bruno’s objective');
+    if(transient){assert.equal(state.trace.discarded,1);assert.equal(state.trace.builds.at(-1),'low');}
+
+    assert.deepEqual(state.trace.tries.map(o=>o.quality||'default'),transient?['default','low']:['default']);
+    assert.deepEqual(errors,[]);
+    console.log(resume?'PASS Continue with completed opening':'PASS real New Game bus-to-street',transient?'with one late warmup failure and disposal':'normally',{fromStop,tries:state.trace.tries});
+  } finally { await browser.close(); server.close(); }
+})().catch(error => { console.error(error); process.exitCode=1; });

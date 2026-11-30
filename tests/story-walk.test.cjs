@@ -77,7 +77,7 @@ const src = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
   assert.match(fw, /destination: walk \? walk\.to : plan\.target/, 'the destination comes from the story');
   assert.match(fw, /if \(R\.walk\?\.step === tk\.step\) \{ R\.walkDone = true; arrive\(tk\.step\); \}/, 'walked in: the walk is done before the step opens');
   assert.match(fw, /tickets\(\)\.consume\(R\.ticket\.nonce\)/, 'one launch per ticket');
-  assert.match(fw, /if \(opts\.walk \|\| walk\) \{ close\('quiet'\); return false; \}/, 'a story walk that cannot start leaves nothing open');
+  assert.match(fw, /if \(opts\.walk \|\| walk \|\| opts\.arrivalStart \|\| opts\.arrivalReplay\) \{ close\('quiet'\); return false; \}/, 'a story walk that cannot start leaves nothing open');
   assert.match(fw, /const pause = \(\) => \{ blur\(\); save\(\); \};/, 'pausing releases input and preserves the walking position');
   assert.match(fw, /const pagehide=\(\)=>\{pause\(\);R\.maze\?\.pagehide\(\);\};/);
   assert.match(fw, /window\.addEventListener\('pagehide', pagehide\)/, 'leaving the page runs the pause-and-save handler');
@@ -98,9 +98,9 @@ const src = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 /* ---- 7. the flow itself (oldtown.js in a stub page): gate -> walk; walk cannot start -> the step goes on directly, once */
 {
   const SF = require('../adventure/story-flow.js');
-  const plays = [], opens = [], arrived = [];
+  const plays = [], opens = [], arrived = [], options = [];
   let finishFilm = null, recorded = 0;
-  let walkOk = false, due = { step: 'dream_gym_talk', ...C.walkFor('dream_gym_talk') };
+  let walkOk = false, failOnce = false, due = { step: 'dream_gym_talk', ...C.walkFor('dream_gym_talk') };
   const g = { adventure: { ...A.fresh(), story: { done: ['dream_arrival'] } } };
   const node = () => ({ remove() {}, classList: { remove() {}, add() {}, toggle() {} }, append() {}, setAttribute() {}, style: {}, dataset: {} });
   global.document = { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], body: node(), createElement: node, documentElement: { dir: 'ltr' } };
@@ -109,7 +109,7 @@ const src = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
   global.window = { AdventureProgress: A, StoryFlow: SF, FreeWalkCore: C, app: { lang: 'en' }, dispatchEvent() {},
     ringfighterGame: { store: { game: () => g, current: () => ({ id: 'p1' }), gameAction: a => { recorded++; A.action(g, a, true); return { ok: true }; } }, close() {}, open() {}, apply() {} },
     StoryScenes: { sceneIds: ['dream_gym_talk', 'dream_opening'], play: (id, o) => { plays.push([id, o?.until]); finishFilm = o?.onDone; return true; } },
-    FreeWalk: { storyWalk: () => due, available: () => true, willWalk: () => true, arrive: id => { arrived.push(id); due = null; }, open: o => { opens.push(o.arrivalReplay ? "arrival replay" : o.walk); return Promise.resolve(walkOk); } } };
+    FreeWalk: { storyWalk: () => due, available: () => true, willWalk: () => true, arrive: id => { arrived.push(id); due = null; }, open: o => { opens.push(o.arrivalReplay ? "arrival replay" : o.walk); options.push(o); if(failOnce){ failOnce=false; return Promise.resolve(false); } return Promise.resolve(walkOk); } } };
   require('../adventure/oldtown.js');
   const OT = window.AdventureOldTown, ctx = { store: window.ringfighterGame.store, change: () => true };
   (async () => {
@@ -132,13 +132,21 @@ const src = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
     await new Promise(r => setTimeout(r, 5));
     assert.equal(recorded, before + 1);
     assert.equal(opens.at(-1), 'dream_gym_talk');
+    assert.equal(options.at(-1).arrivalStart, true);
+    // A real saved story must still keep the same objective if renderer handoff fails once.
+    g.adventure.story.done = []; failOnce = true;
+    OT.launch(ctx, 'dream_arrival'); finishFilm({ skipped: false });
+    await new Promise(r => setTimeout(r, 200));
+    assert.deepEqual(options.slice(-2), [{arrivalStart:true,walk:'dream_gym_talk'}, {arrivalStart:true,walk:'dream_gym_talk',quality:'low'}]);
+    assert.deepEqual(arrived, ['dream_gym_talk'], 'retry does not automatically mark the Bruno walk completed');
+    assert.equal(recorded, before + 2, 'exactly one write per fresh film');
     const story = JSON.stringify(g.adventure.story);
     OT.launch(ctx, 'dream_arrival');
     assert.deepEqual(plays.at(-1), ['dream_opening', 15.6]);
     finishFilm({ skipped: false });
     await new Promise(r => setTimeout(r, 5));
     assert.equal(opens.at(-1), 'arrival replay');
-    assert.equal(recorded, before + 1);
+    assert.equal(recorded, before + 2);
     assert.equal(JSON.stringify(g.adventure.story), story);
     console.log('story-walk: ok');
   })().catch(e => { console.error(e); process.exit(1); });
