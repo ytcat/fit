@@ -127,7 +127,7 @@
 .adv-live-actions .adv-chip[hidden]{display:none}
 .adv-live-map .adv-nav-pin{width:46px;height:46px;min-height:46px;display:grid;place-items:center;border:0;padding:0;background:transparent;box-shadow:none;border-radius:50%;color:#effbf7}
 .adv-nav-pin .adv-pin-icon{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#172c3a99;border:0;box-shadow:0 2px 5px #0d182655;pointer-events:none}
-.adv-nav-pin .adv-pin-icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.adv-nav-pin .adv-pin-icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
 .adv-nav-pin[data-place=bruno] .adv-pin-icon{background:#632c3099;color:#fff2ed}
 .adv-nav-pin[data-place=otto] .adv-pin-icon{background:#4f381c99;color:#fff1c8}
 .adv-nav-pin[data-place=market] .adv-pin-icon{background:#194c3799;color:#eaffdd}
