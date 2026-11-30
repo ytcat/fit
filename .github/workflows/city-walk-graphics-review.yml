@@ -17,6 +17,7 @@ jobs:
       matrix:
         script:
           - node qa/free-walk-city/city-roof-seams-geometry.cjs
+          - node qa/free-walk-city/market-vault-caps.cjs
           - node qa/free-walk-city/fair-attendants.cjs
           - node qa/free-walk-city/fair-entry-ring-render.cjs "$RUNNER_TEMP/fair-ring"
           - GOTR_FAIR_INPUT_ONLY=1 FAIR_TEST_HOUR=morning node qa/free-walk-city/fair-staffed-entry.cjs
@@ -31,7 +32,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - run: git fetch --no-tags --depth=1 origin 89169b6e1b7234afdf2e4dc079e450f8f60fcd53
+      - run: git fetch --no-tags --depth=1 origin 89169b6e1b7234afdf2e4dc079e450f8f60fcd53 3cbaa910e5e73ebf09cfb921136319f579c1bacf
       - run: |
           tools="$RUNNER_TEMP/fit-playwright"
           npm install --prefix "$tools" --no-save playwright@1.56.1

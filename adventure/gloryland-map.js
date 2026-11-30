@@ -1468,7 +1468,7 @@ function drawSign(c, s, night) {
 
 /* ------------------------------------------------------------------ geometry helpers for landmarks */
 /** Barrel vault along local x of frame fr, centred at (cx, cz), springing at yB. */
-function vault(B, fr, cx, cz, len, rad, ky, yB, col, col2, endCol, seg = 12) {
+function vault(B, fr, cx, cz, len, rad, ky, yB, col, col2, endCol, seg = 12, streetCaps = false) {
   const p = (lx, y, lz) => { const q = fr.p(cx + lx, cz + lz); return [q[0], y, q[1]]; };
   for (let k = 0; k < seg; k++) {
     const a0 = Math.PI * k / seg, a1 = Math.PI * (k + 1) / seg, m = (a0 + a1) / 2;
@@ -1476,7 +1476,14 @@ function vault(B, fr, cx, cz, len, rad, ky, yB, col, col2, endCol, seg = 12) {
     const dir = sub3(p(0, yB + Math.sin(m) * rad, Math.cos(m) * rad), p(0, yB, 0));
     const c = k % 2 ? col2 : col;
     B.quadF(p(-len / 2, y0, z0), p(len / 2, y0, z0), p(len / 2, y1, z1), p(-len / 2, y1, z1), c, c, dir);
-    for (const sx of [-1, 1]) B.tri(...(() => { const t = [p(sx * len / 2, yB, 0), p(sx * len / 2, y0, z0), p(sx * len / 2, y1, z1)]; return sx > 0 ? t : [t[0], t[2], t[1]]; })(), endCol);
+    for (const sx of [-1, 1]) {
+      const t = [p(sx * len / 2, yB, 0), p(sx * len / 2, y0, z0), p(sx * len / 2, y1, z1)];
+      // At the first street-facing sightline the observer is below the
+      // vault. The old inward cap shows through from the far end, leaving
+      // only long broken-looking strips of roof in front of the skyline.
+      const forward = streetCaps ? sx < 0 : sx > 0;
+      B.tri(...(forward ? t : [t[0], t[2], t[1]]), endCol);
+    }
   }
 }
 /** Ring of wall quads around an ellipse (rx, rz) between y0 and y1; colour per segment by fn. */
@@ -2141,8 +2148,13 @@ function marketRow(W) {
   if (b) {
     const fr = frame(b.x, b.z, b.ang), w = b.w - 1.1, d = b.d - 1.5;
     const top = building(W, { x: b.x, z: b.z, ry: fr.ry, w, d, floors: 1, style: 'brick', tint: C('#e3c79a'), shop: true, shopTint: C('#d9b886'), roof: 'none', awning: ['#2fa59a', '#ffffff'], awningSides: [0] });
-    vault(W.solid, fr, 0, 0, w + .3, d / 2 + .2, .7, top, C('#6fa596'), C('#5f9486'), C('#e3c79a'), 14);
-    vault(W.solid, fr, 0, 0, w * .7, d / 6, .9, top + (d / 2) * .7 - .1, C('#9fd0c4'), C('#8cc2b4'), C('#e3c79a'), 8);
+    if (W.walk) {
+      // Seat the overhanging vault on a continuously closed fascia. An
+      // upward street sightline must not see daylight through the eave.
+      W.overhead.add(P.box, M(b.x, top - .093, b.z, w + .304, .103, d + .404, fr.ry), C('#406e65'));
+    }
+    vault(W.solid, fr, 0, 0, w + .3, d / 2 + .2, .7, top, C('#6fa596'), C('#5f9486'), C(W.walk ? '#6c907e' : '#e3c79a'), 14, W.walk);
+    vault(W.solid, fr, 0, 0, w * .7, d / 6, .9, top + (d / 2) * .7 - .1, C('#9fd0c4'), C('#8cc2b4'), C(W.walk ? '#86ac9a' : '#e3c79a'), 8, W.walk);
     const [sx, sz] = fr.p(0, d / 2 + .06);
     sign(W, { text: 'MARKET', x: sx, y: top - .08, z: sz, ry: fr.ry, h: .62, style: 'board', bg: '#2fa59a', fg: '#ffffff', glow: '#6ff5e6' });
     W.marketHall = { x: b.x, z: b.z, top: top + d / 2 * .7 };
