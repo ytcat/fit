@@ -673,18 +673,33 @@
       const orig = src.list.map((o, i) => { const m = new THREE.Matrix4(); src.mesh.getMatrixAt(i, m); return m; });
       // positions and the detailed piece's turn and size, worked out once (the refresh only measures distances)
       const xs = new Float32Array(src.list.length), zs = new Float32Array(src.list.length), q = src.list.map((o, i) => { xs[i] = o.x * S; zs[i] = o.z * S; return orig[i].elements[0] !== 0 ? place(o, xs[i], zs[i]) : null; });
-      const meshes = parts.map(({ geometry, material, cast = true, before }) => { const im = new THREE.InstancedMesh(geometry, material, MAX); im.count = 0; im.frustumCulled = false; im.castShadow = cast; im.receiveShadow = true; im.name = 'street detail'; if (before) im.onBeforeRender = before; scene.add(im); made.push(im); return im; });
+      const meshes = parts.map(({ geometry, material, cast = true, before }) => { const im = new THREE.InstancedMesh(geometry, material, MAX); im.count = 0; im.frustumCulled = false; im.castShadow = cast; im.receiveShadow = true; im.name = 'street detail'; im.userData.dressingForm = label; if (before) im.onBeforeRender = before; scene.add(im); made.push(im); return im; });
       kinds.push({ src, orig, meshes, xs, zs, q, MAX, label, shown: new Set() });
     }
-    // Keep the same 36 close-detail tree slots, now shared by a variety of
-    // crowns. Only existing unretired park trunks can become a willow.
-    const forms=window.CityTrees.FORMS.includes('willow')?[['broad',18],['upright',12],['willow',6]]:[['broad',22],['upright',14]];
-    const treeForm=(o,x,z)=>forms.length===3&&o.parkTone&&hash(x+19,z-31)<.52?'willow':inMarket(x,z)?'upright':'broad';
+    // Mixed shade and narrow street trees, softer long-leaf park groups, and coastal
+    // palms. Only swap art at existing trunks: routes, tree footprints and overhead
+    // art remain authoritative. Retain the original total of 36 high-tier slots.
+    const hasPalm = window.CityTrees.FORMS.includes('palm') && !!inst.palms?.list?.length;
+    const forms = window.CityTrees.FORMS.includes('willow') ?
+      [['broad',hasPalm?14:18],['upright',12],['willow',6],...(hasPalm?[['palm',4]]:[])] : [['broad',22],['upright',14]];
+    const parks = (L.blocks || []).filter(b => b.kind === 'park');
+    const inPark = (o) => o.parkTone || parks.some(b =>
+      (o.x-b.x)**2+(o.z-b.z)**2 < (Math.min(b.w,b.d)*.52)**2);
+    const treeForm = (o,x,z) => {
+      const h = hash(x+19,z-31);
+      if (window.CityTrees.FORMS.includes('willow') && inPark(o)) return h < .50 ? 'willow' : h < .68 ? 'upright' : 'broad';
+      if (inMarket(x,z)) return 'upright';
+      return h < .29 ? 'upright' : 'broad';
+    };
     for (const [form,MAX] of forms) {
+      const src = form === 'palm' ? inst.palms : inst.trees;
+      if (!src?.list?.length) continue;
       const T = window.CityTrees.template(form), wood = window.CityTrees.mesh(T.wood, 'tree wood', 'wood'), leaf = window.CityTrees.mesh(T.leaf, 'tree leaves', 'leaf');
-      const up = form === 'upright', willow=form==='willow';
-      kind(inst.trees, [{ geometry: wood.geometry, material: wood.material }, { geometry: leaf.geometry, material: leaf.material, before: leaf.onBeforeRender }],
-        (o, x, z) => treeForm(o,x,z)===form ? { s: (o.s || 1) * (up ? 1.75 : willow ? 1.54 : 1.6) * (.92 + .16 * hash(x, z)), ry: hash(z, x) * 6.283, sx: .84 + .33 * hash(x + 4, z), sy: .90 + .23 * hash(x, z + 7) } : null, MAX, form);
+      const factor = { upright:1.7, willow:1.53, broad:1.6, palm:1.92 }[form];
+      kind(src, [{ geometry: wood.geometry, material: wood.material }, { geometry: leaf.geometry, material: leaf.material, before: leaf.onBeforeRender }],
+        (o, x, z) => form === 'palm' || treeForm(o,x,z) === form ?
+          { s: (o.s || 1) * factor * (.94 + .12 * hash(x, z)), ry: hash(z, x) * 6.283,
+            sx: .86 + .26 * hash(x+4,z), sy: .94 + .14 * hash(x,z+7) } : null, MAX, form);
     }
     // street lamps: the Blender lamp (street-props.py); lantern glass lit at dusk and at night
     const kit = window.CityAssets?.propKit?.(city), lampParts = kit?.get('Lamp');

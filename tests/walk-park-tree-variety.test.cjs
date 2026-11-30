@@ -36,3 +36,31 @@ for(let i=0;i<orig.length;i++){src.getMatrixAt(i,m);assert.deepEqual(m.elements,
 dress.dispose();
 assert.equal(scene.children.length,0,'GPU detail meshes removed on world dispose');
 console.log('PASS park trees: legacy assets exact, distinct long drooping leaves, bounded walk-only instancing and exact fallback');
+const palm=now.CityTrees.template('palm');
+const spread=a=>{
+ const b=new THREE.Box3();
+ for(let i=0;i<a.length;i+=3)b.expandByPoint(new THREE.Vector3(a[i],a[i+1],a[i+2]));
+ return b;
+};
+const fronds=spread(palm.leaf.p), trunk=spread(palm.wood.p);
+assert.ok(fronds.min.y>3.8 && fronds.max.y>5, 'fronds are carried high above foot traffic');
+assert.ok(fronds.max.x-fronds.min.x>2.7 && fronds.max.z-fronds.min.z>2.7, 'radial frond canopy');
+assert.ok(trunk.min.y<0&&trunk.max.y>4.6,'no floating palm trunk');
+assert.ok(now.CityTrees.triangles('palm')<800,'pinnate palms are fewer than 800 triangles');
+const pList=Array.from({length:12},(_,i)=>({x:16+i*.8,z:3,s:1,y:.05}));
+const pSrc=new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial(),pList.length);
+const pOrig=pList.map(o=>new THREE.Matrix4().makeTranslation(o.x*3,o.y*3,o.z*3));
+pOrig.forEach((m,i)=>pSrc.setMatrixAt(i,m));
+const withPalms={layout:{...map.layout,inst:{...map.layout.inst,palms:{mesh:pSrc,list:pList}}}};
+const d2=now.FreeWalkSets.dressing({map:withPalms,scene});
+for(let i=0;i<6;i++)d2.update({x:52,z:8});
+assert.equal(d2.stats().find(o=>o.form==='palm').shown,4);
+assert.ok(d2.stats().reduce((sum,x)=>sum+x.shown,0)<=36);
+for(let i=0;i<6;i++)d2.update({x:750,z:800});
+for(let i=0;i<pOrig.length;i++){
+ pSrc.getMatrixAt(i,m);
+ assert.deepEqual(m.elements,pOrig[i].elements.map(Math.fround));
+}
+d2.dispose();
+assert.equal(scene.children.length,0);
+console.log('PASS palms: high rooted frond canopy, bounded triangle and slot budget, true fallback');

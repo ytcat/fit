@@ -1,0 +1,15 @@
+# Town civilians (private DEV candidate)
+Base: `6ed2f1334f9104c7917828bcaaf13dcb70bab996`. User asked that the background residents look better; this is a town-only art pass, no release.
+
+Ten restrained outfits across six readable animal species (hare, fox, bear, cat, terrier, raccoon), different brows, muzzles, silhouettes, coat cuts, shoes, and three kinds of visible carried gear. Fitted continuous sleeves and trousers use the original limb bones; bags, coat seams, collars and footwear are part of the same indexed skinned draw. No new external textures or models. Film, bus, player, story figures, Brick, animation timing, resident paths, avoided areas, player collision and progression stay as they were. The only change in `free-walk-town.js` selects which resident meshes the existing fixed pool uses.
+
+Budget: 2,464–2,980 triangles per resident, under 28k for all ten. One color draw per resident (existing shadow policy still applies). The capped six low-quality and ten high-quality active residents have not changed. No physical iPhone performance claim.
+
+Reproduce studio and native city proof with `qa/free-walk-city/civilian-art.cjs <out> studio|live`; requires a Chromium build via `GOTR_CHROMIUM_EXECUTABLE`. Internal render artifacts under sibling `outputs`. For deployment the release owner must refresh the ordinary script cache revisions, manifest and integrated test gate; no version/index/worker changes were made by this patch.
+
+## Verified
+- Native r128 studio: 56 shots at 393×852, including paired old/new in the exact same pose at 5.4 m and separate front, quarter, side, rear and low screenshots of the six primary designs.
+- Real app: tapped Adventure → Continue on a disposable profile and reached its actual town. Ten residents existed in the pool, four to six already active; the real touch stick moved the player 1.47 m while a live resident continued its path. Matched renders swap only one already-active resident on the same coordinates, pose, stage and camera. The review sheet uses the two clear street subjects; the third raw shot has a live tree partly in front. Zero JS errors and exit/teardown verified.
+- The native flow used an explicitly optional QA-only software-renderer mode skipping the shader warm-up and sampling live draws to avoid a queue stall; every captured image is rendered by the actual game renderer. The studio also compiled the models directly. No timing/performance claim from this mode. Full production warm-up and a physical iPhone were not verified.
+- Three focused Node suites passed (civilian art, FreeWalk, storefronts). Direct exact-base binary comparison confirmed unchanged geometry and gait for all four legacy film/bus walkers and unchanged dog/pigeon geometry; all Town code outside pool construction matches the base. Legacy film pure crossing/pigeon/people checks passed; full browser playback hit the SwiftShader QA timeout and is not claimed.
+- The ten loaded forms sum to 27,092 triangles; all retain a single material and draw per resident, with no extra shadows compared to baseline. Art board, roster, joins and actual scene pairs are under the sibling `outputs`.

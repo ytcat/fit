@@ -9,8 +9,10 @@ const ctx2d = () => new Proxy({}, { get: (_, k) => k === 'createImageData' || k 
 global.document = { createElement: () => ({ width: 0, height: 0, getContext: ctx2d }) };
 require('../adventure/gloryland-map.js');
 for (const opts of [{ time: 'day', walk: true, scale: 3 }, { time: 'night' }]) {
-  const scene = new THREE.Scene(); GlorylandMap.build(scene, opts);
-  let m = null; scene.traverse(o => { if (o.name === 'road marks') m = o; }); assert.ok(m, 'road marks built');
+  const scene = new THREE.Scene(); const map = GlorylandMap.build(scene, opts);
+  if(opts.walk)map.resolveSidewalkCrossings({height:()=>map.layout.landY*map.layout.scale,allowed:()=>true});
+  const m=scene.getObjectByName(opts.walk?'Verified sidewalk crossing paint':'road marks');
+  assert.ok(m, 'road marks built');
   const P = m.geometry.attributes.position, idx = m.geometry.index, n = idx ? idx.count : P.count, at = i => idx ? idx.getX(i) : i, stripes = [];
   for (let t = 0; t + 5 < n; t += 6) {
     const u = []; for (let k = 0; k < 6; k++) { const i = at(t + k), v = [P.getX(i), P.getZ(i)]; if (!u.some(w => Math.hypot(w[0] - v[0], w[1] - v[1]) < 1e-5)) u.push(v); }
@@ -27,7 +29,13 @@ for (const opts of [{ time: 'day', walk: true, scale: 3 }, { time: 'night' }]) {
     if (ov) bad.push(a.c.map(v => +(v * 3).toFixed(1)).join(',') + ' / ' + b.c.map(v => +(v * 3).toFixed(1)).join(','));
   }
   console.log(opts.walk ? 'walk' : 'map', 'crossing stripes', stripes.length, 'overlapping pairs', bad.length);
-  assert.ok(stripes.length > 800, 'the crossings are found');
+  if(opts.walk){
+    // Unlike the unchanged original overview, walking paints only crossings
+    // that have two real paved landings and viable full-width ramps.
+    const crossings=map.layout.sidewalkCrossings;
+    assert.ok(crossings.length>=90&&stripes.length>=500,'the supported curb-to-curb network remains');
+    assert.ok(crossings.every(c=>c.ends.length===2),'every zebra reaches a sidewalk on both ends');
+  }else assert.equal(stripes.length,969,'preserve all original overhead crossing marks');
   assert.deepEqual(bad, [], 'crossing stripes overlap (doubled crossings at a junction), metres');
 }
 console.log('PASS walk crossings: one clean zebra per junction, no doubled stripes');
