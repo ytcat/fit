@@ -1,0 +1,96 @@
+'use strict';
+// Real street entrance, touch controls, Web Lock and wallet. Coordinates only seed reproducible disposable saves.
+const assert=require('node:assert/strict'),{chromium}=require('playwright'),{serve}=require('./serve.cjs');
+const {CareerStore}=require('../../career-progress.js'),A=require('../../adventure-progress.js'),C=require('../../adventure/free-walk/free-walk-core.js');
+(async()=>{
+ const server=await serve(),b=await chromium.launch({executablePath:process.env.GOTR_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--enable-unsafe-swiftshader']});
+ try{
+  const ctx=await b.newContext({viewport:{width:393,height:852},hasTouch:true,isMobile:true,deviceScaleFactor:1,serviceWorkers:'block'});
+  const data=new Map(),seed=new CareerStore({getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)});
+  seed.create('Disposable Booth QA',false,'lion');const id=seed.current().id;
+  seed.transaction(()=>{const a=seed.game().adventure;a.story.done=A.dreamSteps.slice(0,A.dreamSteps.indexOf('fight_prep')+1);a.story.firstBrick='lost';a.missions.clean_gym={stars:3,plays:1,value:75};});
+  for(let i=0;i<4;i++)seed.award({id:'fair-arcade-native-earned-'+i,profileId:id,species:'lion',mode:'rope',seconds:60,jumps:98});
+  let coins=seed.wallet().coins;assert.ok(coins>=10);
+  data.set(C.walkKey(id),JSON.stringify({step:'docks_fight',phase:'arrived',open:false,t:Date.now()}));
+  data.set('gotr.adv.intro.'+id,'1');
+  data.set(C.saveKey(id),C.serialize({x:259.77,z:3.45,ry:Math.PI/2}));
+  data.set('shadowbox-language','en');
+  await ctx.addInitScript(kv=>{for(const [k,v] of kv)if(localStorage.getItem(k)===null)localStorage.setItem(k,v);},[...data]);
+  const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
+  await p.goto('http://127.0.0.1:'+server.address().port+'/?gfx=low',{waitUntil:'domcontentloaded',timeout:50000});
+  await p.waitForFunction(()=>!!window.FreeWalk&&window.app?.engine?.coach?.anatomy,null,{timeout:95000});
+  if(process.env.GOTR_FAIR_INPUT_ONLY)await p.evaluate(()=>{app.engine.renderer.render=()=>{};const open=FreeWalkTown.build;FreeWalkTown.build=(...a)=>{const t=open(...a);t.ready=async()=>true;return t;};});
+  await p.locator('.first-menu [data-entry=adventure]').tap({timeout:70000});
+  await p.locator('.first-menu [data-adventure-action=continue]').tap({timeout:70000});
+  const snap=()=>p.evaluate(()=>FreeWalk.snapshot()),wallet=()=>p.evaluate(()=>ringfighterGame.store.wallet().coins);
+  await p.waitForFunction(()=>FreeWalk.snapshot()?.fairSkillEntries.filter(s=>s.visible).length===2,null,{timeout:110000});
+  const show=n=>p.locator('.fw-arcade').getByRole('button',{name:n,exact:true});
+  assert.equal(await p.locator('.fw-arcade-title').textContent(),'The Midnight Bell');
+  const old=await snap();assert.equal(old.time,'night');assert.equal(await wallet(),coins);
+  if(process.env.OUT)await p.screenshot({path:process.env.OUT+'/fair-street-boxing.png'});
+  await show('Play').tap();assert.equal(await wallet(),coins);await show('Cancel').tap();assert.equal(await wallet(),coins);
+  // Simulate a second tab holding the shared Fair ticket without changing the save.
+  const hold=await ctx.newPage();await hold.goto('http://127.0.0.1:'+server.address().port+'/favicon.ico');
+  await hold.evaluate(async id=>{window.hold=new Promise(resolve=>{navigator.locks.request('ringfighter-fair-maze:'+id,()=>new Promise(done=>{window.unlock=done;resolve(true);}));});await hold;},id);
+  await show('Play').tap();await show('Pay 5 coins and play').tap();
+  await p.getByText('A game is occupied in another tab.').waitFor();assert.equal(await wallet(),coins);
+  await hold.evaluate(()=>window.unlock());await hold.close();
+  await p.clock.install();
+  await show('Pay 5 coins and play').tap();
+  await p.locator('.fair-punch').waitFor();await p.waitForFunction(()=>!document.querySelector('.fw-arcade-game').inert);
+  assert.equal(await wallet(),coins-5);assert.equal((await snap()).arcadeOpen,true);
+  if(process.env.OUT)await p.screenshot({path:process.env.OUT+'/fair-entered-boxing.png'});
+  const phase=()=>p.locator('.fair-punch').evaluate(e=>Number(e.style.getPropertyValue('--punch-phase')));
+  const hit=p.locator('.fair-punch-hit');
+  for(let i=0;i<3;i++){
+   let found=false;for(let n=0;n<155;n++){const v=await phase();if(v>.705&&v<.755){found=true;break;}await p.clock.runFor(16);}
+   assert.ok(found,'needle reached gold on hit '+i+' with final phase '+await phase());
+   await hit.tap();await p.clock.runFor(895);
+  }
+  await p.locator('.fw-arcade-receipt').getByText(/Prize: \d+ coins/).waitFor({timeout:10000});
+  const won=await p.evaluate(()=>ringfighterGame.store.game().fairArcade);
+  const prize=5+Math.floor(10*(won.score-1050)/450);
+  assert.equal(won.state,'won');assert.equal(await wallet(),coins-5+prize);
+  await p.locator('.fw-arcade-receipt button').tap();assert.equal((await snap()).arcadeOpen,false);assert.deepEqual((await snap()).s,old.s);
+  coins=await wallet();const basket=(await snap()).fairSkillEntries.find(s=>s.game==='basket-toss');
+  assert.ok(await p.evaluate(({x,z})=>FreeWalk.qa.teleport(x,z),basket));
+  await p.waitForFunction(()=>document.querySelector('.fw-arcade-title')?.textContent==='Three Basket Toss');
+  assert.equal(await wallet(),coins);
+  const outside=(await snap()).s;
+  await show('Play').tap();await show('Pay 5 coins and play').tap();
+  await p.locator('.fb-stage canvas').waitFor({timeout:25000});await p.waitForFunction(()=>!document.querySelector('.fw-arcade-game').inert);
+  assert.equal(await wallet(),coins-5);
+  if(process.env.OUT){await p.clock.runFor(200);await p.screenshot({path:process.env.OUT+'/fair-entered-basket.png'});}
+  await p.getByRole('button',{name:'Leave booth',exact:true}).tap();
+  await p.waitForFunction(()=>!FreeWalk.snapshot().arcadeOpen);
+  assert.deepEqual((await snap()).s,outside);assert.equal(await wallet(),coins-5);
+  assert.equal(await p.evaluate(()=>ringfighterGame.store.game().fairArcade.state),'forfeit');
+  // Replay through the street offer and use actual thumb drag/release for all three cups.
+  coins=await wallet();
+  const earnedBefore=await p.evaluate(()=>ringfighterGame.store.game().ledger.filter(x=>x.gameId==='basket-toss'&&x.type==='earn').length);
+  await show('Play').tap();await show('Pay 5 coins and play').tap();
+  const stage=p.locator('.fb-stage');await stage.locator('canvas').waitFor();
+  await p.waitForFunction(()=>!document.querySelector('.fw-arcade-game').inert);
+  const box=await stage.boundingBox(),dims=await stage.evaluate(e=>[e.clientWidth,e.clientHeight]),cdp=await ctx.newCDPSession(p);
+  let oldAim=0,oldPull=.48;
+  async function aim(a,power,throws){
+   const dx=(a-oldAim)*dims[0]*.34,dy=(power-oldPull)*Math.max(96,dims[1]*.34);
+   oldAim=a;oldPull=power;
+   const x=box.x+box.width*.50,y=box.y+box.height*.49;
+   const send=(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points});
+   const pt=(x,y)=>[{x,y,id:1}];await send('touchStart',pt(x,y));
+   for(let k=1;k<=4;k++)await send('touchMove',pt(x+k*dx/4,y+k*dy/4));
+   await send('touchEnd',[]);await p.clock.runFor(1700);
+   assert.equal(Number(await p.locator('.fair-basket').getAttribute('data-throws')),throws);
+   assert.equal(Number(await p.locator('.fair-basket').getAttribute('data-hits')),throws);
+  }
+  await aim(-.635,.19,1);await aim(0,.48,2);await aim(.665,.775,3);await cdp.detach();
+  await p.locator('.fw-arcade-receipt').getByText('Prize: 15 coins.',{exact:true}).waitFor();
+  assert.equal(await wallet(),coins+10);
+  await p.locator('.fw-arcade-receipt button').tap();
+  assert.equal((await snap()).arcadeOpen,false);assert.deepEqual((await snap()).s,outside);
+  assert.equal(await p.evaluate(()=>ringfighterGame.store.game().ledger.filter(x=>x.gameId==='basket-toss'&&x.type==='earn').length),earnedBefore+1);
+  assert.deepEqual(errors,[]);
+  console.log('PASS night touch 393×852: approaching and cancelling free, cross-tab occupied, boxing paid once and genuine scored prize, basket forfeit and native three-hit prize, same street poses');
+ }finally{await b.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
+})().catch(e=>{console.error(e);process.exitCode=1;});

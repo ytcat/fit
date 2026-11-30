@@ -316,13 +316,13 @@
     skip.onclick = () => { if (R.walk && !R.busy && !R.lost) launchTicket(R); };
     const options = el('button','fw-options');options.innerHTML=icon('<path d="M5 6h14M5 12h14M5 18h14"/>'); options.type='button';options.setAttribute('aria-haspopup','dialog');
     options.setAttribute('aria-label',window.GameMainMenu?.optionLabel() || 'Options');
-    options.onclick=()=>{R.keys.clear();release(null,true);window.GameMainMenu?.options({walk:true});};
+    options.onclick=()=>{if(R.arcade?.active||R.arcade?.busy)return;R.keys.clear();release(null,true);window.GameMainMenu?.options({walk:true});};
     const topTools = el('div', 'fw-view-top'); topTools.append(zoomBox, exit, options);
     const actionTools = el('div', 'fw-view-actions'); actionTools.append(runButton, skip);
     const viewTools = el('div', 'fw-view-tools'); viewTools.append(topTools, actionTools);
     const shop = el('button', 'fw-otto-door', t('ottoEnter'));shop.type='button';shop.hidden=true;
     function atOtto() {
-      if(R.busy||R.closed||R.lost||R.cityMap||R.shopOpen||R.opts.arrivalReplay||!R.s)return false;
+      if(R.busy||R.closed||R.lost||R.cityMap||R.shopOpen||R.arcade?.active||R.arcade?.busy||R.opts.arrivalReplay||!R.s)return false;
       const door=R.town?.targets?.otto;
       return !!door&&Math.hypot(R.s.x-door.x,R.s.z-door.z)<1.9&&typeof game()?.openOttoShop==='function';
     }
@@ -379,7 +379,7 @@
       if(focus)exit.focus({preventScroll:true});
     }
     function openCityMap(preset=null) {
-      if(R.maze?.active||R.maze?.pending||R.cityMap||!R.s||!R.town)return;
+      if(R.maze?.active||R.maze?.pending||R.arcade?.active||R.arcade?.busy||R.cityMap||!R.s||!R.town)return;
       const N=window.FreeWalkNav,T=R.town;
       R.cityPlan ||= N.planner(R.maze ? R.maze.routeGrid(T.grid,Core().grid) : T.grid,T.roads);
       if(R.userNav){
@@ -419,7 +419,7 @@
     if (!opts.arrivalReplay && live && !live.boss && live.target === R.destination) { R.ticket = tickets().arm(live.target) || (walk ? { ...live, nonce: null, mem: true } : null); R.prevD = null; }
     // input
     const down = ev => {
-      if(R.cityMap||R.shopOpen)return;
+      if(R.cityMap||R.shopOpen||R.arcade?.active)return;
       if (R.closed) return;
       const k = ev.code;
       if(k==='KeyF'&&atOtto()){ev.preventDefault();if(!ev.repeat)enterOtto();return;}
@@ -432,8 +432,8 @@
     const blur = () => { R.keys.clear(); release(null, true); runTouch = lastRunTouch = null; setRun(false); };
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', blur);
     const pause = () => { blur(); save(); };
-    const pagehide=()=>{pause();R.maze?.pagehide();};
-    const pageshow=ev=>{if(ev.persisted)R.maze?.pageshow();};
+    const pagehide=()=>{pause();R.maze?.pagehide();R.arcade?.pagehide();};
+    const pageshow=ev=>{if(ev.persisted){R.maze?.pageshow();R.arcade?.pageshow();}};
     const hide = () => { if (document.hidden) pause(); };
     // Safari may finish a gesture over its own toolbar without a final event on the capture surface.
     const touchFinished = ev => { if (ev.touches.length === 0) release(null, ev.type === 'touchcancel'); };
@@ -477,7 +477,7 @@
       R.busy = true; fade.classList.add('active'); notice.textContent = t('loading'); notice.hidden = false; clear();
       await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
       if (R.closed) return false;
-      const prev = R.town; R.town = null;
+      const prev = R.town; R.arcade?.dispose();R.arcade=null;R.town = null;
       let pending = null;
       const discard = () => { if (pending) try { (pending.destroy || pending.dispose).call(pending); } catch (error) { console.warn('walk startup cleanup', error); } };
       try {
@@ -512,6 +512,15 @@
           if (R.maze?.active) { R.mazeReturnPitch=R.pitchTarget; R.pitchTarget=.18; }
           else R.pitchTarget=R.mazeReturnPitch ?? PITCH;
           R.yaw=R.camYaw=ry+Math.PI; if (R.center) place(true); return true;
+        }
+      });
+      R.arcade = window.FairArcadeEntry?.mount({
+        host:d,town,store:game()?.store,lang,position:()=>R.s,
+        available:()=>!R.busy&&!R.closed&&!R.lost&&!R.cityMap&&!R.shopOpen&&!R.walk&&!R.maze?.active&&!R.maze?.pending&&!opts.arrivalReplay,
+        freeze(on) {
+          for(const part of [host,viewTools,nav,routeHelp,pad,keysHint,lookPad,shop,back])part.inert=on;
+          if(on){clear();setRun(false);R.s.walking=false;R.camVX=R.camVZ=0;save();}
+          else if(!R.closed&&R.center){R.last.guide=-1;place(true);}
         }
       });
       if (R.maze?.contains(R.s)) Object.assign(R.s,R.maze.lobby);
@@ -897,7 +906,7 @@
     const e = R.e, town = R.town, dt = Math.min(Math.max(delta || 0, 0), .05), ms = performance.now();
     const cv = e.renderer.domElement, w = cv.clientWidth || cv.width, h = cv.clientHeight || cv.height;
     if (w && h && Math.abs(R.camera.aspect - w / h) > .002) { R.camera.aspect = w / h; R.camera.updateProjectionMatrix(); }
-    if(R.cityMap||R.shopOpen)return; // overlay open: freeze street inputs, traffic and the player's saved position
+    if(R.cityMap||R.shopOpen||R.arcade?.active)return; // overlay open: freeze street inputs, traffic and the player's saved position
     if (!R.busy && dt > 0) step(dt, ms, true);
     const t0 = performance.now();
     e.renderer.render(town.scene, R.camera);
@@ -907,7 +916,7 @@
   /** One step of the walk (input, movement, traffic, people, the Fighter's pose, the camera, the HUD). QA calls it without a render. */
   function step(dt, ms, pose) {
     const R = run, C = Core(), town = R.town;
-    if(R.cityMap||R.shopOpen)return;
+    if(R.cityMap||R.shopOpen||R.arcade?.active)return;
     {
       const K = R.keys;
       if (R.lookStick) {
@@ -932,7 +941,7 @@
       }
       const oldX = R.s.x, oldZ = R.s.z;
       town.grid.move(R.s, vx, vz, dt, town.blocked, steer, R.maze?.allowed);
-      R.maze?.tick();
+      R.maze?.tick();R.arcade?.tick();
       R.camVX = (R.s.x - oldX) / dt; R.camVZ = (R.s.z - oldZ) / dt;
       // Track real travel, not the avatar's intended yaw against a wall.
       // When stationary keep the last framing and the manual pitch setting.
@@ -972,6 +981,7 @@
   }
   function close(how = 'map', ticket = null) {
     const R = run; if (!R || R.closed) return;
+    if(R.arcade&&!R.arcade.leave())return;
     if(R.maze&&!R.maze.leave())return;
     if(R.shopOpen){game()?.close?.();R.shopOpen=false;}
     R.closed = true; save(); run = null;
@@ -990,7 +1000,7 @@
       }
       if (R.ringMesh) { R.ringMesh.geometry.dispose(); R.ringMesh.material.dispose(); }
       if (R.blob) { R.blob.geometry.dispose(); R.blob.material.map.dispose(); R.blob.material.dispose(); }
-      R.town?.dispose();
+      R.arcade?.dispose();R.town?.dispose();
       if (R.stageMove) { const m = R.stageMove; m.ph.replaceWith(m.stage); m.stage.classList.remove('game-preview-live', 'story-live'); m.stage.style.pointerEvents = m.pe; }
       if (R.oldFit) e.fitCameraToModel = R.oldFit;
       e.lastPoseStamp = null; e.lastRenderStamp = null;
@@ -1010,7 +1020,7 @@
     const R = run; if (!R) return null;
     const P = R.perf;
     return { s: R.s && { x: +R.s.x.toFixed(2), z: +R.s.z.toFixed(2), ry: +R.s.ry.toFixed(3), walking: !!R.s.walking }, busy: !!R.busy, district: R.district || null, zone: R.zone || '',
-      time: R.time, destination: R.destination, mapOpen:!!R.cityMap, shopOpen:!!R.shopOpen, manual:R.userNav?{id:R.userNav.id,story:!!R.userNav.story,step:R.userNav.step||null,target:R.userNav.target,points:R.userNav.points.length}:null, story: R.story, walk: R.walk ? R.walk.step : null, goal: R.goal.textContent, carry: R.carry || null, ticket: R.ticket ? R.ticket.step : null, launched: R.launched || null, arrived: R.arrived, storyReturn: !R.back.hidden, distance: R.dist.textContent, yaw: R.camYaw ?? R.yaw, zoom: R.zoom, camDist: R.camD, camPitch: R.camP,
+      time: R.time, destination: R.destination, mapOpen:!!R.cityMap, shopOpen:!!R.shopOpen, arcadeOpen:!!R.arcade?.active, fairSkillEntries:R.arcade?.snapshot()??[], manual:R.userNav?{id:R.userNav.id,story:!!R.userNav.story,step:R.userNav.step||null,target:R.userNav.target,points:R.userNav.points.length}:null, story: R.story, walk: R.walk ? R.walk.step : null, goal: R.goal.textContent, carry: R.carry || null, ticket: R.ticket ? R.ticket.step : null, launched: R.launched || null, arrived: R.arrived, storyReturn: !R.back.hidden, distance: R.dist.textContent, yaw: R.camYaw ?? R.yaw, zoom: R.zoom, camDist: R.camD, camPitch: R.camP,
       perf: { frames: P.n, meanMs: P.n ? +(P.sum / P.n * 1000).toFixed(1) : null, maxMs: +(P.max * 1000).toFixed(1), calls: P.calls, triangles: P.tris, cpuMs: P.cpu && +P.cpu.toFixed(1), buildMs: R.buildMs },
       town: R.town?.snapshot() || null };
   }
