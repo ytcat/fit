@@ -23,7 +23,7 @@
  * World: metres, x east, z south, y up. */
 (() => {
   'use strict';
-  const MAP_SRC = './adventure/gloryland-map.js?v=20261130marketreview2';
+  const MAP_SRC = './adventure/gloryland-map.js?v=202611300205';
   const Core = () => window.FreeWalkCore;
   const STORY_IDS = ['bruno', 'market_stall', 'otto', 'docks_quay'];
   const PLACE_IDS = ['oldtown', 'market', 'docks', 'downtown', 'neon', 'dome', 'hill', 'tech', 'fair', 'cove', 'fort'];
@@ -56,7 +56,7 @@
       return { profile, step: id, target, boss: !!step.boss };
     } catch { return null; }
   }
-  const storyDestination = () => storyNow()?.target || null;
+  const storyDestination = () => storyPlan().target;
   // ---- the story walk record (one per profile)
   const walkRead = () => { const id = profileId(); return id ? Core().parseWalk(read(Core().walkKey(id))) : null; };
   const walkWrite = rec => { const id = profileId(); if (id && rec) write(Core().walkKey(id), JSON.stringify({ ...rec, t: Date.now() })); };
@@ -306,7 +306,7 @@
     };
     function updateGoal() {
       const navLang=lang(), nav=window.FreeWalkNav;
-      goal.textContent=R.userNav&&nav?nav.text(navLang,'walk')+' '+nav.title(R.userNav.id,navLang,placeName):goalOf();
+      goal.textContent=R.userNav&&nav?nav.text(navLang,'walk')+' '+nav.title(R.userNav.id,navLang,targetName):goalOf();
       R.nav.hidden=!goal.textContent;
     }
     function resetRoute() {
@@ -319,7 +319,7 @@
       R.cityMap.close();R.cityMap=null;delete d.dataset.map;
       if(focus)exit.focus({preventScroll:true});
     }
-    function openCityMap() {
+    function openCityMap(preset=null) {
       if(R.cityMap||!R.s||!R.town)return;
       const N=window.FreeWalkNav,T=R.town;
       R.cityPlan ||= N.planner(T.grid,T.roads);
@@ -328,9 +328,16 @@
         if(fresh)R.userNav={...R.userNav,points:fresh.points,distance:fresh.distance};
       }
       R.keys.clear();release(null,true);setRun(false);R.s.walking=false;R.camVX=R.camVZ=0;
+      // A route's destination comes from the live story save, never the player's district or a prior pin.
+      // Route origin remains R.s. The live step token also prevents Go on an obsolete preview.
+      const nextMission=()=>{
+        const plan=storyPlan(), id=plan.target, point=id&&T.targets[id];
+        return point&&plan.step?{...point,id,step:plan.step}:null;
+      };
       const city=N.view(T,R.s,{
-        plan:R.cityPlan,active:R.userNav,hasActive:()=>!!R.userNav,lang,metres:n=>t('metres',{n}),label:placeName,
+        plan:R.cityPlan,active:R.userNav,hasActive:()=>!!R.userNav,lang,metres:n=>t('metres',{n}),label:targetName,nextMission,
         go:route=>{
+          if(route.story){const next=nextMission();if(!next||route.id!==next.id||route.step!==next.step)return;}
           R.userNav=route;R.prevD=null;
           hideCityMap(true);resetRoute();
         },
@@ -339,6 +346,8 @@
       });
       if(!city)return;
       R.cityMap=city;d.dataset.map='on';d.append(city.box);city.paint();city.focus();
+      const at=preset?.story?nextMission():preset?.id?T.targets[preset.id]:preset;
+      if(at&&Number.isFinite(at.x)&&Number.isFinite(at.z))city.select(at,preset.id||at.id||null,preset.story?at.step:null);
     }
     // the story ticket: entering the ring of the current step's place opens that step once (re-checked live). A story walk
     // without session storage keeps its ticket in memory (still re-checked live), so the story never blocks.
@@ -392,6 +401,7 @@
     const ok = await buildTown();
     if (!ok) return fail();
     R.frame = frame; e.fightIQDemo = R;
+    if(opts.navigation)openCityMap(opts.navigation);
     if (walk) walkWrite({ step: walk.step, phase: 'walk', open: true, x: R.s.x, z: R.s.z, ry: R.s.ry });
     return true;
 
@@ -455,6 +465,13 @@
   }
   function startState(town) {
     const C = Core(), R = run, o = R.opts, id = profileId(), raw = read(C.saveKey(id));
+    if(o.navigation&&raw) {
+      // Opening route preview from the Adventure map uses this profile's
+      // last street location, not the selected landmark's spawn.
+      try {const saved=JSON.parse(raw);
+        if(town.grid.allowed(saved.x,saved.z))return C.restore(raw,town.grid,saved);
+      } catch { /* invalid or unavailable: follow the existing entry flow */ }
+    }
     if (R.walk) { // a story walk: where the player left it, else where the film before it ended (facing the way to go)
       const rec = R.walk.record;
       if (rec && rec.phase === 'walk' && Number.isFinite(rec.x) && town.grid.allowed(rec.x, rec.z)) { R.faceRoute = true; return { x: rec.x, z: rec.z, ry: rec.ry || 0, dist: 0, walking: false, restored: true }; }
@@ -622,7 +639,7 @@
   // use the same fresh quest ticket, gates, confirmations and launch path.
   function launchTicket(R) {
     const offer = R.ticket;
-    if (R.userNav || !offer || R.launched || offer.target !== R.destination || !tickets().still(offer)) return false;
+    if ((R.userNav&&!R.userNav.story) || !offer || R.launched || offer.target !== R.destination || !tickets().still(offer)) return false;
     const tk = offer.mem ? offer : tickets().consume(R.ticket.nonce);
     if (!tk) return false;
     R.ticket = null; R.skip.hidden = true;
@@ -642,7 +659,16 @@
       else {R.arrow.hidden=true;R.dist.textContent=t('noRoute');return;}
     }
     R.arrived=!!g?.arrived;
-    if(R.arrived){R.arrow.hidden=true;R.dist.textContent=t('arrived');return;}
+    if(R.arrived){
+      R.arrow.hidden=true;R.dist.textContent=t('arrived');
+      // A next-mission route may complete the original live story ticket by
+      // walking there; a pin/arbitrary destination must never play a story.
+      if(P.story&&P.id===R.destination){
+        if(R.ticket&&R.ticket.target===P.id&&launchTicket(R))return;
+        R.back.hidden=!!R.ticket||!!R.launched;
+      }
+      return;
+    }
     if(!g?.next){R.arrow.hidden=true;R.dist.textContent=t('noRoute');return;}
     R.dist.textContent=t('metres',{n:Math.max(1,Math.round(g.remaining))});
     arrowTo(R,g.next);
@@ -798,7 +824,7 @@
     const R = run; if (!R) return null;
     const P = R.perf;
     return { s: R.s && { x: +R.s.x.toFixed(2), z: +R.s.z.toFixed(2), ry: +R.s.ry.toFixed(3), walking: !!R.s.walking }, busy: !!R.busy, district: R.district || null, zone: R.zone || '',
-      time: R.time, destination: R.destination, mapOpen:!!R.cityMap, manual:R.userNav?{id:R.userNav.id,target:R.userNav.target,points:R.userNav.points.length}:null, story: R.story, walk: R.walk ? R.walk.step : null, goal: R.goal.textContent, carry: R.carry || null, ticket: R.ticket ? R.ticket.step : null, launched: R.launched || null, arrived: R.arrived, storyReturn: !R.back.hidden, distance: R.dist.textContent, yaw: R.camYaw ?? R.yaw, zoom: R.zoom, camDist: R.camD, camPitch: R.camP,
+      time: R.time, destination: R.destination, mapOpen:!!R.cityMap, manual:R.userNav?{id:R.userNav.id,story:!!R.userNav.story,step:R.userNav.step||null,target:R.userNav.target,points:R.userNav.points.length}:null, story: R.story, walk: R.walk ? R.walk.step : null, goal: R.goal.textContent, carry: R.carry || null, ticket: R.ticket ? R.ticket.step : null, launched: R.launched || null, arrived: R.arrived, storyReturn: !R.back.hidden, distance: R.dist.textContent, yaw: R.camYaw ?? R.yaw, zoom: R.zoom, camDist: R.camD, camPitch: R.camP,
       perf: { frames: P.n, meanMs: P.n ? +(P.sum / P.n * 1000).toFixed(1) : null, maxMs: +(P.max * 1000).toFixed(1), calls: P.calls, triangles: P.tris, cpuMs: P.cpu && +P.cpu.toFixed(1), buildMs: R.buildMs },
       town: R.town?.snapshot() || null };
   }

@@ -42,6 +42,16 @@ const cases=args[1]?args[1].split(','):['before-day','after-day','after-night','
     }).sort((a,b)=>a-b);
     const paver=scene.getObjectByName('Market limestone and terracotta paving');
     scene.updateMatrixWorld(true);
+    const service=street.userData.marketService;
+    const attendance=street.getObjectByName('Venue attendants'), player=fromLocal(0,-2.1);
+    // Drive actual walk update with two positions to exercise LOD, including a pool replacement.
+    const proofCamera=new THREE.PerspectiveCamera(57,393/852,.05,350);
+    proofCamera.position.set(player[0],street.position.y+1.65,player[1]);
+    attendance?.userData.update({x:player[0],z:player[1]},proofCamera,0);
+    const vendors=service ? {closed:service.closed,notices:street.children.find(n=>n.name==='Market closed notices')?.count??0,
+      shutters:street.children.filter(n=>n.name==='Market night shutters').length, stats:service.stats(),
+      solid:attendance?.children.filter(n=>n.isMesh&&n.userData.fwSolid!==false).length ?? 0,
+      marketSide:attendance?.userData.anchors.every(a=>Math.abs(a.z)>5.77&&Math.abs(a.z)<6.2) ?? true} : null;
     const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0);
     const hit=(u,w)=>{const [x,z]=at(u,w);ray.set(new THREE.Vector3(x,25,z),down);return paver&&ray.intersectObject(paver)[0]?.point.y;};
     const floor=[-.95,3.5,13.2,23.9,35.4,49.9].flatMap(u=>[-3.34,-2.08,-.95,0,.95,2.08,3.34].map(w=>hit(u,w)));
@@ -118,13 +128,25 @@ const cases=args[1]?args[1].split(','):['before-day','after-day','after-night','
       return h===undefined?null:h-street.position.y;
     });
     return {viewport:[innerWidth,innerHeight],tier:map.quality,day:map.time,lang:app.lang,
-     market,drawPer,maxStallHeight,solids,failed:failed.length,failedSamples:failed.slice(0,15),
+     market,vendors,drawPer,maxStallHeight,solids,failed:failed.length,failedSamples:failed.slice(0,15),
      medianWidth:span[Math.floor(span.length/2)],narrowest:span[0],southCross,along,floor:floor.filter(Number.isFinite).length,
      floorRange:Math.max(...floor)-Math.min(...floor),marketUmbrellas,grounded,plan,fronts,rowGaps,rearConnected,anchorBypass,roofHeights};
    });
    console.log(mode,JSON.stringify(r));stats[mode]=r;
    assert.deepEqual(r.viewport,[393,852]);assert.equal(r.tier,'low');assert.equal(r.day,look);
    if(!before){
+    assert.equal(r.vendors.closed,night);
+    assert.equal(r.vendors.solid,0);
+    assert.ok(r.vendors.marketSide);
+    if(night){
+     assert.equal(r.vendors.notices,27);assert.equal(r.vendors.shutters,1);assert.equal(r.vendors.stats,null);
+    }else{
+     const v=r.vendors.stats;
+     assert.equal(v.placed,27);assert.equal(new Set(v.ids).size,27);
+     assert.equal(v.ids.filter(id=>id==='market:hazel').length,1);
+     assert.equal(v.species.length,6);assert.ok(v.rendered>0&&v.rendered<v.placed);
+     assert.equal(v.animated,3);assert.equal(v.rigPool,3);assert.equal(v.staticBatches,6);
+    }
     assert.equal(r.floor,42);assert.ok(r.floorRange<.035);
     assert.equal(r.marketUmbrellas,0);assert.ok(r.failed<20,'continuous foot corridor: '+JSON.stringify(r));
     assert.ok(r.medianWidth>=6,'walkway should be 6 metres clear');
@@ -152,7 +174,7 @@ const cases=args[1]?args[1].split(','):['before-day','after-day','after-night','
     await p.evaluate(()=>{const {map,S}=FreeWalk.qa.town,{o,U}=map.layout.marketFrame;
      FreeWalk.qa.teleport((o[0]+20.6*U[0])*S,(o[1]+20.6*U[1])*S);});
     await p.waitForTimeout(210);
-    const images=await p.evaluate(async()=>{
+    const images=await p.evaluate(async vendorOnly=>{
       const T=THREE,t=FreeWalk.qa.town,{map,scene,S}=t,{o,U,Wv}=map.layout.marketFrame,live=app.engine.renderer;
       const v=([u,w,h])=>new T.Vector3((o[0]+U[0]*u+Wv[0]*w)*S,h+map.layout.blockY*S,(o[1]+U[1]*u+Wv[1]*w)*S);
       const R=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setSize(393,852);R.outputEncoding=T.sRGBEncoding;
@@ -161,23 +183,26 @@ const cases=args[1]?args[1].split(','):['before-day','after-day','after-night','
       try{
        for(const [id,eye,aim] of [
         ['entry',[1.2,.15,2.45],[6.7,-.12,1.6]],
+        ['vendor',[20.34,-.54,1.67],[20.34,-1.90,1.24]],
+        ['hazel',[22,-.60,1.69],[22,-2.04,1.33]],
         ['shop',[17.8,.79,1.85],[18.95,-1.4,1.15]],
         ['spine',[19.15,.17,2.30],[26.1,-.04,1.8]],
         ['anchor',[23.28,2.94,1.85],[22.57,-.80,2.7]],
         ['south',[19.52,3.48,2.09],[19.50,-.80,1.27]],
         ['post',[25.20,2.32,1.96],[22.82,2.27,3.35]]]){
+         if(vendorOnly&&id!=='vendor'&&id!=='hazel')continue;
          c.position.copy(v(eye));c.lookAt(v(aim));R.render(scene,c);
          frames[id]={webp:R.domElement.toDataURL('image/webp',.9).split(',')[1],calls:R.info.render.calls,tris:R.info.render.triangles};
        }
        const player=v([18.80,-.87,0]);
-       if(FreeWalk.qa.teleport(player.x,player.z)){
+       if(!vendorOnly&&FreeWalk.qa.teleport(player.x,player.z)){
         await new Promise(resolve=>setTimeout(resolve,140));
         c.position.copy(v([17.76,.72,1.93]));c.lookAt(v([18.70,-1.30,1.30]));R.render(scene,c);
         frames.scale={webp:R.domElement.toDataURL('image/webp',.90).split(',')[1],calls:R.info.render.calls,tris:R.info.render.triangles};
        }
       }finally{R.dispose();R.forceContextLoss();}
       return frames;
-    });
+    },process.env.MARKET_VENDORS_ONLY==='1');
     for(const [k,v] of Object.entries(images)){
      fs.writeFileSync(path.join(out,mode+'-'+k+'.webp'),Buffer.from(v.webp,'base64'));
      delete v.webp;

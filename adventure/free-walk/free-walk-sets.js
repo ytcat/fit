@@ -32,7 +32,7 @@
     'DOCKSIDE HANGAR': { he: 'ההאנגר בנמל', ru: 'АНГАР В ДОКАХ' }, 'THE BASEMENT': { he: 'המרתף', ru: 'ПОДВАЛ' },
     'CORNER COFFEE': { he: 'קפה פינתי', ru: 'КОФЕ НА УГЛУ' }, BAKERY: { he: 'מאפייה', ru: 'ПЕКАРНЯ' },
     'FISH MARKET': { he: 'דגים טריים', ru: 'СВЕЖАЯ РЫБА' }, 'SPICES & GRAINS': { he: 'תבלינים ודגנים', ru: 'СПЕЦИИ И КРУПЫ' },
-    'OLIVES & PICKLES': { he: 'זיתים וחמוצים', ru: 'ОЛИВКИ И СОЛЕНЬЯ' }, TEXTILES: { he: 'בדים וטקסטיל', ru: 'ТКАНИ И ТЕКСТИЛЬ' }
+    'OLIVES & PICKLES': { he: 'זיתים וחמוצים', ru: 'ОЛИВКИ И СОЛЕНЬЯ' }, TEXTILES: { he: 'בדים וטקסטיל', ru: 'ТКАНИ И ТЕКСТИЛЬ' }, CLOSED: { he: 'סגור', ru: 'ЗАКРЫТО' }
   };
   // modelled English lettering of the Old Town and stop models (merged into their own meshes): in Hebrew and Russian the
   // letters are hidden and the shop names are painted on a board in their place (the owner's rule: every text in every language)
@@ -228,7 +228,30 @@
     /* ---------------- Market Row: organised merchant bays outside the continuous limestone walk */
     Sets.register('walk_market', c => {
       const { C, P, M, S: B, box, cyl, lamp, bin, planter, tree, shade, glow:G, pool } = c, X = extras(c);
-      const market=window.FreeWalkMarketStalls, ZC=market?.profile?.row??4.8, lit=night(X.time), labelCache=new Map(), kioskCache=new Map(), roofProxy=new c.K.Batch(), awningBatch=new c.K.Batch();
+      const market=window.FreeWalkMarketStalls, ZC=market?.profile?.row??4.8, lit=night(X.time), closed=X.time==='night',
+        attendants=[], closedSigns=[], closures=new c.K.Batch(), labelCache=new Map(), kioskCache=new Map(), roofProxy=new c.K.Batch(), awningBatch=new c.K.Batch();
+      function service(id,theme,x,z,ry){
+        const r=rot(x,z,ry);
+        if(!closed){
+          const [ax,az]=r(((x*17)%7)*.034,-1.02);
+          attendants.push({id,theme,x:ax,z:az,yaw:ry});
+          return;
+        }
+        // Rolled-down wood shutter behind the counter: stock is out of view,
+        // the sign reads in the chosen language, and street collision stays unchanged.
+        const at=(u,h,v,w,t,d,col)=>{
+          const [ax,az]=r(u,v); closures.add(P.box,M(ax,h,az,w,t,d,ry),C(col));
+        };
+        const frame=schemes[theme][0];
+        at(0,.98,.68,2.52,1.31,.045,'#594a40');
+        for(let j=0;j<12;j++)at(0,1+j*.104,.71,2.53,.095,.035,j%3===1?'#7d6651':'#705b48');
+        for(const k of [-1,1]){
+          at(k*1.18,.99,.745,.063,1.31,.035,frame);
+          at(k*1.30,2.275,.74,.36,.075,.36,frame);
+        }
+        const [bx,bz]=r(0,.777);
+        closedSigns.push(new THREE.Matrix4().makeRotationY(ry).setPosition(bx,1.59,bz));
+      }
       const schemes={
         baker:['#82493a','#ceb192','#b78a62',['#b87841','#e0ad72','#774b30']],
         fish:['#385866','#bbc6c7','#9aa7a6',['#bad3d9','#81929a','#d8bbab']],
@@ -315,7 +338,7 @@
         const id=bank.kinds[i],z=bank.side*ZC,ry=bank.side<0?0:Math.PI;
         const stall=market.create(c,id,x,z,ry,{placeholder:()=>kiosk(id)});
         if(stall){(c.objects.marketStalls ||= []).push(stall);shade(x,z,2.77*scale.x,1.75*scale.z);}
-        label(id,x,z,ry);canopy(id,x,z,ry,scale.x,scale.y,scale.z);
+        label(id,x,z,ry);canopy(id,x,z,ry,scale.x,scale.y,scale.z);service('market:'+bank.side+':'+x,id,x,z,ry);
       }
       // Hazel keeps her own authored stall and story position. Attachment and position are not used to
       // bake its colliders: failed loading has the exact same counter boundary as the detailed mode.
@@ -328,6 +351,18 @@
       if(!c.group.getObjectByName("Hazel's fruit stall")){
         const st=kiosk('fruit');st.position.set(0,0,zHazel);st.scale.set(1.02,.92,1.02);c.group.add(st);label('fruit',0,zHazel,0);canopy('fruit',0,zHazel,0,1.02,.92,1.02);
       }
+      service('market:hazel','fruit',0,zHazel,0);
+      if(closures.tris){
+        const shutters=c.add(new THREE.Mesh(closures.geometry(),mats()),false,true);
+        shutters.name='Market night shutters';shutters.userData.fwSolid=false;
+        const tex=signTexture(word('CLOSED',X.lang),512,184,'#44312b','#fff0d0');
+        const notices=new THREE.InstancedMesh(new THREE.PlaneGeometry(.64,.23),new THREE.MeshStandardMaterial({map:tex,roughness:.6}),closedSigns.length);
+        closedSigns.forEach((m,i)=>notices.setMatrixAt(i,m));notices.instanceMatrix.needsUpdate=true;
+        // The Three version's per-geometry frustum test does not include instance extents.
+        notices.frustumCulled=false;notices.name='Market closed notices';notices.userData.fwSolid=false;
+        c.add(notices,false,true);c.disposables.push(tex,notices);
+      }
+      c.objects.marketService={closed,attendants,closedNotices:closedSigns.length};
       if(awningBatch.tris){
         const shadeMesh=c.add(new THREE.Mesh(awningBatch.geometry(),mats()),false,true);
         // Excluded from the foot raster; the camera still knows it is overhead.
@@ -514,8 +549,12 @@
       if (houses && renderer?.capabilities?.isWebGL2 !== false && tier !== 'low') houses.children.slice(1).forEach((m, i) => { if (styles[i] && m.material) window.FreeWalkLook?.relief(m.material, styles[i], S); });
       const fronts = (id === 'gym' || id === 'market') ? window.CityStorefronts?.build({ lang, tier, section: id }) : null;
       if (fronts) g.add(fronts.group);
+      const service=set.objects.marketService, attendance=service&&!service.closed
+        ? window.FreeWalkVenueAttendants?.mount(g,service.attendants,{tier}) : null;
+      if(service)g.userData.marketService={closed:service.closed,closedNotices:service.closedNotices,
+        stats:()=>attendance?.stats() || null};
       scene.add(g);
-      sets.push({ id, set, fronts, frame: f, centre: new THREE.Vector3(f.x, f.y, f.z), stalls: set.objects.marketStalls || [], lod: set.objects.fwLod || [] });
+      sets.push({ id, set, fronts, attendance, frame: f, centre: new THREE.Vector3(f.x, f.y, f.z), stalls: set.objects.marketStalls || [], lod: set.objects.fwLod || [] });
     }
     // QA / story views: where to stand and which way the camera looks (yaw: the camera's side of the player)
     const v = (name, id, lx, lz, turn = 0) => { const f = F[id]; if (!f) return; const p = toWorld(f, lx, lz); views[name] = { x: p.x, z: p.z, yaw: f.ry + turn }; };
@@ -537,6 +576,7 @@
       for (const s of sets) {
         const d = Math.hypot(p.x - s.frame.x, p.z - s.frame.z); s.set.group.visible = d < 260;
         if (!s.set.group.visible || !camera) continue;
+        s.attendance?.update(p,camera);
         s.fronts?.update(p, camera);
         if (s.stalls.length) window.FreeWalkMarketStalls?.update(s.stalls,p,tier==='low'?0:2);
         for (const h of s.lod) { V.copy(h.at).applyMatrix4(s.set.group.matrixWorld); const dd = camera.position.distanceTo(V); for (const m of h.detail) m.visible = dd < 16; for (const m of h.trim) m.visible = dd < 26; }
@@ -547,7 +587,7 @@
       const market = sets.find(s => s.id === 'market');
       return market ? { stock: market.set.objects.marketStockSlots || 0, authored: market.stalls.filter(s => s.ready).map(s => s.id), fallback: market.stalls.filter(s => !s.ready).map(s => s.id) } : null;
     }
-    function dispose() { bookshop?.dispose(); for (const s of sets) { scene.remove(s.set.group); try { s.stalls.forEach(o => o.dispose?.()); s.fronts?.dispose(); s.set.dispose(); } catch (x) { console.warn('walk set dispose', x); } } sets.length = 0; for (const g of used) disposeGPU(g); }
+    function dispose() { bookshop?.dispose(); for (const s of sets) { scene.remove(s.set.group); try { s.stalls.forEach(o => o.dispose?.()); s.fronts?.dispose(); s.attendance?.dispose(); s.set.dispose(); } catch (x) { console.warn('walk set dispose', x); } } sets.length = 0; for (const g of used) disposeGPU(g); }
     // road paint the sets cover (a crossing painted across Market Row's aisle): { x, z, ry, hw, hd } metres
     const marks = F.market ? [{ ...toWorld(F.market,7.5,0), ry:F.market.ry, hw:70.5, hd:9.8 }] : [];
     // map pieces the sets stand in for, cut out above the ground: the hangar's end (its closing face was dark from the quay: it

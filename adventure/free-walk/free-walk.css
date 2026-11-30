@@ -96,3 +96,8 @@
  .fw-map-header{grid-column:1/-1}.fw-map-footer{grid-column:2;grid-row:2;align-content:start;align-items:start}
  .fw-map-chips,.fw-map-actions{flex-wrap:wrap}.fw-map-actions{justify-content:flex-start}
 }
+.fw-map-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.fw-map-summary .fw-map-caption{flex:1;min-width:0}
+.fw-city-map .fw-map-next{flex:none;color:#ffe2db;border-color:#ab7066;background:#472e35;font-size:12px;max-width:50%}
+.fw-city-map .fw-map-next[aria-pressed=true]{color:#201715;background:#ffaaa1;border-color:#ffdad4}
+@media(max-height:550px) and (orientation:landscape){.fw-map-summary{align-items:stretch;flex-direction:column}.fw-city-map .fw-map-next{max-width:none}}

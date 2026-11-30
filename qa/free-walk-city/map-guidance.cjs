@@ -9,6 +9,8 @@ const {chromium}=require('playwright'),{serve,boot}=require('./serve.cjs');
   if(out)fs.mkdirSync(out,{recursive:true});
   for(const [width,height,lang] of [[393,852,'en'],[375,667,'he'],[852,393,'ru']].filter(a=>!process.env.GOTR_NAV_LANG||a[2]===process.env.GOTR_NAV_LANG)){
    const page=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'});
+   page.setDefaultTimeout(20000);
+   const log=(label)=>console.log('map-test',lang,label);
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await boot(page,'http://127.0.0.1:'+server.address().port,lang,'City map QA');
    await page.evaluate(()=>{
@@ -88,8 +90,72 @@ const {chromium}=require('playwright'),{serve,boot}=require('./serve.cjs');
     await page.waitForFunction(()=>!document.querySelector('.fw-map-actions button:last-child').disabled);
     assert.match(await map.locator('.fw-map-caption').textContent(),/Picked point/);
    }
+   const next=map.locator('.fw-map-next');await next.tap();
+   assert.equal(await next.getAttribute('aria-pressed'),'true');assert.ok(await go.isEnabled());
+   const mission=await page.evaluate(()=>({r:routeQA.r,s:FreeWalk.snapshot()}));
+   assert.equal(mission.s.ticket,'dream_gym_talk','preview did not consume mission');
+   assert.ok(mission.s.mapOpen);
+   assert.ok(await map.locator('.fw-map-caption').textContent());
+   if(out)await page.screenshot({path:path.join(out,'next-mission-'+lang+'.png')});
+   log('next-mission preview');await go.tap();log('next-mission go');
+   const aimed=await page.evaluate(()=>FreeWalk.snapshot());
+   assert.equal(aimed.manual.id,'bruno');assert.equal(aimed.manual.story,true);
+   assert.equal(aimed.ticket,a.ticket);assert.equal(aimed.s.x,a.s.x);assert.equal(aimed.s.z,a.s.z);
+   await exit.tap();
    await map.locator('.fw-map-tools button').last().tap();
    assert.ok(!(await page.evaluate(()=>FreeWalk.snapshot().mapOpen)));
+   if(lang==='en'){
+    // Real Adventure three-dimensional map -> Whole city -> Fair pin ->
+    // exact route preview from persisted player position -> Go.
+    const from=await page.evaluate(()=>{const s=FreeWalk.snapshot().s;FreeWalk.close('quiet');return s;});
+    await page.evaluate(()=>{
+     const R=THREE.WebGLRenderer;THREE.WebGLRenderer=class extends R{constructor(o){super(o);this.render=()=>{};}};
+     ringfighterGame.open('adventure',{onReady:()=>{window.navMapReady=true;}});
+    });
+    log('opening Adventure map');await page.waitForFunction(()=>window.navMapReady===true,null,{timeout:90000});
+    log('Adventure ready');await page.getByRole('button',{name:'Whole city',exact:true}).tap();log('whole city tapped');
+    await page.waitForFunction(()=>!document.querySelector('.adv-player-spot')?.hidden);
+    const fair=page.locator('.adv-pin[data-place=fair]');
+    log('player marker visible');await fair.waitFor({state:'visible',timeout:15000});
+    log('Fair pin visible');await fair.tap();log('Fair pin tapped');
+    await page.waitForFunction(()=>FreeWalk.snapshot()?.mapOpen&&!document.querySelector('.fw-map-actions button:last-child').disabled,null,{timeout:120000});
+    const here=await page.evaluate(()=>FreeWalk.snapshot().s);
+    assert.equal(here.x,from.x);assert.equal(here.z,from.z);
+    assert.match(await map.locator('.fw-map-caption').textContent(),/Fairground/);
+    await go.tap();assert.equal(await page.evaluate(()=>FreeWalk.snapshot()?.manual?.id),'fair');
+    console.log('PASS full Adventure map marker and named pick opens routed walk from saved position');
+    // Advance the real Adventure profile without playing the unrelated timed activities.
+    // Movement origin is varied even when it is nowhere near the prior story target.
+    for(const [step,id,origin,prior] of [
+      ['market_robber','market_stall','docks_quay','dream_apology'],
+      ['buy_heavy_bag','otto','bruno','market_robber'],
+      ['bag_drill','bruno','docks_quay','buy_heavy_bag'],
+      ['docks_fight','docks_quay','otto','fight_prep'],
+      ['advanced_training','bruno','market_stall','docks_fight']
+    ]){
+     const start=await page.evaluate(({step,origin,prior})=>{
+      const st=ringfighterGame.store,A=AdventureProgress;
+      const ids=A.dreamSteps.slice(0,A.dreamSteps.indexOf(prior)+1).flatMap(id=>id==='first_brick'?[id,'clean_gym']:[id]);
+      for(const id of ids) {
+       if(A.dreamDone(st.game(),id))continue;
+       const m=A.missions.find(v=>v.id===id);
+       const action=AdventureOldTown.devSkipAction(id)||(m&&{type:'adventure',adventure:'mission',missionId:id,measured:{[m.metric]:m.thresholds[0]}});
+       const result=action&&st.gameAction(action);if(!result?.ok)throw Error('cannot advance '+id+': '+(result?.error||'no action'));
+      }
+      const current=StoryFlow.state(st.game(),1).current?.id;if(current!==step)throw Error('expected '+step+', got '+current);
+      const t=FreeWalk.qa.town,p=t.targets[origin];if(!FreeWalk.qa.teleport(p.x,p.z))throw Error('blocked origin '+origin);
+      return FreeWalk.snapshot().s;
+     },{step,origin,prior});
+     await exit.tap();await map.locator('.fw-map-next').tap();
+     const preview=await page.evaluate(()=>({from:routeQA.from,to:routeQA.to,route:routeQA.r,places:FreeWalk.qa.town.targets}));
+     assert.ok(preview.route?.points?.length>2,'walkable route for '+step);
+     assert.equal(+preview.from.x.toFixed(2),start.x);assert.equal(+preview.from.z.toFixed(2),start.z);
+     assert.deepEqual([preview.to.x,preview.to.z],[preview.places[id].x,preview.places[id].z]);
+     await go.tap();const guided=await page.evaluate(()=>FreeWalk.snapshot());
+     assert.equal(guided.manual.id,id);assert.equal(guided.manual.step,step);assert.equal(guided.s.x,start.x);assert.equal(guided.s.z,start.z);
+     log('live story '+step+' → '+id+' from '+origin);
+    }
+   }
    assert.deepEqual(errors,[]);
    console.log('PASS market → fair',width,height,lang,JSON.stringify(route));await page.close();
   }

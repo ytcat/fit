@@ -110,6 +110,7 @@
   }
   const WORD={
     title:['City map','מפת העיר','Карта города'], you:['You','אתה כאן','Вы здесь'], tap:['Tap a place or a street','בחרו מקום או רחוב במפה','Нажмите на место или улицу'],
+    next:['Next mission','המשימה הבאה','Следующее задание'],
     go:['Go','צא','В путь'], close:['Back','חזרה','Назад'], menu:['Main menu','תפריט ראשי','Главное меню'],
     place:['Picked point','נקודה במפה','Выбранная точка'], no:['No walkable route to that point','אין מעבר רגלי לנקודה הזאת','К этой точке нет прохода'],
     closeBy:['Nearest walkable point','הנקודה הנגישה הקרובה','Ближайшая доступная точка'],
@@ -132,9 +133,19 @@
     const el=(name,cls)=>{const e=document.createElement(name);if(cls)e.className=cls;return e;};
     const box=el('section','fw-city-map'), header=el('div','fw-map-header'), h=el('h2'), tools=el('div','fw-map-tools');
     const canvas=el('canvas','fw-map-board');canvas.tabIndex=0;canvas.setAttribute('role','img');
-    const foot=el('div','fw-map-footer'), caption=el('div','fw-map-caption'), chipRow=el('div','fw-map-chips'), actions=el('div','fw-map-actions');
+    const foot=el('div','fw-map-footer'), summary=el('div','fw-map-summary'), caption=el('div','fw-map-caption'), chipRow=el('div','fw-map-chips'), actions=el('div','fw-map-actions');
     const button=(fn)=>{const b=el('button');b.type='button';b.onclick=fn;return b;};
-    const back=button(()=>opts.close()), home=button(()=>opts.home()), go=button(()=>{if(route&&!error)opts.go(route);});
+    const back=button(()=>opts.close()), home=button(()=>opts.home()), go=button(()=>{
+      if(!route||error)return;
+      if(route.story){
+        const live=opts.nextMission?.();
+        if(!live){route=null;paint();return;}
+        if(live.step!==route.step||live.id!==route.id){select(live,live.id,live.step);return;}
+      }
+      opts.go(route);
+    });
+    const next=button(()=>{const p=opts.nextMission?.();if(p)select(p,p.id,p.step);});
+    next.className='fw-map-next';
     const clear=button(()=>{route=null;error=false;opts.clear();paint();});
     const me=button(()=>{zoom=Math.max(zoom,1.5);center.x=s.x;center.z=s.z;paint();});
     const plus=button(()=>{zoomBy(1.25);}), minus=button(()=>{zoomBy(.8);});
@@ -143,14 +154,14 @@
     const chips=['market','fair','oldtown','docks'].map(id=>{const p=places.find(p=>p.id===id);if(!p)return null;
       const b=button(()=>select(p.door||p,p.id));b.dataset.place=id;chipRow.append(b);return[id,b];}).filter(Boolean);
     caption.setAttribute('role','status');caption.dir='auto';
-    actions.append(home,clear,go);foot.append(caption,chipRow,actions);box.append(header,canvas,foot);
+    summary.append(caption,next);actions.append(home,clear,go);foot.append(summary,chipRow,actions);box.append(header,canvas,foot);
     box.setAttribute('role','region');
     const g=canvas.getContext('2d');if(!g)return null;
     const pt=(x,z)=>[(x-center.x)*scale+W*.5,(z-center.z)*scale+H*.5];
     const invert=(x,y)=>key(center.x+(x-W*.5)/scale,center.z+(y-H*.5)/scale);
-    function select(p,id=null){
+    function select(p,id=null,step=null){
       const a=opts.plan.find(s,p);error=!a;
-      route=a?{...a,id,requested:key(p.x,p.z)}:null;paint();
+      route=a?{...a,id,story:!!step,step,requested:key(p.x,p.z)}:null;paint();
     }
     function zoomBy(q,x=W*.5,y=H*.5){
       const a=invert(x,y),old=zoom;zoom=clamp(zoom*q,1,5);
@@ -159,11 +170,12 @@
     }
     function text(){
       lang=opts.lang();h.textContent=txt(lang,'title');h.dir='auto';box.setAttribute('aria-label',h.textContent);
-      for(const [b,w] of [[back,'close'],[home,'menu'],[go,'go'],[clear,'clear'],[me,'you']]){b.textContent=txt(lang,w);b.dir='auto';}
+      for(const [b,w] of [[back,'close'],[home,'menu'],[go,'go'],[clear,'clear'],[me,'you'],[next,'next']]){b.textContent=txt(lang,w);b.dir='auto';}
       plus.setAttribute('aria-label',txt(lang,'more'));minus.setAttribute('aria-label',txt(lang,'less'));
       canvas.setAttribute('aria-label',txt(lang,'tap'));for(const [id,b] of chips)b.textContent=short[id][lang==='he'?1:lang==='ru'?2:0];
       const metres=n=>opts.metres(Math.round(n));
       caption.textContent=error?txt(lang,'no'):route?title(route.id,lang,opts.label)+' · '+metres(route.distance)+(route.snapped?' · '+txt(lang,'closeBy'):''):txt(lang,'tap');
+      next.hidden=!opts.nextMission?.();next.setAttribute('aria-pressed',String(!!route?.story));
       go.disabled=!route||error;clear.hidden=!opts.hasActive();go.dataset.dots=String(route?.points?.length||0);
       for(const [id,b] of chips)b.setAttribute('aria-pressed',String(route?.id===id));
     }
@@ -198,8 +210,8 @@
         const pts=route.points.map(p=>pt(p.x,p.z));
         g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));
         g.lineWidth=5;g.strokeStyle='#19292f';g.stroke();
-        g.setLineDash([.1,7]);g.lineWidth=3.6;g.strokeStyle='#f7cc72';g.stroke();g.setLineDash([]);
-        const [x,y]=pt(route.target.x,route.target.z);circle(x,y,7,'#372e25','#fff3c9',2);circle(x,y,3,'#f7cc72');
+        g.setLineDash([.1,7]);g.lineWidth=3.6;g.strokeStyle=route.story?'#ff9288':'#f7cc72';g.stroke();g.setLineDash([]);
+        const [x,y]=pt(route.target.x,route.target.z);circle(x,y,7,'#372e25','#fff3c9',2);circle(x,y,3,route.story?'#ff9288':'#f7cc72');
       }
       g.textBaseline='middle';
       const major=new Set(['oldtown','market','fair','downtown','docks']);
@@ -242,7 +254,7 @@
     canvas.addEventListener('wheel',ev=>{ev.preventDefault();const p=at(ev);zoomBy(Math.exp(-ev.deltaY*.0018),p.x,p.y);},{passive:false});
     const resize=typeof ResizeObserver==='function'?new ResizeObserver(paint):null;
     if(resize)resize.observe(canvas);else window.addEventListener('resize',paint);
-    return {box,paint,focus:()=>back.focus({preventScroll:true}),close:()=>{resize?.disconnect();window.removeEventListener('resize',paint);box.remove();},
+    return {box,paint,select,focus:()=>back.focus({preventScroll:true}),close:()=>{resize?.disconnect();window.removeEventListener('resize',paint);box.remove();},
       project:(x,z)=>pt(x,z),get route(){return route;}};
   }
   const api={planner,guide,view,text:txt,title,visible};
