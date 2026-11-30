@@ -130,3 +130,114 @@ body #fightResults[hidden]{display:none}
 body.fight-over .burst-control,body.fight-over #manualControls,body.fight-over .manual-controls,body.ringside-layout.fight-over .manual-pages:not([hidden]),body.fight-over .manual-pages,body.fight-over .manual-status{display:none!important}
 /* GOTR-0086: the display rules above outrank the UA's [hidden] rule, so a hidden result line stayed on screen. */
 #stageContainer .bout-announcement[hidden]{display:none!important}
+
+/* Adventure training: independent, permanent rows on the same stage as the
+   canvas. No tool row is displaced by a changing count, actor pose or flash. */
+#stageContainer:has(> .adv-goal[data-layout=training]){
+  --training-top:8px;
+  --training-row:44px;
+  --training-inset:8px;
+  --training-goal:calc(var(--training-top) + var(--training-row) + 5px);
+}
+#stageContainer > #gameModes.gm-training-layout{
+  position:absolute;
+  top:var(--training-top,8px);
+  right:var(--training-inset,8px);
+  left:auto;
+  direction:ltr;
+}
+#stageContainer:has(> .adv-goal[data-layout=training]) #powerGauge{
+  top:calc(var(--training-top) + 8px);
+  left:var(--training-inset);
+  right:auto;
+  width:clamp(87px,27%,115px);
+}
+#stageContainer > #advGoal[data-layout=training]{
+  top:var(--training-goal);
+  left:var(--training-inset);
+  right:var(--training-inset);
+  inset-inline:var(--training-inset);
+  width:auto;
+  max-width:none!important;
+  margin:0;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 74px 40px;
+  min-height:40px;
+  align-items:center;
+  box-sizing:border-box;
+  gap:6px;
+  direction:ltr;
+}
+#stageContainer > #advGoal[data-layout=training] .adv-goal-text{
+  min-width:0;
+  text-align:left;
+  line-height:1.27;
+  overflow-wrap:anywhere;
+}
+#stageContainer > #advGoal[data-layout=training] .adv-training-progress{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  align-content:center;
+  min-width:0;
+  gap:4px;
+}
+#stageContainer > #advGoal[data-layout=training] .adv-training-count{
+  display:block;
+  text-align:center;
+  white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+}
+#stageContainer > #advGoal[data-layout=training] .adv-goal-bar{
+  width:100%;
+}
+#stageContainer > #advGoal[data-layout=training] .adv-goal-quit{
+  width:40px;
+  height:40px;
+  min-height:40px;
+  font-size:19px;
+}
+#stageContainer:has(> .adv-goal[data-layout=training]) .bout-announcement:not([hidden]){
+  top:max(36%,calc(var(--training-goal) + 58px))!important;
+}
+#stageContainer:has(> .adv-goal[data-layout=training]) .adv-calls{
+  left:50%;
+  right:auto;
+  width:min(490px,calc(100% - 90px));
+  height:66px;
+  display:grid;
+  justify-items:center;
+  align-content:center;
+  grid-template-rows:27px 5px 28px;
+  gap:3px;
+  transform:translateX(-50%);
+}
+#stageContainer:has(> .adv-goal[data-layout=training]) .adv-calls-row{
+  grid-column:1;
+  grid-row:1;
+  align-items:center;
+  flex-wrap:nowrap;
+  gap:clamp(4px,1vw,9px);
+}
+#stageContainer:has(> .adv-goal[data-layout=training]) .adv-call{
+  font-size:clamp(9px,2.9vw,13px);
+  line-height:1.15;
+  padding:3px clamp(3px,1vw,8px);
+}
+#stageContainer:has(> .adv-goal[data-layout=training]) .adv-calls-bar{
+  grid-column:1;
+  grid-row:2;
+}
+#stageContainer:has(> .adv-goal[data-layout=training]) .adv-bag-call-note{
+  grid-column:1;
+  grid-row:3;
+  max-width:100%;
+  min-width:0;
+  align-self:start;
+}
+#stageContainer:has(> .adv-goal[data-layout=training]) .adv-calls-flash{
+  grid-column:1;
+  grid-row:1;
+  font-size:24px;
+  line-height:27px;
+  align-self:center;
+}

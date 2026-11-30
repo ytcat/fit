@@ -38,6 +38,15 @@ const town = read('adventure/oldtown.js'), html = read('index.html');
 assert.match(town, /run\.caller\.input\(window\.CallCore\.moveOf\(String\(id\)\)\)/, 'real presses feed the drill');
 assert.match(town, /if \(r\.caller\) \{ r\.caller\.step\(dt\); r\.value = Math\.max\(r\.value, r\.caller\.value\); paintCalls\(\); \}/);
 assert.ok(html.indexOf('call-core.js') > 0 && html.indexOf('call-core.js') < html.indexOf('oldtown.js'));
+// The visible power cue explains the existing contact threshold; it is not
+// a separate move. Timer changes must update just the real call's bar.
+assert.match(town, /const CALL_POWER = \.48;/);
+assert.match(town, /p >= CALL_POWER && h\.actor === 'lion'\) r\.caller\?\.power\(\)/);
+assert.match(town, /mark: Math\.round\(CALL_POWER \* 100\)/);
+assert.match(town, /mk\('p', 'adv-bag-call-note'/);
+assert.doesNotMatch(town, /adv-call-power|L\('Power!'/);
+assert.match(town, /if \(fill && fill\.style\.width !== share\) fill\.style\.width = share/);
+assert.deepEqual(A.missions.find(m=>m.id==='night_bag').thresholds,[10,18,26]);
 // saves from v1.86 and earlier (old metrics) stay valid and keep their stars until a new play earns at least as many
 { const old = { night_shadow: { stars: 1, value: 20, plays: 1 }, night_bag: { stars: 3, value: 5, plays: 2 }, fight_prep: { stars: 2, value: 7, plays: 1 }, advanced_training: { stars: 1, value: 1, plays: 1 } };
   const a = A.fresh(); Object.assign(a.missions, old, { clean_gym: { stars: 1, value: 25, plays: 1 } }); const v = A.validate(JSON.parse(JSON.stringify(a)));
