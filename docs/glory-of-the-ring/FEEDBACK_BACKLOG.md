@@ -1429,6 +1429,7 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Second review (2026-11-30):** Enlarge the vendor silhouette that looked too small, replace the shade the owner rejected, and check walking between actual stalls, rear alleys and support posts, in both authored and fallback views. Keep counters at a credible height and the updated market unpublished until design review.
 
 ### GOTR-0154 — City map: player marker, tap destination, dotted route and Go
+- **DEV 2.10 mobile follow-up:** [#66: viewport pressure and compact destination controls](../checkpoints/mobile-3d-map-stability.md), scoped to the live original 3D map and not yet released.
 - **Status:** Implemented for review and verification. Not deployed.
 - **Owner feedback (2026-11-30):** From Market Row it wasn't clear which way to reach the Fair. On the full city map, always show the player's position, draw a dotted route to a tapped place through streets, and let Go return to walking with the existing arrow guiding the way.
 - **Acceptance:** Map shows live walk position; named and free map clicks route on the actual foot grid, including safe nearby snapping and no-path feedback. No teleport, profile change or automatic quest from a manually selected route. Go returns to the same camera/walk; EN, HE and RU. See [checkpoint](../checkpoints/city-map-guidance.md).

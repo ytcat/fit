@@ -58,8 +58,8 @@ const server = http.createServer((req,res) => {
       });
       await page.goto('http://127.0.0.1:' + server.address().port);
       await wait(() => window.ringfighterGame && window.DreamScenes && window.GymReturnCore);
-      await wait(() => document.querySelector('dialog.career-welcome[open]'));
-      await page.evaluate(() => { const d = document.querySelector('dialog.career-welcome[open]'); d.querySelector('input').value = 'Gym Film QA'; d.querySelector('button[type=submit]').click(); });
+      await page.waitForFunction(()=>!!ringfighterGame.store.current(),null,{timeout:120000});
+      await page.evaluate(()=>app.engine.career.editPlayerName('Gym Film QA'));
       await wait(() => window.app?.engine?.coach?.anatomy);
       const seeded = await page.evaluate(async ({step,id}) => {
         StoryScenes.stop();

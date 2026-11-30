@@ -17,9 +17,7 @@
      var A='gotr.active.adventure';
      function adventure(id){try{if(id===null)sessionStorage.removeItem(A);else if(id)sessionStorage.setItem(A,id);return sessionStorage.getItem(A);}catch(e){return null;}}
      function mode(m){if(m==='train')adventure(null);try{if(m==='adventure'||m==='train')localStorage.setItem(K,m);return localStorage.getItem(K)==='train'?'train':'adventure';}catch(e){return 'adventure';}}
-     // no profile yet: the cover waits for the welcome card (its close lifts it); without a card it lifts after 3 s
-     function welcome(){setTimeout(function(){if(!document.querySelector('dialog.career-welcome[open]'))done();},3000);}
-     window.gotrBoot={done:done,mode:mode,adventure:adventure,welcome:welcome};
+     window.gotrBoot={done:done,mode:mode,adventure:adventure};
      if(/[?&]game=classic\b/.test(q)||!d||!d.setAttribute){off=true;return;}
      d.setAttribute('data-boot','');d.setAttribute('data-boot-text',window.uiSay('Loading…','טוען…','Загрузка…'));
      t=setTimeout(done,30000);})(); // never a permanent cover, whatever fails
@@ -27,7 +25,6 @@
   <link rel="preload" href="./assets/brand/logo-square.svg?v=2026112304" as="image">
   <style>
     html[data-boot] body{visibility:hidden}
-    html[data-boot] dialog.career-welcome{visibility:visible}
     html[data-boot]::after{content:attr(data-boot-text);position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;padding-top:150px;box-sizing:border-box;background:#090c11 url(./assets/brand/logo-square.svg?v=2026112304) center calc(50% - 40px)/112px 112px no-repeat;color:#a9b2bf;font:600 14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.03em;unicode-bidi:plaintext}
   </style>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -88,19 +85,19 @@
   <script src="./occlusion-guard.js?v=2026111302"></script>
   <script src="./club-world.js?v=20261123lang"></script>
   <link rel="stylesheet" href="./club-interface.css?v=20261124lang" />
-  <script src="./version.js?v=202611300210"></script>
+  <script src="./version.js?v=202611300211"></script>
   <script src="./club-interface.js?v=20261124lang" defer></script>
   <link rel="stylesheet" href="./ringfighter-controls.css?v=2026111012" />
   <script src="./ringfighter-controls.js?v=2026111112" defer></script>
   <script src="./burst-ui.js?v=2026112296" defer></script>
   <script src="./fight-pause.js?v=20261123lang" defer></script>
   <link rel="stylesheet" href="./career-interface.css?v=20261123lang">
-  <script src="./career-interface.js?v=20261130rd205" defer></script>
+  <script src="./career-interface.js?v=20261130MainMenu211" defer></script>
   <script src="./fight-presentation.js?v=20261130SafeHud210" defer></script>
   <link rel="stylesheet" href="./ringside-layout.css?v=20261123lang">
   <script src="./ringside-layout.js?v=20261123lang" defer></script>
   <link rel="stylesheet" href="./game-shell.css?v=20261123lang">
-  <link rel="stylesheet" href="./adventure/adventure.css?v=20261130oneMap207">
+  <link rel="stylesheet" href="./adventure/adventure.css?v=20261130StableMap211BoldPins">
   <link rel="stylesheet" href="./adventure/oldtown.css?v=20261123lang">
   <link rel="stylesheet" href="./design-system.css?v=20261123lang">
   <link rel="stylesheet" href="./shop.css?v=20261130rd205">
@@ -191,14 +188,14 @@
   <script src="./adventure/free-walk/fair-basket-game.js?v=20261130FairSkill2" defer></script>
   <script src="./adventure/free-walk/fair-arcade-entry.js?v=20261130FairSkill2" defer></script>
   <script src="./adventure/free-walk/free-walk.js?v=20261130FairSkill2Map" defer></script>
-  <script src="./adventure/adventure-ui.js?v=20261130MarketRoof210" defer></script>
+  <script src="./adventure/adventure-ui.js?v=20261130StableMap211Pins" defer></script>
   <link rel="prefetch" href="./adventure/gloryland-map.js?v=20261130MarketRoof210">
   <link rel="stylesheet" href="./main-menu.css?v=20261130walkCamera208">
   <link rel="prefetch" href="./assets/brand/first-menu-option-3.png?v=20261128menu1">
-  <script src="./main-menu.js?v=20261130rd205" defer></script>
+  <script src="./main-menu.js?v=20261130MainMenu211" defer></script>
   <link rel="stylesheet" href="./modes-menu.css?v=20261124m1">
   <script src="./modes-menu.js?v=20261130rd205" defer></script>
-  <script src="./game-shell.js?v=20261130arrival206" defer></script>
+  <script src="./game-shell.js?v=20261130MainMenu211" defer></script>
 
   <style>
     html, body {

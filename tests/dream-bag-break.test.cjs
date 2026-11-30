@@ -68,8 +68,8 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     const wait = (f, a) => p.waitForFunction(f, a, { timeout: 300000 });
     await p.addInitScript(() => { try { if (!sessionStorage.getItem('qa')) { localStorage.clear(); sessionStorage.setItem('qa', '1'); } localStorage.setItem('shadowbox-language', 'en'); localStorage.setItem('gotr.adv.nointro', '1'); } catch { /* none */ } });
     await p.goto(url, { timeout: 300000 }); await wait(() => window.ringfighterGame && window.GameModes && window.BagBreak);
-    await wait(() => document.querySelector('dialog.career-welcome[open]'));
-    await p.evaluate(() => { const d = document.querySelector('dialog.career-welcome[open]'); d.querySelector('input').value = 'Bag QA'; d.querySelector('button[type=submit]').click(); });
+    await p.waitForFunction(()=>!!ringfighterGame.store.current(),null,{timeout:120000});
+    await p.evaluate(()=>app.engine.career.editPlayerName('Bag QA'));
     await wait(() => app.engine.coach?.anatomy); await p.evaluate(() => window.StoryScenes?.stop?.()); await p.waitForTimeout(800);
     const before = await p.evaluate(() => ({ scale: app.engine.coach.root.scale.toArray(), outfit: StoryCast.outfitOf(app.engine.coach), state: BagBreak.gymState() }));
     assert.equal(before.state, 'hanging', 'fresh save: the bag hangs');

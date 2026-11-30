@@ -7,14 +7,19 @@ on:
       - 'adventure/free-walk/free-walk-nav.js'
       - 'adventure/free-walk/free-walk.js'
       - 'qa/free-walk-city/map-live-3d.cjs'
+      - 'qa/free-walk-city/map-touch-stability.cjs'
       - '.github/workflows/one-city-map-review.yml'
 permissions:
   contents: read
 jobs:
   map-live:
-    name: Real 3D street and map touchscreen
+    name: Real 3D street and map touchscreen (${{ matrix.check }})
     runs-on: ubuntu-22.04
     timeout-minutes: 13
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [original, stability]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -28,4 +33,9 @@ jobs:
           npm install --prefix "$tools" --no-save playwright@1.56.1
           "$tools/node_modules/.bin/playwright" install --with-deps chromium
           echo "NODE_PATH=$tools/node_modules" >> "$GITHUB_ENV"
-      - run: node qa/free-walk-city/map-live-3d.cjs en
+      - name: Verify original map and routing
+        if: matrix.check == 'original'
+        run: node qa/free-walk-city/map-live-3d.cjs en
+      - name: Verify pan, pinch, restored WebGL, and single Go
+        if: matrix.check == 'stability'
+        run: node qa/free-walk-city/map-touch-stability.cjs

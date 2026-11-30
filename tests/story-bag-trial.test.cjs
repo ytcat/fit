@@ -20,9 +20,8 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     await p.addInitScript(() => { try { localStorage.setItem('gotr.adv.nointro', '1'); } catch { } });
     await p.goto('http://127.0.0.1:' + server.address().port + '/', { timeout: 300000 });
     await p.waitForFunction(() => window.ringfighterGame && app.engine.coach?.anatomy && window.StoryScenes && window.StoryTrials?.BagTrial && window.BagBreak, null, { timeout: 300000 });
-    const welcome = p.locator('dialog.career-welcome[open]');
-    await welcome.locator('input[name=player]').fill('Bag QA', { timeout: 180000 });
-    await welcome.locator('button[type=submit]').tap();
+    await p.waitForFunction(()=>!!ringfighterGame.store.current(),null,{timeout:120000});
+    await p.evaluate(()=>app.engine.career.editPlayerName('Bag QA'));
     await p.locator('dialog.first-menu[open] [data-entry=adventure]').tap({ timeout: 60000 });
     await p.locator('dialog.first-menu[open] [data-adventure-action=continue]').tap({ timeout: 60000 });
     await p.evaluate(() => StoryScenes.play('carry_bag', { noIntro: true, timeScale: .5, onDone: () => { } }));
