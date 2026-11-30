@@ -1642,9 +1642,40 @@ function glove(W, x, y, z, ry, s) {
   W.solid.add(P.sph, M(...at(-.38, -.98, .2), .16 * s, .3 * s, .16 * s, ry, 0, .35), redD);
   W.solid.add(P.box, M(...at(0, -.66, 0), .7 * s, .06 * s, .66 * s, ry), C('#f4c152'));
 }
+// The overhead atlas is deliberately untouched. At walking camera height
+// a ground-only decal pass supplies readable joints on the raised square.
+function squareLimestone(W,b,fr) {
+  if(!W.walk) return 0;
+  const B=W.parkTrim, y=BLOCK_Y+.006, dx=.48,dz=.32;
+  const shades=['#b8aa94','#c6b8a1','#b4a48e','#cbbea9','#beaf99'].map(C);
+  const keepOut=[[0,0,1.7]];
+  for(const sx of [-1,1])for(const sz of [-1,1]) keepOut.push([sx*(b.w/2-1.6),sz*(b.d/2-1.6),1.13]);
+  const at=([x,z],h=y)=>{const [px,pz]=fr.p(x,z);return [px,h,pz];};
+  let laid=0;
+  for(let row=0;row<Math.floor(b.d/dz);row++)for(let col=-1;col<Math.ceil(b.w/dx);col++){
+    const x=(col+(row%2)*.5)*dx-b.w/2+.37,z=row*dz-b.d/2+.2;
+    const gap=.015, l=x+gap,r=x+dx-gap,t=z+gap,d=z+dz-gap;
+    const cx=(l+r)/2,cz=(t+d)/2;
+    const corners=[[l,t],[r,t],[r,d],[l,d]];
+    if(!corners.every(p=>{const [a,b0]=fr.p(...p);return inPoly(a,b0,b.pts);}))continue;
+    if(keepOut.some(([a,b0,rad])=>Math.hypot(Math.max(l-a,0,a-r),Math.max(t-b0,0,b0-d))<rad))continue;
+    const v=hash2(cx*7.41,cz*5.27),chip=.017+.016*v;
+    const poly=[[l+chip,t],[l,t+chip],[l,d-chip],[l+chip,d],[r-chip,d],[r,d-chip],[r,t+chip],[r-chip,t]];
+    const color=shades[Math.min(shades.length-1,Math.floor(v*shades.length))];
+    const center=at([cx,cz],y+.002);
+    for(let i=0;i<poly.length;i++){
+      const a=at(poly[i]),b=at(poly[(i+1)%poly.length]);
+      const c=i===0||i===7?shade(color,1.055):i===3||i===4?shade(color,.94):color;
+      B.tri(center,a,b,c,c,c);
+    }
+    laid++;
+  }
+  return laid;
+}
 function townSquare(W) {
   const b = W.oldtown.find(k => k.kind === 'square'); if (!b) return;
   const fr = frame(b.x, b.z, b.ang), y = BLOCK_Y;
+  squareLimestone(W,b,fr);
   W.paint.push((c, X, Y, S, path, _line, pavement) => {
     path(b.pts); c.fillStyle = W.walk ? pavement.oldtown : '#eadfca'; c.fill(); c.save(); path(b.pts); c.clip();
     if(!W.walk) {

@@ -6,7 +6,7 @@ function open(src){
  const made=[],box={THREE:T};box.window=box;
  box.document={createElement:()=>{const draws=[],strokes=[],filledPaths=[],ctx=new Proxy({fillRect(){draws.push(this.fillStyle);},fill(){filledPaths.push(this.fillStyle);},stroke(){strokes.push(this.strokeStyle);},createPattern(img){return img;},getImageData:(a,b,w,h)=>({data:new Uint8Array(w*h*4).fill(255)})},{get:(obj,k)=>obj[k]||(()=>{})});const cv={draws,strokes,filledPaths,getContext:()=>ctx};made.push(cv);return cv;}};
  const p=src.lastIndexOf('root.GlorylandMap =');
- vm.runInNewContext(src.slice(0,p)+'root.qa={buildVegetation,buildInstances,initProtos,Batch,seed:v=>{R=mulberry(v)},blockY:BLOCK_Y,get next(){return R();},patterns:typeof cityGroundPatterns===\'function\'?cityGroundPatterns:null};\n'+src.slice(p),box);
+ vm.runInNewContext(src.slice(0,p)+'root.qa={squareLimestone,frame,roundRect,buildVegetation,buildInstances,initProtos,Batch,seed:v=>{R=mulberry(v)},blockY:BLOCK_Y,get next(){return R();},patterns:typeof cityGroundPatterns===\'function\'?cityGroundPatterns:null};\n'+src.slice(p),box);
  return box.qa;
 }
 // Fixture fingerprint captured from pre-landscaping map blob
@@ -25,6 +25,15 @@ const grassKinds=[pavement.grass,pavement.park,pavement.lawn];
 assert.equal(new Set(grassKinds.map(x=>x.draws[0])).size,3,'park, verge and lawn have distinct green palettes');
 for(const turf of grassKinds)assert.ok(turf.strokes.length>=760&&new Set(turf.strokes).size===3,'turf reads as three shades of directional blades');
 assert.equal(pavement.asphalt.strokes.length,0,'road aggregate does not reuse turf blades');
+
+const sq={w:8.5,d:8.5,x:62,z:-54,ang:.021};
+sq.pts=cur.roundRect(sq.x,sq.z,sq.w,sq.d,sq.ang,1.6);
+const f=cur.frame(sq.x,sq.z,sq.ang),slabs={walk:true,parkTrim:new cur.Batch()},oldMap={walk:false,parkTrim:new cur.Batch()};
+assert.equal(cur.squareLimestone(oldMap,sq,f),0,'overhead view never receives the square slabs');
+const count=cur.squareLimestone(slabs,sq,f),geo=slabs.parkTrim.geometry(),normals=geo.attributes.normal.array;
+assert.ok(count>=170&&count*8<=4200,'covered square, geometry budget bounded, count='+count);
+assert.equal(geo.attributes.position.count,count*24);
+for(let i=1;i<normals.length;i+=3)assert.ok(normals[i]>.98,'all bevel normals point upwards');
 
 function fixture(api){
  api.initProtos();api.seed(20261111);
