@@ -118,7 +118,7 @@ function harness(wall = false) {
     const i=movementIntent(r,.016); assert.equal(i.keys,true); vec([i.h,i.v],h,v); near(i.speed,3.3966);
   }
   r.keys = new Set(['KeyW','KeyD','ShiftLeft']);
-  const i=movementIntent(r,.016); vec([i.h,i.v],1,1); near(i.speed,5.3724); near(Math.hypot(...Core.velocity(i.h,i.v,.9,i.speed)),i.speed);
+  const i=movementIntent(r,.016); vec([i.h,i.v],1,1); near(i.speed,7.104); near(Math.hypot(...Core.velocity(i.h,i.v,.9,i.speed)),i.speed);
   r.keys = new Set(['ArrowUp']); r.camYaw=.32;
   for(let i=0;i<30;i++){r.camYaw=.32; step(1/60,2000+i*17,false); }
   assert.ok(r.s.x<0 && r.s.z<-0.35);
@@ -134,11 +134,12 @@ console.log('Free Walk touch input: center drag, joystick, cardinal/diagonal, wa
   near(r.touchPace.v,3.3966); // full deflection is still a walk
   r.runOn=true;
   for(let i=0;i<40;i++)step(.017,3360+i*17,false);
-  near(r.touchPace.v,5.3724);
+  near(r.touchPace.v,7.104);
   assert.ok(r.s.dist>5.2);
+  assert.ok(r.touchPace.v/3.3966>2);
   const last={...r.s};
   for(let i=0;i<8;i++)step(.017,4040+i*17,false);
-  near(Math.hypot(r.s.x-last.x,r.s.z-last.z),5.3724*.017*8);
+  near(Math.hypot(r.s.x-last.x,r.s.z-last.z),7.104*.017*8);
   assert.ok(win.DreamPose.params(r.touchPace.v).S>1.5,'stride remains in run profile; the gait follows actual ground displacement');
 }
 {

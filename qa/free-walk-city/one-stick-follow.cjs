@@ -1,5 +1,5 @@
 'use strict';
-const assert=require('node:assert/strict');
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright'),{serve}=require('./serve.cjs'),{CareerStore}=require('../../career-progress.js');
 const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
 (async()=>{
@@ -11,10 +11,23 @@ const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
   await profile.withWrite(()=>profile.create('Disposable Camera Follow QA'));
   assert.ok((await profile.actionAsync({type:'adventure',adventure:'story',step:'dream_arrival'})).ok);
   await page.addInitScript(({key,value})=>{if(!localStorage.getItem(key))localStorage.setItem(key,value);localStorage.setItem('shadowbox-language','en');},{key:profile.key,value:data.get(profile.key)});
-  await page.goto('http://127.0.0.1:'+server.address().port+'/?gfx=low',{waitUntil:'domcontentloaded',timeout:80000});
+  const body=fs.readFileSync(path.resolve(__dirname,'../../adventure/free-walk/free-walk.js'),'utf8'), tail=body.lastIndexOf('})();');
+  assert.ok(tail>0);
+  // Only the measuring lane controls frame time. Inputs and layout are native.
+  const measure=`window.followHudProbe={
+    reset(x,z){const R=run; R.e.renderer.setAnimationLoop(null);Object.assign(R.s,{x,z,walking:false});Object.assign(R,{yaw:0,camYaw:0,camVX:0,camVZ:0,touchPace:null,touchAim:null,moveBasis:null});R.center.set(x,R.town.grid.height(x,z)+1.25,z);place(true);},
+    tick(n){const R=run;let ms=Math.max(performance.now(),this.ms||0);for(let k=0;k<n;k++)step(1/60,ms+=1000/60,false);this.ms=ms;return {v:Math.hypot(R.camVX,R.camVZ),x:R.s.x,z:R.s.z};},
+    frame(){run.e.renderer.render(run.town.scene,run.camera);}
+  };`;
+  await page.route('**/free-walk.js?*',r=>r.fulfill({contentType:'text/javascript',body:body.slice(0,tail)+measure+body.slice(tail)}));
+  await page.goto('http://localhost:'+server.address().port+'/?gfx=low',{waitUntil:'domcontentloaded',timeout:80000});
   await page.locator('.first-menu [data-entry=adventure]').tap({timeout:80000});
   await page.locator('.first-menu [data-adventure-action=continue]').tap({timeout:80000});
-  await page.waitForFunction(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy,null,{timeout:120000});
+  try { await page.waitForFunction(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy,null,{timeout:95000}); }
+  catch(error){
+   console.log('Boot state',await page.evaluate(()=>({open:[...document.querySelectorAll('dialog[open]')].map(x=>[x.className,x.innerText.slice(0,90)]),city:window.FreeWalk?.snapshot(),film:window.DreamScenes?.playing,profile:window.ringfighterGame?.store?.current()?.id})).catch(e=>e.message),errors);
+   throw error;
+  }
   const clear=await page.evaluate(()=>{
    const T=FreeWalk.qa.town,G=T.grid,base=T.targets.fair,dirs=[[-1,0],[1,0],[0,-1],[0,1]];
    for(let dz=-26;dz<=26;dz+=2)for(let dx=-26;dx<=26;dx+=2){
@@ -52,6 +65,35 @@ const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
    return Math.hypot(dx,dz)>1.1&&Math.abs(Math.atan2(Math.sin(a.yaw-target),Math.cos(a.yaw-target)))<.18;
   },follow.s,{timeout:21000,polling:125});
   await touch('touchEnd',[]);
+  await page.waitForTimeout(300);
+  await page.evaluate(({x,z})=>followHudProbe.reset(x,z),clear);
+  const runButton=page.locator('.fw-view-tools .fw-run'),runPos=await center('.fw-view-tools .fw-run');
+  const steps=n=>page.evaluate(n=>followHudProbe.tick(n),n);
+  const held=[[1,L,0,-44]], tapRun=async()=>{
+   await touch('touchStart',[...held,[2,runPos]]);await touch('touchEnd',[[2,runPos]]);
+  };
+  await touch('touchStart',[[1,L]]);await touch('touchMove',held);
+  const walk=await steps(28);await tapRun();const faster=await steps(30);
+  assert.equal(await runButton.getAttribute('aria-pressed'),'true');
+  assert.ok(walk.v>3.25&&faster.v>6.9&&faster.v/walk.v>2,JSON.stringify({walk,faster}));
+  const activeColor=await runButton.evaluate(b=>getComputedStyle(b).backgroundImage);
+  await page.evaluate(()=>followHudProbe.frame());
+  if(process.env.GOTR_HUD_FRAME)await page.screenshot({path:process.env.GOTR_HUD_FRAME});
+  await tapRun();const slow=await steps(13);
+  assert.equal(await runButton.getAttribute('aria-pressed'),'false');
+  assert.ok(slow.v<3.5);
+  assert.notEqual(await runButton.evaluate(b=>getComputedStyle(b).backgroundImage),activeColor);
+  await touch('touchEnd',[]);
+  for(const [lang,width,height,text] of [['he',320,568,'מפה'],['ru',852,393,'Карта'],['en',393,852,'Map']]){
+   await page.setViewportSize({width,height});await page.evaluate(l=>app.setLanguage(l),lang);
+   assert.match(await page.locator('.fw-exit').textContent(),new RegExp(text));
+   for(const b of await page.locator('.fw-view-tools button:visible').all()){
+    const rect=await b.boundingBox();
+    assert.ok(rect.width>=44&&rect.height>=44&&rect.x>=0&&rect.x+rect.width<=width+.5);
+   }
+   assert.ok(await page.locator('.fw-view-tools .fw-options').getAttribute('aria-label'));
+  }
+  console.log('PASS native two-finger Run and 44px localized HUD',JSON.stringify({walk:walk.v,run:faster.v,after:slow.v}));
   if(process.env.GOTR_FOLLOW_FRAME)await page.screenshot({path:process.env.GOTR_FOLLOW_FRAME});
   assert.deepEqual(errors,[]);
   console.log('PASS native 393x852: one-stick left straight, manual override during move, release resumes walking view');

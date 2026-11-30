@@ -212,7 +212,7 @@
     const K = R.keys, lr = (K.has('ArrowRight') || K.has('KeyD') ? 1 : 0) - (K.has('ArrowLeft') || K.has('KeyA') ? 1 : 0), ud = (K.has('ArrowUp') || K.has('KeyW') ? 1 : 0) - (K.has('ArrowDown') || K.has('KeyS') ? 1 : 0);
     const keys = !!(lr || ud), h = keys ? lr : R.analog[0], v = keys ? ud : R.analog[1];
     const brisk = R.runOn || K.has('ShiftLeft') || K.has('ShiftRight');
-    return { h, v, keys, speed: Core().SPEED * (brisk ? 2.42 : 1.53) };
+    return { h, v, keys, speed: Core().SPEED * (brisk ? 3.2 : 1.53) };
   }
 
   // Latch a heading per deliberate thumb direction. Recomputing from the
@@ -267,7 +267,10 @@
     // ---- overlay (left-to-right in every language; each text line dir="auto")
     const d = el('dialog', 'story-scene free-walk'); d.lang = lang(); d.dataset.kind = 'walk'; d.dataset.story = walk ? 'walk' : plan.target ? 'target' : 'none';
     const host = el('div', 'story-host');
-    const exit = el('button', 'fw-exit', t('exit')); exit.type = 'button'; exit.setAttribute('aria-label', t('exitLabel')); exit.onclick = () => { if (R.town && !R.busy && !R.lost && window.FreeWalkNav) openCityMap(); else close('map'); };
+    const icon = paths => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+paths+'</svg>';
+    const exit = el('button', 'fw-exit'), mapWord=el('span','fw-tool-word',t('exit'));
+    exit.innerHTML=icon('<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5m6-11V20"/>');exit.append(mapWord);
+    exit.type = 'button'; exit.setAttribute('aria-label', t('exitLabel')); exit.onclick = () => { if (R.town && !R.busy && !R.lost && window.FreeWalkNav) openCityMap(); else close('map'); };
     // the objective: set by the game from the story (owner 2026-11-25: "The game should select for me")
     const goalOf = () => walk ? t('goal_' + walk.step) : plan.target ? t('goalPlace', { place: targetName(plan.target) }) : plan.done ? t('goalDone') : '', goalText = goalOf();
     const nav = el('section', 'fw-nav'), goal = el('strong', 'fw-goal', goalText), status = el('div', 'fw-nav-status'), arrow = el('span', 'fw-arrow'), dist = el('strong', 'fw-dist', ''), help = el('span', 'fw-help', t(plan.target ? 'walkHelp' : 'help'));
@@ -283,7 +286,9 @@
     lookStick.append(lookThumb); lookPad.append(lookStick);
     lookPad.setAttribute('role','group'); lookPad.setAttribute('aria-label', t('lookStick'));
     const zoomBox = el('aside', 'fw-zoom'), plus = el('button', '', '+'), minus = el('button', '', '−'); plus.type = minus.type = 'button'; plus.setAttribute('aria-label', t('zoomIn')); minus.setAttribute('aria-label', t('zoomOut')); zoomBox.append(plus, minus);
-    const runButton = el('button', 'fw-run', t('runButton')); runButton.type = 'button'; runButton.setAttribute('aria-pressed', 'false');
+    const runButton = el('button', 'fw-run'), runWord=el('span','fw-tool-word',t('runButton'));
+    runButton.innerHTML=icon('<path d="m4 7 5 5-5 5m7-10 5 5-5 5"/>');runButton.append(runWord);
+    runButton.type = 'button'; runButton.setAttribute('aria-pressed', 'false');
     const setRun = on => { R.runOn = on; runButton.setAttribute('aria-pressed', String(on)); };
     const toggleRun = () => { if (!R.busy && !R.closed && !R.lost) setRun(!R.runOn); };
     let runTouch = null, lastRunTouch = null;
@@ -309,7 +314,7 @@
     };
     const skip = el('button', 'fw-skip', t('skipWalkShort')); skip.type = 'button'; skip.hidden = true; skip.setAttribute('aria-label', t('skipWalk'));
     skip.onclick = () => { if (R.walk && !R.busy && !R.lost) launchTicket(R); };
-    const options = el('button','fw-options','⋯'); options.type='button';options.setAttribute('aria-haspopup','dialog');
+    const options = el('button','fw-options');options.innerHTML=icon('<path d="M5 6h14M5 12h14M5 18h14"/>'); options.type='button';options.setAttribute('aria-haspopup','dialog');
     options.setAttribute('aria-label',window.GameMainMenu?.optionLabel() || 'Options');
     options.onclick=()=>{R.keys.clear();release(null,true);window.GameMainMenu?.options({walk:true});};
     const topTools = el('div', 'fw-view-top'); topTools.append(zoomBox, exit, options);
@@ -352,7 +357,7 @@
     Object.assign(R, { d, host, goal, nav, arrow, dist, back, notice, fade, stick, thumb, glow, pad, skip });
     // the player's language can change while walking (or be applied after a resumed walk opened at boot): every line follows it
     R.relabel = () => {
-      d.lang = lang(); options.setAttribute('aria-label',window.GameMainMenu?.optionLabel()||'Options'); runButton.textContent = t('runButton'); skip.textContent = t('skipWalkShort'); skip.setAttribute('aria-label', t('skipWalk')); exit.textContent = t('exit'); exit.setAttribute('aria-label', t('exitLabel'));
+      d.lang = lang(); options.setAttribute('aria-label',window.GameMainMenu?.optionLabel()||'Options'); runWord.textContent = t('runButton'); skip.textContent = t('skipWalkShort'); skip.setAttribute('aria-label', t('skipWalk')); mapWord.textContent = t('exit'); exit.setAttribute('aria-label', t('exitLabel'));
       goal.textContent = goalOf(); help.textContent = t(plan.target ? 'walkHelp' : 'help'); keysHint.textContent = t('keysHint'); lookPad.setAttribute('aria-label', t('lookStick')); back.textContent = t('storyReturn'); shop.textContent=t('ottoEnter');
       stick.setAttribute('aria-label', t('stick')); plus.setAttribute('aria-label', t('zoomIn')); minus.setAttribute('aria-label', t('zoomOut'));
       updateGoal();paintRouteHelp();R.cityMap?.paint();
