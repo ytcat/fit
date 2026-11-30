@@ -1,0 +1,16 @@
+.fd-shell{width:min(100%,490px);min-height:0;margin:auto;box-sizing:border-box;padding:14px;display:grid;gap:8px;border:1px solid #a98251;border-radius:20px;background:radial-gradient(ellipse at top,#264641,#18282d 55%,#192326);color:#fff0ce;box-shadow:inset 0 0 0 3px #403630,0 18px 40px #0008;font:600 15px/1.35 system-ui,sans-serif}
+.fd-head,.fd-footer{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.fd-kicker{display:block;color:#9fe0d2;letter-spacing:.05em;font-size:.68rem}
+.fd-title{font:800 clamp(1.35rem,5.8vw,1.85rem)/1.1 Georgia,serif;margin:3px 0 0}
+.fd-help,.fd-status{margin:0;color:#ffe4b3}
+.fd-board{position:relative;isolation:isolate;overflow:hidden;height:clamp(202px,39dvh,330px);border:6px ridge #896742;border-radius:14px;background:radial-gradient(ellipse at 50% 24%,#3a7773 2%,#254e53 55%,#142c35);box-shadow:inset 0 5px 20px #141f23}
+.fd-board::before{content:'';position:absolute;inset:0 0 auto;height:21%;background:repeating-linear-gradient(90deg,#8e4251 0 12.5%,#d3ac72 12.5% 25%);border-radius:0 0 27% 27% / 0 0 38% 38%;border-bottom:3px solid #a88150;box-shadow:0 5px 14px #142325a0}
+.fd-rail{position:absolute;top:37%;height:10px;left:0;right:0;background:linear-gradient(#3c2b27,#a37d50 25% 37%,#543a30 40% 74%,#221e22);box-shadow:0 6px 12px #0b2027a0}
+.fd-rail:nth-child(2){top:59%}.fd-rail:nth-child(3){top:81%}
+.fd-gold{position:absolute;inset:21% 34.5% 5%;background:#ffe79017;border-inline:2px dotted #e9bd65a0;pointer-events:none}
+.fd-shell button{min-height:44px;border:1px solid #bda674;color:#fff0ce;background:#2e544c;border-radius:11px;font:750 .88rem/1.15 system-ui,sans-serif;cursor:pointer;padding:6px 10px;touch-action:manipulation}
+.fd-shell button:focus-visible{outline:3px solid #ffe094;outline-offset:2px}
+.fd-shell .fd-duck{position:absolute;width:60px;height:58px;padding:0;transform:translate(-50%,-50%);border:none;background:transparent;border-radius:18px;filter:drop-shadow(0 4px 2px #132126a0);touch-action:none}
+.fd-duck.fd-reverse svg{transform:scaleX(-1)}.fd-duck svg{display:block;width:100%;height:100%;pointer-events:none}.fd-duck[hidden]{display:none}
+.fd-tag{justify-self:stretch}.fd-shell .fd-tag.fd-ready{background:#edc477;color:#211c16;border-color:#ffe8b5}.fd-tag:disabled{opacity:.65}.fd-count{color:#a6dbcc}
+@media(max-height:560px){.fd-shell{margin:0 auto;padding:8px;gap:4px}.fd-board{height:170px}}

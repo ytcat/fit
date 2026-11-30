@@ -22,6 +22,8 @@ jobs:
         script:
           - node qa/free-walk-city/fair-arcade-ground.cjs
           - node qa/free-walk-city/fair-arcade-native.cjs
+          - node qa/free-walk-city/fair-duck-native.cjs
+          - node qa/free-walk-city/fair-duck-locales.cjs
           - node qa/fair-games/shared-fair-lock.cjs
           - node qa/fair-games/boxing-touch.cjs
           - node qa/free-walk-city/fair-basket-touch.cjs "$RUNNER_TEMP/fair-basket"
