@@ -502,23 +502,40 @@
       if (id !== 'dream_arrival' || fresh) {const r=await recordStory(ctx, id);if(!r.ok){openMap(CH[1].pin);return;}}
       filmDone(ctx, id, res, fresh);
     };
-    const streetCut = id === 'dream_arrival' && (fresh ? FWalk()?.willWalk?.('dream_gym_talk') : FWalk()?.available?.());
+    const streetCut = id === 'dream_arrival' && FWalk()?.available?.();
     const until = streetCut ? OPENING_CUT : undefined; // GOTR-0122
     if (S && (S.sceneIds || []).includes(d.scene)) { rg()?.close?.(); mark(d.scene); S.play(d.scene, { onDone: finish, until }); return; }
     const fb = SF().firstBrick(g);
     conversation(g, s, [said(id, 'intro', fb), said(id, 'outro', fb)], () => finish({ id, skipped: true, fallback: true }));
   }
-  function filmDone(ctx, id, res, fresh) {
-    const i = A().dreamSteps.indexOf(id), next = A().dreamSteps[i + 1];
-    if (fresh && next && walkGate(next)) return; // GOTR-0122: arrival -> walk to the gym; the apology -> walk to the market
-    // Replay the same street handoff without replacing an unfinished quest, its checkpoint or its destination.
-    const F = FWalk();
-    if (!fresh && id === 'dream_arrival' && F?.available?.()) {
-      const fallback = () => { if (!F.playing) openMap(CH[1].pin, () => afterBeat(id, { ok: true })); };
-      try { Promise.resolve(F.open({ arrivalReplay: true })).then(ok => { if (!ok) fallback(); }, fallback); }
-      catch { fallback(); }
-      return;
+  // The cut ends at the bus stop, not on the map. A transient renderer/asset
+  // handoff failure must not skip the street or mark the Bruno walk as completed.
+  async function arrivalStreet(ctx, fresh) {
+    const profile = ctx.store.current()?.id, F = FWalk();
+    const sameProfile = () => !!profile && ctx.store.current()?.id === profile;
+    const fallback = () => {
+      if (!sameProfile() || window.StoryScenes?.playing || F?.playing) return;
+      if (fresh) { snaps.dream_gym_talk = { done: false, stars: 0, level: A().level(ctx.store.game()) }; playFilm(ctx, 'dream_gym_talk'); }
+      else openMap(CH[1].pin, () => afterBeat('dream_arrival', { ok: true }));
+    };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (!sameProfile() || window.StoryScenes?.playing) return;
+      if (F?.available?.()) {
+        const opts = fresh
+          ? { arrivalStart: true, ...(F.storyWalk?.()?.step === 'dream_gym_talk' ? { walk: 'dream_gym_talk' } : {}) }
+          : { arrivalReplay: true }; // replay cannot replace the saved quest or street position
+        try {
+          if (await F.open(attempt ? { ...opts, quality: 'low' } : opts)) return;
+        } catch (error) { console.warn('arrival street', error); }
+      }
+      if (!attempt) await new Promise(resolve => setTimeout(resolve, 160));
     }
+    fallback();
+  }
+  function filmDone(ctx, id, res, fresh) {
+    if (id === 'dream_arrival') { arrivalStreet(ctx, fresh); return; }
+    const i = A().dreamSteps.indexOf(id), next = A().dreamSteps[i + 1];
+    if (fresh && next && walkGate(next)) return; // the apology -> walk to the market
     if (fresh && next && DEFS[next]?.kind === 'film') { snaps[next] = { done: SF().doneOf(ctx.store.game(), SF().find(next)), stars: 0, level: A().level(ctx.store.game()) }; playFilm(ctx, next); return; }
     if (fresh && next === 'first_brick') { launch(ctx, next); return; }
     if (fresh && next === 'market_robber' && before(ctx, next)) return; // beat 5 -> the robbery film -> the street fight (GOTR-0096)

@@ -439,7 +439,7 @@
     return true;
 
     // A story walk that cannot start leaves nothing open: the story goes on without it (the caller's direct transition).
-    function fail() { if (R.closed) return false; if (opts.walk || walk) { close('quiet'); return false; } notice.textContent = t('failed'); notice.hidden = false; fade.classList.remove('active'); return false; }
+    function fail() { if (R.closed) return false; if (opts.walk || walk || opts.arrivalStart || opts.arrivalReplay) { close('quiet'); return false; } notice.textContent = t('failed'); notice.hidden = false; fade.classList.remove('active'); return false; }
     async function buildTown() {
       R.busy = true; fade.classList.add('active'); notice.textContent = t('loading'); notice.hidden = false; clear();
       await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
@@ -454,7 +454,7 @@
         await window.FreeWalkTown.prepare?.(4000, f => say(f * .3));
         if (R.closed) return false;
         say(.3); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
-        const town = window.FreeWalkTown.build({ renderer: e.renderer, time: R.opts.look || R.time, quality: lowTier() ? 'low' : 'high', lang: lang(), defer: true });
+        const town = window.FreeWalkTown.build({ renderer: e.renderer, time: R.opts.look || R.time, quality: R.opts.quality === 'low' || lowTier() ? 'low' : 'high', lang: lang(), defer: true });
         R.buildMs = Math.round(performance.now() - t0);
         say(.4); await town.ready?.(f => say(.4 + f * .6), () => !R.closed);
         if (R.closed) { town.dispose(); return false; }
@@ -495,7 +495,7 @@
   /** What the Fighter carries on this walk: his duffel (off the bus), or the new heavy bag on his right shoulder (the carry of
    *  Otto's film, market-sets.js, settled on the shoulder). Optional: without the props he walks empty-handed. */
   function takeCarry(town) {
-    const R = run, c = R.rig, kind = R.opts.arrivalReplay ? 'duffel' : R.walk?.carry; R.carry = null;
+    const R = run, c = R.rig, kind = R.opts.arrivalStart || R.opts.arrivalReplay ? 'duffel' : R.walk?.carry; R.carry = null;
     try {
       if (kind === 'duffel' && window.StoryCast?.bag) { window.StoryCast.bag(c, 'shoulder'); R.carry = 'duffel'; }
       else if (kind === 'heavybag' && window.MarketProps?.create && window.BagBreak?.bag) {
@@ -528,7 +528,7 @@
         R.faceRoute = true; return { x: ok ? x : at.x, z: ok ? z : at.z, ry, dist: 0, walking: false };
       }
     }
-    if (o.arrivalReplay && town.targets.bus_stop) {
+    if ((o.arrivalStart || o.arrivalReplay) && town.targets.bus_stop) {
       const at = town.targets.bus_stop, ry = routeHeading(town, at, town.targets.bruno);
       R.faceRoute = true;
       return { x: at.x, z: at.z, ry, dist: 0, walking: false };
