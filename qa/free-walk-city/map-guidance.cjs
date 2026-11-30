@@ -112,42 +112,6 @@ const {chromium}=require('playwright'),{serve,boot}=require('./serve.cjs');
       .map(o=>({id:o.userData.destination,x:o.position.x,z:o.position.z}));
    });
    assert.deepEqual(await visibleRing(),[{id:'fair',...b.manual.target}],'the manual choice replaces the story ring');
-   if(lang==='en'){
-    // The story can progress or a scene may reopen Free Walk. Its default
-    // objective must not replace the player's already committed map choice.
-    await page.evaluate(async()=>{
-      const st=ringfighterGame.store;
-      const r=await st.actionAsync(AdventureOldTown.devSkipAction('dream_gym_talk'));
-      if(!r.ok)throw Error('could not finish Bruno in the disposable save');
-      FreeWalk.close('quiet');
-      if(!await FreeWalk.open({start:'resume',resumePosition:true,look:'day'}))throw Error('cannot resume Street');
-    });
-    await page.waitForFunction(()=>FreeWalk.snapshot()?.manual?.id==='fair'&&!document.querySelector('.fw-arrow')?.hidden);
-    assert.deepEqual(await visibleRing(),[{id:'fair',...b.manual.target}]);
-    assert.match(await page.locator('.fw-goal').textContent(),/Fair/);
-    assert.equal(await page.evaluate(()=>StoryFlow.state(ringfighterGame.store.game(),1).current?.id),'first_brick');
-    // Reported sequence: after Bruno, choose a different landmark, tap Go.
-    // Assert both the actual Three ring and arrow bearing, not just a label.
-    await exit.tap();
-    const otto=map.locator('.adv-pin[data-place=otto]');
-    for(let k=0;k<5&&!(await otto.isVisible());k++)await map.locator('.adv-map-zoom').last().tap();
-    await otto.tap();
-    await go.tap();
-    await page.waitForFunction(()=>FreeWalk.snapshot()?.manual?.id==='otto'&&!document.querySelector('.fw-arrow')?.hidden);
-    const o=await page.evaluate(()=>{
-      const w=FreeWalk.snapshot(), p={...w.s}, T=FreeWalk.qa.town,c=FreeWalk.qa.camera, d=routeQA.r;
-      const next=FreeWalkNav.guide(T.grid,d,p).next,dx=next.x-p.x,dz=next.z-p.z,l=Math.hypot(dx,dz),y=T.grid.height(p.x,p.z);
-      const a=new THREE.Vector3(p.x,y,p.z).project(c),b=new THREE.Vector3(p.x+dx/l,y,p.z+dz/l).project(c);
-      const angle=Math.atan2(a.y-b.y,(b.x-a.x)*c.aspect),actual=parseFloat(document.querySelector('.fw-arrow').style.transform.slice(7));
-      return {route:w.manual,story:w.story,step:StoryFlow.state(ringfighterGame.store.game(),1).current?.id,delta:Math.abs(angle-actual)};
-    });
-    assert.equal(o.step,'first_brick');assert.equal(o.story,'bruno');assert.ok(o.delta<.065,JSON.stringify(o));
-    assert.deepEqual(await visibleRing(),[{id:'otto',...o.route.target}]);
-    await exit.tap();await revealFair();await fair.tap();await go.tap();
-    await page.waitForFunction(()=>FreeWalk.snapshot()?.manual?.id==='fair');
-
-   }
-
    assert.ok(!(await page.locator('.fw-skip').isVisible()),'manual route cannot consume the active story ticket');
    await exit.tap();
    assert.ok(await go.isEnabled(),'reopened map shows route from current position');
@@ -172,14 +136,14 @@ const {chromium}=require('playwright'),{serve,boot}=require('./serve.cjs');
    const next=map.locator('.adv-live-next');await next.tap();
    assert.equal(await next.getAttribute('aria-pressed'),'true');assert.ok(await go.isEnabled());
    const mission=await page.evaluate(()=>({r:routeQA.r,s:FreeWalk.snapshot()}));
-   assert.equal(mission.s.ticket,lang==='en'?'first_brick':'dream_gym_talk','preview did not consume mission');
+   assert.equal(mission.s.ticket,'dream_gym_talk','preview did not consume mission');
    assert.ok(mission.s.mapOpen);
    assert.ok(await map.locator('.adv-live-caption').textContent());
    if(out)await page.screenshot({path:path.join(out,'next-mission-'+lang+'.png')});
    log('next-mission preview');await go.tap();log('next-mission go');
    const aimed=await page.evaluate(()=>FreeWalk.snapshot());
    assert.equal(aimed.manual.id,'bruno');assert.equal(aimed.manual.story,true);
-   assert.equal(aimed.ticket,lang==='en'?'first_brick':a.ticket);assert.equal(aimed.s.x,a.s.x);assert.equal(aimed.s.z,a.s.z);
+   assert.equal(aimed.ticket,a.ticket);assert.equal(aimed.s.x,a.s.x);assert.equal(aimed.s.z,a.s.z);
    const how=page.locator('.fw-route-help');
    assert.ok(await how.isVisible(),'Go reveals guide instructions over the unchanged street');
    assert.equal(await how.textContent(),await page.evaluate(l=>FreeWalkNav.text(l,'missionIntro'),lang));

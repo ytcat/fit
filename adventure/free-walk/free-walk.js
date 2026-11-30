@@ -890,10 +890,19 @@
     arrowTo(R,g.next);
   }
   function arrowTo(R,next) {
-    const dx=next.x-R.s.x,dz=next.z-R.s.z,l=Math.hypot(dx,dz);
+    R.arrowPoint=next;
+    R.arrow.hidden=!next;
+    if(next)paintArrow(R);
+  }
+  function paintArrow(R) {
+    const next=R.arrowPoint, dx=next.x-R.s.x,dz=next.z-R.s.z,l=Math.hypot(dx,dz);
     if(l<.05){R.arrow.hidden=true;return;}
-    const y=R.groundY,A=new THREE.Vector3(R.s.x,y,R.s.z).project(R.camera),B=new THREE.Vector3(R.s.x+dx/l,y,R.s.z+dz/l).project(R.camera);
-    R.arrow.style.transform='rotate('+Math.atan2(A.y-B.y,(B.x-A.x)*R.camera.aspect)+'rad)';R.arrow.hidden=false;
+    // Update after moving the camera; WebGL's next render is too late for
+    // the HUD and a camera turn does not need to solve the route again.
+    R.camera.updateMatrixWorld();
+    const y=R.groundY,A=(R.arrowA||=new THREE.Vector3()).set(R.s.x,y,R.s.z).project(R.camera),B=(R.arrowB||=new THREE.Vector3()).set(R.s.x+dx/l,y,R.s.z+dz/l).project(R.camera);
+    R.arrow.style.transform='rotate('+Math.atan2(A.y-B.y,(B.x-A.x)*R.camera.aspect)+'rad)';
+    R.arrow.hidden=false;
   }
   function guide(ms) {
     run?.updateOtto?.();
@@ -926,9 +935,7 @@
     for (let i = best; i < R.route.length - 1; i++) { const a = R.route[i], b = R.route[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); len += l; if (acc < 9) { acc += l; next = b; } }
     if (straight < 14) next = [at.x, at.z];
     R.dist.textContent = t('metres', { n: Math.max(1, Math.round(straight < 14 ? straight : Math.max(straight, Math.min(len, straight * 3)))) }); // close by: straight there
-    const dx = next[0] - R.s.x, dz = next[1] - R.s.z, l = Math.hypot(dx, dz); if (l < .05) { R.arrow.hidden = true; return; }
-    const y = R.groundY, A = new THREE.Vector3(R.s.x, y, R.s.z).project(R.camera), B = new THREE.Vector3(R.s.x + dx / l, y, R.s.z + dz / l).project(R.camera);
-    R.arrow.style.transform = 'rotate(' + Math.atan2(A.y - B.y, (B.x - A.x) * R.camera.aspect) + 'rad)'; R.arrow.hidden = false;
+    arrowTo(R,{x:next[0],z:next[1]});
   }
   function frame(delta) {
     const R = run; if (!R || R.closed || !R.town || R.lost) return;
@@ -998,6 +1005,7 @@
       place(false, dt);
       if (ms - R.last.hud > 400) { R.last.hud = ms; const p = C.district(R.s.x, R.s.z, town.places); const name = p ? placeName(p.id) : t('outskirts'); R.zone = name; R.district = p?.id || null; }
       if (!R.maze?.active && ms - R.last.guide > 200) { R.last.guide = ms; guide(ms); }
+      else if (!R.maze?.active && !R.arrow.hidden && R.arrowPoint) paintArrow(R);
       if (ms - R.last.save > 1000) { R.last.save = ms; save(); }
     }
   }
