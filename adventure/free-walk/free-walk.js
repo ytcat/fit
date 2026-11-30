@@ -130,7 +130,7 @@
     const capture = (surface, id) => { try { surface.setPointerCapture?.(id); } catch { /* contact already ended */ } };
     const uncapture = (surface, id) => { try { if (surface.hasPointerCapture?.(id)) surface.releasePointerCapture(id); } catch { /* already released */ } };
     function release(ev, stop = false) {
-      if (orbit && (!ev || ev.pointerId === orbit.id)) { const o = orbit; orbit = null; uncapture(host, o.id); }
+      if (orbit && (!ev || ev.pointerId === orbit.id)) { const o = orbit; orbit = null; R.orbiting = false; uncapture(host, o.id); }
       if (look && (!ev || ev.pointerId === look.id)) {
         const o = look; look = null; R.lookStick = null; uncapture(lookPad, o.id);
         lookThumb.style.transform = ''; lookPad.classList.remove('active'); R.dragAt = performance.now();
@@ -181,6 +181,7 @@
       if (view && (!finger || ev.clientX >= view.left + view.width * .67)) {
         if (orbit || look) return;
         if (finger) ev.preventDefault();
+        R.orbiting = true;
         orbit = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, finger }; R.dragAt = performance.now();
         capture(host, ev.pointerId); return;
       }
@@ -532,7 +533,8 @@
     const dolly = R.town.wheelDolly?.(R.s.x, R.s.z) || 0;
     const goal = new THREE.Vector3(R.s.x, R.groundY + 1.25 + dolly, R.s.z);
     if (snap) R.center.copy(goal); else R.center.lerp(goal, 1 - Math.exp(-dt * 12));
-    const x = R.center.x, y = R.center.y, z = R.center.z;
+    const x = R.center.x, baseY = R.center.y, z = R.center.z;
+    let y = baseY;
     const target = R.pitchTarget ?? PITCH;
     // Once the orbit reaches eye level, tilt the lens toward the sky instead of lowering the
     // camera through the street. Leave some foreground and the Fighter visible for orientation.
@@ -557,13 +559,38 @@
     const yawStep = easy ? 0 : angleDelta(best.yaw, R.camYaw) * (1 - Math.exp(-dt * 9));
     const yaw = easy ? best.yaw : R.camYaw + Math.max(-3.4 * dt, Math.min(3.4 * dt, yawStep));
     const pitch = easy || R.camP === undefined ? best.pitch : R.camP + (best.pitch - R.camP) * (1 - Math.exp(-dt * 10));
+    // A low obstruction beside the Fighter can pinch the whole chase ray
+    // without blocking his route. Raise the rail, not the focus or heading:
+    // zoom remains untouched and a held joystick keeps the same direction.
+    const vx = R.camVX || 0, vz = R.camVZ || 0, walking = Math.hypot(vx, vz) > .8;
+    const oldRise = easy ? 0 : (R.camRise || 0), ahead = walking ? .65 : 0;
+    let rise = 0;
+    const manual = R.orbiting || R.lookStick?.some(v => Math.abs(v) > .03);
+    if (!easy && lock !== undefined && orbitPitch >= .32 && !manual) {
+      const px = x + vx * ahead, pz = z + vz * ahead;
+      const near = best.free;
+      const py = baseY + R.town.grid.height(px, pz) - R.town.grid.height(x, z);
+      const far = ahead ? cameraRay(R.town, px, py, pz, yaw, pitch, d, false).free : near;
+      let score = Math.min(near, far);
+      if (score < d * .70) for (const value of [.7, 1.4, 2.1]) {
+        const a = cameraRay(R.town, x, baseY + value, z, yaw, pitch, d, false).free;
+        if (a < score) continue;
+        const b = ahead ? cameraRay(R.town, px, py + value, pz, yaw, pitch, d, false).free : a;
+        const s = Math.min(a, b) - value * .60;
+        if (s > score + .5) { rise = value; score = s; }
+        if (score >= d * .91) break;
+      }
+    }
+    const speed = rise > oldRise ? 5.6 : 1.6;
+    R.camRise = oldRise + Math.max(-speed * dt, Math.min(speed * dt, rise - oldRise));
+    y += R.camRise;
     // Keep the eased orbit even in a corner. Shorten only the checked ray, then ease back out.
     const safe = easy ? best : cameraRay(R.town, x, y, z, yaw, pitch, d, false);
     R.camYaw = yaw; R.camP = pitch;
     const limit = Math.min(d, safe.free);
     let want = limit;
-    const vx = R.camVX || 0, vz = R.camVZ || 0, remainingYaw = angleDelta(best.yaw, yaw);
-    if (!easy && (Math.hypot(vx, vz) > .8 || Math.abs(remainingYaw) > .12)) {
+    const remainingYaw = angleDelta(best.yaw, yaw);
+    if (!easy && (walking || Math.abs(remainingYaw) > .12)) {
       // Check where the camera will aim next as well as where the player is walking.
       for (const ahead of (dolly > .35 ? [.14, .28, .42, .56] : [.14, .28])) {
         const turn = remainingYaw * (1 - Math.exp(-ahead * 9));
@@ -578,7 +605,7 @@
     R.camera.position.set(x + Math.sin(yaw) * cp * D, y + Math.sin(pitch) * D, z + Math.cos(yaw) * cp * D);
     const sky = orbitPitch - target, lens = R.skyTilt ?? 0;
     R.skyTilt = snap ? sky : lens + (sky - lens) * (1 - Math.exp(-dt * 10));
-    R.camera.lookAt(x, y + .2 + Math.tan(R.skyTilt) * D, z);
+    R.camera.lookAt(x, baseY + .2 + Math.tan(R.skyTilt) * D, z);
   }
   // Walking into the arrival ring and the player's explicit shortcut must
   // use the same fresh quest ticket, gates, confirmations and launch path.
