@@ -3,11 +3,18 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright'),{serve,boot}=require('./serve.cjs');
 (async()=>{
- const s=await serve(), b=await chromium.launch({args:['--no-sandbox']});
+ const s=await serve(), b=await chromium.launch({executablePath:process.env.CHROME || undefined,args:['--no-sandbox','--enable-unsafe-swiftshader']});
  try{
   const p=await b.newPage({viewport:{width:393,height:852},hasTouch:true,isMobile:true,deviceScaleFactor:1});
   const errors=[];p.on('pageerror',e=>errors.push(e.message));
   await boot(p,'http://127.0.0.1:'+s.address().port,'en','Walk Controls QA');
+  // On software-only build hosts skip GPU warmup/drawing, never loading, sim or inputs.
+  if(process.env.HUD_LOGIC_ONLY==='1') await p.evaluate(()=>{
+    const town=FreeWalkTown, build=town.build;
+    town.build=(...args)=>{const world=build(...args); world.ready=async()=>{}; return world;};
+    const renderer=app.engine.renderer, render=renderer.render;
+    renderer.render=function(scene,...args){if(scene!==FreeWalk.qa.town?.scene) return render.call(this,scene,...args);};
+  });
   const step='dream_gym_talk';
   const prepared=await p.evaluate(step=>{
    const g=ringfighterGame,ctx={store:g.store,startFight:g.startFight,startTraining:g.startTraining,change:a=>{const r=g.store.gameAction(a);if(r.ok)g.apply?.();return r.ok;}};
@@ -25,13 +32,20 @@ const {chromium}=require('playwright'),{serve,boot}=require('./serve.cjs');
   assert.equal(await hud.locator('.fw-hud,.fw-title').count(),0);
   assert.ok((await hud.locator('.fw-zoom').boundingBox()).y<(await run.boundingBox()).y);
   const out=process.argv[2];if(out) fs.mkdirSync(out,{recursive:true});
-  for(const [l,expected] of [['he',['ריצה','הגעה ליעד']],['ru',['Бег','К цели']],['en',['Run','Go to destination']]]){
+  for(const width of [375,393]) {
+   await p.setViewportSize({width,height:852});
+   for(const [l,expected] of [['he',['ריצה','ליעד','הגעה ליעד']],['ru',['Бег','К цели','К цели']],['en',['Run','Go there','Go to destination']]]){
     await p.evaluate(l=>app.setLanguage(l),l);
-    assert.deepEqual([await run.textContent(),await go.textContent()],expected);
+    assert.deepEqual([await run.textContent(),await go.textContent(),await go.getAttribute('aria-label')],expected);
     assert.equal(await hud.evaluate(d=>getComputedStyle(d).direction),'ltr');
-    const a=await hud.locator('.fw-nav').boundingBox(),c=await go.boundingBox();
-    assert.ok(a.x+a.width<c.x||a.y+a.height<c.y||c.y+c.height<a.y,'objective should not be covered by destination button');
-    if(out) await p.screenshot({path:path.join(out,'hud-'+l+'.png')});
+    const a=await hud.locator('.fw-nav').boundingBox();
+    assert.ok(a.height<=32,'objective should fit one line');
+    for (const button of await hud.locator('.fw-view-tools button:visible').all()){
+      const c=await button.boundingBox(); assert.ok(c.width>=44&&c.height>=44);
+      assert.ok(a.x+a.width<=c.x||a.y+a.height<=c.y||c.y+c.height<=a.y,'objective and tools do not overlap');
+    }
+    if(out) await p.screenshot({path:path.join(out,'hud-'+width+'-'+l+'.png')});
+   }
   }
   const controlled=await p.evaluate(()=>{
     const t=FreeWalk.qa.town, C=FreeWalkCore, E=t.roads.edges.filter(x=>x.len>35).sort((a,b)=>b.len-a.len)[0];
@@ -39,14 +53,31 @@ const {chromium}=require('playwright'),{serve,boot}=require('./serve.cjs');
     FreeWalk.qa.yaw=q.ry; if(!FreeWalk.qa.teleport(q.x,q.z))throw Error('QA segment is not walkable');
     return {x:q.x,z:q.z};
   });
-  const distance=()=>p.evaluate(o=>{const s=FreeWalk.qa.walk(0,-.52,.64).s;return Math.hypot(s.x-o.x,s.z-o.z)},controlled);
-  const a=await distance();
-  await p.evaluate(o=>FreeWalk.qa.teleport(o.x,o.z),controlled);
-  await run.tap();
-  assert.equal(await run.getAttribute('aria-pressed'),'true');
-  const c=await distance();
-  assert.ok(a>.2&&c>a*1.3,JSON.stringify({ordinary:a,run:c}));
-  await run.tap();assert.equal(await run.getAttribute('aria-pressed'),'false');
+  // Hold full joystick deflection past the old auto-run threshold. Toggle using
+  // the other finger; no DOM click or QA movement helper substitutes for thumb input.
+  const client=await p.context().newCDPSession(p);
+  const dispatch=(type,touchPoints)=>client.send('Input.dispatchTouchEvent',{type,touchPoints});
+  const stick=await hud.locator('.fw-pad .fw-stick').boundingBox(), rb=await run.boundingBox();
+  const move={id:1,x:Math.round(stick.x+stick.width/2),y:Math.round(stick.y+stick.height/2)};
+  const second={id:2,x:Math.round(rb.x+rb.width/2),y:Math.round(rb.y+rb.height/2)};
+  await dispatch('touchStart',[move]);
+  move.y-=48; await dispatch('touchMove',[move]);
+  await p.waitForTimeout(1200);
+  const read=()=>p.evaluate(()=>{const x=FreeWalk.snapshot();return {s:x.s,f:x.perf.frames,ms:x.perf.meanMs}});
+  const speed=async()=>{const a=await read(); await p.waitForTimeout(800); const b=await read();
+    const time=(b.f*b.ms-a.f*a.ms)/1000;
+    return Math.hypot(b.s.x-a.s.x,b.s.z-a.s.z)/time;
+  };
+  const toggle=async(on)=>{await dispatch('touchStart',[move,second]); await dispatch('touchEnd',[second]);
+    assert.equal(await run.getAttribute('aria-pressed'),String(on));
+    assert.equal(await hud.locator('.fw-pad').evaluate(e=>e.classList.contains('active')),true);
+    await p.waitForTimeout(300);
+  };
+  const a=await speed(); await toggle(true); const c=await speed(); await toggle(false); const d=await speed();
+  await dispatch('touchEnd',[]);
+  assert.ok(a>1.8&&c>a*1.30&&d>1.8&&d<c/1.3,JSON.stringify({ordinary:a,run:c,walkAgain:d,controlled}));
+  await run.tap(); assert.equal(await run.getAttribute('aria-pressed'),'true');
+  await run.tap(); assert.equal(await run.getAttribute('aria-pressed'),'false');
   // A stale/cancelled ticket must not sneak past the current chapter.
   const stale=await p.evaluate(()=>{
     const before=__calls.length;FreeWalk.tickets().clear();
@@ -61,7 +92,7 @@ const {chromium}=require('playwright'),{serve,boot}=require('./serve.cjs');
   await p.waitForFunction(step=>!FreeWalk.playing&&__calls.includes(step),step,{timeout:90000,polling:300});
   assert.deepEqual(await p.evaluate(()=>__calls),[step]);
   assert.deepEqual(errors,[]);
-  if(out)fs.writeFileSync(path.join(out,'proof.json'),JSON.stringify({step,walkMotion:a,runMotion:c,stale,errors},null,2));
-  console.log('PASS real touch HUD, three LTR languages, sprint and exactly-once quest shortcut',JSON.stringify({walk:a,run:c,step,stale}));
+  if(out)fs.writeFileSync(path.join(out,'proof.json'),JSON.stringify({step,walkSpeed:a,runSpeed:c,walkAgain:d,stale,errors},null,2));
+  console.log('PASS real touch HUD, three LTR languages, sprint and exactly-once quest shortcut',JSON.stringify({walk:a,run:c,walkAgain:d,step,stale}));
  }finally{await b.close();s.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

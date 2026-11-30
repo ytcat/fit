@@ -28,6 +28,7 @@
     storyReturn: L('Back to the story mission', 'חזרה למשימת הסיפור', 'Вернуться к заданию'),
     stick: L('Movement stick (arrow keys or WASD)', 'ג׳ויסטיק תנועה (חצים או WASD)', 'Стик движения (стрелки или WASD)'),
     runButton: L('Run', 'ריצה', 'Бег'),
+    skipWalkShort: L('Go there', 'ליעד', 'К цели'),
     skipWalk: L('Go to destination', 'הגעה ליעד', 'К цели'),
     zoomIn: L('Zoom in', 'התקרבות', 'Приблизить'),
     zoomOut: L('Zoom out', 'התרחקות', 'Отдалить'),

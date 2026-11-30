@@ -216,16 +216,16 @@
     };
     const grid = C.grid({ ...field, walk });
     // Give the camera a little more clearance around the wheel's fixed
-    // boarding platform. Store the real world bounds once; the walking
-    // grid, rider geometry and camera's normal safety probes stay intact.
-    const wheelSupport = scene.getObjectByName('Ferris wheel collision support');
+    // boarding platform. Use the deck footprint rather than the narrow
+    // support beams, so the lift remains smooth across the full solid edge.
+    const wheelSupport = scene.getObjectByName('Ferris wheel platform footprint') || scene.getObjectByName('Ferris wheel collision support');
     const wheelBounds = wheelSupport && new T.Box3().setFromObject(wheelSupport);
     const wheelCenter = wheelBounds?.getCenter(new T.Vector3()), wheelSize = wheelBounds?.getSize(new T.Vector3());
     function wheelDolly(x,z) {
       if (!wheelCenter) return 0;
       const u = Math.max(Math.abs(x-wheelCenter.x)/(wheelSize.x*.5+8), Math.abs(z-wheelCenter.z)/(wheelSize.z*.5+8));
       const q = Math.min(1,Math.max(0,(1-u)*3.1));
-      return .66*q*q*(3-2*q);
+      return 1.20*q*q*(3-2*q);
     }
 
     const containerDetail = window.FreeWalkContainerDetail?.mount(map, S);

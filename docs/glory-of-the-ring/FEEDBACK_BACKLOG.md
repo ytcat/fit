@@ -1377,23 +1377,23 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Backdrop follow-up:** The owner rejected the artificial ceiling beams. The extended ceiling now samples the upper wall and lamp lighting from the approved original gym artwork.
 
 ### GOTR-0145 — Remove main-menu language shortcut
-- **Status:** Implemented for review, not released.
+- **Status:** Released in [2.03](https://github.com/ytcat/fit/pull/56).
 - **Owner feedback (2026-11-29):** Remove EN entirely from the home menu.
 - **Scope:** Remove the shortcut (also HE/RU when selected); Settings still offers English, Hebrew and Russian. No change to the six home actions, layout, original artwork or save behavior.
 
 ### GOTR-0146 — Neutral Home rows and timed tap feedback
-- **Status:** Staged on the v2.03 candidate. Publication remains paused at the owner's request.
+- **Status:** Released in [2.03](https://github.com/ytcat/fit/pull/56).
 - **Owner feedback (2026-11-29):** Adventure's red line should not be permanent. All Home rows start black; just the selected row turns red, then opens its destination after one second.
 - **Acceptance:** Same dark default and pressed behavior for all six separate Home actions, no switch on a second tap during the pending choice, Escape cancels, and returning Home restores neutral styling. Existing Adventure save choices and Settings behavior remain unchanged.
 - **Evidence:** `qa/first-menu/phone.cjs` checks four touch viewports, neutral styling, the immediate red state, the delay, tap locking, and the Settings and Adventure routes.
 
 ### GOTR-0147 — Continue at street level after stepping off the bus
-- **Status:** Staged; not live.
+- **Status:** Released in [2.03](https://github.com/ytcat/fit/pull/56).
 - **Owner feedback (2026-11-29):** The arrival scene went to the map instead of city walking. Remove the wording “Free Walk” everywhere on player-facing screens.
 - **Acceptance:** First arrival opens the street at the bus stop with Bruno as the destination. Replays also open at the same street location, without resetting the save or arming an unrelated mission. Map stays available as a manual action. EN, HE and RU use the existing walking affordance without a separate mode heading.
 
 ### GOTR-0148 — Keep the returning player chooser out of fights
-- **Status:** Staged; not live.
+- **Status:** Released in [2.03](https://github.com/ytcat/fit/pull/56).
 - **Owner feedback (2026-11-29):** The “Your fighter” profile window was visible over the fight screen.
 - **Acceptance:** Never show the profile chooser in fight setup or during a fight when a profile is selected. Preserve first-time onboarding and out-of-fight profiles and backup.
 
@@ -1403,12 +1403,24 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Acceptance:** Bruno's grip stays on the winner's wrist while it lifts and settles. Check both silhouettes, shoulder rotation, elbow bends, wrist alignment and clipping through lift, hold and release, including the phone-sized ceremony view.
 
 ### GOTR-0150 — Stockroom lion at lower right and less top-down camera
-- **Status:** Unreleased visual review. [Model and phone-layout checkpoint](../checkpoints/delivery-rear-right.md).
+- **Status:** Released in [2.03](https://github.com/ytcat/fit/pull/56). [Model and phone-layout checkpoint](../checkpoints/delivery-rear-right.md).
 - **Owner feedback (2026-11-29):** Make the lion proportional to the cartons. Place him at the lower right (later clarification), with his back to the camera, in a believable standing pose. Match the city-walk reference for the lion's straight rear stance and floor perspective. Redesign the shelving and rear wall for a boxing gym.
 - **Scope:** Adjust character placement, camera angle, relaxed idle, floor contact and the lower carton layout. Use a purposeful boxing-equipment rack, masonry, lockers and training gloves. Follow-up: separate every physical carton footprint, remove the rejected wall gloves and their rail entirely and spread cartons while retaining a lower-right aisle and an inward-facing rear view. Carton mechanics and progression remain unchanged.
 
 ### GOTR-0151 — Market Row paving and pedestrian clearance
-- **Status:** Combined local review candidate; not published.
+- **Status:** Released in [2.03](https://github.com/ytcat/fit/pull/56).
 - **Owner feedback:** Invisible barriers between stalls and a designed floor throughout the market shopping strip.
 - **Scope:** Keep the physical stall/counter obstructions; remove overhead wires, shades and associated deco from the ground collision bake. Lay staggered warm limestone across the full Market Row pedestrian plaza with terracotta trim and entrance bands. Decorative pavers do not change the walk grid.
 - **Evidence plan:** Compare the earlier and updated Market grid on the same street frame, verify counters remain solid and run the day and night checks in `qa/free-walk-city/market-walk-clearance.cjs`.
+
+### GOTR-0152 — Align Fair furniture and stalls, close carousel roof and wheel floor collision
+- **Status:** Verified targeted tests on the 2.04 candidate; not deployed.
+- **Owner feedback (2026-11-30):** The seats/planters and booths are partly on or skewed against the paving. Booth worktops flicker. The carousel roof appears broken from low down. The lion can sink into the visible Ferris wheel platform.
+- **Acceptance:** All nine counters face open approach paths; rest bays sit flat on their own stone pads. Worktop surfaces do not coincide. Carousel fabric is visible from below, without affecting walking. The authored and fallback wheel use the same fixed platform footprint before and after late art loading, with a connected lane visibly going around that footprint. Riding and new boarding stairs remain out of scope.
+- **Evidence:** [Checkpoint](../checkpoints/fair-sidewalk-carousel.md). No private owner screenshots are stored in this repository.
+
+
+### GOTR-0153 — Market Row visual rebuild on a separate review branch
+- **Status:** In progress; not part of the 2.04 technical patch.
+- **Owner feedback (2026-11-30):** The live street shows old-looking, oversize stalls, obstructive umbrellas and passage, unsupported-looking lamps, and a floor layout that does not read as a coherent market.
+- **Acceptance:** Review the actual street, not the Fair. Compare current models and fallback rendering at player height. Right-size counters and awnings to the lion, keep openings clear, use visibly anchored cables and unobtrusive shade, and maintain purposeful continuous flooring. Verify day and night and an actual mobile-style walk before product review.

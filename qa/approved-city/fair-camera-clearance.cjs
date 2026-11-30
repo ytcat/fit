@@ -38,18 +38,25 @@ const {chromium}=require('playwright'),{serve,boot}=require('../free-walk-city/s
   });
   assert.equal(await page.evaluate(()=>FreeWalk.open({start:'fair',look:'night'})),true,'night Fair completed scene build');
   await page.waitForFunction(()=>FreeWalk.qa.town&&!FreeWalk.snapshot().busy,null,{timeout:180000});
+  // The old aisle origins are now inside the authored concrete footprint
+  // that the foot-collision correction closes. Replay the same stress around
+  // all four real edges; the camera looks away so its boom faces the wheel.
+  const a=.36,c=Math.cos(a),s=Math.sin(a),route=(x,z,u,v,nx,nz)=>{
+   const dx=u*c+v*s,dz=-u*s+v*c, fx=nx*c+nz*s,fz=-nx*s+nz*c;
+   return {x:3*(94+x*c+z*s),z:3*(-13-x*s+z*c),dx,dz,yaw:Math.atan2(-fx,-fz)};
+  };
   const routes=[
-   {x:278,z:-32,dx:.38268343236508984,dz:-.9238795325112867,yaw:1.1780972450961724},
-   {x:280,z:-30,dx:-Math.SQRT1_2,dz:-Math.SQRT1_2,yaw:2.356194490192345},
-   {x:286,z:-46,dx:-.38268343236509034,dz:.9238795325112865,yaw:4.319689898685965},
-   {x:278,z:-32,dx:0,dz:-1,yaw:1.5707963267948966},
+   route(-.55,4.07,1,0,0,1),route(.4,-4.22,-1,0,0,-1),
+   route(-5.20,-.35,0,1,-1,0),route(5.31,.28,0,-1,1,0),
    {x:258,z:14,dx:0,dz:-1,yaw:0,arch:true}
   ];
   const results=await page.evaluate(r=>window.testFairCamera(r),routes);
   console.log(JSON.stringify(results));
   for(const r of results){
    assert.ok(r.frames>=90 && !r.eyeHits && !r.rayUnsafe,JSON.stringify(r));
-   assert.ok(r.min>5 && r.maxDrop<.40 && r.maxHeightChange<.35,JSON.stringify(r));
+   // With the platform solid, keep at least 9 m out of the 11.5 m boom and
+   // bound any contraction to one 0.5 m height-field cell per rendered frame.
+   assert.ok(r.min>9 && r.maxDrop<.50 && r.maxHeightChange<.35,JSON.stringify(r));
    if(r.q.arch)assert.equal(r.min,11.5);
   }
   assert.deepEqual(errors,[]);
