@@ -70,3 +70,88 @@
 @media (max-width:520px){.fw-entry{padding:0 9px}.fw-entry-word{display:none}} /* phones: the walking figure only (its label is the aria-label / title) */
 
 .fw-pad.active.blocked .fw-stick{border-color:#ffcb82}
+
+/* City map lives on top of the paused street, never a second WebGL scene. */
+.free-walk[data-map=on] > :not(.fw-city-map){visibility:hidden;pointer-events:none}
+.fw-city-map{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;z-index:20;
+  box-sizing:border-box;overflow:hidden;direction:ltr;background:#142c3a;color:#f6f3df;
+  padding:env(safe-area-inset-top,0px) max(env(safe-area-inset-right,0px),0px) env(safe-area-inset-bottom,0px) max(env(safe-area-inset-left,0px),0px)}
+.fw-map-header{position:relative;inset:auto;margin:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:#172934;border-bottom:1px solid #3c6069}
+.fw-map-header h2{font-size:clamp(15px,4vw,21px);line-height:1.1;margin:0;font-weight:800}
+.fw-map-tools,.fw-map-actions,.fw-map-chips{display:flex;align-items:center;gap:6px}
+.fw-city-map button{min-height:44px;min-width:44px;border:1px solid #597580;border-radius:8px;padding:7px 9px;background:#253f4c;color:#f6f3df;font:700 13px/1.15 system-ui,sans-serif}
+.fw-city-map button:focus-visible,.fw-map-board:focus-visible{outline:2px solid #95f5de;outline-offset:-2px}
+.fw-city-map button[aria-pressed=true]{background:#f2cc7e;color:#1c2529;border-color:#ffe9ad}
+.fw-map-board{display:block;width:100%;height:100%;min-height:0;touch-action:none;cursor:crosshair}
+.fw-map-footer{position:relative;inset:auto;margin:0;padding:7px 12px 10px;background:#172934;border-top:1px solid #3c6069;display:grid;gap:6px}
+.fw-map-caption{min-height:17px;font:600 13px/1.3 system-ui,sans-serif;color:#c6e2dd}
+.fw-map-chips{overflow:auto;scrollbar-width:thin}
+.fw-map-chips button{white-space:nowrap;flex:1}
+.fw-map-actions{justify-content:space-between}
+.fw-map-actions button:last-child{margin-left:auto;background:#a1e2ce;color:#102630;border-color:#c8fff0;min-width:82px}
+.fw-map-actions button:disabled{opacity:.43}
+.fw-city-map button[hidden]{display:none}
+@media(max-height:550px) and (orientation:landscape){
+ .fw-city-map{grid-template-columns:minmax(0,1fr) 192px;grid-template-rows:auto minmax(0,1fr)}
+ .fw-map-header{grid-column:1/-1}.fw-map-footer{grid-column:2;grid-row:2;align-content:start;align-items:start}
+ .fw-map-chips,.fw-map-actions{flex-wrap:wrap}.fw-map-actions{justify-content:flex-start}
+}
+.fw-map-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.fw-map-summary .fw-map-caption{flex:1;min-width:0}
+.fw-city-map .fw-map-next{flex:none;color:#ffe2db;border-color:#ab7066;background:#472e35;font-size:12px;max-width:50%}
+.fw-city-map .fw-map-next[aria-pressed=true]{color:#201715;background:#ffaaa1;border-color:#ffdad4}
+@media(max-height:550px) and (orientation:landscape){.fw-map-summary{align-items:stretch;flex-direction:column}.fw-city-map .fw-map-next{max-width:none}}
+
+/* Shared map/roaming family. Same optical sizing and touch area; accent is a color variant, not a bigger box. */
+.free-walk,.fw-city-map{
+  --fw-control-bg:var(--gr-surface-2,#253f4c);--fw-control-edge:var(--gr-border,#597580);
+  --fw-control-ink:var(--gr-text,#f6f3df);--fw-control-accent:#a1e2ce;--fw-control-accent-ink:#102630;
+}
+.fw-city-map button,.free-walk .fw-view-tools button{
+  box-sizing:border-box;height:var(--gr-control-h,44px);min-height:var(--gr-control-h,44px);min-width:var(--gr-control-h,44px);
+  padding-left:10px;padding-right:10px;border:1px solid var(--fw-control-edge);border-radius:var(--gr-radius-s,9px);
+  background:var(--fw-control-bg);color:var(--fw-control-ink);font-weight:700;
+}
+.fw-city-map .fw-map-actions button:last-child,.fw-city-map .fw-map-next[aria-pressed=true]{
+  min-width:44px;border-color:#c7ffe9;background:var(--fw-control-accent);color:var(--fw-control-accent-ink);
+}
+.fw-city-map .fw-map-next{background:var(--fw-control-bg);color:var(--fw-control-ink);border-color:var(--fw-control-edge)}
+.free-walk .fw-zoom{padding:0;border:0;background:none;gap:4px}
+.free-walk .fw-nav{padding:1px 2px;border:0;background:none;text-shadow:0 1px 3px #06100d,0 0 6px #06100d}
+.free-walk .fw-arrow{width:26px;height:26px;color:#96ff91;filter:drop-shadow(0 0 4px #58f96ab8) drop-shadow(0 1px 2px #0b4619)}
+.free-walk .fw-arrow svg{width:26px;height:26px;fill:currentColor;stroke:#134d24;stroke-width:.9;stroke-linejoin:round}
+.free-walk .fw-route-help{
+  position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 108px);
+  left:max(10px,env(safe-area-inset-left));z-index:3;box-sizing:border-box;margin:0;
+  width:max-content;max-width:min(79vw,330px);padding:7px 10px;
+  font:700 12px/1.35 system-ui,sans-serif;color:#e2fff5;background:#192c37ed;
+  border-radius:9px;border:1px solid #506d77;pointer-events:none;
+}
+.free-walk .fw-route-help[hidden]{display:none}
+/* Optional story access, separate from finding a route. */
+.fw-city-map .fw-map-story{margin-left:2px;white-space:nowrap}
+@media(max-width:575px){.fw-map-story{grid-column:2;justify-self:end}.fw-map-header{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto}.fw-map-tools{justify-self:end;grid-column:2;grid-row:1}.fw-map-header h2{grid-row:1 / span 2}}
+
+/* Physical Otto doorway action: keep it away from both virtual sticks. */
+.free-walk .fw-otto-door{
+  position:absolute;z-index:6;left:50%;bottom:calc(9.1rem + env(safe-area-inset-bottom));
+  transform:translateX(-50%);max-width:78vw;min-height:44px;padding:.58rem 1rem;
+  background:#241d19;color:#fff0ca;border:1px solid #d1a46a;border-radius:9px;
+  box-shadow:0 .23rem .8rem #0009;font:700 clamp(.84rem,2.9vw,1rem) system-ui,sans-serif;
+}
+.free-walk .fw-otto-door[hidden]{display:none}
+@media (orientation:landscape){.free-walk .fw-otto-door{bottom:calc(3.2rem + env(safe-area-inset-bottom));}}
+
+/* Walk stays on the canvas during the small maze HUD. Never cover the thumb zones. */
+.free-walk .fw-maze {
+  position: absolute; z-index: 12; left: max(10px,env(safe-area-inset-left));
+  top: max(86px,calc(env(safe-area-inset-top) + 74px)); max-width: min(280px,calc(100% - 24px));
+  padding: 10px 13px; border-radius: 12px; border: 1px solid #e1bd7470;
+  background: #10241df5; color: #fff5dc; box-shadow: 0 6px 16px #0005;
+}
+.free-walk .fw-maze p { margin: 5px 0 8px; font-size: .85rem; }
+.free-walk .fw-maze button { margin: 4px 6px 0 0; min-height: 44px; padding: 5px 10px; border-radius: 8px; color: #fff5dc; background: #254638; border: 1px solid #e1bd7470; }
+.free-walk.fw-maze-active .fw-nav,.free-walk.fw-maze-active .fw-zoom,.free-walk.fw-maze-active .fw-exit { visibility: hidden; }
+.free-walk .fw-maze [hidden],.free-walk .fw-maze[hidden] { display:none; }
+
+.fw-view-top .fw-options{font-size:24px;font-weight:800}

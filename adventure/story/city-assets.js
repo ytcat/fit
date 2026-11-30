@@ -392,7 +392,8 @@
       const cabinLOD = new THREE.Mesh(lite.geometry(),new THREE.MeshStandardMaterial({ vertexColors:true,roughness:.92 }));
       cabinLOD.name = 'bus cabin distant seat silhouette';
       cabinLOD.visible = false; model.add(cabinLOD); c.disposables.push(cabinLOD.geometry,cabinLOD.material);
-      const bus = { wrap, model, mixer, doors, wheels, inside, cabinLOD, x0: null, dist: 0, clipT: 0 };
+      const cabinArt = c.opts?.openingBus && window.OpeningBus?.mount(model,{kind:'authored',lang:c.opts.lang,disposables:c.disposables});
+      const bus = { wrap, model, mixer, doors, wheels, inside, cabinLOD, cabinArt, x0: null, dist: 0, clipT: 0 };
       /** Wheels roll by the distance driven: the model faces -x in the street, so driving toward -x is forward. */
       bus.roll = () => { if (bus.x0 == null) bus.x0 = wrap.position.x; bus.dist = bus.x0 - wrap.position.x; const a = wheelAngle(bus.dist); for (const w of wheels) w.rotation.z = a; };
       bus.door = t => { if (!doors) return; const tt = Math.max(0, Math.min(clip.duration, t)); if (tt === bus.clipT) return; bus.clipT = tt; doors.time = tt; mixer.update(0); };
@@ -432,7 +433,7 @@
         if (tree.root.visible && Number.isFinite(s?.t)) tree.mixer?.setTime(s.t + tree.phase);
       }
       const b = handle.bus;
-      if (b) { b.roll(); if (s?.props?.doorClip) b.door(s.props.doorClip[0]); if (camera) {
+      if (b) { b.roll(); b.cabinArt?.update(s?.t,camera); if (s?.props?.doorClip) b.door(s.props.doorClip[0]); if (camera) {
         // Measure from the visible cabin, not its midpoint eleven metres across:
         // a close passenger-door or windscreen view still needs proper seats and rails.
         const nearX = Math.min(b.wrap.position.x+4.3,Math.max(b.wrap.position.x-4.3,camera.position.x));

@@ -676,7 +676,7 @@
       }
       const r = intro || run.result ? -1 : h.ring; ui.ring.style.display = r >= 0 ? '' : 'none'; if (r >= 0) ui.ring.style.transform = `translate(-50%,-50%) scale(${(1 + (1 - Math.min(1, r)) * .8).toFixed(3)})`;
     }
-    function endGame() {
+    async function endGame() {
       directInput?.clear();
       const A = window.AdventureProgress, res = sim.result(A?.starsFor); run.result = res; run.overAt = run.t;
       for (const k of Object.keys(ui.keys)) ui.keys[k].dataset.pressed = 'false'; delete ui.dpad.dataset.dir;
@@ -684,13 +684,14 @@
       if (res.finished) {
         const rg = window.ringfighterGame, store = rg?.store;
         try {
-          if (store?.gameAction) { saved = store.gameAction({ type: 'adventure', adventure: 'mission', missionId: res.missionId, measured: { [res.metric]: res.value } }); if (saved?.ok) rg.apply?.(); }
+          if (store?.gameAction) { saved = await (store.actionAsync??store.gameAction).call(store,{ type: 'adventure', adventure: 'mission', missionId: res.missionId, measured: { [res.metric]: res.value } }); if (saved?.ok) rg.apply?.(); }
           else if (A) saved = { ok: true, ...A.recordMission(opts.game || { adventure: A.fresh() }, res.missionId, res.value, true) };
         } catch (x) { saved = { ok: false, error: x.message }; }
         window.dispatchEvent(new CustomEvent('adventure-mission-result', { detail: { missionId: res.missionId, value: res.value, result: saved, score: res.score, source: 'story-' + id } }));
       }
       // GOTR-0099: a job pays a small wage for every finished shift with a star (game-domain.js 'job' action)
-      if (game.job && res.finished && res.stars > 0 && saved?.ok !== false) { const rg = window.ringfighterGame; try { const j = rg?.store?.gameAction?.({ type: 'job', jobId: game.job, stars: res.stars }); if (j?.ok) { res.pay = j.coins ?? j.result?.coins ?? 0; rg.apply?.(); } } catch (x) { console.warn('story', x); } }
+      if (game.job && res.finished && res.stars > 0 && saved?.ok !== false) { const rg = window.ringfighterGame; try { const store=rg?.store;const j = await (store?.actionAsync??store?.gameAction)?.call(store,{ type: 'job', jobId: game.job, stars: res.stars }); if (j?.ok) { res.pay = j.coins ?? j.result?.coins ?? 0; rg.apply?.(); } } catch (x) { console.warn('story', x); } }
+      if(run.closed)return;
       run.saved = saved; const pb = run.best = saveBest(id, res);
       const box = el('div', 'story-result'), medal = el('p', 'story-medal', res.stars ? `${stars(res.stars)}  ${w().medal[res.stars]}` : w().none), sc = el('p', 'story-result-score', String(res.score)), detail = el('p', 'story-result-detail', direct ? game.detail(res, gw) : `${game.detail(res, gw)} · ${w().streak} ${res.streak}`);
       medal.dataset.medal = String(res.stars || 0);

@@ -108,3 +108,13 @@ for(let i=0;i<90;i++){
  assert.ok(rig.camD<=cameraRay(rig.town,rig.center.x,rig.center.y,rig.center.z,rig.camYaw,rig.camP,d,false).free+1e-6);
 }
 console.log('PASS boarding platform camera-only elevation eases without changing manual bearing or disabling the hard safe ray.');
+
+// Near-vertical escape uses a smaller physical eye footprint, not an exemption
+// from the hard centre line. A roof beside the eye is not a roof over it.
+const narrowLane=scene((x,z)=>x<-.38);
+const over=1.565;
+assert.ok(cameraRay(narrowLane,0,1.25,0,0,over,d,false).free<1);
+assert.equal(cameraRay(narrowLane,0,1.25,0,0,over,d,false,true).free,d);
+const underRoof=scene((x,z)=>Math.abs(x)<.1);
+assert.ok(cameraRay(underRoof,0,1.25,0,0,over,d,false,true).free<1);
+console.log('PASS steep eye envelope excludes adjacent cell without allowing a solid centre ray.');

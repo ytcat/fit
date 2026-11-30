@@ -75,7 +75,7 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     assert.equal(before.state, 'hanging', 'fresh save: the bag hangs');
     // finish night_bag through the game's own flow (training run, target reached) and count the films that start
     await p.evaluate(() => { window.__plays = []; const S = StoryScenes, play = S.play; S.play = (id, o) => { window.__plays.push(id); return play.call(S, id, o); };
-      const st = ringfighterGame.store; ringfighterGame.close(); AdventureOldTown.launch({ store: st, startTraining: ringfighterGame.startTraining, startFight: ringfighterGame.startFight, change: a => { const r = st.gameAction(a); if (r.ok) ringfighterGame.apply?.(); return r.ok; } }, 'night_bag'); });
+      const st = ringfighterGame.store; ringfighterGame.close(); AdventureOldTown.launch({ store: st, startTraining: ringfighterGame.startTraining, startFight: ringfighterGame.startFight, change: async a => { const r = await st.actionAsync(a); if (r.ok) ringfighterGame.apply?.(); return r.ok; } }, 'night_bag'); });
     await wait(() => app.engine.career.active && AdventureOldTown.run?.id === 'night_bag');
     await wait(() => BagBreak.trainingOn); // the night training hits the old bag (its leather, chain and pipe)
     await p.evaluate(() => { const r = AdventureOldTown.run; r.value = r.target; });
@@ -91,7 +91,7 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     assert.deepEqual(after.scale, before.scale, 'root scale handed back'); assert.equal(after.outfit, before.outfit, 'outfit handed back'); assert.equal(after.demo, false);
     assert.deepEqual(after.plays.filter(id => id === 'dream_bag_break'), ['dream_bag_break'], 'the film played once');
     // finishing night_bag again does not replay it
-    await p.waitForTimeout(1500); await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); const st = ringfighterGame.store; AdventureOldTown.launch({ store: st, startTraining: ringfighterGame.startTraining, startFight: ringfighterGame.startFight, change: a => { const r = st.gameAction(a); if (r.ok) ringfighterGame.apply?.(); return r.ok; } }, 'night_bag'); });
+    await p.waitForTimeout(1500); await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); const st = ringfighterGame.store; AdventureOldTown.launch({ store: st, startTraining: ringfighterGame.startTraining, startFight: ringfighterGame.startFight, change: async a => { const r = await st.actionAsync(a); if (r.ok) ringfighterGame.apply?.(); return r.ok; } }, 'night_bag'); });
     await wait(() => app.engine.career.active && AdventureOldTown.run?.id === 'night_bag'); await p.evaluate(() => { const r = AdventureOldTown.run; r.value = r.target; });
     await wait(() => !app.engine.career.active); await p.waitForTimeout(2500);
     assert.deepEqual(await p.evaluate(() => window.__plays.filter(id => id === 'dream_bag_break').length), 1, 'not again on the second finish');

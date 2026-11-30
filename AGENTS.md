@@ -23,6 +23,14 @@ Before every publish to `main` (the live site https://ytcat.github.io/fit/):
 4. Run the full suite on the merged tree. Immediately before merging, fetch again; if `main` moved, merge and test again.
 5. After publishing, confirm the live `version.js` shows the new number and record it in `docs/glory-of-the-ring/RELEASES.md`.
 
+### Standard small DEV release notifications (owner, 2026-11-30)
+
+Run scoped component checks as changes land. Gate the release on one full integrated run of the exact PR head; every shard and browser step checks out that head. Follow live passed, failed, and remaining job counts with `python scripts/dev_ci_report.py RUN_ID FULL_HEAD_SHA --watch`; active Node job logs include per-file `CI-PROGRESS` with the same SHA. Investigate failures by evidence and rerun the affected check, then require exact candidate gates. Use the identical tested artifact where possible; otherwise verify the merged tree and deployed files match the tested inputs.
+
+After the owner and Product have agreed scope, finish and verify the exact integrated candidate. Send a pre-publish report listing version, intended contents, deferred/blocked work and test state. Do not request another routine approval or wait for a reply once the normal checks pass. This rule is limited to this repository's DEV releases and does not authorize production deployments or override actual product decisions.
+
+After merge and publish, verify Pages and the public game files. Run the real smoke on the public URL in an isolated browser with a disposable saved profile: check version, journey entry and the principal feature. Retain the last verified deploy and rehearse its behavior with a copy of a newer-build save before relying on rollback. Never overwrite real saves on a smoke run or downgrade rehearsal. Send a full written report with shipped and deferred changes, failures and their disposition/retests, pushed/merged PR and commits, version, deployment verification and the final live URL. Mention real limits; if publication failed, say what actually failed. Mirror the result in the canonical roadmap issue #49 and release ledger. Immediately start the next release’s already-agreed work without seeking routine permission. Bring genuine product decisions to the owner promptly.
+
 ## Claude ↔ ChatGPT/Codex visibility (owner rule, 2026-11-27)
 
 Owner: "ChatGPT will continue … ChatGPT has to have all the visibility what you are doing all the time." ChatGPT/Codex leads development. Claude works only when the owner asks.

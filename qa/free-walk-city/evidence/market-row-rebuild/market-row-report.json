@@ -1,0 +1,275 @@
+{
+  "after-day": {
+    "viewport": [
+      393,
+      852
+    ],
+    "tier": "low",
+    "day": "day",
+    "lang": "en",
+    "market": {
+      "authored": [
+        "baker",
+        "olive",
+        "spice",
+        "textile",
+        "baker",
+        "olive",
+        "spice",
+        "textile",
+        "baker",
+        "fish",
+        "olive",
+        "spice",
+        "baker",
+        "textile",
+        "fish",
+        "textile",
+        "olive",
+        "spice",
+        "fish",
+        "baker",
+        "olive",
+        "textile",
+        "fish",
+        "baker",
+        "fish",
+        "textile"
+      ],
+      "fallback": []
+    },
+    "drawPer": 2,
+    "maxStallHeight": 2.4023999118804933,
+    "solids": 26,
+    "failed": 0,
+    "failedSamples": [],
+    "medianWidth": 7.8,
+    "narrowest": 7.2,
+    "southCross": 15.01,
+    "along": 130.06,
+    "floor": 42,
+    "floorRange": 0.027533680200576782,
+    "marketUmbrellas": 0,
+    "grounded": 16,
+    "plan": {
+      "walkHalf": 2.95,
+      "counterOffset": 4.8,
+      "placements": 26,
+      "spans": 8,
+      "spanSupport": 16,
+      "minLampHeight": 3.3280000000000003
+    },
+    "render": {
+      "entry": {
+        "calls": 435,
+        "tris": 929130
+      },
+      "shop": {
+        "calls": 165,
+        "tris": 661207
+      },
+      "spine": {
+        "calls": 293,
+        "tris": 827903
+      },
+      "anchor": {
+        "calls": 127,
+        "tris": 666939
+      },
+      "south": {
+        "calls": 117,
+        "tris": 622349
+      },
+      "post": {
+        "calls": 196,
+        "tris": 666654
+      },
+      "scale": {
+        "calls": 212,
+        "tris": 739050
+      }
+    }
+  },
+  "after-night": {
+    "viewport": [
+      393,
+      852
+    ],
+    "tier": "low",
+    "day": "night",
+    "lang": "ru",
+    "market": {
+      "authored": [
+        "baker",
+        "olive",
+        "spice",
+        "textile",
+        "baker",
+        "olive",
+        "spice",
+        "textile",
+        "baker",
+        "fish",
+        "olive",
+        "spice",
+        "baker",
+        "textile",
+        "fish",
+        "textile",
+        "olive",
+        "spice",
+        "fish",
+        "baker",
+        "olive",
+        "textile",
+        "fish",
+        "baker",
+        "fish",
+        "textile"
+      ],
+      "fallback": []
+    },
+    "drawPer": 2,
+    "maxStallHeight": 2.4023999118804933,
+    "solids": 26,
+    "failed": 0,
+    "failedSamples": [],
+    "medianWidth": 7.8,
+    "narrowest": 7.2,
+    "southCross": 15.01,
+    "along": 130.06,
+    "floor": 42,
+    "floorRange": 0.027533680200576782,
+    "marketUmbrellas": 0,
+    "grounded": 16,
+    "plan": {
+      "walkHalf": 2.95,
+      "counterOffset": 4.8,
+      "placements": 26,
+      "spans": 8,
+      "spanSupport": 16,
+      "minLampHeight": 3.3280000000000003
+    },
+    "render": {
+      "entry": {
+        "calls": 442,
+        "tris": 914566
+      },
+      "shop": {
+        "calls": 167,
+        "tris": 655311
+      },
+      "spine": {
+        "calls": 300,
+        "tris": 816033
+      },
+      "anchor": {
+        "calls": 137,
+        "tris": 661155
+      },
+      "south": {
+        "calls": 123,
+        "tris": 619045
+      },
+      "post": {
+        "calls": 201,
+        "tris": 662567
+      },
+      "scale": {
+        "calls": 216,
+        "tris": 733198
+      }
+    }
+  },
+  "fallback-day": {
+    "viewport": [
+      393,
+      852
+    ],
+    "tier": "low",
+    "day": "day",
+    "lang": "he",
+    "market": {
+      "authored": [],
+      "fallback": [
+        "baker",
+        "olive",
+        "spice",
+        "textile",
+        "baker",
+        "olive",
+        "spice",
+        "textile",
+        "baker",
+        "fish",
+        "olive",
+        "spice",
+        "baker",
+        "textile",
+        "fish",
+        "textile",
+        "olive",
+        "spice",
+        "fish",
+        "baker",
+        "olive",
+        "textile",
+        "fish",
+        "baker",
+        "fish",
+        "textile"
+      ]
+    },
+    "drawPer": 0,
+    "maxStallHeight": 0,
+    "solids": 26,
+    "failed": 0,
+    "failedSamples": [],
+    "medianWidth": 7.8,
+    "narrowest": 7.2,
+    "southCross": 15.01,
+    "along": 130.06,
+    "floor": 42,
+    "floorRange": 0.027533680200576782,
+    "marketUmbrellas": 0,
+    "grounded": 16,
+    "plan": {
+      "walkHalf": 2.95,
+      "counterOffset": 4.8,
+      "placements": 26,
+      "spans": 8,
+      "spanSupport": 16,
+      "minLampHeight": 3.3280000000000003
+    },
+    "render": {
+      "entry": {
+        "calls": 411,
+        "tris": 892036
+      },
+      "shop": {
+        "calls": 163,
+        "tris": 657441
+      },
+      "spine": {
+        "calls": 279,
+        "tris": 808430
+      },
+      "anchor": {
+        "calls": 124,
+        "tris": 660561
+      },
+      "south": {
+        "calls": 113,
+        "tris": 615192
+      },
+      "post": {
+        "calls": 186,
+        "tris": 649527
+      },
+      "scale": {
+        "calls": 210,
+        "tris": 735284
+      }
+    }
+  }
+}

@@ -23,7 +23,7 @@
  * World: metres, x east, z south, y up. */
 (() => {
   'use strict';
-  const MAP_SRC = './adventure/gloryland-map.js?v=20261130fair204';
+  const MAP_SRC = './adventure/gloryland-map.js?v=20261130fairStaff205';
   const Core = () => window.FreeWalkCore;
   const STORY_IDS = ['bruno', 'market_stall', 'otto', 'docks_quay'];
   const PLACE_IDS = ['oldtown', 'market', 'docks', 'downtown', 'neon', 'dome', 'hill', 'tech', 'fair', 'cove', 'fort'];
@@ -56,7 +56,7 @@
       return { profile, step: id, target, boss: !!step.boss };
     } catch { return null; }
   }
-  const storyDestination = () => storyNow()?.target || null;
+  const storyDestination = () => storyPlan().target;
   // ---- the story walk record (one per profile)
   const walkRead = () => { const id = profileId(); return id ? Core().parseWalk(read(Core().walkKey(id))) : null; };
   const walkWrite = rec => { const id = profileId(); if (id && rec) write(Core().walkKey(id), JSON.stringify({ ...rec, t: Date.now() })); };
@@ -81,11 +81,7 @@
     const plan = { chapter: 1, step: null, target: null, time: 'day', walk: null, done: false };
     try {
       const g = game()?.store?.game?.(), flow = window.StoryFlow, A = window.AdventureProgress;
-      if (A && g) { const i = A.chapters.findIndex(c => !A.bossWon(g, c.boss)); plan.chapter = i < 0 ? A.chapters.length : i + 1; plan.done = i < 0; }
-      const cur = flow && g ? flow.state(g, plan.chapter)?.current : null;
-      plan.step = cur?.id || null;
-      plan.target = plan.chapter === 1 ? Core().storyTarget(plan.step) : (flow?.chapters?.[plan.chapter]?.pin || null);
-      if (plan.done && !cur) plan.target = null;
+      Object.assign(plan,Core().storyMission(g,A,flow));
       plan.time = Core().storyTime(plan.step, plan.chapter);
       plan.walk = storyWalk();
     } catch { /* no story data: a plain walk */ }
@@ -123,7 +119,7 @@
     else if (!R.touchAim) R.touchAim = { offset: angleDelta(R.camYaw ?? R.yaw, R.yaw) };
   }
   function tiltLook(R, amount) {
-    R.pitchTarget = Math.max(PITCH_UP, Math.min(PITCH_DOWN, (R.pitchTarget ?? PITCH) + amount));
+    R.pitchTarget = Math.max(PITCH_UP, Math.min(R.maze?.active ? .30 : PITCH_DOWN, (R.pitchTarget ?? PITCH) + amount));
   }
   function bindMovement(R, host, pad, stick, thumb, glow, lookPad, lookThumb) {
     let move = null, orbit = null, look = null;
@@ -245,10 +241,11 @@
     // ---- overlay (left-to-right in every language; each text line dir="auto")
     const d = el('dialog', 'story-scene free-walk'); d.lang = lang(); d.dataset.kind = 'walk'; d.dataset.story = walk ? 'walk' : plan.target ? 'target' : 'none';
     const host = el('div', 'story-host');
-    const exit = el('button', 'fw-exit', t('exit')); exit.type = 'button'; exit.setAttribute('aria-label', t('exitLabel')); exit.onclick = () => close('map');
+    const exit = el('button', 'fw-exit', t('exit')); exit.type = 'button'; exit.setAttribute('aria-label', t('exitLabel')); exit.onclick = () => { if (R.town && !R.busy && !R.lost && window.FreeWalkNav) openCityMap(); else close('map'); };
     // the objective: set by the game from the story (owner 2026-11-25: "The game should select for me")
     const goalOf = () => walk ? t('goal_' + walk.step) : plan.target ? t('goalPlace', { place: targetName(plan.target) }) : plan.done ? t('goalDone') : '', goalText = goalOf();
-    const nav = el('section', 'fw-nav'), goal = el('strong', 'fw-goal', goalText), status = el('div', 'fw-nav-status'), arrow = el('span', 'fw-arrow', '➤'), dist = el('strong', 'fw-dist', ''), help = el('span', 'fw-help', t(plan.target ? 'walkHelp' : 'help'));
+    const nav = el('section', 'fw-nav'), goal = el('strong', 'fw-goal', goalText), status = el('div', 'fw-nav-status'), arrow = el('span', 'fw-arrow'), dist = el('strong', 'fw-dist', ''), help = el('span', 'fw-help', t(plan.target ? 'walkHelp' : 'help'));
+    arrow.innerHTML='<svg viewBox="0 0 26 26" focusable="false" aria-hidden="true"><path d="M2 10h12V4l10 9-10 9v-6H2z"/></svg>';
     arrow.setAttribute('aria-hidden', 'true'); arrow.hidden = true; status.append(arrow, dist); nav.append(goal, status, help); nav.hidden = !goalText;
     goal.dir = 'auto'; dist.dir = 'auto';
     // the stick (GOTR-0122 redesign): a floating stick in the lower-left area, resting at a fixed spot; keys on a computer
@@ -286,23 +283,102 @@
     };
     const skip = el('button', 'fw-skip', t('skipWalkShort')); skip.type = 'button'; skip.hidden = true; skip.setAttribute('aria-label', t('skipWalk'));
     skip.onclick = () => { if (R.walk && !R.busy && !R.lost) launchTicket(R); };
-    const topTools = el('div', 'fw-view-top'); topTools.append(zoomBox, exit);
+    const options = el('button','fw-options','⋯'); options.type='button';options.setAttribute('aria-haspopup','dialog');
+    options.setAttribute('aria-label',window.GameMainMenu?.optionLabel() || 'Options');
+    options.onclick=()=>{R.keys.clear();release(null,true);window.GameMainMenu?.options({walk:true});};
+    const topTools = el('div', 'fw-view-top'); topTools.append(zoomBox, exit, options);
     const actionTools = el('div', 'fw-view-actions'); actionTools.append(runButton, skip);
     const viewTools = el('div', 'fw-view-tools'); viewTools.append(topTools, actionTools);
+    const shop = el('button', 'fw-otto-door', t('ottoEnter'));shop.type='button';shop.hidden=true;
+    function atOtto() {
+      if(R.busy||R.closed||R.lost||R.cityMap||R.shopOpen||R.opts.arrivalReplay||!R.s)return false;
+      const door=R.town?.targets?.otto;
+      return !!door&&Math.hypot(R.s.x-door.x,R.s.z-door.z)<1.9&&typeof game()?.openOttoShop==='function';
+    }
+    function enterOtto(){
+      if(!atOtto())return;
+      R.keys.clear();release(null,true);setRun(false);R.s.walking=false;R.camVX=R.camVZ=0;
+      save();R.shopOpen=true;shop.hidden=true;
+      const leave=()=>{
+        if(R.closed)return;
+        R.shopOpen=false;R.keys.clear();R.last.guide=-1;place(true);shop.hidden=!atOtto();
+        if(!shop.hidden)shop.focus({preventScroll:true});
+      };
+      try{if(!game().openOttoShop(leave))leave();}catch(error){console.warn('Otto Boxing Shop',error);game()?.close?.();leave();}
+    }
+    shop.onclick=enterOtto;R.updateOtto=()=>{shop.hidden=!atOtto();};
     const back = el('button', 'fw-story', t('storyReturn')); back.type = 'button'; back.hidden = true; back.onclick = () => close('story');
     const notice = el('p', 'fw-notice', t('loading')); notice.setAttribute('role', 'status');
     const fade = el('div', 'fw-fade active');
-    d.append(host, viewTools, nav, pad, keysHint, lookPad, back, fade, notice); document.body.append(d);
+    const routeHelp=el('p','fw-route-help','');routeHelp.hidden=true;routeHelp.setAttribute('role','status');
+    function paintRouteHelp(){
+      if(!R.userNav){routeHelp.hidden=true;return;}
+      routeHelp.textContent=window.FreeWalkNav.text(lang(),R.userNav.story?'missionIntro':'walkIntro');
+    }
+    function showRouteHelp(){
+      paintRouteHelp();routeHelp.hidden=false;clearTimeout(R.routeHelpTimer);
+      R.routeHelpTimer=setTimeout(()=>{routeHelp.hidden=true;},5700);
+    }
+    R.routeHelp=routeHelp;
+    d.append(host, viewTools, nav, routeHelp, pad, keysHint, lookPad, shop, back, fade, notice); document.body.append(d);
     d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.focus({ preventScroll: true });
-    d.addEventListener('cancel', ev => { ev.preventDefault(); close('map'); });
+    d.addEventListener('cancel', ev => { ev.preventDefault(); if(R.cityMap)hideCityMap(true);else close('map'); });
     Object.assign(R, { d, host, goal, nav, arrow, dist, back, notice, fade, stick, thumb, glow, pad, skip });
     // the player's language can change while walking (or be applied after a resumed walk opened at boot): every line follows it
     R.relabel = () => {
-      d.lang = lang(); runButton.textContent = t('runButton'); skip.textContent = t('skipWalkShort'); skip.setAttribute('aria-label', t('skipWalk')); exit.textContent = t('exit'); exit.setAttribute('aria-label', t('exitLabel'));
-      goal.textContent = goalOf(); help.textContent = t(plan.target ? 'walkHelp' : 'help'); keysHint.textContent = t('keysHint'); lookPad.setAttribute('aria-label', t('lookStick')); back.textContent = t('storyReturn');
+      d.lang = lang(); options.setAttribute('aria-label',window.GameMainMenu?.optionLabel()||'Options'); runButton.textContent = t('runButton'); skip.textContent = t('skipWalkShort'); skip.setAttribute('aria-label', t('skipWalk')); exit.textContent = t('exit'); exit.setAttribute('aria-label', t('exitLabel'));
+      goal.textContent = goalOf(); help.textContent = t(plan.target ? 'walkHelp' : 'help'); keysHint.textContent = t('keysHint'); lookPad.setAttribute('aria-label', t('lookStick')); back.textContent = t('storyReturn'); shop.textContent=t('ottoEnter');
       stick.setAttribute('aria-label', t('stick')); plus.setAttribute('aria-label', t('zoomIn')); minus.setAttribute('aria-label', t('zoomOut'));
+      updateGoal();paintRouteHelp();R.cityMap?.paint();
       if (!notice.hidden) notice.textContent = t(R.lost ? 'lost' : 'loading'); R.zone = ''; R.last.hud = -1; R.last.guide = -1;
     };
+    function updateGoal() {
+      const navLang=lang(), nav=window.FreeWalkNav;
+      goal.textContent=R.userNav&&nav?nav.text(navLang,'walk')+' '+nav.title(R.userNav.id,navLang,targetName):goalOf();
+      R.nav.hidden=!goal.textContent;
+    }
+    function resetRoute() {
+      R.last.guide=-1;R.route=null;R.userRouteAt=null;
+      updateGoal();ring();
+      if(R.town&&!R.busy)guide(performance.now());
+    }
+    function hideCityMap(focus) {
+      if(!R.cityMap)return;
+      R.cityMap.close();R.cityMap=null;delete d.dataset.map;
+      if(focus)exit.focus({preventScroll:true});
+    }
+    function openCityMap(preset=null) {
+      if(R.maze?.active||R.maze?.pending||R.cityMap||!R.s||!R.town)return;
+      const N=window.FreeWalkNav,T=R.town;
+      R.cityPlan ||= N.planner(R.maze ? R.maze.routeGrid(T.grid,Core().grid) : T.grid,T.roads);
+      if(R.userNav){
+        const fresh=R.cityPlan.find(R.s,R.userNav.target,{snap:0});
+        if(fresh)R.userNav={...R.userNav,points:fresh.points,distance:fresh.distance};
+      }
+      R.keys.clear();release(null,true);setRun(false);R.s.walking=false;R.camVX=R.camVZ=0;
+      // A route's destination comes from the live story save, never the player's district or a prior pin.
+      // Route origin remains R.s. The live step token also prevents Go on an obsolete preview.
+      const nextMission=()=>{
+        const plan=storyPlan(), id=plan.target, point=id&&T.targets[id];
+        return point&&plan.step?{...point,id,step:plan.step}:null;
+      };
+      const city=N.view(T,R.s,{
+        plan:R.cityPlan,active:R.userNav,hasActive:()=>!!R.userNav,lang,metres:n=>t('metres',{n}),label:targetName,nextMission,
+        go:route=>{
+          if(route.story){const next=nextMission();if(!next||route.id!==next.id||route.step!==next.step)return;}
+          R.userNav=route;R.prevD=null;
+          hideCityMap(true);resetRoute();if(!R.arrived)showRouteHelp();
+        },
+        close:()=>hideCityMap(true),
+        home:()=>{close('quiet');window.GameMainMenu?.show();},
+        story:()=>{close('quiet');game()?.home?.({story:true});},
+        clear:()=>{R.userNav=null;paintRouteHelp();R.prevD=R.destination&&T.targets[R.destination]?Math.hypot(T.targets[R.destination].x-R.s.x,T.targets[R.destination].z-R.s.z):null;resetRoute();}
+      });
+      if(!city)return;
+      R.cityMap=city;d.dataset.map='on';d.append(city.box);city.paint();city.focus();
+      const at=preset?.story?nextMission():preset?.id?T.targets[preset.id]:preset;
+      if(at&&Number.isFinite(at.x)&&Number.isFinite(at.z))city.select(at,preset.id||at.id||null,preset.story?at.step:null);
+    }
     // the story ticket: entering the ring of the current step's place opens that step once (re-checked live). A story walk
     // without session storage keeps its ticket in memory (still re-checked live), so the story never blocks.
     const live = storyNow();
@@ -310,8 +386,10 @@
     if (!opts.arrivalReplay && live && !live.boss && live.target === R.destination) { R.ticket = tickets().arm(live.target) || (walk ? { ...live, nonce: null, mem: true } : null); R.prevD = null; }
     // input
     const down = ev => {
+      if(R.cityMap||R.shopOpen)return;
       if (R.closed) return;
       const k = ev.code;
+      if(k==='KeyF'&&atOtto()){ev.preventDefault();if(!ev.repeat)enterOtto();return;}
       if (['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'KeyD', 'KeyA', 'KeyW', 'KeyS', 'ShiftLeft', 'ShiftRight'].includes(k)) { ev.preventDefault(); R.keys.add(k); }
       else if (k === 'KeyQ' || k === 'KeyE') { ev.preventDefault(); R.keys.add(k); }
       else if (k === 'Equal' || k === 'Minus' || k === 'NumpadAdd' || k === 'NumpadSubtract') { ev.preventDefault(); if (!ev.repeat) zoomBy(k === 'Equal' || k === 'NumpadAdd' ? -.15 : .15); }
@@ -321,18 +399,20 @@
     const blur = () => { R.keys.clear(); release(null, true); runTouch = lastRunTouch = null; setRun(false); };
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', blur);
     const pause = () => { blur(); save(); };
+    const pagehide=()=>{pause();R.maze?.pagehide();};
+    const pageshow=ev=>{if(ev.persisted)R.maze?.pageshow();};
     const hide = () => { if (document.hidden) pause(); };
     // Safari may finish a gesture over its own toolbar without a final event on the capture surface.
     const touchFinished = ev => { if (ev.touches.length === 0) release(null, ev.type === 'touchcancel'); };
     const pointerFinished = ev => release(ev, ev.type === 'pointercancel');
     for (const type of ['touchend', 'touchcancel']) window.addEventListener(type, touchFinished, { passive: true });
     for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, pointerFinished, true);
-    document.addEventListener('visibilitychange', hide); window.addEventListener('pagehide', pause);
-    R.unlisten = () => { blur(); R.unbindMovement?.(); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur); document.removeEventListener('visibilitychange', hide); window.removeEventListener('pagehide', pause);
+    document.addEventListener('visibilitychange', hide); window.addEventListener('pagehide', pagehide);window.addEventListener('pageshow',pageshow);
+    R.unlisten = () => { blur(); R.unbindMovement?.(); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur); document.removeEventListener('visibilitychange', hide); window.removeEventListener('pagehide', pagehide);window.removeEventListener('pageshow',pageshow);
       for (const type of ['touchend', 'touchcancel']) window.removeEventListener(type, touchFinished);
       for (const type of ['pointerup', 'pointercancel']) window.removeEventListener(type, pointerFinished, true); };
     host.addEventListener('wheel', ev => { ev.preventDefault(); zoomBy(ev.deltaY > 0 ? .1 : -.1); }, { passive: false });
-    function zoomBy(a) { R.zoomTarget = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round((R.zoomTarget + a) * 100) / 100)); plus.disabled = R.zoomTarget <= ZOOM_MIN; minus.disabled = R.zoomTarget >= ZOOM_MAX; }
+    function zoomBy(a) { if (R.maze?.active) return; R.zoomTarget = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round((R.zoomTarget + a) * 100) / 100)); plus.disabled = R.zoomTarget <= ZOOM_MIN; minus.disabled = R.zoomTarget >= ZOOM_MAX; }
     plus.onclick = () => zoomBy(-.15); minus.onclick = () => zoomBy(.15);
 
     // ---- the stage: the game's canvas moves into the overlay (as in the films)
@@ -354,6 +434,7 @@
     const ok = await buildTown();
     if (!ok) return fail();
     R.frame = frame; e.fightIQDemo = R;
+    if(opts.navigation)openCityMap(opts.navigation);
     if (walk) walkWrite({ step: walk.step, phase: 'walk', open: true, x: R.s.x, z: R.s.z, ry: R.s.ry });
     return true;
 
@@ -383,6 +464,20 @@
       if (!town.targets.bus_stop) { const gym = town.targets.bruno, b = gym && town.roads && Core().busStop(town.roads, town.grid, gym); if (b) town.targets.bus_stop = b; }
       if (!R.s) R.s = startState(town);
       if (!town.grid.allowed(R.s.x, R.s.z)) { const n = town.grid.nearest(R.s.x, R.s.z); if (n) { R.s.x = n.x; R.s.z = n.z; } }
+      R.maze = window.FairMaze?.mount({
+        host:d, store:game()?.store, layout:town.map.layout?.fairMaze, S:town.S, lang, position:()=>R.s,
+        accessible:p=>!R.busy&&!R.lost&&!R.cityMap&&!R.walk&&!opts.arrivalReplay&&town.hasFairAttendant('fair-maze')&&town.grid.allowed(p.x,p.z),
+        relocate(p, ry) {
+          if (!town.grid.allowed(p.x,p.z)) return false;
+          clear();
+          R.s.x=p.x; R.s.z=p.z; R.s.ry=R.turn=ry; R.s.walking=false;
+          R.groundY=town.grid.height(p.x,p.z); R.pace=R.touchPace=null; R.camVX=R.camVZ=0;
+          if (R.maze?.active) { R.mazeReturnPitch=R.pitchTarget; R.pitchTarget=.18; }
+          else R.pitchTarget=R.mazeReturnPitch ?? PITCH;
+          R.yaw=R.camYaw=ry+Math.PI; if (R.center) place(true); return true;
+        }
+      });
+      if (R.maze?.contains(R.s)) Object.assign(R.s,R.maze.lobby);
       town.scene.add(c.root, R.blob);
       c.root.visible = true; c.root.rotation.set(0, R.s.ry, 0); c.root.scale.set(-1, 1, 1); c.maneInitialized = false;
       try { window.StoryCast?.outfit?.(c, 'street'); } catch (x) { console.warn('free walk outfit', x); }
@@ -417,6 +512,13 @@
   }
   function startState(town) {
     const C = Core(), R = run, o = R.opts, id = profileId(), raw = read(C.saveKey(id));
+    if((o.navigation||o.resumePosition)&&raw) {
+      // Route preview or explicit Main Menu Continue uses this profile's
+      // last street location, not the selected landmark's spawn.
+      try {const saved=JSON.parse(raw);
+        if(town.grid.allowed(saved.x,saved.z))return C.restore(raw,town.grid,saved);
+      } catch { /* invalid or unavailable: follow the existing entry flow */ }
+    }
     if (R.walk) { // a story walk: where the player left it, else where the film before it ended (facing the way to go)
       const rec = R.walk.record;
       if (rec && rec.phase === 'walk' && Number.isFinite(rec.x) && town.grid.allowed(rec.x, rec.z)) { R.faceRoute = true; return { x: rec.x, z: rec.z, ry: rec.ry || 0, dist: 0, walking: false, restored: true }; }
@@ -443,7 +545,7 @@
 
   // Use the navigable height field for solid obstructions. An approximate tree crown may steer the
   // camera sideways, but must not physically shorten the boom or drive its pitch over the Fighter.
-  function cameraRay(town, x0, y0, z0, yaw, pitch, distance, foliage = true) {
+  function cameraRay(town, x0, y0, z0, yaw, pitch, distance, foliage = true, overhead = false) {
     const g = town.grid, dx = Math.sin(yaw) * Math.cos(pitch), dz = Math.cos(yaw) * Math.cos(pitch), dy = Math.sin(pitch);
     const n = Math.ceil(distance / .38);
     const wheel = Math.min(1, (town.wheelDolly?.(x0,z0) || 0) / .42);
@@ -454,8 +556,12 @@
       // The center ray is always checked, and the full eye margin returns
       // beyond 2.4 m; do not turn a low edge beside the actor into a wall.
       const scale = 1 - wheel * Math.max(0, 1 - f / 2.4), margin = .09 + .23 * scale;
-      for (const [a, b] of CAMERA_BODY) if (g.top(x + a * scale, z + b * scale) > y - margin) {
-        if (!g.allowed(x + a * scale, z + b * scale)) return 1;
+      // In a steep overhead shot the aircraft-like side cushion would clip
+      // adjacent roof cells even when they are well outside the near plane.
+      // Keep the centre and a conservative .19 m physical eye footprint.
+      const radius = scale * (overhead ? .35 : 1);
+      for (const [a, b] of CAMERA_BODY) if (g.top(x + a * radius, z + b * radius) > y - margin) {
+        if (!g.allowed(x + a * radius, z + b * radius)) return 1;
         kind = 2;
       }
       return kind;
@@ -515,7 +621,7 @@
     return Math.atan2(to[0] - a.x, to[1] - a.z);
   }
   function save() {
-    const R = run; if (!R?.s || !R.town || R.busy || R.opts.arrivalReplay) return;
+    const R = run; if (!R?.s || !R.town || R.busy || R.opts.arrivalReplay || R.maze?.active) return;
     write(Core().saveKey(profileId()), Core().serialize(R.s));
     if (R.walk && !R.walkDone) walkWrite({ step: R.walk.step, phase: 'walk', open: !R.closed, x: Math.round(R.s.x * 100) / 100, z: Math.round(R.s.z * 100) / 100, ry: Math.round(R.s.ry * 1000) / 1000 });
   }
@@ -523,17 +629,17 @@
   function ring() {
     const R = run; if (!R?.town) return;
     if (R.ringMesh) { R.town.scene.remove(R.ringMesh); R.ringMesh.geometry.dispose(); R.ringMesh.material.dispose(); R.ringMesh = null; }
-    const at = R.destination && R.town.targets[R.destination]; if (!at) return;
-    const m = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.85, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x5ce6d8, transparent: true, opacity: .9, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+    const at = R.userNav?.target || (R.destination && R.town.targets[R.destination]); if (!at) return;
+    const m = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.85, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: R.userNav?0x76d5ff:0x5ce6d8, transparent: true, opacity: .9, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
     m.position.set(at.x, R.town.grid.height(at.x, at.z) + .04, at.z); m.renderOrder = 3; R.ringMesh = m; R.town.scene.add(m);
   }
   function place(snap, dt = 1 / 60) {
-    const R = run, d = DIST * R.zoom;
-    const dolly = R.town.wheelDolly?.(R.s.x, R.s.z) || 0;
+    const R = run, d = R.maze?.active ? 3.65 : DIST * R.zoom;
+    const dolly = R.maze?.active ? 0 : R.town.wheelDolly?.(R.s.x, R.s.z) || 0;
     const goal = new THREE.Vector3(R.s.x, R.groundY + 1.25 + dolly, R.s.z);
     if (snap) R.center.copy(goal); else R.center.lerp(goal, 1 - Math.exp(-dt * 12));
     const x = R.center.x, y = R.center.y, z = R.center.z;
-    const target = R.pitchTarget ?? PITCH;
+    const target = Math.min(R.pitchTarget ?? PITCH, R.maze?.active ? .30 : PITCH_DOWN);
     // Once the orbit reaches eye level, tilt the lens toward the sky instead of lowering the
     // camera through the street. Leave some foreground and the Fighter visible for orientation.
     const orbitPitch = Math.max(PITCH_ORBIT_MIN, target);
@@ -556,20 +662,81 @@
     const easy = snap || R.camYaw === undefined;
     const yawStep = easy ? 0 : angleDelta(best.yaw, R.camYaw) * (1 - Math.exp(-dt * 9));
     const yaw = easy ? best.yaw : R.camYaw + Math.max(-3.4 * dt, Math.min(3.4 * dt, yawStep));
-    const pitch = easy || R.camP === undefined ? best.pitch : R.camP + (best.pitch - R.camP) * (1 - Math.exp(-dt * 10));
-    // Keep the eased orbit even in a corner. Shorten only the checked ray, then ease back out.
-    const safe = easy ? best : cameraRay(R.town, x, y, z, yaw, pitch, d, false);
+    const vx = R.camVX || 0, vz = R.camVZ || 0, moving = Math.hypot(vx, vz) > .8;
+    const g = R.town.grid, reference = best.pitch;
+    const atAngle=(x,y,z,yaw,p,d)=>cameraRay(R.town,x,y,z,yaw,p,d,false,p>=1.18);
+    let pitch = easy || R.camP === undefined ? reference : R.camP + (reference - R.camP) * (1 - Math.exp(-dt * 10));
+    const overhead = 1.565, useHigh = !easy && !R.maze?.active && dolly < .2 && reference >= .30;
+    let occluded = false, threatX=x, threatZ=z;
+    if (useHigh && (moving || best.free < 3 || R.highCamera)) {
+      const forward = moving ? [.32, .65, .99, 1.33] : [];
+      const neutral = cameraRay(R.town,x,y,z,yaw,reference,d,false);
+      occluded = neutral.free < 3;
+      for (const t of forward) {
+        if (occluded) break;
+        // When heading into a wall, preview the nearest reachable point
+        // before contact instead of dropping the probe inside the obstacle.
+        let reach=t;
+        if (!g.allowed(x+vx*t,z+vz*t)) {
+          let lo=0,hi=t;
+          for(let j=0;j<6;j++){
+            const m=(lo+hi)*.5;
+            if(g.allowed(x+vx*m,z+vz*m))lo=m;else hi=m;
+          }
+          reach=lo;
+        }
+        if(reach<.04) continue;
+        const hit=cameraRay(R.town,x+vx*reach,y,z+vz*reach,yaw,reference,d,false);
+        occluded=hit.free<3;
+        if(occluded){threatX=x+vx*reach;threatZ=z+vz*reach;}
+      }
+      if (occluded) {
+        const open=Math.min(d,10.1);
+        // Prefer an oblique view. Go close to vertical only when the
+        // same-bearing oblique rail is blocked as we approach the obstacle.
+        const candidate=[.92,1.06,1.18,1.30,1.41,1.50,overhead].find(p=>
+          p>reference+.06 && atAngle(x,y,z,yaw,p,d).free>=open
+            && atAngle(threatX,y,threatZ,yaw,p,d).free>=open);
+        if(candidate!==undefined){R.highCamera=.58; R.highTarget=candidate;}
+        else if(atAngle(x,y,z,yaw,overhead,d).free>=Math.min(d,4.8)){R.highCamera=.58;R.highTarget=overhead;}
+      } else R.highCamera = Math.max(0,(R.highCamera||0)-dt);
+      if (R.highCamera>.001) {
+        const prior=R.camP||reference, aim=R.highTarget||overhead;
+        pitch=prior+Math.max(-.75*dt,Math.min(2.1*dt,aim-prior));
+        // Use the shallower safe pitch if possible; no horizontal orbit is
+        // added by this fallback, so held steering never changes.
+        const preferred=Math.min(d,Math.max(4.8,(R.camD||d)-.30));
+        const trial=atAngle(x,y,z,yaw,pitch,d);
+        if(trial.free<preferred) {
+          const escape=atAngle(x,y,z,yaw,overhead,d);
+          const required=Math.min(preferred,escape.free);
+          if(required>=Math.min(d,4.8)&&required>trial.free+.25) {
+            let lo=pitch,hi=overhead;
+            for(let j=0;j<5;j++){const mid=(lo+hi)*.5;if(atAngle(x,y,z,yaw,mid,d).free>=required)hi=mid;else lo=mid;}
+            pitch=hi;
+          }
+        }
+      }
+    } else if(easy || !useHigh) R.highCamera=0;
+    // Returning down the same side can run through an awning even when
+    // both the final ordinary shot and the overhead shot are open. Never
+    // trade a readable shot for a sudden short intermediary angle.
+    if(useHigh && R.camP>reference+.09 && pitch<R.camP){
+      const required=Math.min(d,Math.max(4.8,(R.camD||d)-.30));
+      if(atAngle(x,y,z,yaw,pitch,d).free<required && atAngle(x,y,z,yaw,R.camP,d).free>=required)
+        pitch=R.camP;
+    }
+    const safe = easy ? best : atAngle(x,y,z,yaw,pitch,d);
     R.camYaw = yaw; R.camP = pitch;
     const limit = Math.min(d, safe.free);
     let want = limit;
-    const vx = R.camVX || 0, vz = R.camVZ || 0, remainingYaw = angleDelta(best.yaw, yaw);
-    if (!easy && (Math.hypot(vx, vz) > .8 || Math.abs(remainingYaw) > .12)) {
-      // Check where the camera will aim next as well as where the player is walking.
+    const remainingYaw = angleDelta(best.yaw, yaw);
+    if (!easy && (moving || Math.abs(remainingYaw) > .12)) {
       for (const ahead of (dolly > .35 ? [.14, .28, .42, .56] : [.14, .28])) {
         const turn = remainingYaw * (1 - Math.exp(-ahead * 9));
         const predictedYaw = yaw + Math.max(-3.4 * ahead, Math.min(3.4 * ahead, turn));
-        const probe = cameraRay(R.town, x + vx * ahead, y, z + vz * ahead, predictedYaw, pitch, limit, false);
-        want = Math.min(want, probe.free + ahead * (dolly > .35 ? .45 : 2));
+        const probe = atAngle(x+vx*ahead,y,z+vz*ahead,predictedYaw,pitch,limit);
+        if(!R.highCamera || probe.free>=Math.max(4.8,limit-.30))want = Math.min(want, probe.free + ahead * (dolly > .35 ? .45 : 2));
       }
     }
     const eased = R.camD + (want - R.camD) * (1 - Math.exp(-dt * (want < R.camD ? 13 : 7)));
@@ -584,7 +751,7 @@
   // use the same fresh quest ticket, gates, confirmations and launch path.
   function launchTicket(R) {
     const offer = R.ticket;
-    if (!offer || R.launched || offer.target !== R.destination || !tickets().still(offer)) return false;
+    if ((R.userNav&&!R.userNav.story) || !offer || R.launched || offer.target !== R.destination || !tickets().still(offer)) return false;
     const tk = offer.mem ? offer : tickets().consume(R.ticket.nonce);
     if (!tk) return false;
     R.ticket = null; R.skip.hidden = true;
@@ -593,8 +760,42 @@
     setTimeout(() => { if (run === R) close('quest', tk); }, 0);
     return true;
   }
+  function manualGuide(R,ms) {
+    R.skip.hidden=true;R.back.hidden=true;
+    const nav=window.FreeWalkNav,T=R.town, P=R.userNav;
+    let g=nav.guide(T.grid,P,R.s);
+    if(!g?.arrived&&(!g?.next||g.off>3)&&ms-(R.userRouteAt??-10000)>1000){
+      R.userRouteAt=ms;
+      const fresh=R.cityPlan.find(R.s,P.target,{snap:0});
+      if(fresh){P.points=fresh.points;P.distance=fresh.distance;g=nav.guide(T.grid,P,R.s);}
+      else {R.arrow.hidden=true;R.dist.textContent=t('noRoute');return;}
+    }
+    R.arrived=!!g?.arrived;
+    if(R.arrived){
+      if(R.routeHelp)R.routeHelp.hidden=true;
+      R.arrow.hidden=true;R.dist.textContent=t('arrived');
+      // A next-mission route may complete the original live story ticket by
+      // walking there; a pin/arbitrary destination must never play a story.
+      if(P.story&&P.id===R.destination){
+        if(R.ticket&&R.ticket.target===P.id&&launchTicket(R))return;
+        R.back.hidden=!!R.ticket||!!R.launched;
+      }
+      return;
+    }
+    if(!g?.next){R.arrow.hidden=true;R.dist.textContent=t('noRoute');return;}
+    R.dist.textContent=t('metres',{n:Math.max(1,Math.round(g.remaining))});
+    arrowTo(R,g.next);
+  }
+  function arrowTo(R,next) {
+    const dx=next.x-R.s.x,dz=next.z-R.s.z,l=Math.hypot(dx,dz);
+    if(l<.05){R.arrow.hidden=true;return;}
+    const y=R.groundY,A=new THREE.Vector3(R.s.x,y,R.s.z).project(R.camera),B=new THREE.Vector3(R.s.x+dx/l,y,R.s.z+dz/l).project(R.camera);
+    R.arrow.style.transform='rotate('+Math.atan2(A.y-B.y,(B.x-A.x)*R.camera.aspect)+'rad)';R.arrow.hidden=false;
+  }
   function guide(ms) {
+    run?.updateOtto?.();
     const R = run, town = R.town, at = R.destination && town.targets[R.destination], C = Core();
+    if(R.userNav){manualGuide(R,ms);return;}
     R.skip.hidden = !(R.walk && R.ticket && !R.launched && R.ticket.target === R.destination && tickets().still(R.ticket) && (R.ticket.mem || tickets().read()?.nonce === R.ticket.nonce));
     if (!at) { R.dist.textContent = ''; R.arrow.hidden = true; R.back.hidden = true; R.arrived = false; return; }
     const straight = Math.hypot(at.x - R.s.x, at.z - R.s.z);
@@ -632,6 +833,7 @@
     const e = R.e, town = R.town, dt = Math.min(Math.max(delta || 0, 0), .05), ms = performance.now();
     const cv = e.renderer.domElement, w = cv.clientWidth || cv.width, h = cv.clientHeight || cv.height;
     if (w && h && Math.abs(R.camera.aspect - w / h) > .002) { R.camera.aspect = w / h; R.camera.updateProjectionMatrix(); }
+    if(R.cityMap||R.shopOpen)return; // overlay open: freeze street inputs, traffic and the player's saved position
     if (!R.busy && dt > 0) step(dt, ms, true);
     const t0 = performance.now();
     e.renderer.render(town.scene, R.camera);
@@ -641,6 +843,7 @@
   /** One step of the walk (input, movement, traffic, people, the Fighter's pose, the camera, the HUD). QA calls it without a render. */
   function step(dt, ms, pose) {
     const R = run, C = Core(), town = R.town;
+    if(R.cityMap||R.shopOpen)return;
     {
       const K = R.keys;
       if (R.lookStick) {
@@ -666,7 +869,8 @@
         if (window.DreamPose?.pace) [vx, vz] = window.DreamPose.pace(R.pace || (R.pace = {}), vx, vz, R.turn, dt);
       }
       const oldX = R.s.x, oldZ = R.s.z;
-      town.grid.move(R.s, vx, vz, dt, town.blocked, steer);
+      town.grid.move(R.s, vx, vz, dt, town.blocked, steer, R.maze?.allowed);
+      R.maze?.tick();
       R.camVX = (R.s.x - oldX) / dt; R.camVZ = (R.s.z - oldZ) / dt;
       const speed = Math.hypot(vx, vz);
       const obstructed = touchHeld && speed > .4 && Math.hypot(R.camVX, R.camVZ) < .12 * speed;
@@ -687,7 +891,7 @@
       if (R.ringMesh) { const k = .5 + .5 * Math.sin(R.poseT * 4); R.ringMesh.material.opacity = .55 + .4 * k; R.ringMesh.scale.setScalar(1 + .08 * k); }
       place(false, dt);
       if (ms - R.last.hud > 400) { R.last.hud = ms; const p = C.district(R.s.x, R.s.z, town.places); const name = p ? placeName(p.id) : t('outskirts'); R.zone = name; R.district = p?.id || null; }
-      if (ms - R.last.guide > 200) { R.last.guide = ms; guide(ms); }
+      if (!R.maze?.active && ms - R.last.guide > 200) { R.last.guide = ms; guide(ms); }
       if (ms - R.last.save > 1000) { R.last.save = ms; save(); }
     }
   }
@@ -699,10 +903,14 @@
     R.analog = keep; if (run === R && !R.closed) step(1 / 30, ms + 34, true); return snapshot() || { closed: true, launched: R.launched || null };
   }
   function close(how = 'map', ticket = null) {
-    const R = run; if (!R || R.closed) return; R.closed = true; save(); run = null;
+    const R = run; if (!R || R.closed) return;
+    if(R.maze&&!R.maze.leave())return;
+    if(R.shopOpen){game()?.close?.();R.shopOpen=false;}
+    R.closed = true; save(); run = null;
     const e = R.e, c = R.rig;
     try {
       if (e.fightIQDemo === R || (R.hold && e.fightIQDemo === R.hold)) e.fightIQDemo = null;
+      clearTimeout(R.routeHelpTimer);R.cityMap?.close();R.cityMap=null;
       R.unlisten?.(); e.renderer.domElement.removeEventListener('webglcontextlost', R.onLost);
       dropCarry(R);
       if (c) {
@@ -734,7 +942,7 @@
     const R = run; if (!R) return null;
     const P = R.perf;
     return { s: R.s && { x: +R.s.x.toFixed(2), z: +R.s.z.toFixed(2), ry: +R.s.ry.toFixed(3), walking: !!R.s.walking }, busy: !!R.busy, district: R.district || null, zone: R.zone || '',
-      time: R.time, destination: R.destination, story: R.story, walk: R.walk ? R.walk.step : null, goal: R.goal.textContent, carry: R.carry || null, ticket: R.ticket ? R.ticket.step : null, launched: R.launched || null, arrived: R.arrived, storyReturn: !R.back.hidden, distance: R.dist.textContent, yaw: R.camYaw ?? R.yaw, zoom: R.zoom, camDist: R.camD, camPitch: R.camP,
+      time: R.time, destination: R.destination, mapOpen:!!R.cityMap, shopOpen:!!R.shopOpen, manual:R.userNav?{id:R.userNav.id,story:!!R.userNav.story,step:R.userNav.step||null,target:R.userNav.target,points:R.userNav.points.length}:null, story: R.story, walk: R.walk ? R.walk.step : null, goal: R.goal.textContent, carry: R.carry || null, ticket: R.ticket ? R.ticket.step : null, launched: R.launched || null, arrived: R.arrived, storyReturn: !R.back.hidden, distance: R.dist.textContent, yaw: R.camYaw ?? R.yaw, zoom: R.zoom, camDist: R.camD, camPitch: R.camP,
       perf: { frames: P.n, meanMs: P.n ? +(P.sum / P.n * 1000).toFixed(1) : null, maxMs: +(P.max * 1000).toFixed(1), calls: P.calls, triangles: P.tris, cpuMs: P.cpu && +P.cpu.toFixed(1), buildMs: R.buildMs },
       town: R.town?.snapshot() || null };
   }

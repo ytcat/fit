@@ -1007,7 +1007,7 @@
         const e=this.solve(j['arm'+side],j['elbow'+side],hand,target,pole);glove=this.orientGlove(side,glove.turn,palmTarget);return e;};
       const sign=side==='L'?-1:1;
       const samples=[[0,.015,0,.077],[0,-.07,0,.089],[0,-.145,0,.099],[0,-.195,0,.068],[sign*.075,-.10,.05,.067]];
-      const shapes=[[0,.13,.03,.17,.20,.17],[0,.065,.195,.135,.105,.125]];
+      const shapes=(this.castHead?.on&&this.ownFaceEnvelope)||[[0,.13,.03,.17,.20,.17],[0,.065,.195,.135,.105,.125]];
       let error=0;
       for(let iteration=0;iteration<8;iteration++){
         const toHead=new THREE.Matrix4().multiplyMatrices(head.matrixWorld.clone().invert(),hand.matrixWorld);

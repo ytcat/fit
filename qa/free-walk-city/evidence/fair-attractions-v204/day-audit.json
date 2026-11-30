@@ -1,0 +1,890 @@
+{
+  "viewport": [
+    393,
+    852
+  ],
+  "quality": "low",
+  "lang": "en",
+  "mode": "day",
+  "markers": {
+    "entrance": {
+      "x": 89.48,
+      "z": -3.54
+    },
+    "start": {
+      "x": 90.52,
+      "z": -3.54
+    },
+    "checkpoint": {
+      "x": 99.88,
+      "z": -2.5
+    },
+    "exit": {
+      "x": 89.48,
+      "z": -0.42
+    },
+    "bounds": {
+      "x0": 90,
+      "x1": 101.44,
+      "z0": -5.1,
+      "z1": 1.14
+    }
+  },
+  "cells": 66,
+  "links": 65,
+  "length": 42,
+  "checkpoint": true,
+  "bypass": 0,
+  "dead": 8,
+  "curved": true,
+  "sideDoors": [
+    false,
+    true,
+    false,
+    false,
+    true,
+    false
+  ],
+  "outerEntrances": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+  ],
+  "gates": {
+    "outsideIn": true,
+    "insideOut": true
+  },
+  "width": [
+    1.56,
+    1.56
+  ],
+  "wallY": 3.369,
+  "routes": [
+    {
+      "id": "fair-maze",
+      "steps": 5,
+      "clear": true,
+      "debug": []
+    },
+    {
+      "id": "fair-maze-exit",
+      "steps": 7,
+      "clear": true,
+      "debug": []
+    },
+    {
+      "id": "haunted-house",
+      "steps": 6,
+      "clear": true,
+      "debug": []
+    },
+    {
+      "id": "ferris-wheel",
+      "steps": 4,
+      "clear": true,
+      "debug": []
+    },
+    {
+      "id": "drop-tower",
+      "steps": 4,
+      "clear": true,
+      "debug": []
+    },
+    {
+      "id": "carousel",
+      "steps": 3,
+      "clear": true,
+      "debug": []
+    },
+    {
+      "id": "bumper-cars",
+      "steps": 5,
+      "clear": true,
+      "debug": []
+    },
+    {
+      "id": "violet-big-top",
+      "steps": 7,
+      "clear": true,
+      "debug": []
+    },
+    {
+      "id": "crimson-big-top",
+      "steps": 3,
+      "clear": true,
+      "debug": []
+    },
+    {
+      "id": "teal-big-top",
+      "steps": 6,
+      "clear": true,
+      "debug": []
+    },
+    {
+      "id": "cider-cart",
+      "steps": 3,
+      "clear": true,
+      "debug": []
+    },
+    {
+      "id": "sweet-cart",
+      "steps": 3,
+      "clear": true,
+      "debug": []
+    },
+    {
+      "id": "prize-counter",
+      "steps": 3,
+      "clear": true,
+      "debug": []
+    },
+    {
+      "id": "photo-cart",
+      "steps": 3,
+      "clear": true,
+      "debug": []
+    },
+    {
+      "id": "ride-tickets",
+      "steps": 3,
+      "clear": true,
+      "debug": []
+    }
+  ],
+  "attendantSpots": [
+    [
+      "fair-booth-1",
+      true
+    ],
+    [
+      "fair-booth-2",
+      true
+    ],
+    [
+      "fair-booth-3",
+      true
+    ],
+    [
+      "fair-booth-4",
+      true
+    ],
+    [
+      "fair-booth-5",
+      true
+    ],
+    [
+      "fair-booth-6",
+      true
+    ],
+    [
+      "fair-booth-7",
+      true
+    ],
+    [
+      "fair-booth-8",
+      true
+    ],
+    [
+      "fair-booth-9",
+      true
+    ],
+    [
+      "cider-cart",
+      true
+    ],
+    [
+      "sweet-cart",
+      true
+    ],
+    [
+      "prize-counter",
+      true
+    ],
+    [
+      "photo-cart",
+      true
+    ],
+    [
+      "ride-tickets",
+      true
+    ],
+    [
+      "fair-maze",
+      true
+    ],
+    [
+      "fair-maze-exit",
+      true
+    ],
+    [
+      "haunted-house",
+      true
+    ],
+    [
+      "ferris-wheel",
+      true
+    ],
+    [
+      "drop-tower",
+      true
+    ],
+    [
+      "carousel",
+      true
+    ],
+    [
+      "bumper-cars",
+      true
+    ],
+    [
+      "violet-big-top",
+      true
+    ],
+    [
+      "crimson-big-top",
+      true
+    ],
+    [
+      "teal-big-top",
+      true
+    ]
+  ],
+  "render-midway": {
+    "calls": 116,
+    "triangles": 672749
+  },
+  "render-maze-entry": {
+    "calls": 76,
+    "triangles": 679149
+  },
+  "render-maze-interior": {
+    "calls": 67,
+    "triangles": 660465
+  },
+  "render-manor": {
+    "calls": 67,
+    "triangles": 621884
+  },
+  "render-manor-wide": {
+    "calls": 86,
+    "triangles": 642017
+  },
+  "aerial": {
+    "time": "morning",
+    "quality": "low",
+    "markers": {
+      "entrance": {
+        "x": 89.48,
+        "z": -3.54
+      },
+      "start": {
+        "x": 90.52,
+        "z": -3.54
+      },
+      "checkpoint": {
+        "x": 99.88,
+        "z": -2.5
+      },
+      "exit": {
+        "x": 89.48,
+        "z": -0.42
+      },
+      "bounds": {
+        "x0": 90,
+        "x1": 101.44,
+        "z0": -5.1,
+        "z1": 1.14
+      }
+    },
+    "attendants": [
+      {
+        "id": "fair-booth-1",
+        "kind": "stall",
+        "theme": "ring-toss",
+        "x": 91.49129201610442,
+        "z": -22.08327723285196,
+        "yaw": 0.3681307713251635
+      },
+      {
+        "id": "fair-booth-2",
+        "kind": "stall",
+        "theme": "duck-targets",
+        "x": 93.03074475240555,
+        "z": -22.677066145425254,
+        "yaw": 0.3681307713251635
+      },
+      {
+        "id": "fair-booth-3",
+        "kind": "stall",
+        "theme": "ball-toss",
+        "x": 94.57019748870668,
+        "z": -23.270855057998542,
+        "yaw": 0.3681307713251635
+      },
+      {
+        "id": "fair-booth-4",
+        "kind": "stall",
+        "theme": "boxing",
+        "x": 88.42,
+        "z": 1.5600000000000003,
+        "yaw": -1.5707963267948966
+      },
+      {
+        "id": "fair-booth-5",
+        "kind": "stall",
+        "theme": "high-striker",
+        "x": 88.42,
+        "z": 0.04000000000000026,
+        "yaw": -1.5707963267948966
+      },
+      {
+        "id": "fair-booth-6",
+        "kind": "stall",
+        "theme": "ring-toss",
+        "x": 88.42,
+        "z": -1.4799999999999998,
+        "yaw": -1.5707963267948966
+      },
+      {
+        "id": "fair-booth-7",
+        "kind": "stall",
+        "theme": "ball-toss",
+        "x": 83.58,
+        "z": 0.7400000000000004,
+        "yaw": 1.5707963267948966
+      },
+      {
+        "id": "fair-booth-8",
+        "kind": "stall",
+        "theme": "duck-targets",
+        "x": 83.58,
+        "z": -0.7799999999999997,
+        "yaw": 1.5707963267948966
+      },
+      {
+        "id": "fair-booth-9",
+        "kind": "stall",
+        "theme": "high-striker",
+        "x": 83.58,
+        "z": -2.3,
+        "yaw": 1.5707963267948966
+      },
+      {
+        "id": "cider-cart",
+        "kind": "stall",
+        "theme": "cider",
+        "x": 82.15,
+        "z": -2.42,
+        "yaw": 1.5707963267948966
+      },
+      {
+        "id": "sweet-cart",
+        "kind": "stall",
+        "theme": "confectionery",
+        "x": 76.38,
+        "z": -13.6,
+        "yaw": 1.5707963267948966
+      },
+      {
+        "id": "prize-counter",
+        "kind": "stall",
+        "theme": "prizes",
+        "x": 94.7,
+        "z": -23.26,
+        "yaw": 0
+      },
+      {
+        "id": "photo-cart",
+        "kind": "stall",
+        "theme": "photographs",
+        "x": 75.56,
+        "z": -26.45,
+        "yaw": 1.5707963267948966
+      },
+      {
+        "id": "ride-tickets",
+        "kind": "stall",
+        "theme": "tickets",
+        "x": 98.8,
+        "z": -6.13,
+        "yaw": 3.141592653589793
+      },
+      {
+        "id": "fair-maze",
+        "kind": "attraction",
+        "theme": "hedge-maze",
+        "x": 89.24,
+        "z": -3.99,
+        "yaw": 3.141592653589793
+      },
+      {
+        "id": "fair-maze-exit",
+        "kind": "attraction",
+        "theme": "hedge-maze",
+        "x": 89.35,
+        "z": -0.94,
+        "yaw": -1.5707963267948966
+      },
+      {
+        "id": "haunted-house",
+        "kind": "attraction",
+        "theme": "haunted-mansion",
+        "x": 97.36,
+        "z": -23.15,
+        "yaw": 0
+      },
+      {
+        "id": "ferris-wheel",
+        "kind": "attraction",
+        "theme": "ferris-wheel",
+        "x": 93.98,
+        "z": -8.18,
+        "yaw": 0
+      },
+      {
+        "id": "drop-tower",
+        "kind": "attraction",
+        "theme": "drop-tower",
+        "x": 99.37,
+        "z": -8.43,
+        "yaw": 0
+      },
+      {
+        "id": "carousel",
+        "kind": "attraction",
+        "theme": "carousel",
+        "x": 82.9,
+        "z": -16.92,
+        "yaw": 0.22
+      },
+      {
+        "id": "bumper-cars",
+        "kind": "attraction",
+        "theme": "bumper-cars",
+        "x": 80.81,
+        "z": 1.62,
+        "yaw": 0
+      },
+      {
+        "id": "violet-big-top",
+        "kind": "attraction",
+        "theme": "big-top",
+        "x": 81.91,
+        "z": -4.21,
+        "yaw": 0
+      },
+      {
+        "id": "crimson-big-top",
+        "kind": "attraction",
+        "theme": "big-top",
+        "x": 77.26,
+        "z": -20.11,
+        "yaw": 0
+      },
+      {
+        "id": "teal-big-top",
+        "kind": "attraction",
+        "theme": "big-top",
+        "x": 88.8,
+        "z": -23.84,
+        "yaw": -0.27
+      }
+    ],
+    "routeTracking": [
+      {
+        "id": "fair-maze",
+        "theme": "hedge-maze",
+        "playability": "timed-game-hook",
+        "path": [
+          [
+            86,
+            -3.2
+          ],
+          [
+            87.4,
+            -3
+          ],
+          [
+            88.8,
+            -3
+          ],
+          [
+            89,
+            -3.2
+          ],
+          [
+            89.48,
+            -3.54
+          ]
+        ]
+      },
+      {
+        "id": "fair-maze-exit",
+        "theme": "hedge-maze",
+        "playability": "exit",
+        "path": [
+          [
+            86,
+            -3.2
+          ],
+          [
+            87.4,
+            -3
+          ],
+          [
+            88.8,
+            -3
+          ],
+          [
+            89,
+            -3.2
+          ],
+          [
+            89.06,
+            -2.46
+          ],
+          [
+            89.06,
+            -0.56
+          ],
+          [
+            89.48,
+            -0.42
+          ]
+        ]
+      },
+      {
+        "id": "haunted-house",
+        "theme": "haunted-mansion",
+        "playability": "decorative",
+        "path": [
+          [
+            91,
+            -19.3
+          ],
+          [
+            98,
+            -22
+          ],
+          [
+            99,
+            -22.8
+          ],
+          [
+            99,
+            -23
+          ],
+          [
+            98.8,
+            -23.2
+          ],
+          [
+            98.76,
+            -23.28
+          ]
+        ]
+      },
+      {
+        "id": "ferris-wheel",
+        "theme": "ferris-wheel",
+        "playability": "decorative",
+        "path": [
+          [
+            86,
+            -6
+          ],
+          [
+            88.41,
+            -6.15
+          ],
+          [
+            91.37,
+            -7.12
+          ],
+          [
+            94.72,
+            -8.24
+          ]
+        ]
+      },
+      {
+        "id": "drop-tower",
+        "theme": "drop-tower",
+        "playability": "decorative",
+        "path": [
+          [
+            94.72,
+            -8.24
+          ],
+          [
+            96.26,
+            -7.91
+          ],
+          [
+            98.34,
+            -8.02
+          ],
+          [
+            99.85,
+            -8.34
+          ]
+        ]
+      },
+      {
+        "id": "carousel",
+        "theme": "carousel",
+        "playability": "decorative",
+        "path": [
+          [
+            80,
+            -16.15
+          ],
+          [
+            81.1,
+            -16.42
+          ],
+          [
+            82.89,
+            -17.31
+          ]
+        ]
+      },
+      {
+        "id": "bumper-cars",
+        "theme": "bumper-cars",
+        "playability": "decorative",
+        "path": [
+          [
+            86,
+            2.6
+          ],
+          [
+            82.8,
+            2.4
+          ],
+          [
+            82.59,
+            2.57
+          ],
+          [
+            80.2,
+            2.15
+          ],
+          [
+            80.2,
+            1.45
+          ]
+        ]
+      },
+      {
+        "id": "violet-big-top",
+        "theme": "big-top",
+        "playability": "decorative",
+        "path": [
+          [
+            86,
+            -5.9
+          ],
+          [
+            84.34,
+            -5.38
+          ],
+          [
+            84.4,
+            -5.4
+          ],
+          [
+            82.6,
+            -4.2
+          ],
+          [
+            82.6,
+            -4
+          ],
+          [
+            82.63,
+            -3.93
+          ],
+          [
+            81.16,
+            -3.91
+          ]
+        ]
+      },
+      {
+        "id": "crimson-big-top",
+        "theme": "big-top",
+        "playability": "decorative",
+        "path": [
+          [
+            80,
+            -18.45
+          ],
+          [
+            78.28,
+            -19.1
+          ],
+          [
+            76.53,
+            -20.05
+          ]
+        ]
+      },
+      {
+        "id": "teal-big-top",
+        "theme": "big-top",
+        "playability": "decorative",
+        "path": [
+          [
+            89.52,
+            -17.78
+          ],
+          [
+            89.6,
+            -17.8
+          ],
+          [
+            91,
+            -22.6
+          ],
+          [
+            91.8,
+            -23.4
+          ],
+          [
+            90.48,
+            -23.54
+          ],
+          [
+            89.57,
+            -23.82
+          ]
+        ]
+      },
+      {
+        "id": "cider-cart",
+        "theme": "cider",
+        "playability": "decorative",
+        "path": [
+          [
+            84.34,
+            -5.38
+          ],
+          [
+            84.68,
+            -3.52
+          ],
+          [
+            83.6,
+            -2.42
+          ]
+        ]
+      },
+      {
+        "id": "sweet-cart",
+        "theme": "confectionery",
+        "playability": "decorative",
+        "path": [
+          [
+            80,
+            -16.6
+          ],
+          [
+            79.14,
+            -15.07
+          ],
+          [
+            78.12,
+            -13.6
+          ]
+        ]
+      },
+      {
+        "id": "prize-counter",
+        "theme": "prizes",
+        "playability": "decorative",
+        "path": [
+          [
+            96.5,
+            -21.42
+          ],
+          [
+            96.07,
+            -22.96
+          ],
+          [
+            95.15,
+            -23.17
+          ]
+        ]
+      },
+      {
+        "id": "photo-cart",
+        "theme": "photographs",
+        "playability": "decorative",
+        "path": [
+          [
+            80,
+            -25.68
+          ],
+          [
+            78.27,
+            -25.91
+          ],
+          [
+            77.25,
+            -26.45
+          ]
+        ]
+      },
+      {
+        "id": "ride-tickets",
+        "theme": "tickets",
+        "playability": "decorative",
+        "path": [
+          [
+            96.26,
+            -7.91
+          ],
+          [
+            98.25,
+            -8.1
+          ],
+          [
+            98.8,
+            -7.62
+          ]
+        ]
+      }
+    ],
+    "noInteriorWallsInMap": true,
+    "hasTallHedgeGarden": true,
+    "drawMode": "Actual Adventure view",
+    "zoom": 133.07103499640604
+  }
+}

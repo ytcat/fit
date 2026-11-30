@@ -1,0 +1,242 @@
+[
+  {
+    "name": "driver-quarter",
+    "t": 4.92,
+    "source": "authored",
+    "eyes": [
+      {
+        "species": "dog",
+        "onFrame": true
+      },
+      {
+        "species": "rabbit",
+        "onFrame": true
+      },
+      {
+        "species": "bear",
+        "onFrame": true
+      },
+      {
+        "species": "fox",
+        "onFrame": true
+      },
+      {
+        "species": "otter",
+        "onFrame": true
+      }
+    ],
+    "panels": [
+      "MIDNIGHT FAIR",
+      "MIDNIGHT FAIR"
+    ],
+    "quality": "low",
+    "fighter": false,
+    "scale": [
+      -1,
+      1,
+      1
+    ],
+    "calls": 103,
+    "triangles": 228618
+  },
+  {
+    "name": "onboard-and-ad",
+    "t": 5.4,
+    "source": "authored",
+    "eyes": [
+      {
+        "species": "dog",
+        "onFrame": true
+      },
+      {
+        "species": "rabbit",
+        "onFrame": true
+      },
+      {
+        "species": "bear",
+        "onFrame": true
+      },
+      {
+        "species": "fox",
+        "onFrame": true
+      },
+      {
+        "species": "otter",
+        "onFrame": true
+      }
+    ],
+    "panels": [
+      "MIDNIGHT FAIR",
+      "MIDNIGHT FAIR"
+    ],
+    "quality": "low",
+    "fighter": false,
+    "scale": [
+      -1,
+      1,
+      1
+    ],
+    "calls": 104,
+    "triangles": 200669
+  },
+  {
+    "name": "door-open",
+    "t": 7.78,
+    "source": "authored",
+    "eyes": [
+      {
+        "species": "dog",
+        "onFrame": true
+      },
+      {
+        "species": "rabbit",
+        "onFrame": true
+      },
+      {
+        "species": "bear",
+        "onFrame": false
+      },
+      {
+        "species": "fox",
+        "onFrame": false
+      },
+      {
+        "species": "otter",
+        "onFrame": false
+      }
+    ],
+    "panels": [
+      "MIDNIGHT FAIR",
+      "MIDNIGHT FAIR"
+    ],
+    "quality": "low",
+    "fighter": true,
+    "scale": [
+      -1,
+      1,
+      1
+    ],
+    "calls": 118,
+    "triangles": 497202
+  },
+  {
+    "name": "center-clearance",
+    "t": 8.09,
+    "source": "authored",
+    "eyes": [
+      {
+        "species": "dog",
+        "onFrame": true
+      },
+      {
+        "species": "rabbit",
+        "onFrame": true
+      },
+      {
+        "species": "bear",
+        "onFrame": false
+      },
+      {
+        "species": "fox",
+        "onFrame": false
+      },
+      {
+        "species": "otter",
+        "onFrame": false
+      }
+    ],
+    "panels": [
+      "MIDNIGHT FAIR",
+      "MIDNIGHT FAIR"
+    ],
+    "quality": "low",
+    "fighter": true,
+    "scale": [
+      -1,
+      1,
+      1
+    ],
+    "calls": 118,
+    "triangles": 497098
+  },
+  {
+    "name": "feet-on-curb",
+    "t": 8.81,
+    "source": "authored",
+    "eyes": [
+      {
+        "species": "dog",
+        "onFrame": true
+      },
+      {
+        "species": "rabbit",
+        "onFrame": true
+      },
+      {
+        "species": "bear",
+        "onFrame": false
+      },
+      {
+        "species": "fox",
+        "onFrame": false
+      },
+      {
+        "species": "otter",
+        "onFrame": false
+      }
+    ],
+    "panels": [
+      "MIDNIGHT FAIR",
+      "MIDNIGHT FAIR"
+    ],
+    "quality": "low",
+    "fighter": true,
+    "scale": [
+      -1,
+      1,
+      1
+    ],
+    "calls": 118,
+    "triangles": 490048
+  },
+  {
+    "name": "standing-on-street",
+    "t": 9.33,
+    "source": "authored",
+    "eyes": [
+      {
+        "species": "dog",
+        "onFrame": true
+      },
+      {
+        "species": "rabbit",
+        "onFrame": true
+      },
+      {
+        "species": "bear",
+        "onFrame": false
+      },
+      {
+        "species": "fox",
+        "onFrame": false
+      },
+      {
+        "species": "otter",
+        "onFrame": false
+      }
+    ],
+    "panels": [
+      "MIDNIGHT FAIR",
+      "MIDNIGHT FAIR"
+    ],
+    "quality": "low",
+    "fighter": true,
+    "scale": [
+      -1,
+      1,
+      1
+    ],
+    "calls": 117,
+    "triangles": 489382
+  }
+]

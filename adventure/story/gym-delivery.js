@@ -79,12 +79,13 @@
       // Gear is initially low in the box. Draw raises it only as the flaps clear.
       b.item.position.y=.075;b.item.scale.setScalar(.88);b.item.visible=false;
     }
-    function save(){
+    async function save(){
       if(saved||busy||!game.completed)return;
       busy=true;
-      try { const result=onSave?.(game.view().matched);if(result?.ok)saved=result; }
+      try { const result=await onSave?.(game.view().matched);if(result?.ok)saved=result; }
       catch { /* show retry instead of pretending success */ }
       busy=false;
+      if(closed)return;
       status.textContent=saved?(saved.pay>0?doneWord+' '+wageWord+' '+saved.pay:doneWord):saveError;
       next.hidden=false;next.textContent=saved?nextWord:saveWord;next.focus({preventScroll:true});
     }
@@ -198,7 +199,7 @@
     }
     const resize=new ResizeObserver(layout);
     function finish(skip){
-      if(closed)return;
+      if(closed||busy)return;
       closed=true; active=null;clearTimeout(deadline);cancelAnimationFrame(frame);resize.disconnect();
       renderer.dispose();art.dispose();audio?.close().catch(()=>{});d.remove();
       onDone?.(skip?{skipped:true}:{skipped:false,mission:{stars:saved.stars,pay:saved.pay},saved});

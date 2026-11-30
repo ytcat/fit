@@ -4,7 +4,7 @@
 
 **Owner, 2026-11-27:** "ChatGPT will continue … combine everything that is opened from your place and put this in git with clear instructions … ChatGPT has to have all the visibility what you are doing all the time."
 
-**Snapshot:** 2026-11-29. Live: **v2.03**, [PR #56](https://github.com/ytcat/fit/pull/56), merge `43c4180c`. Public game: https://ytcat.github.io/fit/.
+**Snapshot:** 2026-11-30. Live: **v2.04**, [PR #57](https://github.com/ytcat/fit/pull/57), merge `ce9162fe`. Public game: https://ytcat.github.io/fit/.
 
 - **Everything is pushed.** Every Claude branch is on GitHub. There is no local-only work; Claude's cloud container is temporary.
 - **Fixes already on `main`:** GOTR-0128, GOTR-0130 and GOTR-0131 shipped in v1.99 and are included in v2.00.
@@ -13,7 +13,7 @@
 
 ## 1. Open work from Claude (do these)
 
-Use v2.03 as the current baseline. See [release evidence](https://github.com/ytcat/fit/issues/49#issuecomment-7269349181). v2.02 shipped the owner-approved standalone phone menu revision (GOTR-0144); Adventure recovery, stockroom cartons and Bruno motion carried forward unchanged from v2.01. Exact validation and a byte-identical offline profile migration passed. See the [release ledger](glory-of-the-ring/RELEASES.md). The subsequent Fair correction is separate from playable booth work.
+Use v2.04 as the current baseline. See [release evidence](https://github.com/ytcat/fit/issues/49#issuecomment-7269907886). v2.05 is in development; see [the integration checkpoint](checkpoints/dev-205-release.md) and [the owner's camera release gate](https://github.com/ytcat/fit/issues/49#issuecomment-7276861618). v2.02 shipped the owner-approved standalone phone menu revision (GOTR-0144); Adventure recovery, stockroom cartons and Bruno motion carried forward unchanged from v2.01. Exact validation and a byte-identical offline profile migration passed. See the [release ledger](glory-of-the-ring/RELEASES.md). The subsequent Fair correction is separate from playable booth work.
 
 Bruno GOTR-0139 is shipped. Use the current game on `main`, not the earlier authoring branch, as the baseline for any approved future change. See the [release ledger](glory-of-the-ring/RELEASES.md) and [tracking issue #49](https://github.com/ytcat/fit/issues/49).
 

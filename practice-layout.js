@@ -20,7 +20,13 @@
   const stats=document.getElementById('lblRound').parentElement.parentElement;stats.className='practice-stats';stats.hidden=true;
   document.getElementById('lblLevel').parentElement.hidden=true;
   const actions=document.getElementById('playBtn').parentElement;actions.className='practice-actions';
-  const open=document.createElement('button');open.id='openPracticeControls';open.type='button';open.className='workout-tool';open.onclick=()=>dialog.showModal();actions.append(open);
+  const open=document.createElement('button');open.id='openPracticeControls';open.type='button';open.className='workout-tool';open.onclick=()=>{
+   const drawer=open.closest('dialog.ringside-drawer[open]');
+   if(!drawer){window.GameMainMenu?.options();return;}
+   // Let the practice drawer restore its captured playback state first.
+   drawer.addEventListener('close',()=>window.GameMainMenu?.options(),{once:true});
+   drawer.close();
+  };actions.append(open);
   const hint=document.getElementById('orbitHint').parentElement;hint.hidden=true;
   const current=document.getElementById('drillTier').parentElement.parentElement;current.className='practice-current';stage.before(current);
   document.body.append(dialog);document.body.classList.add('practice-clear');

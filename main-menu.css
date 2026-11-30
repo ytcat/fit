@@ -101,7 +101,7 @@ body dialog.first-menu::backdrop { background: var(--menu-bg); }
 
 /* Fit the approved image and the complete root menu into Safari's visible viewport. */
 body dialog.first-menu { height: 100dvh; padding-bottom: env(safe-area-inset-bottom, 0px); }
-.first-menu[data-menu-page="home"] .first-menu-choices { flex: none; padding: 4px 0 8px; }
+.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) .first-menu-choices { flex: none; padding: 4px 0 8px; }
 .first-menu-profile { width: min(calc(100% - 38px), 394px); min-width: 0; }
 .first-menu-profile-row { display: flex; align-items: center; gap: 7px; min-height: 44px; }
 .first-menu-player-name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -118,7 +118,7 @@ body dialog.first-menu { height: 100dvh; padding-bottom: env(safe-area-inset-bot
 
 /* Option 3: a full-bleed gym scene above flat, slashed navigation rows. */
 body dialog.first-menu { --menu-bg: #0d0f13; }
-body dialog.first-menu[data-menu-page="home"] {
+body dialog.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) {
   --scene-width: min(100vw, 430px);
   --scene-height: calc(var(--scene-width) * 436 / 393);
   /* Six separate rows share the space left below the full-size lion. */
@@ -155,7 +155,7 @@ body dialog.first-menu[data-menu-page="home"] {
 }
 .first-menu-settings-profile { margin-top: 24px; width: 100%; }
 .first-menu-settings-profile label { display: block; margin-bottom: 7px; font-weight: 680; }
-.first-menu[data-menu-page="home"] .first-menu-art {
+.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) .first-menu-art {
   position: relative;
   isolation: isolate;
   width: 100%;
@@ -167,20 +167,20 @@ body dialog.first-menu[data-menu-page="home"] {
   background: var(--menu-bg);
   --scene-art: url('./assets/brand/first-menu-option-3.png?v=20261128menu1');
 }
-.first-menu[data-menu-page="home"] .first-menu-art::before,
-.first-menu[data-menu-page="home"] .first-menu-art::after {
+.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) .first-menu-art::before,
+.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) .first-menu-art::after {
   content: '';
   position: absolute;
   inset: 0;
   background: var(--scene-art) center 14.4230769% / auto 195.412844% no-repeat;
 }
-.first-menu[data-menu-page="home"] .first-menu-art::before {
+.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) .first-menu-art::before {
   background-size: 100% 195.412844%;
   filter: blur(16px) brightness(.62);
   transform: scale(1.09);
   mask-image: linear-gradient(transparent 26%, #000 52%, #000 84%, transparent);
 }
-.first-menu[data-menu-page="home"] .first-menu-art::after {
+.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) .first-menu-art::after {
   mask-image:
     linear-gradient(90deg,
       transparent max(0px, calc(50% - var(--scene-half))),
@@ -232,8 +232,8 @@ body dialog.first-menu[data-menu-page="home"] {
   clip-path: polygon(12% 0, 88% 0, 88% 25%, 45% 25%, 43% 26%, 32% 26%, 32% 23%, 12% 23%);
 }
 .first-menu-art-filters { position: absolute; width: 0; height: 0; }
-.first-menu[data-menu-page="home"] .first-menu-choices { gap: 0; padding: 0; }
-.first-menu[data-menu-page="home"] .first-menu-choice {
+.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) .first-menu-choices { gap: 0; padding: 0; }
+.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) .first-menu-choice {
   min-height: var(--home-row);
   height: var(--home-row);
   font-size: clamp(15px, calc(var(--home-row) * .41), 18px);
@@ -241,19 +241,19 @@ body dialog.first-menu[data-menu-page="home"] {
   filter: none;
   padding-inline: 32px 15px;
 }
-.first-menu[data-menu-page="home"] .first-menu-choice::before {
+.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) .first-menu-choice::before {
   inset: 1px 0;
   width: auto;
   clip-path: polygon(calc(5px + var(--slash-run)) 0, calc(10px + var(--slash-run)) 0, 10px 100%, 5px 100%);
   background: #343536;
 }
-.first-menu[data-menu-page="home"] .first-menu-choice::after {
+.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) .first-menu-choice::after {
   inset: 1px 0 1px 18px;
   clip-path: polygon(var(--slash-run) 0, 97.1% 0, 100% 50%, 97.1% 100%, 0 100%);
   background: linear-gradient(98deg, #1c1c1c, #111);
 }
-.first-menu[data-menu-page="home"] .first-menu-settings-row { padding-inline-start: 53px; }
-.first-menu[data-menu-page="home"] .first-menu-settings-row::before {
+.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) .first-menu-settings-row { padding-inline-start: 53px; }
+.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) .first-menu-settings-row::before {
   content: '⚙';
   z-index: 0;
   pointer-events: none;
@@ -267,8 +267,27 @@ body dialog.first-menu[data-menu-page="home"] {
   font: 24px/1 system-ui, sans-serif;
   filter: grayscale(1) brightness(1.6);
 }
-.first-menu[data-menu-page="home"] .first-menu-choice.is-selected:not(.first-menu-settings-row)::before { background: #ff352e; }
-.first-menu[data-menu-page="home"] .first-menu-choice.is-selected::after {
+.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) .first-menu-choice.is-selected:not(.first-menu-settings-row)::before { background: #ff352e; }
+.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) .first-menu-choice.is-selected::after {
   background: linear-gradient(98deg, #c92319, #e72d20 84%, #d32220);
 }
-.first-menu[data-menu-page="home"] .first-menu-arrow { font-size: 26px; line-height: 1; }
+.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) .first-menu-arrow { font-size: 26px; line-height: 1; }
+
+.first-menu-adventure-back{position:absolute;top:max(8px,env(safe-area-inset-top));left:max(9px,env(safe-area-inset-left));z-index:4}
+.first-menu[data-menu-page="adventure"] .first-menu-choice{min-height:44px}
+.first-menu-saves{display:grid;gap:6px}
+.first-menu-saves select{width:100%}
+dialog.game-player-options{
+  width:min(calc(100% - 34px),360px);box-sizing:border-box;padding:14px;margin:auto;color:#f8f5ef;background:#10151d;
+  border:1px solid var(--gr-border,#3c4654);border-radius:12px;direction:ltr;font-family:system-ui,sans-serif;
+}
+.game-player-options::backdrop{background:#060a12a0}
+.game-player-options h2{font-size:18px;margin:0 0 10px}
+.game-player-options .first-menu-choice{display:flex;align-items:center;justify-content:space-between;min-height:44px;width:100%;padding:6px 12px;
+ color:inherit;background:#181e27;border:1px solid #49525e;border-radius:7px;cursor:pointer;text-align:left}
+.game-player-options .first-menu-choice+.first-menu-choice{margin-top:7px}
+@media (orientation:landscape) and (max-height:500px) {
+  body dialog.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]){flex-direction:row;justify-content:center;gap:16px}
+  .first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) .first-menu-scene{width:min(44vw,calc((100dvh - 32px)*393/436));--scene-width:min(44vw,calc((100dvh - 32px)*393/436))}
+  .first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) .first-menu-choices{width:min(46vw,394px);--home-row:clamp(44px,calc((100dvh - 22px)/6),52px)}
+}
