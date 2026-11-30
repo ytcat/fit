@@ -109,7 +109,7 @@
 }
 .fw-city-map button,.free-walk .fw-view-tools button{
   box-sizing:border-box;height:var(--gr-control-h,44px);min-height:var(--gr-control-h,44px);min-width:var(--gr-control-h,44px);
-  padding-inline:10px;border:1px solid var(--fw-control-edge);border-radius:var(--gr-radius-s,9px);
+  padding-left:10px;padding-right:10px;border:1px solid var(--fw-control-edge);border-radius:var(--gr-radius-s,9px);
   background:var(--fw-control-bg);color:var(--fw-control-ink);font-weight:700;
 }
 .fw-city-map .fw-map-actions button:last-child,.fw-city-map .fw-map-next[aria-pressed=true]{
@@ -129,7 +129,7 @@
 }
 .free-walk .fw-route-help[hidden]{display:none}
 /* Optional story access, separate from finding a route. */
-.fw-city-map .fw-map-story{margin-inline-start:2px;white-space:nowrap}
+.fw-city-map .fw-map-story{margin-left:2px;white-space:nowrap}
 @media(max-width:575px){.fw-map-story{grid-column:2;justify-self:end}.fw-map-header{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto}.fw-map-tools{justify-self:end;grid-column:2;grid-row:1}.fw-map-header h2{grid-row:1 / span 2}}
 
 /* Physical Otto doorway action: keep it away from both virtual sticks. */

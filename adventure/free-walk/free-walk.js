@@ -23,7 +23,7 @@
  * World: metres, x east, z south, y up. */
 (() => {
   'use strict';
-  const MAP_SRC = './adventure/gloryland-map.js?v=20261130rd205';
+  const MAP_SRC = './adventure/gloryland-map.js?v=20261130fairStaff205';
   const Core = () => window.FreeWalkCore;
   const STORY_IDS = ['bruno', 'market_stall', 'otto', 'docks_quay'];
   const PLACE_IDS = ['oldtown', 'market', 'docks', 'downtown', 'neon', 'dome', 'hill', 'tech', 'fair', 'cove', 'fort'];
@@ -466,7 +466,7 @@
       if (!town.grid.allowed(R.s.x, R.s.z)) { const n = town.grid.nearest(R.s.x, R.s.z); if (n) { R.s.x = n.x; R.s.z = n.z; } }
       R.maze = window.FairMaze?.mount({
         host:d, store:game()?.store, layout:town.map.layout?.fairMaze, S:town.S, lang, position:()=>R.s,
-        accessible:p=>!R.busy&&!R.lost&&!R.cityMap&&!R.walk&&!opts.arrivalReplay&&town.grid.allowed(p.x,p.z),
+        accessible:p=>!R.busy&&!R.lost&&!R.cityMap&&!R.walk&&!opts.arrivalReplay&&town.hasFairAttendant('fair-maze')&&town.grid.allowed(p.x,p.z),
         relocate(p, ry) {
           if (!town.grid.allowed(p.x,p.z)) return false;
           clear();

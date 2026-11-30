@@ -775,7 +775,7 @@
       map.dispose();
     }
     const tileMeshes = () => map.group.children.filter(o => o.userData.tileOf);
-    return { scene, map, grid, cameraCover, wheelDolly, places, targets, roads, trafficRoads, night, update, blocked, snapshot, dispose, park, resume, ready, S, tier,
+    return { scene, map, grid, cameraCover, wheelDolly, hasFairAttendant:id=>fairStaff?.group.userData.anchors.some(a=>a.id===id)??false, places, targets, roads, trafficRoads, night, update, blocked, snapshot, dispose, park, resume, ready, S, tier,
       turnProbe:curveRoutes?{curve,pose:carPose,busLoops:()=>trafficRoads.edges.flatMap(e=>(e.fleet?.includes('bus')?[1,-1]:[]).flatMap(dir=>{
         const base={kind:'bus',e:e.id,dir},loop=chooseBusCircuit(base);
         return loop?[{...base,loop,anchor:C.lanePose(trafficRoads,e.id,dir,e.len*.5)}]:[];

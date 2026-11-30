@@ -3513,7 +3513,7 @@ function fairground(W) {
   for (let k = 0; k < 7; k++) W.solid.add(P.box, M(bx + rnd(-2.4, 2.4), y + .08, bz + rnd(-1.5, 1.5), .55, .3, .4, rnd(0, TAU)), C(pick(['#e8473b', '#f2c14e', '#2fa59a', '#3c7fc0', '#d63d6d'])));
   if (W.NIGHT) { for (let k = 0; k < 10; k++) glow(W, bx - 3.2 + k * .71, y + 2.5, bz + 2.4, k % 2 ? '#ffd34a' : '#ff8a2a', .9, .9); pool(W, bx, bz, 4, '#b47bff', .5, y + .1); }
   fairAttractionPlaques(W,y);
-  W.fairOperatingHours={activities:'night', attendants:'night', publicPaths:'always'};
+  W.fairOperatingHours={activities:'night', attendants:'night', publicPaths:'always', maze:'always'};
   W.fair = { x: 88, z: -14, top: 20 };
 }
 // Free Walk scale: 2.8 m counter width, 1.8 m base depth and 1.09 m worktop.

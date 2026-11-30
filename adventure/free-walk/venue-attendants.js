@@ -142,15 +142,19 @@
   // stall, ride geometry, map pin, yaw or collision. Offsets are map units.
   const fairQueueClearance=Object.freeze({'fair-booth-9':[0,.16],'ferris-wheel':[0,-.12],'drop-tower':[0,-.10]});
   function mountFair(parent,layout,grid,{tier='high',time,scale=3}={}){
-    const stations=layout?.fairAttendants;
-    if(!stations?.length||time!==layout.fairOperatingHours?.attendants)return null;
+    const hours=layout?.fairOperatingHours;
+    const night=time===hours?.attendants;
+    // The paid maze is already playable during ordinary daytime Adventure.
+    // Staff its entrance then too, without opening the rest of the Fair.
+    const stations=layout?.fairAttendants?.filter(s=>night||(s.id==='fair-maze'&&hours?.maze==='always'));
+    if(!stations?.length)return null;
     const entries=stations.map(s=>{
       const [dx,dz]=fairQueueClearance[s.id]||[0,0];
       const x=(s.x+dx)*scale,z=(s.z+dz)*scale,y=grid.height(x,z);
       return {...s,x,z,y,profile:fairProfiles[s.theme]||(s.kind==='attraction'?'ride':'game')};
     });
     const service=mount(parent,entries,{tier});
-    if(service)service.group.name='Fair night attendants';
+    if(service)service.group.name=night?'Fair night attendants':'Fair maze daytime attendant';
     return service;
   }
   window.FreeWalkVenueAttendants={mount,mountFair};

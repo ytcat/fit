@@ -10,13 +10,13 @@ global.ArenaSets=require('../../arena-sets.js');
 global.FreeWalkCore=require('../../adventure/free-walk/free-walk-core.js');
 for(const file of ['gloryland-map.js','story/dog-walker.js','free-walk/venue-attendants.js','free-walk/free-walk-town.js'])require('../../adventure/'+file);
 const renderer={domElement:{height:852},capabilities:{getMaxAnisotropy:()=>1}},run=time=>FreeWalkTown.build({renderer,time,quality:'low',defer:true});
-const groups=scene=>scene.children.filter(o=>o.name==='Fair night attendants');
+const groups=scene=>scene.children.filter(o=>/^Fair (night attendants|maze daytime attendant)$/.test(o.name));
 let compare=null,unattended=null;
-for(const mode of ['day','baseline-night','night']){
+for(const mode of ['day','morning','baseline-night','night']){
  const time=mode==='baseline-night'?'night':mode,saved=FreeWalkVenueAttendants.mountFair;
  if(mode==='baseline-night')FreeWalkVenueAttendants.mountFair=()=>null;
  const t=run(time),L=t.map.layout,G=t.grid,S=t.S;
- assert.deepEqual(L.fairOperatingHours,{activities:'night',attendants:'night',publicPaths:'always'});
+ assert.deepEqual(L.fairOperatingHours,{activities:'night',attendants:'night',publicPaths:'always',maze:'always'});
  FreeWalkVenueAttendants.mountFair=saved;
  const names=L.fairAttractions.map(a=>a.id),stations=L.fairAttendants;
  assert.equal(names.length,15);assert.equal(stations.length,24);assert.equal(new Set(stations.map(s=>s.id)).size,24);
@@ -33,7 +33,7 @@ for(const mode of ['day','baseline-night','night']){
  // Same baseline field must be unaffected. An off-centre sweet-cart leg in
  // this CPU-only fixture can graze trim; the live audited geometry is unchanged.
  if(mode==='baseline-night'){unattended=failed;t.destroy();continue;}
- if(time==='day')assert.deepEqual(failed,[]);
+ if(time!=='night')assert.deepEqual(failed,[]);
  else assert.deepEqual(failed,unattended,'night vendors must not change the route collision field');
  const openBy=([_,i,a,b])=>{
    const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;
@@ -45,12 +45,19 @@ for(const mode of ['day','baseline-night','night']){
  };
  assert.ok(failed.every(openBy),'all 15 terminal approaches remain accessible');
  assert.ok(stations.every(s=>G.allowed(s.x*S,s.z*S)));
- if(time==='day'){
-   assert.equal(groups(t.scene).length,0);assert.equal(t.snapshot().fairAttendants,null);
+ if(time!=='night'){
+   assert.equal(groups(t.scene).length,1);
+   const [anchor]=groups(t.scene)[0].userData.anchors;
+   assert.deepEqual(t.snapshot().fairAttendants.ids,['fair-maze']);
+   assert.ok(t.hasFairAttendant('fair-maze')&&!t.hasFairAttendant('ferris-wheel'));
+   assert.ok(G.allowed(anchor.x,anchor.z));
+   t.park();assert.equal(t.hasFairAttendant('fair-maze'),false);
+   t.resume(true);assert.equal(t.hasFairAttendant('fair-maze'),true);
    compare=stations;
  }else{
    assert.deepEqual(stations,compare);assert.equal(groups(t.scene).length,1);
    const service=groups(t.scene)[0],anchors=service.userData.anchors;
+   assert.ok(t.hasFairAttendant('fair-maze')&&t.hasFairAttendant('ferris-wheel'));
    assert.equal(anchors.length,24);assert.ok(service.userData.stats().species.length>=6);
    for(const a of anchors){
     const s=stations.find(s=>s.id===a.id);
@@ -81,5 +88,5 @@ for(const mode of ['day','baseline-night','night']){
    t.park();assert.equal(groups(t.scene).length,0);t.resume(true);assert.equal(groups(t.scene).length,1);
  }
  t.destroy();assert.equal(groups(t.scene).length,0);
- console.log(time+': real 15 approaches, 24 footprints, '+(time==='night'?'all stations staffed, phone cap, park/resume/dispose':'public paths stay walkable and no attendants'));
+ console.log(time+': real 15 approaches, 24 footprints, '+(time==='night'?'all stations staffed, phone cap, park/resume/dispose':'public paths stay walkable, only the paid maze is staffed'));
 }

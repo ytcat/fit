@@ -153,7 +153,7 @@ console.log('Free Walk touch input: center drag, joystick, cardinal/diagonal, wa
   assert.ok(r.s.z>=-1.75&&r.s.z< -1.71,'sprint stops at blocked grid row');
 }
 assert.ok(!/fw-ticks|fw-look-mark/.test(f), 'neither stick emits direction glyphs');
-assert.ok(f.includes("el('span', 'fw-arrow', '➤')"), 'story navigation arrow retained');
+assert.ok(f.includes("el('span', 'fw-arrow')") && f.includes("arrow.innerHTML='<svg") && f.includes("arrow.setAttribute('aria-hidden', 'true')"), 'story navigation arrow retained as a decorative inline SVG');
 const css=fs.readFileSync(path.join(root,'adventure/free-walk/free-walk.css'),'utf8');
 assert.ok(!/fw-ticks|fw-look-mark|fw-stick::/.test(css), 'no stick directional pseudo-elements remain');
 console.log('Faster sprint, solid collision, distance-based run profile and no joystick direction glyphs passed.');
