@@ -109,7 +109,7 @@ function nearObstacle(kind) {
     assert.ok(!r.town.blocked?.(r.s.x,r.s.z),'no penetration into parked car');
   }
   const contact=project(start,r.s,yaw);
-  if(kind==='curb') { assert.ok(contact.forward>4.8); assert.ok(r.groundY>.16&&maxFrameDy<.035); }
+  if(kind==='curb') { assert.ok(contact.forward>4.3); assert.ok(r.groundY>.16&&maxFrameDy<.035); }
   else {
     assert.ok(contact.forward>.35&&contact.forward<2.0, JSON.stringify(contact));
     r.camYaw=yaw; // make the intentional turn relative to a known rendered right vector
@@ -122,7 +122,7 @@ function nearObstacle(kind) {
 const wallContact=nearObstacle('wall'), carContact=nearObstacle('car'), treeContact=nearObstacle('trunk'), curb=nearObstacle('curb');
 assert.ok(Math.abs(wallContact.right)<.001&&Math.abs(carContact.right)<.001&&Math.abs(treeContact.right)<.001&&Math.abs(curb.right)<.001);
 assert.ok(up.coast<.26,'short release coast');
-assert.ok(jitter.right===0&&up.forward>1.6,'precise cardinal and brisk initial response');
+assert.ok(Math.abs(jitter.right)<1e-8&&up.forward>1.6,'precise cardinal and prompt initial response');
 console.log(JSON.stringify({wallContact,carContact,treeContact,curb},null,2));
 
 {

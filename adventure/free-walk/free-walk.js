@@ -137,7 +137,7 @@
       }
       if (ev && (!move || ev.pointerId !== move.id)) return;
       if (move) { const m = move; move = null; uncapture(m.surface, m.id); }
-      aimTouch(R, [0, 0]); R.full = R.blockedTouch = 0;
+      aimTouch(R, [0, 0]); R.blockedTouch = 0;
       if (stop) { R.pace = null; R.touchPace = null; }
       thumb.style.transform = 'translate(-50%,-50%)'; glow.style.opacity = '0';
       stick.style.left = stick.style.top = ''; pad.classList.remove('active'); pad.classList.remove('blocked');
@@ -212,11 +212,10 @@
     }
     return release;
   }
-  function movementIntent(R, dt) {
+  function movementIntent(R) {
     const K = R.keys, lr = (K.has('ArrowRight') || K.has('KeyD') ? 1 : 0) - (K.has('ArrowLeft') || K.has('KeyA') ? 1 : 0), ud = (K.has('ArrowUp') || K.has('KeyW') ? 1 : 0) - (K.has('ArrowDown') || K.has('KeyS') ? 1 : 0);
     const keys = !!(lr || ud), h = keys ? lr : R.analog[0], v = keys ? ud : R.analog[1];
-    R.full = Math.hypot(h, v) > .93 ? R.full + dt : 0;
-    const brisk = R.runOn || K.has('ShiftLeft') || K.has('ShiftRight') || R.full > .60;
+    const brisk = R.runOn || K.has('ShiftLeft') || K.has('ShiftRight');
     return { h, v, keys, speed: Core().SPEED * (brisk ? 2.42 : 1.53) };
   }
 
@@ -241,7 +240,7 @@
     if (opts.walk && !walk) return false; // the story moved on: the caller goes on without a walk
     game()?.close?.();
     window.FreeWalkTown?.prepare?.(4000); // walk-town-look: the films' street models load alongside the map script
-    const R = run = { closed: false, opts, e, plan, walk, time: plan.time, zoom: 1, zoomTarget: 1, yaw: YAW0, keys: new Set(), analog: [0, 0], full: 0, poseT: 0, last: { save: 0, hud: -1, guide: -1 }, perf: { n: 0, sum: 0, max: 0, calls: 0, tris: 0 }, destination: walk ? walk.to : plan.target, story: walk ? walk.to : plan.target, arrived: false };
+    const R = run = { closed: false, opts, e, plan, walk, time: plan.time, zoom: 1, zoomTarget: 1, yaw: YAW0, keys: new Set(), analog: [0, 0], poseT: 0, last: { save: 0, hud: -1, guide: -1 }, perf: { n: 0, sum: 0, max: 0, calls: 0, tris: 0 }, destination: walk ? walk.to : plan.target, story: walk ? walk.to : plan.target, arrived: false };
     R.wasPlaying = e.isPlaying; e.isPlaying = false;
     // ---- overlay (left-to-right in every language; each text line dir="auto")
     const d = el('dialog', 'story-scene free-walk'); d.lang = lang(); d.dataset.kind = 'walk'; d.dataset.story = walk ? 'walk' : plan.target ? 'target' : 'none';
@@ -251,7 +250,7 @@
     const goalOf = () => walk ? t('goal_' + walk.step) : plan.target ? t('goalPlace', { place: targetName(plan.target) }) : plan.done ? t('goalDone') : '', goalText = goalOf();
     const nav = el('section', 'fw-nav'), goal = el('strong', 'fw-goal', goalText), status = el('div', 'fw-nav-status'), arrow = el('span', 'fw-arrow', '➤'), dist = el('strong', 'fw-dist', ''), help = el('span', 'fw-help', t(plan.target ? 'walkHelp' : 'help'));
     arrow.setAttribute('aria-hidden', 'true'); arrow.hidden = true; status.append(arrow, dist); nav.append(goal, status, help); nav.hidden = !goalText;
-    setTimeout(() => nav.classList.add('quiet'), 9000); // the how-to line, then only the objective and the distance
+    goal.dir = 'auto'; dist.dir = 'auto';
     // the stick (GOTR-0122 redesign): a floating stick in the lower-left area, resting at a fixed spot; keys on a computer
     const pad = el('div', 'fw-pad'), stick = el('div', 'fw-stick'), glow = el('span', 'fw-glow'), thumb = el('i', 'fw-knob');
     stick.append(glow, thumb); pad.append(stick); stick.setAttribute('role', 'group'); stick.setAttribute('aria-label', t('stick'));
@@ -262,11 +261,34 @@
     lookPad.setAttribute('role','group'); lookPad.setAttribute('aria-label', t('lookStick'));
     const zoomBox = el('aside', 'fw-zoom'), plus = el('button', '', '+'), minus = el('button', '', '−'); plus.type = minus.type = 'button'; plus.setAttribute('aria-label', t('zoomIn')); minus.setAttribute('aria-label', t('zoomOut')); zoomBox.append(plus, minus);
     const runButton = el('button', 'fw-run', t('runButton')); runButton.type = 'button'; runButton.setAttribute('aria-pressed', 'false');
-    runButton.onclick = () => { if (R.busy) return; R.runOn = !R.runOn; runButton.setAttribute('aria-pressed', String(R.runOn)); };
-    const skip = el('button', 'fw-skip', t('skipWalk')); skip.type = 'button'; skip.hidden = true;
+    const setRun = on => { R.runOn = on; runButton.setAttribute('aria-pressed', String(on)); };
+    const toggleRun = () => { if (!R.busy && !R.closed && !R.lost) setRun(!R.runOn); };
+    let runTouch = null, lastRunTouch = null;
+    // Secondary fingers do not reliably generate a click while the first holds the stick.
+    runButton.onpointerdown = ev => {
+      if (ev.pointerType === 'touch' && !ev.isPrimary && runTouch === null) runTouch = ev.pointerId;
+    };
+    runButton.onpointercancel = ev => { if (runTouch === ev.pointerId) runTouch = null; };
+    runButton.onpointerup = ev => {
+      if (runTouch !== ev.pointerId) return;
+      runTouch = null;
+      const b = runButton.getBoundingClientRect();
+      if (ev.clientX < b.left || ev.clientX > b.right || ev.clientY < b.top || ev.clientY > b.bottom) return;
+      lastRunTouch = { x: ev.clientX, y: ev.clientY, at: performance.now() };
+      toggleRun();
+    };
+    runButton.onclick = ev => {
+      if (lastRunTouch && ev.detail && performance.now() - lastRunTouch.at < 400
+          && Math.hypot(ev.clientX - lastRunTouch.x, ev.clientY - lastRunTouch.y) < 4) {
+        lastRunTouch = null; return;
+      }
+      toggleRun();
+    };
+    const skip = el('button', 'fw-skip', t('skipWalkShort')); skip.type = 'button'; skip.hidden = true; skip.setAttribute('aria-label', t('skipWalk'));
     skip.onclick = () => { if (R.walk && !R.busy && !R.lost) launchTicket(R); };
     const topTools = el('div', 'fw-view-top'); topTools.append(zoomBox, exit);
-    const viewTools = el('div', 'fw-view-tools'); viewTools.append(topTools, runButton, skip);
+    const actionTools = el('div', 'fw-view-actions'); actionTools.append(runButton, skip);
+    const viewTools = el('div', 'fw-view-tools'); viewTools.append(topTools, actionTools);
     const back = el('button', 'fw-story', t('storyReturn')); back.type = 'button'; back.hidden = true; back.onclick = () => close('story');
     const notice = el('p', 'fw-notice', t('loading')); notice.setAttribute('role', 'status');
     const fade = el('div', 'fw-fade active');
@@ -276,7 +298,7 @@
     Object.assign(R, { d, host, goal, nav, arrow, dist, back, notice, fade, stick, thumb, glow, pad, skip });
     // the player's language can change while walking (or be applied after a resumed walk opened at boot): every line follows it
     R.relabel = () => {
-      d.lang = lang(); runButton.textContent = t('runButton'); skip.textContent = t('skipWalk'); exit.textContent = t('exit'); exit.setAttribute('aria-label', t('exitLabel'));
+      d.lang = lang(); runButton.textContent = t('runButton'); skip.textContent = t('skipWalkShort'); skip.setAttribute('aria-label', t('skipWalk')); exit.textContent = t('exit'); exit.setAttribute('aria-label', t('exitLabel'));
       goal.textContent = goalOf(); help.textContent = t(plan.target ? 'walkHelp' : 'help'); keysHint.textContent = t('keysHint'); lookPad.setAttribute('aria-label', t('lookStick')); back.textContent = t('storyReturn');
       stick.setAttribute('aria-label', t('stick')); plus.setAttribute('aria-label', t('zoomIn')); minus.setAttribute('aria-label', t('zoomOut'));
       if (!notice.hidden) notice.textContent = t(R.lost ? 'lost' : 'loading'); R.zone = ''; R.last.hud = -1; R.last.guide = -1;
@@ -296,7 +318,7 @@
     };
     const up = ev => R.keys.delete(ev.code);
     const release = bindMovement(R, host, pad, stick, thumb, glow, lookPad, lookThumb);
-    const blur = () => { R.keys.clear(); release(null, true); R.runOn = false; runButton.setAttribute('aria-pressed','false'); };
+    const blur = () => { R.keys.clear(); release(null, true); runTouch = lastRunTouch = null; setRun(false); };
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', blur);
     const pause = () => { blur(); save(); };
     const hide = () => { if (document.hidden) pause(); };
@@ -627,7 +649,7 @@
       }
       if (K.has('KeyQ')) R.yaw += dt * 1.6; if (K.has('KeyE')) R.yaw -= dt * 1.6;
       if (K.has('KeyQ') || K.has('KeyE')) R.dragAt = ms;
-      const I = movementIntent(R, dt), touchHeld = !!R.touchAim && !I.keys;
+      const I = movementIntent(R), touchHeld = !!R.touchAim && !I.keys;
       // Do not turn the camera behind the player during a touch strafe; wall avoidance still works.
       if (!touchHeld && R.s.walking && ms - (R.dragAt ?? -1e9) > 1500) { const d = Math.atan2(Math.sin(R.s.ry + Math.PI - R.yaw), Math.cos(R.s.ry + Math.PI - R.yaw)); R.yaw += d * (1 - Math.exp(-dt * 1.3)) * (R.walkAmt || 0); }
       let [vx, vz] = C.velocity(I.h, I.v, R.camYaw ?? R.yaw, I.speed);
