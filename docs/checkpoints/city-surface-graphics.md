@@ -1,0 +1,7 @@
+# City surfaces, vegetation and local visual fixes — next DEV slice
+
+**WIP, not published.** Based on verified DEV 2.05 `bb34c94e0ad2bf683bb70571ebe603e504f04ce5`. [Owner scope and sequence](https://github.com/ytcat/fit/issues/49#issuecomment-7277994278). No bump, release, sea/coast or audio on this checkpoint.
+
+- First recoverable slice: separate turf palettes and multi-directional grass blades for street verges, parks and suburban lawns; weathered staggered Old Town stone paving distinct from generic concrete, keeping Market's authored paving. All newly painted detail uses the existing 2048-wide ground atlas in the walking scene. No change to world geometry, paths, shadows, art requests or runtime draw calls.
+- Passing: `node tests/city-park-surface.test.cjs` (material separation, deterministic transforms, real raster walkability) and `node tests/market-park-pond.test.cjs` (related pond/park geometry).
+- Next: validate walk-height day and night images on a phone viewport and compare build cost, pixel palette and exact entire navigable height/walk raster to 2.05. Check outdoors transitions in multiple districts. Then stage better trees, park fixtures, and confirmed visible/physical defects in the same areas; do not ship things that block ordinary walking. See `qa/free-walk-city/park-surfaces.cjs` and the exact 2.05 baseline. Release numbering/cache keys and integrated gate happen only after the scope is ready.

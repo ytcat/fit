@@ -1,6 +1,6 @@
 # Glory of the Ring DEV 2.05 — integrated scope and release handoff
 
-**Not live.** The public DEV rollback baseline is 2.04, PR #57, merge `ce9162fe8341fcd826bae3e025fbc5360769c874`, tree `60bb7aaa777b10049af133e8cd21dc2ab8af122a`. Verify current main and Pages again before publishing. Canonical scope/decisions: [GitHub #49](https://github.com/ytcat/fit/issues/49) and [#58](https://github.com/ytcat/fit/issues/58).
+**Publicly verified.** v2.05 shipped via [PR #59](https://github.com/ytcat/fit/pull/59) at merge `bb34c94e0ad2bf683bb70571ebe603e504f04ce5`; [exact checks, Pages and public smoke](https://github.com/ytcat/fit/issues/49#issuecomment-7278578243). The previous verified rollback baseline was 2.04, PR #57, merge `ce9162fe8341fcd826bae3e025fbc5360769c874`, tree `60bb7aaa777b10049af133e8cd21dc2ab8af122a`. Do not use the pre-release state below as the current live status. Canonical scope/decisions: [GitHub #49](https://github.com/ytcat/fit/issues/49) and [#58](https://github.com/ytcat/fit/issues/58).
 
 | Area | Integrated work | Evidence / limits |
 |---|---|---|

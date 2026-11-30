@@ -4241,7 +4241,34 @@ function cityGroundPatterns(c) {
     }
     for(let k=0;k<360;k++){ctx.fillStyle=k%2?'rgba(102,95,78,.14)':'rgba(247,239,224,.23)';ctx.fillRect(r()*n,r()*n,1,1);}
   });
-  return {asphalt,sidewalk};
+  const oldtown=tile('#a59a8a',(ctx,r,n)=>{
+    // Broad, worn stone setts. Mortar stays visible, but not black.
+    const stone=['#bcb0a0','#b2a594','#c2b7a7','#afa595','#bcad99'];
+    for(let row=0;row<8;row++)for(let col=-1;col<6;col++){
+      const x=col*16+(row%2)*8,y=row*12;
+      ctx.fillStyle=stone[Math.floor(r()*stone.length)];
+      ctx.fillRect(x+.7,y+.75,14.6,10.5);
+      ctx.fillStyle='rgba(233,223,201,.25)';ctx.fillRect(x+1.25,y+1,13,.7);
+      ctx.fillStyle='rgba(90,77,66,.20)';ctx.fillRect(x+1.3,y+10.15,13,.65);
+    }
+    for(let k=0;k<290;k++){ctx.fillStyle=k%2?'rgba(104,91,71,.16)':'rgba(247,238,215,.21)';ctx.fillRect(r()*n,r()*n,1,1);}
+  });
+  const turf=(base,tones)=>tile(base,(ctx,r,n)=>{
+    // Small unequal blades in several directions, not the mineral grain of the road.
+    // Wrap every mark across the tile edge so a repeated tile has no visible seam.
+    for(let k=0;k<760;k++){
+      const x=r()*n,y=r()*n,h=.55+r()*1.65,d=(r()-.5)*1.6;
+      ctx.strokeStyle=tones[k%tones.length];ctx.lineWidth=.34+r()*.24;
+      for(const dx of (x<=2||x>=n-2?[0,x<n/2?n:-n]:[0]))
+        for(const dy of (y<=3?[0,n]:[0])){
+          ctx.beginPath();ctx.moveTo(x+dx,y+dy);ctx.lineTo(x+dx+d,y+dy-h);ctx.stroke();
+        }
+    }
+  });
+  const grass=turf('#83b458',['rgba(54,87,38,.25)','rgba(179,196,110,.24)','rgba(107,143,71,.34)']);
+  const park=turf('#76aa51',['rgba(52,85,40,.28)','rgba(173,190,112,.21)','rgba(99,130,59,.32)']);
+  const lawn=turf('#88b95e',['rgba(62,96,40,.22)','rgba(181,205,118,.25)','rgba(98,139,62,.24)']);
+  return {asphalt,sidewalk,oldtown,grass,park,lawn};
 }
 function paintGround(W) {
   const PX = 2048, cv = canvas(PX, Math.round(PX * GROUND.h / GROUND.w)), c = cv.getContext('2d'), S = PX / GROUND.w;
@@ -4249,10 +4276,10 @@ function paintGround(W) {
   const path = pts => { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1]))); c.closePath(); };
   const line = (pts, w, col, dash) => { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1]))); c.lineWidth = w * S; c.strokeStyle = col; c.lineJoin = 'round'; c.lineCap = 'round'; c.setLineDash(dash ? dash.map(v => v * S) : []); c.stroke(); c.setLineDash([]); };
   const r = mulberry(99);
-  c.fillStyle = PAL.grass; c.fillRect(0, 0, cv.width, cv.height);
+  const pavement=W.walk?cityGroundPatterns(c):{asphalt:PAL.asphalt,sidewalk:PAL.pave,oldtown:PAL.pave,grass:PAL.grass,park:PAL.park,lawn:PAL.lawn};
+  c.fillStyle = pavement.grass; c.fillRect(0, 0, cv.width, cv.height);
   for (let k = 0; k < 2600; k++) { c.globalAlpha = .22; c.fillStyle = r() < .5 ? PAL.grass2 : PAL.grass3; c.beginPath(); c.arc(r() * cv.width, r() * cv.height, 4 + r() * 22, 0, TAU); c.fill(); }
   c.globalAlpha = 1;
-  const pavement=W.walk?cityGroundPatterns(c):{asphalt:PAL.asphalt,sidewalk:PAL.pave};
   // district asphalt: every block expanded by its street width
   for (const b of W.blocks) {
     const pts = roundRect(b.x, b.z, b.w + b.street * 2, b.d + b.street * 2, b.ang, 1.6);
@@ -4262,9 +4289,9 @@ function paintGround(W) {
   // block tops
   for (const b of W.blocks) {
     path(b.pts);
-    if (b.kind === 'park' || b.kind === 'square') { c.fillStyle = PAL.park; c.fill(); }
-    else if (b.district === 'suburb') { c.fillStyle = PAL.lawn; c.fill(); c.save(); path(b.pts); c.clip(); c.strokeStyle = PAL.pave; c.lineWidth = .9 * S; c.stroke(); c.restore(); }
-    else { c.fillStyle = b.kind === 'plaza' ? PAL.plaza : pavement.sidewalk; c.fill(); }
+    if (b.kind === 'park' || b.kind === 'square') { c.fillStyle = pavement.park; c.fill(); }
+    else if (b.district === 'suburb') { c.fillStyle = pavement.lawn; c.fill(); c.save(); path(b.pts); c.clip(); c.strokeStyle = PAL.pave; c.lineWidth = .9 * S; c.stroke(); c.restore(); }
+    else { c.fillStyle = b.kind === 'plaza' ? PAL.plaza : b.district === 'oldtown' ? pavement.oldtown : pavement.sidewalk; c.fill(); }
     if (b.pools) for (const [px, pz, ang] of b.pools) { c.save(); c.translate(X(px), Y(pz)); c.rotate(-ang); c.fillStyle = '#e9e4da'; c.fillRect(-.8 * S, -.5 * S, 1.6 * S, 1 * S); c.fillStyle = '#4fc6e0'; c.fillRect(-.65 * S, -.36 * S, 1.3 * S, .72 * S); c.restore(); }
     if (b.kind === 'park') {
       c.save(); path(b.pts); c.clip();
