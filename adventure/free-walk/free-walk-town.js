@@ -37,13 +37,14 @@
 
   /** Bake the actual fixed collision meshes, independent of renderer visibility,
    * shadow/depth state and mobile render-target limits. No per-frame raster work. */
-  function heightField(scene) {
+  function heightField(scene, options) {
     const T=THREE,nx=Math.round((BOUNDS.x1-BOUNDS.x0)*S/CELL),nz=Math.round((BOUNDS.z1-BOUNDS.z0)*S/CELL);
-    const field=Core().heightRaster({x0:BOUNDS.x0*S,z0:BOUNDS.z0*S,cell:CELL,nx,nz});
+    const field=Core().heightRaster(options?.grid || {x0:BOUNDS.x0*S,z0:BOUNDS.z0*S,cell:CELL,nx,nz});
+    const includes=options?.includes || solidMesh;
     const local=new T.Matrix4(),instance=new T.Matrix4(),p=new T.Vector3();
     scene.updateMatrixWorld(true);
     scene.traverseVisible(o=>{
-      if(!solidMesh(o)||!o.geometry?.attributes.position)return;
+      if(!includes(o)||!o.geometry?.attributes.position)return;
       const {geometry:g}=o,P=g.attributes.position,I=g.index;
       const total=I?.count||P.count,first=Math.max(0,g.drawRange.start),end=Math.min(total,first+g.drawRange.count);
       const c=o.isInstancedMesh?o.count:1,buf=new Float64Array(P.count*3);
@@ -62,6 +63,42 @@
     });
     const {triangle,...data}=field;
     return data;
+  }
+
+  // The procedural Old Town houses are opaque rendered shells, but are not
+  // part of the pedestrian bake. Give sight rays that visit the gym frontage
+  // their own authored roof/facade footprint. Nothing in this layer can alter
+  // walking, traffic, paths, placement, lights or the original city map.
+  function gymCameraHeight(scene) {
+    const house=scene.getObjectByName('walk set gym')?.getObjectByName('houses (map pieces)');
+    if(!house) return undefined;
+    const bounds=new THREE.Box3().setFromObject(house);
+    if(bounds.isEmpty())return undefined;
+    const cell=.25,x0=Math.floor(bounds.min.x/cell)*cell,z0=Math.floor(bounds.min.z/cell)*cell;
+    const nx=Math.ceil((bounds.max.x-x0)/cell),nz=Math.ceil((bounds.max.z-z0)/cell);
+    if(!nx||!nz)return undefined;
+    const {heights}=heightField(house,{grid:{x0,z0,cell,nx,nz},
+      includes:o=>o.isMesh && !o.material?.transparent});
+    return {
+      near:(x,z,d)=>x>=x0-d&&x<=x0+nx*cell+d&&z>=z0-d&&z<=z0+nz*cell+d,
+      top(x,z){
+        const i=Math.floor((x-x0)/cell),j=Math.floor((z-z0)/cell);
+        return i>=0&&i<nx&&j>=0&&j<nz?heights[j*nx+i]:-Infinity;
+      }
+    };
+  }
+
+  function brunoWallContact(gym) {
+    const wall=gym?.userData.brunoFrontWall;
+    if(!wall)return undefined;
+    const a=gym.localToWorld(new THREE.Vector3(wall.a,0,wall.z)), b=gym.localToWorld(new THREE.Vector3(wall.b,0,wall.z));
+    const dx=b.x-a.x,dz=b.z-a.z,len2=dx*dx+dz*dz;
+    const radius=.31,r2=radius*radius;
+    return (x,z)=>{
+      if(x<Math.min(a.x,b.x)-radius||x>Math.max(a.x,b.x)+radius||z<Math.min(a.z,b.z)-radius||z>Math.max(a.z,b.z)+radius)return false;
+      const t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/len2));
+      return (x-a.x-dx*t)**2+(z-a.z-dz*t)**2<r2;
+    };
   }
 
   /** Fixed ground decals, clipped against the same measured solid surfaces used by navigation.
@@ -160,6 +197,8 @@
     /* ---- where a person can stand */
     const t0 = performance.now();
     const field = heightField(scene);
+    const gymCameraShell = gymCameraHeight(scene);
+    const gymWallContact = brunoWallContact(scene.getObjectByName('walk set gym'));
     const msHeight = performance.now() - t0;
     const cellOf = (x, z) => { const i = Math.floor((x - field.x0) / CELL), j = Math.floor((z - field.z0) / CELL); return i < 0 || j < 0 || i >= field.nx || j >= field.nz ? -1 : j * field.nx + i; };
     const segs = [];
@@ -775,7 +814,7 @@
       map.dispose();
     }
     const tileMeshes = () => map.group.children.filter(o => o.userData.tileOf);
-    return { scene, map, grid, cameraCover, wheelDolly, hasFairAttendant:id=>fairStaff?.group.userData.anchors.some(a=>a.id===id)??false, places, targets, roads, trafficRoads, night, update, blocked, snapshot, dispose, park, resume, ready, S, tier,
+    return { scene, map, grid, cameraCover, gymCameraShell, gymWallContact, wheelDolly, hasFairAttendant:id=>fairStaff?.group.userData.anchors.some(a=>a.id===id)??false, places, targets, roads, trafficRoads, night, update, blocked: (x,z)=>gymWallContact?.(x,z)||blocked(x,z), snapshot, dispose, park, resume, ready, S, tier,
       turnProbe:curveRoutes?{curve,pose:carPose,busLoops:()=>trafficRoads.edges.flatMap(e=>(e.fleet?.includes('bus')?[1,-1]:[]).flatMap(dir=>{
         const base={kind:'bus',e:e.id,dir},loop=chooseBusCircuit(base);
         return loop?[{...base,loop,anchor:C.lanePose(trafficRoads,e.id,dir,e.len*.5)}]:[];

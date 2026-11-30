@@ -60,6 +60,13 @@ const words={
   // The upper tool and old practice-options entry now both open only the modern panel.
   await tap(p.locator('#gameModes .gm-fab')); await options.waitFor();
   assert.deepEqual(await options.locator('button span:first-child').allTextContents(),labels.slice(2));
+  const styles=await options.locator('[data-option=resume]').evaluate(b=>{
+    const pseudo=['::before','::after'].map(p=>[getComputedStyle(b,p).content,getComputedStyle(b,p).clipPath]);
+    return {pseudo,rounded:parseFloat(getComputedStyle(b.closest('dialog')).borderRadius),buttonHeight:b.getBoundingClientRect().height};
+  });
+  assert.deepEqual(styles.pseudo,[['none','none'],['none','none']],'no full-dialog slash layers from the home menu');
+  assert.ok(styles.rounded>=16&&styles.buttonHeight>=44);
+
   assert.equal(await p.evaluate(()=>app.engine.isPlaying),false);
   assert.equal(await p.locator('#gameModesList:not([hidden]),#practiceControls[open]').count(),0);
   await tap(options.locator('[data-option=resume]'));await p.waitForFunction(()=>app.engine.isPlaying);

@@ -1,0 +1,37 @@
+name: City Walk camera, controls and Bruno entry
+on:
+  pull_request:
+    paths:
+      - 'adventure/free-walk/**'
+      - 'main-menu.css'
+      - 'qa/free-walk-city/one-stick-follow.cjs'
+      - 'qa/approved-city/bruno-frontage-*.cjs'
+      - '.github/workflows/city-walk-camera-review.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        script:
+          - node qa/free-walk-city/one-stick-follow.cjs
+          - node qa/approved-city/bruno-frontage-entry.cjs
+          - node qa/approved-city/bruno-frontage-entry.cjs --high
+          - GOTR_SNAPSHOT_ONLY=1 node qa/approved-city/bruno-frontage-camera.cjs "$RUNNER_TEMP/fit-bruno-follow" --follow
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: |
+          tools="$RUNNER_TEMP/fit-playwright"
+          npm install --prefix "$tools" --no-save playwright@1.56.1
+          "$tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$tools/node_modules" >> "$GITHUB_ENV"
+      - run: ${{ matrix.script }}

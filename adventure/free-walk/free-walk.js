@@ -111,11 +111,11 @@
     const b = axis + off * u * u * (3 - 2 * u), gain = Math.min(1, (len - dead) / (radius - dead));
     return [Math.abs(Math.sin(b)) < 1e-8 ? 0 : gain * Math.sin(b), Math.abs(Math.cos(b)) < 1e-8 ? 0 : gain * Math.cos(b)];
   }
-  // Preserve the existing automatic wall offset until neutral, not the
-  // screen direction: the other thumb may still orbit the camera deliberately.
+  // Remember the wall offset for deliberate two-thumb orbit. Walking uses a
+  // separate world basis so the default following camera cannot steer itself.
   function aimTouch(R, analog) {
     R.analog = analog;
-    if (!Math.hypot(...analog)) R.touchAim = null;
+    if (!Math.hypot(...analog)) { R.touchAim = null; if (!R.moveBasis?.keys) R.moveBasis = null; }
     else if (!R.touchAim) R.touchAim = { offset: angleDelta(R.camYaw ?? R.yaw, R.yaw) };
   }
   function tiltLook(R, amount) {
@@ -126,15 +126,15 @@
     const capture = (surface, id) => { try { surface.setPointerCapture?.(id); } catch { /* contact already ended */ } };
     const uncapture = (surface, id) => { try { if (surface.hasPointerCapture?.(id)) surface.releasePointerCapture(id); } catch { /* already released */ } };
     function release(ev, stop = false) {
-      if (orbit && (!ev || ev.pointerId === orbit.id)) { const o = orbit; orbit = null; uncapture(host, o.id); }
+      if (orbit && (!ev || ev.pointerId === orbit.id)) { const o = orbit; orbit = null; R.manualOrbit = false; uncapture(host, o.id); }
       if (look && (!ev || ev.pointerId === look.id)) {
         const o = look; look = null; R.lookStick = null; uncapture(lookPad, o.id);
-        lookThumb.style.transform = ''; lookPad.classList.remove('active'); R.dragAt = performance.now();
+        lookThumb.style.transform = ''; lookPad.classList.remove('active');
       }
       if (ev && (!move || ev.pointerId !== move.id)) return;
       if (move) { const m = move; move = null; uncapture(m.surface, m.id); }
       aimTouch(R, [0, 0]); R.blockedTouch = 0;
-      if (stop) { R.pace = null; R.touchPace = null; }
+      if (stop) { R.pace = null; R.touchPace = null; R.moveBasis = null; }
       thumb.style.transform = 'translate(-50%,-50%)'; glow.style.opacity = '0';
       stick.style.left = stick.style.top = ''; pad.classList.remove('active'); pad.classList.remove('blocked');
     }
@@ -144,12 +144,12 @@
         const dx = ev.clientX - look.x, dy = ev.clientY - look.y, l = Math.max(1, Math.hypot(dx, dy) / look.r);
         R.lookStick = touchInput(dx, dy, look.r);
         lookThumb.style.transform = `translate(calc(-50% + ${dx / l}px),calc(-50% + ${dy / l}px))`;
-        R.dragAt = performance.now(); return;
+        return;
       }
       if (orbit?.id === ev.pointerId) {
         R.yaw -= (ev.clientX - orbit.x) * .008;
         if (orbit.finger) tiltLook(R, (ev.clientY - orbit.y) * .007);
-        orbit.x = ev.clientX; orbit.y = ev.clientY; R.dragAt = performance.now(); return;
+        orbit.x = ev.clientX; orbit.y = ev.clientY; return;
       }
       if (move?.id !== ev.pointerId) return;
       ev.preventDefault();
@@ -169,7 +169,7 @@
         ev.preventDefault();
         const b = lookPad.getBoundingClientRect();
         look = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, r: Math.max(22, b.width * .29) };
-        R.lookStick = [0, 0]; R.dragAt = performance.now();
+        R.lookStick = [0, 0];
         lookPad.classList.add('active'); capture(lookPad, ev.pointerId); return;
       }
       const finger = ev.pointerType === 'touch' || ev.pointerType === 'pen';
@@ -177,7 +177,7 @@
       if (view && (!finger || ev.clientX >= view.left + view.width * .67)) {
         if (orbit || look) return;
         if (finger) ev.preventDefault();
-        orbit = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, finger }; R.dragAt = performance.now();
+        orbit = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, finger }; R.manualOrbit = true;
         capture(host, ev.pointerId); return;
       }
       if (move) return;
@@ -212,7 +212,19 @@
     const K = R.keys, lr = (K.has('ArrowRight') || K.has('KeyD') ? 1 : 0) - (K.has('ArrowLeft') || K.has('KeyA') ? 1 : 0), ud = (K.has('ArrowUp') || K.has('KeyW') ? 1 : 0) - (K.has('ArrowDown') || K.has('KeyS') ? 1 : 0);
     const keys = !!(lr || ud), h = keys ? lr : R.analog[0], v = keys ? ud : R.analog[1];
     const brisk = R.runOn || K.has('ShiftLeft') || K.has('ShiftRight');
-    return { h, v, keys, speed: Core().SPEED * (brisk ? 2.42 : 1.53) };
+    return { h, v, keys, speed: Core().SPEED * (brisk ? 3.2 : 1.53) };
+  }
+
+  // Latch a heading per deliberate thumb direction. Recomputing from the
+  // already-turning camera on every frame would turn a held left stick into a circle.
+  function movementBasis(R, I, manual) {
+    const view = R.camYaw ?? R.yaw;
+    if (Math.hypot(I.h, I.v) < .0001) { R.moveBasis = null; return view; }
+    const bearing = Math.atan2(I.h, I.v), previous = R.moveBasis;
+    if (manual || !previous || previous.keys !== I.keys || Math.abs(angleDelta(bearing, previous.bearing)) >= .45) {
+      R.moveBasis = { bearing, yaw: view, keys: I.keys };
+    }
+    return R.moveBasis.yaw;
   }
 
   // Finger steering responds immediately; only speed eases. The visual body still turns smoothly and
@@ -255,7 +267,10 @@
     // ---- overlay (left-to-right in every language; each text line dir="auto")
     const d = el('dialog', 'story-scene free-walk'); d.lang = lang(); d.dataset.kind = 'walk'; d.dataset.story = walk ? 'walk' : plan.target ? 'target' : 'none';
     const host = el('div', 'story-host');
-    const exit = el('button', 'fw-exit', t('exit')); exit.type = 'button'; exit.setAttribute('aria-label', t('exitLabel')); exit.onclick = () => { if (R.town && !R.busy && !R.lost && window.FreeWalkNav) openCityMap(); else close('map'); };
+    const icon = paths => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+paths+'</svg>';
+    const exit = el('button', 'fw-exit'), mapWord=el('span','fw-tool-word',t('exit'));
+    exit.innerHTML=icon('<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5m6-11V20"/>');exit.append(mapWord);
+    exit.type = 'button'; exit.setAttribute('aria-label', t('exitLabel')); exit.onclick = () => { if (R.town && !R.busy && !R.lost && window.FreeWalkNav) openCityMap(); else close('map'); };
     // the objective: set by the game from the story (owner 2026-11-25: "The game should select for me")
     const goalOf = () => walk ? t('goal_' + walk.step) : plan.target ? t('goalPlace', { place: targetName(plan.target) }) : plan.done ? t('goalDone') : '', goalText = goalOf();
     const nav = el('section', 'fw-nav'), goal = el('strong', 'fw-goal', goalText), status = el('div', 'fw-nav-status'), arrow = el('span', 'fw-arrow'), dist = el('strong', 'fw-dist', ''), help = el('span', 'fw-help', t(plan.target ? 'walkHelp' : 'help'));
@@ -271,7 +286,9 @@
     lookStick.append(lookThumb); lookPad.append(lookStick);
     lookPad.setAttribute('role','group'); lookPad.setAttribute('aria-label', t('lookStick'));
     const zoomBox = el('aside', 'fw-zoom'), plus = el('button', '', '+'), minus = el('button', '', '−'); plus.type = minus.type = 'button'; plus.setAttribute('aria-label', t('zoomIn')); minus.setAttribute('aria-label', t('zoomOut')); zoomBox.append(plus, minus);
-    const runButton = el('button', 'fw-run', t('runButton')); runButton.type = 'button'; runButton.setAttribute('aria-pressed', 'false');
+    const runButton = el('button', 'fw-run'), runWord=el('span','fw-tool-word',t('runButton'));
+    runButton.innerHTML=icon('<path d="m4 7 5 5-5 5m7-10 5 5-5 5"/>');runButton.append(runWord);
+    runButton.type = 'button'; runButton.setAttribute('aria-pressed', 'false');
     const setRun = on => { R.runOn = on; runButton.setAttribute('aria-pressed', String(on)); };
     const toggleRun = () => { if (!R.busy && !R.closed && !R.lost) setRun(!R.runOn); };
     let runTouch = null, lastRunTouch = null;
@@ -297,7 +314,7 @@
     };
     const skip = el('button', 'fw-skip', t('skipWalkShort')); skip.type = 'button'; skip.hidden = true; skip.setAttribute('aria-label', t('skipWalk'));
     skip.onclick = () => { if (R.walk && !R.busy && !R.lost) launchTicket(R); };
-    const options = el('button','fw-options','⋯'); options.type='button';options.setAttribute('aria-haspopup','dialog');
+    const options = el('button','fw-options');options.innerHTML=icon('<path d="M5 6h14M5 12h14M5 18h14"/>'); options.type='button';options.setAttribute('aria-haspopup','dialog');
     options.setAttribute('aria-label',window.GameMainMenu?.optionLabel() || 'Options');
     options.onclick=()=>{R.keys.clear();release(null,true);window.GameMainMenu?.options({walk:true});};
     const topTools = el('div', 'fw-view-top'); topTools.append(zoomBox, exit, options);
@@ -340,7 +357,7 @@
     Object.assign(R, { d, host, goal, nav, arrow, dist, back, notice, fade, stick, thumb, glow, pad, skip });
     // the player's language can change while walking (or be applied after a resumed walk opened at boot): every line follows it
     R.relabel = () => {
-      d.lang = lang(); options.setAttribute('aria-label',window.GameMainMenu?.optionLabel()||'Options'); runButton.textContent = t('runButton'); skip.textContent = t('skipWalkShort'); skip.setAttribute('aria-label', t('skipWalk')); exit.textContent = t('exit'); exit.setAttribute('aria-label', t('exitLabel'));
+      d.lang = lang(); options.setAttribute('aria-label',window.GameMainMenu?.optionLabel()||'Options'); runWord.textContent = t('runButton'); skip.textContent = t('skipWalkShort'); skip.setAttribute('aria-label', t('skipWalk')); mapWord.textContent = t('exit'); exit.setAttribute('aria-label', t('exitLabel'));
       goal.textContent = goalOf(); help.textContent = t(plan.target ? 'walkHelp' : 'help'); keysHint.textContent = t('keysHint'); lookPad.setAttribute('aria-label', t('lookStick')); back.textContent = t('storyReturn'); shop.textContent=t('ottoEnter');
       stick.setAttribute('aria-label', t('stick')); plus.setAttribute('aria-label', t('zoomIn')); minus.setAttribute('aria-label', t('zoomOut'));
       updateGoal();paintRouteHelp();R.cityMap?.paint();
@@ -566,7 +583,8 @@
   // camera sideways, but must not physically shorten the boom or drive its pitch over the Fighter.
   function cameraRay(town, x0, y0, z0, yaw, pitch, distance, foliage = true, overhead = false) {
     const g = town.grid, dx = Math.sin(yaw) * Math.cos(pitch), dz = Math.cos(yaw) * Math.cos(pitch), dy = Math.sin(pitch);
-    const n = Math.ceil(distance / .38);
+    const n = Math.ceil(distance / .38), gym = town.gymCameraShell;
+    const extraTop = gym?.near(x0,z0,distance+.54) ? gym.top : null;
     const wheel = Math.min(1, (town.wheelDolly?.(x0,z0) || 0) / .42);
     function obstruction(f) {
       const x = x0 + dx * f, y = y0 + dy * f, z = z0 + dz * f;
@@ -579,9 +597,13 @@
       // adjacent roof cells even when they are well outside the near plane.
       // Keep the centre and a conservative .19 m physical eye footprint.
       const radius = scale * (overhead ? .35 : 1);
-      for (const [a, b] of CAMERA_BODY) if (g.top(x + a * radius, z + b * radius) > y - margin) {
-        if (!g.allowed(x + a * radius, z + b * radius)) return 1;
-        kind = 2;
+      for (const [a, b] of CAMERA_BODY) {
+        const sx=x+a*radius,sz=z+b*radius;
+        if (extraTop && extraTop(sx,sz)>y-margin) return 1;
+        if (g.top(sx,sz)>y-margin) {
+          if (!g.allowed(sx,sz)) return 1;
+          kind = 2;
+        }
       }
       return kind;
     }
@@ -662,7 +684,7 @@
     // Once the orbit reaches eye level, tilt the lens toward the sky instead of lowering the
     // camera through the street. Leave some foreground and the Fighter visible for orientation.
     const orbitPitch = Math.max(PITCH_ORBIT_MIN, target);
-    const lock = !snap ? R.touchAim?.offset : undefined;
+    const lock = !snap && R.manualLook ? R.touchAim?.offset : undefined;
     const selected = lock === undefined
       ? cameraView(R.town, x, y, z, R.yaw, d, snap ? 0 : R.camOffset, orbitPitch)
       : { ...cameraRay(R.town, x, y, z, R.yaw + lock, orbitPitch, d), yaw: R.yaw + lock, off: lock, pitch: orbitPitch };
@@ -680,14 +702,19 @@
     R.camOffset = best.off;
     const easy = snap || R.camYaw === undefined;
     const yawStep = easy ? 0 : angleDelta(best.yaw, R.camYaw) * (1 - Math.exp(-dt * 9));
-    const yaw = easy ? best.yaw : R.camYaw + Math.max(-3.4 * dt, Math.min(3.4 * dt, yawStep));
+    let yaw = easy ? best.yaw : R.camYaw + Math.max(-3.4 * dt, Math.min(3.4 * dt, yawStep));
     const vx = R.camVX || 0, vz = R.camVZ || 0, moving = Math.hypot(vx, vz) > .8;
     const g = R.town.grid, reference = best.pitch;
     const atAngle=(x,y,z,yaw,p,d)=>cameraRay(R.town,x,y,z,yaw,p,d,false,p>=1.18);
     let pitch = easy || R.camP === undefined ? reference : R.camP + (reference - R.camP) * (1 - Math.exp(-dt * 10));
     const overhead = 1.565, useHigh = !easy && !R.maze?.active && dolly < .2 && reference >= .30;
-    let occluded = false, threatX=x, threatZ=z;
-    if (useHigh && (moving || best.free < 3 || R.highCamera)) {
+    let occluded = false, threatX=x, threatZ=z, threatYaw=yaw;
+    // The normal follow ease can sweep across an opaque frontage even
+    // though its final bearing is clear. At Bruno preflight the actual yaw
+    // arc before the collision limit starts pulling the boom toward the lion.
+    const liveGymTurn=useHigh && !R.manualLook && R.moveBasis && Math.hypot(vx,vz)>.29
+      && R.town.gymCameraShell?.near(x,z,d+.54) && Math.abs(angleDelta(best.yaw,yaw))>.14;
+    if (useHigh && (moving || liveGymTurn || best.free < 3 || R.highCamera)) {
       const forward = moving ? [.32, .65, .99, 1.33] : [];
       const neutral = cameraRay(R.town,x,y,z,yaw,reference,d,false);
       occluded = neutral.free < 3;
@@ -709,13 +736,24 @@
         occluded=hit.free<3;
         if(occluded){threatX=x+vx*reach;threatZ=z+vz*reach;}
       }
+      if (liveGymTurn) {
+        const delta=angleDelta(best.yaw,yaw);
+        for(const t of [.10,.22]){
+          const heading=yaw+Math.max(-3.4*t,Math.min(3.4*t,delta*(1-Math.exp(-9*t))));
+          const px=x+vx*t,pz=z+vz*t;
+          if(!g.allowed(px,pz))continue;
+          if(atAngle(px,y,pz,heading,reference,d).free<Math.min(d*.68,7.6)){
+            occluded=true;threatX=px;threatZ=pz;threatYaw=heading;
+          }
+        }
+      }
       if (occluded) {
         const open=Math.min(d,10.1);
         // Prefer an oblique view. Go close to vertical only when the
         // same-bearing oblique rail is blocked as we approach the obstacle.
         const candidate=[.92,1.06,1.18,1.30,1.41,1.50,overhead].find(p=>
           p>reference+.06 && atAngle(x,y,z,yaw,p,d).free>=open
-            && atAngle(threatX,y,threatZ,yaw,p,d).free>=open);
+            && atAngle(threatX,y,threatZ,threatYaw,p,d).free>=open);
         if(candidate!==undefined){R.highCamera=.58; R.highTarget=candidate;}
         else if(atAngle(x,y,z,yaw,overhead,d).free>=Math.min(d,4.8)){R.highCamera=.58;R.highTarget=overhead;}
       } else R.highCamera = Math.max(0,(R.highCamera||0)-dt);
@@ -725,7 +763,13 @@
         // Use the shallower safe pitch if possible; no horizontal orbit is
         // added by this fallback, so held steering never changes.
         const preferred=Math.min(d,Math.max(4.8,(R.camD||d)-.30));
-        const trial=atAngle(x,y,z,yaw,pitch,d);
+        let trial=atAngle(x,y,z,yaw,pitch,d);
+        if(liveGymTurn&&trial.free<preferred){
+          const waiting=atAngle(x,y,z,R.camYaw,pitch,d);
+          // Keep the visible side for this step while a safe rail rises.
+          // Never pin yaw when even the old angle is already blocked.
+          if(waiting.free>=preferred){yaw=R.camYaw;trial=waiting;}
+        }
         if(trial.free<preferred) {
           const escape=atAngle(x,y,z,yaw,overhead,d);
           const required=Math.min(preferred,escape.free);
@@ -867,14 +911,12 @@
       const K = R.keys;
       if (R.lookStick) {
         const [h, v] = R.lookStick;
-        R.yaw -= h * 2.25 * dt; tiltLook(R, -v * 1.45 * dt); R.dragAt = ms;
+        R.yaw -= h * 2.25 * dt; tiltLook(R, -v * 1.45 * dt);
       }
       if (K.has('KeyQ')) R.yaw += dt * 1.6; if (K.has('KeyE')) R.yaw -= dt * 1.6;
-      if (K.has('KeyQ') || K.has('KeyE')) R.dragAt = ms;
+      const manual = R.manualLook = !!(R.lookStick || R.manualOrbit || K.has('KeyQ') || K.has('KeyE'));
       const I = movementIntent(R), touchHeld = !!R.touchAim && !I.keys;
-      // Do not turn the camera behind the player during a touch strafe; wall avoidance still works.
-      if (!touchHeld && R.s.walking && ms - (R.dragAt ?? -1e9) > 1500) { const d = Math.atan2(Math.sin(R.s.ry + Math.PI - R.yaw), Math.cos(R.s.ry + Math.PI - R.yaw)); R.yaw += d * (1 - Math.exp(-dt * 1.3)) * (R.walkAmt || 0); }
-      let [vx, vz] = C.velocity(I.h, I.v, R.camYaw ?? R.yaw, I.speed);
+      let [vx, vz] = C.velocity(I.h, I.v, movementBasis(R, I, manual), I.speed);
       // A cardinal drag must not slide in a visibly different direction when a solid rejects one world component.
       // Diagonal gestures and desktop input can still follow an edge.
       let steer = '';
@@ -891,6 +933,12 @@
       town.grid.move(R.s, vx, vz, dt, town.blocked, steer, R.maze?.allowed);
       R.maze?.tick();
       R.camVX = (R.s.x - oldX) / dt; R.camVZ = (R.s.z - oldZ) / dt;
+      // Track real travel, not the avatar's intended yaw against a wall.
+      // When stationary keep the last framing and the manual pitch setting.
+      if (R.moveBasis && !manual && Math.hypot(R.camVX,R.camVZ) > .30) {
+        const heading=Math.atan2(-R.camVX,-R.camVZ);
+        R.yaw += angleDelta(heading,R.yaw);
+      }
       const speed = Math.hypot(vx, vz);
       const obstructed = touchHeld && speed > .4 && Math.hypot(R.camVX, R.camVZ) < .12 * speed;
       R.blockedTouch = obstructed ? (R.blockedTouch || 0) + dt : 0;

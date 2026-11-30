@@ -1068,6 +1068,7 @@ User tested the published build. Wording below is the user's request, lightly cl
 - **Check against v1.99 first:** ChatGPT's v1.99 (PR #47) added dual touch controls, a faster sprint, safer traffic and a pedestrian-only Market Row, and may already cover part of this. Test on the live build before working on it.
 
 ### GOTR-0135 — Free walk camera: super zoom into the lion's hair near objects
+- **Bruno frontage follow-up (DEV 2.07):** [Actual native-touch façade repro and scoped fix](../checkpoints/bruno-frontage-camera.md). Separate from prior Market hold and general chase steering; not yet released.
 - **Reported:** 2026-11-25 (owner manual QA on v1.97/v1.98, iPhone: "If i get close to object it do super zoom into the lion and i see his hair only and not the street at all, for example it happens a lot in the market").
 - **Status:** OPEN — owner paused development 2026-11-25 ("stop the development for now ... I will continue in few days"); investigate first, a report is not proof of root cause.
 - **Likely area:** the walk camera's collision pull-in (free-walk.js camera vs stalls/awnings). Expect: the camera keeps a minimum distance / goes up or fades occluders instead of collapsing onto the head.
