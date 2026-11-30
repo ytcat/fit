@@ -47,7 +47,6 @@
   default:{base:'#d3ad57',ink:'#17191d',edge:'#17191d',tag:'#17191d',tagInk:'#e3bb5c',draw:'pinstripes'},
   midnight:{base:'#1b2742',ink:'#f2efe6',edge:'#f2efe6',stripe:'#c8283a',tag:'#f2efe6',tagInk:'#1b2742',draw:'racing'},
   jade:{base:'#1f7d6c',ink:'#e3bb5c',edge:'#101417',tag:'#101417',tagInk:'#58c7ad',draw:'chevrons'},
-  otto_brass:{base:'#49302a',base2:'#603e30',ink:'#d2a760',edge:'#ad8549',tag:'#332420',tagInk:'#e7bf72',draw:'pinstripes'},
   sunrise:{base:'#e9792f',base2:'#f2b544',ink:'#5a1d12',edge:'#f6d27a',tag:'#f6d27a',tagInk:'#5a1d12',draw:'wordmark'}};
  const bandTextures=new Map();
  function canvas(w,h){const c=(globalThis.document||{}).createElement?.('canvas');if(!c)return null;c.width=w;c.height=h;return c;}

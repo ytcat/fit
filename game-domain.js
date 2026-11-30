@@ -4,6 +4,7 @@
  const worldRules=typeof module!=='undefined'?require('./game-world.js'):window.GameWorld;
  const iqRules=typeof module!=='undefined'?require('./fight-iq.js'):window.FightIQ;
  const adventureRules=typeof module!=='undefined'?require('./adventure-progress.js'):window.AdventureProgress;
+ const mazeRules=typeof module!=='undefined'?require('./adventure/fair-maze-domain.js'):window.FairMazeDomain;
  const accessories=typeof module!=='undefined'?require('./game-accessories.js'):window.GameAccessories;
  const venueIds=Object.freeze(['default','neon_strip','harbor_dome','street','boxing_club','underground','docks','regional','championship']);
  const slots=['gloves','shorts','boots','belt'],species=['lion','rabbit'];
@@ -11,12 +12,6 @@
  // Belt-slot items are designed boxing-trunk waistbands (GOTR-0030); ids, prices and saves are unchanged.
  const waistbands={en:{default:'Gold pinstripe',midnight:'Navy racing stripe',jade:'Jade chevron',sunrise:'Sunrise wordmark'},he:{default:'פסי זהב',midnight:'פס מרוץ כחול',jade:'זיגזג ירקן',sunrise:'זריחה עם כיתוב'},ru:{default:'Золотая полоска',midnight:'Синяя с полосой',jade:'Нефритовый зигзаг',sunrise:'Рассвет с надписью'}};
  const catalog=slots.flatMap(slot=>palette.map(([variant,price,color])=>({id:slot+'_'+variant,slot,variant,price,color:variant==='default'?{gloves:0xc53d32,shorts:0x202535,boots:0x202535,belt:0xd8ad4a}[slot]:color,species:[...species],name:(slot==='belt'?'Waistband · '+waistbands.en[variant]:slot[0].toUpperCase()+slot.slice(1)+' · '+variant),names:slot==='belt'?{en:'Waistband · '+waistbands.en[variant],he:'רצועת מותניים · '+waistbands.he[variant],ru:'Пояс шорт · '+waistbands.ru[variant]}:{en:slot+' · '+variant,he:({gloves:'כפפות',shorts:'מכנסיים',boots:'נעליים'}[slot])+' · '+({default:'בסיס',midnight:'חצות',jade:'ירקן',sunrise:'זריחה'}[variant]),ru:({gloves:'Перчатки',shorts:'Шорты',boots:'Ботинки'}[slot])+' · '+({default:'базовый',midnight:'полночь',jade:'нефрит',sunrise:'рассвет'}[variant])}})));
- // Otto's same-store stock: ordinary gear IDs use the same wallet, inventory and equipment actions.
- catalog.push(
-  {id:'gloves_otto_crimson',slot:'gloves',variant:'otto_crimson',price:40,color:0xb9222c,species:[...species],ottoStock:true,
-   name:'Otto’s Crimson Gloves',names:{en:'Crimson gloves',he:'כפפות ארגמן',ru:'Багровые перчатки'}},
-  {id:'belt_otto_brass',slot:'belt',variant:'otto_brass',price:55,color:0xb99152,species:[...species],ottoStock:true,
-   name:'Otto’s Brass-Trim Belt',names:{en:'Brass-trim belt',he:'חגורה בגימור פליז',ru:'Пояс с латунной отделкой'}});
  const delivery=typeof module!=='undefined'?require('./adventure/story/gym-delivery-core.js'):window.GymDeliveryCore;
  const deliverySlots={glove:'gloves',boot:'boots',shorts:'shorts'};
  for(const item of delivery?.ITEMS||[])if(deliverySlots[item.family]){
@@ -119,6 +114,7 @@
   if(!Array.isArray(g.ledger)||g.ledger.length>20020)fail('Invalid ledger.');
   const seen=new Set();let coins=0,xp=0;
   for(const t of g.ledger){if(!t||typeof t.id!=='string'||t.id.length>240||seen.has(t.id)||!['baseline','earn','spend','grant'].includes(t.type)||!Number.isSafeInteger(t.coins)||Math.abs(t.coins)>1e6||!integer(t.xp,1e8)||typeof t.rule!=='string'||(t.type==='spend'?(t.coins>=0||t.xp!==0):t.coins<0)||(t.type==='baseline'&&t.coins!==0)||(t.type==='grant'&&(t.coins!==0||t.xp!==0||t.rule!==grantRule||!/^(purchase|accessory):/.test(t.id))))fail('Invalid ledger transaction.');seen.add(t.id);coins+=t.coins;xp+=t.xp;if(coins<0)fail('Negative coin balance.');}
+  mazeRules?.validate(g);
   if(xp!==p.boxers.lion.xp+p.boxers.rabbit.xp||!g.ledger.length||g.ledger[0].type!=='baseline')fail('XP ledger does not match career.');
   for(const event of g.processed)if(!seen.has('reward:'+event))fail('Missing reward transaction.');
   for(const t of g.ledger)if(t.comboId!==undefined||t.id.startsWith('purchase:combo:')){const c=combos.find(c=>c.id===t.comboId);if(!c||t.id!==comboPurchase(c.id)||!(t.type==='grant'||c.price&&t.type==='spend'&&t.coins===-c.price&&t.rule==='combo-shop-v1')||!g.combos.owned.includes(c.id))fail('Invalid combo purchase.');}
@@ -138,6 +134,7 @@
  }
  function action(g,a,p){
   if(!a||typeof a!=='object')fail('Invalid action.');
+  if(a.type==='fair-maze'){if(!mazeRules||!p)fail('The maze is unavailable.');return mazeRules.apply(g,a,p,wallet(g).coins);}
   if(a.type==='cup'){if(!cupRules||!p)fail('Local cups are unavailable.');if(!['start','resume','bind','abandon'].includes(a.cupAction))fail('Unknown cup action.');if(!g.cup)g.cup=cupRules.fresh();const result=cupRules.action(g.cup,{...a,type:a.cupAction},{profileId:p.id,history:g.history,ledger:g.ledger});if(a.cupAction==='bind'&&g.world)g.world.opportunity=null;return result;}
   if(a.type==='iq'){if(!iqRules||!p||!species.includes(a.species))fail('Learning is unavailable.');if(g.ledger.length>=20015)fail('History is full. Export a backup.');if(!g.learning)g.learning=iqRules.fresh();const result=iqRules.apply(g.learning,{...a,type:a.iqAction,usernameProfileId:p.id});if(result.transaction){g.ledger.push({...result.transaction,species:a.species});p.boxers[a.species].xp+=result.earnedXP;}return result;}
   if(a.type==='venue'){if(!venueIds.includes(a.venueId))fail('Unknown arena style.');g.venue=a.venueId;return {venueId:g.venue};}

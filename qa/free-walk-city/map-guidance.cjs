@@ -43,10 +43,10 @@ const {chromium}=require('playwright'),{serve,boot}=require('./serve.cjs');
      const t=performance.now(),r=find(from,to,opts);window.routeQA={p,r,from,to,ms:performance.now()-t};return r;
     };return p;};
    });
-   await page.evaluate(()=>{
+   await page.evaluate(async()=>{
     const g=ringfighterGame,ctx={store:g.store,startFight:g.startFight,startTraining:g.startTraining,change:a=>{const r=g.store.gameAction(a);if(r.ok)g.apply?.();return r.ok;}};
     for(const id of AdventureProgress.dreamSteps){if(id==='dream_gym_talk')break;
-     if(!AdventureProgress.dreamDone(g.store.game(),id))AdventureOldTown.devSkip(ctx,id);}
+     if(!AdventureProgress.dreamDone(g.store.game(),id))await AdventureOldTown.devSkip(ctx,id);}
     document.querySelectorAll('dialog[open]').forEach(d=>d.close());AdventureOldTown.closeBeat();
     window.initialWalkPromise=FreeWalk.open({walk:'dream_gym_talk',look:'day'}).then(ok=>{window.initialWalkOK=ok;return ok;}).catch(e=>{window.initialWalkError=String(e);});
     return true;
@@ -145,14 +145,14 @@ const {chromium}=require('playwright'),{serve,boot}=require('./serve.cjs');
       ['docks_fight','docks_quay','otto','fight_prep'],
       ['advanced_training','bruno','market_stall','docks_fight']
     ]){
-     const start=await page.evaluate(({step,origin,prior})=>{
+     const start=await page.evaluate(async({step,origin,prior})=>{
       const st=ringfighterGame.store,A=AdventureProgress;
       const ids=A.dreamSteps.slice(0,A.dreamSteps.indexOf(prior)+1).flatMap(id=>id==='first_brick'?[id,'clean_gym']:[id]);
       for(const id of ids) {
        if(A.dreamDone(st.game(),id))continue;
        const m=A.missions.find(v=>v.id===id);
        const action=AdventureOldTown.devSkipAction(id)||(m&&{type:'adventure',adventure:'mission',missionId:id,measured:{[m.metric]:m.thresholds[0]}});
-       const result=action&&st.gameAction(action);if(!result?.ok)throw Error('cannot advance '+id+': '+(result?.error||'no action'));
+       const result=action&&await (st.actionAsync?.(action)??st.gameAction(action));if(!result?.ok)throw Error('cannot advance '+id+': '+(result?.error||'no action'));
       }
       const current=StoryFlow.state(st.game(),1).current?.id;if(current!==step)throw Error('expected '+step+', got '+current);
       const t=FreeWalk.qa.town,p=t.targets[origin];if(!FreeWalk.qa.teleport(p.x,p.z))throw Error('blocked origin '+origin);

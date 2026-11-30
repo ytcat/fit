@@ -167,16 +167,16 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       // Gym films stage action after the closing subtitle. Other conversation films retain their existing tap-to-close behavior.
       if (next || !scene0.playTailAfterDialogue) run.t = Math.max(run.t, next ? next.t : scene0.duration);
     };
-    const onKey = ev => { if (ev.key === 'Escape') { ev.preventDefault(); finish({ skipped: true }); } else if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); advance(); } };
+    const onKey = ev => { if (ev.key === 'Escape') { ev.preventDefault(); if(!run.buying)finish({ skipped: true }); } else if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); advance(); } };
     window.addEventListener('keydown', onKey);
-    d.addEventListener('cancel', ev => { ev.preventDefault(); finish({ skipped: true }); });
-    skip.addEventListener('click', ev => { ev.stopPropagation(); skipNow(); }); skip.addEventListener('pointerdown', ev => ev.stopPropagation());
+    d.addEventListener('cancel', ev => { ev.preventDefault(); if(!run.buying)finish({ skipped: true }); });
+    skip.addEventListener('click', ev => { ev.stopPropagation(); if(!run.buying)skipNow(); }); skip.addEventListener('pointerdown', ev => ev.stopPropagation());
     d.addEventListener('pointerdown', advance);
     buyBtn.addEventListener('pointerdown', ev => ev.stopPropagation());
-    buyBtn.addEventListener('click', ev => {
+    buyBtn.addEventListener('click', async ev => {
       ev.stopPropagation(); if (run.closed || run.bought || run.buying) return; run.buying = true;
-      let ok = false; try { ok = typeof opts.onBuy === 'function' ? !!opts.onBuy() : true; } catch (x) { console.warn('dream buy', x); }
-      run.buying = false; buyBtn.hidden = true;
+      let ok = false; try { ok = typeof opts.onBuy === 'function' ? !!(await opts.onBuy()) : true; } catch (x) { console.warn('dream buy', x); }
+      run.buying = false; if(run.closed)return; buyBtn.hidden = true;
       if (ok) { run.bought = true; run.ack = Math.max(run.ack, scene0.lines.reduce((n, q, i) => q.t <= scene0.buy.t ? i : n, -1)); } else finish({ skipped: true, bought: false });
     });
 

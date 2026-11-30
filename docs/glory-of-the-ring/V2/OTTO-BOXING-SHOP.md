@@ -4,10 +4,10 @@ Use **Shop** in the Adventure header to enter directly, or walk to the red door 
 
 | Featured gear | Slot | Coins |
 | --- | --- | ---: |
-| Crimson gloves | Gloves | 40 |
-| Brass-trim belt | Belt | 55 |
+| Oxblood gloves | Gloves | 36 |
+| Navy racing stripe belt | Belt | 25 |
 
-The existing shop and player account own every purchase. Buy and Equip remain separate actions; equipped gear carries into Adventure bouts and the normal Shop can re-equip owned items. There is no second wallet or combat-stat bonus. Development builds still follow the existing free-grant rule.
+The existing shop and player account own every purchase. Buy and Equip remain separate actions; equipped gear carries into Adventure bouts and the normal Shop can re-equip owned items. There is no second wallet or combat-stat bonus. Both featured items are from the 2.04 stock, so their purchases also survive the 2.04 rollback. Development builds still follow the existing free-grant rule.
 
 Canonical doorway is `town.targets.otto` (world metres, already snapped to the walk grid), built from Market `(u=44,w=4.2)` and then offset by `(x=.9,z=1.5)` in the facade's local frame. Do not create a second map location for the equipment outlet; it shares Otto's story doorway.
 

@@ -17,6 +17,7 @@
   };
   const fill = (t, v) => t.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
   const P = {
+    options: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
     timer: '<circle cx="12" cy="14" r="7"/><path d="M12 14v-3.5M10 3h4M12 3v4M18.5 7.5 20 6"/>',
     adventure: '<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/>',
     train: '<path d="M12 2v3"/><rect x="7" y="5" width="10" height="16" rx="4"/><path d="M7 10h10M7 16h10"/>',
@@ -46,9 +47,9 @@
     root.classList.toggle('gm-labels', open && (labels || lsGet(LS) !== '1'));
     if (open && !labels) { const n = +(lsGet(LS + '.n') || 0) + 1; lsSet(LS + '.n', String(n)); if (n >= 2) lsSet(LS, '1'); }
   }
-  function go(id) {
+  function go(id, options) {
     setOpen(false); const g = rg(), e = eng(); if (!g || !e) return;
-    if (id === 'adventure') { g.home(); return; }
+    if (id === 'adventure') { g.home(options); return; }
     if (id === 'world' || id === 'learn') { window.gotrBoot?.adventure?.(null); g.open(id); return; }
     if (id === 'train') { // free training at the last station, with the station picker open
       const fromActivity = g.activity && !g.modalTab && e.targetMode !== 'fight' && !window.AdventureOldTown?.run;
@@ -151,14 +152,14 @@
     root.hidden = !has; document.body.classList.toggle('gm-on', has);
     place(); paintEdge(); paintRound();
     if (key === lastKey) return; lastKey = key;
-    const t = w(); fab.setAttribute('aria-label', t.modes + ' · ' + t[cur]); fab.title = t.modes; fab.innerHTML = svg(cur) + '<span class="gm-caret" aria-hidden="true"></span>';
+    const t = w(); const label=window.GameMainMenu?.optionLabel() || t.modes; fab.setAttribute('aria-label',label);fab.title=label; fab.innerHTML = svg('options');
     for (const id of ITEMS) { const b = buttons[id]; b.querySelector('.gm-label').textContent = t[id]; b.setAttribute('aria-label', t[id]); b.setAttribute('aria-current', String(id === cur)); }
     list.setAttribute('aria-label', t.modes);
   }
   function attach() {
     if (attached || !rg() || !document.body) return; attached = true;
     root = document.createElement('div'); root.className = 'gm-modes'; root.id = 'gameModes';
-    fab = document.createElement('button'); fab.type = 'button'; fab.className = 'gm-fab'; fab.setAttribute('aria-haspopup', 'true'); fab.setAttribute('aria-controls', 'gameModesList');
+    fab = document.createElement('button'); fab.type = 'button'; fab.className = 'gm-fab'; fab.setAttribute('aria-haspopup','dialog');
     list = document.createElement('div'); list.className = 'gm-list'; list.id = 'gameModesList'; list.setAttribute('role', 'group'); list.hidden = true;
     for (const id of ITEMS) { const b = document.createElement('button'); b.type = 'button'; b.className = 'gm-item'; b.dataset.mode = id; b.innerHTML = svg(id) + '<span class="gm-label"></span>'; b.onclick = () => go(id); buttons[id] = b; list.append(b); }
     edge = document.createElement('div'); edge.className = 'gm-edge'; edge.hidden = true;
@@ -168,14 +169,7 @@
     line.innerHTML = '<p class="gm-round-title"><span class="gm-round-name"></span> <b class="gm-round-left"></b></p><p class="gm-round-sub"></p><p class="gm-round-hint"></p><button type="button" class="gm-round-again" hidden></button>';
     line.querySelector('.gm-round-again').onclick = () => { round = null; document.getElementById('startTraining')?.click(); setTimeout(paint, 60); };
     document.getElementById('stageContainer')?.append(line); window.addEventListener('ringfighter-round', onRound);
-    // tap: toggle; long-press (450 ms): open with labels
-    let timer = 0, long = false;
-    fab.addEventListener('pointerdown', () => { long = false; clearTimeout(timer); timer = setTimeout(() => { long = true; setOpen(true, true); }, 450); });
-    const cancel = () => clearTimeout(timer); fab.addEventListener('pointerup', cancel); fab.addEventListener('pointerleave', cancel); fab.addEventListener('pointercancel', cancel);
-    fab.addEventListener('contextmenu', ev => ev.preventDefault());
-    fab.addEventListener('click', () => { if (long) { long = false; return; } setOpen(!open); });
-    document.addEventListener('pointerdown', ev => { if (open && !root.contains(ev.target)) setOpen(false); }, true);
-    document.addEventListener('keydown', ev => { if (open && ev.key === 'Escape') { setOpen(false); fab.focus(); } });
+    fab.addEventListener('click', () => window.GameMainMenu?.options());
     // A new or switched profile (welcome / profile dialog closed) lands on the Adventure home.
     let pid = rg().store.current()?.id || null;
     const hook = n => n.addEventListener('close', () => setTimeout(() => { const id = rg().store.current()?.id || null; if (id && (id !== pid || (!rg().activity && !rg().modalTab)) && !window.GameMainMenu?.show()) rg().home(); pid = id; window.gotrBoot?.done(); }, 0), { once: true }); // the boot cover stays over the welcome card until its mode is known

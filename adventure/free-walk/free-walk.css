@@ -141,3 +141,17 @@
 }
 .free-walk .fw-otto-door[hidden]{display:none}
 @media (orientation:landscape){.free-walk .fw-otto-door{bottom:calc(3.2rem + env(safe-area-inset-bottom));}}
+
+/* Walk stays on the canvas during the small maze HUD. Never cover the thumb zones. */
+.free-walk .fw-maze {
+  position: absolute; z-index: 12; left: max(10px,env(safe-area-inset-left));
+  top: max(86px,calc(env(safe-area-inset-top) + 74px)); max-width: min(280px,calc(100% - 24px));
+  padding: 10px 13px; border-radius: 12px; border: 1px solid #e1bd7470;
+  background: #10241df5; color: #fff5dc; box-shadow: 0 6px 16px #0005;
+}
+.free-walk .fw-maze p { margin: 5px 0 8px; font-size: .85rem; }
+.free-walk .fw-maze button { margin: 4px 6px 0 0; min-height: 44px; padding: 5px 10px; border-radius: 8px; color: #fff5dc; background: #254638; border: 1px solid #e1bd7470; }
+.free-walk.fw-maze-active .fw-nav,.free-walk.fw-maze-active .fw-zoom,.free-walk.fw-maze-active .fw-exit { visibility: hidden; }
+.free-walk .fw-maze [hidden],.free-walk .fw-maze[hidden] { display:none; }
+
+.fw-view-top .fw-options{font-size:24px;font-weight:800}

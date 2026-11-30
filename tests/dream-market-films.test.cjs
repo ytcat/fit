@@ -78,7 +78,7 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     const rigState = () => p.evaluate(() => { const c = app.engine.coach, f = StoryCast.rig('fang', app.engine), hz = StoryCast.rig('hazel', app.engine); return { scale: c.root.scale.toArray(), outfit: StoryCast.outfitOf(c), fang: f.castWear, fangScale: f.root.scale.toArray(), handbag: StoryCast.market.handbag(hz)?.parent === hz.joints.handL, demo: !!app.engine.fightIQDemo, dialog: !!document.querySelector('dialog.dream-scene') }; });
     const before = await rigState();
     // dev: finish the steps up to beat 5 with their minimum pass (the development build's own skip)
-    const ctx = () => p.evaluate(() => { window.__ctx = { store: ringfighterGame.store, startTraining: ringfighterGame.startTraining, startFight: ringfighterGame.startFight, change: a => { const r = ringfighterGame.store.gameAction(a); if (r.ok) ringfighterGame.apply?.(); return r.ok; } }; });
+    const ctx = () => p.evaluate(() => { window.__ctx = { store: ringfighterGame.store, startTraining: ringfighterGame.startTraining, startFight: ringfighterGame.startFight, change: async a => { const r = await ringfighterGame.store.actionAsync(a); if (r.ok) ringfighterGame.apply?.(); return r.ok; } }; });
     // GOTR-0122: this test pins the film chain itself (the device fallback: no free walk, the films chain directly as before);
     // the story walks between the films are covered by tests/story-walk.test.cjs and qa/story-walk/play.cjs
     await p.evaluate(() => { if (window.FreeWalk) window.FreeWalk.available = () => false; });
@@ -96,8 +96,8 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
         return check.started;
       };
     });
-    for (const id of ['dream_arrival','dream_gym_talk','first_brick','clean_gym','night_shadow','night_bag']) assert.ok(await p.evaluate(id => id==='clean_gym'
-      ? __ctx.store.gameAction({type:'adventure',adventure:'mission',missionId:id,measured:{marks:25}}).ok
+    for (const id of ['dream_arrival','dream_gym_talk','first_brick','clean_gym','night_shadow','night_bag']) assert.ok(await p.evaluate(async id => id==='clean_gym'
+      ? (await __ctx.store.actionAsync({type:'adventure',adventure:'mission',missionId:id,measured:{marks:25}})).ok
       : AdventureOldTown.devSkip(__ctx,id),id),'seed '+id);
     await p.waitForTimeout(800); await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); AdventureOldTown.closeBeat(); });
     // beat 5: the apology film plays at its step, in street clothes, mirrored root; Skip ends it and the step is recorded

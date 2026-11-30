@@ -191,7 +191,7 @@
     const pl = e.player; if (pl && typeof pl.press === 'function' && !pl.advStepHook) { pl.advStepHook = true; const orig = pl.press; pl.press = function (id, ...a) { const ok = orig.call(this, id, ...a); if (ok && run && !run.ended && run.caller && playerOn()) { run.caller.input(window.CallCore.moveOf(String(id))); paintCalls(); } if (ok && run && !run.ended && run.def.steps && /^step/.test(String(id))) { run.value++; paintStrip(); } return ok; }; }
     const prevFight = c.onFight; c.onFight = function (view) {
       const out = prevFight.call(this, view);
-      if (run && !run.ended && (run.def.kind === 'fight' || run.def.kind === 'boss' || run.def.kind === 'story_fight') && view === run.view && view.match?.result) try { fightDone(view); } catch (x) { console.warn('adventure', x); }
+      if (run && !run.ended && (run.def.kind === 'fight' || run.def.kind === 'boss' || run.def.kind === 'story_fight') && view === run.view && view.match?.result) try { Promise.resolve(fightDone(view)).catch(x=>console.warn('adventure',x)); } catch (x) { console.warn('adventure', x); }
       return out;
     };
   }
@@ -245,7 +245,8 @@
 
   // ---- non-blocking feedback and the "Next" bar (GOTR-0052): replaces the full-screen post-activity card ----
   const rg = () => window.ringfighterGame, toastLog = [];
-  const gameCtx = () => ({ store: rg().store, startTraining: rg().startTraining, startFight: rg().startFight, change: a => { const r = rg().store.gameAction(a); if (r.ok) rg().apply?.(); return r.ok; } });
+  const careerAction=(store,a)=>store.actionAsync?.(a)??store.gameAction(a);
+  const gameCtx = () => ({ store: rg().store, startTraining: rg().startTraining, startFight: rg().startFight, change: async a => { const r = await careerAction(rg().store,a); if (r.ok) rg().apply?.(); return r.ok; } });
   const noticeQueue = [];
   let activeNotice = null, noticeTimer = 0;
   // The objective keeps its existing priority. Rewards use measured free slots
@@ -382,9 +383,9 @@
   function leave() { if (!run) return null; restoreCast(run); const pin = CH[chapterOfId(run.id)]?.pin || null; if (!run.ended) { if (run.def.kind === 'lesson') window.AcademyStage?.stop(); run.ended = true; try { window.app.engine.career.finish(); } catch { /* none active */ } } cleanup(); run = null; return pin; }
   function abort() { if (!run) return; restoreCast(run); const e = window.app.engine; if (run.def.kind === 'lesson') window.AcademyStage?.stop(); run.ended = true; try { e.career.finish(); } catch { /* none active */ } backToTown(); }
 
-  function finishRun() {
+  async function finishRun() {
     const r = run; if (!r || r.ended) return; r.ended = true; r.ui?.root.remove(); document.getElementById('advCalls')?.remove(); document.body.classList.remove('adv-calling');
-    const store = r.ctx.store, before = A().statPoints(store.game()), res = store.gameAction({ type: 'adventure', adventure: 'mission', missionId: r.id, measured: { [r.mission.metric]: r.value } });
+    const store = r.ctx.store, before = A().statPoints(store.game()), res = await careerAction(store,{ type: 'adventure', adventure: 'mission', missionId: r.id, measured: { [r.mission.metric]: r.value } });
     const after = A().statPoints(store.game()), w = W();
     if (!res.ok) toast(w.err + res.error, 'bad');
     else {
@@ -470,7 +471,7 @@
     if (d?.kind === 'film') { launch(ctx, id); return true; }
     if (d?.kind === 'buy') { shop(ctx, id); return true; }
     const S = window.StoryScenes, sc = s.scene && S && !seen(s.scene) && (S.sceneIds || []).includes(s.scene) ? s.scene : null; // a film that is not registered (docks-core.js without Rourke) keeps the lines
-    const go = () => { if (d?.kind === 'talk') { recordStory(ctx, id); afterBeat(id, { ok: true }); return; } if (sc) { mark(sc); S.play(sc, { outcome: SF().firstBrick(g) || undefined, onDone: () => launch(ctx, id) }); } else launch(ctx, id); };
+    const go = async () => { if (d?.kind === 'talk') { const r=await recordStory(ctx, id); afterBeat(id, { ok: r.ok }); return; } if (sc) { mark(sc); S.play(sc, { outcome: SF().firstBrick(g) || undefined, onDone: () => launch(ctx, id) }); } else launch(ctx, id); };
     if (sc && !o.lead) { go(); return true; }
     const lines = []; if (o.lead) lines.push({ text: T(o.lead) });
     if (!sc) lines.push(...said(id, 'intro', SF().firstBrick(g)).slice(0, 2));
@@ -481,8 +482,8 @@
     return true;
   }
   // Records a story event (film, talk, story fight, purchase) in the save. Returns the action result.
-  function recordStory(ctx, id, outcome) {
-    const res = ctx.store.gameAction({ type: 'adventure', adventure: 'story', step: id, ...(outcome ? { outcome } : {}) });
+  async function recordStory(ctx, id, outcome) {
+    const res = await careerAction(ctx.store,{ type: 'adventure', adventure: 'story', step: id, ...(outcome ? { outcome } : {}) });
     if (!res.ok) toast(W().err + res.error, 'bad'); else { stamp(); rg()?.apply?.(); }
     return res;
   }
@@ -496,9 +497,9 @@
   // lines are shown as a portrait conversation. Skip always advances. On the first run the films chain: arrival -> talk -> Brick.
   function playFilm(ctx, id) {
     const S = window.StoryScenes, d = DEFS[id], s = SF().find(id), g = ctx.store.game(), fresh = !SF().doneOf(g, s);
-    const finish = res => {
+    const finish = async res => {
       // A replay must not write the player's Adventure progress again.
-      if (id !== 'dream_arrival' || fresh) recordStory(ctx, id);
+      if (id !== 'dream_arrival' || fresh) {const r=await recordStory(ctx, id);if(!r.ok){openMap(CH[1].pin);return;}}
       filmDone(ctx, id, res, fresh);
     };
     const streetCut = id === 'dream_arrival' && (fresh ? FWalk()?.willWalk?.('dream_gym_talk') : FWalk()?.available?.());
@@ -531,17 +532,17 @@
     const S = window.StoryScenes, film = DEFS[id].film;
     if (!o.counter && film && S && (S.sceneIds || []).includes(film) && (owned || free || have >= price)) {
       let bought = false; rg()?.close?.(); mark(film);
-      S.play(film, { owned, price, onBuy: () => { const res = recordStory(ctx, id); bought = !!res.ok; return bought; },
+      S.play(film, { owned, price, onBuy: async () => { const res = await recordStory(ctx, id); bought = !!res.ok; return bought; },
         onDone: () => { if (bought && walkOn()) return; openMap(CH[1].pin, () => bought || owned ? afterBeat(id, { ok: true, bought }) : shop(ctx, id, { counter: true })); } }); // GOTR-0122: bought -> carry it to the gym
       return;
     }
     const short = !free && have < price, info = [goalLine(s), { text: fill(w.have, { c: have }) }, short ? { text: fill(w.short, { k: price - have }), cls: 'sf-beat-gate' } : null, standLine(s)];
-    const buy = () => { const res = recordStory(ctx, id); if (res.ok) afterBeat(id, { ok: true, bought: true }); else shop(ctx, id); };
+    const buy = async () => { const res = await recordStory(ctx, id); if (res.ok) afterBeat(id, { ok: true, bought: true }); else shop(ctx, id); };
     const buttons = short ? [[`${T(SF().find('clean_gym').title)} ▶`, () => before(ctx, 'clean_gym'), true], [w.back, () => {}]] : [[fill(w.buy, { p: price }), buy, true], [w.back, () => {}]];
     beat({ kicker: kickerOf(g, s), title: T(s.title), lines: said(id, 'intro'), info, buttons });
   }
   // Starts the step itself (no beat). Remembers the state before, so the AFTER beat can say what changed.
-  function launch(ctx, id) {
+  async function launch(ctx, id) {
     const s = SF()?.find(id), g = ctx.store.game();
     if (A().blockedByGymShift(g,id) || (id === 'clean_gym' && !SF().playable(g,id))) return;
     if (s && g) snaps[id] = { done: SF().doneOf(g, s), stars: starsOf(g, id), level: A().level(g) };
@@ -553,8 +554,8 @@
     if (d0?.kind === 'story_fight') { storyFightStart(ctx, id); return; }
     if (id === 'clean_gym' && window.GymDelivery) {
       const play = (g?.adventure?.missions?.clean_gym?.plays || 0) + 1;
-      window.GymDelivery.open({ lang: lang(), onSave(pairs) {
-        const saved = ctx.store.gameAction({type:'adventure', adventure:'gym-delivery', pairs, play});
+      window.GymDelivery.open({ lang: lang(), async onSave(pairs) {
+        const saved = await careerAction(ctx.store,{type:'adventure', adventure:'gym-delivery', pairs, play});
         if (saved.ok) rg()?.apply?.();
         return saved;
       }, onDone: res => sceneDone(id, res) });
@@ -564,7 +565,7 @@
     if (!begin(ctx, id)) return;
     const d = run.def, e = window.app.engine;
     try {
-      ctx.change({ type: 'venue', venueId: CH[chapterOfId(id)]?.venue || 'default' }); // the chapter's arena (Old Town gym, Market Row street)
+      await ctx.change({ type: 'venue', venueId: CH[chapterOfId(id)]?.venue || 'default' }); // the chapter's arena (Old Town gym, Market Row street)
       if (d.kind === 'training') { window.BagBreak?.training?.(id === 'night_bag'); ctx.startTraining({ mode: d.mode, play: true, duration: d.duration, technique: d.technique }); if (!e.career.active) throw Error(W().noStart); }
       else if (d.kind === 'lesson') { const s2 = window.AcademyStage?.start(d.comboId); if (!s2?.ok) throw Error(s2?.error || W().noStart); }
       else if (d.kind === 'fight') fightStart(ctx, d, run);
@@ -628,10 +629,10 @@
   }
 
   // Boss: a bout in the chapter's arena against an existing opponent with the boss's name and strength. Its intro scene is the step's BEFORE beat.
-  function bossStart(ctx, bossId = 'brick') {
+  async function bossStart(ctx, bossId = 'brick') {
     const e = window.app.engine, b = A().bosses.find(x => x.id === bossId), cfg = BOSS[bossId], edge = A().bossEdge(ctx.store.game(), bossId);
     cleanup(); run = { id: bossId, def: { kind: 'boss' }, ctx, ended: false, mission: { titles: b.names, metric: 'wins' }, value: 0, target: 1 };
-    hook(); ctx.change({ type: 'venue', venueId: CH[cfg.chapter].venue });
+    hook(); await ctx.change({ type: 'venue', venueId: CH[cfg.chapter].venue });
     if (bossId === 'brick') castBrick(run);
     ctx.startFight({ preset: 'quick', rounds: 2, roundSeconds: 30, restSeconds: 8, ...(cfg.place ? { place: cfg.place } : {}) });
     const view = e.arena?.fightView; if (!view) { restoreCast(run); run = null; return; }
@@ -642,10 +643,10 @@
     const strip2 = mk('div', 'adv-goal'); strip2.id = 'advGoal'; strip2.dir = document.documentElement.dir || 'ltr';
     const txt = mk('span', 'adv-goal-text', `${T(b.names)} · ${W().entry} ${b.entry}`), quit = btn('×', () => abort(), 'adv-goal-quit'); quit.title = W().quit; quit.setAttribute('aria-label', W().quit); strip2.append(txt, quit); (window.app?.engine?.stage || document.body).append(strip2); run.ui = { root: strip2, txt };
   }
-  function bossDone(view) {
+  async function bossDone(view) {
     const r = run; if (!r || r.ended) return; r.ended = true; r.ui?.root.remove(); restoreCast(r);
     const entry = view.careerEntry, won = view.match.result.winner === entry.species, store = r.ctx.store, w = W();
-    const res = store.gameAction({ type: 'adventure', adventure: 'boss', bossId: r.id, won });
+    const res = await careerAction(store,{ type: 'adventure', adventure: 'boss', bossId: r.id, won });
     toast(res.ok ? (won ? w.bossWin : w.bossLoss) : w.err + res.error, won ? 'gold' : 'bad');
     stamp(); pendingAfter = true;
     const chp = BOSS[r.id].chapter, pin = pinOf(chp), S = window.StoryScenes, out = BOSS_SCENE[r.id]?.[1];
@@ -666,9 +667,9 @@
     if (s.event) return { type: 'adventure', adventure: 'story', step: id, ...(id === 'first_brick' ? { outcome: 'lost' } : ['market_robber', 'docks_fight'].includes(id) ? { outcome: 'won' } : {}) };
     const m = A().missions.find(x => x.id === id); return m ? { type: 'adventure', adventure: 'mission', missionId: id, measured: { [m.metric]: m.thresholds[0] } } : null;
   }
-  function devSkip(ctx, id) {
+  async function devSkip(ctx, id) {
     const a = devSkipAction(id); if (!a || A().blockedByGymShift(ctx.store.game(),id)) return false;
-    const res = ctx.store.gameAction(a); if (!res.ok) { toast(W().err + res.error, 'bad'); return false; }
+    const res = await careerAction(ctx.store,a); if (!res.ok) { toast(W().err + res.error, 'bad'); return false; }
     stamp(); rg()?.apply?.(); closeBeat(); const s = SF().find(id); selectPin ? selectPin(SF().chapters[s.chapter].pin) : openMap(SF().chapters[s.chapter].pin);
     return true;
   }
@@ -684,10 +685,10 @@
     const strip2 = mk('div', 'adv-goal'); strip2.id = 'advGoal'; strip2.dir = document.documentElement.dir || 'ltr';
     const txt = mk('span', 'adv-goal-text', text), quit = btn('×', () => abort(), 'adv-goal-quit'); quit.title = W().quit; quit.setAttribute('aria-label', W().quit); strip2.append(txt, quit); (window.app?.engine?.stage || document.body).append(strip2); return { root: strip2, txt };
   }
-  function storyFightStart(ctx, id) {
+  async function storyFightStart(ctx, id) {
     const e = window.app.engine, d = DEFS[id], s = SF().find(id);
     cleanup(); closeBeat(); run = { id, def: d, ctx, ended: false, mission: { titles: s.title, metric: 'wins' }, value: 0, target: 1 };
-    hook(); ctx.change({ type: 'venue', venueId: d.venue || CH[1].venue });
+    hook(); await ctx.change({ type: 'venue', venueId: d.venue || CH[1].venue });
     if (d.brick || d.cast) castBrick(run, d.cast || 'brick');
     try { ctx.startFight({ preset: 'quick', rounds: d.rounds, roundSeconds: d.roundSeconds, restSeconds: d.restSeconds, ...(d.place ? { place: d.place } : {}) }); } catch (x) { console.warn('adventure', x); } // place 'gym': on the gym floor, Bruno referees (GOTR-0083)
     const view = e.arena?.fightView; if (!view) { restoreCast(run); run = null; toast(W().noStart, 'bad'); return; }
@@ -696,11 +697,11 @@
     if (foe && d.foe) { foe.power *= d.foe.power; foe.tempo *= d.foe.tempo; foe.skill = Math.min(.95, foe.skill + d.foe.skill); } // skill below the cap: a skilled player can still win
     run.ui = goalStrip(`${T(s.title)} · ${goalLine(s).split(': ').slice(1).join(': ')}`);
   }
-  function storyFightDone(view) {
+  async function storyFightDone(view) {
     const r = run; if (!r || r.ended) return; r.ended = true; r.ui?.root.remove();
     const won = view.match.result.winner === view.careerEntry.species, d = r.def, ctx = r.ctx, pin = CH[1].pin;
     // The first Brick fight records either outcome; the others only a win (a loss can be retried).
-    const res = d.any || won ? recordStory(ctx, r.id, won ? 'won' : 'lost') : null;
+    const res = d.any || won ? await recordStory(ctx, r.id, won ? 'won' : 'lost') : null;
     if (res?.ok && res.coins) toast(fill(W().coins, { n: res.coins }), 'coin');
     pendingAfter = true; const at = { ok: d.any ? !!res?.ok : won && !!res?.ok, won, coins: res?.ok ? res.coins : 0 };
     const after = () => { pendingAfter = false; if (at.ok && walkOn()) return; openMap(pin, () => afterBeat(r.id, at)); }; // GOTR-0122

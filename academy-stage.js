@@ -99,9 +99,10 @@
    else return;
    render();paint();
   }
-  function pass(ev){
+  async function pass(ev){
    const L=lesson;L.phase='pass';L.holdUntil=0;
-   const result=store().gameAction({type:'lesson',comboId:L.combo.id,evidence:ev.evidence});
+   const db=store(), a={type:'lesson',comboId:L.combo.id,evidence:ev.evidence};
+   const result=await (db.actionAsync?.(a)??db.gameAction(a));if(lesson!==L)return;
    L.say=()=>result.ok?w().passed:fill(w().saving,{error:result.error});L.tone=result.ok?'ok':'miss';render();paint();
    L.finish=()=>{if(lesson!==L)return;const comboId=L.combo.id;stop();shell()?.open('learn',{lessonResult:{...result,comboId}});};
    L.timers.push(setTimeout(L.finish,result.ok?1200:2600));

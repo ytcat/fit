@@ -119,7 +119,7 @@
     else if (!R.touchAim) R.touchAim = { offset: angleDelta(R.camYaw ?? R.yaw, R.yaw) };
   }
   function tiltLook(R, amount) {
-    R.pitchTarget = Math.max(PITCH_UP, Math.min(PITCH_DOWN, (R.pitchTarget ?? PITCH) + amount));
+    R.pitchTarget = Math.max(PITCH_UP, Math.min(R.maze?.active ? .30 : PITCH_DOWN, (R.pitchTarget ?? PITCH) + amount));
   }
   function bindMovement(R, host, pad, stick, thumb, glow, lookPad, lookThumb) {
     let move = null, orbit = null, look = null;
@@ -283,7 +283,10 @@
     };
     const skip = el('button', 'fw-skip', t('skipWalkShort')); skip.type = 'button'; skip.hidden = true; skip.setAttribute('aria-label', t('skipWalk'));
     skip.onclick = () => { if (R.walk && !R.busy && !R.lost) launchTicket(R); };
-    const topTools = el('div', 'fw-view-top'); topTools.append(zoomBox, exit);
+    const options = el('button','fw-options','⋯'); options.type='button';options.setAttribute('aria-haspopup','dialog');
+    options.setAttribute('aria-label',window.GameMainMenu?.optionLabel() || 'Options');
+    options.onclick=()=>{R.keys.clear();release(null,true);window.GameMainMenu?.options({walk:true});};
+    const topTools = el('div', 'fw-view-top'); topTools.append(zoomBox, exit, options);
     const actionTools = el('div', 'fw-view-actions'); actionTools.append(runButton, skip);
     const viewTools = el('div', 'fw-view-tools'); viewTools.append(topTools, actionTools);
     const shop = el('button', 'fw-otto-door', t('ottoEnter'));shop.type='button';shop.hidden=true;
@@ -323,7 +326,7 @@
     Object.assign(R, { d, host, goal, nav, arrow, dist, back, notice, fade, stick, thumb, glow, pad, skip });
     // the player's language can change while walking (or be applied after a resumed walk opened at boot): every line follows it
     R.relabel = () => {
-      d.lang = lang(); runButton.textContent = t('runButton'); skip.textContent = t('skipWalkShort'); skip.setAttribute('aria-label', t('skipWalk')); exit.textContent = t('exit'); exit.setAttribute('aria-label', t('exitLabel'));
+      d.lang = lang(); options.setAttribute('aria-label',window.GameMainMenu?.optionLabel()||'Options'); runButton.textContent = t('runButton'); skip.textContent = t('skipWalkShort'); skip.setAttribute('aria-label', t('skipWalk')); exit.textContent = t('exit'); exit.setAttribute('aria-label', t('exitLabel'));
       goal.textContent = goalOf(); help.textContent = t(plan.target ? 'walkHelp' : 'help'); keysHint.textContent = t('keysHint'); lookPad.setAttribute('aria-label', t('lookStick')); back.textContent = t('storyReturn'); shop.textContent=t('ottoEnter');
       stick.setAttribute('aria-label', t('stick')); plus.setAttribute('aria-label', t('zoomIn')); minus.setAttribute('aria-label', t('zoomOut'));
       updateGoal();paintRouteHelp();R.cityMap?.paint();
@@ -345,9 +348,9 @@
       if(focus)exit.focus({preventScroll:true});
     }
     function openCityMap(preset=null) {
-      if(R.cityMap||!R.s||!R.town)return;
+      if(R.maze?.active||R.maze?.pending||R.cityMap||!R.s||!R.town)return;
       const N=window.FreeWalkNav,T=R.town;
-      R.cityPlan ||= N.planner(T.grid,T.roads);
+      R.cityPlan ||= N.planner(R.maze ? R.maze.routeGrid(T.grid,Core().grid) : T.grid,T.roads);
       if(R.userNav){
         const fresh=R.cityPlan.find(R.s,R.userNav.target,{snap:0});
         if(fresh)R.userNav={...R.userNav,points:fresh.points,distance:fresh.distance};
@@ -396,18 +399,20 @@
     const blur = () => { R.keys.clear(); release(null, true); runTouch = lastRunTouch = null; setRun(false); };
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', blur);
     const pause = () => { blur(); save(); };
+    const pagehide=()=>{pause();R.maze?.pagehide();};
+    const pageshow=ev=>{if(ev.persisted)R.maze?.pageshow();};
     const hide = () => { if (document.hidden) pause(); };
     // Safari may finish a gesture over its own toolbar without a final event on the capture surface.
     const touchFinished = ev => { if (ev.touches.length === 0) release(null, ev.type === 'touchcancel'); };
     const pointerFinished = ev => release(ev, ev.type === 'pointercancel');
     for (const type of ['touchend', 'touchcancel']) window.addEventListener(type, touchFinished, { passive: true });
     for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, pointerFinished, true);
-    document.addEventListener('visibilitychange', hide); window.addEventListener('pagehide', pause);
-    R.unlisten = () => { blur(); R.unbindMovement?.(); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur); document.removeEventListener('visibilitychange', hide); window.removeEventListener('pagehide', pause);
+    document.addEventListener('visibilitychange', hide); window.addEventListener('pagehide', pagehide);window.addEventListener('pageshow',pageshow);
+    R.unlisten = () => { blur(); R.unbindMovement?.(); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur); document.removeEventListener('visibilitychange', hide); window.removeEventListener('pagehide', pagehide);window.removeEventListener('pageshow',pageshow);
       for (const type of ['touchend', 'touchcancel']) window.removeEventListener(type, touchFinished);
       for (const type of ['pointerup', 'pointercancel']) window.removeEventListener(type, pointerFinished, true); };
     host.addEventListener('wheel', ev => { ev.preventDefault(); zoomBy(ev.deltaY > 0 ? .1 : -.1); }, { passive: false });
-    function zoomBy(a) { R.zoomTarget = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round((R.zoomTarget + a) * 100) / 100)); plus.disabled = R.zoomTarget <= ZOOM_MIN; minus.disabled = R.zoomTarget >= ZOOM_MAX; }
+    function zoomBy(a) { if (R.maze?.active) return; R.zoomTarget = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round((R.zoomTarget + a) * 100) / 100)); plus.disabled = R.zoomTarget <= ZOOM_MIN; minus.disabled = R.zoomTarget >= ZOOM_MAX; }
     plus.onclick = () => zoomBy(-.15); minus.onclick = () => zoomBy(.15);
 
     // ---- the stage: the game's canvas moves into the overlay (as in the films)
@@ -459,6 +464,20 @@
       if (!town.targets.bus_stop) { const gym = town.targets.bruno, b = gym && town.roads && Core().busStop(town.roads, town.grid, gym); if (b) town.targets.bus_stop = b; }
       if (!R.s) R.s = startState(town);
       if (!town.grid.allowed(R.s.x, R.s.z)) { const n = town.grid.nearest(R.s.x, R.s.z); if (n) { R.s.x = n.x; R.s.z = n.z; } }
+      R.maze = window.FairMaze?.mount({
+        host:d, store:game()?.store, layout:town.map.layout?.fairMaze, S:town.S, lang, position:()=>R.s,
+        accessible:p=>!R.busy&&!R.lost&&!R.cityMap&&!R.walk&&!opts.arrivalReplay&&town.grid.allowed(p.x,p.z),
+        relocate(p, ry) {
+          if (!town.grid.allowed(p.x,p.z)) return false;
+          clear();
+          R.s.x=p.x; R.s.z=p.z; R.s.ry=R.turn=ry; R.s.walking=false;
+          R.groundY=town.grid.height(p.x,p.z); R.pace=R.touchPace=null; R.camVX=R.camVZ=0;
+          if (R.maze?.active) { R.mazeReturnPitch=R.pitchTarget; R.pitchTarget=.18; }
+          else R.pitchTarget=R.mazeReturnPitch ?? PITCH;
+          R.yaw=R.camYaw=ry+Math.PI; if (R.center) place(true); return true;
+        }
+      });
+      if (R.maze?.contains(R.s)) Object.assign(R.s,R.maze.lobby);
       town.scene.add(c.root, R.blob);
       c.root.visible = true; c.root.rotation.set(0, R.s.ry, 0); c.root.scale.set(-1, 1, 1); c.maneInitialized = false;
       try { window.StoryCast?.outfit?.(c, 'street'); } catch (x) { console.warn('free walk outfit', x); }
@@ -493,8 +512,8 @@
   }
   function startState(town) {
     const C = Core(), R = run, o = R.opts, id = profileId(), raw = read(C.saveKey(id));
-    if(o.navigation&&raw) {
-      // Opening route preview from the Adventure map uses this profile's
+    if((o.navigation||o.resumePosition)&&raw) {
+      // Route preview or explicit Main Menu Continue uses this profile's
       // last street location, not the selected landmark's spawn.
       try {const saved=JSON.parse(raw);
         if(town.grid.allowed(saved.x,saved.z))return C.restore(raw,town.grid,saved);
@@ -598,7 +617,7 @@
     return Math.atan2(to[0] - a.x, to[1] - a.z);
   }
   function save() {
-    const R = run; if (!R?.s || !R.town || R.busy || R.opts.arrivalReplay) return;
+    const R = run; if (!R?.s || !R.town || R.busy || R.opts.arrivalReplay || R.maze?.active) return;
     write(Core().saveKey(profileId()), Core().serialize(R.s));
     if (R.walk && !R.walkDone) walkWrite({ step: R.walk.step, phase: 'walk', open: !R.closed, x: Math.round(R.s.x * 100) / 100, z: Math.round(R.s.z * 100) / 100, ry: Math.round(R.s.ry * 1000) / 1000 });
   }
@@ -611,12 +630,12 @@
     m.position.set(at.x, R.town.grid.height(at.x, at.z) + .04, at.z); m.renderOrder = 3; R.ringMesh = m; R.town.scene.add(m);
   }
   function place(snap, dt = 1 / 60) {
-    const R = run, d = DIST * R.zoom;
-    const dolly = R.town.wheelDolly?.(R.s.x, R.s.z) || 0;
+    const R = run, d = R.maze?.active ? 3.65 : DIST * R.zoom;
+    const dolly = R.maze?.active ? 0 : R.town.wheelDolly?.(R.s.x, R.s.z) || 0;
     const goal = new THREE.Vector3(R.s.x, R.groundY + 1.25 + dolly, R.s.z);
     if (snap) R.center.copy(goal); else R.center.lerp(goal, 1 - Math.exp(-dt * 12));
     const x = R.center.x, y = R.center.y, z = R.center.z;
-    const target = R.pitchTarget ?? PITCH;
+    const target = Math.min(R.pitchTarget ?? PITCH, R.maze?.active ? .30 : PITCH_DOWN);
     // Once the orbit reaches eye level, tilt the lens toward the sky instead of lowering the
     // camera through the street. Leave some foreground and the Fighter visible for orientation.
     const orbitPitch = Math.max(PITCH_ORBIT_MIN, target);
@@ -785,7 +804,8 @@
         if (window.DreamPose?.pace) [vx, vz] = window.DreamPose.pace(R.pace || (R.pace = {}), vx, vz, R.turn, dt);
       }
       const oldX = R.s.x, oldZ = R.s.z;
-      town.grid.move(R.s, vx, vz, dt, town.blocked, steer);
+      town.grid.move(R.s, vx, vz, dt, town.blocked, steer, R.maze?.allowed);
+      R.maze?.tick();
       R.camVX = (R.s.x - oldX) / dt; R.camVZ = (R.s.z - oldZ) / dt;
       const speed = Math.hypot(vx, vz);
       const obstructed = touchHeld && speed > .4 && Math.hypot(R.camVX, R.camVZ) < .12 * speed;
@@ -806,7 +826,7 @@
       if (R.ringMesh) { const k = .5 + .5 * Math.sin(R.poseT * 4); R.ringMesh.material.opacity = .55 + .4 * k; R.ringMesh.scale.setScalar(1 + .08 * k); }
       place(false, dt);
       if (ms - R.last.hud > 400) { R.last.hud = ms; const p = C.district(R.s.x, R.s.z, town.places); const name = p ? placeName(p.id) : t('outskirts'); R.zone = name; R.district = p?.id || null; }
-      if (ms - R.last.guide > 200) { R.last.guide = ms; guide(ms); }
+      if (!R.maze?.active && ms - R.last.guide > 200) { R.last.guide = ms; guide(ms); }
       if (ms - R.last.save > 1000) { R.last.save = ms; save(); }
     }
   }
@@ -819,6 +839,7 @@
   }
   function close(how = 'map', ticket = null) {
     const R = run; if (!R || R.closed) return;
+    if(R.maze&&!R.maze.leave())return;
     if(R.shopOpen){game()?.close?.();R.shopOpen=false;}
     R.closed = true; save(); run = null;
     const e = R.e, c = R.rig;

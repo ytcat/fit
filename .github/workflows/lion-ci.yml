@@ -148,6 +148,7 @@ jobs:
         run: |
           node qa/free-walk-city/map-locales.cjs
           node qa/stage-hud/notice-lanes.cjs
+          node qa/lion-menu/options-touch.cjs
           node qa/free-walk-city/otto-shop-ui-stub.cjs
       - name: Run four remaining browser test paths (no skips)
         if: ${{ !cancelled() && steps.chromium-ready.outcome == 'success' }}

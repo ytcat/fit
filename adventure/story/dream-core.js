@@ -128,15 +128,20 @@
     ground: [{ x: [-70, 110], z: [-3.56, 3.45], y: -.15 }, { x: [1.6, 3.9], z: [.7, 2.85], y: .57, until: 10.7 }, { x: [2.15, 3.35], z: [2.85, 3.15], y: .26, until: 10.7 }],
     // the arrival shot sits further along the kerb (the model bus is longer, its door near its front) and stays clear of
     // the Old Town façades and awnings at z 9.4 (the old camera stood in the house fronts at z 10.4)
-    camera: { 1: { pos: [1.55, 2.49, 8.3], look: [10.04, 1.65, 2.30], fov: 44 }, 2: { pos: [8.85, 1.76, 9.16], look: [3.7, 1.4, 3.3], fov: 36 }, 3: { pos: [8.5, 1.6, 8.9], look: [3.3, 1.3, 4.0] } },
-    frontGlance: { t:5.24, pos:[-1.53,2.47,8.27], look:[6.96,1.66,2.26], fov:44, ease:'linear' }
+    camera: { 1: { pos: [2.35, 2.26, 4.64], look: [9.83, 1.65, 2.11], fov: 44 }, 2: { pos: [8.85, 1.76, 9.16], look: [3.7, 1.4, 3.3], fov: 36 }, 3: { pos: [8.5, 1.6, 8.9], look: [3.3, 1.3, 4.0] } },
+    frontGlances: [
+      // Hold the front-quarter view alongside the moving bus, then ease up the pavement
+      // only after the lens passes the shelter, rather than sweeping through its back wall.
+      { t:5.24, pos:[-.87,2.24,4.64], look:[6.61,1.65,2.11], fov:44, ease:'linear' },
+      { t:5.83, pos:[2.9,2.06,4.69], look:[5.22,1.57,2.71], fov:44 }
+    ]
   };
   /** The film with the city models: the bus props and the Fighter's step-off replaced, everything after 9.5 s unchanged. */
   function withCity(scene) {
     const c = scene?.city; if (!c) return scene;
     const fighter = scene.actors.fighter, rest = fighter.keys.filter(k => k.t >= 9.5);
     const camera=c.camera?scene.camera.map((k,i)=>c.camera[i]?{...k,...c.camera[i]}:k):scene.camera;
-    const filmed=c.frontGlance?[...camera,c.frontGlance].sort((a,b)=>a.t-b.t):camera;
+    const filmed=c.frontGlances?[...camera,...c.frontGlances].sort((a,b)=>a.t-b.t):camera;
     return { ...scene, cityCut: true, ground: c.ground || scene.ground, props: { ...scene.props, ...c.props }, actors: { ...scene.actors, fighter: { ...fighter, keys: [...c.fighter, ...rest] } }, camera:filmed };
   }
 

@@ -6,7 +6,7 @@ function setup(){const disk=memory(),s=new CareerStore(disk);s.create('School Ow
 function event(s,id,more={}){return {id,profileId:s.current().id,species:'lion',mode:'heavy',seconds:60,hits:30,attempts:40,...more};}
 function grant(s,id,more){const result=s.award(event(s,id,more));assert.ok(result,'valid activity '+id);return result;}
 {
- const {s,disk}=setup();assert.equal(s.wallet().coins,0);assert.equal(D.catalog.filter(c=>c.price>0&&!c.delivery&&!c.ottoStock).length,12);assert.equal(s.game().inventory.length,4);
+ const {s,disk}=setup();assert.equal(s.wallet().coins,0);assert.equal(D.catalog.filter(c=>c.price>0&&!c.delivery).length,12);assert.equal(s.game().inventory.length,4);
  const a=grant(s,'first');assert.equal(a.coins,35);assert.deepEqual(a.unlocks,['first_rhythm']);assert.deepEqual(s.game().combos.training,[]);assert.deepEqual(s.game().combos.fight,[]);assert.equal(s.wallet().xp,s.current().boxers.lion.xp);
  assert.equal(s.award(event(s,'first')),null);
  assert.equal(s.gameAction({type:'buy',itemId:'gloves_midnight'}).ok,true);assert.equal(s.wallet().coins,10);assert.equal(s.game().equipment.gloves,'gloves_default','purchase does not force equip');
@@ -179,8 +179,8 @@ console.log('PASS R1 catalog, ledger, migration, idempotence beyond 200, purchas
 
 {
  const {s,disk}=setup();
- const gloves='gloves_otto_crimson', belt='belt_otto_brass';
- assert.deepEqual(D.catalog.filter(c=>c.ottoStock).map(c=>c.id),[gloves,belt]);
+ const gloves='delivery-glove-oxblood', belt='belt_midnight';
+ assert.deepEqual([gloves,belt].map(id=>D.catalog.find(c=>c.id===id).price),[36,25]);
  assert.equal(s.gameAction({type:'buy',itemId:gloves}).ok,false);
  for(let i=0;i<4;i++)grant(s,'otto-test-'+i);
  const total=s.wallet().coins;
@@ -191,7 +191,7 @@ console.log('PASS R1 catalog, ledger, migration, idempotence beyond 200, purchas
    assert.equal(s.gameAction({type:'equip',slot,itemId:id}).ok,true);
  }
  const equipped=new CareerStore(disk),g=equipped.game();
- assert.equal(equipped.wallet().coins,total-95);
+ assert.equal(equipped.wallet().coins,total-61);
  assert.equal(g.ledger.filter(t=>t.id==='purchase:'+gloves||t.id==='purchase:'+belt).length,2);
  assert.deepEqual([g.equipment.gloves,g.equipment.belt],[gloves,belt]);
 }

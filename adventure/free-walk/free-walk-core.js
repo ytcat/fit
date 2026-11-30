@@ -157,12 +157,12 @@
       return null;
     }
     /** Moves state {x, z, ry, dist, walking} by world velocity (vx, vz) m/s for dt s; slides along walls; blocked(x, z) adds moving obstacles. */
-    function move(s, vx, vz, dt, blocked = () => false, steer = '') {
+    function move(s, vx, vz, dt, blocked = () => false, steer = '', restrict) {
       s.walking = false; if (!finite(dt) || dt <= 0 || !finite(vx) || !finite(vz)) return s;
       const speed = Math.hypot(vx, vz); if (speed < 1e-4) return s;
       const T = Math.min(dt, .1), n = Math.max(1, Math.ceil(speed * T / (cell * .4))), h = T / n, ox = s.x, oz = s.z;
       // a moving obstacle (a car) never traps the body: from inside its footprint the body may step out
-      const inside = !!blocked(s.x, s.z), free = (x, z) => allowed(x, z) && (inside || !blocked(x, z)); // (from inside: free to step out)
+      const inside = !!blocked(s.x, s.z), free = (x, z) => allowed(x, z) && (!restrict || restrict(x,z)) && (inside || !blocked(x, z)); // (from inside: free to step out)
       for (let k = 0; k < n; k++) {
         const x = s.x + vx * h, z = s.z + vz * h;
         if (free(x, z)) { s.x = x; s.z = z; }
