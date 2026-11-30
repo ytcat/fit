@@ -61,12 +61,12 @@ const server = http.createServer((req,res) => {
       await wait(() => document.querySelector('dialog.career-welcome[open]'));
       await page.evaluate(() => { const d = document.querySelector('dialog.career-welcome[open]'); d.querySelector('input').value = 'Gym Film QA'; d.querySelector('button[type=submit]').click(); });
       await wait(() => window.app?.engine?.coach?.anatomy);
-      const seeded = await page.evaluate(({step,id}) => {
+      const seeded = await page.evaluate(async ({step,id}) => {
         StoryScenes.stop();
         if (window.FreeWalk) window.FreeWalk.available = () => false; // GOTR-0122: the film chain without the story walk (device fallback); walks: tests/story-walk.test.cjs
         const g = ringfighterGame;
         window.__gymTraining = []; window.__gymEnds = [];
-        const ctx = window.__gymCtx = { store:g.store, startFight:g.startFight, startTraining: (...args) => { window.__gymTraining.push(args[0].mode); return g.startTraining(...args); }, change:a => { const r = g.store.gameAction(a); if (r.ok) g.apply?.(); return r.ok; } };
+        const ctx = window.__gymCtx = { store:g.store, startFight:g.startFight, startTraining: (...args) => { window.__gymTraining.push(args[0].mode); return g.startTraining(...args); }, change:async a => { const r = await g.store.actionAsync(a); if (r.ok) g.apply?.(); return r.ok; } };
         const play = StoryScenes.play;
         StoryScenes.play = (scene,options) => {
           if (scene === 'bag_duo') window.__gymTraining.push('bag_duo'); // beat 8 opens the two-sided drill game (GOTR-0106)
@@ -79,8 +79,8 @@ const server = http.createServer((req,res) => {
         };
         for (const id of AdventureProgress.dreamSteps) {
           if (id === step) break;
-          if (!AdventureOldTown.devSkip(ctx,id)) return id;
-          if (id==='first_brick' && !ctx.store.gameAction({type:'adventure',adventure:'mission',missionId:'clean_gym',measured:{marks:25}}).ok) return 'clean_gym';
+          if (!await AdventureOldTown.devSkip(ctx,id)) return id;
+          if (id==='first_brick' && !(await ctx.store.actionAsync({type:'adventure',adventure:'mission',missionId:'clean_gym',measured:{marks:25}})).ok) return 'clean_gym';
         }
         document.querySelectorAll('dialog[open]').forEach(d => d.close()); AdventureOldTown.closeBeat();
         return AdventureOldTown.before(ctx,step) ? true : 'cannot start';

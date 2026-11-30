@@ -180,20 +180,20 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
       window.GymDelivery = undefined;
     });
     const begin = async (afterBrick = false) => {
-      const gate = await p.evaluate(afterBrick => {
+      const gate = await p.evaluate(async afterBrick => {
         const rg = ringfighterGame, st = rg.store; rg.close();
         for (const d of document.querySelectorAll('dialog[open]')) d.close();
-        const change = a => { const r = st.gameAction(a); if (r.ok) rg.apply?.(); return r.ok; };
+        const change = async a => { const r = await st.actionAsync(a); if (r.ok) rg.apply?.(); return r.ok; };
         for (const step of ['dream_arrival', 'dream_gym_talk', 'first_brick']) {
           const s = StoryFlow.find(step);
-          if (!StoryFlow.doneOf(st.game(), s)) change({ type: 'adventure', adventure: 'story', step, outcome: step === 'first_brick' ? 'lost' : undefined });
+          if (!StoryFlow.doneOf(st.game(), s)) await change({ type: 'adventure', adventure: 'story', step, outcome: step === 'first_brick' ? 'lost' : undefined });
         }
         if (!StoryFlow.playable(st.game(), 'clean_gym')) throw Error('required shift not unlocked by first Brick bout');
         const cx = { store: st, startTraining: rg.startTraining, startFight: rg.startFight, change };
         const selected = afterBrick ? StoryFlow.state(st.game(), 1).current?.id : null;
         if (afterBrick) {
           const forced = AdventureOldTown.before(cx, 'night_shadow', { force: true });
-          const devSkip = AdventureOldTown.devSkip(cx, 'clean_gym');
+          const devSkip = await AdventureOldTown.devSkip(cx, 'clean_gym');
           AdventureOldTown.afterBeat('first_brick', { ok: true, won: false });
           return { selected, forced, devSkip };
         }

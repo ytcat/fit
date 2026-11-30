@@ -90,12 +90,13 @@
   phoneHigh:s=>[[s*.30,1.55,.10],[s*.22,1.78,.20],[s*.21,1.83,.22],'phone'],
   point:s=>[[s*.23,1.27,.22],[s*.21,1.33,.46],[s*.205,1.335,.515],'point'],
   clap:s=>[[s*.24,1.10,.10],[s*.06,1.26,.25],[s*.035,1.29,.27],'open'],
+  wheelGrip:s=>[[s*.244,1.116,.163],[s*.183,1.130,.363],[s*.178,1.130,.370],'fist'],
   knees:s=>[[s*.225,1.10,.08],[s*.14,1.02,.30],[s*.125,1.0,.37],'open'],
   lap:s=>[[s*.22,1.10,.06],[s*.08,1.00,.22],[s*.05,.995,.26],'open']
  };
  const POSES={
   stand:{idle:['down','down'],pockets:['pocket','pocket'],pocket:['pocket','down'],hips:['hips','hips'],hip:['hips','down'],crossed:['crossF','crossB'],clap:['clap','clap'],point:['down','point'],phone:['down','phone'],phoneHigh:['pocket','phoneHigh'],fist:['down','fist'],fistPocket:['pocket','fist'],up:['up','up'],pump:['hips','pump']},
-  seat:{knees:['knees','knees'],lap:['lap','lap'],crossed:['crossF','crossB'],clap:['clap','clap'],point:['knees','point'],phone:['knees','phone'],fist:['knees','fist'],up:['up','up'],pump:['knees','pump']}
+  seat:{driving:['wheelGrip','wheelGrip'],knees:['knees','knees'],lap:['lap','lap'],crossed:['crossF','crossB'],clap:['clap','clap'],point:['knees','point'],phone:['knees','phone'],fist:['knees','fist'],up:['up','up'],pump:['knees','pump']}
  };
  const CALM={stand:[['idle',2],['pockets',2],['pocket',1.5],['hips',1],['hip',1],['crossed',2.5],['clap',1.2],['point',1],['phone',.5]],seat:[['knees',3],['lap',2],['crossed',2],['clap',1.5],['point',.6],['phone',.4]]};
  const CHEER={stand:[['up',1.2],['fist',1],['fistPocket',1],['pump',1]],seat:[['up',1],['fist',1.4],['pump',1]]};

@@ -40,7 +40,8 @@
     // story waypoints (Chapter 1): places, not steps
     bruno: L('Bruno’s gym', 'חדר הכושר של ברונו', 'Зал Бруно'),
     market_stall: L('Market fruit stall', 'דוכן הפירות בשוק', 'Фруктовый прилавок'),
-    otto: L('Otto’s shop', 'החנות של אוטו', 'Лавка Отто'),
+    otto: L('Otto Boxing Shop', 'חנות האיגרוף של אוטו', 'Боксёрский магазин Отто'),
+    ottoEnter: L('Enter Otto Boxing Shop', 'כניסה לחנות האיגרוף של אוטו', 'Войти в магазин Отто'),
     docks_quay: L('Docks quay', 'רציף הנמל', 'Причал'),
     ottoSign: L('OTTO’S', 'אוטו', 'У ОТТО'),
     // GOTR-0122 story walks: the objective line of each walk (keyed by the step the walk leads to) and the story HUD
@@ -156,12 +157,12 @@
       return null;
     }
     /** Moves state {x, z, ry, dist, walking} by world velocity (vx, vz) m/s for dt s; slides along walls; blocked(x, z) adds moving obstacles. */
-    function move(s, vx, vz, dt, blocked = () => false, steer = '') {
+    function move(s, vx, vz, dt, blocked = () => false, steer = '', restrict) {
       s.walking = false; if (!finite(dt) || dt <= 0 || !finite(vx) || !finite(vz)) return s;
       const speed = Math.hypot(vx, vz); if (speed < 1e-4) return s;
       const T = Math.min(dt, .1), n = Math.max(1, Math.ceil(speed * T / (cell * .4))), h = T / n, ox = s.x, oz = s.z;
       // a moving obstacle (a car) never traps the body: from inside its footprint the body may step out
-      const inside = !!blocked(s.x, s.z), free = (x, z) => allowed(x, z) && (inside || !blocked(x, z)); // (from inside: free to step out)
+      const inside = !!blocked(s.x, s.z), free = (x, z) => allowed(x, z) && (!restrict || restrict(x,z)) && (inside || !blocked(x, z)); // (from inside: free to step out)
       for (let k = 0; k < n; k++) {
         const x = s.x + vx * h, z = s.z + vz * h;
         if (free(x, z)) { s.x = x; s.z = z; }
@@ -239,6 +240,14 @@
   const STORY_TARGETS = Object.freeze({ dream_gym_talk: 'bruno', first_brick: 'bruno', clean_gym: 'bruno', night_shadow: 'bruno', night_bag: 'bruno', dream_apology: 'bruno',
     market_robber: 'market_stall', buy_heavy_bag: 'otto', bag_drill: 'bruno', fight_prep: 'bruno', docks_fight: 'docks_quay', advanced_training: 'bruno', brick: 'bruno' });
   const storyTarget = step => Object.hasOwn(STORY_TARGETS, step) ? STORY_TARGETS[step] : null;
+  // Main-story waypoint only. Input is the active Adventure save, never a player position or an existing route.
+  function storyMission(g,A,flow){
+    if(!g||!A||!flow)return {chapter:1,step:null,target:null,done:false};
+    const i=A.chapters.findIndex(c=>!A.bossWon(g,c.boss)),done=i<0,chapter=done?A.chapters.length:i+1;
+    const step=flow.state(g,chapter)?.current?.id||null;
+    const target=step?(chapter===1?storyTarget(step):flow.chapters[chapter]?.pin||null):null;
+    return {chapter,step,target,done};
+  }
   const ARRIVE = 4; // metres
   /* ---- GOTR-0122 story walks (owner 2026-11-25): whenever the next Chapter 1 step happens at another place than where the
    * last film ended, the story goes on as a walk. Keyed by the step the walk leads to: from = where the film before it ends
@@ -508,6 +517,6 @@
     return { ...spec, heights, triangle };
   }
   const api = { COPY, LANGS, text, langOf, walkGrid, blockDiscs, keepConnected, grid, velocity, SAVE_PREFIX, LEGACY_KEY, saveKey, serialize, restore, legacyPlace,
-    district, STORY_TARGETS, storyTarget, ARRIVE, storyWalk, STORY_WALKS, walkFor, walkDue, WALK_PREFIX, walkKey, parseWalk, STEP_TIME, storyTime, busStop, TICKET_KEY, CAR, FLEET, trafficSize, bumperSpacing, roadFits, footprint, carStep, carHits, roadGraph, lanePose, nextEdge, junctionPath, junctionPose, junctionRoom, junctionInsideRoad, overlapsPoint, heightRaster, SPEED: 2.22 };
+    district, STORY_TARGETS, storyTarget, storyMission, ARRIVE, storyWalk, STORY_WALKS, walkFor, walkDue, WALK_PREFIX, walkKey, parseWalk, STEP_TIME, storyTime, busStop, TICKET_KEY, CAR, FLEET, trafficSize, bumperSpacing, roadFits, footprint, carStep, carHits, roadGraph, lanePose, nextEdge, junctionPath, junctionPose, junctionRoom, junctionInsideRoad, overlapsPoint, heightRaster, SPEED: 2.22 };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.FreeWalkCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -48,7 +48,7 @@ assert.ok(/dream_apology: \{ kind: 'film', scene: 'dream_apology' \}/.test(OT), 
 assert.ok(/market_robber: \{ kind: 'story_fight', venue: 'street', cast: 'fang', after: 'dream_market_reward'/.test(OT), 'beat 6: street fight vs Fang, reward film after a win');
 assert.ok(/buy_heavy_bag: \{ kind: 'buy', item: 'heavy_bag', film: 'dream_otto_shop' \}/.test(OT), 'beat 7: the shop film');
 assert.ok(/fresh && next === 'market_robber' && before\(ctx, next\)/.test(OT), 'the apology leads straight into the market');
-assert.ok(/onBuy: \(\) => \{ const res = recordStory\(ctx, id\)/.test(OT), 'the purchase inside the film is the step\'s own save action');
+assert.ok(/onBuy: async \(\) => \{ const res = await recordStory\(ctx, id\)/.test(OT), 'the purchase inside the film is the step\'s own save action');
 for (const id of ['dream_apology', 'market_robber', 'buy_heavy_bag']) assert.ok(!SF.find(id).stand, id + ': no stand-in any more');
 assert.equal(SF.find('market_robber').scene, 'dream_market_robbery', 'the robbery film plays before the street fight');
 const html = fs.readFileSync('index.html', 'utf8'), manifest = fs.readFileSync('offline-manifest.json', 'utf8');
@@ -78,7 +78,7 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     const rigState = () => p.evaluate(() => { const c = app.engine.coach, f = StoryCast.rig('fang', app.engine), hz = StoryCast.rig('hazel', app.engine); return { scale: c.root.scale.toArray(), outfit: StoryCast.outfitOf(c), fang: f.castWear, fangScale: f.root.scale.toArray(), handbag: StoryCast.market.handbag(hz)?.parent === hz.joints.handL, demo: !!app.engine.fightIQDemo, dialog: !!document.querySelector('dialog.dream-scene') }; });
     const before = await rigState();
     // dev: finish the steps up to beat 5 with their minimum pass (the development build's own skip)
-    const ctx = () => p.evaluate(() => { window.__ctx = { store: ringfighterGame.store, startTraining: ringfighterGame.startTraining, startFight: ringfighterGame.startFight, change: a => { const r = ringfighterGame.store.gameAction(a); if (r.ok) ringfighterGame.apply?.(); return r.ok; } }; });
+    const ctx = () => p.evaluate(() => { window.__ctx = { store: ringfighterGame.store, startTraining: ringfighterGame.startTraining, startFight: ringfighterGame.startFight, change: async a => { const r = await ringfighterGame.store.actionAsync(a); if (r.ok) ringfighterGame.apply?.(); return r.ok; } }; });
     // GOTR-0122: this test pins the film chain itself (the device fallback: no free walk, the films chain directly as before);
     // the story walks between the films are covered by tests/story-walk.test.cjs and qa/story-walk/play.cjs
     await p.evaluate(() => { if (window.FreeWalk) window.FreeWalk.available = () => false; });
@@ -96,8 +96,8 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
         return check.started;
       };
     });
-    for (const id of ['dream_arrival','dream_gym_talk','first_brick','clean_gym','night_shadow','night_bag']) assert.ok(await p.evaluate(id => id==='clean_gym'
-      ? __ctx.store.gameAction({type:'adventure',adventure:'mission',missionId:id,measured:{marks:25}}).ok
+    for (const id of ['dream_arrival','dream_gym_talk','first_brick','clean_gym','night_shadow','night_bag']) assert.ok(await p.evaluate(async id => id==='clean_gym'
+      ? (await __ctx.store.actionAsync({type:'adventure',adventure:'mission',missionId:id,measured:{marks:25}})).ok
       : AdventureOldTown.devSkip(__ctx,id),id),'seed '+id);
     await p.waitForTimeout(800); await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); AdventureOldTown.closeBeat(); });
     // beat 5: the apology film plays at its step, in street clothes, mirrored root; Skip ends it and the step is recorded
@@ -178,12 +178,34 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     }
     await p.evaluate(() => DreamScenes.seek(30)); await p.waitForTimeout(1500);
     assert.equal(await p.evaluate(() => !document.querySelector('.dream-buy').hidden && DreamScenes.debug.t), MC.scenes.dream_otto_shop.buy.t, 'the film waits at the purchase with a Buy button');
-    await p.evaluate(() => document.querySelector('.dream-buy').click()); await p.waitForTimeout(600);
-    assert.equal(await p.evaluate(() => GameDomain.ownsGear(ringfighterGame.store.game(), 'heavy_bag') && StoryFlow.doneOf(ringfighterGame.store.game(), StoryFlow.find('buy_heavy_bag'))), true, 'the purchase completes beat 7');
+    await p.evaluate(() => document.querySelector('.dream-buy').click());
+    // The film buys through an async save transaction. Under software WebGL,
+    // wall-clock time alone says nothing about the state of that transaction.
+    try {
+      await p.waitForFunction(() => {
+        const game = ringfighterGame.store.game();
+        return GameDomain.ownsGear(game, 'heavy_bag') &&
+          StoryFlow.doneOf(game, StoryFlow.find('buy_heavy_bag')) &&
+          DreamScenes.playing === 'dream_otto_shop' &&
+          document.querySelector('.dream-buy')?.hidden;
+      }, null, { timeout: 30000, polling: 100 });
+    } catch (err) {
+      const state = await p.evaluate(() => {
+        const game = ringfighterGame.store.game();
+        return {
+          ownsGear: GameDomain.ownsGear(game, 'heavy_bag'),
+          beatComplete: StoryFlow.doneOf(game, StoryFlow.find('buy_heavy_bag')),
+          playing: DreamScenes.playing, t: DreamScenes.debug?.t,
+          buttonHidden: document.querySelector('.dream-buy')?.hidden
+        };
+      });
+      throw new Error('The purchase did not complete beat 7: ' + JSON.stringify({ state, errors }), { cause: err });
+    }
     const free = await p.evaluate(() => GameDomain.freeMode()); // dev skip needs the development build, where every purchase is a grant (story-flow.test.cjs checks the real charge)
     assert.equal(await p.evaluate(() => GameDomain.wallet(ringfighterGame.store.game()).coins), free ? paid : paid - price, 'the bag price is charged (or granted in the development build)');
-    await p.evaluate(() => DreamScenes.seek(29)); await p.waitForTimeout(1500);
-    assert.ok(await p.evaluate(() => DreamScenes.debug.t) > MC.scenes.dream_otto_shop.buy.t, 'the film goes on after the purchase');
+    await p.evaluate(() => DreamScenes.seek(29));
+    await p.waitForFunction(t => DreamScenes.playing === 'dream_otto_shop' && DreamScenes.debug?.t > t,
+      MC.scenes.dream_otto_shop.buy.t, { timeout: 15000, polling: 100 });
     await p.evaluate(() => document.querySelector('dialog.dream-scene .dream-skip').click()); await wait(() => !DreamScenes.playing); await p.waitForTimeout(1200);
     const after = await rigState();
     assert.deepEqual(after.scale, beforeShop.scale, 'root scale handed back'); assert.equal(after.outfit, beforeShop.outfit, 'outfit handed back'); assert.deepEqual(before.scale, [-1, 1, 1]);

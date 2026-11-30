@@ -61,6 +61,14 @@
   function sample(scene, t) {
     t = clamp(t, 0, scene.duration); const actors = {}, props = {};
     for (const [id, a] of Object.entries(scene.actors || {})) actors[id] = actor(a.keys, t, a.ramp ?? scene.ramp ?? 0);
+    // Only the opening bus door: an anticipatory duck, then ease up outside it.
+    // Keep root scale and the path fixed; the planted rig simulates the bend.
+    const boarded=actors.fighter;
+    if(scene.busEntrance&&boarded&&boarded.act!=='off'&&t>=7.3&&t<=9.25){
+      const z=boarded.z;
+      const f=EASE.smooth(clamp((z-(scene.cityCut?2.06:2.45))/.38))*(1-EASE.smooth(clamp((z-(scene.cityCut?3.24:3.31))/.57)));
+      boarded.drop+=(scene.cityCut?.172:.273)*f;boarded.lean+=.123*f;
+    }
     // facing: walking direction, else an angle, a point or another actor
     for (const a of Object.values(actors)) { const f = a.face, p = typeof f === 'string' ? actors[f] && [actors[f].x, actors[f].z] : Array.isArray(f) ? f : null; a.ry = a.walking ? a.dir : p ? Math.atan2(p[0] - a.x, p[1] - a.z) : +f || 0; }
     for (const [id, keys] of Object.entries(scene.props || {})) props[id] = prop(keys, t);
@@ -120,13 +128,21 @@
     ground: [{ x: [-70, 110], z: [-3.56, 3.45], y: -.15 }, { x: [1.6, 3.9], z: [.7, 2.85], y: .57, until: 10.7 }, { x: [2.15, 3.35], z: [2.85, 3.15], y: .26, until: 10.7 }],
     // the arrival shot sits further along the kerb (the model bus is longer, its door near its front) and stays clear of
     // the Old Town façades and awnings at z 9.4 (the old camera stood in the house fronts at z 10.4)
-    camera: { 1: { pos: [11.2, 2.5, 9.1], look: [2.6, 1.5, 3.2] }, 2: { pos: [10.0, 1.75, 9.1], look: [3.7, 1.4, 3.3] }, 3: { pos: [8.5, 1.6, 8.9], look: [3.3, 1.3, 4.0] } }
+    camera: { 1: { pos: [2.35, 2.26, 4.64], look: [9.83, 1.65, 2.11], fov: 44 }, 2: { pos: [8.85, 1.76, 9.16], look: [3.7, 1.4, 3.3], fov: 36 }, 3: { pos: [8.5, 1.6, 8.9], look: [3.3, 1.3, 4.0] } },
+    frontGlances: [
+      // Hold the front-quarter view alongside the moving bus, then ease up the pavement
+      // only after the lens passes the shelter, rather than sweeping through its back wall.
+      { t:5.24, pos:[-.87,2.24,4.64], look:[6.61,1.65,2.11], fov:44, ease:'linear' },
+      { t:5.83, pos:[2.9,2.06,4.69], look:[5.22,1.57,2.71], fov:44 }
+    ]
   };
   /** The film with the city models: the bus props and the Fighter's step-off replaced, everything after 9.5 s unchanged. */
   function withCity(scene) {
     const c = scene?.city; if (!c) return scene;
     const fighter = scene.actors.fighter, rest = fighter.keys.filter(k => k.t >= 9.5);
-    return { ...scene, cityCut: true, ground: c.ground || scene.ground, props: { ...scene.props, ...c.props }, actors: { ...scene.actors, fighter: { ...fighter, keys: [...c.fighter, ...rest] } }, camera: c.camera ? scene.camera.map((k, i) => c.camera[i] ? { ...k, ...c.camera[i] } : k) : scene.camera };
+    const camera=c.camera?scene.camera.map((k,i)=>c.camera[i]?{...k,...c.camera[i]}:k):scene.camera;
+    const filmed=c.frontGlances?[...camera,...c.frontGlances].sort((a,b)=>a.t-b.t):camera;
+    return { ...scene, cityCut: true, ground: c.ground || scene.ground, props: { ...scene.props, ...c.props }, actors: { ...scene.actors, fighter: { ...fighter, keys: [...c.fighter, ...rest] } }, camera:filmed };
   }
 
   /** Height of the ground at world (x, z) at scene time t: the highest `ground` box there, else the pavement (0). */
@@ -135,7 +151,7 @@
   const scenes = {
     /* Beat 0. Map dive, the bus pulls in, the Fighter steps off with his bag, looks up at the city, walks to Bruno's Gym. */
     dream_opening: {
-      set: 'dream_street', place: 'street', intro: 'map', duration: 31.5, chapter: 1, outfit: { fighter: 'street' }, bag: [{ t: 0, on: 'shoulder' }],
+      set: 'dream_street', place: 'street', intro: 'map', duration: 31.5, chapter: 1, busEntrance:true, outfit: { fighter: 'street' }, bag: [{ t: 0, on: 'shoulder' }],
       plant: true,                                                                         // ch1-motion: feet stay where they stand (dream-pose plant)
       camera: [
         { t: 0, pos: [-24, 40, 5], look: [-2, 0, 3] },                                        // down from the sky

@@ -133,6 +133,10 @@
     /* ------------------------------------------------------------ Otto's Corner: street front and interior */
     Sets.register('dream_shop', c => {
       const { PAL, C, P, M, S, box, cyl, house, road, pave, joints, curb, dashes, tree, lamp, bin, planter, shade, objects, glow: G, pool, add } = c;
+      const shopOnly=!!c.opts.ottoOutlet;
+      const glassMat = new THREE.MeshStandardMaterial({ color: '#d6ecf5', roughness: .08, metalness: .25, transparent: true, opacity: .16, depthWrite: false });
+      const sheenMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .15, depthWrite: false, toneMapped: false });
+      if(!shopOnly){
       // ---- the street front (x -12 .. 12)
       // the street ends at x 34: the shop room (x 35.8 .. 44.6) has its own floor at the pavement height; overlapping them flickered (GOTR-0102)
       road(-40, 34, -.12, 7.6); dashes(-40, 34, 3.7); pave(-40, 34, -14, -.12); joints(-30, 30, -4.3, -.4); curb(-40, 34, -.24); pave(-40, 34, 7.6, 18);
@@ -152,8 +156,6 @@
       c.reflectivePane('Otto exterior tinted door glass', .9, 1.60, fz + .153, .72, .90);
 
       // display windows (GOTR-0101/0102): a shallow lit display box in front of the shop front, see-through glass on the street side
-      const glassMat = new THREE.MeshStandardMaterial({ color: '#d6ecf5', roughness: .08, metalness: .25, transparent: true, opacity: .16, depthWrite: false });
-      const sheenMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .15, depthWrite: false, toneMapped: false });
       const GZ = fz + .44; // glass plane, clear of the gloves (to fz + .26) and the bag (to fz + .37)
       for (const [wx, ww] of [[-1.85, 2.9], [2.75, 1.7]]) {
         box(S, wx, .55, fz + .08, ww, 1.85, .06, '#4a3a2e'); // the shop interior seen through the glass
@@ -175,15 +177,16 @@
       for (const x of [-11, 8.5, 18]) lamp(x, -.9); tree(-6.2, -1.2, 4.2, 'upright'); tree(15.5, -1.2, 4.4, 'upright'); /* was x 6: its crown filled the last shot as he walks out with the bag (GOTR-0103) */ bin(4.6, -3.9); planter(-4.3, -3.95, 1.3); planter(13.6, -3.95, 1.3);
       c.car?.(-8, 1.35, '#3b7dd8', 1); c.car?.(12, 1.35, '#45b39d', 1);
 
+      }
       // ---- the interior (x 36 .. 44.4, z -3.2 .. 3.6, 3.2 m high)
       const X0 = 36, X1 = 44.4, Z0 = -3.2, Z1 = 3.6, H = 3.2, A = new c.K.Batch();
       box(A, (X0 + X1) / 2, -.3, (Z0 + Z1) / 2, X1 - X0, .3, Z1 - Z0, '#9a7452'); for (let x = X0 + .2; x < X1; x += .2) box(A, x, 0, (Z0 + Z1) / 2, .01, .006, Z1 - Z0, '#7e5d40');
       const wall = (x, z, w, d) => { box(A, x, 0, z, w, .14, d, '#3a2b24'); box(A, x, .14, z, w, 1.0, d, '#5a4436'); box(A, x, 1.14, z, w + .02, .05, d + .02, '#3a2b24'); box(A, x, 1.19, z, w, H - 1.19, d, '#e9dcc0'); };
-      wall((X0 + X1) / 2, Z0 - .1, X1 - X0, .2); wall(X0 - .1, (Z0 + Z1) / 2, .2, Z1 - Z0); wall((X0 + X1) / 2, Z1 + .1, X1 - X0, .2);
+      wall((X0 + X1) / 2, Z0 - .1, X1 - X0, .2); wall(X0 - .1, (Z0 + Z1) / 2, .2, Z1 - Z0); if(!shopOnly)wall((X0 + X1) / 2, Z1 + .1, X1 - X0, .2);
       wall(X1 + .1, -1.0, .2, 4.4); wall(X1 + .1, 2.95, .2, 1.3); box(A, X1 + .1, 2.3, 1.45, .2, H - 2.3, 1.7, '#e9dcc0'); // right wall with the street door
       G.add(P.box, M(X1 + .15, 0, 1.45, .04, 2.3, 1.1), C('#f4ecdc')); box(A, X1 + .02, 0, 1.45, .06, 2.32, 1.3, '#3a2b24'); // the open door: daylight
       box(A, (X0 + X1) / 2, H, (Z0 + Z1) / 2, X1 - X0 + .4, .15, Z1 - Z0 + .4, '#d8ceb8');
-      c.reflectivePane('Otto interior decorative window', 39.2, 1.85, Z1 - .022, 2.4, 1.5, -1); box(A, 39.2, 1.04, Z1 - .06, 2.6, .08, .12, '#3a2b24'); box(A, 39.2, 1.1, Z1 - .04, .05, 1.5, .03, '#3a2b24'); // front window
+      if(!shopOnly){ c.reflectivePane('Otto interior decorative window', 39.2, 1.85, Z1 - .022, 2.4, 1.5, -1); box(A, 39.2, 1.04, Z1 - .06, 2.6, .08, .12, '#3a2b24'); box(A, 39.2, 1.1, Z1 - .04, .05, 1.5, .03, '#3a2b24');  } // front window
       const arch = c.movable(A, 'shop room'); arch.castShadow = false;
       // counter with a glass case of wraps and mouthguards, a till
       // Blender pieces (tools/blender/market-props.py) where the model is ready, else the generated ones (c.prop: never both)
@@ -212,9 +215,11 @@
       // heavy bags on chains along the left wall, the new one on display in front of them
       for (const [bx, bz, col, len] of [[37.0, -2.3, '#1d1f24', 1.1], [37.0, -1.1, '#8f2f22', 1.0], [37.05, .1, '#2b3a55', 1.2]]) { cyl(S, bx, 1.0, bz, .2, len, col, P.cyl20); cyl(S, bx, 1.0 + len - .08, bz, .205, .08, '#141418', P.cyl20); cyl(S, bx, 1.0, bz, .205, .07, '#141418', P.cyl20); cyl(S, bx, 1.0 + len, bz, .012, H - 1.0 - len, '#aab2bc', P.cyl6); c.shade(bx, bz, .7, .7); }
       const D = { x: 38.85, y: 1.54, z: .45 }; objects.display = D; c.shade(D.x, D.z, .8, .8);
+      if(!shopOnly){
       cyl(S, D.x, D.y + .93, D.z, .012, H - D.y - .93, '#aab2bc', P.cyl6); box(S, D.x, H - .04, D.z, .14, .04, .14, '#3b4350'); // its chain and ceiling plate stay
       const price = window.GameDomain?.gear?.find(x => x.id === 'heavy_bag')?.price ?? 90;
       if (!c.prop('Display_stand', D.x + .55, 0, D.z + .25)) box(S, D.x + .55, 0, D.z + .25, .04, 1.1, .04, '#3b4350'); board(c, `${price} ◈`, D.x + .55, 1.22, D.z + .27, .42, .26, 0, ['#fff4e0', '#7a2f26']);
+      }
       // shelves on the left wall by the window: shoe boxes, tape, skipping ropes; a bench
       if (!c.prop('Shop_shelf', X0, 0, 2.3, Math.PI / 2)) for (const y of [.5, 1.05, 1.6]) { box(S, X0 + .25, y, 2.3, .42, .04, 2.0, '#8a6446'); for (let k = 0; k < 5; k++) box(S, X0 + .25, y + .04, 1.5 + k * .4, .3, .2 + (k % 2) * .05, .32, ['#f4f1ea', '#d9473b', '#1d1f24', '#2f6fc0', '#f4c152'][(k + Math.round(y * 10)) % 5]); }
       for (let k = 0; k < 3; k++) cyl(S, 43.9, .9, -2.6 + k * .3, .1, .05, ['#d9473b', '#2f6fc0', '#f4c152'][k], P.cyl12, Math.PI / 2);
@@ -460,4 +465,12 @@
   if (window.StorySets) register(); else window.addEventListener('DOMContentLoaded', register);
   window.MarketSets = { register };
   window.MarketProps = { create };
+  window.OttoShopRoom = { mount(scene,renderer){
+    const sets=window.StorySets;
+    if(!sets?.ids?.().includes('dream_shop') || !window.GlorylandMap?.kit)return null;
+    const room=sets.build('dream_shop',scene,{ottoOutlet:true,renderer,shadows:false,city:window.CityAssets?.cached?.(['marketProps'])});
+    room.group.name='Otto Boxing Shop interior';room.group.position.set(-40.50,0,0.15);
+    for(const node of [...room.group.children])if(node.isLight || node===room.sun?.target)room.group.remove(node);
+    return room;
+  }};
 })();

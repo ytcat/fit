@@ -83,8 +83,8 @@
     { name: 'armN', parent: 3, at: [-.16, 1.36, -.005] }, { name: 'foreN', parent: 14, at: [-.238, 1.07, -.025] }, { name: 'handN', parent: 15, at: [-.25, .83, .02] }
   ];
   const HEAD_AT = [0, 1.57, .015], HEAD_S = 1.12;
-  function person(o) {
-    const parts = window.ArenaSets.spectators.parts({ tier: 2, species: o.species, outfit: o.outfit || 'jacket', pose: 'idle', legPose: 'stand' }), P = palette(o), B = Object.fromEntries(HUMAN.map((b, i) => [b.name, i]));
+  function person(o, tier = 2) {
+    const parts = window.ArenaSets.spectators.parts({ tier, species: o.species, outfit: o.outfit || 'jacket', pose: 'idle', legPose: 'stand' }), P = palette(o), B = Object.fromEntries(HUMAN.map((b, i) => [b.name, i]));
     const shade = n => .72 + .28 * (.5 + .5 * n.y); // the crowds' soft occlusion under chins, arms and hems
     const colour = g => { const S = g.attributes.slot; return (i, n) => { const c = P[S ? S.getX(i) : 0] || P[0], k = shade(n); return [c[0] * k, c[1] * k, c[2] * k]; }; };
     const two = (a, b, k) => [[a, 1 - k], [b, k]];
@@ -265,5 +265,5 @@
     return { group, person: her, dog, leash, update, probe, stats, dispose };
   }
 
-  window.DogWalker = { build, LEASH, rope };
+  window.DogWalker = { build, LEASH, rope, person };
 })();

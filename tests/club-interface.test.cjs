@@ -16,6 +16,7 @@ class Element {
  get innerText(){return this.textContent;}set innerText(v){this.textContent=v;}
  set innerHTML(html){this.replaceChildren();parse(html,this);}get innerHTML(){return this.textContent;}
  matches(selector){const attrs=[...selector.matchAll(/\[([^=\]]+)(?:=["']?([^\]"']+)["']?)?\]/g)];let rest=selector.replace(/\[[^\]]+\]/g,'');for(const a of attrs){const value=a[1]==='open'?(this.open?'':undefined):this.getAttribute(a[1]);if(value===undefined||a[2]!==undefined&&value!==a[2])return false;}const id=rest.match(/#([\w-]+)/);if(id&&this.id!==id[1])return false;const classes=[...rest.matchAll(/\.([\w-]+)/g)];if(classes.some(c=>!this.classList.contains(c[1])))return false;const tag=rest.match(/^[\w-]+/);return !tag||this.tagName===tag[0].toUpperCase();}
+ closest(sel){for(let el=this;el;el=el.parentElement)if(el.matches(sel))return el;return null;}
  querySelectorAll(s){const parts=s.trim().split(/\s+/),result=[];const walk=n=>{for(const child of n.children){if(child.matches(parts.at(-1))){let p=child.parentElement,i=parts.length-2;while(p&&i>=0){if(p.matches(parts[i]))i--;p=p.parentElement;}if(i<0)result.push(child);}walk(child);}};walk(this);return result;}
  querySelector(s){return this.querySelectorAll(s)[0]||null;}
  addEventListener(k,fn){(this.listeners[k]||=[]).push(fn);}dispatchEvent(e){for(const fn of this.listeners[e.type]||[])fn(e);}
@@ -50,7 +51,8 @@ document.querySelector('[data-equipment="speed"]').click();assert.equal(get('tec
 document.querySelector('[data-equipment="none"]').click();assert.equal(get('techniqueBar').children.length,11);assert.equal(document.querySelector('[data-technique="guard"]').textContent,'Stance');document.querySelector('[data-technique="guard"]').click();ctx.clubInterface.paint();assert.equal(document.querySelector('[data-technique="guard"]').getAttribute('aria-pressed'),'true');
 get('playBtn').click();ctx.clubInterface.paint();assert.equal(e.isPlaying,false);assert.equal(get('sessionStatus').textContent,'Paused');
 for(const lang of ['he','ru','en']){get('lang'+lang.toUpperCase()).click();assert.equal(app.lang,lang);assert.equal(saved.get('shadowbox-language'),lang);assert.equal(e.isPlaying,false);assert.equal(e.coach.species,'rabbit');}
-get('openPracticeControls').click();assert.equal(get('practiceControls').open,true);get('practiceControls').firstElementChild.lastElementChild.click();assert.equal(get('practiceControls').open,false);
+let optionsCalls=0;ctx.GameMainMenu={options:()=>{optionsCalls++;}};
+get('openPracticeControls').click();assert.equal(optionsCalls,1);assert.ok(!get('practiceControls').open,'old panel never opens');
 document.querySelector('.club-navigation').lastElementChild.click();let fightDialog=document.querySelector('dialog[open]');assert.ok(fightDialog);fightDialog.querySelector('[data-fight-preset="quick"]').click();ctx.clubInterface.paint();assert.equal(body.dataset.scene,'arena');assert.equal(e.targetMode,'fight');assert.ok(document.querySelectorAll('[data-character]').every(b=>b.disabled));
 document.querySelector('.club-primary').click();assert.equal(e.targetMode,'none');assert.equal(body.dataset.scene,'gym');assert.ok(document.querySelectorAll('[data-character]').every(b=>!b.disabled));
 assert.equal(get('prevBtn').parentElement,get('playBtn').parentElement);assert.equal(get('nextBtn').parentElement,get('playBtn').parentElement);

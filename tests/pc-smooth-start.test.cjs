@@ -17,7 +17,7 @@ const html = read('index.html'), shell = read('game-shell.js'), modes = read('mo
   // the shell decides: Adventure home, or the gym for a Training player; the welcome card keeps the cover until it closes
   assert.ok(shell.indexOf('if(!window.GameMainMenu?.show())') < shell.lastIndexOf('window.gotrBoot?.done()'));
   assert.ok(shell.includes("if(!window.GameMainMenu?.show()){if(window.gotrBoot?.mode()==='train')activity=true;else home();}"));
-  assert.match(shell, /function home\(\)\{if\(!current\(\)\)\{e\.career\.profileDialog\(\);return;\}window\.gotrBoot\?\.mode\('adventure'\);/);
+  assert.match(shell, /function home\(options=\{\}\)\{if\(!current\(\)\)\{e\.career\.profileDialog\(\);return;\}window\.gotrBoot\?\.mode\('adventure'\);/);
   assert.match(modes, /g\.activity = true; window\.gotrBoot\?\.mode\('train'\);/, 'Modes > Training is remembered');
   assert.match(modes, /pid = id; window\.gotrBoot\?\.done\(\);/, 'the welcome card lifts the cover when it closes');
 }

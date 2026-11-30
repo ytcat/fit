@@ -17,12 +17,21 @@
  const fill=(text,values)=>text.replace(/\{(\w+)\}/g,(_,k)=>values[k]??'');
  // A Latin player name inside Hebrew text keeps its own direction (first-strong isolate).
  const isolate=name=>'\u2068'+name+'\u2069';
- function boot(){const app=window.app;if(!app||!window.CareerProgress)return;const e=app.engine;let storage;try{storage=localStorage;}catch{}const store=new CareerProgress.CareerStore(storage);const t=()=>words[app.lang]||words.en,say=message=>t().errors?.[message]||message,shown=p=>CareerProgress.displayName?CareerProgress.displayName(p,app.lang):p?.name||'',rankName=name=>t().ranks?.[name]||name;let active=null,lastPaint='',recap='',lastSave=0;const pending=new Map(),pendingViews=new Map();
+ function boot(){const app=window.app;if(!app||!window.CareerProgress)return;const e=app.engine;let storage;try{storage=localStorage;}catch{}const store=new CareerProgress.CareerStore(storage);const wrote=(work)=>store.withWrite?store.withWrite(work):work(), done=(v,f)=>v&&typeof v.then==='function'?v.then(f):f(v);const t=()=>words[app.lang]||words.en,say=message=>t().errors?.[message]||message,shown=p=>CareerProgress.displayName?CareerProgress.displayName(p,app.lang):p?.name||'',rankName=name=>t().ranks?.[name]||name;let active=null,lastPaint='',recap='',lastSave=0;const pending=new Map(),pendingViews=new Map();
   const punchMoves=['jab','cross','hook','rear_hook','uppercut','rear_uppercut'];
   const identity=value=>(window.GameDomain?.cleanName?window.GameDomain.cleanName(value):String(value||'')).replace(/[<>]/g,'').slice(0,48);
   function publishAward(event,award){window.dispatchEvent(new CustomEvent('ringfighter-award',{detail:{data:event,event,award}}));e.account?.queueAward(event,award);}
-  function submitAward(data,view){const award=store.award(data);if(award){pending.delete(data.id);if(view)view.careerAwarded=true;publishAward(data,award);}else if(store.lastAwardError){pending.set(data.id,JSON.parse(JSON.stringify(data)));if(view)pendingViews.set(data.id,view);}return award;}
-  function retryAwards(){const awarded=[];for(const [id,data] of [...pending]){const view=pendingViews.get(id),award=submitAward(data,view);if(award){awarded.push({data,award});pendingViews.delete(id);}else if(store.data.profiles.find(p=>p.id===data.profileId)?.game.processed.includes(id)){pending.delete(id);pendingViews.delete(id);if(view)view.careerAwarded=true;}}if(awarded.length)recap=fill(t().recovered,{xp:awarded.reduce((sum,result)=>sum+result.award.xp,0)});paint(true);return {awarded,pending:pending.size};}
+  const awardKey=id=>'gotr.pending-career-award.'+id;
+  function submitAward(data,view){
+   // Deposit the unique event before the asynchronous cross-tab write so a
+   // pagehide/reload cannot discard a completed activity while queued.
+   if(store.atomic)try{storage?.setItem(awardKey(data.id),JSON.stringify(data));}catch{}
+   const clean=()=>{try{if(store.atomic)storage?.removeItem(awardKey(data.id));}catch{}};
+   const submit=()=>store.award(data);
+   const outcome=award=>{if(award){clean();pending.delete(data.id);if(view)view.careerAwarded=true;publishAward(data,award);}else if(store.lastAwardError){pending.set(data.id,JSON.parse(JSON.stringify(data)));if(view)pendingViews.set(data.id,view);}else clean();return award;};
+   const queued=wrote(submit);return queued?.catch?queued.then(outcome,()=>{pending.set(data.id,data);if(view)pendingViews.set(data.id,view);return null;}):outcome(queued);
+  }
+  function retryAwards(){const awarded=[],items=[...pending];function run(n){if(n===items.length){if(awarded.length)recap=fill(t().recovered,{xp:awarded.reduce((sum,r)=>sum+r.award.xp,0)});paint(true);return {awarded,pending:pending.size};}const [id,data]=items[n],view=pendingViews.get(id);return done(submitAward(data,view),award=>{if(award){awarded.push({data,award});pendingViews.delete(id);}else if(store.data.profiles.find(p=>p.id===data.profileId)?.game.processed.includes(id)){pending.delete(id);pendingViews.delete(id);if(view)view.careerAwarded=true;}return run(n+1);});}return run(0);}
   function trackControls(){const input=e.player;if(!input||input.careerControlTracking)return;const original=input.setEnabled;if(typeof original!=='function')return;input.careerControlTracking=true;input.setEnabled=function(enabled){if(!enabled){if(active)active.control='coach';const entry=e.arena?.fightView?.careerEntry;if(entry)entry.watchSeen=true;}return original.call(this,enabled);};}
   trackControls();
   // The active player's fighter is the first rig to load, so the other species is not built first.
@@ -35,19 +44,24 @@
   const record=make('p','career-record'),hint=make('p','career-focus'),start=make('button','club-primary career-start'),session=make('p','career-session-status'),result=make('p','career-recap');start.type='button';start.id='startTraining';session.setAttribute('role','status');result.setAttribute('aria-live','polite');panel.append(record,hint,start,session,result);document.querySelector('.club-equipment-section').after(panel);
   const cue=make('div','career-drill-cue');cue.hidden=true;document.getElementById('stageContainer').append(cue);
   // First screen and player menu: the fighter (Lion or Rabbit) is the main choice; the name is optional (GOTR-0031 R1).
-  function setFighter(species){if(!['lion','rabbit'].includes(species))return false;const p=store.current();if(p&&(active||e.targetMode==='fight'))return false;if(e.coach&&e.roster&&e.coach.species!==species&&!e.roster.select(species))return false;if(!e.coach)try{storage?.setItem('shadowbox-coach',species);}catch{}if(p)store.setSpecies(species);return true;}
+  function setFighter(species){if(!['lion','rabbit'].includes(species))return false;const p=store.current();if(p&&(active||e.targetMode==='fight'))return false;if(e.coach&&e.roster&&e.coach.species!==species&&!e.roster.select(species))return false;if(!e.coach)try{storage?.setItem('shadowbox-coach',species);}catch{}if(p)wrote(()=>store.setSpecies(species,p));return true;}
   function applyFighter(){const p=store.current();if(!p||!e.coach||!e.roster||active||e.targetMode==='fight')return;const own=store.species(p);if(own!==e.coach.species)e.roster.select(own);}
-  function activateProfile(id){
+  function activateProfile(id){return wrote(()=>{
    if(active||e.targetMode==='fight')throw Error(t().busy);
    if(store.current()?.id!==id&&!store.select(id))throw Error(store.error||t().player);
    recap='';applyFighter();paint(true);return store.current();
-  }
-  function createAdventure(name){
+  });}
+  function createAdventure(name){return wrote(()=>{
    if(active||e.targetMode==='fight')throw Error(t().busy);
    const p=store.create(name,false,store.species()||'lion',true);
    recap='';applyFighter();paint(true);return p;
-  }
-  function editPlayerName(name){const p=store.rename(name);paint(true);return p;}
+  });}
+  function forkAdventure(){return wrote(()=>{
+   if(active||e.targetMode==='fight')throw Error(t().busy);
+   const p=store.forkAdventure();
+   recap='';applyFighter();paint(true);return p;
+  });}
+  function editPlayerName(name){return wrote(()=>{const p=store.rename(name);paint(true);return p;});}
   let returningProfile=null;
   const inFightFlow=()=>e.targetMode==='fight'||document.querySelector('dialog.fight-dialog[open]')?.open===true;
   function profileDialog(){
@@ -64,17 +78,17 @@
    function mark(){for(const [species,b] of Object.entries(cards)){b.setAttribute('aria-checked',String(species===chosen));}for(const row of rows){const p=store.data.profiles.find(x=>x.id===row.id);if(p)row.b.textContent=rowText(p);}}
    mark();d.append(picker);
    const error=make('p','career-error'),notice=make('p','career-error');error.setAttribute('role','alert');notice.setAttribute('role','status');
-   if(!first){const list=make('div','career-player-list');list.append(make('h3','career-list-title',w.players));for(const p of store.data.profiles){const b=make('button','career-player-choice',rowText(p));rows.push({b,id:p.id});b.type='button';b.disabled=busy;b.onclick=()=>{if(store.select(p.id)){recap='';applyFighter();paint(true);d.close();}else notice.textContent=say(store.error);};list.append(b);}d.append(list);}
+   if(!first){const list=make('div','career-player-list');list.append(make('h3','career-list-title',w.players));for(const p of store.data.profiles){const b=make('button','career-player-choice',rowText(p));rows.push({b,id:p.id});b.type='button';b.disabled=busy;b.onclick=async()=>{if(await wrote(()=>store.select(p.id))){recap='';applyFighter();paint(true);d.close();}else notice.textContent=say(store.error);};list.append(b);}d.append(list);}
    if(busy&&!first)d.append(make('p','career-storage-note',w.busy));
    const form=make('form','career-create'),label=make('label','',w.name),input=make('input');input.name='player';input.maxLength=32;input.placeholder=w.placeholder;input.autocomplete='nickname';label.append(input);const create=make('button','club-primary',first?w.start:w.create);create.type='submit';create.disabled=busy;form.append(label,create,error);
-   form.onsubmit=event=>{event.preventDefault();try{const name=input.value.trim();if(name)store.create(name,false,chosen);else store.guest(chosen);applyFighter();paint(true);d.close();}catch(err){error.textContent=say(err.message);}};
+   form.onsubmit=async event=>{event.preventDefault();try{const name=input.value.trim();await wrote(()=>name?store.create(name,false,chosen):store.guest(chosen));applyFighter();paint(true);d.close();}catch(err){error.textContent=say(err.message);}};
    // Returning players: adding another player is a secondary step, folded away and named.
    if(first)d.append(form);else{input.required=true;const more=make('details','career-backup-group career-add-group');more.append(make('summary','',w.create),form);d.append(more);}
-   const backup=make('details','career-backup-group'),summary=make('summary','',w.backup),row=make('div','career-backup'),save=make('button','career-secondary',w.export),load=make('label','career-secondary',w.import),file=make('input');save.type='button';file.type='file';file.accept='application/json,.json';file.hidden=true;load.append(file);save.disabled=first;save.onclick=()=>{const url=URL.createObjectURL(new Blob([store.export()],{type:'application/json'})),a=make('a');a.href=url;a.download='ringfighter-progress.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};file.disabled=busy;file.onchange=async()=>{try{const f=file.files?.[0];if(!f)return;if(f.size>8e6)throw Error('Backup is too large.');const count=store.import(await f.text());notice.textContent=w.imported.replace('{n}',count);applyFighter();paint(true);}catch(err){notice.textContent=say(err.message);}};row.append(save,load);backup.append(summary,row);d.append(backup,notice);
+   const backup=make('details','career-backup-group'),summary=make('summary','',w.backup),row=make('div','career-backup'),save=make('button','career-secondary',w.export),load=make('label','career-secondary',w.import),file=make('input');save.type='button';file.type='file';file.accept='application/json,.json';file.hidden=true;load.append(file);save.disabled=first;save.onclick=()=>{const url=URL.createObjectURL(new Blob([store.export()],{type:'application/json'})),a=make('a');a.href=url;a.download='ringfighter-progress.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};file.disabled=busy;file.onchange=async()=>{try{const f=file.files?.[0];if(!f)return;if(f.size>8e6)throw Error('Backup is too large.');const raw=await f.text(),count=await wrote(()=>store.import(raw));notice.textContent=w.imported.replace('{n}',count);applyFighter();paint(true);}catch(err){notice.textContent=say(err.message);}};row.append(save,load);backup.append(summary,row);d.append(backup,notice);
    // Reset game (all builds): a plain confirm step, then the device storage is cleared and the page reloads (welcome + opening film again).
    const reset=make('details','career-backup-group career-reset-group'),rsum=make('summary','',w.reset),ask=make('p','career-storage-note',w.resetAsk),rrow=make('div','career-backup'),go=make('button','career-secondary career-reset-go',w.resetGo),no=make('button','career-secondary',w.resetCancel);
-   go.type=no.type='button';go.disabled=busy;no.onclick=()=>{reset.open=false;};go.onclick=()=>{try{CareerProgress.resetDevice(localStorage,sessionStorage);}catch{}location.reload();};rrow.append(go,no);reset.append(rsum,ask,rrow);if(!first)d.append(reset);
-   d.addEventListener('close',()=>{if(returningProfile===d)returningProfile=null;if(!store.current())try{store.guest(chosen);applyFighter();}catch(err){recap=say(err.message);}d.remove();paint(true);},{once:true});document.body.append(d);d.showModal();d.tabIndex=-1;d.focus?.({preventScroll:true});
+   go.type=no.type='button';go.disabled=busy;no.onclick=()=>{reset.open=false;};go.onclick=async()=>{try{await (CareerProgress.resetDeviceAsync??CareerProgress.resetDevice)(localStorage,sessionStorage);location.reload();}catch(err){notice.textContent=say(err.message);}};rrow.append(go,no);reset.append(rsum,ask,rrow);if(!first)d.append(reset);
+   d.addEventListener('close',async()=>{if(returningProfile===d)returningProfile=null;if(!store.current())try{await wrote(()=>store.guest(chosen));applyFighter();}catch(err){recap=say(err.message);}d.remove();paint(true);},{once:true});document.body.append(d);d.showModal();d.tabIndex=-1;d.focus?.({preventScroll:true});
   }
   function paint(force=false){const species=e.coach?.species||'lion',p=store.current(),r=store.rank(species),values=store.ratings(species),mode=e.targetMode||'none',fight=mode==='fight';const key=[app.lang,p?.id,species,r.xp,mode,inFightFlow(),!!e.coach,e.compactLayout,active?.id,Math.floor(active?.seconds||0),e.isPlaying,recap,store.error,e.account?.status].join('|');if(!force&&key===lastPaint)return;lastPaint=key;
    const blockedProfile=!!p&&inFightFlow();
@@ -87,7 +101,7 @@
   // GOTR-0071: a round is framed by the ring bell (one strike at the start, three at the final second) and announced as an event
   // (`ringfighter-round`) so the stage can explain it in plain text; reason 'time' = the clock ran out, 'stop' = the timer tapped again.
   function round(detail){try{window.dispatchEvent(new CustomEvent('ringfighter-round',{detail}));}catch{}}
-  function finish(reason){if(!active)return;const a=active;active=null;const award=submitAward(a);if(award){recap=fill(t().session,{xp:award.xp,quality:award.quality,accuracy:award.accuracy});if(a.mode==='rope')recap=fill(t().rope,{xp:award.xp,jumps:a.jumps});}else recap=pending.has(a.id)?t().pending:a.seconds<10?t().short:t().empty;round({phase:'end',reason:reason||'left',mode:a.mode,duration:a.duration,seconds:a.seconds,hits:a.hits,jumps:a.jumps,control:a.control,xp:award?.xp||0,recap});paint(true);return award;}
+  function finish(reason){if(!active)return;const a=active;active=null;return done(submitAward(a),award=>{if(award){recap=fill(t().session,{xp:award.xp,quality:award.quality,accuracy:award.accuracy});if(a.mode==='rope')recap=fill(t().rope,{xp:award.xp,jumps:a.jumps});}else recap=pending.has(a.id)?t().pending:a.seconds<10?t().short:t().empty;round({phase:'end',reason:reason||'left',mode:a.mode,duration:a.duration,seconds:a.seconds,hits:a.hits,jumps:a.jumps,control:a.control,xp:award?.xp||0,recap});paint(true);return award;});}
   function opportunityEvidence(mode){const op=store.game()?.world?.opportunity,rules=window.GameWorld;if(!op||!rules)return {};let rivalId,eventId;
    if(op.kind==='rival'&&mode==='fight')rivalId=op.id;
    if(op.kind==='event'){const event=rules.events.find(x=>x.eventId===op.id);if(!event||((op.id==='E02')!==(mode==='fight')))return {};eventId=op.id;rivalId=event.opponentId||undefined;}
@@ -112,7 +126,7 @@
    // Entry permission belongs to this construction only. Keep the caller's local
    // descriptor for its NPC setup, while later legacy bouts receive ordinary options.
    if(requested){const {cupEntry,...options}=e.fightOptions;e.fightOptions=options;}
-   let p=store.current();if(!p)try{p=store.guest();}catch{return {careerActor:species,careerStats:store.ratings(species),careerEntry:null};}
+   let p=store.current();if(!p&&store.atomic)return {careerActor:species,careerStats:store.ratings(species),careerEntry:null};if(!p)try{p=store.guest();}catch{return {careerActor:species,careerStats:store.ratings(species),careerEntry:null};}
    const cup=store.game(p)?.cup,activeCup=cup?.active,pendingCup=activeCup?.pending;
    if(requested&&(!window.GameTournament||!pendingCup||requested.matchId!==pendingCup.matchId||requested.profileId!==p.id||pendingCup.profileId!==p.id||requested.cupId!==activeCup.id||requested.stage!==activeCup.stage||requested.species!==species||activeCup.species!==species||requested.seed!==((activeCup.seed+activeCup.stage)>>>0)||e.fightOptions.seed!==requested.seed||requested.opponent?.id!==GameTournament.roster(species)[activeCup.stage].id))throw Error('Cup entry no longer matches the saved checkpoint.');
    const opponent=requested?GameTournament.roster(species)[activeCup.stage]:null;
@@ -129,10 +143,17 @@
    const totals=m.result.totals||m.totals,t=totals[entry.species];
    const evidence={...entry.activityEvidence,seed:m.seed,rounds:m.rounds,method:m.result.method,decision:m.result.decision,playerName:entry.playerName,opponentName:entry.opponentName,stats:Object.fromEntries(['lion','rabbit'].map(actor=>[actor,{landed:totals[actor].landed,thrown:totals[actor].thrown}])),cardTotals:m.result.cards.map(card=>card.totals.slice()),moveCounts:{...entry.moveCounts}};
    const data={id:entry.id,profileId:entry.profileId,species:entry.species,mode:'fight',control:entry.watchSeen?'watch':'play',seconds:(m.round-1)*m.roundSeconds+Math.min(m.roundSeconds,m.roundTime),hits:t.landed,attempts:t.thrown,defences:t.blocked+t.evaded,jumps:0,result:m.result.winner?(m.result.winner===entry.species?'win':'loss'):'draw',evidence};
-   const award=submitAward(data,view);if(award){recap=fill((words[app.lang]||words.en).bout,{xp:award.xp,rank:rankName(award.rank)});}else if(pending.has(data.id))recap=(words[app.lang]||words.en).pending;paint(true);
+   return done(submitAward(data,view),award=>{if(award){recap=fill((words[app.lang]||words.en).bout,{xp:award.xp,rank:rankName(award.rank)});}else if(pending.has(data.id))recap=(words[app.lang]||words.en).pending;paint(true);});
   }
-  e.career={store,onFrame,onFight,fightOptions,startSession,startTraining:startSession,finish,retryAwards,get pendingAwards(){return JSON.parse(JSON.stringify([...pending.values()]));},paint,profileDialog,activateProfile,createAdventure,editPlayerName,get active(){return active;}};profileButton.onclick=profileDialog;start.onclick=()=>{if(!active&&e.coach&&e.targetMode!=='fight'&&e.player&&!e.player.enabled){e.player.setEnabled(true);window.fighterPad?.paint?.();}return startSession();};
-  window.addEventListener('pagehide',finish);window.addEventListener('shadowbox-character',()=>{finish();if(store.current()&&e.coach)store.setSpecies(e.coach.species);paint(true);});window.addEventListener('shadowbox-ready',applyFighter);setInterval(()=>paint(),250);paint(true);if(!store.current())profileDialog();
+  e.career={store,onFrame,onFight,fightOptions,startSession,startTraining:startSession,finish,retryAwards,get pendingAwards(){return JSON.parse(JSON.stringify([...pending.values()]));},paint,profileDialog,activateProfile,createAdventure,forkAdventure,editPlayerName,get active(){return active;}};profileButton.onclick=profileDialog;start.onclick=()=>{if(!active&&e.coach&&e.targetMode!=='fight'&&e.player&&!e.player.enabled){e.player.setEnabled(true);window.fighterPad?.paint?.();}return startSession();};
+  if(store.atomic)try{
+   for(let i=0;i<storage.length;i++){
+    const k=storage.key(i);if(!k?.startsWith(awardKey('')))continue;
+    try{const ev=JSON.parse(storage.getItem(k));if(ev?.id&&awardKey(ev.id)===k)pending.set(ev.id,ev);}catch{}
+   }
+   if(pending.size)retryAwards();
+  }catch{}
+  window.addEventListener('pagehide',finish);window.addEventListener('shadowbox-character',()=>{finish();if(store.current()&&e.coach){const profile=store.current(),species=e.coach.species;wrote(()=>store.setSpecies(species,profile));}paint(true);});window.addEventListener('storage',ev=>{if(ev.key===store.key&&store.refresh?.())paint(true);});window.addEventListener('shadowbox-ready',applyFighter);setInterval(()=>paint(),250);paint(true);if(!store.current())profileDialog();
  }
  if(document.readyState==='loading'||!window.app)document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();

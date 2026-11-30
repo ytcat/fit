@@ -28,11 +28,11 @@
   // the films' sign words (dream-sets.js, market-sets.js, the map's SIGN_TEXT) in the player's language
   const WORDS = {
     "BRUNO'S GYM": { he: 'האולם של ברונו', ru: 'ЗАЛ БРУНО' }, "HAZEL'S FRUIT": { he: 'הפירות של הייזל', ru: 'ФРУКТЫ ХЕЙЗЕЛ' },
-    "OTTO'S CORNER": { he: 'הפינה של אוטו', ru: 'УГОЛОК ОТТО' }, BOXING: { he: 'אגרוף', ru: 'БОКС' },
+    "OTTO'S CORNER": { he: 'הפינה של אוטו', ru: 'УГОЛОК ОТТО' }, BOXING: { he: 'אגרוף', ru: 'БОКС' }, 'OTTO BOXING SHOP': { he: 'חנות האיגרוף של אוטו', ru: 'БОКСЁРСКИЙ МАГАЗИН ОТТО' },
     'DOCKSIDE HANGAR': { he: 'ההאנגר בנמל', ru: 'АНГАР В ДОКАХ' }, 'THE BASEMENT': { he: 'המרתף', ru: 'ПОДВАЛ' },
     'CORNER COFFEE': { he: 'קפה פינתי', ru: 'КОФЕ НА УГЛУ' }, BAKERY: { he: 'מאפייה', ru: 'ПЕКАРНЯ' },
     'FISH MARKET': { he: 'דגים טריים', ru: 'СВЕЖАЯ РЫБА' }, 'SPICES & GRAINS': { he: 'תבלינים ודגנים', ru: 'СПЕЦИИ И КРУПЫ' },
-    'OLIVES & PICKLES': { he: 'זיתים וחמוצים', ru: 'ОЛИВКИ И СОЛЕНЬЯ' }, TEXTILES: { he: 'בדים וטקסטיל', ru: 'ТКАНИ И ТЕКСТИЛЬ' }
+    'OLIVES & PICKLES': { he: 'זיתים וחמוצים', ru: 'ОЛИВКИ И СОЛЕНЬЯ' }, TEXTILES: { he: 'בדים וטקסטיל', ru: 'ТКАНИ И ТЕКСТИЛЬ' }, CLOSED: { he: 'סגור', ru: 'ЗАКРЫТО' }
   };
   // modelled English lettering of the Old Town and stop models (merged into their own meshes): in Hebrew and Russian the
   // letters are hidden and the shop names are painted on a board in their place (the owner's rule: every text in every language)
@@ -72,7 +72,7 @@
   const gymBlock = W => (W.oldtown || W.blocks || []).find(b => b.kind === 'homegym');
   const local = (b, x, z) => { const dx = (x - b.x) * S, dz = (z - b.z) * S, c = Math.cos(b.ang), s = Math.sin(b.ang); return [dx * c - dz * s, dx * s + dz * c]; }; // map units -> block frame (metres)
   const marketUW = (mf, x, z) => { const dx = x - mf.o[0], dz = z - mf.o[1]; return [dx * mf.U[0] + dz * mf.U[1], dx * mf.Wv[0] + dz * mf.Wv[1]]; };
-  const MARKET_U = [15.6, 28.4], OTTO_U = 44;
+  const OTTO_U = 44;
   /** GlorylandMap.build opts.skip: what the walk's sets replace (map units). */
   function skip(x, z, kind, o, W) {
     if (kind === 'homegym') return true;
@@ -83,7 +83,7 @@
     }
     if (kind === 'stall' || kind === 'umbrella' || kind === 'crate') {
       const mf = W.marketFrame; if (!mf) return false; const [u0, w0] = marketUW(mf, x, z), u = o?.u ?? u0, w = o?.w ?? w0;
-      return (u > MARKET_U[0] && u < MARKET_U[1]) || ((w > .5 || kind === 'umbrella') && Math.abs(u - OTTO_U) < 4.6); // Hazel's stretch; the row's side in front of Otto's door
+      return u >= -1.6 && u <= 50.6 && Math.abs(w) <= 3.65; // one Market Row plan, not old stalls under the newer set
     }
     return false;
   }
@@ -225,108 +225,264 @@
       return { x: gx, z: 11, r: 14, time: night(X.time) ? 'evening' : undefined };
     });
 
-    /* ---------------- Market Row round Mrs. Hazel's stall (frame: the market street, x along it, origin at her stall's aisle) */
-    const FRUIT = ['#f08a3c', '#d9473b', '#7bc06b', '#f2c14e', '#8e5fa8', '#e84a3d', '#c9d65a'];
-    const KIND = { '#f08a3c': 'oranges', '#d9473b': 'apples', '#e84a3d': 'apples', '#7bc06b': 'limes', '#f2c14e': 'lemons', '#8e5fa8': 'plums', '#c9d65a': 'pears' };
-    const R = (i, a, b) => a + (b - a) * (Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1);
+    /* ---------------- Market Row: organised merchant bays outside the continuous limestone walk */
     Sets.register('walk_market', c => {
-      const { PAL, C, P, M, S: B, box, cyl, lamp, bin, planter, tree, shade } = c, X = extras(c), ZC = 4.65;
-      /** One of the films' stalls (market-sets.js) at x, its counter centred ZC metres off the aisle on side s (-1 north, +1 south), facing the aisle. */
-      const stall = (x, s, colours, goods, w = 3.0) => {
-        const ry = s < 0 ? 0 : Math.PI;
-        const market = window.FreeWalkMarketStalls, id = market?.slots[s + ':' + x];
-        if (!id) {
-          stock(x, s, ry, colours, goods, w, B, X.OV, c.prop, shade);
-          if (x !== 0) c.objects.marketStockSlots = (c.objects.marketStockSlots || 0) + 1;
+      const { C, P, M, S: B, box, cyl, lamp, bin, planter, tree, shade, glow:G, pool } = c, X = extras(c);
+      const market=window.FreeWalkMarketStalls, ZC=market?.profile?.row??4.8, lit=night(X.time), closed=X.time==='night',
+        attendants=[], closedSigns=[], closures=new c.K.Batch(), labelCache=new Map(), kioskCache=new Map(), roofProxy=new c.K.Batch(), awningBatch=new c.K.Batch();
+      function service(id,theme,x,z,ry){
+        const r=rot(x,z,ry);
+        if(!closed){
+          const [ax,az]=r(((x*17)%7)*.034,-1.02);
+          attendants.push({id,theme,x:ax,z:az,yaw:ry});
           return;
         }
-        // Delay the visual swap, not town opening or collision. Independent batches let the
-        // exact old generated stand disappear without touching other stands or its baked blockers.
-        const placeholder = () => {
-          const mat = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.8, side:THREE.DoubleSide });
-          const base = new c.K.Batch(), top = new c.K.Batch();
-          stock(x, s, ry, colours, goods, w, base, top, () => false, () => {});
-          const fallback = new THREE.Group(); fallback.name = 'Market loading fallback ' + id;
-          for (const batch of [base, top]) if (batch.tris) {
-            const piece = new THREE.Mesh(batch.geometry(),mat);
-            piece.userData.fwSolid=false; piece.receiveShadow=true;
-            fallback.add(piece); c.disposables.push(piece.geometry);
-          }
-          c.disposables.push(mat);
-          c.group.add(fallback); return fallback;
+        // Rolled-down wood shutter behind the counter: stock is out of view,
+        // the sign reads in the chosen language, and street collision stays unchanged.
+        const at=(u,h,v,w,t,d,col)=>{
+          const [ax,az]=r(u,v); closures.add(P.box,M(ax,h,az,w,t,d,ry),C(col));
         };
-        const label = () => {
-          const point = rot(x,s*ZC,ry)(0,.86);
-          const sign=board(c,X.lang,market.titles[id],point[0],2.078,point[1],.94,.183,ry,'#252728','#f9e9bf');
-          sign.userData.fwSolid=false;
-        };
-        const authored = market.create(c,id,x,s*ZC,ry,{placeholder,detachPlaceholder: f => c.group.remove(f),onReady: label});
-        if (authored) {
-          (c.objects.marketStalls ||= []).push(authored);
-          shade(x,s*ZC,3.3,2.05);
-        } else {
-          stock(x, s, ry, colours, goods, w, B, X.OV, c.prop, shade);
-          c.objects.marketStockSlots = (c.objects.marketStockSlots || 0) + 1;
+        const frame=schemes[theme][0];
+        at(0,.98,.68,2.52,1.31,.045,'#594a40');
+        for(let j=0;j<12;j++)at(0,1+j*.104,.71,2.53,.095,.035,j%3===1?'#7d6651':'#705b48');
+        for(const k of [-1,1]){
+          at(k*1.18,.99,.745,.063,1.31,.035,frame);
+          at(k*1.30,2.275,.74,.36,.075,.36,frame);
         }
-      };
-      const stock = (x, s, ry, [a, b2], goods, w, B, OV, prop, shade) => {
-        const to = rot(x, s * ZC, ry), q = (lx, y, lz) => { const [X0, Z0] = to(lx, lz); return [X0, y, Z0]; };
-        const zb = -1.15, zf = .7, ya = 2.95, yf = 2.32, n = 8, c1 = C(a), c2 = C(b2), wood = '#8a6446';
-        const [cx, cz] = to(0, 0);
-        const modelled = prop('Stall_counter', cx, 0, cz, ry, w / 3);
-        if (!modelled) {
-          for (const sx of [-1, 1]) { const [px, pz] = to(sx * (w / 2 - .06), zb + .1); box(B, px, 0, pz, .08, ya, .08, wood); const [fx, fz] = to(sx * (w / 2 - .06), zf - .1); box(B, fx, 0, fz, .08, yf, .08, wood); }
-          box(B, cx, 0, cz, w - .2, .86, 1.0, '#a97c55', ry, { ao: .3 }); box(B, cx, .86, cz, w, .06, 1.12, '#c29a6f', ry);
-        }
-        for (let k = 0; k < n; k++) {
-          const x0 = -w / 2 - .15 + k * (w + .3) / n, x1 = x0 + (w + .3) / n, col = k % 2 ? c2 : c1, lo = col.clone().multiplyScalar(.82);
-          OV.quad(q(x0, yf, zf), q(x1, yf, zf), q(x1, ya, zb), q(x0, ya, zb), col, lo);
-          OV.tri(q(x0, yf, zf), q((x0 + x1) / 2, yf - .24, zf), q(x1, yf, zf), col, lo, col);
-        }
-        shade(cx, cz, w + .6, 2.4);
-        goods.forEach((hex, i) => {
-          const [gx, gz] = to(-w / 2 + .5 + i * ((w - 1) / Math.max(1, goods.length - 1)), .05);
-          if (prop('Fruit_crate_' + (KIND[hex] || 'apples'), gx, modelled ? .915 : .92, gz, ry + R(i + x, -.1, .1))) return;
-          box(B, gx, .92, gz, .62, .2, .78, '#9c7448', ry);
-          for (let k = 0; k < 9; k++) B.add(P.ico1, M(gx - .2 + (k % 3) * .2, 1.13, gz - .2 + Math.floor(k / 3) * .2, .095, .1, .095, k), C(hex).multiplyScalar(R(k + i + x, .82, 1.12)));
-        });
-        // crates of fruit in front, on the aisle side
-        for (const [lx, k] of [[-.8, 0], [-.2, 1], [.9, 2]]) { const [px, pz] = to(lx, 1.15 + (k % 2) * .1); if (!prop('Fruit_crate_' + (KIND[goods[k % goods.length]] || 'apples'), px, 0, pz, ry + R(k + x, -.4, .4), 1, .92)) box(B, px, 0, pz, .5, .3, .4, '#a97c55', ry); }
-      };
-      const AW = PAL.awning;
-      [-16.5, -11, -5.5, 5.5, 11, 16.5].forEach((x, i) => stall(x, -1, AW[i % AW.length], [FRUIT[i % 7], FRUIT[(i + 2) % 7], FRUIT[(i + 4) % 7]], i % 3 === 1 ? 3.6 : 3.0));
-      [-13.75, -8.25, -2.75, 2.75, 8.25, 13.75].forEach((x, i) => stall(x, 1, AW[(i + 3) % AW.length], [FRUIT[(i + 1) % 7], FRUIT[(i + 3) % 7], FRUIT[(i + 5) % 7]], i % 3 === 2 ? 3.6 : 3.0));
-      // Mrs. Hazel's stall: the authored model (its chalk lettering in the player's language) or the films' generated one with her board
-      const city = c.opts.fw?.city, art = window.CityAssets;
-      if (city?.hazelStall && art) {
-        c.objects.city = art.dress(c, { hazelStall: city.hazelStall }, []);
-        const st = c.group.getObjectByName("Hazel's fruit stall"); if (st) { st.position.set(0, 0, -ZC - .15); st.updateMatrix(); st.traverse(o => { if (o.isMesh) { o.userData.fwSolid = !o.material.transparent; o.castShadow = true; } }); }
-        shade(0, -ZC, 3.6, 2.4);
-      } else {
-        stall(0, -1, ['#4f8f5a', '#fff4e0'], ['#c9d65a', '#f2c14e', '#c9d65a'], 3.6);
-        board(c, X.lang, "HAZEL'S FRUIT", 0, 2.62, -ZC + .73, 1.6, .3, 0, '#fff4e0', '#3c6b45');
+        const [bx,bz]=r(0,.777);
+        closedSigns.push(new THREE.Matrix4().makeRotationY(ry).setPosition(bx,1.59,bz));
       }
-      // barrels and sacks, price boards, baskets, a hand cart (behind the stalls and at the row's ends: the aisle stays open)
-      for (const [x, z] of [[-19.2, -3.2], [19.6, 3.4], [-8.3, -7.4], [6.9, 7.2]]) { if (!c.prop('Barrel', x, 0, z, x)) cyl(B, x, 0, z, .3, .8, '#8a5a38', P.cyl12); c.prop('Sack', x + .7, 0, z + .1, x); }
-      for (const [x, z, ry] of [[-14.2, -2.9, .15], [3.6, -2.9, -.2], [-5.2, 2.9, Math.PI + .1], [12.0, 2.9, Math.PI]]) c.prop('Price_board', x, 0, z, ry);
-      for (const [x, z, k] of [[-7.2, -2.8, 'apples'], [7.6, -2.9, 'pears'], [-11.0, 3.0, 'oranges']]) c.prop('Basket_' + k, x, 0, z, x);
-      c.prop('Hand_cart', 19.4, 0, -2.4, -.4);
-      // bunting across the row on posts by the house fronts
-      const FLAG = ['#e8473b', '#f2b632', '#2fa59a', '#3c7fc0', '#d63d6d', '#fff4e0'];
-      [-18, -6, 6, 18].forEach((x, i) => {
-        const z0 = -10.6, z1 = 10.6, y0 = 4.9 + (i % 2) * .3, n = 18, wire = C('#2a2f38');
-        for (let k = 0; k < n; k++) {
-          const u0 = k / n, u1 = (k + 1) / n, pt = u => [x + (u - .5) * 1.6 * (i % 2 ? 1 : -1), y0 - Math.sin(u * Math.PI) * .9, z0 + (z1 - z0) * u], a = pt(u0), b2 = pt(u1);
-          X.OV.quad(a, b2, [b2[0], b2[1] + .025, b2[2]], [a[0], a[1] + .025, a[2]], wire);
-          const col = C(FLAG[(k + i) % FLAG.length]), m = pt((u0 + u1) / 2); X.OV.tri(a, [m[0], m[1] - .34, m[2]], b2, col); X.OV.tri(b2, [m[0], m[1] - .34, m[2]], a, col);
+      const schemes={
+        baker:['#82493a','#ceb192','#b78a62',['#b87841','#e0ad72','#774b30']],
+        fish:['#385866','#bbc6c7','#9aa7a6',['#bad3d9','#81929a','#d8bbab']],
+        spice:['#76613d','#d3b67d','#9a6e48',['#cf6e31','#9d3929','#d9a73e']],
+        olive:['#526347','#cbbf92','#997850',['#99a653','#46413f','#ad673e']],
+        textile:['#7a4947','#d6beb0','#997353',['#ba6c57','#698480','#7b5270']],
+        fruit:['#446b51','#ded5b9','#a27c50',['#d5633d','#bac858','#e4a746']]
+      };
+      const mats=()=>new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,side:THREE.DoubleSide});
+      // Independent single draw fallback while GLB is arriving or failing: the same counter
+      // dimensions, proper posts and recognisable merchandise. Awning is shared with loaded art.
+      // Nothing is parked in front of the counter or added to the public walk.
+      function kiosk(id) {
+        if(kioskCache.has(id))return kioskCache.get(id).clone(true);
+        const [frame,cloth,wood,goods]=schemes[id], group=new THREE.Group(), batch=new c.K.Batch();
+        const add=(x,y,z,w,h,d,col)=>box(batch,x,y,z,w,h,d,col);
+        for(const x of [-1.37,1.37])for(const z of [-.77,.74])add(x,0,z,.095,z<0?2.67:2.42,.095,frame);
+        add(0,.10,0,2.51,.87,1.17,wood);add(0,.96,0,2.65,.075,1.25,frame);
+        for(let i=0;i<12;i++)add((i-5.5)*.196,.17,.596,.039,.74,.033,frame);
+        add(0,.13,.615,2.52,.062,.047,frame);
+        add(0,2.12,.74,2.84,.068,.074,frame);
+        add(0,1.99,.843,1.15,.28,.075,frame);
+        for(let j=0;j<3;j++) {
+          const x=(j-1)*.72,color=C(goods[j]);
+          add(x,1.035,.08,.62,.10,.56,'#99744d');
+          if(id==='textile')for(let k=0;k<4;k++) add(x,1.135+k*.046,.08,.54-k*.031,.040,.44-k*.010,goods[(j+k)%3]);
+          else if(id==='fish')for(let k=0;k<3;k++){
+            const zz=-.09+k*.153;batch.add(P.ico1,M(x-.02,1.17,zz,.24,.063,.055,.12*(k-1)),color);
+            batch.add(P.ico1,M(x+.22,1.166,zz,.048,.051,.092,-.16),color.clone().multiplyScalar(.76));
+          }else for(let k=0;k<8;k++){
+            const lx=x-.22+(k%4)*.145,lz=-.075+Math.floor(k/4)*.245;
+            batch.add(P.ico1,M(lx,1.151,lz,id==='baker'?.087:.067,id==='spice'?.103:.078,id==='baker'?.118:.071,k*.26),color.clone().multiplyScalar(.87+.03*k));
+          }
         }
-        for (const z of [z0, z1]) cyl(B, x + .8 * (i % 2 ? 1 : -1) * (z > 0 ? 1 : -1), 0, z, .06, y0, '#3b4350', P.cyl6);
+        const piece=new THREE.Mesh(batch.geometry(),mats());
+        piece.userData.fwSolid=false;piece.receiveShadow=true;piece.name='Coherent fallback '+id;group.add(piece);
+        c.disposables.push(piece.geometry,piece.material);group.name='Market loading fallback '+id;kioskCache.set(id,group);return group.clone(true);
+      }
+      function label(id,x,z,ry,h=1.95) {
+        const name=id==='fruit'?"HAZEL'S FRUIT":market.titles[id], p=rot(x,z,ry)(0,.91);
+        const color=schemes[id][0];let sign=labelCache.get(name);
+        if(!sign){sign=board(c,X.lang,name,p[0],h,p[1],1.29,.225,ry,color,'#fff0d0');labelCache.set(name,sign);}
+        else{sign=sign.clone();sign.position.set(p[0],h,p[1]);sign.rotation.y=ry;c.group.add(sign);}
+        sign.userData.fwSolid=false;
+      }
+      function roofFor(x,z,ry,w=1.31){
+        const r=rot(x,z,ry),p=(u,v,h)=>{const [a,b]=r(u,v);return[a,h,b];};
+        roofProxy.quad(p(-w,-.83,2.30),p(w,-.83,2.30),p(w,.85,1.99),p(-w,.85,1.99),C('#857b66'));
+      }
+      function canopy(id,x,z,ry,sx,sy,sz) {
+        // Shop-style stretched canvas, not an umbrella: no middle pole,
+        // and a narrow matching valance stays over the counter footprint.
+        const [frame,,wood]=schemes[id], tint={baker:'#c7a176',fish:'#7f9b99',spice:'#c29160',olive:'#a8a587',textile:'#b59580',fruit:'#a7a07c'}[id];
+        const r=rot(x,z,ry), p=(u,h,v)=>{const [a,b]=r(u*sx,v*sz);return[a,h*sy,b];};
+        const panel=(a,b,c,d,col)=>awningBatch.quad(a,b,c,d,col);
+        const stock=C(tint), hem=C(wood), seam=stock.clone().multiplyScalar(.83);
+        const rise=t=>2.86-.155*t-.042*Math.sin(Math.PI*t);
+        const cloth=(u,t)=>p(u,rise(t),-.88+1.81*t);
+        for(let i=0;i<4;i++){
+          const a=i/4,b=(i+1)/4;
+          panel(cloth(-1.55,a),cloth(1.55,a),cloth(1.55,b),cloth(-1.55,b),stock.clone().multiplyScalar(.99+i*.012));
+        }
+        const rim=(u,h,v,w,t,d,col)=>{
+          const [a,b]=r(u*sx,v*sz);awningBatch.add(P.box,M(a,h*sy,b,w*sx,t*sy,d*sz,ry),C(col));
+        };
+        for(const u of [-1.37,1.37])for(const [v,h0,h1] of [[-.77,2.24,2.86],[.74,2.08,2.71]]) {
+          rim(u,h0,v,.132,h1-h0,.132,frame);
+          const lower=new THREE.Vector3(...p(u,h1-.27,v)), upper=new THREE.Vector3(...p(u,h1-.035,v-Math.sign(v)*.29));
+          const axis=upper.clone().sub(lower);
+          const joint=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),axis.clone().normalize());
+          awningBatch.add(P.box,new THREE.Matrix4().compose(lower,joint,new THREE.Vector3(.076,axis.length(),.078)),C(frame));
+        }
+        rim(0,2.665,.91,3.11,.06,.08,frame);rim(0,2.815,-.87,3.13,.061,.075,frame);
+        panel(p(-1.55,2.72,.94),p(1.55,2.72,.94),p(1.55,2.565,.94),p(-1.55,2.565,.94),stock);
+        panel(p(-1.55,2.58,.947),p(1.55,2.58,.947),p(1.55,2.565,.947),p(-1.55,2.565,.947),hem);
+        for(const u of [-1.525,-.52,.52,1.525])for(let i=0;i<4;i++){
+          const a=i/4,b=(i+1)/4;
+          panel(p(u,rise(a)+.003,-.88+1.81*a),p(u+.012,rise(a)+.003,-.88+1.81*a),
+            p(u+.012,rise(b)+.003,-.88+1.81*b),p(u,rise(b)+.003,-.88+1.81*b),seam);
+        }
+      }
+      const scale=market?.profile||{x:1.06,y:.92,z:1.02};
+      for(const bank of market?.banks||[])for(const [i,x] of bank.x.entries()){
+        const id=bank.kinds[i],z=bank.side*ZC,ry=bank.side<0?0:Math.PI;
+        const stall=market.create(c,id,x,z,ry,{placeholder:()=>kiosk(id)});
+        if(stall){(c.objects.marketStalls ||= []).push(stall);shade(x,z,2.77*scale.x,1.75*scale.z);}
+        label(id,x,z,ry);canopy(id,x,z,ry,scale.x,scale.y,scale.z);service('market:'+bank.side+':'+x,id,x,z,ry);
+      }
+      // Hazel keeps her own authored stall and story position. Attachment and position are not used to
+      // bake its colliders: failed loading has the exact same counter boundary as the detailed mode.
+      const zHazel=-ZC-.30, city=c.opts.fw?.city, art=window.CityAssets;
+      if (city?.hazelStall&&art) {
+        c.objects.city=art.dress(c,{hazelStall:city.hazelStall},[]);
+        const st=c.group.getObjectByName("Hazel's fruit stall");
+        if(st){st.position.set(0,0,zHazel);st.scale.multiplyScalar(.96);st.updateMatrix();st.traverse(o=>{if(o.isMesh){o.userData.fwSolid=false;o.castShadow=false;}});}
+      }
+      if(!c.group.getObjectByName("Hazel's fruit stall")){
+        const st=kiosk('fruit');st.position.set(0,0,zHazel);st.scale.set(1.02,.92,1.02);c.group.add(st);label('fruit',0,zHazel,0);canopy('fruit',0,zHazel,0,1.02,.92,1.02);
+      }
+      service('market:hazel','fruit',0,zHazel,0);
+      if(closures.tris){
+        const shutters=c.add(new THREE.Mesh(closures.geometry(),mats()),false,true);
+        shutters.name='Market night shutters';shutters.userData.fwSolid=false;
+        const tex=signTexture(word('CLOSED',X.lang),512,184,'#44312b','#fff0d0');
+        const notices=new THREE.InstancedMesh(new THREE.PlaneGeometry(.64,.23),new THREE.MeshStandardMaterial({map:tex,roughness:.6}),closedSigns.length);
+        closedSigns.forEach((m,i)=>notices.setMatrixAt(i,m));notices.instanceMatrix.needsUpdate=true;
+        // The Three version's per-geometry frustum test does not include instance extents.
+        notices.frustumCulled=false;notices.name='Market closed notices';notices.userData.fwSolid=false;
+        c.add(notices,false,true);c.disposables.push(tex,notices);
+      }
+      c.objects.marketService={closed,attendants,closedNotices:closedSigns.length};
+      if(awningBatch.tris){
+        const shadeMesh=c.add(new THREE.Mesh(awningBatch.geometry(),mats()),false,true);
+        // Excluded from the foot raster; the camera still knows it is overhead.
+        shadeMesh.name='overhead';shadeMesh.userData.marketCanopy=true;shadeMesh.userData.fwSolid=false;
+      }
+      const blocker=c.add(new THREE.Mesh(new THREE.BoxGeometry(2.55,.945,1.17),new THREE.MeshBasicMaterial({visible:false,colorWrite:false,depthWrite:false})),false,false);
+      blocker.position.set(0,.4725,zHazel);blocker.name='Hazel counter collision';blocker.userData.fwSolid=true;
+      shade(0,zHazel,2.88,1.85);roofFor(0,zHazel,0,1.40);
+      if(roofProxy.tris){
+        // Read by the street camera's overhead height map only. The actual fabric
+        // still comes from the GLB, and this mesh never renders or blocks footsteps.
+        const proxy=c.add(new THREE.Mesh(roofProxy.geometry(),new THREE.MeshBasicMaterial()),false,false);
+        proxy.name='overhead';proxy.visible=false;proxy.userData.fwSolid=false;
+      }
+
+      // Unloading and merchandising occupy the rear of the stalls, not the pedestrian line.
+      for(const [x,z] of [[-49,-6.9],[-38,6.7],[-11,-7.3],[6,7.05],[39,-7.1],[48,6.9],[64,-7.4]]) {
+        if(!c.prop('Barrel',x,0,z,.4,.78))cyl(B,x,0,z,.26,.66,'#815e42',P.cyl12);
+        c.prop('Sack',x+.58,0,z-.09,.17,.74);
+      }
+      for(const [x,z] of [[-49,8.4],[-34,-8.6],[-15,8.8],[15,-8.8],[38,8.7],[56,-8.7]])bin(x,z);
+      const treeXs=[[-52,-9.1,4.2],[-36,9.0,4.1],[-9,-8.9,4.4],[12,8.8,4.3],[33,-9.0,4.4],[52,8.9,4.2]];
+      for(const [x,z,h] of treeXs)tree(x,z,h,'upright');
+      c.objects.marketTrunks=treeXs.map(([x,z])=>[x,z,.34]);
+      for(const [x,z] of [[-55,9.3],[-25,-9.4],[19,9.2],[56,9.4]])planter(x,z,1.35);
+
+      // Three owner-requested parasols over curb-side display pockets only.
+      // They live behind the narrow shop awnings and leave the cross-passages
+      // and center spine untouched; each mast is bolted to real ballast.
+      const parasols=[[-47,-7.65,'#995e50','#c68a73'],[26,7.65,'#657970','#91a397'],[38,-7.7,'#97734d','#c0a070']];
+      const parasolCloth=new c.K.Batch(), parasolRig=new c.K.Batch(), parasolMasts=new c.K.Batch();
+      for(const [x,z,dark,light] of parasols){
+        const rad=1.30, cap=3.08, rim=2.53, ribs=8, turn=Math.PI/8;
+        const cloth=(r,a,h)=>[x+Math.cos(a)*r,h,z+Math.sin(a)*r];
+        const span=r=>rim+(cap-rim)*Math.pow(1-r/rad,.65);
+        const timber='#675346', metal='#684f3f', copper='#a27b57';
+        const rib=(a,b,width,color)=>{
+          const d=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]), p=new THREE.Vector3(...a);
+          const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());
+          parasolRig.add(P.cyl6,new THREE.Matrix4().compose(p,q,new THREE.Vector3(width,d.length(),width)),C(color));
+        };
+        cyl(parasolMasts,x,0,z,.25,.10,'#a19786',P.cyl8);
+        cyl(parasolMasts,x,.095,z,.105,.17,metal,P.cyl8);
+        cyl(parasolMasts,x,.15,z,.053,cap-.15,timber,P.cyl12);
+        for(const h of [.28,2.28,2.86])cyl(parasolRig,x,h,z,.079,.065,copper,P.cyl8);
+        cyl(parasolRig,x,cap-.025,z,.07,.09,copper,P.cyl8);
+        parasolRig.add(P.ico1,M(x,cap+.074,z,.043,.047,.043),C(copper));
+        for(let i=0;i<ribs;i++){
+          const a=turn+i*Math.PI*2/ribs,b=turn+(i+1)*Math.PI*2/ribs;
+          const color=C(i%2?dark:light), hem=C(dark).multiplyScalar(.81);
+          const edge=(r,t,h)=>[x+r*((1-t)*Math.cos(a)+t*Math.cos(b)),h,z+r*((1-t)*Math.sin(a)+t*Math.sin(b))];
+          for(let j=0;j<5;j++) {
+            const r=rad*j/5,s=rad*(j+1)/5;
+            for(const [t,u] of [[0,.5],[.5,1]]){
+              const y=(r,k)=>span(r)-Math.sin(k*Math.PI)*.046*Math.sin(r*Math.PI/rad);
+              const A=edge(r,t,y(r,t)),B=edge(s,t,y(s,t)),D=edge(s,u,y(s,u));
+              if (j===0) parasolCloth.tri(A,D,B,color);
+              else parasolCloth.quad(A,edge(r,u,y(r,u)),D,B,color);
+            }
+            const ra=cloth(r,a,span(r)-.027),rb=cloth(s,a,span(s)-.027);
+            rib(ra,rb,.016,timber);
+            const seam=color.clone().multiplyScalar(.79);
+            const start=edge(r,0,span(r)+.003), next=edge(s,0,span(s)+.003), wide=edge(s,.019,span(s)+.003);
+            if (j===0) parasolCloth.tri(start,wide,next,seam);
+            else parasolCloth.quad(start,edge(r,.019,span(r)+.003),wide,next,seam);
+          }
+          rib([x,2.305,z],cloth(rad*.63,a,span(rad*.63)-.023),.018,metal);
+          for(let j=0;j<4;j++) {
+            const t=j/4,u=(j+1)/4, drop=k=>.078+.047*Math.sin(k*Math.PI);
+            parasolCloth.quad(edge(rad,t,rim),edge(rad,u,rim),edge(rad,u,rim-drop(u)),edge(rad,t,rim-drop(t)),color);
+            parasolCloth.quad(edge(rad+.003,t,rim-drop(t)+.014),edge(rad+.003,u,rim-drop(u)+.014),
+              edge(rad+.003,u,rim-drop(u)),edge(rad+.003,t,rim-drop(t)),hem);
+          }
+        }
+      }
+      const parasolSkin=c.add(new THREE.Mesh(parasolCloth.geometry(),mats()),false,true);
+      parasolSkin.name='overhead';parasolSkin.userData.fwSolid=false;parasolSkin.userData.marketParasolCloth=true;
+      const parasolHardware=c.add(new THREE.Mesh(parasolRig.geometry(),mats()),false,true);
+      parasolHardware.name='Market parasol ribs, braces and fittings';parasolHardware.userData.fwSolid=false;
+      const parasolMast=c.add(new THREE.Mesh(parasolMasts.geometry(),mats()),false,true);
+      parasolMast.name='Market anchored parasol masts';parasolMast.userData.fwSolid=true;
+      c.objects.marketParasols=parasols.map(([x,z])=>({x,z,radius:1.30,clearance:2.405}));
+
+      // Cast-iron uprights are planted in curb-side stone bases, with visible clevises,
+      // continuous overhead wire and an actual drop from each wire to each lantern.
+      const cables=[-53,-37,-13,2,16,33,48,63], WIRE=8.05, POST=4.38, metal='#383940', ear='#916d54';
+      const strand=(a,b,r,color) => {
+        const d=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]),start=new THREE.Vector3(...a);
+        const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());
+        X.OV.add(P.cyl6,new THREE.Matrix4().compose(start,q,new THREE.Vector3(r,d.length(),r)),C(color));
+      };
+      const anchored=[];
+      cables.forEach((x,i)=>{
+        const skew=i%2?.6:-.6,y=POST+(i%3)*.05,at=u=>[x+skew*(2*u-1),y-.57*Math.sin(Math.PI*u),WIRE*(2*u-1)];
+        for(const u of [0,1]){
+          const [px,py,pz]=at(u);anchored.push([px,pz,.23]);
+          box(B,px,0,pz,.39,.15,.39,'#9a8c80');
+          cyl(B,px,.12,pz,.077,py-.11,metal,P.cyl8);cyl(B,px,.1,pz,.124,.48,metal,P.cyl8);
+          cyl(B,px,py-.095,pz,.114,.15,ear,P.cyl8);
+          box(X.OV,px,py-.032,pz,.11,.072,.19,metal);
+        }
+        for(let k=0;k<16;k++)strand(at(k/16),at((k+1)/16),.023,metal);
+        for(const u of [.17,.33,.50,.67,.83]){
+          const [px,py,pz]=at(u), bottom=py-.21;
+          // A weathered bronze crimp physically clamps to the wire; the short
+          // drop catches enough market light to read as attached after dark.
+          cyl(X.OV,px,py-.034,pz,.059,.074,ear,P.cyl8);
+          strand([px,py-.014,pz],[px,bottom,pz],.034,'#94775e');
+          cyl(X.OV,px,bottom-.015,pz,.063,.09,metal,P.cyl8);
+          X.OV.add(P.cone6,M(px,bottom-.11,pz,.146,.08,.146),C(metal));
+          (lit?G:X.OV).add(P.ico1,M(px,bottom-.19,pz,.081,.081,.081),C(lit?'#ffd48d':'#e7d9bb'));
+        }
+        if(lit){pool(x,-1.9,2.40,'#f0b47f',.066);pool(x,1.9,2.40,'#f0b47f',.066);}
       });
-      for (const [x, z, h] of [[-12, -8.9, 4.2], [12.5, -9.0, 4.4], [-6.8, 8.8, 4.3], [17.5, 8.9, 4.1]]) tree(x, z, h, 'upright');
-      for (const [x, z] of [[-17.5, -11.2], [0, -11.2], [17.5, -11.2], [-9, 11.2], [9, 11.2]]) lamp(x, z);
-      bin(-4.5, -9.6); bin(13.6, 9.6); planter(-15, 9.9, 1.6); planter(4.6, 10.0, 1.6); planter(10.5, -10.0, 1.3);
+      c.objects.marketAnchors=anchored;
+      c.objects.marketWalkPlan={walkHalf:2.95,counterOffset:ZC,placements:market?.banks.reduce((n,b)=>n+b.x.length,0)||0, stallScale:scale, canopyMesh:awningBatch.tris>0,
+        spans:cables.length,spanSupport:anchored.length,minLampHeight:POST-.57-.21-.272};
+      c.group.userData.marketPlan=c.objects.marketWalkPlan;c.group.userData.marketAnchors=anchored;
       X.overhead();
-      return { x: 0, z: 0, r: 16, time: night(X.time) ? 'evening' : undefined };
+      return { x:0,z:0,r:16,time:lit?'evening':undefined };
     });
 
     /* ---------------- Otto's Corner (frame: the shop's front line on its Market Row block, +z toward the row) */
@@ -351,7 +507,7 @@
       for (let k = 0; k < 4; k++) { const gx = -3 + k * .72, col = ['#d9473b', '#2f6fc0', '#1d1f24', '#f4c152'][k]; for (const s of [-1, 1]) B.add(P.sph, M(gx + s * .12, 1.55 + (k % 2) * .18, fz + .16, .11, .14, .1), C(col)); cyl(B, gx, 1.72 + (k % 2) * .18, fz + .16, .006, .3, '#e9e2cc', P.cyl6); }
       cyl(B, 2.75, .7, fz + .2, .17, .95, '#2f6fc0', P.cyl12); cyl(B, 2.75, 1.65, fz + .2, .01, .55, '#aab2bc', P.cyl6);
       { const x0 = -3.6, x1 = 3.6, n = 14, zf2 = fz + 1.25, y0 = 2.85, y1 = 2.4; for (let k = 0; k < n; k++) { const a = x0 + (x1 - x0) * k / n, b2 = x0 + (x1 - x0) * (k + 1) / n, col = C(k % 2 ? '#fff4e0' : '#7a2f26'), lo = col.clone().multiplyScalar(.8); X.OV.quad([a, y1, zf2], [b2, y1, zf2], [b2, y0, fz + .1], [a, y0, fz + .1], col, lo); X.OV.add(P.box, M((a + b2) / 2, y1 - .2, zf2, b2 - a, .2, .02), C(k % 2 ? '#fff4e0' : '#7a2f26')); } }
-      board(c, X.lang, "OTTO'S CORNER", 0, 3.45, fz + .1, 4.2, .62, 0, '#14202b', '#f4c152');
+      board(c, X.lang, 'OTTO BOXING SHOP', 0, 3.45, fz + .1, 5.2, .62, 0, '#14202b', '#f4c152');
       box(B, 3.9, 2.95, fz + .1, .05, .05, .7, '#2f3640'); board(c, X.lang, 'BOXING', 3.9, 2.62, fz + .78, .7, .32, Math.PI / 2, '#7a2f26', '#fff4e0'); board(c, X.lang, 'BOXING', 3.9, 2.62, fz + .78, .7, .32, -Math.PI / 2, '#7a2f26', '#fff4e0');
       bin(4.4, .5); planter(-4.0, .5, 1.3); lamp(-4.9, 1.6);
       X.overhead();
@@ -450,8 +606,12 @@
       if (houses && renderer?.capabilities?.isWebGL2 !== false && tier !== 'low') houses.children.slice(1).forEach((m, i) => { if (styles[i] && m.material) window.FreeWalkLook?.relief(m.material, styles[i], S); });
       const fronts = (id === 'gym' || id === 'market') ? window.CityStorefronts?.build({ lang, tier, section: id }) : null;
       if (fronts) g.add(fronts.group);
+      const service=set.objects.marketService, attendance=service&&!service.closed
+        ? window.FreeWalkVenueAttendants?.mount(g,service.attendants,{tier}) : null;
+      if(service)g.userData.marketService={closed:service.closed,closedNotices:service.closedNotices,
+        stats:()=>attendance?.stats() || null};
       scene.add(g);
-      sets.push({ id, set, fronts, frame: f, centre: new THREE.Vector3(f.x, f.y, f.z), stalls: set.objects.marketStalls || [], lod: set.objects.fwLod || [] });
+      sets.push({ id, set, fronts, attendance, frame: f, centre: new THREE.Vector3(f.x, f.y, f.z), stalls: set.objects.marketStalls || [], lod: set.objects.fwLod || [] });
     }
     // QA / story views: where to stand and which way the camera looks (yaw: the camera's side of the player)
     const v = (name, id, lx, lz, turn = 0) => { const f = F[id]; if (!f) return; const p = toWorld(f, lx, lz); views[name] = { x: p.x, z: p.z, yaw: f.ry + turn }; };
@@ -464,9 +624,7 @@
       const n=Math.ceil(Math.hypot(u-x,v-z)/.19);
       for(let j=0;j<=n;j++)disc(s.id,x+(u-x)*j/n,z+(v-z)*j/n,.065);
     }
-    for (const [x, z] of [[-17.5, -11.2], [0, -11.2], [17.5, -11.2], [-9, 11.2], [9, 11.2]]) disc('market', x, z, .25);
-    for (const [x, z] of [[-12, -8.9], [12.5, -9.0], [-6.8, 8.8], [17.5, 8.9]]) disc('market', x, z, .4);
-    for (const x of [-18, -6, 6, 18]) for (const z of [-10.6, 10.6]) disc('market', x + .8 * (Math.abs(x) === 6 ? 1 : -1) * Math.sign(z), z, .2);
+    for (const s of sets) for (const [x,z,r] of [...(s.set.objects.marketAnchors||[]),...(s.set.objects.marketTrunks||[]),...(s.set.objects.marketParasols||[]).map(({x,z})=>[x,z,.25])]) disc(s.id,x,z,r);
     disc('otto', -4.9, 1.6, .25); for (const s of [-1, 1]) disc('docks', s * 8.7, .9, .25); disc('basement', -3.2, .5, .2);
     const bookshop = window.FreeWalkBookshopDetail?.mount(map, scene, lang);
     const V = new THREE.Vector3();
@@ -475,6 +633,7 @@
       for (const s of sets) {
         const d = Math.hypot(p.x - s.frame.x, p.z - s.frame.z); s.set.group.visible = d < 260;
         if (!s.set.group.visible || !camera) continue;
+        s.attendance?.update(p,camera);
         s.fronts?.update(p, camera);
         if (s.stalls.length) window.FreeWalkMarketStalls?.update(s.stalls,p,tier==='low'?0:2);
         for (const h of s.lod) { V.copy(h.at).applyMatrix4(s.set.group.matrixWorld); const dd = camera.position.distanceTo(V); for (const m of h.detail) m.visible = dd < 16; for (const m of h.trim) m.visible = dd < 26; }
@@ -485,9 +644,9 @@
       const market = sets.find(s => s.id === 'market');
       return market ? { stock: market.set.objects.marketStockSlots || 0, authored: market.stalls.filter(s => s.ready).map(s => s.id), fallback: market.stalls.filter(s => !s.ready).map(s => s.id) } : null;
     }
-    function dispose() { bookshop?.dispose(); for (const s of sets) { scene.remove(s.set.group); try { s.stalls.forEach(o => o.dispose?.()); s.fronts?.dispose(); s.set.dispose(); } catch (x) { console.warn('walk set dispose', x); } } sets.length = 0; for (const g of used) disposeGPU(g); }
+    function dispose() { bookshop?.dispose(); for (const s of sets) { scene.remove(s.set.group); try { s.stalls.forEach(o => o.dispose?.()); s.fronts?.dispose(); s.attendance?.dispose(); s.set.dispose(); } catch (x) { console.warn('walk set dispose', x); } } sets.length = 0; for (const g of used) disposeGPU(g); }
     // road paint the sets cover (a crossing painted across Market Row's aisle): { x, z, ry, hw, hd } metres
-    const marks = F.market ? [{ x: F.market.x, z: F.market.z, ry: F.market.ry, hw: 20, hd: 9.5 }] : [];
+    const marks = F.market ? [{ ...toWorld(F.market,7.5,0), ry:F.market.ry, hw:70.5, hd:9.8 }] : [];
     // map pieces the sets stand in for, cut out above the ground: the hangar's end (its closing face was dark from the quay: it
     // faced into the hall), its door quad, side doors and sign at the quay end (the docks set has the gable, door and sign)
     const cuts = F.docks ? [{ x: F.docks.x, z: F.docks.z, ry: 0, hw: 15, hd: .45, yMin: F.docks.y + .3 }] : [];

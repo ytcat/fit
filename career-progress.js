@@ -1,6 +1,9 @@
 /* Device-local careers; deterministic rewards and an explicit portable backup. */
 (() => {
  const domain=typeof module!=='undefined'?require('./game-domain.js'):window.GameDomain;
+ const browser=typeof module==='undefined'&&typeof window!=='undefined';
+ const locks=browser?window.navigator?.locks:null;
+ const writeLock='ringfighter-career-v1:atomic';
  const clone=value=>JSON.parse(JSON.stringify(value));
  const checksum=value=>{const text=JSON.stringify(value);let h=2166136261;for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(16);};
  const pack=data=>JSON.stringify({format:'ringfighter-career',version:1,checksum:checksum(data),data});
@@ -29,26 +32,85 @@
  }
  class CareerStore {
   constructor(storage){
-   this.storage=storage;this.key='ringfighter-career-v1';this.backupKey=this.key+'-backup';this.legacyKey=this.key+'-legacy';this.error='';this.locked=false;this.data={version:1,active:null,profiles:[]};this.persisted=null;this.pendingLegacy=null;
+   this.storage=storage;this.key='ringfighter-career-v1';this.backupKey=this.key+'-backup';this.legacyKey=this.key+'-legacy';this.error='';this.locked=false;this.data={version:1,active:null,profiles:[]};this.persisted=null;this.pendingLegacy=null;this.writing=false;this.mazeOwners=new Set();
    let raw=null;try{raw=storage?.getItem(this.key);if(raw){this.data=unpack(raw);this.persisted=raw;}}catch(e){try{if(/incompatible/i.test(e.message))throw Error();const backup=storage?.getItem(this.backupKey);if(!backup)throw Error();this.data=unpack(backup);this.persisted=backup;this.error='Recovered previous saved progress from backup.';}catch{this.locked=true;this.error='Saved progress could not be read. Import a valid backup to recover; the original save is preserved.';}}
    const legacy=this.data.profiles.some(p=>!p.game);if(legacy)this.pendingLegacy=raw;
-   if(legacy){for(const p of this.data.profiles)if(!p.game){p.game=domain.fresh(p);for(const boxer of Object.values(p.boxers))for(const award of boxer.awards)if(!p.game.processed.includes(award)){p.game.processed.push(award);p.game.ledger.push({id:'reward:'+award,type:'earn',coins:0,xp:0,rule:'legacy-id-v1'});}}try{this.save();}catch{this.error='Migration could not be saved. Export a backup before leaving.';}}
+   if(legacy){
+    this.migrate(this.data);
+    const migrate=()=>{if(this.pendingLegacy&&!this.save())this.error='Migration could not be saved. Export a backup before leaving.';};
+    this.withWrite(migrate)?.catch?.(()=>{this.error='Migration could not be saved. Export a backup before leaving.';});
+   }
   }
-  save(){try{if(!this.storage||this.locked)throw Error();validate(this.data);const next=pack(this.data);if(this.pendingLegacy&&!this.storage.getItem(this.legacyKey))this.storage.setItem(this.legacyKey,this.pendingLegacy);if(this.persisted)this.storage.setItem(this.backupKey,this.persisted);this.storage.setItem(this.key,next);this.persisted=next;this.pendingLegacy=null;this.error='';return true;}catch{this.error='Browser storage is unavailable. Export a backup before leaving.';return false;}}
+  migrate(data){
+   for(const p of data.profiles)if(!p.game){p.game=domain.fresh(p);for(const boxer of Object.values(p.boxers))for(const award of boxer.awards)if(!p.game.processed.includes(award)){p.game.processed.push(award);p.game.ledger.push({id:'reward:'+award,type:'earn',coins:0,xp:0,rule:'legacy-id-v1'});}}
+
+  }
+  // Short, origin-wide storage lock for the single career document. The
+  // callback must be synchronous: never hold it across a modal or animation.
+  withWrite(change){
+   if(!locks||this.writing)return change();
+   const selected=this.data.active;
+   return locks.request(writeLock,()=>{
+    this.refresh(selected);
+    this.writing=true;
+    try{return change();}finally{this.writing=false;}
+   });
+  }
+  get atomic(){return !!locks;}
+  refresh(selected=this.data.active){
+   try{
+    const raw=this.storage?.getItem(this.key);
+    if(raw===this.persisted)return false;
+    if(!raw){if(!this.persisted)return false;this.data={version:1,active:null,profiles:[]};this.persisted=null;return true;}
+    const latest=unpack(raw);
+    this.pendingLegacy=latest.profiles.some(p=>!p.game)?raw:null;
+    if(this.pendingLegacy)this.migrate(latest);
+    if(latest.profiles.some(p=>p.id===selected))latest.active=selected;
+    this.data=latest;this.persisted=raw;this.locked=false;return true;
+   }catch{return false;}
+  }
+  actionAsync(a){
+   const profile=this.current()?.id;
+   const outcome=()=>profile===this.current()?.id?this.gameAction(a):{ok:false,error:'Choose a player first.'};
+   try{
+    const r=this.withWrite(outcome);
+    return r?.catch?r.catch(e=>({ok:false,error:e.message})):r;
+   }catch(e){return {ok:false,error:e.message};}
+  }
+  mazeLease(profileId){
+   if(!locks||profileId!==this.current()?.id||this.mazeOwners.has(profileId))return Promise.resolve(null);
+   return new Promise((resolve,reject)=>{
+    locks.request('ringfighter-fair-maze:'+profileId,{ifAvailable:true},lock=>{
+     if(!lock){resolve(null);return;}
+     return new Promise(release=>{this.mazeOwners.add(profileId);resolve(()=>{this.mazeOwners.delete(profileId);release();});});
+    }).catch(reject);
+   });
+  }
+  awardAsync(event){return this.withWrite(()=>this.award(event));}
+  save(){try{if(!this.storage||this.locked)throw Error();if(locks&&!this.writing){this.error='Career write must use the atomic queue.';return false;}validate(this.data);const next=pack(this.data);if(this.pendingLegacy&&!this.storage.getItem(this.legacyKey))this.storage.setItem(this.legacyKey,this.pendingLegacy);if(this.persisted)this.storage.setItem(this.backupKey,this.persisted);this.storage.setItem(this.key,next);this.persisted=next;this.pendingLegacy=null;this.error='';return true;}catch{this.error='Browser storage is unavailable. Export a backup before leaving.';return false;}}
   transaction(change){const before=this.data;this.data=clone(before);try{const result=change();if(!this.save())throw Error(this.error);return result;}catch(e){this.data=before;throw e;}}
   game(profile=this.current()){return this.data.profiles.find(p=>p.id===profile?.id)?.game||null;}
   wallet(profile=this.current()){const g=this.game(profile);return g?domain.wallet(g):{coins:0,xp:0,transactions:0};}
-  gameAction(action){try{return this.transaction(()=>{const p=this.current();if(!p)throw Error('Choose a player first.');return {ok:true,...domain.action(p.game,action,p)};});}catch(e){return {ok:false,error:e.message};}}
+  gameAction(action){if(locks&&action?.type==='fair-maze'&&!this.mazeOwners.has(action.profile))return {ok:false,error:'A maze attempt is already active.'};try{return this.transaction(()=>{const p=this.current();if(!p)throw Error('Choose a player first.');return {ok:true,...domain.action(p.game,action,p)};});}catch(e){return {ok:false,error:e.message};}}
   current(){return this.data.profiles.find(p=>p.id===this.data.active)||null;}
   create(name,guest=false,species,scopedStory=false){
    name=domain.cleanName(name).slice(0,32).trim();if(!name)throw Error('Enter a player name.');if(this.data.profiles.length>=30)throw Error('This device already has 30 players.');if(this.data.profiles.some(p=>p.name.toLowerCase()===name.toLowerCase()))throw Error('That name already exists. Choose it from saved players.');
    return this.transaction(()=>{const p={id:id(),name,guest,boxers:{lion:blank(),rabbit:blank()}};if(fighters.includes(species))p.species=species;if(scopedStory)p.scopedStory=true;p.game=domain.fresh(p);this.data.profiles.push(p);this.data.active=p.id;return p;});
   }
+  forkAdventure(){
+   const player=this.current();if(!player)throw Error('Choose a player first.');
+   if(this.data.profiles.length>=30)throw Error('This device already has 30 players.');
+   const species=this.species(player);
+   return this.transaction(()=>{
+    const p={id:id(),name:player.name,guest:player.guest===true,species,scopedStory:true,boxers:{lion:blank(),rabbit:blank()}};
+    p.game=domain.fresh(p);this.data.profiles.push(p);this.data.active=p.id;return p;
+   });
+  }
   rename(name){
    const active=this.current();if(!active)throw Error('Choose a player first.');
    name=domain.cleanName(name).slice(0,32).trim();if(!name)throw Error('Enter a player name.');
-   if(this.data.profiles.some(p=>p.id!==active.id&&p.name.toLowerCase()===name.toLowerCase()))throw Error('That name already exists. Choose it from saved players.');
    if(name===active.name&&!active.guest)return active;
+   if(name!==active.name&&this.data.profiles.some(p=>p.id!==active.id&&p.name.toLowerCase()===name.toLowerCase()))throw Error('That name already exists. Choose it from saved players.');
    return this.transaction(()=>{const p=this.current();p.name=name;p.guest=false;return p;});
   }
   select(key){if(!this.data.profiles.some(p=>p.id===key))return false;try{return this.transaction(()=>{this.data.active=key;return true;});}catch{return false;}}
@@ -96,5 +158,6 @@
  const keepOnReset=/^shadowbox-language$|sound|audio|volume|camera/i;
  function resetDevice(storage,session){const removed=[];if(!storage)return removed;const keys=[];for(let i=0;i<storage.length;i++){const k=storage.key(i);if(k!=null)keys.push(k);}
   for(const k of keys)if(!keepOnReset.test(k)){storage.removeItem(k);removed.push(k);}try{session?.clear?.();}catch{}return removed;}
- const api={CareerStore,attrs,weights,ranks,id,displayName,resetDevice,keepOnReset};if(typeof module!=='undefined')module.exports=api;else window.CareerProgress=api;
+ const resetDeviceAsync=(storage,session)=>locks?locks.request(writeLock,()=>resetDevice(storage,session)):resetDevice(storage,session);
+ const api={CareerStore,attrs,weights,ranks,id,displayName,resetDevice,resetDeviceAsync,keepOnReset};if(typeof module!=='undefined')module.exports=api;else window.CareerProgress=api;
 })();
