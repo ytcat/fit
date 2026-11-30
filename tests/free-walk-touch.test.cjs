@@ -131,15 +131,19 @@ console.log('Free Walk touch input: center drag, joystick, cardinal/diagonal, wa
   const {r,host}=harness();
   host.event('pointerdown',240,300); host.event('pointermove',240,248);
   for(let i=0;i<80;i++)step(.017,2000+i*17,false);
+  near(r.touchPace.v,3.3966); // full deflection is still a walk
+  r.runOn=true;
+  for(let i=0;i<40;i++)step(.017,3360+i*17,false);
   near(r.touchPace.v,5.3724);
   assert.ok(r.s.dist>5.2);
   const last={...r.s};
-  for(let i=0;i<8;i++)step(.017,3400+i*17,false);
+  for(let i=0;i<8;i++)step(.017,4040+i*17,false);
   near(Math.hypot(r.s.x-last.x,r.s.z-last.z),5.3724*.017*8);
   assert.ok(win.DreamPose.params(r.touchPace.v).S>1.5,'stride remains in run profile; the gait follows actual ground displacement');
 }
 {
   const {r,host}=harness(true);
+  r.runOn=true;
   r.town.blocked=(x,z)=>Math.abs(x)<.45&&z< -1.2&&z> -1.6;
   host.event('pointerdown',230,300); host.event('pointermove',230,245);
   for(let i=0;i<58;i++)step(.05,2000+i*50,false);

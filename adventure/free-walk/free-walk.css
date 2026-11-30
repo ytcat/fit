@@ -5,19 +5,22 @@
 .free-walk button{color:#fff;font:inherit;min-height:44px;min-width:44px;border-radius:14px;border:1px solid #93adb4;background:#172834df;cursor:pointer;touch-action:manipulation}
 .free-walk button:focus-visible,.free-walk select:focus-visible{outline:3px solid #86d1c4;outline-offset:2px}
 .free-walk button:disabled{opacity:.35}
-.fw-help{font-size:10.5px;color:#cad9db;line-height:1.25}
+.fw-help{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .fw-view-tools{position:absolute;z-index:3;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:grid;justify-items:end;gap:7px;pointer-events:none}
-.fw-view-top{display:flex;align-items:center;gap:7px}
-.fw-view-tools .fw-run,.fw-view-tools .fw-skip{padding:5px 11px;max-width:115px;font-size:13px}
+.fw-view-top,.fw-view-actions{display:flex;align-items:center;gap:7px}
+.fw-view-tools .fw-run,.fw-view-tools .fw-skip{padding:5px 8px;font-size:12px;white-space:nowrap}
 .fw-skip[hidden]{display:none}
+.fw-view-tools .fw-run::after{visibility:hidden;content:'✓';margin-left:5px}
+.fw-view-tools .fw-run[aria-pressed=true]::after{visibility:visible}
 .fw-view-tools .fw-run[aria-pressed=true]{background:#a4d9cf;color:#0d232b;border-color:#d5fff5}
 .fw-view-tools button{pointer-events:auto;line-height:1}
 .fw-exit{padding:0 14px;background:#a4d9cf!important;color:#0d232b!important;border-color:#d5fff5!important;font-weight:800}
-.fw-nav{position:absolute;z-index:2;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 64px);width:min(66vw,300px,calc(100vw - 141px - env(safe-area-inset-left) - env(safe-area-inset-right)));display:grid;gap:2px;background:#14212be0;border:1px solid #6a838b;border-radius:12px;padding:7px 10px;pointer-events:none}
+.fw-nav{position:absolute;z-index:2;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 59px);box-sizing:border-box;max-width:min(62vw,300px,calc(100% - 156px - env(safe-area-inset-left) - env(safe-area-inset-right)));display:flex;align-items:center;gap:6px;background:#14212bd9;border:1px solid #6a838b;border-radius:9px;padding:5px 7px;pointer-events:none}
 .fw-nav[hidden]{display:none}
-.fw-goal{font-size:14px;line-height:1.2;color:#ffe6a3}
-.fw-nav-status{min-height:22px;display:flex;align-items:center;gap:7px;font-size:13px}
-.fw-arrow{display:grid;place-items:center;width:22px;height:22px;color:#8be5d9;font-size:19px;transform-origin:center;flex:none}
+.fw-goal{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:18px;color:#ffe6a3}
+.fw-nav-status{display:flex;align-items:center;flex:none;gap:4px;font-size:12px;white-space:nowrap}
+.fw-dist{overflow:hidden;text-overflow:ellipsis;max-width:88px}
+.fw-arrow{display:grid;place-items:center;width:15px;height:16px;color:#8be5d9;font-size:14px;transform-origin:center;flex:none}
 .fw-arrow[hidden]{display:none}
 .fw-zoom{display:grid;grid-template-columns:repeat(2,44px);gap:3px;border:1px solid #93adb4;border-radius:13px;background:#172834df;padding:2px;font-size:22px}
 .fw-zoom button{border:0;border-radius:10px;background:none}
@@ -32,8 +35,6 @@
 /* entry on the Adventure map */
 .adv-walk{white-space:nowrap}
 .fw-nav-status:has(.fw-dist:empty){display:none}
-.fw-help{transition:opacity .6s ease,max-height .6s ease;max-height:4.2em;overflow:hidden}
-.fw-nav.quiet .fw-help{opacity:0;max-height:0}
 /* GOTR-0122 the stick (owner 2026-11-25: "Even the joystick looks bad"): a floating stick in the lower-left area. It rests at a
    fixed spot (the hint), dim when idle; a touch anywhere in the area brings it under the thumb; the knob has depth and a glow
    shows the direction. Colours: the game's HUD (fighter-pad.css: deep navy glass, info blue, white ink). */
