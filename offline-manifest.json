@@ -1,5 +1,5 @@
 {
-  "version": "v212-20261130StreetPass2",
+  "version": "v212-20261130StreetPass3",
   "urls": [
     "./index.html",
     "./fight-iq-content.json",
@@ -159,7 +159,7 @@
     "./adventure/free-walk/fair-boxing-game.js?v=20261130FairSkill2",
     "./adventure/free-walk/fair-basket-game.js?v=20261130FairSkill2",
     "./adventure/free-walk/fair-arcade-entry.js?v=20261130FairHours212",
-    "./adventure/free-walk/free-walk.js?v=20261130StreetPass212_FairHours",
+    "./adventure/free-walk/free-walk.js?v=20261130StreetPass212_FairHours_WalkCloth",
     "./adventure/adventure-ui.js?v=20261130AnchoredPins212",
     "./adventure/gloryland-map.js?v=20261130StreetPass212",
     "./main-menu.css?v=20261130walkCamera208",

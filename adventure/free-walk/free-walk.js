@@ -528,6 +528,16 @@
       town.scene.add(c.root, R.blob);
       c.root.visible = true; c.root.rotation.set(0, R.s.ry, 0); c.root.scale.set(-1, 1, 1); c.maneInitialized = false;
       try { window.StoryCast?.outfit?.(c, 'street'); } catch (x) { console.warn('free walk outfit', x); }
+      // The street sun's map is deliberately refreshed at a lower cadence on
+      // mobile. A moving shirt comparing against its previous skinned silhouette
+      // flashes between light and its stale self-shadow. Retain the cast shadow
+      // and ordinary lighting; only this borrowed walking garment stops sampling
+      // the cached street shadow. Restore its original flag before films/arena.
+      c.root.traverse(o => {
+        if (!o.userData.streetCloth || !o.visible) return;
+        (R.borrow.clothReceivers ||= []).push([o, o.receiveShadow]);
+        o.receiveShadow = false;
+      });
       window.DreamPose?.reset?.(c); R.groundY = town.grid.height(R.s.x, R.s.z); R.turn = R.s.ry;
       if (R.faceRoute) { R.yaw = R.camYaw = openYaw(town, R.s, R.s.ry + Math.PI); R.faceRoute = false; } // behind him, looking where he goes (turned to the open side by a wall)
       c.root.position.set(R.s.x, R.groundY, R.s.z);
@@ -993,6 +1003,7 @@
       R.unlisten?.(); e.renderer.domElement.removeEventListener('webglcontextlost', R.onLost);
       dropCarry(R);
       if (c) {
+        for (const [cloth, receive] of R.borrow?.clothReceivers || []) cloth.receiveShadow = receive;
         c.root.parent?.remove(c.root);
         try { window.StoryCast?.outfit?.(c, R.borrow.outfit && R.borrow.outfit !== 'street' ? R.borrow.outfit : 'kit'); } catch { /* keep */ }
         window.DreamPose?.reset?.(c);
