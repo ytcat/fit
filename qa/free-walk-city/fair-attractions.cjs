@@ -180,7 +180,13 @@ const dir=process.argv[2],mode=process.argv[3]||'day';
    assert.ok(aerial.noPurchaseRing);
    assert.equal(aerial.attendants.filter(a=>nonGame.has(a.id)).length,5);
    assert.equal(aerial.routeTracking.filter(a=>nonGame.has(a.id)).length,5);
-   assert.deepEqual(aerial.attendants.filter(a=>!nonGame.has(a.id)),stats.attendantPlacements);
+   const mapStations=aerial.attendants.filter(a=>!nonGame.has(a.id));
+   // The original map preserves its authored art. The street swaps the two
+   // stall sites while keeping identities, and exposes separate walk-only service shoulders.
+   const sites=new Map(mapStations.map(a=>[a.id,{x:a.x,z:a.z,yaw:a.yaw}]));
+   const swapped={'fair-booth-2':'fair-booth-4','fair-booth-4':'fair-booth-2'};
+   assert.deepEqual(stats.attendantPlacements.map(({present,...a})=>a),
+     mapStations.map(a=>({...a,...sites.get(swapped[a.id]||a.id)})));
    assert.deepEqual(aerial.routeTracking.filter(a=>!nonGame.has(a.id)),stats.approaches);
    assert.equal(aerial.time,mode==='night'?'night':'morning');
    await p.locator('.adv-stage').screenshot({path:path.join(dir,mode+'-actual-Adventure-map.png')});

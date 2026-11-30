@@ -16,7 +16,7 @@ require('../../adventure/free-walk/fair-arcade-entry.js');
 for(const time of ['morning','night']){
  const t=run(time),{grid:g, S, map}=t,b=FairArcadeEntry.points(t);
  console.log(time,JSON.stringify(b), 'maze',map.layout.fairMaze.entrance);
- assert.deepEqual(b.map(x=>x.game),['basket-toss','boxing-machine'],'one authentic walkable entrance per game');
+ assert.deepEqual(b.map(x=>x.game),['basket-toss','boxing-machine','high-striker'],'one authentic walkable entrance per game');
  const positions=[...Object.values(t.targets),...t.places.map(p=>p.spawn)].filter(Boolean);
  const maze=map.layout.fairMaze.entrance;
  positions.push({x:maze.x*S,z:maze.z*S});

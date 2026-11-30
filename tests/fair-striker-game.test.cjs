@@ -1,0 +1,17 @@
+'use strict';
+const assert=require('node:assert/strict'),H=require('../adventure/free-walk/fair-striker-game.js'),A=require('../adventure/fair-arcade-domain.js');
+assert.equal(H.score(H.PEAK),1500);
+assert.ok(H.score(H.PEAK*.75)>=990&&H.score(H.PEAK*.75)<=1000);
+assert.equal(H.score(2500),0);assert.ok(H.score(1300)<H.score(H.PEAK));
+const m=H.match();assert.equal(m.strike(-1),null);assert.equal(m.result(),null);
+assert.equal(m.strike(700).ring,false);assert.ok(m.strike(H.PEAK).ring);assert.ok(m.strike(0).done);
+assert.deepEqual(m.result(),{id:'high-striker',score:1500,tries:3,won:true});assert.equal(m.strike(800),null);
+const g={ledger:[]},p={id:'profile-id'},base={id:'hammer-ticket',owner:'owner-hammer',profile:p.id,gameId:'high-striker'};
+const apply=(move,more={})=>A.apply(g,{...base,move,...more},p,30,1000);
+apply('start');assert.throws(()=>apply('finish',{score:1500,tries:2}),/Invalid/);
+assert.equal(apply('finish',{score:1249,tries:3}).attempt.state,'won');
+assert.deepEqual(g.ledger.map(x=>x.coins),[-5,12]);
+apply('finish',{score:1500,tries:3});
+assert.deepEqual(g.ledger.map(x=>x.coins),[-5,12]);A.validate(g);
+assert.equal(A.prize('high-striker',1000),10);assert.equal(A.prize('high-striker',1500),15);
+console.log('PASS hammer charging curve, three swings, power thresholds, rising-tower score, and single wallet receipt');

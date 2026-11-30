@@ -27,14 +27,14 @@
     const old = g.fairMaze, id = a.id, owner = a.owner;
     if (a.move === 'start') {
       if (old?.id === id && old.owner === owner) return {attempt:{...old}};
-      const arcade=g.fairArcade;
-      if ((old?.state === 'active' || arcade?.state==='active'&&arcade.ends>now) && a.recover !== true)
+      const arcades=[g.fairArcade,g.fairStriker];
+      if ((old?.state === 'active' || arcades.some(x=>x?.state==='active'&&x.ends>now)) && a.recover !== true)
         throw Error('A Fair game is already active.');
       if (g.ledger.some(t => t.id === receipt(id,'entry'))) throw Error('This maze ticket was already used.');
       if (coins < FEE) throw Error('Not enough coins.');
       // Leave headroom for the corresponding settlement.
       if (g.ledger.length >= 20014) throw Error('History is full. Export a backup.');
-      if(arcade?.state==='active')arcade.state=arcade.ends<=now?'timeout':'forfeit';
+      for(const arcade of arcades)if(arcade?.state==='active')arcade.state=arcade.ends<=now?'timeout':'forfeit';
       g.ledger.push({id:receipt(id,'entry'),type:'spend',coins:-FEE,xp:0,rule:RULE});
       g.fairMaze = {version:1,id,owner,started:now,ends:now+LIMIT,state:'active',checkpoint:false};
     } else {

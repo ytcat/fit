@@ -18,6 +18,9 @@
     candy:{species:'fox',outfit:'overalls',fur:'#c4784d',muzzle:'#e6c9a4',top:'#e1bd86',shirt:'#9f5671',legs:'#58455d'},
     tickets:{species:'deer',outfit:'vest',fur:'#896244',muzzle:'#e3c8a6',top:'#36677a',shirt:'#e5cd9a',legs:'#4a454c'},
     operator:{species:'otter',outfit:'overalls',fur:'#80644e',muzzle:'#d7ba96',top:'#497b74',shirt:'#d4bb87',legs:'#3c4952'},
+    fairSteward:{species:'bear',outfit:'vest',fur:'#655044',muzzle:'#b6936f',top:'#942e48',shirt:'#ffe2a5',legs:'#30293b'},
+    fairUsher:{species:'rabbit',outfit:'vest',fur:'#ac938a',muzzle:'#e4d3c5',top:'#24716a',shirt:'#f9dfa0',legs:'#242b41'},
+    fairRigger:{species:'otter',outfit:'overalls',fur:'#80644e',muzzle:'#d7ba96',top:'#385e77',shirt:'#f0bc61',legs:'#304054'},
     mansion:{species:'wolf',outfit:'jacket',fur:'#817f87',muzzle:'#d0bdbc',top:'#d8b5a1',shirt:'#5e4059',legs:'#3e3b43'}
   };
   const hash = id => Array.from(id).reduce((n,c) => Math.imul(n ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
@@ -133,9 +136,9 @@
     return {group,update,stats,dispose};
   }
   const fairProfiles=Object.freeze({
-    'ring-toss':'midway','duck-targets':'game','ball-toss':'ride','boxing':'midway','high-striker':'operator',
+    'ring-toss':'fairSteward','duck-targets':'game','ball-toss':'fairUsher','boxing':'fairSteward','high-striker':'fairRigger',
     cider:'operator',confectionery:'candy',prizes:'midway',photographs:'mansion',tickets:'tickets',
-    'hedge-maze':'operator','haunted-mansion':'mansion','ferris-wheel':'tickets','drop-tower':'operator',
+    'hedge-maze':'fairRigger','haunted-mansion':'mansion','ferris-wheel':'tickets','drop-tower':'fairRigger',
     carousel:'ride','bumper-cars':'game','big-top':'midway'
   });
   // Shoulder room next to the audited path centerlines, without touching the
@@ -150,7 +153,9 @@
     if(!stations?.length)return null;
     const entries=stations.map(s=>{
       const [dx,dz]=fairQueueClearance[s.id]||[0,0];
-      const x=(s.x+dx)*scale,z=(s.z+dz)*scale,y=grid.height(x,z);
+      const safe=s.present?.find(([u,v])=>[[0,0],[.21,0],[-.21,0],[0,.21],[0,-.21]].every(([a,b])=>grid.allowed(u*scale+a,v*scale+b)));
+      const [u,v]=safe||[s.x+dx,s.z+dz], x=u*scale,z=v*scale;
+      const y=grid.height(x,z);
       return {...s,x,z,y,profile:fairProfiles[s.theme]||(s.kind==='attraction'?'ride':'game')};
     });
     const service=mount(parent,entries,{tier});
