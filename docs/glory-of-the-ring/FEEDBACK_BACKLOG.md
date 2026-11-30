@@ -1425,3 +1425,8 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Owner feedback (2026-11-30):** The live street shows old-looking, oversize stalls, obstructive umbrellas and passage, unsupported-looking lamps, and a floor layout that does not read as a coherent market.
 - **Acceptance:** Review the actual street, not the Fair. Compare current models and fallback rendering at player height. Right-size counters and awnings to the lion, keep openings clear, use visibly anchored cables and unobtrusive shade, and maintain purposeful continuous flooring. Verify day and night and an actual mobile-style walk before product review.
 - **Second review (2026-11-30):** Enlarge the vendor silhouette that looked too small, replace the shade the owner rejected, and check walking between actual stalls, rear alleys and support posts, in both authored and fallback views. Keep counters at a credible height and the updated market unpublished until design review.
+
+### GOTR-0154 — City map: player marker, tap destination, dotted route and Go
+- **Status:** Implemented for review and verification. Not deployed.
+- **Owner feedback (2026-11-30):** From Market Row it wasn't clear which way to reach the Fair. On the full city map, always show the player's position, draw a dotted route to a tapped place through streets, and let Go return to walking with the existing arrow guiding the way.
+- **Acceptance:** Map shows live walk position; named and free map clicks route on the actual foot grid, including safe nearby snapping and no-path feedback. No teleport, profile change or automatic quest from a manually selected route. Go returns to the same camera/walk; EN, HE and RU. See [checkpoint](../checkpoints/city-map-guidance.md).
