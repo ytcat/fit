@@ -5,8 +5,12 @@ const {chromium}=require('playwright');
 const {CareerStore}=require('../../career-progress.js');
 const root=path.resolve(__dirname,'../..');
 (async()=>{
- const [url,version,head]=process.argv.slice(2);
- assert.ok(/^https:\/\/[^?#]+\/$/.test(url||'')&&/^\d+\.\d+$/.test(version||'')&&/^[a-f0-9]{40}$/.test(head||''),'pass the public base URL (ending /), version and exact 40-char tested SHA');
+ let [url,version,head]=process.argv.slice(2),server=null;
+ if(url==='--local-preview'){
+  server=await require('../free-walk-city/serve.cjs').serve();
+  url='http://127.0.0.1:'+server.address().port+'/';
+ }
+ assert.ok((server||/^https:\/\/[^?#]+\/$/.test(url||''))&&/^\d+\.\d+$/.test(version||'')&&/^[a-f0-9]{40}$/.test(head||''),'pass the public base URL (ending /), version and exact 40-char tested SHA');
  assert.equal(require('node:child_process').execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),head,'local tree must be the exact tested candidate');
  const files=['version.js','index.html','offline-worker.js','offline-manifest.json','adventure/free-walk/free-walk-nav.js','assets/characters/brick/brick-head.glb'];
  const digest=b=>crypto.createHash('sha256').update(b).digest('hex');
@@ -17,7 +21,7 @@ const root=path.resolve(__dirname,'../..');
   assert.equal(digest(Buffer.from(await response.arrayBuffer())),digest(fs.readFileSync(path.join(root,f))),f+' differs from tested build');
  }));
  const local=new Map(),storage={getItem:k=>local.get(k)??null,setItem:(k,v)=>local.set(k,String(v)),removeItem:k=>local.delete(k)};
- const seed=new CareerStore(storage);seed.create('Disposable release QA');
+ const seed=new CareerStore(storage);await seed.withWrite(()=>seed.create('Disposable release QA'));
  assert.ok((await seed.gameAction({type:'adventure',adventure:'story',step:'dream_arrival'})).ok);
  const browser=await chromium.launch({executablePath:process.env.GOTR_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--enable-unsafe-swiftshader']});
  try{
@@ -25,7 +29,7 @@ const root=path.resolve(__dirname,'../..');
   await context.addInitScript(({key,value})=>{if(!localStorage.getItem(key))localStorage.setItem(key,value);},{key:seed.key,value:local.get(seed.key)});
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(url+'?v='+version+'&qa='+marker,{waitUntil:'domcontentloaded',timeout:45000});
+  await page.goto(url+'?v='+version+'&qa='+marker+'&gfx=low',{waitUntil:'domcontentloaded',timeout:45000});
   await page.waitForFunction(()=>window.ringfighterGame?.store.current()?.name==='Disposable release QA'&&window.GameModes&&window.FreeWalk?.available(),null,{timeout:60000});
   assert.equal(await page.evaluate(()=>APP_VERSION.number),version);
   await page.evaluate(()=>GameMainMenu.show());
@@ -42,5 +46,5 @@ const root=path.resolve(__dirname,'../..');
   assert.ok(await page.locator('.fw-route-help').isVisible());
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({version,head,url,files,disposableSave:true,mainFlow:'Next mission preview and Go, exact position preserved'}));
- }finally{await browser.close();}
+ }finally{await browser.close();if(server)await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});
