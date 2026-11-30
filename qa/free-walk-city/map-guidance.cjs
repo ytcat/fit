@@ -107,6 +107,11 @@ const {chromium}=require('playwright'),{serve,boot}=require('./serve.cjs');
    const b=await page.evaluate(()=>FreeWalk.snapshot());
    assert.equal(b.manual.id,'fair');assert.equal(b.s.x,a.s.x);assert.equal(b.s.z,a.s.z);
    assert.equal(b.ticket,a.ticket);assert.equal(b.walk,a.walk);
+   const visibleRing=()=>page.evaluate(()=>{
+    return FreeWalk.qa.town.scene.children.filter(o=>o.name==='Free Walk destination ring')
+      .map(o=>({id:o.userData.destination,x:o.position.x,z:o.position.z}));
+   });
+   assert.deepEqual(await visibleRing(),[{id:'fair',...b.manual.target}],'the manual choice replaces the story ring');
    assert.ok(!(await page.locator('.fw-skip').isVisible()),'manual route cannot consume the active story ticket');
    await exit.tap();
    assert.ok(await go.isEnabled(),'reopened map shows route from current position');

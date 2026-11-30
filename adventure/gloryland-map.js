@@ -511,10 +511,11 @@ function build(scene, opts = {}) {
   const aniso = opts.renderer ? Math.min(8, opts.renderer.capabilities.getMaxAnisotropy()) : 4;
   const group = new THREE.Group(); group.name = 'Gloryland map (' + (NIGHT ? 'night' : 'day') + ')';
   const disposables = [];
+  const curbTop=BLOCK_Y;
   const SCALE = opts.scale > 0 ? opts.scale : 1; // the free walk shows the same town in metres (3 m per map unit)
   const W = { disposables, scale: SCALE, walk: !!opts.walk, art: opts.walk ? opts.art : null,
     NIGHT, group, debugGrid: !!opts.debugGrid,
-    solid: new Batch(), overhead: new Batch(), parkTrim: new Batch(), marketPaving: new Batch(), ground: new Batch(), marks: new Batch(), glowSolid: new Batch(), beams: new Batch(), upperGlass: new Map(), upperWindows: [],
+    solid: new Batch(), overhead: new Batch(), parkTrim: new Batch(), marketPaving: new Batch(), sidewalkRamps: new Batch(), sidewalkTrim: new Batch(), ground: new Batch(), marks: new Batch(), glowSolid: new Batch(), beams: new Batch(), upperGlass: new Map(), upperWindows: [],
     lang: ['he', 'ru'].includes(opts.lang) ? opts.lang : 'en', facade: {}, inst: {}, glow: { p: [], c: [], s: [], ph: [] }, pools: [], signs: [], places: [], blocks: [], roads: [], streets: [], cars: [],
     reserve: [], animated: [], paint: [], occ: [], beamList: [], ao: new Batch(), movers: [], low: LOW, time: TIME,
     cloudU: !NIGHT && !LOW ? { value: 0, scale: SCALE } : null,
@@ -554,6 +555,15 @@ function build(scene, opts = {}) {
       vertexColors:true,roughness:.97,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,
     })),false,true);
     paving.name='Market limestone and terracotta paving';paving.userData.fwSolid=false;
+  }
+  if (W.sidewalkRamps.tris) {
+    const ramps=add(new THREE.Mesh(W.sidewalkRamps.geometry(),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94})),false,true);
+    ramps.name='Sidewalk crossing ramps'; ramps.userData.fwSolid=true;
+  }
+  if (W.sidewalkTrim.tris) {
+    const trim=add(new THREE.Mesh(W.sidewalkTrim.geometry(),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,
+      polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})),false,true);
+    trim.name='Sidewalk joints and repair marks'; trim.userData.fwSolid=false;
   }
   const gm = groundMaterial(groundTex, SCALE); disposables.push(groundTex);
   if (NIGHT) gm.color.setRGB(.62, .7, .95);
@@ -634,11 +644,45 @@ function build(scene, opts = {}) {
   return {
     time: TIME, quality: LOW ? 'low' : 'high', setCurrent,
     group, harbor: W.harbor, upperGlazing:glaze, places: W.places, route: (a, b) => streetRoute(W, a, b), sun, hemi, fogColor, night: NIGHT, focusShadows, update, stats,
+    // Film overlays and furniture are mounted after this shared map is built.
+    // Mark only the two-ended walk transfer sites the actual town grid verifies.
+    resolveSidewalkCrossings(grid, keepOut) {
+      if(!W.walk||W.sidewalkResolved||!grid)return;
+      W.sidewalkResolved=true;
+      const B=new Batch(),S=W.scale,minY=(LAND_Y-.015)*S,maxY=(curbTop+.024)*S,col=C(PAL.line);
+      for(const cross of W.sidewalkCrossings||[]){
+        const [a,b]=cross.ends.map(e=>e.walk),length=Math.hypot(a[0]-b[0],a[1]-b[1]);
+        const nx=(b[1]-a[1])/length,nz=(a[0]-b[0])/length;
+        const count=Math.ceil(length*S/.14);
+        let clear=true;
+        for(let j=0;j<=count&&clear;j++)for(const side of [-.35,0,.35]){
+          const x=lerp(a[0],b[0],j/count)*S+nx*side,z=lerp(a[1],b[1],j/count)*S+nz*side;
+          const y=grid.height(x,z);
+          if(!grid.allowed(x,z)||!Number.isFinite(y)||y<minY||y>maxY){clear=false;break;}
+          if(keepOut?.some(r=>{
+            const d=x-r.x,e=z-r.z,c=Math.cos(r.ry||0),s=Math.sin(r.ry||0);
+            return Math.abs(d*c-e*s)<r.hw&&Math.abs(d*s+e*c)<r.hd;
+          })){clear=false;break;}
+        }
+        cross.marked=clear;
+        if(clear)for(const {x,z,ux,uz} of cross.bars){
+          const y=LAND_Y+.012,hx=ux*.375,hz=uz*.375,nx=-uz*.11,nz=ux*.11;
+          B.quadF([x-hx-nx,y,z-hz-nz],[x+hx-nx,y,z+hz-nz],[x+hx+nx,y,z+hz+nz],[x-hx+nx,y,z-hz+nz],col,col,[0,1,0]);
+        }
+        delete cross.bars;
+      }
+      if(B.tris){
+        const stripes=add(new THREE.Mesh(B.geometry(),new THREE.MeshStandardMaterial({
+          vertexColors:true,roughness:.9,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2
+        })),false,true);
+        stripes.name='Verified sidewalk crossing paint';stripes.userData.fwSolid=false;
+      }
+    },
     bounds: { x0: -108, x1: 108, z0: -74, z1: 66 },
     // The town plan for street level (adventure/free-walk): blocks, road ribbons, street segments between blocks, the
     // instanced props (trees, lamps, ...: { mesh, list }), the coast and the named landmarks. Map units, y up.
     layout: { blocks: W.blocks, roads: W.roads, streets: W.streets, land: LAND, landY: LAND_Y, blockY: BLOCK_Y, scale: SCALE,
-      inst: W.instMeshes || {}, marketFrame: W.marketFrame, fairMaze: W.fairMaze, fairAttractions: W.fairAttractions, fairAttendants: W.fairAttendants, fairOperatingHours: W.fairOperatingHours, landmarks: { homeGym: W.homeGym, marketHall: W.marketHall, hangar: W.hangar, boxingClub: W.boxingClub, dome: W.dome, arena: W.arena, fort: W.fort, cove: W.cove, tech: W.tech, fair: W.fair, neonSign: W.neonSign } },
+      sidewalkCrossings: W.sidewalkCrossings || [], inst: W.instMeshes || {}, marketFrame: W.marketFrame, fairMaze: W.fairMaze, fairAttractions: W.fairAttractions, fairAttendants: W.fairAttendants, fairOperatingHours: W.fairOperatingHours, landmarks: { homeGym: W.homeGym, marketHall: W.marketHall, hangar: W.hangar, boxingClub: W.boxingClub, dome: W.dome, arena: W.arena, fort: W.fort, cove: W.cove, tech: W.tech, fair: W.fair, neonSign: W.neonSign } },
     meshes: Object.fromEntries(group.children.filter(o => o.name).map(o => [o.name, o])),
     animate: step => W.animated.push(step),
     dispose() { scene.remove(group); for (const d of disposables) d && d.dispose && d.dispose(); }
@@ -1203,13 +1247,59 @@ function buildDistricts(W) {
 
   for (const b of W.blocks) {
     const pts = roundRect(b.x, b.z, b.w, b.d, b.ang, 1.1);
-    plate(W, pts);
     b.pts = pts;
+    if(W.walk){
+      // An outboard coping strip recovers the lost walking room next to door
+      // thresholds and podiums. Remain inside the old street shoulder; the road
+      // graph and the overhead town polygon are untouched.
+      const shoulder=b.street>=4?.19:b.street>=3?.17:.13;
+      b.walkPts=roundRect(b.x,b.z,b.w+2*shoulder,b.d+2*shoulder,b.ang,1.1);
+      sidewalkJoints(W,b);
+    }
+    plate(W,b.walkPts||pts);
     fillBlock(W, b);
   }
   // Market street plaza between the two rows
   const mf = W.marketFrame, mat = (u, w) => [mf.o[0] + mf.U[0] * u + mf.Wv[0] * w, mf.o[1] + mf.U[1] * u + mf.Wv[1] * w];
   W.marketStreet = [mat(-1.5, -3.5), mat(50.5, -3.5), mat(50.5, 3.5), mat(-1.5, 3.5)];
+}
+
+// Physical curb backs remain in the original ground/solid batches. Stone tops,
+// joints and a few sealed hairline repairs are surface finishing only. Keep joints
+// aligned to the actual rounded perimeter, regardless of district rotation.
+function sidewalkJoints(W,b) {
+  const B=W.sidewalkTrim, pts=b.walkPts, y=BLOCK_Y+.003;
+  const palette=({
+    downtown:['#b0b1a7','#b8b9ad','#c0beb1','#b5b5ab'],
+    oldtown:['#aea390','#bbaf9b','#b6a895','#b9ab94'],
+    market:['#b4a68d','#c2b498','#bcae94','#c1b099'],
+    neon:['#b1aaa4','#bfb5a9','#b9afa6','#c2b9ab'],
+    park:['#a8a28e','#b6ae99','#b3ab96','#bcb39d'],
+    suburb:['#b3b5a7','#bec0b2','#b4b8ab','#bcbeb2'],
+  }[b.district]).map(C);
+  const width=.13, seam=.010;
+  const mix=(a,d,t)=>[lerp(a[0],d[0],t),lerp(a[1],d[1],t)];
+  for(let i=0;i<pts.length;i++){
+    const a=pts[i],d=pts[(i+1)%pts.length];
+    const len=Math.hypot(d[0]-a[0],d[1]-a[1]);
+    const n=Math.max(1,Math.ceil(len/.365));
+    // The inset always stays on its convex plate, including the rounded outer corners.
+    const at=(t,w)=>{const q=mix(a,d,t),vx=b.x-q[0],vz=b.z-q[1],norm=Math.hypot(vx,vz);return [q[0]+vx*w/norm,y,q[1]+vz*w/norm];};
+    for(let j=0;j<n;j++){
+      const l=(j+seam)/n,r=(j+1-seam)/n;
+      const c=palette[Math.floor(hash2(a[0]+i+j*.32,a[1]-j*.41)*palette.length)];
+      B.quadF(at(l,.013),at(r,.013),at(r,width),at(l,width),c,shade(c,.95),[0,1,0]);
+      // Occasional thin tar repairs, no repeating decal on every block or height change.
+      if(len>2&&hash2(b.x+i+j*.39,b.z-j*.14)>.967&&b.kind==='build'){
+        const col=shade(c,.76),t=(l+r)/2;
+        const crack=[[t,.128],[t+.027/len,.18],[t-.014/len,.228],[t+.041/len,.304]];
+        for(let k=1;k<crack.length;k++){
+          const [t0,w0]=crack[k-1],[t1,w1]=crack[k],h=.008/len;
+          B.quadF(at(t0-h,w0),at(t0+h,w0),at(t1+h,w1),at(t1-h,w1),col,col,[0,1,0]);
+        }
+      }
+    }
+  }
 }
 
 /* -------- block fillers */
@@ -1577,7 +1667,13 @@ function waterfront(W) {
   // downtown quay promenade
   const prom = [qpt(.6, .35), qpt(QL - .6, .35), qpt(QL - .6, 3.9), qpt(.6, 3.9)];
   plate(W, prom); occupy(W, 'poly', prom);
-  W.paint.push((c, X, Y, S, path) => { path(prom); c.fillStyle = '#e9dcc4'; c.fill(); });
+  W.paint.push((c, X, Y, S, path, line, pavement) => {
+    path(prom);c.fillStyle=W.walk?pavement.coastwalk:'#e9dcc4';c.fill();
+    if(!W.walk)return;
+    c.save();path(prom);c.clip();
+    for(const offset of [.52,3.71])line([qpt(.6,offset),qpt(QL-.6,offset)],.11,'#a8967d');
+    c.restore();
+  });
   for (let u = 3; u < QL - 2; u += 5.2) { if (Math.abs(u - 27) < 3) continue; const [x, z] = qpt(u, 2.2); addInst(W, 'palms', { x, y: BLOCK_Y, z, s: rnd(.9, 1.1) }); }
   for (let u = 5.8; u < QL - 2; u += 10.4) { const [x, z] = qpt(u, .9); lamp(W, x, BLOCK_Y, z); }
   // beach boulevard: asphalt, palm median, promenade
@@ -1587,11 +1683,27 @@ function waterfront(W) {
   for (let x = 26; x < 118; x += 4.6) addInst(W, 'palms', { x, y: LAND_Y + .18, z: 26, s: rnd(1.05, 1.25) });
   const promo = []; for (let x = 31; x <= 116; x += 3) promo.push([x, 31.1]); for (let x = 116; x >= 31; x -= 3) promo.push([x, coastZ(x).z - .35]);
   plate(W, promo); occupy(W, 'poly', promo);
-  W.paint.push((c, X, Y, S, path) => {
-    path(promo); c.fillStyle = '#efe2c8'; c.fill();
-    c.save(); path(promo); c.clip(); c.strokeStyle = 'rgba(214,120,96,.55)'; c.lineWidth = .5 * S;
-    for (let x = 31; x < 117; x += 1.6) { c.beginPath(); c.moveTo(X(x), Y(31)); c.lineTo(X(x + 2.5), Y(38)); c.stroke(); }
+  W.paint.push((c, X, Y, S, path, line, pavement) => {
+    path(promo);c.fillStyle=W.walk?pavement.coastwalk:'#efe2c8';c.fill();
+    c.save();path(promo);c.clip();
+    if(W.walk){
+      line([[30,31.38],[117,31.38]],.28,'#ae8470');
+      line([[30,31.61],[117,31.61]],.08,'#d3b697');
+      for(const x of [34,47,61,75,89,103,114])line([[x,31.12],[x,coastZ(x).z]],.20,'#b38c76');
+      const bank=[];for(let x=31;x<=116;x+=1)bank.push([x,coastZ(x).z-.57]);
+      line(bank,.24,'#b79c7b');
+    }else{
+      c.strokeStyle='rgba(214,120,96,.55)';c.lineWidth=.5*S;
+      for(let x=31;x<117;x+=1.6){c.beginPath();c.moveTo(X(x),Y(31));c.lineTo(X(x+2.5),Y(38));c.stroke();}
+    }
     c.restore();
+    if(W.walk){
+      // Roadside continuation outside the raised seafront apron and the
+      // Neon hotel blocks; don't claim or narrow the asphalt traffic lanes.
+      line([[28.1,20.67],[108,20.67]],.96,pavement.neonwalk);
+      line([[28.1,21.08],[108,21.08]],.09,'#a49a95');
+      line([[31,30.97],[116,30.97]],.25,pavement.coastwalk);
+    }
   });
   for (let x = 33; x < 115; x += 6.2) addInst(W, 'palms', { x, y: BLOCK_Y, z: lerp(31.1, coastZ(x).z, .62), s: rnd(.95, 1.2) });
   for (let x = 36; x < 115; x += 8.4) lamp(W, x, BLOCK_Y, 31.7, Math.PI);
@@ -2165,7 +2277,7 @@ function marketRow(W) {
 function docks(W) {
   const area = [[-21, 53], [23, 53], [23, 23.2], [-7, 23.2], [-21, 37.5]];
   occupy(W, 'poly', area);
-  W.paint.push((c, X, Y, S, path, line) => {
+  W.paint.push((c, X, Y, S, path, line, pavement) => {
     path(area); c.fillStyle = '#cdc6b8'; c.fill(); c.save(); path(area); c.clip();
     c.strokeStyle = 'rgba(120,112,100,.25)'; c.lineWidth = .06 * S;
     for (let x = -22; x < 24; x += 3) { c.beginPath(); c.moveTo(X(x), Y(22)); c.lineTo(X(x), Y(54)); c.stroke(); }
@@ -2174,6 +2286,12 @@ function docks(W) {
     for (const z of [39.4, 47.6]) line([[-4.5, z], [21, z]], .16, '#f2c14e');
     c.fillStyle = 'rgba(242,193,78,.85)'; for (let x = -4; x < 21; x += 1.9) { c.fillRect(X(x), Y(39.6), .12 * S, 7.8 * S); }
     line([[-6, 36.5], [21, 36.5]], .16, '#f2c14e', [1, .8]);
+    if(W.walk){
+      // Public quay walkway, clear of loading lanes, bollards and the
+      // hangar axis. Flat pavers are not a new collision wall.
+      line([[-20.5,51.54],[22.6,51.54]],.92,pavement.coastwalk);
+      line([[-20.5,51.05],[22.6,51.05]],.085,'#a89981');
+    }
     c.restore();
   });
   // containers
@@ -4116,6 +4234,70 @@ function marketRoadClear(mf, a, b, pad = 0, scale = 1) {
   }
   return false;
 }
+// Attach a real shallow apron to the existing pavement instead of drawing a
+// stripe to grass, adding a floating plane or raising the entire traffic lane.
+function sidewalkLandings(W,d,at) {
+  const half=.38;
+  const result=[];
+  const covers=(b,t,o)=>inPoly(...at(o,t),b.walkPts||b.pts);
+  for(const [outer,sign] of [[d.lo,-1],[d.hi,1]]){
+    const [x,z]=at(outer);
+    const candidates=W.blocks.filter(b=>Math.abs(b.x-x)<b.w+b.d&&Math.abs(b.z-z)<b.w+b.d);
+    const b=candidates.find(b=>[.38,.54,.70,.86,1.02].some(gap=>
+      [-half,0,half].every(t=>covers(b,t,outer+sign*gap))));
+    if(!b||covers(b,0,outer+sign*.1)) return null;
+    const boundary=t=>{
+      let a=0,e=1.08;
+      if(!covers(b,t,outer+sign*e))return null;
+      for(let i=0;i<11;i++){const m=(a+e)*.5;if(covers(b,t,outer+sign*m))e=m;else a=m;}
+      return outer+sign*(a+e)*.5;
+    };
+    const edges=[boundary(-half),boundary(0),boundary(half)];
+    if(edges.includes(null)||Math.max(...edges)-Math.min(...edges)>.27)return null;
+    const toe=outer+sign*.13;
+    if(edges.some(edge=>(edge-toe)*sign<.20))return null;
+    // Reject other plates beside the toe, so we don't create a secondary
+    // platform at a skewed junction or paint markings through a curve.
+    if(candidates.some(k=>[-half,0,half].some(t=>covers(k,t,toe))))return null;
+    if(!marketRoadClear(W.marketFrame,at(toe),at(edges[1]+sign*.07),half))return null;
+    result.push({b,edges,sign,toe,half});
+  }
+  return result;
+}
+function buildSidewalkCrossing(W,d,at,ends,n,step) {
+  const B=W.sidewalkRamps,D=W.sidewalkTrim;
+  const concrete=C('#c1b5a2'), wing=C('#b3a798'), studs=C('#9f794b'), base=C('#a99f90');
+  const meta=[];
+  for(const e of ends){
+    const {sign,toe,edges,half}=e,plank=[-half,0,half];
+    const heel=edges.map(v=>v+sign*.045);
+    const at3=(t,o,y)=>{const [x,z]=at(o,t);return [x,y,z];};
+    const tipY=LAND_Y+.002, topY=BLOCK_Y+.001;
+    const tip=t=>at3(t,toe,tipY);
+    const top=i=>at3(plank[i],heel[i],topY);
+    for(let j=0;j<2;j++) B.quadF(tip(plank[j]),tip(plank[j+1]),top(j+1),top(j),concrete,base,[0,1,0]);
+    for(const i of [0,2]){
+      const t=plank[i], o=heel[i], flank=t+Math.sign(t)*.16;
+      const edge=at3(flank,edges[i]+sign*.035,topY);
+      B.quadF(tip(t),at3(flank,toe+sign*.125,tipY),edge,top(i),wing,base,[0,1,0]);
+    }
+    // Two rows of embedded tactile studs in the same slope, without collider bumps.
+    for(const a of [.24,.42]){
+      for(let k=-3;k<=3;k++){
+        const t=k*.086;
+        const dot=(t,o)=>{
+          const i=t<0?0:1,b=lerp(heel[i],heel[i+1],Math.abs((t-plank[i])/half));
+          return at3(t,lerp(toe,b,o),lerp(tipY,topY,o)+.004);
+        };
+        const r=.015,w=.039;
+        D.quadF(dot(t-r,a-w),dot(t+r,a-w),dot(t+r,a+w),dot(t-r,a+w),studs,studs,[0,1,0]);
+      }
+    }
+    meta.push({district:e.b.district,edge:at(edges[1]),toe:at(toe),walk:at(heel[1]+sign*.12),halfWidth:half});
+  }
+  const bars=Array.from({length:n},(_,k)=>{const [x,z]=at(d.lo+k*step);return {x,z,ux:d.ux,uz:d.uz};});
+  (W.sidewalkCrossings ||= []).push({center:at((d.lo+d.hi)/2),ends:meta,marked:false,bars});
+}
 function buildTraffic(W) {
   const lc = C(PAL.line), y0 = LAND_Y + .012;
   const stripe = (cx, cz, dx, dz, len, wd, col = lc, y = y0) => {
@@ -4166,14 +4348,29 @@ function buildTraffic(W) {
   // elsewhere, where a walkable shoulder is not always built as a plate.
   const pavement = (x, z) => W.blocks.some(b => Math.abs(x - b.x) < b.w + b.d && Math.abs(z - b.z) < b.w + b.d && inPoly(x, z, b.pts));
   for (const d of joined) {
-    const n = Math.round((d.hi - d.lo) / .45) + 1, step = n > 1 ? (d.hi - d.lo) / (n - 1) : 0, sh = d.along / d.count, cx = d.cx + d.ux * sh, cz = d.cz + d.uz * sh;
-    const crossAt = (o, t = 0) => [cx + d.nx * o + d.ux * t, cz + d.nz * o + d.uz * t];
-    if (!marketRoadClear(W.marketFrame, crossAt(d.lo), crossAt(d.hi), .40)) continue;
-    const landing = (o, side) => [.38, .65, .92].some(gap => [-.35, 0, .35].some(t => pavement(...crossAt(o + side * gap, t))));
-    const left = landing(d.lo, -1), right = landing(d.hi, 1);
-    if ((!left && !right) || (d.needsCurbs && (!left || !right))) continue;
-    if (n < 2 || pavement(...crossAt((d.lo + d.hi) / 2))) continue;
-    for (let k = 0; k < n; k++) { const o = d.lo + k * step; stripe(cx + d.nx * o, cz + d.nz * o, d.ux, d.uz, .75, .22); }
+    const n = Math.round((d.hi - d.lo) / .45) + 1, step = n > 1 ? (d.hi - d.lo) / (n - 1) : 0, sh = d.along / d.count;
+    if(n<2)continue;
+    const across=(offset)=>(o,t=0)=>[d.cx+d.nx*o+d.ux*(sh+offset+t),d.cz+d.nz*o+d.uz*(sh+offset+t)];
+    let at=across(0);
+    if(W.walk){
+      // Move the whole crossing onto the adjacent straight curb, not just its
+      // paint: the old stripes often ran along the edge of a rounded corner.
+      let ends;
+      for(const off of [0,.36,-.36,.66,-.66,.95,-.95,1.25,-1.25]){
+        const candidate=across(off);
+        if(pavement(...candidate((d.lo+d.hi)/2))||!marketRoadClear(W.marketFrame,candidate(d.lo),candidate(d.hi),.40))continue;
+        ends=sidewalkLandings(W,d,candidate);
+        if(ends){at=candidate;break;}
+      }
+      if(!ends)continue;
+      buildSidewalkCrossing(W,d,at,ends,n,step);
+      continue;
+    }
+    if(!marketRoadClear(W.marketFrame,at(d.lo),at(d.hi),.40))continue;
+    const landing=(o,side)=>[.38,.65,.92].some(gap=>[-.35,0,.35].some(t=>pavement(...at(o+side*gap,t))));
+    const left=landing(d.lo,-1),right=landing(d.hi,1);
+    if((!left&&!right)||(d.needsCurbs&&(!left||!right))||pavement(...at((d.lo+d.hi)/2)))continue;
+    for(let k=0;k<n;k++){const [x,z]=at(d.lo+k*step);stripe(x,z,d.ux,d.uz,.75,.22);}
   }
   // main roads
   for (const r of W.roads) {
@@ -4373,13 +4570,23 @@ function cityGroundPatterns(c) {
     // Uneven aggregate, not paver joints or repeating lane marks.
     for(let k=0;k<22;k++){ctx.fillStyle=k%2?'rgba(45,50,52,.13)':'rgba(144,143,131,.10)';ctx.fillRect(r()*n,r()*n,2+r()*6,1+r()*3);}
   });
-  const sidewalk=tile('#ded7c8',(ctx,r,n)=>{
-    for(let row=0;row<8;row++)for(let col=-1;col<6;col++){
-      ctx.fillStyle=['#ded8ca','#e5ded0','#d6cdbf','#ddd4c4'][Math.floor(r()*4)];
-      ctx.fillRect(col*16+(row%2)*8,row*12,15,11);
+  // Asphalt isn't reused or merely recolored here. Wide sawn concrete flags,
+  // piers' slate-gray blocks, and seafront pavers have distinct joint rhythms.
+  const flags=(base,colors,stepX,stepZ)=>tile(base,(ctx,r,n)=>{
+    for(let row=0;row<n/stepZ;row++)for(let col=-1;col<n/stepX;col++){
+      const x=col*stepX+(row%2)*stepX/2,y=row*stepZ;
+      ctx.fillStyle=colors[Math.floor(r()*colors.length)];
+      ctx.fillRect(x+1,y+1,stepX-2,stepZ-2);
+      // The same bevel pattern wraps at the tile boundary.
+      ctx.fillStyle='rgba(255,251,233,.22)';ctx.fillRect(x+1,y+1,stepX-2,1);
+      ctx.fillStyle='rgba(83,77,68,.13)';ctx.fillRect(x+1,y+stepZ-2,stepX-2,1);
     }
-    for(let k=0;k<360;k++){ctx.fillStyle=k%2?'rgba(102,95,78,.14)':'rgba(247,239,224,.23)';ctx.fillRect(r()*n,r()*n,1,1);}
+    for(let k=0;k<340;k++){ctx.fillStyle=k%2?'rgba(103,99,87,.12)':'rgba(248,239,223,.19)';ctx.fillRect(r()*n,r()*n,1,1);}
   });
+  const sidewalk=flags('#aba79d',['#d0cdc0','#c9c7bb','#d6d1c3','#c5c4b8'],12,8);
+  const coastwalk=flags('#a9967d',['#d7c7a8','#d1bea1','#deceae','#cbbc9f'],8,6);
+  const neonwalk=flags('#a39b99',['#c5bab6','#c0b6b3','#cbc1b8','#b7aeae'],12,8);
+  const marketwalk=flags('#a89a81',['#d2c3a3','#c9bb9d','#c4b59b','#d6c3a6'],8,6);
   const oldtown=tile('#a59a8a',(ctx,r,n)=>{
     // Staggered, beveled limestone setts. Keep a full-width mortar channel so
     // the joints still read after the atlas is filtered at street camera height.
@@ -4415,7 +4622,7 @@ function cityGroundPatterns(c) {
   const grass=turf('#83b458',['rgba(54,87,38,.25)','rgba(179,196,110,.24)','rgba(107,143,71,.34)']);
   const park=turf('#76aa51',['rgba(52,85,40,.28)','rgba(173,190,112,.21)','rgba(99,130,59,.32)']);
   const lawn=turf('#88b95e',['rgba(62,96,40,.22)','rgba(181,205,118,.25)','rgba(98,139,62,.24)']);
-  return {asphalt,sidewalk,oldtown,grass,park,lawn};
+  return {asphalt,sidewalk,coastwalk,neonwalk,marketwalk,oldtown,grass,park,lawn};
 }
 function paintGround(W) {
   const PX = 2048, cv = canvas(PX, Math.round(PX * GROUND.h / GROUND.w)), c = cv.getContext('2d'), S = PX / GROUND.w;
@@ -4435,10 +4642,25 @@ function paintGround(W) {
   for (const rd of W.roads) line(rd.pts, rd.w, pavement.asphalt);
   // block tops
   for (const b of W.blocks) {
-    path(b.pts);
-    if (b.kind === 'park' || b.kind === 'square') { c.fillStyle = pavement.park; c.fill(); }
-    else if (b.district === 'suburb') { c.fillStyle = pavement.lawn; c.fill(); c.save(); path(b.pts); c.clip(); c.strokeStyle = PAL.pave; c.lineWidth = .9 * S; c.stroke(); c.restore(); }
-    else { c.fillStyle = b.kind === 'plaza' ? PAL.plaza : b.district === 'oldtown' ? pavement.oldtown : pavement.sidewalk; c.fill(); }
+    const surface=b.walkPts||b.pts;
+    path(surface);
+    if (b.kind === 'park' || b.kind === 'square' || b.district === 'suburb') {
+      c.fillStyle=b.district==='suburb'?pavement.lawn:pavement.park;c.fill();
+      if(b.kind==='park'||b.district==='suburb'){
+        // Continuous public perimeter walking surface to meet the original
+        // entrance walks. Keeps the interior lawn, trees and paths untouched.
+        c.save();path(surface);c.clip();
+        if(W.walk){c.strokeStyle='#a39f8c';c.lineWidth=1.54*S;c.stroke();}
+        c.strokeStyle=W.walk?pavement.sidewalk:PAL.pave;
+        c.lineWidth=(W.walk?1.42:b.district==='suburb'?.9:0)*S;
+        if(W.walk||b.district==='suburb')c.stroke();
+        c.restore();
+      }
+    }else {
+      c.fillStyle=b.district==='oldtown'?pavement.oldtown:!W.walk&&b.kind==='plaza'?PAL.plaza:
+        W.walk&&b.district==='neon'?pavement.neonwalk:W.walk&&b.district==='market'?pavement.marketwalk:pavement.sidewalk;
+      c.fill();
+    }
     if (b.pools) for (const [px, pz, ang] of b.pools) { c.save(); c.translate(X(px), Y(pz)); c.rotate(-ang); c.fillStyle = '#e9e4da'; c.fillRect(-.8 * S, -.5 * S, 1.6 * S, 1 * S); c.fillStyle = '#4fc6e0'; c.fillRect(-.65 * S, -.36 * S, 1.3 * S, .72 * S); c.restore(); }
     if (b.kind === 'park') {
       c.save(); path(b.pts); c.clip();

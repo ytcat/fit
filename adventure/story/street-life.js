@@ -21,17 +21,38 @@
 
   /* ---------------------------------------------------------------- one skinned mesh from rigid parts */
   /** parts: [geometry (already placed in bind space), bone index, colour]; bones: [{ name, parent, at: [x, y, z] world rest }] */
-  function rigidSkin(bones, parts, material) {
+  function rigidSkin(bones, parts, material, smoothParts = false) {
     const bs = bones.map(b => { const o = new THREE.Bone(); o.name = b.name; return o; });
     bones.forEach((b, i) => { const p = b.parent >= 0 ? bones[b.parent].at : [0, 0, 0]; bs[i].position.set(b.at[0] - p[0], b.at[1] - p[1], b.at[2] - p[2]); if (b.parent >= 0) bs[b.parent].add(bs[i]); });
     const pos = [], nor = [], col = [], si = [], sw = [], idx = []; let base = 0; const c = new THREE.Color();
-    for (const [g0, bone, color] of parts) {
-      const g = g0.index ? g0.toNonIndexed() : g0; g.computeVertexNormals(); const P = g.attributes.position, N = g.attributes.normal; c.set(color).convertSRGBToLinear();
-      for (let i = 0; i < P.count; i++) { pos.push(P.getX(i), P.getY(i), P.getZ(i)); nor.push(N.getX(i), N.getY(i), N.getZ(i)); col.push(c.r, c.g, c.b); si.push(bone, 0, 0, 0); sw.push(1, 0, 0, 0); idx.push(base + i); }
+    const palette=new Map();
+    for (const [g0, bone, color, bind] of parts) {
+      const g = !smoothParts && g0.index ? g0.toNonIndexed() : g0;
+      if (!smoothParts || !g.attributes.normal) g.computeVertexNormals();
+      const P = g.attributes.position, N = g.attributes.normal;
+      if(typeof color!=='function')c.set(color).convertSRGBToLinear();
+      for (let i = 0; i < P.count; i++) {
+        const x=P.getX(i),y=P.getY(i),z=P.getZ(i);
+        pos.push(x,y,z);nor.push(N.getX(i),N.getY(i),N.getZ(i));
+        if(typeof color==='function'){
+          const hex=color(x,y,z);
+          if(!palette.has(hex))palette.set(hex,new THREE.Color(hex).convertSRGBToLinear());
+          c.copy(palette.get(hex));
+        }
+        col.push(c.r,c.g,c.b);
+        const weights=bind?.(y);
+        if(weights){si.push(bone,weights[0],0,0);sw.push(1-weights[1],weights[1],0,0);}
+        else{si.push(bone,0,0,0);sw.push(1,0,0,0);}
+      }
+      if (smoothParts) {
+        if (g.index) for (const i of g.index.array) idx.push(base + i);
+        else for (let i = 0; i < P.count; i++) idx.push(base + i);
+      }
       base += P.count; if (g !== g0) g.dispose(); g0.dispose();
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+    if (smoothParts) { geo.setIndex(idx); geo.computeBoundingSphere(); }
     const mesh = new THREE.SkinnedMesh(geo, material); mesh.add(bs[0]); mesh.bind(new THREE.Skeleton(bs)); mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
     mesh.userData.bones = Object.fromEntries(bs.map(b => [b.name, b])); return mesh;
   }
@@ -58,6 +79,178 @@
     }
     if (o.bag) P(at(new THREE.BoxGeometry(.08, .26, .3), .27, 1.0, -.02), B.foreR, o.bag);
     const mesh = rigidSkin(HUMAN, parts, new THREE.MeshStandardMaterial({ vertexColors: true, skinning: true, roughness: .85 })); mesh.name = 'walker ' + o.id; return mesh;
+  }
+  // Town-only residents. The introductory film and bus still call walker()
+  // above with their original roster. Fixed color blocks and shapes read at
+  // phone scale without textures or attaching separate drawables.
+  const civilianLooks = [
+    { id:'harbor hare', species:'hare', coat:'duffle', fur:'#b7aa9a', light:'#e8ded1', top:'#254f58', trim:'#c9a471', inset:'#538a8a', legs:'#353d52', shoes:'#5a4238', carry:'satchel', fit:.90 },
+    { id:'copper fox', species:'fox', coat:'bomber', fur:'#a85833', light:'#e8cfa8', top:'#7b3e32', trim:'#c79768', inset:'#b05f43', legs:'#32373b', shoes:'#49372f', carry:'tote', fit:.96 },
+    { id:'market bear', species:'bear', coat:'work', fur:'#755140', light:'#ab7a55', top:'#ae824a', trim:'#d4b982', inset:'#5c6655', legs:'#414a58', shoes:'#453733', fit:1.13 },
+    { id:'calico cat', species:'cat', coat:'knit', fur:'#a68067', light:'#e6d3b2', top:'#62607d', trim:'#be9473', inset:'#a6a0a5', legs:'#47474f', shoes:'#c2b3a0', scarf:true, fit:.92 },
+    { id:'stone-grey terrier', species:'terrier', coat:'formal', fur:'#837f77', light:'#d0c6b6', top:'#3b4657', trim:'#b69d80', inset:'#8b6062', legs:'#333842', shoes:'#342e2b', fit:1.03 },
+    { id:'park raccoon', species:'raccoon', coat:'hood', fur:'#8e8b82', light:'#d4c5b1', top:'#52634e', trim:'#b39b6c', inset:'#75816b', legs:'#4c565a', shoes:'#735640', carry:'pack', fit:1.04 },
+    { id:'cream hare', species:'hare', coat:'knit', fur:'#d6c3a3', light:'#eee3ce', top:'#9a563c', trim:'#c6a376', inset:'#c58964', legs:'#454540', shoes:'#5c4139', fit:.86 },
+    { id:'old-town fox', species:'fox', coat:'formal', fur:'#8d5b45', light:'#d5be9e', top:'#81715e', trim:'#c6b191', inset:'#61546a', legs:'#424755', shoes:'#493635', scarf:true, fit:.97 },
+    { id:'shop cat', species:'cat', coat:'work', fur:'#777177', light:'#c9b9ac', top:'#426776', trim:'#c1ad7f', inset:'#68604d', legs:'#4c4847', shoes:'#865e49', carry:'tote', fit:.94 },
+    { id:'blue bear', species:'bear', coat:'bomber', fur:'#926b51', light:'#d3a47d', top:'#47678a', trim:'#998075', inset:'#677f9b', legs:'#4b4d56', shoes:'#554239', fit:1.11 },
+  ];
+  // Small closed elliptical loft (bound in the same dimensions as HUMAN).
+  function tailoring(rings, n = 10) {
+    const pos = [], ids = [];
+    for (const [y, rx, rz, x = 0, z = 0] of rings) for (let k = 0; k < n; k++) {
+      const a = TAU*k/n;
+      pos.push(x + rx*Math.sin(a), y, z + rz*Math.cos(a));
+    }
+    for(let j=1;j<rings.length;j++)for(let i=0;i<n;i++){
+      const a=(j-1)*n+i,b=(j-1)*n+(i+1)%n,c=a+n,d=b+n;
+      ids.push(a,b,c,b,d,c);
+    }
+    for(let i=1;i<n-1;i++) {
+      const a=(rings.length-1)*n; ids.push(0,i+1,i,a,a+i,a+i+1);
+    }
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(ids);g.computeVertexNormals();
+    return g;
+  }
+  const coatForm = {
+    duffle: [[.999,.155,.096],[1.04,.177,.119],[1.17,.172,.116],[1.40,.169,.120],[1.52,.191,.107],[1.59,.128,.079],[1.613,.070,.054]],
+    bomber: [[1.105,.141,.091],[1.16,.152,.108],[1.28,.170,.126],[1.47,.194,.128],[1.54,.174,.111],[1.60,.104,.073],[1.618,.063,.053]],
+    work: [[1.08,.158,.097],[1.17,.173,.111],[1.37,.174,.113],[1.49,.187,.106],[1.55,.172,.093],[1.615,.068,.053]],
+    formal: [[1.03,.155,.094],[1.09,.175,.108],[1.23,.158,.117],[1.49,.183,.112],[1.55,.176,.099],[1.617,.073,.054]],
+    knit: [[1.10,.131,.086],[1.16,.157,.103],[1.33,.168,.104],[1.46,.173,.108],[1.55,.145,.075],[1.621,.064,.051]],
+    hood: [[1.09,.138,.089],[1.16,.162,.112],[1.33,.172,.108],[1.51,.190,.118],[1.565,.148,.094],[1.617,.078,.061]],
+  };
+  const headForm = {
+    hare: { shell:[.119,.121,.106], eye:.057, snout:[.076,.043,.060,.126], nose:[.026,.018,.017,.180], ear:'tall', brows:'#574c43' },
+    fox: { shell:[.124,.113,.106], eye:.065, snout:[.071,.039,.076,.139], nose:[.024,.019,.019,.208], ear:'point', brows:'#562f27' },
+    bear: { shell:[.139,.122,.119], eye:.065, snout:[.080,.053,.057,.131], nose:[.033,.022,.022,.185], ear:'round', brows:'#523627' },
+    cat: { shell:[.126,.111,.112], eye:.058, snout:[.075,.039,.047,.130], nose:[.021,.017,.015,.176], ear:'point', brows:'#584740' },
+    terrier: { shell:[.125,.114,.109], eye:.058, snout:[.081,.050,.068,.132], nose:[.031,.021,.022,.198], ear:'drop', brows:'#4a4140' },
+    raccoon: { shell:[.130,.114,.116], eye:.059, snout:[.068,.047,.057,.129], nose:[.025,.016,.019,.187], ear:'round', brows:'#3b3a3c' },
+  };
+  function civilianWalker(o) {
+    const ps=[], B=Object.fromEntries(HUMAN.map((b,i)=>[b.name,i])), w=o.fit;
+    const add=(g,b,color,bind)=>ps.push([g,B[b],color,bind]);
+    const ell=(b,color,x,y,z,rx,ry,rz, rzTurn=0,segments=8) =>
+      add(at(ball(1,segments,segments===10?6:5),x,y,z,0,0,rzTurn,rx,ry,rz),b,color);
+    const loft=(b,color,rings,n,bind)=>add(tailoring(rings,n),b,color,bind);
+    const pipe=(bone,color,a,b,r,n=5)=>{
+      const A=V(...a),D=V(...b).sub(A),g=new THREE.CylinderGeometry(r,r,D.length()+r*.40,n,1,true);
+      g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0,1,0),D.clone().normalize())));
+      g.translate(...A.addScaledVector(D,.5).toArray());add(g,bone,color);
+    };
+    const suit=o.coat==='formal',long=o.coat==='duffle', rib=['bomber','hood','knit'].includes(o.coat);
+    const cut=coatForm[o.coat].map(([y,x,z])=>[y,x*w,z]), hem=cut[0][0];
+    if(rib){const [,x,z]=cut[0];cut.splice(1,0,[hem+.017,x*1.035,z*1.04],[hem+.030,x*1.07,z*1.09],[hem+.045,x*1.09,z*1.13]);}
+    const point=(y,x,offset=.012)=>{
+      let r=1;while(r<cut.length-1&&y>cut[r][0])r++;
+      const [a,rx,rz]=cut[r-1],[b,sx,sz]=cut[r],t=clamp((y-a)/(b-a));
+      const u=rx+(sx-rx)*t,v=rz+(sz-rz)*t;
+      // Match the profile of the faceted cloth itself, rather than an
+      // ideal ellipse, and keep seam/tabs on its outside.
+      return [x,y,v*Math.sqrt(Math.max(.04,1-(x/u)**2))*.985+offset];
+    };
+    const trace=(bone,color,path,r,back=false)=>{
+      const pts=path.map(([y,x])=>point(y,x,r*.68+.007));
+      if(back)for(const p of pts)p[2]*=-1;
+      for(let i=1;i<pts.length;i++)pipe(bone,color,pts[i-1],pts[i],r);
+    };
+    loft('spine',rib?(_x,y)=>y<hem+.027?o.inset:o.top:o.top,cut,12);
+    loft('hips',o.legs,[[.908,.131*w,.081],[1.002,.156*w,.096],[1.094,.148*w,.097],[1.143,.130*w,.084]]);
+    ell('spine',o.fur,0,1.612,.014,.066,.088,.061,0,8);
+    if (suit) {
+      const patch=[],tri=[];
+      const rows=[[1.61,.052],[1.56,.068],[1.52,.054],[1.46,.031],[1.405,.006]];
+      for(const [y,r] of rows)for(const x of [-r,0,r])patch.push(...point(y,x,.014));
+      for(let j=1;j<rows.length;j++)for(let k=0;k<2;k++){const i=(j-1)*3+k;tri.push(i,i+3,i+1,i+1,i+3,i+4);}
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(patch,3));g.setIndex(tri);g.computeVertexNormals();
+      add(g,'spine',o.inset);
+      for(const sd of [-1,1])trace('spine',o.trim,rows.map(([y,r])=>[y,sd*r]),.008);
+    } else if(long||o.coat==='work') {
+      trace('spine',o.inset,[[1.60,-.009],[1.50,-.009],[1.39,-.009],[1.27,-.009],[long?1.06:1.13,-.009]],.007);
+      for(const side of [-1,1]) {
+        const y=long?1.185:1.305, u=side*.100*w, p=point(y,u,.004);
+        ell('spine',o.inset,p[0],p[1],p[2],.042,.034,.011);
+        trace('spine',o.trim,[[y+.025,side*.066*w],[y+.020,side*.139*w]],.006);
+      }
+      for(const y of [1.33,1.47]) {
+        const p=point(y,-.004,.013);
+        ell('spine',o.trim,p[0],p[1],p[2],.016,.007,.009);
+      }
+    } else {
+      if(o.coat==='hood')ell('spine',o.inset,0,1.553,-.071,.114,.101,.076,0,10);
+      if(o.coat==='bomber')trace('spine',o.trim,[[1.575,0],[1.49,0],[1.39,0],[1.29,0],[1.20,0],[hem+.040,0]],.006);
+    }
+    if(o.scarf){
+      loft('spine',o.trim,[[1.571,.096,.085],[1.608,.102,.082],[1.64,.079,.079]],10);
+      ell('spine',o.inset,.045,1.504,.098,.034,.086,.020,-.08);
+    }
+
+    const t=headForm[o.species], [sx,sy,sz]=t.shell;
+    ell('head',o.fur,0,1.741,.014,sx,sy,sz,0,10);
+    const [mx,my,mz,zz]=t.snout, [nx,ny,nz,zN]=t.nose;
+    ell('head',o.light,0,1.694,zz,mx,my,mz,0,10);
+    if(o.species==='fox'||o.species==='cat')for(const s of [-1,1])
+      ell('head',o.light,s*.055,1.695,.092,.051,.036,.039,s*.22);
+    ell('head','#342823',0,1.708,zN,nx,ny,nz,0,6);
+    ell('head','#765953',-.007,1.712,zN+nz*.83,nx*.39,.005,.004,0,6);
+    for(const s of [-1,1]){
+      const f=t.eye, z=.017+sz*Math.sqrt(1-(f/sx)**2)*.97;
+      if(o.species==='raccoon')ell('head',t.brows,s*.062,1.754,z-.009,.045,.032,.026,s*.24);
+      ell('head',o.species==='raccoon'?'#b1aaa0':'#c3ae9c',s*f,1.759,z,.025,.020,.015,s*.17,6);
+      ell('head','#302824',s*f,1.761,z+.011,.015,.014,.010,s*.14,6);
+      ell('head','#ede5d2',s*f-.004,1.765,z+.019,.004,.005,.004,0,6);
+      ell('head',t.brows,s*f,1.782,z-.002,.025,.006,.010,s*.14,6);
+      if(t.ear==='tall'){
+        ell('head',o.fur,s*.057,1.932,-.015,.035,.135,.034,s*-.19);
+        ell('head','#aa7b71',s*.068,1.954,.013,.021,.091,.016,s*-.19);
+      } else if(t.ear==='point'){
+        loft('head',o.fur,[[1.80,.057,.037,s*.086,-.007],[1.849,.048,.036,s*.093,-.006],[1.905,.025,.024,s*.104,-.005],[o.species==='fox'?1.951:1.921,.005,.006,s*.115,-.004]],7);
+        ell('head','#a36f64',s*.101,1.882,.018,.023,.046,.016,s*-.27);
+      } else if(t.ear==='round') {
+        ell('head',o.fur,s*.108,1.845,-.024,.049,.049,.031,s*-.22);
+        ell('head',o.light,s*.112,1.846,.000,.033,.032,.018,s*-.22);
+      } else {
+        ell('head',t.brows,s*.115,1.763,-.025,.044,.079,.052,s*.28);
+        ell('head',o.fur,s*.102,1.822,-.020,.036,.047,.041,s*.3);
+      }
+    }
+
+    for(const [s,side] of [[-1,'L'],[1,'R']]){
+      const th='thigh'+side,sh='shin'+side,ar='arm'+side,fo='fore'+side;
+      const pants=suit?.061:.069, x=s*.10, leg=.91+.4*(w-.86);
+      loft(th,(_x,y)=>y<.130?o.inset:o.legs,
+        [[.098,.035*leg,.034,x],[.13,.042*leg,.041,x],[.19,.044*leg,.043,x],[.34,.052*leg,.054,x],
+          [.46,.052*leg,.051,x],[.52,.055*leg,.050,x],[.58,pants*leg,.053,x],[.74,.078*leg,.068,x],[.91,.079*leg,.070,x],[.977,.068,.059,x]],
+        9,y=>[B[sh],1-smooth((y-.442)/.115)]);
+      ell(sh,o.shoes,x,.065,.062,.061,.052,.116,-s*.065,9);
+      ell(sh,suit?'#402f29':'#746252',x,.025,.066,.060,.018,.116,0,8);
+      const a=s*(.21+(w-1)*.07), f=s*(.231+(w-1)*.05);
+      loft(ar,(_x,y)=>y<1.050?o.inset:o.top,[
+        [1.014,.037,.037,f],[1.036,.038,.039,f],[1.055,.038,.040,f],[1.126,.044,.044,f],[1.196,.047,.046,f],
+        [1.241,.049,.046,f],[1.303,.053,.051,f],[1.418,.060,.061,a],[1.488,.065,.067,a],[1.535,.060,.057,a-s*.018],[1.57,.047,.045,a-s*.038],[1.588,.015,.017,a-s*.061]
+      ],9,y=>y>1.47?[B.spine,.82*smooth((y-1.488)/.097)]:[B[fo],1-smooth((y-1.171)/.130)]);
+      ell(fo,o.fur,f,.967,.006,.040,.062,.039,s*.055,8);
+    }
+    if(o.carry==='satchel'){
+      ell('spine','#543a2f',.145,1.118,.036,.060,.119,.139,0,8);
+      const satchel=[[1.566,-.111],[1.5,-.076],[1.43,-.023],[1.36,.026],[1.30,.068],[1.24,.114],[1.20,.142]];
+      trace('spine',o.trim,satchel,.012);
+      trace('spine',o.trim,satchel,.010,true);
+      ell('spine','#b08b60',.156,1.155,.154,.029,.030,.020);
+    } else if(o.carry==='pack'){
+      ell('spine','#4d4135',0,1.318,-.135,.119,.166,.099,0,10);
+      ell('spine','#796349',0,1.285,-.218,.079,.080,.040);
+      for(const s of [-1,1])trace('spine','#8c7659',[[1.565,s*.085],[1.510,s*.095],[1.447,s*.105],[1.389,s*.107]],.012);
+    } else if(o.carry==='tote'){
+      const c='#beab84';loft('foreR',c,[[.725,.063,.071,.280,.029],[.776,.070,.074,.280,.029],[.873,.068,.071,.280,.029],[.900,.055,.059,.273,.029]],7);
+      for (const side of [-1,1])pipe('foreR','#958061',[.274,.883,.029+side*.046],[.241,.942,.018+side*.009],.009);
+    }
+    const mesh=rigidSkin(HUMAN,ps,new THREE.MeshStandardMaterial({vertexColors:true,skinning:true,roughness:.93}),true);
+    mesh.name='walker '+o.id;
+    mesh.userData.civilian={species:o.species,wardrobe:o.coat};
+    return mesh;
   }
   /** Walk pose of a low-poly walker at step phase ph (cycles) — hips swing the legs, knees fold in the swing, arms swing against the legs. */
   function walkPose(m, ph, bob = 1) {
@@ -196,5 +389,5 @@
     mesh.userData.dispose = () => { mesh.parent?.remove(mesh); geo.dispose(); mesh.material.dispose(); }; return mesh;
   }
 
-  window.StreetLife = { build, shadowProxy, pigeonState, walkers, pigeons, FLUSH, SHADOW_LAYER, walkerAt, walker, walkPose, dog, trotPose, WALK_STRIDE, birdGeometry, wingGeometry }; // walker/walkPose and the pigeon shapes: the town's people and birds in the free walk
+  window.StreetLife = { build, shadowProxy, pigeonState, walkers, pigeons, FLUSH, SHADOW_LAYER, walkerAt, walker, walkPose, dog, trotPose, WALK_STRIDE, birdGeometry, wingGeometry, civilianLooks, civilianWalker }; // walker/walkPose and the pigeon shapes: the town's people and birds in the free walk
 })();

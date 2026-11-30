@@ -13,7 +13,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{ser
   await p.goto(base+'/nav-fixture.html');
   for(const file of ['assets/vendor/three.min.js','adventure/free-walk/free-walk-core.js','adventure/free-walk/free-walk-nav.js','adventure/adventure-ui.js'])await p.addScriptTag({url:base+'/'+file});
   await p.evaluate(lang=>{
-   THREE.WebGLRenderer=class{constructor(){this.domElement=document.createElement('canvas');this.shadowMap={};}setPixelRatio(){}setSize(){}render(_scene,camera){camera.updateMatrixWorld();}dispose(){}};
+   THREE.WebGLRenderer=class{constructor(){this.domElement=document.createElement('canvas');this.shadowMap={};}setPixelRatio(){}setSize(){}render(scene,camera){camera.updateMatrixWorld();window.pinFrame={scene,camera,serial:(window.pinFrame?.serial||0)+1};}dispose(){}};
    const C=FreeWalkCore,N=FreeWalkNav,nx=64,nz=64,grid=C.grid({nx,nz,walk:new Uint8Array(nx*nz).fill(1),heights:new Float32Array(nx*nz),x0:0,z0:0,cell:1});
    const s={x:9,z:12,ry:.5},bruno={x:31,z:6,id:'bruno',step:'dream_gym_talk'},otto={x:47,z:12,id:'otto'},fair={x:13,z:17,id:'fair'},market={x:42,z:3,id:'market'};
    const planner=N.planner(grid,{nodes:[],edges:[]});
@@ -34,6 +34,22 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{ser
   const shopNames=['Otto Boxing Shop','חנות האיגרוף של אוטו','Боксёрский магазин Отто'];
   const name=shopNames[['en','he','ru'].indexOf(lang)];
   assert.equal(await shop.getAttribute('aria-label'),name);
+  const checkPinFrame=async()=>p.evaluate(()=>{
+   const {scene,camera}=pinFrame,stage=document.querySelector('.adv-live-map .adv-stage');
+   const sprites=scene.children.filter(x=>x.name.startsWith('Destination pin: '));
+   return sprites.map(sprite=>{
+    const id=sprite.name.split(': ')[1],b=stage.querySelector('[data-place="'+id+'"]');
+    const projected=sprite.position.clone().project(camera),expected=[(projected.x+1)*stage.clientWidth/2,(1-projected.y)*stage.clientHeight/2];
+    const actual=b.style.transform.match(/translate\(([-0-9.]+)px,\s*([-0-9.]+)px\)/)?.slice(1).map(Number);
+    return {id,visible:sprite.visible,dom:!!actual,same:!sprite.visible||!!actual&&expected.every((x,i)=>Math.abs(x-actual[i])<.06),
+      pixels:sprite.scale.x*stage.clientHeight*camera.projectionMatrix.elements[5]/2,hiddenArt:getComputedStyle(b.querySelector('.adv-pin-icon svg')).visibility==='hidden'};
+   });
+  });
+  // Canvas and hit targets are inserted before the renderer's first RAF.
+  await p.waitForFunction(()=>window.pinFrame?.serial>=1);
+  const before=await checkPinFrame();
+  assert.equal(before.length,4,'each action button has exactly one same-frame WebGL destination sprite');
+  assert.ok(before.every(x=>x.same&&x.hiddenArt&&Math.abs(x.pixels-36)<.01),JSON.stringify(before));
   const box=await shop.boundingBox();assert.ok(box.width>=44&&box.height>=44);
   await shop.tap();assert.ok((await p.locator('.adv-live-caption').textContent()).startsWith(name));
   assert.equal(await shop.getAttribute('aria-pressed'),'true');
@@ -49,8 +65,12 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{ser
   const cdp=await p.context().newCDPSession(p);
   const dispatch=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
   const at={id:1,x:Math.round(area.x+area.width/2),y:Math.round(area.y+area.height/2)};
+  const beforeDrag=await p.evaluate(()=>window.pinFrame.serial);
   await dispatch('touchStart',[at]);await dispatch('touchMove',[{...at,x:at.x+32,y:at.y+14}]);await dispatch('touchEnd',[]);
   assert.equal(await fair.getAttribute('aria-pressed'),'true','dragging from a pin must not select or clear it');
+  await p.waitForFunction(serial=>window.pinFrame?.serial>serial,beforeDrag);
+  const after=await checkPinFrame();
+  assert.ok(after.every(x=>x.same&&Math.abs(x.pixels-36)<.01),JSON.stringify(after));
   await next.tap();try{await p.waitForFunction(()=>document.querySelector('.adv-live-next')?.getAttribute('aria-pressed')==='true',null,{timeout:3000});}catch(e){console.log(await p.evaluate(()=>({trace:inputTrace,caption:document.querySelector('.adv-live-caption').textContent,next:document.querySelector('.adv-live-next').getBoundingClientRect().toJSON()})));throw e;}assert.ok(await go.isEnabled());
   const caption=await p.locator('.adv-live-caption').textContent();assert.ok(caption.startsWith(title),caption);
   const stage=p.locator('.adv-live-map .adv-stage'), first=+(await stage.getAttribute('data-route-revealed')), total=+(await stage.getAttribute('data-route-dots'));

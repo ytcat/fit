@@ -3,7 +3,7 @@
  * buttons that open the matching existing activity. The map script is loaded and built only when the
  * tab opens, and everything (renderer, GPU memory, listeners) is released when the dialog closes. */
 (() => {
-  const MAP_SRC = './adventure/gloryland-map.js?v=20261130MarketRoof210';
+  const MAP_SRC = './adventure/gloryland-map.js?v=20261130StreetPass212';
   const L = (en, he, ru) => ({ en, he, ru });
   const copy = {
     en: { loading: 'Building Gloryland…', failed: 'The map could not start on this device.', chapter: 'Chapter', side: 'Side zone', place: 'Chapter 4 place', coach: 'Coach', boss: 'Boss', entry: 'entry level', soon: 'Missions are coming next. For now everything is open: train or fight here freely.', sideSoon: 'Side missions come later. You can still fight a free bout.', train: 'Train', fight: 'Fight', day: 'Day', night: 'Night', all: 'Whole city', hint: 'Tap a place to travel there.', close: 'Back to map', more: 'Details', sq: 'Side quest', sqNote: 'Optional bonus zone' },
@@ -52,6 +52,29 @@
     shape.setAttribute('d',PIN_MARK[id]||PIN_MARK.downtown);
     svg.append(shape);return svg;
   };
+  const PIN_COLORS = {
+    bruno: ['#632c30','#fff2ed'], otto: ['#4f381c','#fff1c8'], market: ['#194c37','#eaffdd'],
+    docks: ['#16436c','#e4f6ff'], dome: ['#16436c','#e4f6ff'], cove: ['#16436c','#e4f6ff'],
+    fair: ['#4d2c64','#fcf0ff'], neon: ['#4d2c64','#fcf0ff'], hill: ['#4a3c31','#fff2dc'], fort: ['#4a3c31','#fff2dc']
+  };
+  const PIN_ART = 28, PIN_TILE = 36;
+  function pinTexture(id, active) {
+    const art = document.createElement('canvas'); art.width = art.height = 144;
+    const c = art.getContext('2d'), [background, ink] = active ? ['#b0e7d7','#142b33'] : (PIN_COLORS[id] || ['#172c3a','#effbf7']);
+    c.scale(4,4);
+    const mid=PIN_TILE/2;
+    c.fillStyle=background;
+    c.shadowColor=active?'#142b3388':'#0d182655'; c.shadowOffsetY=4; c.shadowBlur=active?14:9;
+    c.globalAlpha=active?1:.6;
+    c.beginPath();c.arc(mid,mid,PIN_ART/2,0,Math.PI*2);c.fill();
+    c.shadowBlur=c.shadowOffsetY=0;c.globalAlpha=1;
+    c.translate(mid-9,mid-9);c.scale(.75,.75);
+    c.strokeStyle=ink;c.lineWidth=2.2;c.lineCap='round';c.lineJoin='round';
+    c.stroke(new Path2D(PIN_MARK[id]||PIN_MARK.downtown));
+    const tex = new THREE.CanvasTexture(art);tex.encoding=THREE.sRGBEncoding;
+    tex.generateMipmaps=false;tex.minFilter=THREE.LinearFilter;
+    return tex;
+  }
   function render(ctx) {
     const { modal, store, app, el, button, change, startFight, startTraining, navigation } = ctx;
     const lang = copy[app.lang] ? app.lang : 'en', w = copy[lang], T = o => o ? (o[lang] || o.en) : '';
@@ -163,7 +186,7 @@
     function cleanup() {
       if(!alive)return;
       alive = false; cancelAnimationFrame(raf); window.removeEventListener('resize', resize); stage.__ro?.disconnect();
-      routeTimers.forEach(clearTimeout);routeTimers=[];clearRoute3d();ptrs.clear();disposeMap();
+      routeTimers.forEach(clearTimeout);routeTimers=[];clearRoute3d();ptrs.clear();clearPinGraphics();disposeMap();
       if (renderer) { renderer.domElement.removeEventListener('webglcontextlost',contextLost); renderer.domElement.removeEventListener('webglcontextrestored',contextRestored); renderer.dispose(); renderer.forceContextLoss?.(); renderer.domElement.remove(); } renderer = null; scene = null;
     }
     modal.adventureCleanup = cleanup;
@@ -187,6 +210,16 @@
       camera.aspect=W/H;camera.updateProjectionMatrix();for(const p of pins)if(p.tag)p.tag._w=0;apply();
     }
     let pins = [];
+    // Navigation pins are drawn in the same framebuffer as the city. Safari
+    // may present WebGL and DOM compositing layers from different frames during
+    // a fast drag. DOM buttons stay over their world anchors for input/a11y.
+    const bakedPins = !!navigation && !!THREE.Sprite && typeof Path2D === 'function';
+    function clearPinGraphics(){
+      for(const {sprite,off,on} of pins)if(sprite){
+        scene?.remove(sprite);sprite.material.dispose();off.dispose();on.dispose();
+      }
+    }
+
     const CHAPTER_PIN = { 1: 'oldtown', 2: 'market', 3: 'docks', 4: 'downtown', 5: 'hill' };
     const P = () => window.AdventureProgress, game = () => store.game();
     // Side zones appear (and pulse) once their chapter is reached; the next chapter pin glows after a boss win.
@@ -234,7 +267,11 @@
       const name=previewRoute?N.title(previewRoute.id,lang,navigation.label):'';
       caption.textContent=previewError?label('no'):previewRoute?name+' · '+navigation.metres(Math.round(previewRoute.distance))+(previewRoute.snapped?' · '+label('closeBy'):''):label('tap');
       go.hidden=go.disabled=!previewRoute;go.dataset.dots=String(previewRoute?.points?.length||0);
-      for(const pin of pins)if(pin.icon)pin.el.setAttribute('aria-pressed',String(previewRoute?.id===pin.p.id));
+      for(const pin of pins)if(pin.icon){
+        const selected=previewRoute?.id===pin.p.id;
+        pin.el.setAttribute('aria-pressed',String(selected));
+        if(pin.sprite){pin.sprite.material.map=selected?pin.on:pin.off;pin.sprite.renderOrder=selected?1002:1001;}
+      }
       dirty=true;
     }
     function drawPreview(center) {
@@ -292,7 +329,7 @@
     }
     function checkRoute() { const A = P(), g = game(); if (!A || !g) return; for (let n = 1; n <= 4; n++) if (A.bossWon(g, A.chapters[n - 1].boss) && !flag(n)) { playRoute(n, true); return; } }
     function makePins() {
-      pinsEl.replaceChildren(); pins = [];
+      clearPinGraphics();pinsEl.replaceChildren(); pins = [];
       const S=navigation?.scale||3, custom=(id,kind)=>{
         const q=navigation?.target(id);
         return q?{id,kind,anchor:new THREE.Vector3(q.x/S,map.layout.blockY+.2,q.z/S)}:null;
@@ -321,7 +358,16 @@
           tag.append(badge,txt);b.append(tag,el('span','adv-stem'),el('span','adv-dot'));
         }
         b.setAttribute('aria-label',name);b.dataset.place=p.id;
-        pinsEl.append(b);pins.push({p,el:b,tag,icon:!!navigation});
+        pinsEl.append(b);
+        const item={p,el:b,tag,icon:!!navigation};
+        if(bakedPins){
+          item.off=pinTexture(p.id,false);item.on=pinTexture(p.id,true);
+          const selected=previewRoute?.id===p.id,mat=new THREE.SpriteMaterial({map:selected?item.on:item.off,transparent:true,depthTest:false,depthWrite:false,toneMapped:false,fog:false,sizeAttenuation:false});
+          item.sprite=new THREE.Sprite(mat);item.sprite.name='Destination pin: '+p.id;
+          item.sprite.position.copy(p.anchor);item.sprite.renderOrder=selected?1002:1001;item.sprite.frustumCulled=false;
+          scene.add(item.sprite);b.classList.add('adv-pin-in-scene');
+        }
+        pins.push(item);
       }
     }
     const v3 = window.THREE ? new THREE.Vector3() : null;
@@ -334,9 +380,15 @@
         const x=Math.max(31,Math.min(W-31,(v3.x+1)*W/2)),y=Math.max(20,Math.min(H-32,(1-v3.y)*H/2));
         if(!marker.hidden)marker.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-50%)';
       }
-      for (const { p, el: b, tag } of pins) {
+      for (const { p, el: b, tag, sprite } of pins) {
         v3.copy(p.anchor).project(camera);
-        const vis = v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1;
+        const vis = v3.z > -1 && v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1;
+        if(sprite){
+          // Three's no-attenuation SpriteMaterial uses view-space size at
+          // unit depth. This keeps the icon 28 CSS px across zoom levels.
+          const size=2*PIN_TILE/(Math.max(1,H)*camera.projectionMatrix.elements[5]);
+          sprite.scale.set(size,size,1);sprite.visible=vis;
+        }
         b.classList.toggle('adv-route-visible',routing&&vis);b.style.display = vis ? '' : 'none'; if (!vis) continue;
         const sx = (v3.x + 1) / 2 * W, sy = (1 - v3.y) / 2 * H;
         b.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) translate(-50%,${tag?'-100%':'-50%'})`;
@@ -481,7 +533,7 @@
       }
       if (!reduced) { map.update(dt, camera, renderer); dirty = true; } else if (dirty) map.update(0, camera, renderer);
       animateRoute(performance.now());
-      if (dirty) { renderer.render(scene,camera);if(pinsDirty){placePins();pinsDirty=false;}dirty=false; }
+      if (dirty) { if(pinsDirty){camera.updateMatrixWorld();placePins();pinsDirty=false;}renderer.render(scene,camera);dirty=false; }
     }
     loadMap().then(() => new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)))).then(() => {
       if (!alive) return;

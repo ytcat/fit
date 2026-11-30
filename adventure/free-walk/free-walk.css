@@ -8,7 +8,6 @@
 .fw-help{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .fw-view-tools{position:absolute;z-index:3;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:grid;justify-items:end;gap:6px;pointer-events:none}
 .fw-view-top,.fw-view-actions{display:flex;align-items:center;gap:6px}
-.fw-skip[hidden]{display:none}
 .fw-view-tools button{pointer-events:auto;line-height:1}
 .fw-nav{position:absolute;z-index:2;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 59px);box-sizing:border-box;max-width:min(62vw,300px,calc(100% - 156px - env(safe-area-inset-left) - env(safe-area-inset-right)));display:flex;align-items:center;gap:6px;background:#14212bd9;border:1px solid #6a838b;border-radius:9px;padding:5px 7px;pointer-events:none}
 .fw-nav[hidden]{display:none}

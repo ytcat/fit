@@ -1,10 +1,12 @@
 /* Street trees for the story sets (owner, 2026-11-22: the round tree behind the Fighter at the bus stop read as a green sphere).
- * Two procedural forms built from the same recipe: a trunk that forks into limbs and twigs (tapered five-sided tubes, bark
+ * Deciduous procedural forms built from the same recipe: a trunk that forks into limbs and twigs (tapered five-sided tubes, bark
  * colours) and a crown of leaf clumps (fans of small leaves at the twig tips, over the crown's shell and, darker, deeper
  * inside so the crown is not see-through; colour lighter at the sunny top and darker inside and underneath). The leaves are
  * lit with the crown's own rounded normals, so the crown reads as one soft volume while its outline stays leafy and broken.
  *   'broad'    Old Town shade tree (plane / linden): a wide, rounded, spreading crown   (Gloryland map: treeGeo, Old Town)
  *   'upright'  Market Row street tree: a narrow oval crown on steeper limbs              (map: Market Row civic planting)
+ *   'willow'   Park specimen: long, trailing leaves on a low, asymmetric crown
+ *   'palm'     Waterfront: curved ringed trunk and pinnate arching fronds (street LOD only)
  * The detailed authored narrow tree stays the GLB in city-assets.js (assets/street/ch01-trees/street-tree-low.glb).
  *
  *   CityTrees.FORMS                              the form names
@@ -26,7 +28,9 @@
       leaves: ['#5c8c40', '#679a48', '#517f39', '#74a650', '#5e8c3f'], bark: ['#6a5644', '#584636'] },
     willow: { ref: 4.15, trunk: 1.82, r0: .14, crown: [.24, 2.85, -.12], rad: [1.82, 1.32, 1.47], limbs: 5, lean: [.91, 1.25], limb: [1.19, 1.51], twigs: [1, 2], twig: [.46, .74],
       clumps: 112, inner: 20, perClump: [6, 8], leafLen: [.43, .76], droop: .61, seed: 58,
-      leaves: ['#657942', '#80974c', '#52673e', '#8b9c58', '#6b8a52'], bark: ['#786a56', '#5a4b3a'] }
+      leaves: ['#657942', '#80974c', '#52673e', '#8b9c58', '#6b8a52'], bark: ['#786a56', '#5a4b3a'] },
+    palm: { ref: 5.3, seed: 123, crown: [.35, 4.6, 0], rad: [1.9, .7, 1.9],
+      bark: ['#9b8268', '#675347'], leaves: ['#5a782c', '#6b8637', '#839c43', '#758e3a'] }
   };
   const cache = new Map();
   const col = hex => { const c = new THREE.Color(hex); if (c.convertSRGBToLinear) c.convertSRGBToLinear(); return [c.r, c.g, c.b]; };
@@ -49,6 +53,53 @@
         push(wood, A[i][0], A[i][1], ca); push(wood, A[j][0], A[j][1], ca); push(wood, B[j][0], B[j][1], cb);
         push(wood, A[i][0], A[i][1], ca); push(wood, B[j][0], B[j][1], cb); push(wood, B[i][0], B[i][1], cb);
       }
+    }
+    const packed = () => ({
+      wood: { p: new Float32Array(wood.p), n: new Float32Array(wood.n), c: new Float32Array(wood.c) },
+      leaf: { p: new Float32Array(leaf.p), n: new Float32Array(leaf.n), c: new Float32Array(leaf.c) }, ref: F.ref
+    });
+    if (form === 'palm') {
+      // Tapered trunk with overlapping ring collars and a short green crownshaft.
+      const trunk = t => new V(.62 * t * t, -.02 + 4.55 * t, .12 * Math.sin(t * Math.PI));
+      for (let i = 0; i < 12; i++) {
+        const t = i / 12, n = (i + 1) / 12, radius = .149 - .064 * t;
+        tube(trunk(t), trunk(n), radius, .149 - .064 * n, 7);
+        tube(trunk(t), trunk(t + .019), radius + .019, radius, 7);
+      }
+      const top = trunk(1), stem = top.clone().add(new V(.02, .24, 0));
+      tube(top, stem, .152, .098, 7);
+      const palette = F.leaves.map(col), up = new V(0, 1, 0), start = rnd(0, TAU);
+      for (let k = 0; k < 10; k++) {
+        const a = start + k * 2.39996, inner = k > 6;
+        const d = new V(Math.cos(a), 0, Math.sin(a)), side = new V(-d.z, 0, d.x);
+        const len = inner ? rnd(.9, 1.36) : rnd(1.5, 1.9), arch = inner ? rnd(.56, .73) : rnd(.33, .51);
+        const slope = inner ? .19 : rnd(-.7, -.36);
+        const p = t => stem.clone().addScaledVector(d, len * t)
+          .addScaledVector(up, arch * Math.sin(t * Math.PI) + slope * t * t - (inner ? 0 : .13));
+        const color = palette[k % palette.length];
+        const tri = (a, b, c, factor) => {
+          const n = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+          if (n.y < 0) n.negate();
+          const shade = color.map(x => x * factor);
+          push(leaf, a, n, shade); push(leaf, b, n, shade); push(leaf, c, n, shade);
+        };
+        // A visible continuous rib and opposed, swept-back leaflets break the outline.
+        for (let i = 0; i < 7; i++) {
+          const t = i / 7, end = (i + 1) / 7, A = p(t), B = p(end);
+          const w = .031 * (1 - t) + .005;
+          tri(A.clone().addScaledVector(side, w), B, A.clone().addScaledVector(side, -w), 1.08);
+          tri(B.clone().addScaledVector(side, w * .8), B.clone().addScaledVector(side, -w * .8), A, .96);
+          if (!i) continue;
+          for (const sign of [-1, 1]) {
+            const width = .09 + .34 * Math.sin(t * Math.PI);
+            const T = p(Math.min(1, t + .19)).addScaledVector(side, width * sign).addScaledVector(up, -.19 * width);
+            const M = A.clone().lerp(T, .47).addScaledVector(up, .045);
+            const L = M.clone().addScaledVector(d, .061), R = M.clone().addScaledVector(d, -.064);
+            tri(A, L, T, 1.08); tri(A, T, R, .77);
+          }
+        }
+      }
+      return packed();
     }
     /** A limb from a, heading d, of length L in two bent segments; returns its end. */
     function limb(a, d, L, r0, r1, up = .18) {
@@ -106,7 +157,7 @@
         push(leaf, B, nn, cBase); push(leaf, T, nn, cTip); push(leaf, M2, nn, cTip);
       }
     }
-    return { wood: { p: new Float32Array(wood.p), n: new Float32Array(wood.n), c: new Float32Array(wood.c) }, leaf: { p: new Float32Array(leaf.p), n: new Float32Array(leaf.n), c: new Float32Array(leaf.c) }, ref: F.ref };
+    return packed();
   }
   function template(form) { if (!FORMS[form]) form = 'broad'; if (!cache.has(form)) cache.set(form, build(form)); return cache.get(form); }
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new V(), _v = new V(), _n3 = new THREE.Matrix3();

@@ -28,8 +28,6 @@
     storyReturn: L('Back to the story mission', 'חזרה למשימת הסיפור', 'Вернуться к заданию'),
     stick: L('Movement stick (arrow keys or WASD)', 'ג׳ויסטיק תנועה (חצים או WASD)', 'Стик движения (стрелки или WASD)'),
     runButton: L('Run', 'ריצה', 'Бег'),
-    skipWalkShort: L('Go there', 'ליעד', 'К цели'),
-    skipWalk: L('Go to destination', 'הגעה ליעד', 'К цели'),
     zoomIn: L('Zoom in', 'התקרבות', 'Приблизить'),
     zoomOut: L('Zoom out', 'התרחקות', 'Отдалить'),
     day: L('Day', 'יום', 'День'),
@@ -216,7 +214,18 @@
   /* ---------------------------------------------------------------- the walk's own save (one per profile) */
   const SAVE_PREFIX = 'gotr.freewalk.v1.', LEGACY_KEY = 'fit.private.chapter1-roam.v1';
   const saveKey = id => SAVE_PREFIX + (typeof id === 'string' && id ? id : 'guest');
-  const serialize = s => JSON.stringify({ x: Math.round(s.x * 100) / 100, z: Math.round(s.z * 100) / 100, ry: Math.round((s.ry || 0) * 1000) / 1000, t: Date.now() });
+  function cleanManualWaypoint(route) {
+    if(!route || route.story || !finite(route.target?.x) || !finite(route.target?.z))return null;
+    return {id:typeof route.id==='string' && /^[a-z][a-z0-9_]{0,40}$/.test(route.id)?route.id:null,
+      target:{x:route.target.x,z:route.target.z}};
+  }
+  const serialize = (s, route) => {
+    const waypoint=cleanManualWaypoint(route);
+    return JSON.stringify({ x: Math.round(s.x * 100) / 100, z: Math.round(s.z * 100) / 100, ry: Math.round((s.ry || 0) * 1000) / 1000, t: Date.now(), ...(waypoint?{waypoint}:{}) });
+  };
+  function savedWaypoint(raw) {
+    try { return cleanManualWaypoint(JSON.parse(raw)?.waypoint); } catch { return null; }
+  }
   /** A saved spot that is still walkable, else the fallback (a landmark). raw may be anything (old or broken saves). */
   function restore(raw, g, fallback) {
     let p = null; try { p = typeof raw === 'string' ? JSON.parse(raw) : null; } catch { p = null; }
@@ -516,7 +525,7 @@
     }
     return { ...spec, heights, triangle };
   }
-  const api = { COPY, LANGS, text, langOf, walkGrid, blockDiscs, keepConnected, grid, velocity, SAVE_PREFIX, LEGACY_KEY, saveKey, serialize, restore, legacyPlace,
+  const api = { COPY, LANGS, text, langOf, walkGrid, blockDiscs, keepConnected, grid, velocity, SAVE_PREFIX, LEGACY_KEY, saveKey, serialize, restore, savedWaypoint, legacyPlace,
     district, STORY_TARGETS, storyTarget, storyMission, ARRIVE, storyWalk, STORY_WALKS, walkFor, walkDue, WALK_PREFIX, walkKey, parseWalk, STEP_TIME, storyTime, busStop, TICKET_KEY, CAR, FLEET, trafficSize, bumperSpacing, roadFits, footprint, carStep, carHits, roadGraph, lanePose, nextEdge, junctionPath, junctionPose, junctionRoom, junctionInsideRoad, overlapsPoint, heightRaster, SPEED: 2.22 };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.FreeWalkCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

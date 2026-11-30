@@ -15,10 +15,10 @@ const parse = f => new Promise((ok, err) => { const b = fs.readFileSync(f); new 
   // ---- the tree recipe: bounded, deterministic, broad vs upright
   run('adventure/story/city-trees.js');
   const T = window.CityTrees;
-  assert.deepEqual(T.FORMS, ['broad', 'upright', 'willow'], 'shared recipes include the walking-only park willow; arrival placements below remain unchanged');
+  assert.deepEqual(T.FORMS, ['broad', 'upright', 'willow', 'palm'], 'shared recipes include walking-only park and palm variants; arrival placements below remain unchanged');
   const size = form => { const t = T.template(form), b = new THREE.Box3(); for (const a of [t.wood.p, t.leaf.p]) for (let i = 0; i < a.length; i += 3) b.expandByPoint(new THREE.Vector3(a[i], a[i + 1], a[i + 2])); return b; };
   const broad = size('broad'), upright = size('upright');
-  for (const form of T.FORMS) { const n = T.triangles(form); assert.ok(n >= 900 && n <= 3200, form + ' triangles ' + n); }
+  for (const form of T.FORMS) { const n = T.triangles(form); assert.ok(n >= (form === 'palm' ? 500 : 900) && n <= 3200, form + ' triangles ' + n); }
   const w = b => Math.max(b.max.x - b.min.x, b.max.z - b.min.z), hgt = b => b.max.y - b.min.y;
   assert.ok(w(broad) > 3.6 && w(broad) / hgt(broad) > .8, 'broad: a wide rounded crown ' + w(broad).toFixed(2) + ' x ' + hgt(broad).toFixed(2));
   assert.ok(w(upright) < 2.8 && w(upright) / hgt(upright) < .6, 'upright: a narrow crown ' + w(upright).toFixed(2) + ' x ' + hgt(upright).toFixed(2));

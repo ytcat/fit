@@ -31,6 +31,13 @@ for(const l of ['en','he','ru']){
 const corner=C.grid({nx:2,nz:2,cell:1,x0:0,z0:0,heights:new Float32Array(4),walk:Uint8Array.of(1,0,0,1)});
 assert.equal(N.visible(corner,{x:.5,z:.5},{x:1.5,z:1.5}),false);
 assert.equal(N.planner(corner).find({x:.5,z:.5},{x:1.5,z:1.5}),null);
+const walkSave=C.serialize(A,{id:'fair',story:false,target:B,points:[A,B]});
+assert.deepEqual(C.savedWaypoint(walkSave),{id:'fair',target:B});
+assert.deepEqual(C.savedWaypoint(C.serialize(A,{id:null,story:false,target:B})),{id:null,target:B});
+assert.equal(C.savedWaypoint(C.serialize(A,{id:'bruno',story:true,target:B})),null,'story auto-guidance never becomes manual');
+assert.equal(C.savedWaypoint(C.serialize(A,{id:'fair',target:{x:'27',z:3}})),null,'bad saves cannot set waypoints');
+assert.equal(C.savedWaypoint(C.serialize(A)),null);
+assert.equal(C.savedWaypoint('not a save'),null);
 console.log('PASS map path uses the player grid, keeps exact open positions, never shortcuts through corners, and handles unreachable destinations');
 
 // The story determines the destination. The separate route planner supplies

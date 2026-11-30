@@ -1,0 +1,150 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {chromium}=require('playwright'),{serve}=require('../free-walk-city/serve.cjs');
+const {CareerStore}=require('../../career-progress.js'),A=require('../../adventure-progress.js');
+const out=process.argv[2]||'/tmp/gotr-brick-postfight',mode=process.env.GOTR_BRICK_RENDER||'logic';
+const cases=(process.argv[3]||'first-loss,first-win,rematch-win,rematch-loss').split(',');
+fs.mkdirSync(out,{recursive:true});
+const log=(c,s,v)=>console.log(c,s,v===undefined?'':JSON.stringify(v));
+async function seed(rematch){
+ const data=new Map(),store=new CareerStore({getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)});
+ await store.withWrite(()=>store.create('Disposable Brick Continuity QA'));
+ const action=async a=>{const r=await store.actionAsync({type:'adventure',...a});assert.ok(r.ok,JSON.stringify(r));};
+ for(const id of (rematch?[...A.dreamSteps.slice(0,-1)]:['dream_arrival'])){
+  if(A.storyEvents.includes(id)){
+   await action({adventure:'story',step:id,outcome:id==='first_brick'?'lost':'won'});
+   if(id==='first_brick')await action({adventure:'gym-delivery',pairs:12,play:1});
+  }else{
+   const m=A.missions.find(m=>m.id===id);
+   await action({adventure:'mission',missionId:id,measured:{[m.metric]:m.thresholds[2]}});
+  }
+ }
+ return {key:store.key,value:data.get(store.key)};
+}
+(async()=>{
+ const server=await serve(),b=await chromium.launch({executablePath:process.env.GOTR_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--renderer-process-limit=1']});
+ try{
+  const base=process.env.GOTR_BRICK_URL||'http://127.0.0.1:'+server.address().port,results=[];
+  for(const kase of cases){
+   const rematch=kase.startsWith('rematch'),won=kase.endsWith('win'),cancel=kase.endsWith('cancel'),fallback=kase.endsWith('fallback'),step=rematch?'brick':'first_brick';
+   const scene=rematch?'dream_chapter_end':'dream_after_brick',p=await b.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,serviceWorkers:'block',deviceScaleFactor:1}),errors=[];
+   const lang=process.env.GOTR_BRICK_LANG||'en';p.setDefaultTimeout(35000);
+   p.on('pageerror',e=>{errors.push(e.message);log(kase,'pageerror',e.stack);});
+   p.on('console',m=>{if(m.type()==='warning'&&/Brick street return|free walk|dream/.test(m.text()))log(kase,'warning',m.text());});
+   await p.addInitScript(({kv,lang})=>{if(!localStorage.getItem(kv.key))localStorage.setItem(kv.key,kv.value);localStorage.setItem('shadowbox-language',lang);Object.defineProperty(Navigator.prototype,'deviceMemory',{get:()=>2,configurable:true});},{kv:await seed(rematch),lang});
+   if(mode==='logic')await p.route('**/assets/vendor/three.min.js*',async q=>{
+    const res=await q.fetch();await q.fulfill({response:res,body:await res.text()+`;window.THREE.WebGLRenderer=class {
+     constructor(o={}){this.domElement=o.canvas||document.createElement('canvas');this.shadowMap={};this.capabilities={getMaxAnisotropy:()=>1};this.info={render:{calls:0,triangles:0,frame:0},programs:[]};this.width=this.height=this.ratio=1;this.viewport=new THREE.Vector4(0,0,1,1);}
+     setPixelRatio(r){this.ratio=r||1;}getPixelRatio(){return this.ratio;}
+     setSize(w,h,style=true){this.width=w;this.height=h;this.domElement.width=w*this.ratio;this.domElement.height=h*this.ratio;if(style){this.domElement.style.width=w+'px';this.domElement.style.height=h+'px';}}
+     getSize(v){return v.set(this.width,this.height);}getDrawingBufferSize(v){return v.set(this.domElement.width,this.domElement.height);}
+     render(){this.info.render.frame++;}compile(){}initTexture(){}dispose(){}forceContextLoss(){}
+     getRenderTarget(){return this.target||null;}setRenderTarget(v){this.target=v;}
+     getClearColor(o){return o.copy(this.clearColor||new THREE.Color(0));}getClearAlpha(){return this.alpha??1;}
+     setClearColor(c,a=1){this.clearColor=new THREE.Color(c);this.alpha=a;}clear(){}
+     getViewport(v){return v.copy(this.viewport);}setViewport(x,y,w,h){typeof x==='object'?this.viewport.copy(x):this.viewport.set(x,y,w,h);}
+     setScissor(){}setScissorTest(){}getContext(){return {getExtension:()=>null};}
+    };`});
+   });
+   await p.goto(base+'/?gfx=low',{waitUntil:'domcontentloaded',timeout:70000});
+   const wait=(fn,arg,timeout=60000)=>p.waitForFunction(fn,arg,{timeout,polling:100});
+   await wait(()=>window.app?.engine?.coach?.anatomy&&window.FreeWalkTown&&window.ringfighterGame?.store?.current());
+   if(mode==='sample')await p.evaluate(()=>{
+    const wrap=R=>{const draw=R.render.bind(R);R.render=(s,c)=>{if(window.__brickCapture||R.getRenderTarget())return draw(s,c);};return R;};
+    const T=THREE.WebGLRenderer;
+    wrap(app.engine.renderer);
+    THREE.WebGLRenderer=function(...args){return wrap(new T(...args));};
+    const build=FreeWalkTown.build;
+    FreeWalkTown.build=(...args)=>{const t=build(...args);t.ready=async f=>{f?.(1);return true;};return t;};
+   });
+   const draw=async (name,view)=>{if(mode==='logic')return;await p.evaluate(view=>{
+    const e=app.engine;window.__brickCapture=true;
+    if(view==='street')e.renderer.render(FreeWalk.qa.town.scene,FreeWalk.qa.camera);
+    else { const f=e.fightIQDemo; f?.frame?.(performance.now(),1/60); }
+    window.__brickCapture=false;
+   },view);await p.screenshot({path:path.join(out,kase+'-'+name+'.png'),timeout:60000});};
+   if(!rematch||process.env.GOTR_LEGACY!=='1'){
+    await p.locator('.first-menu [data-entry=adventure]').tap();
+    await p.locator('.first-menu [data-adventure-action=continue]').tap();
+    await wait(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy);
+   }else throw Error('baseline expects first bout');
+   log(kase,'Adventure > Continue → actual town');
+   await p.evaluate(()=>{const t=FreeWalk.qa.town,at=t.targets.bruno;if(!FreeWalk.qa.teleport(at.x,at.z))throw Error('real gym door is blocked');});
+   if(rematch){
+    await p.locator('.free-walk .fw-story').tap();
+    await p.locator('.sf-primary').tap();
+   }else{
+    await wait(()=>StoryScenes.playing==='dream_gym_talk');
+    await p.locator('dialog.dream-scene .dream-skip').tap();
+   }
+   if(rematch){await wait(()=>StoryScenes.playing==='dream_fight_night');await p.locator('dialog.dream-scene .dream-skip').tap();}
+   await wait(id=>AdventureOldTown.run?.id===id&&!!app.engine.arena?.fightView?.gymFight,step);
+   const pre=await p.evaluate(()=>({mode:app.engine.targetMode,group:app.engine.arena.fightView.gymFight.ring,profile:ringfighterGame.store.current().id,history:ringfighterGame.store.game().history.length}));
+   assert.equal(pre.group,rematch);
+   log(kase,'native bout in gym',pre);
+   if(fallback)await p.evaluate(()=>{const open=FreeWalk.open;FreeWalk.open=(o={})=>o.fromGymFight?Promise.resolve(false):open(o);});
+   await p.evaluate(w=>{const v=app.engine.arena.fightView,m=v.match,s=v.careerEntry.species;m.finish(w?s:s==='lion'?'rabbit':'lion','KO',true);},won);
+   if(cancel){
+    await p.evaluate(()=>GameMainMenu.options());
+    await p.locator('.game-player-options [data-option=home]').tap();
+    await p.waitForTimeout(2600);
+    assert.ok(await p.locator('.first-menu[open]').isVisible());
+    assert.deepEqual(await p.evaluate(()=>({old:AdventureOldTown.run,walk:FreeWalk.playing,film:StoryScenes.playing})),{old:null,walk:false,film:null});
+    log(kase,'explicit Home stays Home after old timer');await p.close();continue;
+   }
+   if(!rematch||won){
+    await wait(id=>StoryScenes.playing===id,scene);
+    if(mode!=='logic'){await wait(()=>DreamScenes.debug?.phase==='play');await draw('film','film');}
+    if(process.env.GOTR_BRICK_NATURAL==='1'){
+     // Advance holds with the same actual pointer target; the film finishes by itself.
+     const film=p.locator('dialog.dream-scene .dream-sub');
+     for(let i=0;i<30 && await film.count();i++){
+      if(await p.evaluate(()=>!!DreamScenes.debug?.waiting))await p.keyboard.press('Space');
+      await p.waitForTimeout(700);
+     }
+    }else await p.locator('dialog.dream-scene .dream-skip').tap();
+    log(kase,'film resolved',scene);
+   }
+   if(process.env.GOTR_LEGACY==='1'){
+    await wait(()=>!!document.querySelector('dialog.game-home[open] #sfBeat'));
+    const old=await p.evaluate(()=>({titleMenu:!!document.querySelector('.first-menu[open]'),oldMap:ringfighterGame.modalTab,beat:document.querySelector('#sfBeat')?.textContent,street:FreeWalk.playing}));
+    assert.equal(old.titleMenu,false);assert.equal(old.oldMap,'adventure');assert.equal(old.street,false);
+    fs.writeFileSync(path.join(out,'legacy.json'),JSON.stringify(old,null,2));log(kase,'baseline legacy Adventure-home',old);await p.close();continue;
+   }
+   if(fallback){
+    await wait(()=>!!document.querySelector('#sfBeat .sf-beat-main'));
+    assert.ok(!(await p.locator('.first-menu[open], .game-home[open]').count()));
+    await p.locator('#sfBeat .sf-beat-main').tap();
+    await wait(()=>/delivery/i.test(document.querySelector('#sfBeat')?.textContent||''));
+    log(kase,'renderer failure keeps the delivery reachable without Home/map');await p.close();continue;
+   }
+   await wait(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy&&FreeWalk.snapshot()?.perf.frames>0);
+   const ret=await p.evaluate(()=>{
+    const st=FreeWalk.snapshot(),at=FreeWalk.qa.town.targets.bruno,g=ringfighterGame.store.game(),m=FreeWalk.storyPlan();
+    return {titleMenu:!!document.querySelector('.first-menu[open]'),modal:ringfighterGame.modalTab,street:st.district,at:Math.hypot(st.s.x-at.x,st.s.z-at.z),
+      next:m.step,target:m.target,goal:st.goal,ticket:st.ticket,chapter:m.chapter,first:g.adventure.story.firstBrick,dones:g.adventure.story.done.filter(x=>x==='first_brick').length,
+      post:g.adventure.bosses.brick??null,wage:g.ledger.filter(x=>x.rule==='job-pay-v1').length,history:g.history.length,profile:ringfighterGame.store.current().id,render:st.perf};
+   });
+   log(kase,'returned to city',ret);
+   assert.equal(ret.profile,pre.profile);assert.equal(ret.titleMenu,false);assert.equal(ret.modal,null);assert.ok(ret.at<.05);assert.equal(ret.dones,1);
+   assert.equal(ret.next,rematch?(won?'curb_footwork':'brick'):'clean_gym');
+   assert.equal(ret.first,rematch?'lost':won?'won':'lost');
+   assert.equal(ret.target,rematch&&won?'market':'bruno');assert.equal(ret.chapter,rematch&&won?2:1);assert.equal(ret.wage,+rematch);
+   assert.deepEqual(ret.post,rematch?{wins:+won,losses:+!won,free:ret.post.free}:null);
+   if(!rematch)assert.equal(ret.ticket,'clean_gym');
+   await draw('street','street');
+   await p.locator('.free-walk .fw-story').tap();
+   if(rematch&&won){await wait(()=>!!document.querySelector('#sfBeat .sf-beat-title'));assert.match(await p.locator('#sfBeat').textContent(),/Chapter 1 complete|פרק 1 הושלם|Глава 1 пройдена/i);}
+   else if(!rematch){
+    await wait(()=>!!document.querySelector('#sfBeat .sf-beat-main'));
+    assert.equal(await p.locator('.game-home[open],.first-menu[open]').count(),0);
+    await p.locator('#sfBeat .sf-beat-main').tap();
+    await wait(()=>!!document.querySelector('dialog[open] .gd-board')||!!document.querySelector('dialog[open].gym-delivery'));
+    assert.equal(await p.evaluate(()=>ringfighterGame.store.game().adventure.missions.clean_gym??null),null);
+   }
+   else await p.locator('.sf-quest').waitFor();
+   assert.deepEqual(errors,[]);results.push({kase,...ret});await p.close();
+  }
+  fs.writeFileSync(path.join(out,'result.json'),JSON.stringify({mode,results},null,2));
+ }finally{await b.close();server.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

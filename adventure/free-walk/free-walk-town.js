@@ -316,6 +316,8 @@
       scene.add(board); C.blockDiscs(walk, field, [[at[0], at[1], .25]]);
     }
 
+    map.resolveSidewalkCrossings?.(grid,places3d?.marks);
+
     /* ---- the picture: tiles of the merged meshes (view and shadow culling), the films' light and the quality ladder */
     mark('walkable');
     let tiles = 0; if (Look) try { tiles = Look.tile(map.group, 96).length; } catch (x) { console.warn('walk tiles', x); }
@@ -611,8 +613,19 @@
         if (good / n > .93) { let len = 0; for (let k = 0; k < 4; k++) len += Math.hypot(pts[(k + 1) % 4][0] - pts[k][0], pts[(k + 1) % 4][1] - pts[k][1]); loops.push({ pts, len, x: b.x * S, z: b.z * S }); break; }
       }
     }
-    const SL = window.StreetLife, looks = SL?.walkers || [], walkers = [], pool = [];
-    if (SL?.walker) for (let k = 0; k < MAX_WALKERS; k++) { const look = looks[k % Math.max(1, looks.length)] || {}; const m = SL.walker({ ...look, bag: k % 3 === 0 ? look.bag : null }); m.frustumCulled = true; m.visible = false; scene.add(m); pool.push(m); }
+    // The height field stays the pavement. Match each small opaque body
+    // with a foot-sized disc, after protecting every existing doorway.
+    const binsAPI=window.FreeWalkStreetBins;
+    const streetBins=binsAPI?.plan(lay,grid,places,targets,S,loops)||[];
+    if(streetBins.length)C.blockDiscs(walk,field,streetBins.map(o=>[o.x,o.z,o.radius]));
+    keep.streetBins=binsAPI?.mount(scene,streetBins);
+
+    const SL = window.StreetLife, looks = SL?.civilianLooks || SL?.walkers || [], walkers = [], pool = [];
+    if (SL?.walker) for (let k = 0; k < MAX_WALKERS; k++) {
+      const look = looks[k % Math.max(1, looks.length)] || {};
+      const m = SL.civilianWalker ? SL.civilianWalker(look) : SL.walker({ ...look, bag: k % 3 === 0 ? look.bag : null });
+      m.frustumCulled = true; m.visible = false; scene.add(m); pool.push(m);
+    }
     function loopAt(L0, d) {
       d = ((d % L0.len) + L0.len) % L0.len;
       for (let k = 0; k < 4; k++) { const A = L0.pts[k], B = L0.pts[(k + 1) % 4], l = Math.hypot(B[0] - A[0], B[1] - A[1]); if (d <= l) { const t = d / l; return { x: A[0] + (B[0] - A[0]) * t, z: A[1] + (B[1] - A[1]) * t, ry: Math.atan2(B[0] - A[0], B[1] - A[1]) }; } d -= l; }
@@ -784,6 +797,7 @@
     let parkedAt = 0;
     function park() {
       parkedAt = performance.now();
+      keep.streetBins?.park();
       fairStaff?.dispose();fairStaff=keep.fairStaff=null;
       try { look?.dispose(); } catch (x) { console.warn('walk look dispose', x); } look = null;
       try { dress?.dispose(); } catch (x) { console.warn('walk dressing dispose', x); } dress = null;
@@ -811,6 +825,7 @@
       for (const m of tileMeshes()) m.geometry.dispose();
       containerDetail?.dispose();
       fairStaff?.dispose();fairStaff=keep.fairStaff=null;
+      keep.streetBins?.dispose();keep.streetBins=null;
       map.dispose();
     }
     const tileMeshes = () => map.group.children.filter(o => o.userData.tileOf);
@@ -831,7 +846,7 @@
     drop();
     const keep = {};
     let town;
-    try { town = buildTown(opts, keep); } catch (x) { try { keep.dress?.dispose(); keep.look?.dispose(); keep.sets?.dispose(); keep.fairStaff?.dispose(); keep.map?.dispose(); } catch { /* already gone */ } throw x; }
+    try { town = buildTown(opts, keep); } catch (x) { try { keep.dress?.dispose(); keep.look?.dispose(); keep.sets?.dispose(); keep.fairStaff?.dispose(); keep.streetBins?.dispose(); keep.map?.dispose(); } catch { /* already gone */ } throw x; }
     // the mode calls dispose() when the walk closes: the town is parked instead (released for good later, or on a small device now)
     const destroy = town.dispose; town.destroy = destroy;
     town.dispose = () => {
