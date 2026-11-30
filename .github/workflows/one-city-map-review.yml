@@ -1,0 +1,31 @@
+name: Original 3D map navigation
+on:
+  pull_request:
+    paths:
+      - 'adventure/adventure-ui.js'
+      - 'adventure/adventure.css'
+      - 'adventure/free-walk/free-walk-nav.js'
+      - 'adventure/free-walk/free-walk.js'
+      - 'qa/free-walk-city/map-live-3d.cjs'
+      - '.github/workflows/one-city-map-review.yml'
+permissions:
+  contents: read
+jobs:
+  map-live:
+    name: Real 3D street and map touchscreen
+    runs-on: ubuntu-22.04
+    timeout-minutes: 13
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: |
+          tools="$RUNNER_TEMP/fit-playwright"
+          npm install --prefix "$tools" --no-save playwright@1.56.1
+          "$tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$tools/node_modules" >> "$GITHUB_ENV"
+      - run: node qa/free-walk-city/map-live-3d.cjs en

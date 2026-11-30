@@ -33,12 +33,12 @@
   }
   const VIEW = { yaw: .24, pitch: .9 };
   function render(ctx) {
-    const { modal, store, app, el, button, change, startFight, startTraining } = ctx;
+    const { modal, store, app, el, button, change, startFight, startTraining, navigation } = ctx;
     const lang = copy[app.lang] ? app.lang : 'en', w = copy[lang], T = o => o ? (o[lang] || o.en) : '';
     const venueName = id => window.GameVenues?.catalog?.find(v => v.id === id)?.names?.[lang] || id;
     const reduced = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     modal.classList.add('adv-dialog');
-    let routing=false, startingWalk=false;
+    let routing=!!navigation, startingWalk=false, previewRoute=null, previewError=false;
     const stage = el('div', 'adv-stage'), status = el('p', 'adv-status', w.loading), pinsEl = el('div', 'adv-pins'), card = el('section', 'adv-card');
     card.hidden = true; card.setAttribute('aria-live', 'polite');
     const tools = el('div', 'adv-tools'), seg = el('div', 'adv-seg'), dayB = button(w.day, () => setTime('day'), 'adv-seg-b'), nightB = button(w.night, () => setTime('night'), 'adv-seg-b'), allB = button(w.all, () => { card.hidden = true; setRouting(!!window.FreeWalkNav); fly(home()); }, 'adv-chip');
@@ -48,12 +48,24 @@
     const nav=navWords[lang], marker=el('span','adv-player-spot',nav.you), routeHint=el('span','adv-route-hint',nav.tap);
     marker.setAttribute('aria-label',nav.you);marker.hidden=routeHint.hidden=true;
     const FWC = window.FreeWalkCore, walkB = window.FreeWalk && FWC ? button(FWC.text(lang, 'entry'), () => window.FreeWalk.open({ start: 'resume' }), 'adv-chip adv-walk') : null;
-    if (walkB) { walkB.title = FWC.text(lang, 'freeWalkHint'); tools.append(walkB); }
+    if (walkB && !navigation) { walkB.title = FWC.text(lang, 'freeWalkHint'); tools.append(walkB); }
     const routeB=button(nav.route,()=>setRouting(!routing),'adv-chip adv-route-tool');
     routeB.setAttribute('aria-pressed','false');
-    if(window.FreeWalk&&window.FreeWalkNav){
+    if(!navigation&&window.FreeWalk&&window.FreeWalkNav){
       tools.append(routeB);
       if(window.FreeWalk.storyDestination?.())tools.append(button(nav.next,()=>routeFrom({story:true}),'adv-chip adv-next-mission'));
+    }
+    const N=window.FreeWalkNav, label=key=>N.text(lang,key);
+    const navTools=el('div','adv-live-nav'), caption=el('p','adv-live-caption'), go=button(navigation?label('go'):'',()=>previewRoute&&navigation?.go(previewRoute),'adv-chip adv-live-go');
+    const next=button(navigation?label('next'):'',()=>{const p=navigation?.nextMission();if(p)routeFrom({story:true});},'adv-chip adv-live-next');
+    const back=button(navigation?label('close'):'',()=>navigation?.close(),'adv-chip adv-live-back');
+    const story=button(navigation?label('story'):'',()=>navigation?.story?.(),'adv-chip');
+    const actions=el('div','adv-live-actions');
+    if(navigation){
+      stage.dataset.routing='on';
+      caption.setAttribute('role','status');go.disabled=true;go.hidden=true;
+      next.hidden=!navigation.nextMission();story.hidden=!navigation.story;
+      actions.append(next,story,back,go);navTools.append(caption,actions);
     }
     stage.append(status,pinsEl,marker,routeHint,tools);
     function setRouting(on){
@@ -61,7 +73,12 @@
       if(on)card.hidden=true;dirty=true;
     }
     async function routeFrom(p){
-      if(startingWalk||!alive||!window.FreeWalk)return;
+      if(!alive)return;
+      if(navigation){
+        const point=p.story?navigation.nextMission():p.id?navigation.target(p.id):p;
+        pickRoute(point,p.id||point?.id||null,p.story?point?.step:null);return;
+      }
+      if(startingWalk||!window.FreeWalk)return;
       startingWalk=true;routeB.disabled=true;
       try{await window.FreeWalk.open({start:'resume',navigation:p});}
       finally{startingWalk=false;if(alive)routeB.disabled=false;}
@@ -72,14 +89,14 @@
         return saved&&Number.isFinite(saved.x)&&Number.isFinite(saved.z)?saved:null;
       }catch{return null;}
     }
-    const playerAt=savedPlayer();
+    const playerAt=navigation?.player||savedPlayer();
 
-    modal.append(stage, card, el('p', 'adv-hint', w.hint));
+    if(navigation)modal.append(stage,navTools);else modal.append(stage, card, el('p', 'adv-hint', w.hint));
     let alive = true, renderer = null, scene = null, camera = null, map = null, raf = 0, goal = null, time = store.game()?.adventureTime === 'night' ? 'night' : 'day', last = 0, dirty = true, idleAt = performance.now();
     const cam = { x: 0, z: 0, dist: 280, ...VIEW };
     const portrait = () => stage.clientWidth / Math.max(1, stage.clientHeight) < .9;
     const home = () => {
-      if(routing){
+      if(routing&&!navigation){
         const b=map?.bounds||{x0:-108,x1:108,z0:-74,z1:66},aspect=stage.clientWidth/Math.max(1,stage.clientHeight);
         const span=Math.max((b.x1-b.x0)/Math.max(.42,aspect),b.z1-b.z0);
         return {x:(b.x0+b.x1)/2,z:(b.z0+b.z1)/2,dist:Math.max(282,span/.52)};
@@ -87,8 +104,9 @@
       return portrait() ? { x: 34, z: -14, dist: 250 } : { x: -2, z: 12, dist: 282 };
     };
     function cleanup() {
+      if(!alive)return;
       alive = false; cancelAnimationFrame(raf); window.removeEventListener('resize', resize); stage.__ro?.disconnect();
-      clearRoute3d(); if (map) map.dispose(); map = null;
+      routeTimers.forEach(clearTimeout);routeTimers=[];clearRoute3d(); if (map) map.dispose(); map = null;
       if (renderer) { renderer.dispose(); renderer.forceContextLoss?.(); renderer.domElement.remove(); } renderer = null; scene = null;
     }
     modal.adventureCleanup = cleanup;
@@ -125,6 +143,49 @@
     let routeTimers = [], routeGroup = null, routeMarks = [];
     // Route markers are real 3D discs on the road (depth-tested: buildings hide them), blue with a dark rim, appearing one by one.
     function clearRoute3d() { if (routeGroup) { scene?.remove(routeGroup); routeGroup.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); } routeGroup = null; routeMarks = []; }
+    function pickRoute(point,id,step) {
+      const found=point&&navigation?.preview(point);
+      previewRoute=found?{...found,id,story:!!step,step,requested:{x:point.x,z:point.z}}:null;
+      previewError=!previewRoute;repaintNavigation();drawPreview(true);
+    }
+    function repaintNavigation(){
+      if(!navigation)return;
+      next.hidden=!navigation.nextMission();next.setAttribute('aria-pressed',String(!!previewRoute?.story));
+      const name=previewRoute?N.title(previewRoute.id,lang,navigation.label):'';
+      caption.textContent=previewError?label('no'):previewRoute?name+' · '+navigation.metres(Math.round(previewRoute.distance))+(previewRoute.snapped?' · '+label('closeBy'):''):label('tap');
+      go.hidden=go.disabled=!previewRoute;go.dataset.dots=String(previewRoute?.points?.length||0);
+      dirty=true;
+    }
+    function drawPreview(center) {
+      if(!navigation||!map||!scene)return;
+      routeTimers.forEach(clearTimeout);routeTimers=[];clearRoute3d();
+      delete stage.dataset.routeDots;delete stage.dataset.routeRevealed;
+      if(!previewRoute)return;
+      const pts=previewRoute.points,S=navigation.scale||3;
+      const positions=N.mapDots(pts.map(q=>[q.x,q.z]),1.8).dots;
+      const end=pts[pts.length-1];if(end)positions.push([end.x,end.z]);
+      const rim=new THREE.MeshBasicMaterial({color:0x17354c}),blue=new THREE.MeshBasicMaterial({color:0x76d5ff});
+      const edge=new THREE.CircleGeometry(.20,8).rotateX(-Math.PI/2),fill=new THREE.CircleGeometry(.142,8).rotateX(-Math.PI/2);
+      routeGroup=new THREE.Group();routeGroup.name='Navigation dots';
+      const rims=new THREE.InstancedMesh(edge,rim,positions.length), fills=new THREE.InstancedMesh(fill,blue,positions.length), matrix=new THREE.Matrix4();
+      rims.frustumCulled=fills.frustumCulled=false;routeGroup.add(rims,fills);
+      positions.forEach(([x,z],i)=>{
+        const height=navigation.height?.(x,z),y=Number.isFinite(height)?height/S+.065:map.layout.blockY+.065;
+        rims.setMatrixAt(i,matrix.makeTranslation(x/S,y,z/S));
+        fills.setMatrixAt(i,matrix.makeTranslation(x/S,y+.012,z/S));
+        if(!reduced)routeTimers.push(setTimeout(()=>{if(alive){
+          rims.count=fills.count=i+1;stage.dataset.routeRevealed=String(i+1);dirty=true;
+        }},Math.min(1800,28*i)));
+      });
+      rims.instanceMatrix.needsUpdate=fills.instanceMatrix.needsUpdate=true;
+      rims.count=fills.count=reduced?positions.length:0;stage.dataset.routeRevealed=String(rims.count);
+      scene.add(routeGroup);stage.dataset.routeDots=String(positions.length);
+      if(center&&end){
+        const a=pts[0];
+        fly({x:(a.x+end.x)/(2*S),z:(a.z+end.z)/(2*S),dist:Math.max(50,Math.min(280,55+Math.hypot(a.x-end.x,a.z-end.z)*.8))});
+      }
+      dirty=true;
+    }
     function playRoute(n, story) {
       const a = map?.places.find(q => q.id === CHAPTER_PIN[n]), b = map?.places.find(q => q.id === CHAPTER_PIN[n + 1]); if (!a || !b || !scene) return false;
       routeTimers.forEach(clearTimeout); routeTimers = []; clearRoute3d(); pins.forEach(q => q.el.classList.remove('adv-nextpin'));
@@ -151,10 +212,12 @@
     function checkRoute() { const A = P(), g = game(); if (!A || !g) return; for (let n = 1; n <= 4; n++) if (A.bossWon(g, A.chapters[n - 1].boss) && !flag(n)) { playRoute(n, true); return; } }
     function makePins() {
       pinsEl.replaceChildren(); pins = [];
-      for (const p of map.places) {
-        const info = PLACES[p.id]; if (!info) continue;
+      const otto=navigation?.target('otto'),S=navigation?.scale||3;
+      const list=otto?[...map.places,{id:'otto',kind:'shop',anchor:new THREE.Vector3(otto.x/S,map.layout.blockY+.2,otto.z/S)}]:map.places;
+      for (const p of list) {
+        const info = PLACES[p.id]||(p.id==='otto'?{name:L('Otto Boxing Shop','חנות האיגרוף של אוטו','Боксёрский магазин Отто')}:null); if (!info) continue;
         const b = button('', () => routing?routeFrom({id:p.id}):select(p), 'adv-pin adv-' + p.kind + (p.state ? ' adv-' + p.state : '') + pinState(p));
-        const tag = el('span', 'adv-tag'), badge = el('span', 'adv-badge', p.kind === 'side' ? '✦' : String(p.chapter || info.chapterOf || '')), txt = el('span', 'adv-txt');
+        const tag = el('span', 'adv-tag'), badge = el('span', 'adv-badge', p.kind === 'shop' ? '◇' : p.kind === 'side' ? '✦' : String(p.chapter || info.chapterOf || '')), txt = el('span', 'adv-txt');
         txt.append(el('span', 'adv-name', T(info.name)));
         if (p.kind === 'chapter') txt.append(el('span', 'adv-sub', T(info.sub)));
         tag.append(badge, txt); b.append(tag, el('span', 'adv-stem'), el('span', 'adv-dot'));
@@ -166,7 +229,7 @@
     function placePins() {
       const W = stage.clientWidth, H = stage.clientHeight;
       if(playerAt&&map){
-        const S=map.layout.scale===1?3:map.layout.scale||3;
+        const S=navigation?.scale||(map.layout.scale===1?3:map.layout.scale||3);
         v3.set(playerAt.x/S,map.layout.blockY+.1,playerAt.z/S).project(camera);
         marker.hidden=!(v3.z<1);
         const x=Math.max(31,Math.min(W-31,(v3.x+1)*W/2)),y=Math.max(20,Math.min(H-32,(1-v3.y)*H/2));
@@ -250,11 +313,11 @@
       if (!renderer) return;
       if (map) map.dispose();
       const g = game(), A = P(), chNow = g && A ? (A.chapters.findIndex(c => !A.bossWon(g, c.boss)) + 1 || 5) : 1, low = (navigator.deviceMemory && navigator.deviceMemory < 4) || /[?&]gfx=low/.test(location.search); // GOTR-0061 city-gfx hook
-      map = GlorylandMap.build(scene, { time: time === 'night' ? 'night' : ({ 1: 'morning', 2: 'evening' })[chNow] || 'day', renderer, quality: low ? 'low' : 'high', lang, onArtReady: () => { dirty = true; } }); map.setCurrent?.(CHAPTER_PIN[chNow]); modal.dataset.grade = map.time || time; makePins(); apply();
+      map = GlorylandMap.build(scene, { time: time === 'night' ? 'night' : ({ 1: 'morning', 2: 'evening' })[chNow] || 'day', renderer, quality: low ? 'low' : 'high', lang, onArtReady: () => { dirty = true; } }); map.setCurrent?.(CHAPTER_PIN[chNow]); modal.dataset.grade = map.time || time; makePins(); apply(); if(navigation)drawPreview(false);
     }
     // input: drag to pan, wheel / pinch to zoom
     const ptrs = new Map(); let pinch0 = 0, dist0 = 0, moved = 0, multi = false;
-    stage.addEventListener('pointerdown', ev => { idleAt = performance.now(); if (ev.target.closest('.adv-pin,.adv-tools')) return; stage.setPointerCapture(ev.pointerId); if(!ptrs.size){moved=0;multi=false;}ptrs.set(ev.pointerId, { x: ev.clientX, y: ev.clientY }); goal = null; if (ptrs.size === 2) { multi=true; const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); dist0 = cam.dist; } });
+    stage.addEventListener('pointerdown', ev => { idleAt = performance.now(); if (ev.target.closest('.adv-pin,.adv-tools,.adv-live-nav')) return; stage.setPointerCapture(ev.pointerId); if(!ptrs.size){moved=0;multi=false;}ptrs.set(ev.pointerId, { x: ev.clientX, y: ev.clientY }); goal = null; if (ptrs.size === 2) { multi=true; const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); dist0 = cam.dist; } });
     stage.addEventListener('pointermove', ev => {
       const q = ptrs.get(ev.pointerId); if (!q || !camera) return;
       const dx = ev.clientX - q.x, dy = ev.clientY - q.y; q.x = ev.clientX; q.y = ev.clientY; moved += Math.abs(dx) + Math.abs(dy);
@@ -267,7 +330,8 @@
       if(ev.type!=='pointerup'||!began||!routing||multi||moved>8||!map||!camera)return;
       const r=stage.getBoundingClientRect(),caster=new THREE.Raycaster(),a=new THREE.Vector3();
       caster.setFromCamera(new THREE.Vector2((ev.clientX-r.left)/r.width*2-1,1-(ev.clientY-r.top)/r.height*2),camera);
-      if(caster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),-map.layout.blockY),a))routeFrom({x:a.x*3,z:a.z*3});
+      const S=navigation?.scale||3;
+      if(caster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),-map.layout.blockY),a))routeFrom({x:a.x*S,z:a.z*S});
     };
     stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
     stage.addEventListener('wheel', ev => { ev.preventDefault(); cam.dist *= Math.exp(ev.deltaY * .0012); clamp(); apply(); }, { passive: false });
@@ -300,9 +364,23 @@
         // GOTR-0118: a story walk that walked into its place's ring (a one-time ticket, re-checked live) opens that step through the quest action
         story: ticket => alive && !window.StoryScenes?.playing && !window.app?.engine?.fightIQDemo && !!window.FreeWalk?.tickets?.().still(ticket) && !!window.AdventureOldTown?.start && (window.AdventureOldTown.start(ctx, ticket.step), true) }); // never on top of a film or another mode
       raf = requestAnimationFrame(frame);
-      setTimeout(() => { if (alive) checkRoute(); }, 900);
-      setTimeout(() => { if (alive) window.AdventureOldTown?.onOpen?.(ctx); }, 400);
+      if(!navigation){
+        setTimeout(() => { if (alive) checkRoute(); }, 900);
+        setTimeout(() => { if (alive) window.AdventureOldTown?.onOpen?.(ctx); }, 400);
+      }
     }).catch(() => { status.textContent = w.failed; });
+    if(navigation){previewRoute=navigation.active||null;repaintNavigation();}
+    return { select:pickRoute, paint:repaintNavigation, focus:()=>back.focus({preventScroll:true}), close:cleanup };
   }
-  window.AdventureUI = { render, places: PLACES, copy };
+  // Navigation uses the very same authored 3D scene, camera, input and controls
+  // as the original Adventure map. Only the navigation overlay is additional.
+  function mountNavigation({store,app,navigation}) {
+    const el=(tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined){n.textContent=value;n.dir='auto';}return n;};
+    const button=(value,click,cls)=>{const n=el('button',cls,value);n.type='button';n.onclick=click;return n;};
+    const modal=el('section','fw-city-map adv-live-map');
+    modal.setAttribute('aria-label',window.FreeWalkNav.text(app.lang,'title'));
+    const api=render({modal,store,app,el,button,navigation});
+    return { ...api,box:modal,close:()=>{api.close();modal.remove();} };
+  }
+  window.AdventureUI = { render, mountNavigation, places: PLACES, copy };
 })();

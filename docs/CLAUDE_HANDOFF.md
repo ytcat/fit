@@ -4,7 +4,7 @@
 
 **Owner, 2026-11-27:** "ChatGPT will continue … combine everything that is opened from your place and put this in git with clear instructions … ChatGPT has to have all the visibility what you are doing all the time."
 
-**Snapshot:** 2026-11-30. Live: **v2.04**, [PR #57](https://github.com/ytcat/fit/pull/57), merge `ce9162fe`. Public game: https://ytcat.github.io/fit/.
+**Snapshot:** 2026-11-30. Live: **v2.06**, [PR #60](https://github.com/ytcat/fit/pull/60), merge `dcef4a72`. Public game: https://ytcat.github.io/fit/.
 
 - **Everything is pushed.** Every Claude branch is on GitHub. There is no local-only work; Claude's cloud container is temporary.
 - **Fixes already on `main`:** GOTR-0128, GOTR-0130 and GOTR-0131 shipped in v1.99 and are included in v2.00.
@@ -13,7 +13,7 @@
 
 ## 1. Open work from Claude (do these)
 
-Use v2.04 as the current baseline. See [release evidence](https://github.com/ytcat/fit/issues/49#issuecomment-7269907886). v2.05 is in development; see [the integration checkpoint](checkpoints/dev-205-release.md) and [the owner's camera release gate](https://github.com/ytcat/fit/issues/49#issuecomment-7276861618). v2.02 shipped the owner-approved standalone phone menu revision (GOTR-0144); Adventure recovery, stockroom cartons and Bruno motion carried forward unchanged from v2.01. Exact validation and a byte-identical offline profile migration passed. See the [release ledger](glory-of-the-ring/RELEASES.md). The subsequent Fair correction is separate from playable booth work.
+Use the v2.06 bus handoff as the baseline. See [deployment evidence](https://github.com/ytcat/fit/issues/49#issuecomment-7279694509). The dedicated next change is [navigation on the one original 3D map](checkpoints/one-city-map.md); do not use a schematic or change the map art and camera. [City surfaces, trees, parks and local repair](https://github.com/ytcat/fit/issues/49#issuecomment-7278884531) remain in their own branch. Coast/sea, neighborhood/Fair details and audio follow in later slices. v2.02 shipped the owner-approved standalone phone menu revision (GOTR-0144); Adventure recovery, stockroom cartons and Bruno motion carried forward unchanged from v2.01. Exact validation and a byte-identical offline profile migration passed. See the [release ledger](glory-of-the-ring/RELEASES.md). The subsequent Fair correction is separate from playable booth work.
 
 Bruno GOTR-0139 is shipped. Use the current game on `main`, not the earlier authoring branch, as the baseline for any approved future change. See the [release ledger](glory-of-the-ring/RELEASES.md) and [tracking issue #49](https://github.com/ytcat/fit/issues/49).
 
@@ -28,7 +28,7 @@ Bruno GOTR-0139 is shipped. Use the current game on `main`, not the earlier auth
 
 ## 2. Parked (do not touch without the owner)
 
-- **Brick (bulldog):** paused at provider quota, not part of v2.01. The approved original reference processed successfully, but the free TRELLIS.2 generation quota was exhausted before a new GLB. Keep the current game head.
+- **Brick (bulldog):** the historical provider-quota work is superseded. The recovered detailed head shipped in v2.05, verified on the active bout. Preserve the released face; do not replace it with the old geometric trials.
   - `agent/dream-1` and `agent/dream-1b` hold older code-head trials, which the owner rejected.
   - ChatGPT's art handoff is on `art/review-handoff-2026-11-25`.
 - **Stale branches:** `agent/head` and `agent/story-flow` (2026-11-12) were superseded by later releases. Do not merge them.
