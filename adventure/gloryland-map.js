@@ -4244,16 +4244,24 @@ function cityGroundPatterns(c) {
     for(let k=0;k<360;k++){ctx.fillStyle=k%2?'rgba(102,95,78,.14)':'rgba(247,239,224,.23)';ctx.fillRect(r()*n,r()*n,1,1);}
   });
   const oldtown=tile('#a59a8a',(ctx,r,n)=>{
-    // Broad, worn stone setts. Mortar stays visible, but not black.
-    const stone=['#bcb0a0','#b2a594','#c2b7a7','#afa595','#bcad99'];
-    for(let row=0;row<8;row++)for(let col=-1;col<6;col++){
-      const x=col*16+(row%2)*8,y=row*12;
-      ctx.fillStyle=stone[Math.floor(r()*stone.length)];
-      ctx.fillRect(x+.7,y+.75,14.6,10.5);
-      ctx.fillStyle='rgba(233,223,201,.25)';ctx.fillRect(x+1.25,y+1,13,.7);
-      ctx.fillStyle='rgba(90,77,66,.20)';ctx.fillRect(x+1.3,y+10.15,13,.65);
+    // Staggered, beveled limestone setts. Keep a full-width mortar channel so
+    // the joints still read after the atlas is filtered at street camera height.
+    const stone=['#c0b5a5','#b6aa98','#c9bcaa','#b0a390','#c1af9b'];
+    for(let row=0;row<6;row++)for(let col=0;col<4;col++){
+      const x=col*24+(row%2)*12,y=row*16,hue=stone[Math.floor(r()*stone.length)];
+      const chip=.55+r()*.7;
+      const joints=[ [x+1.4,y+1.5+chip], [x+2.5,y+1.5], [x+21.1,y+1.8],
+        [x+22.4,y+3], [x+22.1,y+13.2], [x+20.8,y+14.1], [x+2.5,y+14], [x+1.2,y+12.7] ];
+      for(const offset of (x+24>n?[0,-n]:[0])){
+        ctx.fillStyle='rgba(80,67,55,.22)';ctx.fillRect(x+2+offset,y+3,21,12);
+        ctx.fillStyle=hue;ctx.beginPath();
+        joints.forEach(([xx,yy],i)=>i?ctx.lineTo(xx+offset,yy):ctx.moveTo(xx+offset,yy));
+        ctx.closePath();ctx.fill();
+        ctx.fillStyle='rgba(241,228,202,.38)';ctx.fillRect(x+3.4+offset,y+2.45,17.4,1.3);
+        ctx.fillStyle='rgba(86,70,56,.26)';ctx.fillRect(x+3+offset,y+12.45,17.8,1.1);
+      }
     }
-    for(let k=0;k<290;k++){ctx.fillStyle=k%2?'rgba(104,91,71,.16)':'rgba(247,238,215,.21)';ctx.fillRect(r()*n,r()*n,1,1);}
+    for(let k=0;k<245;k++){ctx.fillStyle=k%2?'rgba(104,91,71,.14)':'rgba(247,238,215,.21)';ctx.fillRect(r()*n,r()*n,1,1);}
   });
   const turf=(base,tones)=>tile(base,(ctx,r,n)=>{
     // Small unequal blades in several directions, not the mineral grain of the road.

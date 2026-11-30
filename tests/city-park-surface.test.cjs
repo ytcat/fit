@@ -4,7 +4,7 @@ const T=require('../assets/vendor/three.min.js'),C=require('../adventure/free-wa
 const path='adventure/gloryland-map.js';
 function open(src){
  const made=[],box={THREE:T};box.window=box;
- box.document={createElement:()=>{const draws=[],strokes=[],ctx=new Proxy({fillRect(){draws.push(this.fillStyle);},stroke(){strokes.push(this.strokeStyle);},createPattern(img){return img;},getImageData:(a,b,w,h)=>({data:new Uint8Array(w*h*4).fill(255)})},{get:(obj,k)=>obj[k]||(()=>{})});const cv={draws,strokes,getContext:()=>ctx};made.push(cv);return cv;}};
+ box.document={createElement:()=>{const draws=[],strokes=[],filledPaths=[],ctx=new Proxy({fillRect(){draws.push(this.fillStyle);},fill(){filledPaths.push(this.fillStyle);},stroke(){strokes.push(this.strokeStyle);},createPattern(img){return img;},getImageData:(a,b,w,h)=>({data:new Uint8Array(w*h*4).fill(255)})},{get:(obj,k)=>obj[k]||(()=>{})});const cv={draws,strokes,filledPaths,getContext:()=>ctx};made.push(cv);return cv;}};
  const p=src.lastIndexOf('root.GlorylandMap =');
  vm.runInNewContext(src.slice(0,p)+'root.qa={buildVegetation,buildInstances,initProtos,Batch,seed:v=>{R=mulberry(v)},blockY:BLOCK_Y,get next(){return R();},patterns:typeof cityGroundPatterns===\'function\'?cityGroundPatterns:null};\n'+src.slice(p),box);
  return box.qa;
@@ -18,7 +18,9 @@ assert.equal(pavement.asphalt.draws[0],'#4d5661');
 assert.equal(pavement.sidewalk.draws[0],'#ded7c8');
 assert.ok(new Set(pavement.asphalt.draws).size>=6&&new Set(pavement.sidewalk.draws).size>=7);
 assert.equal(pavement.oldtown.draws[0],'#a59a8a');
-assert.ok(new Set(pavement.oldtown.draws).size>=9);
+assert.equal(pavement.oldtown.filledPaths.length,27,'24 irregular beveled stones plus 3 exact side wraps');
+assert.ok(new Set(pavement.oldtown.filledPaths).size>=4,'the limestone faces have warm/cool variation');
+assert.ok(new Set(pavement.oldtown.draws).size>=6,'edge shade, mortar and aggregate remain distinct');
 const grassKinds=[pavement.grass,pavement.park,pavement.lawn];
 assert.equal(new Set(grassKinds.map(x=>x.draws[0])).size,3,'park, verge and lawn have distinct green palettes');
 for(const turf of grassKinds)assert.ok(turf.strokes.length>=760&&new Set(turf.strokes).size===3,'turf reads as three shades of directional blades');
