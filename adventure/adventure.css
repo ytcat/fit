@@ -111,3 +111,15 @@
 .adv-tools .adv-chip{border-radius:var(--gr-radius-s,9px);background:var(--gr-surface-3,#253f4c);border-color:var(--gr-border,#597580)}
 .adv-tools .adv-route-tool[aria-pressed=true]{background:#a1e2ce;color:#102630;border-color:#c7ffe9}
 .adv-route-hint{top:8px;bottom:auto}
+
+/* The shared 3D map also serves as the walking navigation view. Only its
+   small route controls sit outside the established stage. */
+.fw-city-map.adv-live-map{display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--gr-bg,#0a0e14)}
+.adv-live-map .adv-stage{min-height:0;flex:1 1 auto}
+.adv-live-map .adv-tools{z-index:3}
+.adv-live-nav{padding:2px 3px max(4px,env(safe-area-inset-bottom));flex:0 0 auto;display:grid;gap:4px}
+.adv-live-caption{font-size:13px;color:var(--gr-text,#f1e9db);min-height:1em;margin:0;overflow-wrap:anywhere}
+.adv-live-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.adv-live-actions .adv-chip{white-space:normal;overflow-wrap:anywhere;line-height:1.14;height:auto}
+.adv-live-actions .adv-live-go{background:#a1e2ce;color:#102630;border-color:#c7ffe9}
+.adv-live-map .adv-shop .adv-tag,.adv-live-map .adv-shop .adv-name{white-space:normal;overflow-wrap:anywhere;max-width:145px}
