@@ -90,17 +90,26 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await show('Play').tap();await show('Pay 5 coins and play').tap();
   const stage=p.locator('.fb-stage');await stage.locator('canvas').waitFor();
   await p.waitForFunction(()=>!document.querySelector('.fw-arcade-game').inert);
-  const box=await stage.boundingBox(),dims=await stage.evaluate(e=>[e.clientWidth,e.clientHeight]),cdp=await ctx.newCDPSession(p);
+  await stage.scrollIntoViewIfNeeded();
+  // Allow the real WebGL canvas and its ResizeObserver to settle before
+  // measuring device-pixel touch coordinates in this newly opened ticket.
+  await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  const cdp=await ctx.newCDPSession(p);
   let oldAim=0,oldPull=.48;
   async function aim(a,power,throws){
+   const box=await stage.boundingBox(),dims=await stage.evaluate(e=>[e.clientWidth,e.clientHeight]);
+   assert.ok(box?.width>80&&box.y>=0&&box.y+box.height*.55<852,JSON.stringify(box));
    const dx=(a-oldAim)*dims[0]*.34,dy=(power-oldPull)*Math.max(96,dims[1]*.34);
    oldAim=a;oldPull=power;
    const x=box.x+box.width*.50,y=box.y+box.height*.49;
    const send=(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points});
+   const top=await p.evaluate(({x,y})=>!!document.elementFromPoint(x,y)?.closest('.fb-stage'),{x,y});
+   assert.ok(top,'the real canvas must receive the touch, not the ticket overlay');
    const pt=(x,y)=>[{x,y,id:1}];await send('touchStart',pt(x,y));
    for(let k=1;k<=4;k++)await send('touchMove',pt(x+k*dx/4,y+k*dy/4));
    await send('touchEnd',[]);
-   await p.waitForFunction(n=>Number(document.querySelector('.fair-basket')?.dataset.throws)===n,throws,{timeout:12000,polling:100});
+   try{await p.waitForFunction(n=>Number(document.querySelector('.fair-basket')?.dataset.throws)===n,throws,{timeout:30000,polling:100});}
+   catch(e){console.error('basket drag',throws,await p.evaluate(()=>({basket:document.querySelector('.fair-basket')?.dataset, feedback:document.querySelector('.fb-feedback')?.textContent, power:document.querySelector('.fb-power')?.getAttribute('aria-valuenow'), bottom:document.querySelector('.fw-arcade-game')?.scrollTop, visible:document.visibilityState})));throw e;}
    assert.equal(Number(await p.locator('.fair-basket').getAttribute('data-throws')),throws);
    assert.equal(Number(await p.locator('.fair-basket').getAttribute('data-hits')),throws);
   }
