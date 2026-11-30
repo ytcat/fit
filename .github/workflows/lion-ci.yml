@@ -94,9 +94,13 @@ jobs:
           { echo "### Node shard $SHARD"; echo "Commit: \`$exact\`"; echo "Passed: **$pass** · Failed: **$failed** · Total: **$total**"; } >> "$GITHUB_STEP_SUMMARY"
           test "$failed" -eq 0
   browser-regressions:
-    name: Browser regressions (Chromium)
+    name: Browser regressions (Chromium / ${{ matrix.lane }})
     runs-on: ubuntu-22.04
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [interactive, scenes]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -133,6 +137,7 @@ jobs:
           })().catch(error => { console.error(error); process.exitCode = 1; });
           JS
       - name: Verify real touchscreen mopping (no skips)
+        if: matrix.lane == 'interactive'
         shell: bash
         env:
           GOTR_MOP_ARTIFACTS: ${{ runner.temp }}/fit-mop-qa
@@ -142,7 +147,7 @@ jobs:
           if grep -Eiq '^[[:space:]]*SKIP([[:space:]]|:)' "$RUNNER_TEMP/mop.log"; then exit 1; fi
           grep -Fq 'PASS browser: clean-gym job' "$RUNNER_TEMP/mop.log"
       - name: Keep phone-size gym cleaning evidence
-        if: always()
+        if: ${{ always() && matrix.lane == 'interactive' }}
         uses: actions/upload-artifact@v4
         with:
           name: gym-cleaning-402x690
@@ -150,7 +155,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Verify localized DEV map, HUD and shop interactions
-        if: ${{ !cancelled() && steps.chromium-ready.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.lane == 'interactive' && steps.chromium-ready.outcome == 'success' }}
         shell: bash
         run: |
           node qa/free-walk-city/map-locales.cjs
@@ -158,8 +163,8 @@ jobs:
           node qa/lion-menu/options-touch.cjs
           node qa/first-menu/always-home.cjs
           node qa/free-walk-city/otto-shop-ui-stub.cjs
-      - name: Run four remaining browser test paths (no skips)
-        if: ${{ !cancelled() && steps.chromium-ready.outcome == 'success' }}
+      - name: Run four browser story and shop tests (no skips)
+        if: ${{ !cancelled() && matrix.lane == 'scenes' && steps.chromium-ready.outcome == 'success' }}
         shell: bash
         run: |
           # These scripts serve their own loopback copy of the checked-out game.
