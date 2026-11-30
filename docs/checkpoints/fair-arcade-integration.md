@@ -32,8 +32,10 @@ art and code and supported copy is EN, HE and RU.
 - Integrated test uses actual modal, native 393×852 touch, browser tabs and
   persistent disposable save. It checks dismissing and occupied notice without
   charging, legitimate scored boxing, basket entry/forfeit, and a repeat basket
-  paid linked lifecycle. Do not mark full integration proved until the exact
-  complete native smoke and visual check pass.
+  paid linked lifecycle. Full local low-detail WebGL smoke passed with a
+  native three-basket win and one 15-coin receipt; inspected the real paving
+  and unclipped mint marker, and both paid game screens. Exact CI remains a
+  pre-release gate.
 - Before promoting the branch: rebase on verified live 2.09, bump all owners'
   runtime/worker version keys together, run fully composed app checks plus
   storefront/maze/camera/original map gates and inspect portrait/landscape

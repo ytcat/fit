@@ -80,7 +80,8 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
    const send=(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points});
    const pt=(x,y)=>[{x,y,id:1}];await send('touchStart',pt(x,y));
    for(let k=1;k<=4;k++)await send('touchMove',pt(x+k*dx/4,y+k*dy/4));
-   await send('touchEnd',[]);await p.clock.runFor(1700);
+   await send('touchEnd',[]);
+   await p.waitForFunction(n=>Number(document.querySelector('.fair-basket')?.dataset.throws)===n,throws,{timeout:12000,polling:100});
    assert.equal(Number(await p.locator('.fair-basket').getAttribute('data-throws')),throws);
    assert.equal(Number(await p.locator('.fair-basket').getAttribute('data-hits')),throws);
   }
