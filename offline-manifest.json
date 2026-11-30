@@ -1,5 +1,5 @@
 {
-  "version": "v211-20261130HomeStableMap1",
+  "version": "v211-20261130HomeStableMap2",
   "urls": [
     "./index.html",
     "./fight-iq-content.json",
@@ -68,7 +68,7 @@
     "./ringside-layout.css?v=20261123lang",
     "./ringside-layout.js?v=20261123lang",
     "./game-shell.css?v=20261123lang",
-    "./adventure/adventure.css?v=20261130StableMap211",
+    "./adventure/adventure.css?v=20261130StableMap211Touch",
     "./adventure/oldtown.css?v=20261123lang",
     "./design-system.css?v=20261123lang",
     "./shop.css?v=20261130rd205",
@@ -159,7 +159,7 @@
     "./adventure/free-walk/fair-basket-game.js?v=20261130FairSkill2",
     "./adventure/free-walk/fair-arcade-entry.js?v=20261130FairSkill2",
     "./adventure/free-walk/free-walk.js?v=20261130FairSkill2Map",
-    "./adventure/adventure-ui.js?v=20261130StableMap211",
+    "./adventure/adventure-ui.js?v=20261130StableMap211Touch",
     "./adventure/gloryland-map.js?v=20261130MarketRoof210",
     "./main-menu.css?v=20261130walkCamera208",
     "./assets/brand/first-menu-option-3.png?v=20261128menu1",

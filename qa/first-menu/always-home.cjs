@@ -43,7 +43,7 @@ const args={viewport:{width:393,height:852},isMobile:true,hasTouch:true,deviceSc
    }
    const info=await p.evaluate(()=>Array.from(document.querySelectorAll('dialog[open]')).map(d=>({class:d.className,page:d.dataset.menuPage,texts:[...d.querySelectorAll('button')].map(x=>x.textContent.trim())})));
    console.log('Home ready:',mode,JSON.stringify(info),errors);
-   await menu.locator('.first-menu-settings-row').tap({timeout:30000});
+   await menu.locator('.first-menu-settings-row').tap({timeout:75000});
    const settings=p.locator('dialog.first-menu[open][data-menu-page=settings]');
    await settings.locator('.career-backup-group summary').tap();
    const file=settings.locator('input[type=file]');

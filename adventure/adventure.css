@@ -125,7 +125,7 @@
 .adv-live-actions .adv-chip{white-space:normal;overflow-wrap:anywhere;line-height:1.14;height:auto}
 .adv-live-actions .adv-live-go{background:#a1e2ce;color:#102630;border-color:#c7ffe9}
 .adv-live-actions .adv-chip[hidden]{display:none}
-.adv-live-map .adv-nav-pin{width:44px;height:44px;min-height:44px;display:grid;place-items:center;border:0;padding:0;background:transparent;box-shadow:none;border-radius:50%;color:#effbf7}
+.adv-live-map .adv-nav-pin{width:46px;height:46px;min-height:46px;display:grid;place-items:center;border:0;padding:0;background:transparent;box-shadow:none;border-radius:50%;color:#effbf7}
 .adv-nav-pin .adv-pin-icon{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#172c3a;border:1px solid #adc9d5;box-shadow:0 2px 6px #0d1826;pointer-events:none}
 .adv-nav-pin .adv-pin-icon svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round}
 .adv-nav-pin.adv-shop .adv-pin-icon{background:#48351f;color:#ffedbd;border-color:#dbb875}
