@@ -1645,10 +1645,12 @@ function glove(W, x, y, z, ry, s) {
 function townSquare(W) {
   const b = W.oldtown.find(k => k.kind === 'square'); if (!b) return;
   const fr = frame(b.x, b.z, b.ang), y = BLOCK_Y;
-  W.paint.push((c, X, Y, S, path) => {
-    path(b.pts); c.fillStyle = '#eadfca'; c.fill(); c.save(); path(b.pts); c.clip();
-    c.strokeStyle = 'rgba(176,150,120,.35)'; c.lineWidth = .08 * S;
-    for (let k = -8; k <= 8; k++) { c.beginPath(); const a = fr.p(k, -6), bb = fr.p(k, 6); c.moveTo(X(a[0]), Y(a[1])); c.lineTo(X(bb[0]), Y(bb[1])); c.stroke(); }
+  W.paint.push((c, X, Y, S, path, _line, pavement) => {
+    path(b.pts); c.fillStyle = W.walk ? pavement.oldtown : '#eadfca'; c.fill(); c.save(); path(b.pts); c.clip();
+    if(!W.walk) {
+      c.strokeStyle = 'rgba(176,150,120,.35)'; c.lineWidth = .08 * S;
+      for (let k = -8; k <= 8; k++) { c.beginPath(); const a = fr.p(k, -6), bb = fr.p(k, 6); c.moveTo(X(a[0]), Y(a[1])); c.lineTo(X(bb[0]), Y(bb[1])); c.stroke(); }
+    }
     for (const [sx, sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]) {
       const [x,z]=fr.p(sx*(b.w/2-1.6),sz*(b.d/2-1.6));
       const ring=(radius,colour)=>{c.beginPath();c.arc(X(x),Y(z),radius*S,0,TAU);c.fillStyle=colour;c.fill();};
@@ -4344,7 +4346,7 @@ function paintGround(W) {
     }
   }
   if (W.marketStreet) { path(W.marketStreet); c.fillStyle = '#e7d7bd'; c.fill(); }
-  if (W.paint) for (const f of W.paint) f(c, X, Y, S, path, line);
+  if (W.paint) for (const f of W.paint) f(c, X, Y, S, path, line, pavement);
   if (W.debugGrid) {
     c.font = `${3 * S}px sans-serif`; c.fillStyle = '#000';
     for (let x = -110; x <= 110; x += 10) { line([[x, -90], [x, 70]], x % 50 ? .12 : .35, 'rgba(0,0,0,.45)'); c.fillText(String(x), X(x) + 2, Y(-80)); }
