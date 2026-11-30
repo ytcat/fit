@@ -26,7 +26,7 @@
       // GOTR-0078 "The Dream"
       clean_gym: L(`Clean at least ${n}% of the gym floor`, `נקו לפחות ${n}% מרצפת האולם`, `Очистите хотя бы ${n}% пола зала`),
       night_shadow: L(`${shadow}: hit ${n} called combos`, `${shadow}: בצעו ${n} צירופים שנקראו`, `${shadow}: выполните ${n} названных серий`),
-      night_bag: L(`Hit ${n} called combos, finish each with power`, `בצעו ${n} צירופים שנקראו, סיימו כל אחד בעוצמה`, `Выполните ${n} названных серий, каждую закончите мощно`),
+      night_bag: L(`Complete ${n} called combos on the bag`, `השלימו ${n} שילובים לפי ההנחיות על השק`, `Выполните ${n} названных серий на мешке`),
       bag_drill: L(`${n} hits on the new bag in 40 seconds`, `${n} פגיעות בשק החדש ב-40 שניות`, `${n} ударов по новому мешку за 40 секунд`),
       fight_prep: L(`Mitts: ${n} called combos with ${slip} and Duck`, `כפות: ${n} צירופים שנקראו עם ${slip} והתכופפות`, `Лапы: ${n} названных серий со ${slip} и нырком`),
       advanced_training: L(`Defend, then counter: ${n} called combos`, `הגנה ואז מכת נגד: ${n} צירופים שנקראו`, `Защита и контратака: ${n} названных серий`),
@@ -118,30 +118,68 @@
     const txt = document.createElement('span'), bar = document.createElement('span'), fillBar = document.createElement('i'), quit = document.createElement('button');
     txt.className = 'adv-goal-text'; bar.className = 'adv-goal-bar'; bar.append(fillBar); quit.type = 'button'; quit.className = 'adv-goal-quit'; quit.textContent = '×';
     quit.setAttribute('aria-label', W().quit); quit.title = W().quit; quit.onclick = () => abort();
-    root.append(txt, bar, quit); (window.app?.engine?.stage||document.body).append(root); r.ui = { root, txt, fillBar };
+    let count;
+    if (r.def.kind === 'training') {
+      root.dataset.layout = 'training';
+      root.setAttribute('aria-atomic', 'true');
+      const progress = document.createElement('span');
+      progress.className = 'adv-training-progress';
+      count = document.createElement('bdi'); count.className = 'adv-training-count'; count.dir = 'ltr';
+      txt.dir = 'auto';
+      progress.append(count, bar); root.append(txt, progress, quit);
+    } else root.append(txt, bar, quit);
+    (window.app?.engine?.stage || document.body).append(root); r.ui = { root, txt, count, fillBar, quit };
+    if (count) window.GameModes?.place();
   }
   // The coach's call (call-core.js): the moves as big chips in order, done ones filled, a bar for the time left; ✓ / ✕ after each call.
   const CALL_WORD = { straight: L('Straight', 'ישרה', 'Прямой'), hook: 'Hook', uppercut: 'Uppercut', slip: 'Slip', duck: L('Duck', 'התכופפות', 'Нырок') };
+  // This is a contact requirement for the last displayed punch, not a fourth
+  // input. The real touch pad never has a Power button or a charge gesture.
+  const BAG_CALL = {
+    guide: L('Last punch: clean hit at {mark}+ power', 'מכה אחרונה: פגיעה נקייה בעוצמה {mark} ומעלה', 'Последний удар: чистое попадание, сила от {mark}'),
+    waiting: L('Checking the last hit…', 'בודקים את הפגיעה האחרונה…', 'Проверяем последнее попадание…'),
+    short: L('Last hit must reach {mark}', 'הפגיעה האחרונה צריכה להגיע ל־{mark}', 'Последнее попадание: нужно {mark}')
+  };
   function paintCalls() {
     const r = run, host = window.app?.engine?.stage; let box = document.getElementById('advCalls');
     if (!r?.caller || r.ended || !host) { box?.remove(); document.body.classList.remove('adv-calling'); return; }
     document.body.classList.add('adv-calling');
     if (!box) { box = mk('div', 'adv-calls'); box.id = 'advCalls'; box.setAttribute('aria-live', 'polite'); host.append(box); }
-    const v = r.caller.view(), key = [v.seq?.join() || '', v.at, v.waiting, v.flash ? v.flash.ok + '' + v.flash.t : '', lang(), Math.round(v.share * 40)].join('|'); if (box.dataset.key === key) return; box.dataset.key = key;
-    box.replaceChildren(); box.dir = 'ltr';
+    const v = r.caller.view(), share = (v.share * 100).toFixed(0) + '%';
+    const key = [v.kind, v.seq?.join() || '', v.at, v.waiting, v.flash ? v.flash.ok + '' + v.flash.t : '', lang()].join('|');
+    if (box.dataset.key === key) {
+      const fill = box.querySelector('.adv-calls-bar i');
+      if (fill && fill.style.width !== share) fill.style.width = share; // don't rebuild/announce the same instructions every tick
+      return;
+    }
+    box.dataset.key = key; box.replaceChildren(); box.dir = 'ltr';
     if (v.seq) {
       const row = mk('div', 'adv-calls-row');
       v.seq.forEach((m, i) => { const w = CALL_WORD[m], c = mk('span', `adv-call adv-call-${m}${i < v.at ? ' adv-call-done' : i === v.at ? ' adv-call-now' : ''}`, (m === 'slip' ? '↑ ' : m === 'duck' ? '↓ ' : '') + (typeof w === 'string' ? term(w) : T(w))); row.append(c); }); // Slip/Duck chips carry the D-pad arrow that does them
-      if (v.power) row.append(mk('span', 'adv-call adv-call-power' + (v.waiting ? ' adv-call-now' : ''), L('Power!', 'עוצמה!', 'Мощно!')[lang()]));
-      const bar = mk('div', 'adv-calls-bar'), fill = mk('i'); fill.style.width = (v.share * 100).toFixed(0) + '%'; bar.append(fill); box.append(row, bar);
+      const bar = mk('div', 'adv-calls-bar'), fill = mk('i'); fill.style.width = share; bar.append(fill); box.append(row, bar);
     } else if (v.flash) box.append(mk('div', 'adv-calls-flash ' + (v.flash.ok ? 'ok' : 'bad'), v.flash.ok ? '✓' : '✕'));
+    if (v.power) {
+      const status = v.waiting ? 'waiting' : v.flash?.why === 'soft' ? 'short' : 'guide';
+      const note = mk('p', 'adv-bag-call-note', fill(T(BAG_CALL[status]), { mark: Math.round(CALL_POWER * 100) }));
+      note.dir = 'auto'; note.dataset.state = status; box.append(note);
+    }
   }
   function paintStrip() {
     const r = run; if (!r?.ui?.fillBar) return; // story fights and boss strips have no goal bar (they paint their own text)
     const lower = A().metrics[r.mission.metric]?.lower, stars = lower && !r.ended ? 0 : A().starsFor(r.id, r.value), key = r.id + '|' + r.value + '|' + lang();
     if (r.paintKey === key) return; r.paintKey = key;
     const shown = A().metrics[r.mission.metric].lower ? r.value : Math.min(r.value, r.target);
-    r.ui.txt.textContent = lower ? `${goalText(r.id, r.target)} · ${r.value > 9 ? '9+' : r.value}` : `${goalText(r.id, r.target)} · ${r.value >= r.target ? r.target : shown}/${r.target}\u00a0·\u00a0${starsText(stars)}` /* GOTR-0086: counter and stars wrap together */;
+    const goal = goalText(r.id, r.target);
+    const progress = lower ? String(r.value > 9 ? '9+' : r.value) : `${r.value >= r.target ? r.target : shown}/${r.target}\u00a0·\u00a0${starsText(stars)}`;
+    if (r.ui.count) {
+      if (r.ui.txt.textContent !== goal) r.ui.txt.textContent = goal;
+      if (r.ui.root.lang !== lang()) {
+        r.ui.root.lang = lang();
+        r.ui.quit.title = W().quit;
+        r.ui.quit.setAttribute('aria-label', W().quit);
+      }
+      r.ui.count.textContent = progress;
+    } else r.ui.txt.textContent = `${goal} · ${progress}`;
     r.ui.fillBar.style.width = (lower ? 100 * (1 - Math.min(1, r.value / (r.mission.thresholds[0] + 1))) : Math.min(100, 100 * r.value / r.target)).toFixed(0) + '%';
     r.ui.root.dataset.stars = String(stars); placeStrip(true);
   }
@@ -159,7 +197,10 @@
   }
   let placedAt = 0;
   function placeStrip(force) {
-    const g = document.getElementById('advGoal'), host = g?.parentElement; if (!g || host?.id !== 'stageContainer') return;
+    const g = document.getElementById('advGoal'), host = g?.parentElement;
+    // Do not chase the fighter or the tools in training: the reserved CSS
+    // lane doesn't move on hits, camera changes, clock ticks or text wrapping.
+    if (!g || host?.id !== 'stageContainer' || g.dataset.layout === 'training') return;
     const now = performance.now(); if (!force && now - placedAt < 300) return; placedAt = now;
     const hb = host.getBoundingClientRect(), avoid = [], hd = headBox(host); if (hd) avoid.push(hd);
     // the stage's own buttons and top-band chips, and the edge tools (modes button, Auto / timer / settings) that live in #gameModes
@@ -262,11 +303,15 @@
       if (b.width && b.height) avoid.push(b);
     }
     const fighter = headBox(host); if (fighter) avoid.push(fighter);
-    const maxY = Math.min(132, hb.height * .35) - r.height;
+    const goal = host.querySelector(':scope > .adv-goal[data-layout=training]');
+    const maxY = Math.min(goal ? 164 : 132, hb.height * .35) - r.height;
     const old = box._stageSlot, y0 = Math.min(30, maxY);
-    const ys = [y0, 6, 42, 58, 74, 90, 106], xs = [(hb.width - r.width) / 2, 8, hb.width - r.width - 8];
-    const candidates = old ? [old] : [];
-    for (const y of ys) for (const x of xs) candidates.push([x, y]);
+    // One training feedback lane below the entire goal/counter group. If
+    // blocked, wait; never alternate above/below the permanent controls.
+    const centre = (hb.width - r.width) / 2;
+    const ys = [y0, 6, 42, 58, 74, 90, 106], xs = [centre, 8, hb.width - r.width - 8];
+    const candidates = goal ? [[centre, goal.getBoundingClientRect().bottom - hb.top + 7]] : old ? [old] : [];
+    if (!goal) for (const y of ys) for (const x of xs) candidates.push([x, y]);
     const slot = candidates.find(([x, y]) => {
       if (x < 7 || y < 4 || x + r.width > hb.width - 7 || y > maxY) return false;
       const a = hb.left + x, b = hb.top + y;

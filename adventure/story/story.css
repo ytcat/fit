@@ -183,7 +183,8 @@ body.adv-calling .career-drill-cue{display:none!important}
 .adv-call-straight{background:linear-gradient(180deg,#e63946,#b01321);border-color:rgba(0,0,0,.35)}
 .adv-call-hook{border-color:#ff8a1f}.adv-call-uppercut{border-color:#f5c02e}
 .adv-call-slip,.adv-call-duck{border-color:#3b82f6;color:#cfe0ff}
-.adv-call-power{border-color:#fff;color:#fff;background:rgba(255,255,255,.12)}
+.adv-bag-call-note{margin:0;color:#fff2cb;font-size:clamp(.68rem,2.9vw,.8rem);line-height:1.2;font-weight:650;text-align:center;text-shadow:0 1px 4px #07090d,0 1px 8px #07090d}
+.adv-bag-call-note[data-state=short]{color:#ffd0c9}
 .adv-call-now{opacity:1;transform:scale(1.12);box-shadow:0 0 0 3px rgba(255,255,255,.18)}
 .adv-call-done{opacity:.55;background:rgba(60,200,120,.55)}
 .adv-calls-bar{width:min(220px,60vw);height:5px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}
