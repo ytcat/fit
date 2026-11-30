@@ -28,9 +28,12 @@ const {serve}=require('./serve.cjs');
     assert.equal(await page.locator('.fw-map-board').count(),0,'no separate schematic map');
     assert.equal(await page.locator('.adv-live-map .adv-stage canvas.adv-canvas').count(),1);
     await page.locator('.adv-live-next').tap();
-    await page.waitForFunction(()=>+document.querySelector('.adv-live-map .adv-stage').dataset.routeDots>4);
+    await page.waitForFunction(()=>{
+      const stage=document.querySelector('.adv-live-map .adv-stage')?.dataset;
+      return +stage?.routeDots>4&&stage.routeRevealed===stage.routeDots;
+    },null,{timeout:10000});
     assert.match(await page.locator('.adv-live-caption').textContent(),language==='en'?/Bruno’s gym/:language==='he'?/ברונו/:/Бруно/);
-    if(process.env.GOTR_MAP_SCREENSHOT)await page.screenshot({path:process.env.GOTR_MAP_SCREENSHOT});
+    if(process.env.GOTR_MAP_SCREENSHOT){await page.waitForTimeout(750);await page.screenshot({path:process.env.GOTR_MAP_SCREENSHOT});}
     await page.locator('.adv-live-go').tap();
     await page.waitForFunction(()=>!FreeWalk.snapshot().mapOpen&&FreeWalk.snapshot().manual?.id==='bruno');
     const after=await page.evaluate(()=>FreeWalk.snapshot());

@@ -217,7 +217,7 @@
       for (const p of list) {
         const info = PLACES[p.id]||(p.id==='otto'?{name:L('Otto Boxing Shop','חנות האיגרוף של אוטו','Боксёрский магазин Отто')}:null); if (!info) continue;
         const b = button('', () => routing?routeFrom({id:p.id}):select(p), 'adv-pin adv-' + p.kind + (p.state ? ' adv-' + p.state : '') + pinState(p));
-        const tag = el('span', 'adv-tag'), badge = el('span', 'adv-badge', p.kind === 'side' ? '✦' : String(p.chapter || info.chapterOf || '')), txt = el('span', 'adv-txt');
+        const tag = el('span', 'adv-tag'), badge = el('span', 'adv-badge', p.kind === 'shop' ? '◇' : p.kind === 'side' ? '✦' : String(p.chapter || info.chapterOf || '')), txt = el('span', 'adv-txt');
         txt.append(el('span', 'adv-name', T(info.name)));
         if (p.kind === 'chapter') txt.append(el('span', 'adv-sub', T(info.sub)));
         tag.append(badge, txt); b.append(tag, el('span', 'adv-stem'), el('span', 'adv-dot'));

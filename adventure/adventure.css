@@ -122,4 +122,4 @@
 .adv-live-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
 .adv-live-actions .adv-chip{white-space:normal;overflow-wrap:anywhere;line-height:1.14;height:auto}
 .adv-live-actions .adv-live-go{background:#a1e2ce;color:#102630;border-color:#c7ffe9}
-.adv-live-map .adv-tag,.adv-live-map .adv-name{white-space:normal;overflow-wrap:anywhere;max-width:145px}
+.adv-live-map .adv-shop .adv-tag,.adv-live-map .adv-shop .adv-name{white-space:normal;overflow-wrap:anywhere;max-width:145px}
