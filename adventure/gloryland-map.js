@@ -520,6 +520,7 @@ function build(scene, opts = {}) {
     cloudU: !NIGHT && !LOW ? { value: 0, scale: SCALE } : null,
     skip: typeof opts.skip === 'function' ? opts.skip : null // free walk: (x, z, kind, o, W) -> true leaves a piece out (a detailed set stands there)
   };
+  if (W.walk) W.roofSeams = W.overhead; // visible seams, excluded from the walk heightfield
   for (const s of Object.keys(FACADE)) W.facade[s] = new Batch({ uv: true, tint: true });
 
   W.harbor = opts.harbor?.(group, SCALE, LAND_Y);
@@ -1044,6 +1045,48 @@ function flatRoof(W, fr, w, d, y, roofC, parC, details) {
   if (w * d > 24 && chance(.35)) { const lx = rnd(-hw + 1, hw - 1), lz = rnd(-hd + 1, hd - 1); W.solid.add(P.cyl8, M(...xyz(fr, lx, y + .5, lz), .45, .7, .45), C('#9a7b5b')); W.solid.add(P.cone8, M(...xyz(fr, lx, y + 1.2, lz), .5, .3, .5), C('#6e5944')); for (const [a, b] of [[-.3, -.3], [.3, .3], [-.3, .3], [.3, -.3]]) W.solid.add(P.box, M(...xyz(fr, lx + a, y, lz + b), .06, .5, .06), C('#555')); }
 }
 function xyz(fr, lx, y, lz) { const p = fr.p(lx, lz); return [p[0], y, p[1]]; }
+// Shared generated roofs are single-sided on purpose. Close only the
+// street-facing eaves, without making the roof double-sided, changing its
+// silhouette or adding anything to the scene's collision/height batch.
+function roofSoffits(W, p, hw, hd, col, edges) {
+  const B=W.roofSeams;
+  if (!B || W.sinking) return;
+  const x=Math.max(.001,hw-.154), z=Math.max(.001,hd-.154);
+  const q=(a,b,c,d)=>B.quadF(p(...a),p(...b),p(...c),p(...d),col,col,[0,-1,0]);
+  if(edges!=='z'){
+    q([-hw,0,-hd],[-x,0,-hd],[-x,0,hd],[-hw,0,hd]);
+    q([x,0,-hd],[hw,0,-hd],[hw,0,hd],[x,0,hd]);
+  }
+  if(edges!=='x'){
+    const m=edges==='z'?hw:x;
+    q([-m,0,-hd],[m,0,-hd],[m,0,-z],[-m,0,-z]);
+    q([-m,0,z],[m,0,z],[m,0,hd],[-m,0,hd]);
+  }
+}
+function closeWalkGables(W,p,hw,hd,h,along,roofTint,wallTint) {
+  const B=W.roofSeams;
+  if (!B || W.sinking) return;
+  const across=along?hd:hw, span=along?hw:hd;
+  const r=Math.max(.001,across-.15), q=Math.max(.001,span-.148), rise=h*(1-r/across);
+  const vertex=(u,v,y)=>along?p(u,y,v):p(v,y,u);
+  for(const sign of [-1,1]){
+    const u=sign*q, E=sign*span;
+    const a=vertex(u,-r,rise), b=vertex(u,r,rise), c=vertex(u,0,h);
+    const o=p(0,0,0),n=vertex(sign,0,0),dir=[n[0]-o[0],0,n[2]-o[2]];
+    // Draw the actual roof-plane intersection at the facade, not a one-size
+    // height subtraction. A 2 mm face offset avoids the retained collision cap.
+    B.quadF(vertex(u,-r,-.004),vertex(u,r,-.004),b,a,wallTint,wallTint,dir);
+    if ((along&&sign>0)||(!along&&sign<0)) B.tri(b,a,c,wallTint);
+    else B.tri(a,b,c,wallTint);
+    for(const e of [-1,1]){
+      const out=vertex(E,e*across,0), inner=vertex(u,e*r,0), upper=e===1?b:a;
+      // Rake soffit and its small folded corner return.
+      B.quadF(out,vertex(E,0,h),c,upper,roofTint,roofTint,[0,-1,0]);
+      if (along === (e===sign)) B.tri(out,upper,inner,roofTint);
+      else B.tri(out,inner,upper,roofTint);
+    }
+  }
+}
 function hipRoof(W, fr, w, d, y, h, col) {
   const hw = w / 2, hd = d / 2, along = w >= d, r = along ? (w - d) / 2 : (d - w) / 2;
   const p = (lx, ly, lz) => { const q = fr.p(lx, lz); return [q[0], y + ly, q[1]]; };
@@ -1057,7 +1100,8 @@ function hipRoof(W, fr, w, d, y, h, col) {
     W.solid.quad(fr2, br, r1, r2, col, lo); W.solid.quad(bl, fl, r2, r1, col, lo);
     W.solid.tri(fl, fr2, r2, lo, lo, col); W.solid.tri(br, bl, r1, lo, lo, col);
   }
-  // eave underside shadow strip
+  roofSoffits(W,p,hw,hd,shade(col,.57),'all');
+  // eave underside shadow strip retained for the authored map and heightfield
   W.solid.quad(p(-hw, -.08, hd), p(hw, -.08, hd), fr2, fl, shade(col, .55));
 }
 function gableRoof(W, fr, w, d, y, h, col, wallTint) {
@@ -1073,6 +1117,9 @@ function gableRoof(W, fr, w, d, y, h, col, wallTint) {
     W.solid.quad(p(hw, 0, hd), p(hw, 0, -hd), a, b, col, lo); W.solid.quad(p(-hw, 0, -hd), p(-hw, 0, hd), b, a, col, lo);
     W.solid.tri(p(-hw + .15, 0, hd - .15), p(hw - .15, 0, hd - .15), p(0, h - .1, hd - .15), gc); W.solid.tri(p(hw - .15, 0, -hd + .15), p(-hw + .15, 0, -hd + .15), p(0, h - .1, -hd + .15), gc);
   }
+  const under=shade(col,.57);
+  roofSoffits(W,p,hw,hd,under,along?'z':'x');
+  closeWalkGables(W,p,hw,hd,h,along,under,gc);
 }
 /** Striped shop awnings on given local sides (0 front +z, 1 right +x, 2 back, 3 left). */
 function awnings(W, fr, w, d, y, colors, sides) {
@@ -1642,13 +1689,46 @@ function glove(W, x, y, z, ry, s) {
   W.solid.add(P.sph, M(...at(-.38, -.98, .2), .16 * s, .3 * s, .16 * s, ry, 0, .35), redD);
   W.solid.add(P.box, M(...at(0, -.66, 0), .7 * s, .06 * s, .66 * s, ry), C('#f4c152'));
 }
+// The overhead atlas is deliberately untouched. At walking camera height
+// a ground-only decal pass supplies readable joints on the raised square.
+function squareLimestone(W,b,fr) {
+  if(!W.walk) return 0;
+  const B=W.parkTrim, y=BLOCK_Y+.006, dx=.36,dz=.25;
+  const shades=['#b3a79a','#bcb0a0','#ada094','#c1b6a9','#b9a99a'].map(C);
+  const keepOut=[[0,0,1.7]];
+  for(const sx of [-1,1])for(const sz of [-1,1]) keepOut.push([sx*(b.w/2-1.6),sz*(b.d/2-1.6),1.13]);
+  const at=([x,z],h=y)=>{const [px,pz]=fr.p(x,z);return [px,h,pz];};
+  let laid=0;
+  for(let row=0;row<Math.floor(b.d/dz);row++)for(let col=-1;col<Math.ceil(b.w/dx);col++){
+    const x=(col+(row%2)*.5)*dx-b.w/2+.37,z=row*dz-b.d/2+.2;
+    const gap=.015, l=x+gap,r=x+dx-gap,t=z+gap,d=z+dz-gap;
+    const cx=(l+r)/2,cz=(t+d)/2;
+    const corners=[[l,t],[r,t],[r,d],[l,d]];
+    if(!corners.every(p=>{const [a,b0]=fr.p(...p);return inPoly(a,b0,b.pts);}))continue;
+    if(keepOut.some(([a,b0,rad])=>Math.hypot(Math.max(l-a,0,a-r),Math.max(t-b0,0,b0-d))<rad))continue;
+    const v=hash2(cx*7.41,cz*5.27),chip=.017+.016*v;
+    const poly=[[l+chip,t],[l,t+chip],[l,d-chip],[l+chip,d],[r-chip,d],[r,d-chip],[r,t+chip],[r-chip,t]];
+    const color=shades[Math.min(shades.length-1,Math.floor(v*shades.length))];
+    const center=at([cx,cz],y+.002);
+    for(let i=0;i<poly.length;i++){
+      const a=at(poly[i]),b=at(poly[(i+1)%poly.length]);
+      const c=i===0||i===7?shade(color,1.055):i===3||i===4?shade(color,.94):color;
+      B.tri(center,a,b,c,c,c);
+    }
+    laid++;
+  }
+  return laid;
+}
 function townSquare(W) {
   const b = W.oldtown.find(k => k.kind === 'square'); if (!b) return;
   const fr = frame(b.x, b.z, b.ang), y = BLOCK_Y;
-  W.paint.push((c, X, Y, S, path) => {
-    path(b.pts); c.fillStyle = '#eadfca'; c.fill(); c.save(); path(b.pts); c.clip();
-    c.strokeStyle = 'rgba(176,150,120,.35)'; c.lineWidth = .08 * S;
-    for (let k = -8; k <= 8; k++) { c.beginPath(); const a = fr.p(k, -6), bb = fr.p(k, 6); c.moveTo(X(a[0]), Y(a[1])); c.lineTo(X(bb[0]), Y(bb[1])); c.stroke(); }
+  squareLimestone(W,b,fr);
+  W.paint.push((c, X, Y, S, path, _line, pavement) => {
+    path(b.pts); c.fillStyle = W.walk ? pavement.oldtown : '#eadfca'; c.fill(); c.save(); path(b.pts); c.clip();
+    if(!W.walk) {
+      c.strokeStyle = 'rgba(176,150,120,.35)'; c.lineWidth = .08 * S;
+      for (let k = -8; k <= 8; k++) { c.beginPath(); const a = fr.p(k, -6), bb = fr.p(k, 6); c.moveTo(X(a[0]), Y(a[1])); c.lineTo(X(bb[0]), Y(bb[1])); c.stroke(); }
+    }
     for (const [sx, sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]) {
       const [x,z]=fr.p(sx*(b.w/2-1.6),sz*(b.d/2-1.6));
       const ring=(radius,colour)=>{c.beginPath();c.arc(X(x),Y(z),radius*S,0,TAU);c.fillStyle=colour;c.fill();};
@@ -2943,6 +3023,9 @@ const FAIR_TRADES = [
   {id:'photo-cart',theme:'photographs',label:'FAIR PHOTOS',x:76.14,z:-26.45,yaw:Math.PI/2,access:[[80,-25.68],[78.27,-25.91],[77.25,-26.45]],cloth:'#68527c',goods:['#ac9471','#697b92','#d7c8a4']},
   {id:'ride-tickets',theme:'tickets',label:'RIDE TICKETS',x:98.80,z:-6.71,yaw:Math.PI,access:[[96.26,-7.91],[98.25,-8.10],[98.80,-7.62]],cloth:'#426979',goods:['#b85b50','#d1a754','#eadbc0']},
 ];
+// Flyers, photographs, prizes and refreshments are non-game booths too,
+// not just the ticket counter. Preserve all authored aerial props.
+const fairTradesIn=W=>W.walk?[]:FAIR_TRADES;
 function fairDistrictGround(W,y){
   const B=W.parkTrim;
   // Landings use different masonry finishes without turning into disconnected colored slabs.
@@ -2958,7 +3041,7 @@ function fairDistrictGround(W,y){
     [99.9,-9.74,1.53,1.74,'#8d7c91','#b4a0a8'],     // drop-tower basalt and egg powder
     [89.2,-2.01,1.14,2.06,'#7c8c72','#a9ad8c'],     // maze ticket and exit apron
   ];
-  const runs=[...FAIR_ATTRACTIONS,...FAIR_TRADES.map(o=>({path:o.access}))].flatMap(o=>o.path.slice(1).map(([x,z],i)=>{
+  const runs=[...FAIR_ATTRACTIONS,...fairTradesIn(W).map(o=>({path:o.access}))].flatMap(o=>o.path.slice(1).map(([x,z],i)=>{
     const a=o.path[i],dx=x-a[0],dz=z-a[1];return [a[0],a[1],dx,dz,dx*dx+dz*dz];}));
   const oldRuns=FAIR_LANES.flatMap(o=>o.slice(1).map(([x,z],i)=>{
     const a=o[i],dx=x-a[0],dz=z-a[1];return[a[0],a[1],dx,dz,dx*dx+dz*dz];
@@ -3215,6 +3298,20 @@ function fairMaze(W,y){
   };
   arch(FAIR_MAZE.entrance.z,true);arch(FAIR_MAZE.exit.z,false);
   if(W.walk){
+    // Sell at the playable entrance, not at a remote booth. Match the
+    // walking-goal visual vocabulary, but use a dark-rimmed amber ring.
+    const lobby=FAIR_MAZE.entrance, entryRing=new THREE.Group();
+    entryRing.name='Fair maze ticket ground ring';
+    entryRing.position.set(lobby.x,y+.026,lobby.z);
+    entryRing.visible=false;
+    for(const [inner,outer,h,color] of [[.298,.445,0,'#49301d'],[.324,.419,.0008,'#ffbf58']]){
+      const g=new THREE.RingGeometry(inner,outer,48).rotateX(-Math.PI/2);
+      const material=new THREE.MeshBasicMaterial({color:C(color),transparent:true,depthWrite:false,toneMapped:false,side:THREE.FrontSide});
+      const m=new THREE.Mesh(g,material);m.position.y=h;m.userData.fwSolid=false;m.renderOrder=h?9:8;
+      entryRing.add(m);W.disposables.push(g,material);
+    }
+    W.group.add(entryRing);
+
     const {x,z}=FAIR_MAZE.checkpoint, dir=Math.PI/2;
     T.add(P.cyl12,M(x,y+.030,z,.32,.015,.32),brass);
     T.add(P.cyl12,M(x,y+.046,z,.267,.007,.267),iron);
@@ -3433,16 +3530,16 @@ function fairground(W) {
       kioskCollision.add(P.box, M(x, y, z, 1.50 * ksx, .95 * ksy, 1.10 * ksz, yaw), C('#ffffff'));
     }
   }
-  // 2.04's nine fixed booths retain the same meshes and collisions. Further dedicated
-  // trade kiosks are scenery until separate gameplay is authorized.
-  FAIR_TRADES.forEach(o=>fairTradeKiosk(W,y,o));
+  // Only game-themed booths remain in the walking scene; no standalone sellers.
+  const trades=fairTradesIn(W);
+  trades.forEach(o=>fairTradeKiosk(W,y,o));
   const theme=['ring-toss','duck-targets','ball-toss','boxing','high-striker'];
   W.fairAttendants=rows.map(([x,z,yaw],i)=>({id:'fair-booth-'+(i+1),kind:'stall',theme:theme[[0,1,2,3,4,0,2,1,4][i]],
     x:x-.59*Math.sin(yaw)+.41*Math.cos(yaw),z:z-.59*Math.cos(yaw)-.41*Math.sin(yaw),yaw}));
-  for(const o of FAIR_TRADES)W.fairAttendants.push({id:o.id,kind:'stall',theme:o.theme,x:o.attend?.[0]??o.x-.58*Math.sin(o.yaw),z:o.attend?.[1]??o.z-.58*Math.cos(o.yaw),yaw:o.yaw});
+  for(const o of trades)W.fairAttendants.push({id:o.id,kind:'stall',theme:o.theme,x:o.attend?.[0]??o.x-.58*Math.sin(o.yaw),z:o.attend?.[1]??o.z-.58*Math.cos(o.yaw),yaw:o.yaw});
   for(const {id,theme,attend:[x,z,yaw]} of FAIR_ATTRACTIONS)W.fairAttendants.push({id,kind:'attraction',theme,x,z,yaw});
   W.fairAttractions=FAIR_ATTRACTIONS.map(({attend,...a})=>({...a,path:a.path.map(p=>p.slice())})).concat(
-    FAIR_TRADES.map(o=>({id:o.id,theme:o.theme,playability:'decorative',path:o.access.map(p=>p.slice())})));
+    trades.map(o=>({id:o.id,theme:o.theme,playability:'decorative',path:o.access.map(p=>p.slice())})));
   if (W.walk) {
     const geometry = kioskCollision.geometry(), material = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
     const proxy = new THREE.Mesh(geometry, material); proxy.name = 'Fair kiosks collision';
@@ -3510,7 +3607,37 @@ function fairground(W) {
   for (const [sx, sz] of [[-3, -1.9], [3, -1.9], [-3, 1.9], [3, 1.9], [0, -1.9], [0, 1.9]]) rod(W.solid, [bx + sx, y, bz + sz], [bx + sx, y + 2.2, bz + sz], .07, C('#e9e4f2'));
   W.solid.add(P.box, M(bx, y + 2.2, bz, 6.8, .35, 4.6), C('#6b3fa0'));
   for (let k = 0; k < 9; k++) W.solid.add(P.box, M(bx - 3.1 + k * .78, y + 2.2, bz + 2.31, .39, .35, .02), C(k % 2 ? '#f28c28' : '#ffd34a'));
-  for (let k = 0; k < 7; k++) W.solid.add(P.box, M(bx + rnd(-2.4, 2.4), y + .08, bz + rnd(-1.5, 1.5), .55, .3, .4, rnd(0, TAU)), C(pick(['#e8473b', '#f2c14e', '#2fa59a', '#3c7fc0', '#d63d6d'])));
+  // The map view keeps the original miniatures. Walking view alone gains
+  // rounded rubber bumpers, painted shells, seats and controller poles.
+  const carFloor=new Batch(), carLook=new Batch();
+  const rubber=C('#262533'), edge=C('#454553'), seat=C('#352c36'), silver=C('#afabbc');
+  for (let k = 0; k < 7; k++) {
+    // Preserve every earlier draw, in exactly its existing order.
+    const x=bx+rnd(-2.4,2.4),z=bz+rnd(-1.5,1.5),yaw=rnd(0,TAU);
+    const color=C(pick(['#e8473b','#f2c14e','#2fa59a','#3c7fc0','#d63d6d']));
+    (W.walk?carFloor:W.solid).add(P.box,M(x,y+.08,z,.55,.3,.4,yaw),color);
+    if(!W.walk)continue;
+    const f=frame(x,z,yaw);
+    const part=(p,lx,lz,h,sx,sy,sz,c,turn=0)=>{
+      const [px,pz]=f.p(lx,lz);
+      carLook.add(p,M(px,y+h,pz,sx,sy,sz,yaw+turn),c);
+    };
+    part(P.cyl12,0,0,.081,.258,.055,.197,rubber);
+    part(P.cyl12,0,0,.136,.235,.067,.179,color);
+    part(P.cyl12,0,.071,.203,.214,.034,.104,shade(color,1.12));
+    part(P.box,0,-.063,.202,.284,.042,.15,seat);
+    part(P.box,0,-.132,.23,.279,.097,.036,seat);
+    part(P.cyl8,0,.040,.235,.018,.075,.018,silver);
+    part(P.cyl12,0,.040,.307,.057,.013,.057,edge);
+    for(const side of [-1,1])part(P.ico,side*.115,.137,.241,.036,.017,.026,C('#f9cf8e'));
+    part(P.cyl6,.18,-.136,.182,.008,.63,.008,silver);
+    part(P.ico,.18,-.136,.811,.013,.014,.013,C('#c8bec9'));
+  }
+  if(W.walk){
+    const make=(batch,name,material,solid)=>{const g=batch.geometry(),m=new THREE.Mesh(g,material);m.name=name;m.userData.fwSolid=solid;m.receiveShadow=!solid;W.group.add(m);W.disposables.push(g,material);};
+    make(carFloor,'Midnight Fair bumper car unchanged collision',new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false}),true);
+    make(carLook,'Midnight Fair detailed bumper cars',new THREE.MeshStandardMaterial({vertexColors:true,roughness:.65}),false);
+  }
   if (W.NIGHT) { for (let k = 0; k < 10; k++) glow(W, bx - 3.2 + k * .71, y + 2.5, bz + 2.4, k % 2 ? '#ffd34a' : '#ff8a2a', .9, .9); pool(W, bx, bz, 4, '#b47bff', .5, y + .1); }
   fairAttractionPlaques(W,y);
   W.fairOperatingHours={activities:'night', attendants:'night', publicPaths:'always', maze:'always'};
@@ -4241,7 +4368,42 @@ function cityGroundPatterns(c) {
     }
     for(let k=0;k<360;k++){ctx.fillStyle=k%2?'rgba(102,95,78,.14)':'rgba(247,239,224,.23)';ctx.fillRect(r()*n,r()*n,1,1);}
   });
-  return {asphalt,sidewalk};
+  const oldtown=tile('#a59a8a',(ctx,r,n)=>{
+    // Staggered, beveled limestone setts. Keep a full-width mortar channel so
+    // the joints still read after the atlas is filtered at street camera height.
+    const stone=['#c0b5a5','#b6aa98','#c9bcaa','#b0a390','#c1af9b'];
+    for(let row=0;row<6;row++)for(let col=0;col<4;col++){
+      const x=col*24+(row%2)*12,y=row*16,hue=stone[Math.floor(r()*stone.length)];
+      const chip=.55+r()*.7;
+      const joints=[ [x+1.4,y+1.5+chip], [x+2.5,y+1.5], [x+21.1,y+1.8],
+        [x+22.4,y+3], [x+22.1,y+13.2], [x+20.8,y+14.1], [x+2.5,y+14], [x+1.2,y+12.7] ];
+      for(const offset of (x+24>n?[0,-n]:[0])){
+        ctx.fillStyle='rgba(80,67,55,.22)';ctx.fillRect(x+2+offset,y+3,21,12);
+        ctx.fillStyle=hue;ctx.beginPath();
+        joints.forEach(([xx,yy],i)=>i?ctx.lineTo(xx+offset,yy):ctx.moveTo(xx+offset,yy));
+        ctx.closePath();ctx.fill();
+        ctx.fillStyle='rgba(241,228,202,.38)';ctx.fillRect(x+3.4+offset,y+2.45,17.4,1.3);
+        ctx.fillStyle='rgba(86,70,56,.26)';ctx.fillRect(x+3+offset,y+12.45,17.8,1.1);
+      }
+    }
+    for(let k=0;k<245;k++){ctx.fillStyle=k%2?'rgba(104,91,71,.14)':'rgba(247,238,215,.21)';ctx.fillRect(r()*n,r()*n,1,1);}
+  });
+  const turf=(base,tones)=>tile(base,(ctx,r,n)=>{
+    // Small unequal blades in several directions, not the mineral grain of the road.
+    // Wrap every mark across the tile edge so a repeated tile has no visible seam.
+    for(let k=0;k<760;k++){
+      const x=r()*n,y=r()*n,h=.55+r()*1.65,d=(r()-.5)*1.6;
+      ctx.strokeStyle=tones[k%tones.length];ctx.lineWidth=.34+r()*.24;
+      for(const dx of (x<=2||x>=n-2?[0,x<n/2?n:-n]:[0]))
+        for(const dy of (y<=3?[0,n]:[0])){
+          ctx.beginPath();ctx.moveTo(x+dx,y+dy);ctx.lineTo(x+dx+d,y+dy-h);ctx.stroke();
+        }
+    }
+  });
+  const grass=turf('#83b458',['rgba(54,87,38,.25)','rgba(179,196,110,.24)','rgba(107,143,71,.34)']);
+  const park=turf('#76aa51',['rgba(52,85,40,.28)','rgba(173,190,112,.21)','rgba(99,130,59,.32)']);
+  const lawn=turf('#88b95e',['rgba(62,96,40,.22)','rgba(181,205,118,.25)','rgba(98,139,62,.24)']);
+  return {asphalt,sidewalk,oldtown,grass,park,lawn};
 }
 function paintGround(W) {
   const PX = 2048, cv = canvas(PX, Math.round(PX * GROUND.h / GROUND.w)), c = cv.getContext('2d'), S = PX / GROUND.w;
@@ -4249,10 +4411,10 @@ function paintGround(W) {
   const path = pts => { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1]))); c.closePath(); };
   const line = (pts, w, col, dash) => { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1]))); c.lineWidth = w * S; c.strokeStyle = col; c.lineJoin = 'round'; c.lineCap = 'round'; c.setLineDash(dash ? dash.map(v => v * S) : []); c.stroke(); c.setLineDash([]); };
   const r = mulberry(99);
-  c.fillStyle = PAL.grass; c.fillRect(0, 0, cv.width, cv.height);
+  const pavement=W.walk?cityGroundPatterns(c):{asphalt:PAL.asphalt,sidewalk:PAL.pave,oldtown:PAL.pave,grass:PAL.grass,park:PAL.park,lawn:PAL.lawn};
+  c.fillStyle = pavement.grass; c.fillRect(0, 0, cv.width, cv.height);
   for (let k = 0; k < 2600; k++) { c.globalAlpha = .22; c.fillStyle = r() < .5 ? PAL.grass2 : PAL.grass3; c.beginPath(); c.arc(r() * cv.width, r() * cv.height, 4 + r() * 22, 0, TAU); c.fill(); }
   c.globalAlpha = 1;
-  const pavement=W.walk?cityGroundPatterns(c):{asphalt:PAL.asphalt,sidewalk:PAL.pave};
   // district asphalt: every block expanded by its street width
   for (const b of W.blocks) {
     const pts = roundRect(b.x, b.z, b.w + b.street * 2, b.d + b.street * 2, b.ang, 1.6);
@@ -4262,9 +4424,9 @@ function paintGround(W) {
   // block tops
   for (const b of W.blocks) {
     path(b.pts);
-    if (b.kind === 'park' || b.kind === 'square') { c.fillStyle = PAL.park; c.fill(); }
-    else if (b.district === 'suburb') { c.fillStyle = PAL.lawn; c.fill(); c.save(); path(b.pts); c.clip(); c.strokeStyle = PAL.pave; c.lineWidth = .9 * S; c.stroke(); c.restore(); }
-    else { c.fillStyle = b.kind === 'plaza' ? PAL.plaza : pavement.sidewalk; c.fill(); }
+    if (b.kind === 'park' || b.kind === 'square') { c.fillStyle = pavement.park; c.fill(); }
+    else if (b.district === 'suburb') { c.fillStyle = pavement.lawn; c.fill(); c.save(); path(b.pts); c.clip(); c.strokeStyle = PAL.pave; c.lineWidth = .9 * S; c.stroke(); c.restore(); }
+    else { c.fillStyle = b.kind === 'plaza' ? PAL.plaza : b.district === 'oldtown' ? pavement.oldtown : pavement.sidewalk; c.fill(); }
     if (b.pools) for (const [px, pz, ang] of b.pools) { c.save(); c.translate(X(px), Y(pz)); c.rotate(-ang); c.fillStyle = '#e9e4da'; c.fillRect(-.8 * S, -.5 * S, 1.6 * S, 1 * S); c.fillStyle = '#4fc6e0'; c.fillRect(-.65 * S, -.36 * S, 1.3 * S, .72 * S); c.restore(); }
     if (b.kind === 'park') {
       c.save(); path(b.pts); c.clip();
@@ -4317,7 +4479,7 @@ function paintGround(W) {
     }
   }
   if (W.marketStreet) { path(W.marketStreet); c.fillStyle = '#e7d7bd'; c.fill(); }
-  if (W.paint) for (const f of W.paint) f(c, X, Y, S, path, line);
+  if (W.paint) for (const f of W.paint) f(c, X, Y, S, path, line, pavement);
   if (W.debugGrid) {
     c.font = `${3 * S}px sans-serif`; c.fillStyle = '#000';
     for (let x = -110; x <= 110; x += 10) { line([[x, -90], [x, 70]], x % 50 ? .12 : .35, 'rgba(0,0,0,.45)'); c.fillText(String(x), X(x) + 2, Y(-80)); }

@@ -16,7 +16,7 @@
  *       balloon, balloon2 (gold), pigeon, crate, crate2, bar, bar2, basket } (hidden until a scene or trial uses them)
  * World: metres, y up, the street runs along x, the camera side is +z. Walking surfaces are at y = 0, the road at -0.15. */
 (() => {
-  const MAP_SRC = './adventure/gloryland-map.js?v=20261130fairStaff205';
+  const MAP_SRC = './adventure/gloryland-map.js?v=20261130cityArt209';
   let loader = null;
   function ready() {
     if (window.GlorylandMap?.kit) return Promise.resolve();
@@ -59,7 +59,7 @@
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, metalness: 0 }); disposables.push(mat);
     const signTex = paintSigns(), signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: .7 }); disposables.push(signTex, signMat);
     const S = new K.Batch(), SG = new K.Batch({ uv: true }), G = new K.Batch(), PL = new K.Batch({ uv: true }); // street + props (metres), sign quads, unlit glow, light pools
-    const W = { solid: new K.Batch(), facade: {} }; // map-unit houses
+    const W = { solid: new K.Batch(), facade: {}, roofSeams: opts.fw ? new K.Batch() : null }; // map-unit houses
     for (const s of Object.keys(K.FACADE)) W.facade[s] = new K.Batch({ uv: true, tint: true });
     const col = c => typeof c === 'string' ? C(c) : c, white = C('#ffffff');
     const box = (B, x, y, z, sx, sy, sz, c, ry = 0, o) => B.add(P.box, M(x, y, z, sx, sy, sz, ry), col(c), o);
@@ -288,6 +288,12 @@
       const t = tex[s]; if (!t) continue; disposables.push(t.map); if (t.emissive) disposables.push(t.emissive);
       const fm = K.facadeMaterial(t, evening, s === 'office' ? .45 : .85, s === 'office' ? .75 : .12); if (evening) fm.emissiveIntensity = 1.5; // lit windows at dusk
       addH(new THREE.Mesh(W.facade[s].geometry(), fm));
+    }
+    if (W.roofSeams?.tris) {
+      const seam = new THREE.Mesh(W.roofSeams.geometry(), mat);
+      seam.name = 'street building roof soffits'; seam.userData.fwSolid = false;
+      seam.receiveShadow = true; seam.matrixAutoUpdate = false; seam.updateMatrix();
+      houses.add(seam); disposables.push(seam.geometry);
     }
     // ---- morning light: low warm sun (long shadows), cool sky fill, warm sky gradient, light haze
     const hemi = evening ? new THREE.HemisphereLight(0x8f9cff, 0x7a4f3c, .46) : new THREE.HemisphereLight(0xc4dcff, 0xdcb98c, .54), sun = new THREE.DirectionalLight(evening ? 0xff9450 : 0xffd7a3, evening ? 1.85 : 2.05), amb = new THREE.AmbientLight(0xffffff, .05);

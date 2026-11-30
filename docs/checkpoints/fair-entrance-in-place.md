@@ -1,0 +1,15 @@
+# Fair tickets at the entrance
+
+Staged from verified DEV 2.07 (`89169b6e1b7234afdf2e4dc079e450f8f60fcd53`). The Fair no longer places or staffs five standalone non-game booths in Street Walk: Cider, Sweets, Prize Exchange, Photos and Ride Tickets. Each was a full roof/counter structure, not a small decoration. Their old counter footprints and obsolete walking approaches are removed; original game-themed booths (9), rides and unrelated scenery are unchanged. The authored overhead 3D map retains its art; the removed overhead decorations do not expose a ticket action.
+
+The only working paid game is the Hedge Maze. Its staffed entrance now gains a dark-rimmed amber floor cue instead of a distant sales booth. Its radius is 1.335 walking metres, below the 1.56 m from the marked centre to the first maze wall, and smaller than the normal walking-goal ring. It appears only near the valid staffed lobby and disappears once inside. The same localized near-entry offer and confirmation still require an explicit second action before charging five **earned in-game** coins; no prices, wallets, payouts, checkpoints or save schema were changed. Other installations are visual only, with no purchasing rings.
+
+Reproduction:
+- `node qa/free-walk-city/fair-attendants.cjs` checks the real field in day and night, ten retained routes, nineteen places to staff, all five freed footprint centres, and the single dark-rimmed non-colliding ring.
+- `node qa/free-walk-city/fair-entry-ring-render.cjs OUTPUT_DIR` captures the real map at 393×852 in day and night; both amber color increase and inherited approach lists are asserted. This rendering fixture forces only the ring visible for consistent comparison; actual proximity is tested in the native app separately.
+- `node qa/free-walk-city/fair-maze-wallet-atomic.cjs`: same-save locking, independent profile, concurrent earnings/shop/checkpoint, single payout and orphan recovery.
+- `node qa/free-walk-city/fair-staffed-entry.cjs` verifies touch walking over the ring, no payment or navigation on approach, and real menu-to-maze entry. Night starts without fare, tests rejection without debit, then earns funds before testing successful confirmation. A physical iPhone was not used.
+
+No publish/cache/version bump or owner screenshot. At release refresh cache keys for the map, the walking code and the maze script.
+
+Verified staged results: the native input path above passed daylight and night with `GOTR_FAIR_INPUT_ONLY=1` (real menu, town physics, native touchscreen packets, maze UI and wallet; software renderer's warm-up/draw disabled to avoid starving input). Crossing the ring spent nothing and neither relocated the player nor opened the map. Night insufficient funds was declined; earning fare and confirming charged exactly 5. The independent actual WebGL render shows the amber ring clearly by day and night (17,958 and 17,923 amber pixels versus 0). Original aerial solid normals, colors, positions and overhead batch position bytes matched; no changed city object or light phases outside Fair. No named or story walking target overlaps the 1.335 m radius.

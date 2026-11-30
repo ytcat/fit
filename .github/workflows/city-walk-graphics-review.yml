@@ -1,0 +1,40 @@
+name: Walking city art and Fair entry
+on:
+  pull_request:
+    paths:
+      - 'adventure/gloryland-map.js'
+      - 'adventure/free-walk/**'
+      - 'adventure/story/city-trees.js'
+      - '.github/workflows/city-walk-graphics-review.yml'
+permissions:
+  contents: read
+jobs:
+  walking-art:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        script:
+          - node qa/free-walk-city/city-roof-seams-geometry.cjs
+          - node qa/free-walk-city/fair-attendants.cjs
+          - node qa/free-walk-city/fair-entry-ring-render.cjs "$RUNNER_TEMP/fair-ring"
+          - GOTR_FAIR_INPUT_ONLY=1 FAIR_TEST_HOUR=morning node qa/free-walk-city/fair-staffed-entry.cjs
+          - GOTR_FAIR_INPUT_ONLY=1 FAIR_TEST_HOUR=night node qa/free-walk-city/fair-staffed-entry.cjs
+          - node qa/free-walk-city/park-tree-render.cjs "$RUNNER_TEMP/park-normal.png" normal
+          - node qa/free-walk-city/park-tree-render.cjs "$RUNNER_TEMP/park-low.png" low
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: git fetch --no-tags --depth=1 origin 89169b6e1b7234afdf2e4dc079e450f8f60fcd53
+      - run: |
+          tools="$RUNNER_TEMP/fit-playwright"
+          npm install --prefix "$tools" --no-save playwright@1.56.1
+          "$tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$tools/node_modules" >> "$GITHUB_ENV"
+      - run: ${{ matrix.script }}
