@@ -33,6 +33,16 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{ser
   const actual=await p.evaluate(()=>({dir:getComputedStyle(document.querySelector('.adv-live-map')).direction,bad:[...document.querySelectorAll('.adv-live-actions button:not([hidden])')].some(b=>{const {width,height,left,right,top,bottom}=b.getBoundingClientRect();return width<43||height<43||left<0||right>innerWidth+.5||top<0||bottom>innerHeight+.5;})}));
   assert.deepEqual(actual,{dir:'ltr',bad:false});await go.tap();
   assert.deepEqual(await p.evaluate(()=>[chosen.step,chosen.id,chosen.points[0].x,chosen.points[0].z]),['dream_gym_talk','bruno',9,12]);
+  if(lang==='en'){
+   await p.waitForTimeout(1100); // existing 3D camera settles on the current route
+   const b=await stage.boundingBox();assert.ok(b);
+   await p.touchscreen.tap(b.x+b.width/2-19,b.y+b.height/2+25);
+   await p.waitForFunction(()=>document.querySelector('.adv-live-caption').textContent.startsWith('Picked point'));
+   await go.tap();
+   const picked=await p.evaluate(()=>({id:chosen.id,story:chosen.story,start:chosen.points[0],requested:chosen.requested}));
+   assert.equal(picked.id,null);assert.equal(picked.story,false);
+   assert.deepEqual(picked.start,{x:9,z:12});assert.ok(Number.isFinite(picked.requested.x)&&Number.isFinite(picked.requested.z));
+  }
   console.log('PASS touch map labels, next mission preview and Go in '+lang+' '+w+'x'+h);await p.close();
  }
  }finally{await browser.close();server.close();}
