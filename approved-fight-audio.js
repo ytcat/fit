@@ -10,27 +10,47 @@
     // Approved bell, glove impact and KO applause are not imported yet (docs/audio/approved-sounds-integration.md);
     // until their exact files exist the existing sounds play.
   });
-  let audioContext=null,loading=null;
+  // Separate each audio owner's operations even if another owner shares its AudioContext.
+  // A fetch/decode cannot be canceled by replacing audio.ctx, so test identity before
+  // advancing to AAC or writing, and only clear the slot that owns this operation.
+  const owners=new WeakMap();
+  const entries=Object.entries(paths);
   function preload(audio) {
-    if (!audio || audio.muted) return Promise.resolve(false);
-    const ctx=audio.ctx; // created by the app's own gesture unlock; never created here
-    if(!ctx)return Promise.resolve(false);
-    if(audioContext===ctx&&!loading)return Promise.resolve(true);
-    if(loading&&audioContext===ctx)return loading;
-    audioContext=ctx;
-    loading=Promise.all(Object.entries(paths).map(async ([key,urls]) => {
-      for(const url of [].concat(urls)){
-        try {
-          const response=await fetch(url,{cache:'force-cache'});
+    if(!audio||audio.muted)return Promise.resolve(false);
+    const ctx=audio.ctx,samples=audio.samples; // the app already created these; do not unlock here
+    if(!ctx||ctx.state==='closed'||!samples||typeof ctx.decodeAudioData!=='function')return Promise.resolve(false);
+    let contexts=owners.get(audio);
+    if(!contexts)owners.set(audio,contexts=new WeakMap());
+    let state=contexts.get(ctx);
+    if(!state||state.samples!==samples)contexts.set(ctx,state={samples,tried:new Set(),pending:null});
+    if(state.pending)return state.pending;
+    const missing=entries.filter(([key])=>!samples.has('approved:'+key));
+    if(!missing.length)return Promise.resolve(true);
+    const current=()=> audio.ctx===ctx&&audio.samples===samples&&!audio.muted&&ctx.state!=='closed'&&contexts.get(ctx)===state;
+    const operation=Promise.all(missing.map(async ([key,urls])=>{
+      const sample='approved:'+key;
+      for(const url of urls){
+        if(!current()||samples.has(sample))return;
+        try{
+          // First use keeps the normal cache. A miss must not stick to a stale
+          // HTTP error response when the network returns (offline pack is unchanged).
+          const cache=state.tried.has(url)?'reload':'force-cache';
+          state.tried.add(url);
+          const response=await fetch(url,{cache});
+          if(!current())return;
           if(!response.ok)continue;
           const file=await response.arrayBuffer();
+          if(!current())return;
           const decoded=await new Promise((ok,bad)=>{const p=ctx.decodeAudioData(file,ok,bad);if(p?.then)p.then(ok,bad);});
-          if(audio.ctx===ctx)audio.samples.set('approved:'+key,decoded);
+          if(current()&&!samples.has(sample))samples.set(sample,decoded);
           return;
-        }catch(_) { /* try the next copy; never replace with unapproved audio */ }
+        }catch(_) { /* AAC is the same approved recording, never a replacement sound. */ }
       }
-    })).then(()=>true).finally(()=>{loading=null;});
-    return loading;
+    })).then(()=>current()&&entries.every(([key])=>samples.has('approved:'+key))).finally(()=>{
+      if(state.pending===operation)state.pending=null;
+    });
+    state.pending=operation;
+    return operation;
   }
   function play(audio,key,volume) {
     if(!audio || audio.muted || !audio.samples?.has('approved:'+key))return false;
