@@ -1,0 +1,7 @@
+# One City map: navigation on the existing 3D view
+
+**WIP, not released.** [Owner feedback on the two maps](https://github.com/ytcat/fit/issues/49#issuecomment-7278980502). The owner's clarification: keep the existing 3D map unchanged; there must be only one map in game. Do not redesign the map, its art or camera; do not substitute a wireframe or schematic.
+
+- The walking mode mounts the same `AdventureUI.render` 3D view, with the same city source, pin art, camera projection, daylight control and pan/pinch. The live overlay uses the exact walking position, the shared real-street planner, a named Otto marker and small progressively revealed blue dots. Go activates the route and returns to the exact same walking position. The mission target remains the actual story objective, not whatever district the player is in.
+- Based on the separately gated bus-hotfix candidate runtime. Do not publish this WIP or mix it into the opening handoff PR before its gates. Rebase on verified main after the hotfix. No version change on this checkpoint.
+- Local path, story flow, syntax and diff checks passed. Next: `qa/free-walk-city/map-live-3d.cjs en`, then he/ru; inspect actual 3D view on phone-size render, route direction and dot visibility, resize/long labels, arbitrary tap target, and repeated open/close memory. Retire the inactive 2D view and replace its QA fixture with the real map flow before forming a release candidate.

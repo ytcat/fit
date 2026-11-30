@@ -1,0 +1,43 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const {CareerStore}=require('../../career-progress.js');
+const {serve}=require('./serve.cjs');
+
+(async()=>{
+  const server=await serve();
+  const browser=await chromium.launch({executablePath:process.env.GOTR_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--enable-unsafe-swiftshader']});
+  try {
+    const language=process.argv[2]||'en', portrait=language!=='ru';
+    const page=await browser.newPage({isMobile:true,hasTouch:true,viewport:portrait?{width:393,height:852}:{width:852,height:393},serviceWorkers:'block'});
+    const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    const values=new Map(),seed=new CareerStore({getItem:key=>values.get(key)??null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)});
+    await seed.withWrite(()=>seed.create('Disposable one-map QA'));
+    assert.ok((await seed.actionAsync({type:'adventure',adventure:'story',step:'dream_arrival'})).ok);
+    await page.addInitScript(({key,value,language})=>{
+      if(!localStorage.getItem(key))localStorage.setItem(key,value);
+      localStorage.setItem('shadowbox-language',language);
+    },{key:seed.key,value:values.get(seed.key),language});
+    await page.goto('http://localhost:'+server.address().port+'/?gfx=low',{waitUntil:'domcontentloaded',timeout:80000});
+    await page.locator('.first-menu [data-entry=adventure]').tap({timeout:90000});
+    await page.locator('.first-menu [data-adventure-action=continue]').tap({timeout:90000});
+    await page.waitForFunction(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy,null,{timeout:120000});
+    const before=await page.evaluate(()=>FreeWalk.snapshot().s);
+    await page.locator('.fw-exit').tap();
+    await page.locator('.adv-live-map .adv-stage canvas.adv-canvas').waitFor({state:'visible',timeout:80000});
+    assert.equal(await page.locator('.fw-map-board').count(),0,'no separate schematic map');
+    assert.equal(await page.locator('.adv-live-map .adv-stage canvas.adv-canvas').count(),1);
+    await page.locator('.adv-live-next').tap();
+    await page.waitForFunction(()=>+document.querySelector('.adv-live-map .adv-stage').dataset.routeDots>4);
+    assert.match(await page.locator('.adv-live-caption').textContent(),language==='en'?/Bruno’s gym/:language==='he'?/ברונו/:/Бруно/);
+    if(process.env.GOTR_MAP_SCREENSHOT)await page.screenshot({path:process.env.GOTR_MAP_SCREENSHOT});
+    await page.locator('.adv-live-go').tap();
+    await page.waitForFunction(()=>!FreeWalk.snapshot().mapOpen&&FreeWalk.snapshot().manual?.id==='bruno');
+    const after=await page.evaluate(()=>FreeWalk.snapshot());
+    assert.equal(after.s.x,before.x);assert.equal(after.s.z,before.z);
+    assert.equal(after.manual.step,'dream_gym_talk');
+    assert.equal(await page.locator('.adv-live-map').count(),0,'return to the same walk');
+    assert.deepEqual(errors,[]);
+    console.log('PASS shared 3D map / localized route / Go preserves exact walking position',language);
+  } finally {await browser.close();server.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

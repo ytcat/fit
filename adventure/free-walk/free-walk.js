@@ -376,18 +376,20 @@
         const plan=storyPlan(), id=plan.target, point=id&&T.targets[id];
         return point&&plan.step?{...point,id,step:plan.step}:null;
       };
-      const city=N.view(T,R.s,{
-        plan:R.cityPlan,active:R.userNav,hasActive:()=>!!R.userNav,lang,metres:n=>t('metres',{n}),label:targetName,nextMission,
+      const city=window.AdventureUI?.mountNavigation?.({store:game()?.store,app:app(),navigation:{
+        player:R.s,scale:T.S,active:R.userNav,
+        target:id=>T.targets[id]||T.places.find(p=>p.id===id)?.spawn,
+        preview:point=>R.cityPlan.find(R.s,point),
+        height:(x,z)=>T.grid.top(x,z),
+        metres:n=>t('metres',{n}),label:targetName,nextMission,
         go:route=>{
           if(route.story){const next=nextMission();if(!next||route.id!==next.id||route.step!==next.step)return;}
           R.userNav=route;R.prevD=null;
           hideCityMap(true);resetRoute();if(!R.arrived)showRouteHelp();
         },
         close:()=>hideCityMap(true),
-        home:()=>{close('quiet');window.GameMainMenu?.show();},
-        story:()=>{close('quiet');game()?.home?.({story:true});},
-        clear:()=>{R.userNav=null;paintRouteHelp();R.prevD=R.destination&&T.targets[R.destination]?Math.hypot(T.targets[R.destination].x-R.s.x,T.targets[R.destination].z-R.s.z):null;resetRoute();}
-      });
+        story:()=>{close('quiet');game()?.home?.({story:true});}
+      }});
       if(!city)return;
       R.cityMap=city;d.dataset.map='on';d.append(city.box);city.paint();city.focus();
       const at=preset?.story?nextMission():preset?.id?T.targets[preset.id]:preset;
