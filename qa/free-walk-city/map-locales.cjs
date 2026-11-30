@@ -15,17 +15,43 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{ser
   await p.evaluate(lang=>{
    THREE.WebGLRenderer=class{constructor(){this.domElement=document.createElement('canvas');this.shadowMap={};}setPixelRatio(){}setSize(){}render(_scene,camera){camera.updateMatrixWorld();}dispose(){}};
    const C=FreeWalkCore,N=FreeWalkNav,nx=64,nz=64,grid=C.grid({nx,nz,walk:new Uint8Array(nx*nz).fill(1),heights:new Float32Array(nx*nz),x0:0,z0:0,cell:1});
-   const s={x:9,z:12,ry:.5},bruno={x:32,z:35,id:'bruno',step:'dream_gym_talk'},otto={x:40,z:37,id:'otto'};
+   const s={x:9,z:12,ry:.5},bruno={x:31,z:6,id:'bruno',step:'dream_gym_talk'},otto={x:47,z:12,id:'otto'},fair={x:13,z:17,id:'fair'},market={x:42,z:3,id:'market'};
    const planner=N.planner(grid,{nodes:[],edges:[]});
-   window.GlorylandMap={build:()=>({bounds:{x0:0,x1:64,z0:0,z1:64},layout:{scale:1,blockY:.45},places:[],focusShadows(){},update(){},dispose(){}})};
+   window.GlorylandMap={build:()=>({bounds:{x0:0,x1:64,z0:0,z1:64},layout:{scale:1,blockY:.45},places:[{id:'oldtown',kind:'chapter',anchor:new THREE.Vector3(31,.5,6)},...([fair,market].map(q=>({...q,kind:'place',anchor:new THREE.Vector3(q.x,.5,q.z)})))],focusShadows(){},update(){},dispose(){}})};
    const view=AdventureUI.mountNavigation({store:{game:()=>({})},app:{lang},navigation:{
-    player:s,scale:1,target:id=>id==='otto'?otto:null,preview:p=>planner.find(s,p),height:()=>0,
-    metres:n=>C.text(lang,'metres',{n}),label:id=>C.text(lang,id),nextMission:()=>bruno,go:x=>{window.chosen=x;},close(){},story(){}
+    player:s,scale:1,target:id=>({otto,bruno,fair,market})[id],preview:p=>planner.find(s,p),height:()=>0,
+    metres:n=>C.text(lang,'metres',{n}),label:id=>C.text(lang,id)!==id?C.text(lang,id):null,nextMission:()=>bruno,go:x=>{window.chosen=x;},close(){},story(){}
    }});
    document.body.append(view.box);window.mapReview=view;
   },lang);
   const next=p.getByRole('button',{name:mission,exact:true}),go=p.locator('.adv-live-go');
-  assert.ok(await go.isHidden());await p.locator('.adv-stage .adv-canvas').waitFor();await next.tap();assert.ok(await go.isEnabled());
+  assert.ok(await go.isHidden());await p.locator('.adv-stage .adv-canvas').waitFor();
+  assert.equal(await p.locator('.adv-live-map .adv-pin .adv-tag').count(),0,'named labels never float over the map');
+  assert.equal(await p.locator('.adv-live-map .adv-pin svg').count(),4);
+  assert.equal(await p.locator('.adv-map-zoom').count(),2);assert.equal(await p.locator('.adv-live-go').count(),1);
+  assert.equal(await p.locator('.adv-live-map .adv-seg,.adv-live-map .adv-route-tool').count(),0);
+  const shop=p.locator('.adv-live-map .adv-pin[data-place=otto]'),fair=p.locator('.adv-live-map .adv-pin[data-place=fair]');
+  const shopNames=['Otto Boxing Shop','חנות האיגרוף של אוטו','Боксёрский магазин Отто'];
+  const name=shopNames[['en','he','ru'].indexOf(lang)];
+  assert.equal(await shop.getAttribute('aria-label'),name);
+  const box=await shop.boundingBox();assert.ok(box.width>=44&&box.height>=44);
+  await shop.tap();assert.ok((await p.locator('.adv-live-caption').textContent()).startsWith(name));
+  assert.equal(await shop.getAttribute('aria-pressed'),'true');
+  assert.equal(await p.evaluate(()=>window.chosen),undefined,'selecting a pin never commits travel');
+  await p.locator('.adv-map-zoom').last().tap();
+  await shop.tap();assert.ok(await go.isHidden(),'tapping the selected icon clears preview');
+  await shop.focus();await p.keyboard.press('Enter');assert.ok(await go.isVisible());
+  await p.locator('.adv-map-zoom').last().tap();
+  await fair.focus();await p.keyboard.press('Space');assert.equal(await fair.getAttribute('aria-pressed'),'true');assert.equal(await shop.getAttribute('aria-pressed'),'false');
+  await p.evaluate(()=>{window.inputTrace=[];for(const type of ['pointerdown','pointerup','lostpointercapture','click'])document.addEventListener(type,e=>inputTrace.push([type,e.target.className?.baseVal||e.target.className,e.pointerId,e.clientX,e.clientY]),true);});
+  await p.locator('.adv-map-zoom').last().tap();
+  const area=await fair.boundingBox();assert.ok(area.width>=44&&area.height>=44);
+  const cdp=await p.context().newCDPSession(p);
+  const dispatch=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+  const at={id:1,x:Math.round(area.x+area.width/2),y:Math.round(area.y+area.height/2)};
+  await dispatch('touchStart',[at]);await dispatch('touchMove',[{...at,x:at.x+32,y:at.y+14}]);await dispatch('touchEnd',[]);
+  assert.equal(await fair.getAttribute('aria-pressed'),'true','dragging from a pin must not select or clear it');
+  await next.tap();try{await p.waitForFunction(()=>document.querySelector('.adv-live-next')?.getAttribute('aria-pressed')==='true',null,{timeout:3000});}catch(e){console.log(await p.evaluate(()=>({trace:inputTrace,caption:document.querySelector('.adv-live-caption').textContent,next:document.querySelector('.adv-live-next').getBoundingClientRect().toJSON()})));throw e;}assert.ok(await go.isEnabled());
   const caption=await p.locator('.adv-live-caption').textContent();assert.ok(caption.startsWith(title),caption);
   const stage=p.locator('.adv-live-map .adv-stage'), first=+(await stage.getAttribute('data-route-revealed')), total=+(await stage.getAttribute('data-route-dots'));
   assert.ok(first<total&&total>=4,'progressive reveal starts at the player, not all at once');
@@ -43,6 +69,14 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{ser
    assert.equal(picked.id,null);assert.equal(picked.story,false);
    assert.deepEqual(picked.start,{x:9,z:12});assert.ok(Number.isFinite(picked.requested.x)&&Number.isFinite(picked.requested.z));
   }
+  await p.evaluate(()=>{window.chosen=null;mapReview.select(null);});
+  assert.ok(await go.isHidden());
+  const pre=await next.boundingBox();
+  await next.tap(); // The two-button row becomes three after touch release.
+  await p.waitForFunction(()=>document.querySelector('.adv-live-next')?.getAttribute('aria-pressed')==='true');
+  await go.evaluate((b,at)=>b.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1,clientX:at.x+at.width/2,clientY:at.y+at.height/2})),pre);
+  assert.equal(await p.evaluate(()=>window.chosen),null,'the Next touch compatibility click cannot activate newly visible Go');
+  await go.focus();await p.keyboard.press('Enter');assert.equal(await p.evaluate(()=>window.chosen?.id),'bruno','real keyboard Go still commits');
   console.log('PASS touch map labels, next mission preview and Go in '+lang+' '+w+'x'+h);await p.close();
  }
  }finally{await browser.close();server.close();}

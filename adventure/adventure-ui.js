@@ -32,17 +32,40 @@
     return loader;
   }
   const VIEW = { yaw: .24, pitch: .9 };
+  const PIN_MARK={
+    otto:'M3 9h18l-2-5H5z M4 9v10h16V9 M9 19v-6h6v6 M5 9c0 3 4 3 4 0m0 0c0 3 3 3 3 0m0 0c0 3 3 3 3 0m0 0c0 3 4 3 4 0',
+    bruno:'M8 14V8a2 2 0 0 1 4 0V6a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v5c0 3-1 5-2 6v2H9v-3L5 12a2 2 0 1 1 3-2 M9 17h9',
+    market:'M3 10h18l-2 9H5z M8 10l3-6m5 6l-3-6 M9 13v3m3-3v3m3-3v3',
+    docks:'M8 17l4 3 4-3m-9-5v2c0 3 2 5 5 5s5-2 5-5v-2 M12 8v12m-4-8h8 M12 4a2 2 0 1 0 0 4a2 2 0 0 0 0-4',
+    downtown:'M4 20V8h6V4h6v7h4v9z M7 11v2m0 3v1m6-10v2m0 3v2m4 1v2',
+    neon:'M5 14h14 M6 17h12 M12 3v2m-7 1 2 2m12-2-2 2 M7 14a5 5 0 0 1 10 0',
+    dome:'M3 17h18 M5 17a7 7 0 0 1 14 0 M8 20h8 M12 7v-3',
+    hill:'M3 20 10 7l3 5 2-4 6 12z M8 11l2 2 2-2 M15 8V4h5l-2 2 2 2z',
+    tech:'M6 6h12v12H6z M9 9h6v6H9z M8 3v3m4-3v3m4-3v3 M8 18v3m4-3v3m4-3v3 M3 8h3m-3 4h3m-3 4h3m12-8h3m-3 4h3m-3 4h3',
+    cove:'M3 17h18c-1 3-4 3-6 2-2 1-4 1-6 0-2 1-4 1-6-2zm9-3V4l6 10zm-2 0H6l4-6z',
+    fort:'M4 20V5h3v3h3V5h4v3h3V5h3v15z M10 20v-5h4v5'
+  };
+  const makeIcon=id=>{
+    const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),shape=document.createElementNS(ns,'path');
+    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
+    shape.setAttribute('d',id==='fair'?'M12 16a7 7 0 1 0 0-14a7 7 0 0 0 0 14z M12 9l-6 12m6-12 6 12M4 21h16 M5 9h14M12 2v14':PIN_MARK[id]||PIN_MARK.downtown);
+    svg.append(shape);return svg;
+  };
   function render(ctx) {
     const { modal, store, app, el, button, change, startFight, startTraining, navigation } = ctx;
     const lang = copy[app.lang] ? app.lang : 'en', w = copy[lang], T = o => o ? (o[lang] || o.en) : '';
     const venueName = id => window.GameVenues?.catalog?.find(v => v.id === id)?.names?.[lang] || id;
     const reduced = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    // Navigation keeps the street renderer alive underneath. Safari does not
+    // expose deviceMemory, so budget this second framebuffer by input type,
+    // not by the presence of a Chromium-only hint. Keep the exact same model.
+    const handheld = !!navigation && !!window.matchMedia?.('(pointer: coarse)').matches;
     modal.classList.add('adv-dialog');
     let routing=!!navigation, startingWalk=false, previewRoute=null, previewError=false;
     const stage = el('div', 'adv-stage'), status = el('p', 'adv-status', w.loading), pinsEl = el('div', 'adv-pins'), card = el('section', 'adv-card');
     card.hidden = true; card.setAttribute('aria-live', 'polite');
     const tools = el('div', 'adv-tools'), seg = el('div', 'adv-seg'), dayB = button(w.day, () => setTime('day'), 'adv-seg-b'), nightB = button(w.night, () => setTime('night'), 'adv-seg-b'), allB = button(w.all, () => { card.hidden = true; setRouting(!!window.FreeWalkNav); fly(home()); }, 'adv-chip');
-    seg.append(dayB, nightB); tools.append(seg, allB);
+    if(!navigation){seg.append(dayB, nightB);tools.append(seg,allB);}
     // GOTR-0118: free walk across the whole town, any time (resumes where the player last walked)
     const navWords=L({route:'Route',next:'Next mission',you:'You',tap:'Tap a place or street to plan a walk'}, {route:'מסלול',next:'המשימה הבאה',you:'אתה כאן',tap:'בחרו מקום או רחוב כדי לתכנן הליכה'}, {route:'Маршрут',next:'Следующее задание',you:'Вы здесь',tap:'Нажмите на место или улицу'});
     const nav=navWords[lang], marker=el('span','adv-player-spot',nav.you), routeHint=el('span','adv-route-hint',nav.tap);
@@ -55,27 +78,58 @@
       tools.append(routeB);
       if(window.FreeWalk.storyDestination?.())tools.append(button(nav.next,()=>routeFrom({story:true}),'adv-chip adv-next-mission'));
     }
-    const N=window.FreeWalkNav, label=key=>N.text(lang,key);
-    const navTools=el('div','adv-live-nav'), caption=el('p','adv-live-caption'), go=button(navigation?label('go'):'',()=>previewRoute&&navigation?.go(previewRoute),'adv-chip adv-live-go');
-    const next=button(navigation?label('next'):'',()=>{const p=navigation?.nextMission();if(p)routeFrom({story:true});},'adv-chip adv-live-next');
-    const back=button(navigation?label('close'):'',()=>navigation?.close(),'adv-chip adv-live-back');
-    const story=button(navigation?label('story'):'',()=>navigation?.story?.(),'adv-chip');
+    const N=window.FreeWalkNav,label=key=>N.text(lang,key);
+    // Selecting Next may reveal Go under the same finger. Safari/Chromium
+    // can retarget the compatibility click after the footer reflows. Share the
+    // touch receipt across controls, not just the original touched button.
+    let navTouchEcho=null;
+    const rememberNavTouch=ev=>{navTouchEcho={x:ev.clientX,y:ev.clientY};};
+    const isNavEcho=ev=>navTouchEcho&&ev&&(ev.detail||ev.pointerType==='touch')&&Math.hypot(ev.clientX-navTouchEcho.x,ev.clientY-navTouchEcho.y)<6;
+    const navButton=(text,act,cls)=>{
+      let down=null;
+      const b=button(text,ev=>{
+        if(!b.disabled&&!isNavEcho(ev))act();
+      },cls);
+      // A touch after dragging/capturing the map may deliver pointer events
+      // without a compatibility click. Handle one true tap, not both events.
+      b.addEventListener('pointerdown',ev=>{navTouchEcho=null;if(ev.pointerType==='touch'&&!b.disabled)down={id:ev.pointerId,x:ev.clientX,y:ev.clientY};});
+      b.addEventListener('pointercancel',ev=>{if(ev.pointerId===down?.id)down=null;});
+      b.addEventListener('pointerup',ev=>{
+        if(ev.pointerId!==down?.id)return;
+        const p=down,r=b.getBoundingClientRect();down=null;
+        rememberNavTouch(ev);
+        if(!b.disabled&&Math.hypot(ev.clientX-p.x,ev.clientY-p.y)<9&&ev.clientX>=r.left&&ev.clientX<=r.right&&ev.clientY>=r.top&&ev.clientY<=r.bottom)act();
+      });
+      return b;
+    };
+    const navTools=el('div','adv-live-nav'),caption=el('p','adv-live-caption');
+    const go=navButton(navigation?label('go'):'',()=>previewRoute&&navigation?.go(previewRoute),'adv-chip adv-live-go');
+    const next=navButton(navigation?label('next'):'',()=>{const p=navigation?.nextMission();if(p)routeFrom({story:true});},'adv-chip adv-live-next');
+    const back=navButton(navigation?label('close'):'',()=>navigation?.close(),'adv-chip adv-live-back');
+    const zoom=(factor,sign,key)=>{
+      const b=navButton(sign,()=>{if(!camera||lost)return;goal=null;cam.dist*=factor;clamp();apply();},'adv-chip adv-map-zoom');
+      b.setAttribute('aria-label',label(key));return b;
+    };
     const actions=el('div','adv-live-actions');
     if(navigation){
       stage.dataset.routing='on';
       caption.setAttribute('role','status');go.disabled=true;go.hidden=true;
-      next.hidden=!navigation.nextMission();story.hidden=!navigation.story;
-      actions.append(next,story,back,go);navTools.append(caption,actions);
+      next.hidden=!navigation.nextMission();
+      tools.append(zoom(.80,'+','more'),zoom(1.25,'−','less'));
+      actions.append(back,next,go);navTools.append(caption,actions);
     }
     stage.append(status,pinsEl,marker,routeHint,tools);
     function setRouting(on){
       routing=on;stage.dataset.routing=on?'on':'off';routeB.setAttribute('aria-pressed',String(on));routeHint.hidden=!on;
-      if(on)card.hidden=true;dirty=true;
+      if(on)card.hidden=true;dirty=pinsDirty=true;
     }
     async function routeFrom(p){
       if(!alive)return;
       if(navigation){
         const point=p.story?navigation.nextMission():p.id?navigation.target(p.id):p;
+        if(p.id&&!p.story&&!previewRoute?.story&&previewRoute?.id===p.id){
+          previewRoute=null;previewError=false;repaintNavigation();drawPreview(false);return;
+        }
         pickRoute(point,p.id||point?.id||null,p.story?point?.step:null);return;
       }
       if(startingWalk||!window.FreeWalk)return;
@@ -94,6 +148,8 @@
     if(navigation)modal.append(stage,navTools);else modal.append(stage, card, el('p', 'adv-hint', w.hint));
     let alive = true, renderer = null, scene = null, camera = null, map = null, raf = 0, goal = null, time = store.game()?.adventureTime === 'night' ? 'night' : 'day', last = 0, dirty = true, idleAt = performance.now();
     const cam = { x: 0, z: 0, dist: 280, ...VIEW };
+    let pinsDirty=true, shadowsDirty=true, lastShadow=-Infinity, lost=false, boxW=0, boxH=0, boxRatio=0;
+    const disposeMap=()=>{if(!map)return;map.sun?.shadow?.dispose?.();map.dispose();map=null;};
     const portrait = () => stage.clientWidth / Math.max(1, stage.clientHeight) < .9;
     const home = () => {
       if(routing&&!navigation){
@@ -106,20 +162,29 @@
     function cleanup() {
       if(!alive)return;
       alive = false; cancelAnimationFrame(raf); window.removeEventListener('resize', resize); stage.__ro?.disconnect();
-      routeTimers.forEach(clearTimeout);routeTimers=[];clearRoute3d(); if (map) map.dispose(); map = null;
-      if (renderer) { renderer.dispose(); renderer.forceContextLoss?.(); renderer.domElement.remove(); } renderer = null; scene = null;
+      routeTimers.forEach(clearTimeout);routeTimers=[];clearRoute3d();ptrs.clear();disposeMap();
+      if (renderer) { renderer.domElement.removeEventListener('webglcontextlost',contextLost); renderer.domElement.removeEventListener('webglcontextrestored',contextRestored); renderer.dispose(); renderer.forceContextLoss?.(); renderer.domElement.remove(); } renderer = null; scene = null;
     }
     modal.adventureCleanup = cleanup;
     function apply() {
       if (!camera) return; idleAt = performance.now();
       const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
       camera.position.set(cam.x + Math.sin(cam.yaw) * cp * cam.dist, sp * cam.dist, cam.z + Math.cos(cam.yaw) * cp * cam.dist); camera.lookAt(cam.x, 0, cam.z);
-      if (map) { map.focusShadows(cam.x, cam.z - cam.dist * .05, Math.max(26, cam.dist * .62)); renderer.shadowMap.needsUpdate = true; if (scene.fog) { scene.fog.near = cam.dist * .85; scene.fog.far = cam.dist * 2.6 + 120; } }
-      dirty = true;
+      if (map&&scene.fog) { scene.fog.near = cam.dist * .85; scene.fog.far = cam.dist * 2.6 + 120; }
+      dirty = pinsDirty = shadowsDirty = true;
     }
     function clamp() { cam.dist = Math.min(routing ? 1020 : 330, Math.max(34, cam.dist)); if (map) { const b = map.bounds; cam.x = Math.min(b.x1, Math.max(b.x0, cam.x)); cam.z = Math.min(b.z1, Math.max(b.z0, cam.z)); } }
     function fly(f) { if (!f) return; if (reduced) { Object.assign(cam, { x: f.x, z: f.z, dist: f.dist }); clamp(); apply(); } else goal = { ...f, t: 0, from: { x: cam.x, z: cam.z, dist: cam.dist } }; }
-    function resize() { if (!renderer) return; const W = stage.clientWidth, H = stage.clientHeight; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); for (const p of pins) p.tag._w = 0; apply(); }
+    function resize() {
+      if (!renderer||lost) return;
+      const W=stage.clientWidth,H=stage.clientHeight;
+      if(!W||!H)return;
+      const ratio=Math.min(window.devicePixelRatio||1,handheld?1.25:1.75,handheld?Math.sqrt(640000/(W*H)):Infinity);
+      if(ratio!==boxRatio){renderer.setPixelRatio(ratio);boxRatio=ratio;}
+      if(W===boxW&&H===boxH)return;
+      renderer.setSize(W,H,false);boxW=W;boxH=H;
+      camera.aspect=W/H;camera.updateProjectionMatrix();for(const p of pins)if(p.tag)p.tag._w=0;apply();
+    }
     let pins = [];
     const CHAPTER_PIN = { 1: 'oldtown', 2: 'market', 3: 'docks', 4: 'downtown', 5: 'hill' };
     const P = () => window.AdventureProgress, game = () => store.game();
@@ -142,7 +207,21 @@
     }
     let routeTimers = [], routeGroup = null, routeMarks = [];
     // Route markers are real 3D discs on the road (depth-tested: buildings hide them), blue with a dark rim, appearing one by one.
-    function clearRoute3d() { if (routeGroup) { scene?.remove(routeGroup); routeGroup.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); } routeGroup = null; routeMarks = []; }
+    function clearRoute3d() {
+      if(routeGroup){
+        scene?.remove(routeGroup);
+        const owned=new Set();
+        routeGroup.traverse(o=>{
+          // Three retains an InstancedMesh's instance attributes until the
+          // mesh itself is disposed, not just its geometry and material.
+          if(o.isInstancedMesh)o.dispose?.();
+          if(o.geometry)owned.add(o.geometry);
+          if(o.material)owned.add(o.material);
+        });
+        for(const item of owned)item.dispose?.();
+      }
+      routeGroup=null;routeMarks=[];
+    }
     function pickRoute(point,id,step) {
       const found=point&&navigation?.preview(point);
       previewRoute=found?{...found,id,story:!!step,step,requested:{x:point.x,z:point.z}}:null;
@@ -154,6 +233,7 @@
       const name=previewRoute?N.title(previewRoute.id,lang,navigation.label):'';
       caption.textContent=previewError?label('no'):previewRoute?name+' · '+navigation.metres(Math.round(previewRoute.distance))+(previewRoute.snapped?' · '+label('closeBy'):''):label('tap');
       go.hidden=go.disabled=!previewRoute;go.dataset.dots=String(previewRoute?.points?.length||0);
+      for(const pin of pins)if(pin.icon)pin.el.setAttribute('aria-pressed',String(previewRoute?.id===pin.p.id));
       dirty=true;
     }
     function drawPreview(center) {
@@ -212,17 +292,35 @@
     function checkRoute() { const A = P(), g = game(); if (!A || !g) return; for (let n = 1; n <= 4; n++) if (A.bossWon(g, A.chapters[n - 1].boss) && !flag(n)) { playRoute(n, true); return; } }
     function makePins() {
       pinsEl.replaceChildren(); pins = [];
-      const otto=navigation?.target('otto'),S=navigation?.scale||3;
-      const list=otto?[...map.places,{id:'otto',kind:'shop',anchor:new THREE.Vector3(otto.x/S,map.layout.blockY+.2,otto.z/S)}]:map.places;
-      for (const p of list) {
-        const info = PLACES[p.id]||(p.id==='otto'?{name:L('Otto Boxing Shop','חנות האיגרוף של אוטו','Боксёрский магазин Отто')}:null); if (!info) continue;
-        const b = button('', () => routing?routeFrom({id:p.id}):select(p), 'adv-pin adv-' + p.kind + (p.state ? ' adv-' + p.state : '') + pinState(p));
-        const tag = el('span', 'adv-tag'), badge = el('span', 'adv-badge', p.kind === 'shop' ? '◇' : p.kind === 'side' ? '✦' : String(p.chapter || info.chapterOf || '')), txt = el('span', 'adv-txt');
-        txt.append(el('span', 'adv-name', T(info.name)));
-        if (p.kind === 'chapter') txt.append(el('span', 'adv-sub', T(info.sub)));
-        tag.append(badge, txt); b.append(tag, el('span', 'adv-stem'), el('span', 'adv-dot'));
-        b.setAttribute('aria-label', T(info.name)); b.dataset.place = p.id;
-        pinsEl.append(b); pins.push({ p, el: b, tag });
+      const S=navigation?.scale||3, custom=(id,kind)=>{
+        const q=navigation?.target(id);
+        return q?{id,kind,anchor:new THREE.Vector3(q.x/S,map.layout.blockY+.2,q.z/S)}:null;
+      };
+      const gym=custom('bruno','gym'),otto=custom('otto','shop');
+      const list=map.places.map(p=>p.id==='oldtown'&&gym?gym:p);
+      if(otto)list.push(otto);
+      for(const p of list){
+        const info=PLACES[p.id],name=navigation?N.title(p.id,lang,navigation.label):T(info?.name);
+        if(!name)continue;
+        const b=button('',ev=>{
+          // Native touch up on the stage owns a map-pin gesture. A keyboard
+          // click (detail 0) or mouse click still activates the real button.
+          if(navigation&&isNavEcho(ev))return;
+          if(routing)routeFrom({id:p.id});else select(p);
+        },'adv-pin adv-'+p.kind+(p.state?' adv-'+p.state:'')+pinState(p));
+        let tag=null;
+        if(navigation){
+          const icon=el('span','adv-pin-icon');icon.append(makeIcon(p.id));b.append(icon);
+          b.classList.add('adv-nav-pin');
+          b.setAttribute('aria-pressed',String(previewRoute?.id===p.id));
+        }else{
+          tag=el('span','adv-tag');
+          const badge=el('span','adv-badge',p.kind==='side'?'✦':String(p.chapter||info.chapterOf||'')),txt=el('span','adv-txt');
+          txt.append(el('span','adv-name',name));if(p.kind==='chapter')txt.append(el('span','adv-sub',T(info.sub)));
+          tag.append(badge,txt);b.append(tag,el('span','adv-stem'),el('span','adv-dot'));
+        }
+        b.setAttribute('aria-label',name);b.dataset.place=p.id;
+        pinsEl.append(b);pins.push({p,el:b,tag,icon:!!navigation});
       }
     }
     const v3 = window.THREE ? new THREE.Vector3() : null;
@@ -240,7 +338,8 @@
         const vis = v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1;
         b.classList.toggle('adv-route-visible',routing&&vis);b.style.display = vis ? '' : 'none'; if (!vis) continue;
         const sx = (v3.x + 1) / 2 * W, sy = (1 - v3.y) / 2 * H;
-        b.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) translate(-50%,-100%)`;
+        b.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) translate(-50%,${tag?'-100%':'-50%'})`;
+        if(!tag)continue;
         const half = (tag._w || (tag._w = tag.offsetWidth)) / 2, shift = Math.min(0, W - 6 - (sx + half)) + Math.max(0, 6 - (sx - half));
         tag.style.transform = shift ? `translateX(${shift.toFixed(1)}px)` : '';
       }
@@ -310,50 +409,88 @@
     }
     function setTime(t) {
       time = t; dayB.setAttribute('aria-pressed', String(t === 'day')); nightB.setAttribute('aria-pressed', String(t === 'night'));
-      if (!renderer) return;
-      if (map) map.dispose();
+      if (!renderer||lost) return;
+      disposeMap();
       const g = game(), A = P(), chNow = g && A ? (A.chapters.findIndex(c => !A.bossWon(g, c.boss)) + 1 || 5) : 1, low = (navigator.deviceMemory && navigator.deviceMemory < 4) || /[?&]gfx=low/.test(location.search); // GOTR-0061 city-gfx hook
-      map = GlorylandMap.build(scene, { time: time === 'night' ? 'night' : ({ 1: 'morning', 2: 'evening' })[chNow] || 'day', renderer, quality: low ? 'low' : 'high', lang, onArtReady: () => { dirty = true; } }); map.setCurrent?.(CHAPTER_PIN[chNow]); modal.dataset.grade = map.time || time; makePins(); apply(); if(navigation)drawPreview(false);
+      map = GlorylandMap.build(scene, { time: time === 'night' ? 'night' : ({ 1: 'morning', 2: 'evening' })[chNow] || 'day', renderer, quality: low ? 'low' : 'high', shadowSize:handheld?512:undefined, lang, onArtReady: () => { dirty = true; } }); map.setCurrent?.(CHAPTER_PIN[chNow]); modal.dataset.grade = map.time || time; makePins(); apply(); if(navigation)drawPreview(false);
     }
     // input: drag to pan, wheel / pinch to zoom
     const ptrs = new Map(); let pinch0 = 0, dist0 = 0, moved = 0, multi = false;
-    stage.addEventListener('pointerdown', ev => { idleAt = performance.now(); if (ev.target.closest('.adv-pin,.adv-tools,.adv-live-nav')) return; stage.setPointerCapture(ev.pointerId); if(!ptrs.size){moved=0;multi=false;}ptrs.set(ev.pointerId, { x: ev.clientX, y: ev.clientY }); goal = null; if (ptrs.size === 2) { multi=true; const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); dist0 = cam.dist; } });
+    stage.addEventListener('pointerdown',ev=>{
+      idleAt=performance.now();navTouchEcho=null;
+      if(lost||ev.target.closest('.adv-tools,.adv-live-nav'))return;
+      const pin=ev.target.closest('.adv-pin');
+      const pinId=navigation&&ev.pointerType==='touch'?pin?.dataset.place:null;
+      if(pin&&!pinId)return;
+      stage.setPointerCapture(ev.pointerId);
+      if(!ptrs.size){moved=0;multi=false;}
+      ptrs.set(ev.pointerId,{x:ev.clientX,y:ev.clientY,pinId});goal=null;
+      if(ptrs.size===2){multi=true;const[a,b]=[...ptrs.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);dist0=cam.dist;}
+    });
     stage.addEventListener('pointermove', ev => {
       const q = ptrs.get(ev.pointerId); if (!q || !camera) return;
       const dx = ev.clientX - q.x, dy = ev.clientY - q.y; q.x = ev.clientX; q.y = ev.clientY; moved += Math.abs(dx) + Math.abs(dy);
-      if (ptrs.size === 1) { const k = cam.dist * 2 * Math.tan(camera.fov * Math.PI / 360) / stage.clientHeight, c = Math.cos(cam.yaw), s = Math.sin(cam.yaw); cam.x -= (dx * c + dy * s / Math.sin(cam.pitch)) * k; cam.z -= (-dx * s + dy * c / Math.sin(cam.pitch)) * k; }
-      else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch0) cam.dist = dist0 * pinch0 / d; }
+      if (ptrs.size === 1) { const k = cam.dist * 2 * Math.tan(camera.fov * Math.PI / 360) / (boxH||stage.clientHeight), c = Math.cos(cam.yaw), s = Math.sin(cam.yaw); cam.x -= (dx * c + dy * s / Math.sin(cam.pitch)) * k; cam.z -= (-dx * s + dy * c / Math.sin(cam.pitch)) * k; }
+      else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch0&&d>0) cam.dist = dist0 * pinch0 / d; }
       clamp(); apply();
     });
     const up = ev => {
-      const began=ptrs.delete(ev.pointerId);if(ptrs.size<2)pinch0=0;
+      const began=ptrs.get(ev.pointerId);ptrs.delete(ev.pointerId);if(ptrs.size<2)pinch0=0;
+      if(began&&navigation&&ev.type==='pointerup'&&ev.pointerType==='touch')rememberNavTouch(ev);
       if(ev.type!=='pointerup'||!began||!routing||multi||moved>8||!map||!camera)return;
+      if(began.pinId){routeFrom({id:began.pinId});return;}
+      camera.updateMatrixWorld();
       const r=stage.getBoundingClientRect(),caster=new THREE.Raycaster(),a=new THREE.Vector3();
       caster.setFromCamera(new THREE.Vector2((ev.clientX-r.left)/r.width*2-1,1-(ev.clientY-r.top)/r.height*2),camera);
       const S=navigation?.scale||3;
       if(caster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),-map.layout.blockY),a))routeFrom({x:a.x*S,z:a.z*S});
     };
-    stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
-    stage.addEventListener('wheel', ev => { ev.preventDefault(); cam.dist *= Math.exp(ev.deltaY * .0012); clamp(); apply(); }, { passive: false });
+    stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up); stage.addEventListener('lostpointercapture', up);
+    stage.addEventListener('wheel', ev => { ev.preventDefault(); if(lost)return; cam.dist *= Math.exp(ev.deltaY * .0012); clamp(); apply(); }, { passive: false });
+    function contextLost(ev){
+      ev.preventDefault();if(!alive||lost)return;
+      lost=true;cancelAnimationFrame(raf);goal=null;
+      for(const id of ptrs.keys())if(stage.hasPointerCapture(id))stage.releasePointerCapture(id);
+      ptrs.clear();pinch0=0;
+      stage.dataset.graphics='lost';
+      status.textContent=w.failed;status.setAttribute('role','status');stage.append(status);
+      pinsEl.hidden=true;marker.hidden=true;
+    }
+    function contextRestored(){
+      if(!alive||!lost)return;
+      lost=false;delete stage.dataset.graphics;status.remove();pinsEl.hidden=false;
+      last=0;lastShadow=-Infinity;resize();apply();
+      raf=requestAnimationFrame(frame);
+    }
     function frame(now) {
-      if (!alive || !renderer) return;
-      if (stage.clientWidth && (Math.abs(stage.clientWidth / stage.clientHeight - camera.aspect) > 0.005)) resize(); // never draw a stretched map
-      raf = requestAnimationFrame(frame);
+      if (!alive || !renderer || lost) return;
       if (!modal.isConnected) { cleanup(); return; }
-      const dt = Math.min(.05, (now - (last || now)) / 1000); last = now;
+      raf=requestAnimationFrame(frame);
+      // Coalesce pan and pinch events into at most one overview draw per
+      // 32 ms (idle city animation needs at most ~16 draws/s). No redraw for
+      // stable pins on animated water, traffic, and route-dot frames.
+      const cadence=handheld?(ptrs.size||goal||dirty?32:62):0;
+      if(last&&now-last<cadence)return;
+      const dt=Math.min(handheld ? .10 : .05,(now-(last||now))/1000);last=now;
       if (goal) { const G = goal, F = G.from, far = Math.hypot(G.x - F.x, G.z - F.z); G.t = Math.min(1, G.t + dt / (1 + Math.min(.6, far / 220))); const k = G.t * G.t * (3 - 2 * G.t); cam.x = F.x + (G.x - F.x) * k; cam.z = F.z + (G.z - F.z) * k; cam.dist = F.dist + (G.dist - F.dist) * k + Math.sin(Math.PI * G.t) * Math.min(36, far * .22); if (G.t >= 1) goal = null; clamp(); apply(); idleAt = now; }
-      else if (!reduced && !ptrs.size && now - idleAt > 6000) { cam.yaw = VIEW.yaw + Math.sin((now - idleAt - 6000) * .00016) * .045; const cp = Math.cos(cam.pitch); camera.position.set(cam.x + Math.sin(cam.yaw) * cp * cam.dist, Math.sin(cam.pitch) * cam.dist, cam.z + Math.cos(cam.yaw) * cp * cam.dist); camera.lookAt(cam.x, 0, cam.z); } // idle drift: camera only, shadows untouched
+      else if (!handheld && !reduced && !ptrs.size && now - idleAt > 6000) { cam.yaw = VIEW.yaw + Math.sin((now - idleAt - 6000) * .00016) * .045; const cp = Math.cos(cam.pitch); camera.position.set(cam.x + Math.sin(cam.yaw) * cp * cam.dist, Math.sin(cam.pitch) * cam.dist, cam.z + Math.cos(cam.yaw) * cp * cam.dist); camera.lookAt(cam.x, 0, cam.z); pinsDirty=true; }
+      if(shadowsDirty&&now-lastShadow>=(handheld?100:0)){
+        map.focusShadows(cam.x,cam.z-cam.dist*.05,Math.max(26,cam.dist*.62));renderer.shadowMap.needsUpdate=true;
+        lastShadow=now;shadowsDirty=false;dirty=true;
+      }
       if (!reduced) { map.update(dt, camera, renderer); dirty = true; } else if (dirty) map.update(0, camera, renderer);
       animateRoute(performance.now());
-      if (dirty) { renderer.render(scene, camera); placePins(); dirty = false; }
+      if (dirty) { renderer.render(scene,camera);if(pinsDirty){placePins();pinsDirty=false;}dirty=false; }
     }
     loadMap().then(() => new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)))).then(() => {
       if (!alive) return;
-      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      renderer = new THREE.WebGLRenderer({ antialias: !handheld, powerPreference: handheld ? 'low-power' : 'high-performance' });
       renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
-      renderer.domElement.className = 'adv-canvas'; stage.prepend(renderer.domElement);
+      renderer.domElement.className = 'adv-canvas';
+      renderer.domElement.addEventListener('webglcontextlost',contextLost);
+      renderer.domElement.addEventListener('webglcontextrestored',contextRestored);
+      stage.prepend(renderer.domElement);
       scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(30, 1, 2, 1600);
       Object.assign(cam, home());
       setTime(time); resize(); status.remove();
@@ -368,7 +505,7 @@
         setTimeout(() => { if (alive) checkRoute(); }, 900);
         setTimeout(() => { if (alive) window.AdventureOldTown?.onOpen?.(ctx); }, 400);
       }
-    }).catch(() => { status.textContent = w.failed; });
+    }).catch(() => { if(alive)status.textContent=w.failed; });
     if(navigation){previewRoute=navigation.active||null;repaintNavigation();}
     return { select:pickRoute, paint:repaintNavigation, focus:()=>back.focus({preventScroll:true}), close:cleanup };
   }

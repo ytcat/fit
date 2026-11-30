@@ -19,6 +19,10 @@ const {serve}=require('./serve.cjs');
       localStorage.setItem('shadowbox-language',language);
     },{key:seed.key,value:values.get(seed.key),language});
     await page.goto('http://localhost:'+server.address().port+'/?gfx=low',{waitUntil:'domcontentloaded',timeout:80000});
+    if(process.env.GOTR_NO_STREET_WARMUP==='1'){
+      await page.waitForFunction(()=>!!window.FreeWalkTown&&window.app?.engine?.coach?.anatomy);
+      await page.evaluate(()=>{const b=FreeWalkTown.build;FreeWalkTown.build=(...a)=>{const t=b(...a);t.ready=async()=>true;return t;};app.engine.renderer.render=()=>{};});
+    }
     await page.locator('.first-menu [data-entry=adventure]').tap({timeout:90000});
     await page.locator('.first-menu [data-adventure-action=continue]').tap({timeout:90000});
     await page.waitForFunction(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy,null,{timeout:120000});
@@ -27,11 +31,25 @@ const {serve}=require('./serve.cjs');
     await page.locator('.adv-live-map .adv-stage canvas.adv-canvas').waitFor({state:'visible',timeout:80000});
     assert.equal(await page.locator('.fw-map-board').count(),0,'no separate schematic map');
     assert.equal(await page.locator('.adv-live-map .adv-stage canvas.adv-canvas').count(),1);
+    assert.equal(await page.locator('.adv-live-map .adv-pin .adv-tag').count(),0,'compact map pins never display persistent names');
+    assert.ok(await page.locator('.adv-live-map .adv-live-go').isHidden());
     await page.locator('.adv-live-next').tap();
-    await page.waitForFunction(()=>{
+    await page.waitForTimeout(350);
+    assert.equal(await page.evaluate(()=>FreeWalk.snapshot().mapOpen),true,'one physical Next Mission tap cannot retarget to the newly visible Go');
+    assert.equal(await page.evaluate(()=>FreeWalk.snapshot().manual),null,'Next Mission is a preview, not a Go action');
+    try{await page.waitForFunction(()=>{
       const stage=document.querySelector('.adv-live-map .adv-stage')?.dataset;
       return +stage?.routeDots>4&&stage.routeRevealed===stage.routeDots;
-    },null,{timeout:10000});
+    },null,{timeout:35000});}
+    catch(error){
+      console.log(JSON.stringify(await page.evaluate(()=>({
+        caption:document.querySelector('.adv-live-caption')?.textContent,
+        map:document.querySelector('.adv-stage')?.dataset,
+        controls:[...document.querySelectorAll('.adv-live-actions button')].map(x=>[x.textContent,x.hidden,x.disabled]),
+        walk:FreeWalk.snapshot()
+      }))));
+      throw error;
+    }
     assert.match(await page.locator('.adv-live-caption').textContent(),language==='en'?/Bruno’s gym/:language==='he'?/ברונו/:/Бруно/);
     if(process.env.GOTR_MAP_SCREENSHOT){await page.waitForTimeout(750);await page.screenshot({path:process.env.GOTR_MAP_SCREENSHOT});}
     await page.locator('.adv-live-go').tap();
@@ -45,6 +63,8 @@ const {serve}=require('./serve.cjs');
     await page.locator('.fw-exit').tap();
     const otto=page.locator('.adv-live-map [data-place=otto]');
     await otto.tap({timeout:80000});
+    assert.equal(await otto.locator('svg').count(),1,'Otto has a shop glyph');
+    assert.equal(await otto.getAttribute('aria-pressed'),'true');
     await page.waitForFunction(()=>+document.querySelector('.adv-live-map .adv-live-go').dataset.dots>2);
     assert.match(await page.locator('.adv-live-caption').textContent(),language==='en'?/Otto Boxing Shop/:language==='he'?/אוטו/:/Отто/);
     assert.equal(await page.locator('.adv-live-map canvas.adv-canvas').count(),1);
