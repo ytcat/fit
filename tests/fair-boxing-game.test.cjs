@@ -1,0 +1,12 @@
+'use strict';
+const assert=require('node:assert/strict'),G=require('../adventure/free-walk/fair-boxing-game.js');
+assert.equal(G.points(.74),1500);assert.ok(G.points(.73)>G.points(.61));
+assert.ok(G.points(.8)>=G.WIN&&G.points(.64)<G.WIN);
+assert.equal(G.needle(0),0);assert.equal(G.needle(G.PERIOD/2),1);assert.equal(G.needle(G.PERIOD),0);
+assert.ok(G.needle(0,1)>0);
+const a=G.match(),b=G.match();
+assert.equal(a.strike(Infinity),null);assert.equal(a.result(),null);
+assert.equal(a.strike(.74).best,1500);a.strike(0);a.strike(.15);
+assert.equal(a.strike(.74),null);assert.deepEqual(a.result(),{id:'boxing-machine',won:true,score:1500,punches:3});
+for(let i=0;i<3;i++)b.strike(.13);assert.equal(b.result().won,false);
+console.log('PASS three discrete swings, monotonic timing quality toward the gold zone, stable win/loss.');

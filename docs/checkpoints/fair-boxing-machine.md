@@ -1,0 +1,5 @@
+# Fair game 1: The Midnight Bell
+
+Isolated playable art and mechanics checkpoint, not released. Three timed hits on a hinged punch bag, an analog swept meter, gold sweet spot and a best score up to 1,500. 1,050 rings the bell and wins the round. Cabinet lacquer, brass rim, real bell, stitched bag, dynamic glove, reflected light and impact flashes are painted in a fully offline canvas using a cached backdrop. English/Hebrew/Russian and small portrait/landscape with large touch controls. Existing city/overhead art, assets, systems and wallet are unchanged.
+
+`FairBoxingGame.open({parent,lang,onFinish,onExit})` returns a dispose handle. Callback returns one completed result only; there is no debit, network or reward in this game module. Next: connect the actual game booth via distinct entrance ring and reuse the agreed confirm-first, earned-coin accounting pattern safely; don't present a live paid game until integrated. Basket-toss module is separate. Tests: `node tests/fair-boxing-game.test.cjs`; `node qa/fair-games/boxing-touch.cjs` (actual touch + 3 locales, rendered machine proof). No physical device test.
