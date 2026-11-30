@@ -22,6 +22,23 @@ const query = (town,yaw=0,distance=d) => cameraView(town,0,1.25,0,yaw,distance);
 const desired = query(scene());
 assert.equal(desired.yaw,0); assert.equal(desired.pitch,P); assert.equal(desired.free,d);
 
+// Procedural gym façades have a sight-only bake; every point below is
+// pedestrian-allowed. The brick must still behave like a wall, not a hill.
+const structureOnly=scene();
+let shellRays=0;
+structureOnly.gymCameraShell = {
+  near:(x,z,d)=>Math.abs(x)<20+d && Math.abs(z)<20+d,
+  top:(x,z)=>{shellRays++;return Math.abs(x)<1.2&&z>=3&&z<=5?15:-Infinity;}
+};
+const gymHit=cameraRay(structureOnly,0,1.25,0,0,P,d,false);
+assert.equal(gymHit.kind,1);
+assert.ok(gymHit.free<3.7 && gymHit.free>2);
+assert.ok(shellRays>0);
+shellRays=0;
+assert.equal(cameraRay(structureOnly,100,1.25,0,0,P,d,false).free,d);
+assert.equal(shellRays,0,'other districts do not sample the local façade grid');
+assert.equal(structureOnly.grid.allowed(0,4),true,'camera uses a separate grid');
+
 const tree = (x,y,z) => abs(x-xEye)<2.1 && abs(z-zEye)<2.1 && y>yEye-2 && y<yEye+3;
 const branch = query(scene(undefined,tree));
 assert.ok(abs(branch.yaw) >= .32, JSON.stringify(branch)); assert.equal(branch.pitch,P); assert.equal(branch.free,d);

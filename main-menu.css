@@ -66,7 +66,7 @@ body dialog.first-menu::backdrop { background: var(--menu-bg); }
   text-align: left;
   filter: drop-shadow(0 3px 3px #0009);
 }
-.first-menu-choice::before, .first-menu-choice::after {
+.first-menu .first-menu-choice::before, .first-menu .first-menu-choice::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -74,7 +74,7 @@ body dialog.first-menu::backdrop { background: var(--menu-bg); }
   clip-path: polygon(5.5% 0, 96% 0, 100% 50%, 96% 100%, 0 100%);
   background: linear-gradient(#646565, #313232);
 }
-.first-menu-choice::after { inset: 2px; background: linear-gradient(#222, #101010); }
+.first-menu .first-menu-choice::after { inset: 2px; background: linear-gradient(#222, #101010); }
 .first-menu-arrow { font-weight: 500; font-style: normal; margin-left: 8px; }
 .first-menu h1 { width: min(calc(100% - 38px), 394px); margin: 18px 0 28px; font-size: clamp(42px, 13vw, 60px); font-style: italic; }
 .first-menu h1::after { content: ''; display: block; width: 135px; height: 5px; margin-top: 8px; background: linear-gradient(90deg, var(--menu-red), transparent); }
@@ -278,14 +278,17 @@ body dialog.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) 
 .first-menu-saves{display:grid;gap:6px}
 .first-menu-saves select{width:100%}
 dialog.game-player-options{
-  width:min(calc(100% - 34px),360px);box-sizing:border-box;padding:14px;margin:auto;color:#f8f5ef;background:#10151d;
-  border:1px solid var(--gr-border,#3c4654);border-radius:12px;direction:ltr;font-family:system-ui,sans-serif;
+  width:min(calc(100% - 34px),360px);box-sizing:border-box;padding:16px;margin:auto;color:#f3fbf8;
+  background:linear-gradient(156deg,#20373a,#112329);border:1px solid #96c0bd85;
+  border-radius:18px;direction:ltr;font-family:system-ui,sans-serif;box-shadow:0 12px 44px #050a0cbf;
 }
 .game-player-options::backdrop{background:#060a12a0}
-.game-player-options h2{font-size:18px;margin:0 0 10px}
-.game-player-options .first-menu-choice{display:flex;align-items:center;justify-content:space-between;min-height:44px;width:100%;padding:6px 12px;
- color:inherit;background:#181e27;border:1px solid #49525e;border-radius:7px;cursor:pointer;text-align:left}
-.game-player-options .first-menu-choice+.first-menu-choice{margin-top:7px}
+.game-player-options h2{font-size:18px;margin:0 0 12px}
+.game-player-options .first-menu-choice{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;min-height:44px;width:100%;padding:8px 13px;
+ color:inherit;background:#182d31;border:1px solid #7397919e;border-radius:12px;cursor:pointer;text-align:left;font:600 15px/1.25 system-ui,sans-serif}
+.game-player-options .first-menu-choice:active{background:#36524b}
+.game-player-options .first-menu-choice:focus-visible{outline:2px solid #bae7d5;outline-offset:2px}
+.game-player-options .first-menu-choice+.first-menu-choice{margin-top:8px}
 @media (orientation:landscape) and (max-height:500px) {
   body dialog.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]){flex-direction:row;justify-content:center;gap:16px}
   .first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) .first-menu-scene{width:min(44vw,calc((100dvh - 32px)*393/436));--scene-width:min(44vw,calc((100dvh - 32px)*393/436))}

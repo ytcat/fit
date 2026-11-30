@@ -219,9 +219,12 @@ console.log('Vertical look: joint yaw/pitch, smooth limits, above ground, avatar
   lookPad.event('pointerup',285,805,5);
   assert.equal(lookPad.hasPointerCapture(5),false);
   assert.equal(pad.hasPointerCapture(2),true);
-  const y=r.yaw,p=r.pitchTarget;
+  const p=r.pitchTarget, onRelease={...r.s};
   ticks(18);
-  assert.ok(r.yaw===y&&r.pitchTarget===p&&lookThumb.style.transform==='');
+  const walkYaw=Math.atan2(onRelease.x-r.s.x,onRelease.z-r.s.z);
+  assert.ok(Math.abs(Math.atan2(Math.sin(r.yaw-walkYaw),Math.cos(r.yaw-walkYaw)))<.015,
+    'release of right stick restores heading follow without interrupting left movement');
+  assert.ok(r.pitchTarget===p&&lookThumb.style.transform==='','manual pitch remains and right thumb resets');
   release(null,true);
   assert.ok(!pad.hasPointerCapture(2)&&!r.lookStick);
   lookPad.event('pointerdown',320,765,7); lookPad.event('pointermove',350,735,7);

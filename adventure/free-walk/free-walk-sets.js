@@ -162,8 +162,12 @@
       box(B, 0, 0, 11.6, 28.5, .01, 4.0, '#c3bfb6'); box(B, -9.5, 0, 7.75, 6.5, .01, 3.5, '#c3bfb6');
       joints(-14, 14, FZ + .1, 13.5); joints(-12.6, -6.4, 6.1, FZ);
       // Bruno's Gym (the films' house and front, dream-sets.js), 11.8 m wide
-      const gx = -.35, gz = FZ - .04;
-      house({ style: 'brick', x: gx, z: FZ - 5.25, w: 11.8, d: 10.5, floors: 2, tint: '#c9653d', roof: 'flat', shop: true, shopTint: C('#f4e4c4') });
+      const gx = -.35, gz = FZ - .04, width = 11.8;
+      // The rendered brick exterior is closed; gameplay enters via the
+      // street objective ring, which is outside at z=11.4. Keep contact on
+      // this actual fascia segment, not on the neighboring storefronts.
+      c.group.userData.brunoFrontWall = {a:gx-width/2,b:gx+width/2,z:FZ};
+      house({ style: 'brick', x: gx, z: FZ - 5.25, w: width, d: 10.5, floors: 2, tint: '#c9653d', roof: 'flat', shop: true, shopTint: C('#f4e4c4') });
       box(B, gx, 0, gz, 1.66, 2.56, .14, '#3a2b24'); box(B, gx, .02, gz + .12, 1.3, 2.3, .07, '#6b4630'); c.doorInterior(gx, 1.25, gz + .156, .86, .8); c.reflectivePane('Bruno door glass', gx, 1.65, gz + .183, .86, .8, 1, .08);
       { const sx = gx - 1.25, sw = .8; box(B, sx, .28, gz + .06, sw + .1, 2.14, .04, '#3a2b24'); c.doorInterior(sx, .4, gz + .082, sw - .06, 1.92); c.reflectivePane('Bruno sidelight glass', sx, .4 + .96, gz + .1, sw - .06, 1.92, 1, .08); }
       box(B, gx, .25, gz + .17, .9, .7, .03, '#5a3a28'); box(B, gx + .48, 1.02, gz + .2, .06, .22, .07, '#e0b84d'); box(B, gx, 0, gz + .34, 2.1, .1, .62, '#cfc6b6'); box(B, gx, .1, gz + .54, 1.3, .02, .5, '#7a3b34');
