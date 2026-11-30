@@ -79,7 +79,7 @@ const src = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
   assert.match(fw, /tickets\(\)\.consume\(R\.ticket\.nonce\)/, 'one launch per ticket');
   assert.match(fw, /if \(opts\.walk \|\| walk \|\| opts\.arrivalStart \|\| opts\.arrivalReplay\) \{ close\('quiet'\); return false; \}/, 'a story walk that cannot start leaves nothing open');
   assert.match(fw, /const pause = \(\) => \{ blur\(\); save\(\); \};/, 'pausing releases input and preserves the walking position');
-  assert.match(fw, /const pagehide=\(\)=>\{pause\(\);R\.maze\?\.pagehide\(\);\};/);
+  assert.match(fw, /const pagehide=\(\)=>\{pause\(\);R\.maze\?\.pagehide\(\);R\.arcade\?\.pagehide\(\);\};/);
   assert.match(fw, /window\.addEventListener\('pagehide', pagehide\)/, 'leaving the page runs the pause-and-save handler');
   assert.match(fw, /window\.removeEventListener\('pagehide', pagehide\)/, 'closing the walk removes its pagehide handler');
   assert.match(ot, /if \(!o\.walked && walkGate\(id\)\) return true;/, 'every way into a step passes the walk gate');

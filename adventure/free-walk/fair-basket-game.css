@@ -12,7 +12,6 @@
 .fb-kicker {color:#e7bd91;letter-spacing:.16em;font:800 .65rem/1.05 system-ui,sans-serif}
 .fb-title h2 {margin:0;text-align:center;color:#ffe9c4;font:700 clamp(1.38rem,5.4vw,2.25rem)/1.1 Georgia,serif;text-shadow:0 2px 2px #170e16}
 .fb-exit {position:absolute;inset:9px 8px auto auto;width:42px;height:42px;background:#392738;color:#f5d9b4;border:1px solid #805c52;border-radius:12px;font-size:1.35rem}
-[dir="rtl"] .fb-exit {inset:9px auto auto 8px}
 .fb-bank {display:flex;align-items:center;justify-content:space-between;padding:7px 16px 3px;font:700 .81rem/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#efd1aa}
 .fb-marks {display:flex;gap:5px;direction:ltr}
 .fb-marks span {width:29px;height:23px;display:grid;place-items:center;border:1px solid #886153;border-radius:7px;background:#2d202d;color:var(--basket-tone);font:800 .67rem/1 system-ui,sans-serif}

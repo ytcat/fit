@@ -53,9 +53,9 @@
  };
  function open({parent,lang='en',onFinish,onExit}={}){
    if(!parent?.isConnected)throw Error('An attached booth parent is required');
-   const L=labels[lang]||labels.en, make=(tag,cl,label,holder)=>{const e=document.createElement(tag);e.className=cl;if(label)e.textContent=label;if(holder)holder.append(e);return e;};
+   const L=labels[lang]||labels.en, make=(tag,cl,label,holder)=>{const e=document.createElement(tag);e.className=cl;if(label){e.textContent=label;e.dir='auto';}if(holder)holder.append(e);return e;};
    const el=make('section','fair-basket',null,parent);
-   el.dataset.game=ID;el.lang=lang;el.dir=lang==='he'?'rtl':'ltr';el.tabIndex=0;el.setAttribute('aria-label',L.title);
+   el.dataset.game=ID;el.lang=lang;el.dir='ltr';el.tabIndex=0;el.setAttribute('aria-label',L.title);
    const header=make('header','fb-title',null,el);
    make('span','fb-kicker',L.kicker,header);make('h2','',L.title,header);
    const exit=make('button','fb-exit','×',header);exit.type='button';exit.setAttribute('aria-label',L.exit);

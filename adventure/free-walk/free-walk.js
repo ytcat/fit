@@ -514,7 +514,7 @@
           R.yaw=R.camYaw=ry+Math.PI; if (R.center) place(true); return true;
         }
       });
-      R.arcade = window.FairArcadeEntry?.mount({
+      R.arcade = town.night ? window.FairArcadeEntry?.mount({
         host:d,town,store:game()?.store,lang,position:()=>R.s,
         available:()=>!R.busy&&!R.closed&&!R.lost&&!R.cityMap&&!R.shopOpen&&!R.walk&&!R.maze?.active&&!R.maze?.pending&&!opts.arrivalReplay,
         freeze(on) {
@@ -522,7 +522,7 @@
           if(on){clear();setRun(false);R.s.walking=false;R.camVX=R.camVZ=0;save();}
           else if(!R.closed&&R.center){R.last.guide=-1;place(true);}
         }
-      });
+      }) : null;
       if (R.maze?.contains(R.s)) Object.assign(R.s,R.maze.lobby);
       town.scene.add(c.root, R.blob);
       c.root.visible = true; c.root.rotation.set(0, R.s.ry, 0); c.root.scale.set(-1, 1, 1); c.maneInitialized = false;

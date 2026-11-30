@@ -64,7 +64,7 @@
       wrap.hidden=!near||overlay;
       if(!near)return;
       const L=text();
-      wrap.dir=lang()==='he'?'rtl':'ltr';heading.textContent=L[isBasket(near)?'basket':'boxing'];
+      heading.dir=message.dir=offer.dir=cancel.dir=result.dir=actionButton.dir='auto';heading.textContent=L[isBasket(near)?'basket':'boxing'];
       message.textContent=note?L[note]:requested?L[isBasket(near)?'basketRule':'boxingRule']:'';
       message.hidden=!message.textContent;
       offer.textContent=requested?L.pay:L.enter;offer.disabled=cancel.disabled=work;
