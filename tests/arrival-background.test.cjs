@@ -15,7 +15,7 @@ const parse = f => new Promise((ok, err) => { const b = fs.readFileSync(f); new 
   // ---- the tree recipe: bounded, deterministic, broad vs upright
   run('adventure/story/city-trees.js');
   const T = window.CityTrees;
-  assert.deepEqual(T.FORMS, ['broad', 'upright']);
+  assert.deepEqual(T.FORMS, ['broad', 'upright', 'willow'], 'shared recipes include the walking-only park willow; arrival placements below remain unchanged');
   const size = form => { const t = T.template(form), b = new THREE.Box3(); for (const a of [t.wood.p, t.leaf.p]) for (let i = 0; i < a.length; i += 3) b.expandByPoint(new THREE.Vector3(a[i], a[i + 1], a[i + 2])); return b; };
   const broad = size('broad'), upright = size('upright');
   for (const form of T.FORMS) { const n = T.triangles(form); assert.ok(n >= 900 && n <= 3200, form + ' triangles ' + n); }
