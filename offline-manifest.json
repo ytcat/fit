@@ -1,5 +1,5 @@
 {
-  "version": "v211-20261130HomeStableMap2",
+  "version": "v211-20261130HomeStableMap3",
   "urls": [
     "./index.html",
     "./fight-iq-content.json",
@@ -159,7 +159,7 @@
     "./adventure/free-walk/fair-basket-game.js?v=20261130FairSkill2",
     "./adventure/free-walk/fair-arcade-entry.js?v=20261130FairSkill2",
     "./adventure/free-walk/free-walk.js?v=20261130FairSkill2Map",
-    "./adventure/adventure-ui.js?v=20261130StableMap211Touch",
+    "./adventure/adventure-ui.js?v=20261130StableMap211Glove",
     "./adventure/gloryland-map.js?v=20261130MarketRoof210",
     "./main-menu.css?v=20261130walkCamera208",
     "./assets/brand/first-menu-option-3.png?v=20261128menu1",
