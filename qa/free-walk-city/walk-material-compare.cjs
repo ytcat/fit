@@ -14,6 +14,7 @@ const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
    p.on('pageerror',e=>errors.push(e.message));let served=0;
    if(phase==='before')await p.route('**/adventure/gloryland-map.js*',r=>{served++;return r.fulfill({body:old,contentType:'application/javascript'});});
    await boot(p,'http://127.0.0.1:'+s.address().port,'en','City Graphics QA');
+   if(!await p.evaluate(()=>Boolean(window.GlorylandMap)))await p.addScriptTag({url:"/adventure/gloryland-map.js"});
    const overhead=await p.evaluate(async light=>{
     const map=GlorylandMap.build(new THREE.Scene(),{quality:'low',time:light,environment:false});
     try {
