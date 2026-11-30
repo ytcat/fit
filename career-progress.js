@@ -77,7 +77,7 @@
     return r?.catch?r.catch(e=>({ok:false,error:e.message})):r;
    }catch(e){return {ok:false,error:e.message};}
   }
-  mazeLease(profileId){
+  fairLease(profileId){
    if(!locks||profileId!==this.current()?.id||this.mazeOwners.has(profileId))return Promise.resolve(null);
    return new Promise((resolve,reject)=>{
     locks.request('ringfighter-fair-maze:'+profileId,{ifAvailable:true},lock=>{
@@ -86,12 +86,13 @@
     }).catch(reject);
    });
   }
+  mazeLease(profileId){return this.fairLease(profileId);}
   awardAsync(event){return this.withWrite(()=>this.award(event));}
   save(){try{if(!this.storage||this.locked)throw Error();if(locks&&!this.writing){this.error='Career write must use the atomic queue.';return false;}validate(this.data);const next=pack(this.data);if(this.pendingLegacy&&!this.storage.getItem(this.legacyKey))this.storage.setItem(this.legacyKey,this.pendingLegacy);if(this.persisted)this.storage.setItem(this.backupKey,this.persisted);this.storage.setItem(this.key,next);this.persisted=next;this.pendingLegacy=null;this.error='';return true;}catch{this.error='Browser storage is unavailable. Export a backup before leaving.';return false;}}
   transaction(change){const before=this.data;this.data=clone(before);try{const result=change();if(!this.save())throw Error(this.error);return result;}catch(e){this.data=before;throw e;}}
   game(profile=this.current()){return this.data.profiles.find(p=>p.id===profile?.id)?.game||null;}
   wallet(profile=this.current()){const g=this.game(profile);return g?domain.wallet(g):{coins:0,xp:0,transactions:0};}
-  gameAction(action){if(locks&&action?.type==='fair-maze'&&!this.mazeOwners.has(action.profile))return {ok:false,error:'A maze attempt is already active.'};try{return this.transaction(()=>{const p=this.current();if(!p)throw Error('Choose a player first.');return {ok:true,...domain.action(p.game,action,p)};});}catch(e){return {ok:false,error:e.message};}}
+  gameAction(action){if(locks&&['fair-maze','fair-arcade'].includes(action?.type)&&!this.mazeOwners.has(action.profile))return {ok:false,error:'A Fair game is already active.'};try{return this.transaction(()=>{const p=this.current();if(!p)throw Error('Choose a player first.');return {ok:true,...domain.action(p.game,action,p)};});}catch(e){return {ok:false,error:e.message};}}
   current(){return this.data.profiles.find(p=>p.id===this.data.active)||null;}
   create(name,guest=false,species,scopedStory=false){
    name=domain.cleanName(name).slice(0,32).trim();if(!name)throw Error('Enter a player name.');if(this.data.profiles.length>=30)throw Error('This device already has 30 players.');if(this.data.profiles.some(p=>p.name.toLowerCase()===name.toLowerCase()))throw Error('That name already exists. Choose it from saved players.');
