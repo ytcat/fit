@@ -11,7 +11,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{ser
   await p.route('**/otto-fixture.html',r=>r.fulfill({contentType:'text/html;charset=utf-8',body:html}));
   await p.goto(base+'/otto-fixture.html');
   const add=path=>p.addScriptTag({url:base+'/'+path});
-  for(const path of ['assets/vendor/three.min.js','adventure/story/gym-delivery-core.js','game-domain.js','career-progress.js','game-presentation.js','adventure/gloryland-map.js','adventure/story/story-sets.js','adventure/story/market-sets.js','adventure/free-walk/free-walk-core.js','adventure/free-walk/free-walk.js','adventure/portraits.js']) await add(path);
+  for(const path of ['assets/vendor/three.min.js','adventure/story/gym-delivery-core.js','game-domain.js','career-progress.js','game-presentation.js','adventure/gloryland-map.js','adventure/story/story-sets.js','adventure/story/market-sets.js','adventure/free-walk/free-walk-core.js','adventure/free-walk/free-walk.js','adventure/portraits.js','main-menu.js']) await add(path);
   await p.evaluate(async()=>{
    if(document.createElement('canvas').getContext('webgl'))throw Error('GPU fixture disabled incorrectly');
    const store=new CareerProgress.CareerStore(localStorage);await store.withWrite(()=>store.create('Otto QA'));
@@ -20,7 +20,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{ser
    scene.add(root);
    window.app={lang:'en',engine:{career:{store,active:false},scene,camera,isPlaying:false,coach:{root,species:'lion',joints:{handL:new THREE.Group(),handR:new THREE.Group()}},
     renderer:{capabilities:{getMaxAnisotropy:()=>1},domElement:stage.firstElementChild,render(){},info:{render:{calls:0,triangles:0}}},arena:{},stage}};
-   window.AdventureUI={render(){}};window.GameMainMenu={show:()=>true};
+   window.AdventureUI={render(){}};window.GameMainMenu.show=()=>true;
    window.FreeWalkTown={build(){const market={x:116,z:-56},otto={x:181.19849,z:-53.05869};return {S:3,scene:new THREE.Scene(),
     targets:{market,otto},places:[{id:'market',x:market.x,z:market.z,r:25,spawn:market}],grid:{allowed:()=>true,height:()=>0,top:()=>0,
      nearest:(x,z)=>({x,z}),move(s,vx,vz,dt){s.x+=vx*dt;s.z+=vz*dt;}},update(){},dispose(){},snapshot(){return {};}};}};

@@ -1,5 +1,5 @@
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),cp=require('node:child_process');
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),crypto=require('node:crypto');
 const T=require('../assets/vendor/three.min.js'),C=require('../adventure/free-walk/free-walk-core.js');
 const path='adventure/gloryland-map.js';
 function open(src){
@@ -9,7 +9,10 @@ function open(src){
  vm.runInNewContext(src.slice(0,p)+'root.qa={buildVegetation,buildInstances,initProtos,Batch,seed:v=>{R=mulberry(v)},blockY:BLOCK_Y,get next(){return R();},patterns:typeof cityGroundPatterns===\'function\'?cityGroundPatterns:null};\n'+src.slice(p),box);
  return box.qa;
 }
-const old=open(cp.execFileSync('git',['show','3213c61:'+path],{encoding:'utf8',maxBuffer:1e7})),cur=open(fs.readFileSync(path,'utf8'));
+// Fixture fingerprint captured from pre-landscaping map blob
+// 7939e1a5b45462754191a126623343305d0342de (original development commit 3213c61).
+const baseline={random:0.41241261176764965,triangles:264,farSha:'676ea06e02aa4dffea75e43dbfee67e1ef8ba57f88b72fb450c033735bd85960'};
+const cur=open(fs.readFileSync(path,'utf8'));
 const pavement=cur.patterns({createPattern:canvas=>canvas});
 assert.equal(pavement.asphalt.draws[0],'#4d5661');
 assert.equal(pavement.sidewalk.draws[0],'#ded7c8');
@@ -22,20 +25,20 @@ function fixture(api){
  api.buildVegetation(W);api.buildInstances(W,o=>group.add(o));
  return W;
 }
-const a=fixture(old),b=fixture(cur);
-assert.equal(cur.next,old.next,'same shared RNG state after all geometry, new pines, retirement, and colors');
+const b=fixture(cur);
+assert.equal(cur.next,baseline.random,'same shared RNG state after all geometry, new pines, retirement, and colors');
 const outside=o=>o.x<20||o.x>68||o.z< -6||o.z>4;
 function far(W){
  return Object.entries(W.instMeshes).map(([name,m])=>[name,m.list.flatMap((o,i)=>outside(o)?[
   [m.mesh.instanceMatrix.array.slice(i*16,i*16+16).join(),m.mesh.instanceColor?.array.slice(i*3,i*3+3).join()]
  ]:[]) ]).filter(([,list])=>list.length);
 }
-assert.equal(JSON.stringify(far(b)),JSON.stringify(far(a)),'unrelated installed transforms and colors remain byte stable');
+assert.equal(crypto.createHash('sha256').update(JSON.stringify(far(b))).digest('hex'),baseline.farSha,'unrelated installed transforms and colors remain byte stable');
 const trees=b.instMeshes.trees.list.filter(o=>!outside(o)), pines=b.instMeshes.pines.list.filter(o=>!outside(o));
 assert.ok(trees.length>10&&pines.length>=2);
 assert.ok(new Set(trees.map(o=>o.parkTone)).size>=4);
 assert.ok(new Set(trees.map(o=>o.sy)).size>=3);
-assert.equal(b.solid.tris-a.solid.tris,1360,'four wood benches and four slatted bins, in one pre-existing draw call');
+assert.equal(b.solid.tris-baseline.triangles,1360,'four wood benches and four slatted bins, in one pre-existing draw call');
 for(const P of [27,61]){
  const x0=(P-6.6)*3,z0=-17,cell=.33,nx=120,nz=92, Y=cur.blockY*3;
  const H=C.heightRaster({x0,z0,cell,nx,nz}), x1=x0+nx*cell+1,z1=z0+nz*cell+1;

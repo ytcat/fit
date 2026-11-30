@@ -25,6 +25,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Fetch pinned rollback assets for the Node fixtures
+        shell: bash
+        run: |
+          baseline=ce9162fe8341fcd826bae3e025fbc5360769c874
+          if ! git cat-file -e "$baseline:version.js" 2>/dev/null; then
+            git fetch --no-tags --depth=1 origin "$baseline"
+          fi
       - name: Verify core assets and local script references
         run: |
           python3 - <<'PY'
