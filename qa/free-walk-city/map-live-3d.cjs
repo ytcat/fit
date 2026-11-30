@@ -40,6 +40,18 @@ const {serve}=require('./serve.cjs');
     assert.equal(after.s.x,before.x);assert.equal(after.s.z,before.z);
     assert.equal(after.manual.step,'dream_gym_talk');
     assert.equal(await page.locator('.adv-live-map').count(),0,'return to the same walk');
+    // Reopen, choose a named storefront, then use Back without replacing the
+    // committed Bruno guidance. The same world/canvas is the only map.
+    await page.locator('.fw-exit').tap();
+    const otto=page.locator('.adv-live-map [data-place=otto]');
+    await otto.tap({timeout:80000});
+    await page.waitForFunction(()=>+document.querySelector('.adv-live-map .adv-live-go').dataset.dots>2);
+    assert.match(await page.locator('.adv-live-caption').textContent(),language==='en'?/Otto Boxing Shop/:language==='he'?/אוטו/:/Отто/);
+    assert.equal(await page.locator('.adv-live-map canvas.adv-canvas').count(),1);
+    await page.locator('.adv-live-back').tap();
+    assert.equal(await page.locator('.adv-live-map').count(),0);
+    const back=await page.evaluate(()=>FreeWalk.snapshot());
+    assert.equal(back.manual.id,'bruno');assert.equal(back.s.x,before.x);assert.equal(back.s.z,before.z);
     assert.deepEqual(errors,[]);
     console.log('PASS shared 3D map / localized route / Go preserves exact walking position',language);
   } finally {await browser.close();server.close();}
