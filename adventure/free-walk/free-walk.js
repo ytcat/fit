@@ -226,11 +226,25 @@
     return [s.x * s.v, s.z * s.v];
   }
 
+  const contextLost = renderer => renderer?.getContext?.()?.isContextLost?.() === true;
+  function waitForGraphics(renderer) {
+    if (!contextLost(renderer)) return Promise.resolve(true);
+    const canvas = renderer.domElement;
+    return new Promise(resolve => {
+      const finish = () => { clearTimeout(timer); canvas.removeEventListener('webglcontextrestored', finish); resolve(!contextLost(renderer)); };
+      const timer = setTimeout(finish, 1600);
+      canvas.addEventListener('webglcontextrestored', finish, { once: true });
+      if (!contextLost(renderer)) finish();
+    });
+  }
   async function open(opts = {}) {
     if (run) return true;
-    const e = engine(), C = Core();
+    const e = engine(), C = Core(), id = profileId();
     if (!e?.renderer || !e.coach?.root || !window.FreeWalkTown || !C || e.fightIQDemo || window.StoryScenes?.playing) return false;
-    if (!profileId()) { game()?.home?.(); return false; }
+    if (!id) { game()?.home?.(); return false; }
+    if ((opts.arrivalStart || opts.arrivalReplay) && contextLost(e.renderer)) {
+      if (!await waitForGraphics(e.renderer) || run || profileId() !== id || e.fightIQDemo || window.StoryScenes?.playing) return false;
+    }
     const plan = opts.arrivalReplay ? { time: 'morning', target: null, walk: null, done: false } : storyPlan();
     const walk = plan.walk && (!opts.walk || opts.walk === plan.walk.step) ? plan.walk : null;
     if (opts.walk && !walk) return false; // the story moved on: the caller goes on without a walk
@@ -432,7 +446,7 @@
     try { await loadMap(); } catch { return fail(); }
     if (R.closed) return false;
     const ok = await buildTown();
-    if (!ok) return fail();
+    if (!ok || R.lost || contextLost(e.renderer)) return fail();
     R.frame = frame; e.fightIQDemo = R;
     if(opts.navigation)openCityMap(opts.navigation);
     if (walk) walkWrite({ step: walk.step, phase: 'walk', open: true, x: R.s.x, z: R.s.z, ry: R.s.ry });
@@ -445,6 +459,8 @@
       await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
       if (R.closed) return false;
       const prev = R.town; R.town = null;
+      let pending = null;
+      const discard = () => { if (pending) try { (pending.destroy || pending.dispose).call(pending); } catch (error) { console.warn('walk startup cleanup', error); } };
       try {
         if (prev) { dropCarry(); prev.scene.remove(c.root, R.blob); if (R.ringMesh) prev.scene.remove(R.ringMesh); prev.dispose(); }
         const t0 = performance.now();
@@ -454,12 +470,13 @@
         await window.FreeWalkTown.prepare?.(4000, f => say(f * .3));
         if (R.closed) return false;
         say(.3); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
-        const town = window.FreeWalkTown.build({ renderer: e.renderer, time: R.opts.look || R.time, quality: R.opts.quality === 'low' || lowTier() ? 'low' : 'high', lang: lang(), defer: true });
+        if (R.closed || R.lost || contextLost(e.renderer)) return false;
+        pending = window.FreeWalkTown.build({ renderer: e.renderer, time: R.opts.look || R.time, quality: R.opts.quality === 'low' || lowTier() ? 'low' : 'high', lang: lang(), defer: true });
         R.buildMs = Math.round(performance.now() - t0);
-        say(.4); await town.ready?.(f => say(.4 + f * .6), () => !R.closed);
-        if (R.closed) { town.dispose(); return false; }
-        R.town = town;
-      } catch (x) { console.warn('free walk', x); R.town = null; R.busy = false; return false; } // the map button still leaves cleanly
+        say(.4); const ready = await pending.ready?.(f => say(.4 + f * .6), () => !R.closed && !R.lost && !contextLost(e.renderer));
+        if (ready === false || R.closed || R.lost || contextLost(e.renderer)) { discard(); return false; }
+        R.town = pending; pending = null;
+      } catch (x) { discard(); console.warn('free walk', x); R.town = null; R.busy = false; return false; } // the map button still leaves cleanly
       const town = R.town;
       if (!town.targets.bus_stop) { const gym = town.targets.bruno, b = gym && town.roads && Core().busStop(town.roads, town.grid, gym); if (b) town.targets.bus_stop = b; }
       if (!R.s) R.s = startState(town);
