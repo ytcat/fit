@@ -1953,14 +1953,17 @@ function animateParkFountain(W, model) {
 // restrained warm bands. The original continuous walk surface stays below it.
 function marketWalkPaving(B,at,y) {
   const point=(u,w,h)=>{const [x,z]=at(u,w);return [x,h,z];};
-  const mortar=C('#706257'), cream=['#b9a28a','#c7af96','#b4a091','#ae977e','#cfb8a0','#b19a86'].map(C),
-    clay=['#956653','#a77960','#ad8067','#8d6454'].map(C);
+  const mortar=C('#69574b'), cream=['#b09e85','#c2ac91','#aa9a87','#b5a088','#bbab97','#a99986','#b9a38a'].map(C),
+    clay=['#945d49','#ad7257','#9f614e','#b17b5e','#8a594d'].map(C),
+    apron=['#9a7e6b','#ae8c76','#ad927e','#a17d6d','#b49681','#a89280'].map(C),
+    border=['#6c6255','#807261','#746858','#8a7967'].map(C),
+    drainage=['#827d70','#8c8475','#756f63'].map(C);
   const quad=(u0,w0,u1,w1,h,col)=>B.quadF(point(u0,w0,h),point(u0,w1,h),point(u1,w1,h),point(u1,w0,h),col,col,[0,1,0]);
   quad(-1.5,-3.5,50.5,3.5,y+.006,mortar);
   const hash=(i,j,k=0)=>{let h=Math.imul(i+57,374761393)^Math.imul(j+11,668265263)^Math.imul(k+7,1274126177);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
-  function stone(u0,w0,u1,w1,col){
+  function stone(u0,w0,u1,w1,col,hBias=0){
     if(u1-u0<.032||w1-w0<.032)return;
-    const gap=.006, bevel=.009,h=y+.015,low=y+.008;
+    const gap=.008, bevel=.010,h=y+.015+hBias,low=y+.008;
     const a=point(u0+gap,w0+gap,low),d=point(u1-gap,w0+gap,low);
     const i=point(u0+gap+bevel,w0+gap+bevel,h),j=point(u0+gap+bevel,w1-gap-bevel,h),
       k=point(u1-gap-bevel,w1-gap-bevel,h),l=point(u1-gap-bevel,w0+gap+bevel,h);
@@ -1969,14 +1972,30 @@ function marketWalkPaving(B,at,y) {
     B.quadF(a,i,l,d,edge,col,[0,1,0]);
     B.quadF(d,l,k,point(u1-gap,w1-gap,low),edge,col,[0,1,0]);
   }
-  const bounds=[-3.5,-3.23,-2.96,...Array.from({length:20},(_,i)=>-2.96+(i+1)*5.92/20),3.23,3.5];
-  for(let j=0;j+1<bounds.length;j++){
-    const border=j===0||j===bounds.length-2,width=border?.33:.48,shift=(j%2)*width*.5;
-    for(let i=-1;i<Math.ceil(52/width);i++){
-      const u=-1.5+i*width+shift,v=Math.min(50.5,u+width),a=Math.max(-1.5,u);
-      const cross=[-.95,11.5,24.5,37.5,49.9].some(x=>Math.abs((a+v)*.5-x)<.23);
-      const p=border||cross?clay:cream,col=p[Math.floor(hash(i,j)*p.length)].clone().multiplyScalar(.93+hash(i,j,1)*.12);
-      stone(a,bounds[j],v,bounds[j+1],col);
+  // Actual cut masonry at the entrance and cross-passages, not flat stripes laid
+  // over a repeat. Five readable surfaces meet on the same gently chamfered bed.
+  const bands=[[-3.5,-3.27,1,.34,border],[-3.27,-3.08,1,.35,drainage],[-3.08,-1.22,6,.40,apron],[-1.22,-1.02,1,.48,border],
+    [-1.02,1.02,8,.59,cream],[1.02,1.22,1,.48,border],[1.22,3.08,6,.40,apron],[3.08,3.27,1,.35,drainage],[3.27,3.5,1,.34,border]];
+  const crossings=[[-1.5,-.48],[2.92,3.72],[11.68,12.52],[19.12,19.90],[25.05,25.88],[37.25,38.16],[48.90,49.84]];
+  const runs=[];let pos=-1.5;
+  for(const [lo,hi] of crossings){if(lo>pos)runs.push([pos,lo,false]);runs.push([lo,hi,true]);pos=hi;}
+  runs.push([pos,50.5,false]);
+  let j=0;
+  for(const [left,right,count,width,base] of bands)for(let row=0;row<count;row++,j++){
+    const w0=lerp(left,right,row/count),w1=lerp(left,right,(row+1)/count);
+    for(const [from,to,threshold] of runs){
+      const band=threshold&&base!==drainage&&base!==border, step=band?.278:width;
+      const shift=(j%2)*step*.47, mix=band?clay:base;
+      const seam=i=>from+i*step+shift+(hash(i,j,threshold?16:14)-.5)*step*.22;
+      for(let i=-1;i<=Math.ceil((to-from)/step)+1;i++){
+        const a=Math.max(from,seam(i)),v=Math.min(to,seam(i+1));
+        if(v-a<.032)continue;
+        const h=(hash(i,j,12)-.5)*.0012,col=mix[Math.floor(hash(i,j,4)*mix.length)].clone().multiplyScalar(.91+hash(i,j,1)*.158);
+        if(!band&&base!==border&&v-a>step*.83&&hash(i,j,5)>.86){
+          const cut=a+(v-a)*(.42+.14*hash(i,j,6));
+          stone(a,w0,cut,w1,col,h);stone(cut,w0,v,w1,col.clone().multiplyScalar(.94+.09*hash(i,j,7)),h);
+        }else stone(a,w0,v,w1,col,h);
+      }
     }
   }
 }
@@ -2010,9 +2029,9 @@ function marketRow(W) {
     addInst(W, 'people', o); }
   for (let u = 3.7; u < 48; u += rnd(4, 7)) { const [x, z] = at(u, 0); addInst(outFor(W, x, z, 'umbrella', { u, w: 0 }), 'umbrellas', { x, y: BLOCK_Y, z, s: rnd(1.1, 1.3), color: pick(['#e8473b', '#f2c14e', '#2fa59a', '#ffffff', '#f07f3c']) }); }
   for (let u = 1; u < 49; u += 2.2) for (const w of [-3.15, 3.15]) if (chance(.45)) { const [x, z] = at(u, w), T = outFor(W, x, z, 'crate', { u, w }); T.solid.add(P.box, M(x, BLOCK_Y, z, .45, .3, .35, rnd(0, 1)), C(pick(['#b98a5a', '#9c7350', '#c9a06a']))); T.solid.add(P.ico, M(x, BLOCK_Y + .33, z, .16, .1, .14), C(pick(['#e2574c', '#f2c14e', '#7bc06b', '#f08a3c']))); }
-  // Keep suspended wires and lights out of the pedestrian height field.
-  const festoon = W.walk ? W.overhead : W.solid;
-  // string lights zig-zag over the street
+  // Distant overview markers only. The real walk uses grounded Market Row lamp posts
+  // and cables from its street set; the low overview wires never hang in that scene.
+  const festoon = W.walk ? sinkOf(W).solid : W.solid;
   for (let u = 1.5; u < 49; u += 4.2) {
     const a = at(u, -3.7), b = at(u + 2.1, 3.7), ya = BLOCK_Y + 2.9, n = 9;
     let prev = null;
@@ -2020,7 +2039,7 @@ function marketRow(W) {
       const f = k / n, pt = [lerp(a[0], b[0], f), ya - Math.sin(Math.PI * f) * .55, lerp(a[1], b[1], f)];
       if (prev) beam(festoon, prev, pt, .018, C(W.NIGHT ? '#3b3b3b' : '#e9e4da'));
       if (k > 0 && k < n) {
-        if (W.NIGHT) { festoon.add(P.ico, M(pt[0], pt[1] - .08, pt[2], .07, .07, .07), C('#fff3c4')); glow(W, pt[0], pt[1] - .08, pt[2], k % 3 ? '#ffd27a' : '#ff8fb0', 1.1, .8); }
+        if (W.NIGHT) { festoon.add(P.ico, M(pt[0], pt[1] - .08, pt[2], .07, .07, .07), C('#fff3c4')); if(!W.walk)glow(W, pt[0], pt[1] - .08, pt[2], k % 3 ? '#ffd27a' : '#ff8fb0', 1.1, .8); }
         else { // bunting: a small double-sided pennant
           const fc = C(pick(['#e8473b', '#f2c14e', '#2fa59a', '#3c7fc0', '#f07f3c', '#ffffff'])), dx = (b[0] - a[0]) / 7.9 * .16, dz = (b[1] - a[1]) / 7.9 * .16;
           const l = [pt[0] - dx, pt[1], pt[2] - dz], r = [pt[0] + dx, pt[1], pt[2] + dz], tip = [pt[0], pt[1] - .32, pt[2]];
@@ -2030,7 +2049,7 @@ function marketRow(W) {
       prev = pt;
     }
   }
-  for (let u = 3; u < 49; u += 6) { const [x, z] = at(u, 0); pool(W, x, z, 3, '#ffcc88', .4); }
+  if (!W.walk) for (let u = 3; u < 49; u += 6) { const [x, z] = at(u, 0); pool(W, x, z, 3, '#ffcc88', .4); }
   // market hall on the north-east block
   const b = W.market.find(k => k.kind === 'markethall');
   if (b) {
