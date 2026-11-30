@@ -50,7 +50,6 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   };
   await ticket(); assert.equal(await wallet(),coins-5);
   await p.clock.pauseAt(await p.evaluate(()=>new Date(Date.now()+20)));
-  const dev=await ctx.newCDPSession(p);
   for(let pass=0;pass<10;pass++){
     await p.clock.runFor(510);
     assert.equal(Number(await host().getAttribute('data-pass')),pass);
@@ -59,10 +58,10 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
     assert.equal(await p.evaluate(({x,y})=>!!document.elementFromPoint(x,y)?.closest('.fd-duck'),{x:box.x+box.width/2,y:box.y+box.height/2}),true);
     if(pass===2&&process.env.OUT)await p.screenshot({path:process.env.OUT+'/duck-midflight.png'});
     if(pass<7){
-      const point={x:box.x+box.width/2,y:box.y+box.height/2,id:1};
-      await dev.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
-      await dev.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-      assert.equal(Number(await host().getAttribute('data-score')),pass+1);
+      // Tap the live control using Playwright actionability, not a raw CDP gesture:
+      // on CI the compositor can still be catching up to the virtual clock step.
+      await duck.tap({timeout:10000});
+      await p.waitForFunction(score=>Number(document.querySelector('.fd-shell')?.dataset.score)===score,pass+1,{polling:100,timeout:10000});
     }
     await p.clock.runFor(1270);
   }
@@ -82,7 +81,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   const ledger=await p.evaluate(()=>ringfighterGame.store.game().ledger.filter(x=>x.gameId==='duck-targets'));
   assert.deepEqual(ledger.map(x=>[x.type,x.coins]),[['spend',-5],['earn',15],['spend',-5],['spend',-5]]);
   assert.equal(new Set(ledger.map(x=>x.id)).size,4);
-  await dev.detach();assert.deepEqual(errors,[]);
+  assert.deepEqual(errors,[]);
   console.log('PASS native 393×852 Duck Targets: existing street booth, explicit consent, cross-tab occupancy, touch win, loss, quit, exact wallet and unchanged street pose.');
  }finally{await b.close();if(server){server.closeAllConnections();await new Promise(r=>server.close(r));}}
 })().catch(e=>{console.error(e);process.exitCode=1;});
