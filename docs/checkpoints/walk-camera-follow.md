@@ -1,0 +1,5 @@
+# Follow the lion by default in City Walk
+
+WIP, no release. Owner asked one left stick to walk and turn the default camera along the actual travel direction, with the right stick still manually overriding. Base verified DEV 2.07 89169b6. No authored map, story, move collisions, run speed or camera pitch changes. The active input basis freezes between purposeful changes in analog angle, so a held side direction does not turn into a circle as the camera follows. Real ground displacement drives the default yaw; a blocked or stationary avatar does not cause a recenter. A second thumb, mouse/look drag or Q/E keeps manual yaw control; releasing during walking resumes following. Standing still keeps the view. Existing collision camera remains in charge of safe position, zoom recovery and pitch.
+
+Focused touch, phone portrait, camera and walk-town tests passed; native 393x852 real game check awaits exit. Independent Bruno facade fix is worked in parallel in cameraRay/town shell data; keep both proof sets, then compare integrated path and version keys before releasing.

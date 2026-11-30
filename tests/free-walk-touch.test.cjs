@@ -56,7 +56,7 @@ function harness(wall = false) {
   for(let i=0;i<45;i++)step(1/60,ms+=17,false);
   near(r.s.x,0);
   assert.ok(r.s.z < -1.1);
-  assert.equal(r.yaw,0,'automatic camera following not involved during touch');
+  near(r.yaw,0); // already faced in the direction of this straight walk
   host.event('pointermove',281,248,2);
   const aim=r.touchAim;
   assert.equal(aim.offset,0);
@@ -157,3 +157,32 @@ assert.ok(f.includes("el('span', 'fw-arrow')") && f.includes("arrow.innerHTML='<
 const css=fs.readFileSync(path.join(root,'adventure/free-walk/free-walk.css'),'utf8');
 assert.ok(!/fw-ticks|fw-look-mark|fw-stick::/.test(css), 'no stick directional pseudo-elements remain');
 console.log('Faster sprint, solid collision, distance-based run profile and no joystick direction glyphs passed.');
+
+// One-thumb follow: a held lateral move stays on the original world line
+// as the camera rotates behind it. A new gesture is screen-relative again.
+for(const direction of [-1,1]){
+  const {r,pad}=harness();
+  let ms=8000;
+  const tick=n=>{ for(let i=0;i<n;i++)step(1/60,ms+=17,false); };
+  pad.event('pointerdown',68,540);
+  pad.event('pointermove',68+direction*50,540);
+  tick(86);
+  assert.ok(r.s.x*direction>4&&Math.abs(r.s.z)<1e-6,'no steering feedback loop on a held side input');
+  near(r.yaw,-direction*Math.PI/2);
+  assert.ok(Math.abs(r.camYaw-r.yaw)<.025,'rendered angle catches up smoothly with actual motion');
+  pad.event('pointerup',68+direction*50,540);
+  tick(20);
+  const rest={...r.s},heading=r.yaw;
+  tick(30);
+  near(r.yaw,heading);near(r.s.x,rest.x);near(r.s.z,rest.z);
+  // New "up" from the current view keeps going along the direction visible at the centre.
+  pad.event('pointerdown',68,540,2);pad.event('pointermove',68,494,2);
+  tick(24);
+  assert.ok((r.s.x-rest.x)*direction>.65&&Math.abs(r.s.z-rest.z)<.05);
+  // Right-angle deflection on the same press rebases to the newly turned view, not noise.
+  pad.event('pointermove',68+direction*50,540,2);
+  const turn={...r.s};
+  tick(40);
+  assert.ok(r.s.z-turn.z>1&&Math.abs(r.s.x-turn.x)<.08,'deliberate second turn uses the current screen');
+}
+console.log('PASS left-only camera follow, straight held direction, stationary framing and deliberate re-steer.');

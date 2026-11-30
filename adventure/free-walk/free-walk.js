@@ -111,11 +111,11 @@
     const b = axis + off * u * u * (3 - 2 * u), gain = Math.min(1, (len - dead) / (radius - dead));
     return [Math.abs(Math.sin(b)) < 1e-8 ? 0 : gain * Math.sin(b), Math.abs(Math.cos(b)) < 1e-8 ? 0 : gain * Math.cos(b)];
   }
-  // Preserve the existing automatic wall offset until neutral, not the
-  // screen direction: the other thumb may still orbit the camera deliberately.
+  // Remember the wall offset for deliberate two-thumb orbit. Walking uses a
+  // separate world basis so the default following camera cannot steer itself.
   function aimTouch(R, analog) {
     R.analog = analog;
-    if (!Math.hypot(...analog)) R.touchAim = null;
+    if (!Math.hypot(...analog)) { R.touchAim = null; if (!R.moveBasis?.keys) R.moveBasis = null; }
     else if (!R.touchAim) R.touchAim = { offset: angleDelta(R.camYaw ?? R.yaw, R.yaw) };
   }
   function tiltLook(R, amount) {
@@ -126,15 +126,15 @@
     const capture = (surface, id) => { try { surface.setPointerCapture?.(id); } catch { /* contact already ended */ } };
     const uncapture = (surface, id) => { try { if (surface.hasPointerCapture?.(id)) surface.releasePointerCapture(id); } catch { /* already released */ } };
     function release(ev, stop = false) {
-      if (orbit && (!ev || ev.pointerId === orbit.id)) { const o = orbit; orbit = null; uncapture(host, o.id); }
+      if (orbit && (!ev || ev.pointerId === orbit.id)) { const o = orbit; orbit = null; R.manualOrbit = false; uncapture(host, o.id); }
       if (look && (!ev || ev.pointerId === look.id)) {
         const o = look; look = null; R.lookStick = null; uncapture(lookPad, o.id);
-        lookThumb.style.transform = ''; lookPad.classList.remove('active'); R.dragAt = performance.now();
+        lookThumb.style.transform = ''; lookPad.classList.remove('active');
       }
       if (ev && (!move || ev.pointerId !== move.id)) return;
       if (move) { const m = move; move = null; uncapture(m.surface, m.id); }
       aimTouch(R, [0, 0]); R.blockedTouch = 0;
-      if (stop) { R.pace = null; R.touchPace = null; }
+      if (stop) { R.pace = null; R.touchPace = null; R.moveBasis = null; }
       thumb.style.transform = 'translate(-50%,-50%)'; glow.style.opacity = '0';
       stick.style.left = stick.style.top = ''; pad.classList.remove('active'); pad.classList.remove('blocked');
     }
@@ -144,12 +144,12 @@
         const dx = ev.clientX - look.x, dy = ev.clientY - look.y, l = Math.max(1, Math.hypot(dx, dy) / look.r);
         R.lookStick = touchInput(dx, dy, look.r);
         lookThumb.style.transform = `translate(calc(-50% + ${dx / l}px),calc(-50% + ${dy / l}px))`;
-        R.dragAt = performance.now(); return;
+        return;
       }
       if (orbit?.id === ev.pointerId) {
         R.yaw -= (ev.clientX - orbit.x) * .008;
         if (orbit.finger) tiltLook(R, (ev.clientY - orbit.y) * .007);
-        orbit.x = ev.clientX; orbit.y = ev.clientY; R.dragAt = performance.now(); return;
+        orbit.x = ev.clientX; orbit.y = ev.clientY; return;
       }
       if (move?.id !== ev.pointerId) return;
       ev.preventDefault();
@@ -169,7 +169,7 @@
         ev.preventDefault();
         const b = lookPad.getBoundingClientRect();
         look = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, r: Math.max(22, b.width * .29) };
-        R.lookStick = [0, 0]; R.dragAt = performance.now();
+        R.lookStick = [0, 0];
         lookPad.classList.add('active'); capture(lookPad, ev.pointerId); return;
       }
       const finger = ev.pointerType === 'touch' || ev.pointerType === 'pen';
@@ -177,7 +177,7 @@
       if (view && (!finger || ev.clientX >= view.left + view.width * .67)) {
         if (orbit || look) return;
         if (finger) ev.preventDefault();
-        orbit = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, finger }; R.dragAt = performance.now();
+        orbit = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, finger }; R.manualOrbit = true;
         capture(host, ev.pointerId); return;
       }
       if (move) return;
@@ -213,6 +213,18 @@
     const keys = !!(lr || ud), h = keys ? lr : R.analog[0], v = keys ? ud : R.analog[1];
     const brisk = R.runOn || K.has('ShiftLeft') || K.has('ShiftRight');
     return { h, v, keys, speed: Core().SPEED * (brisk ? 2.42 : 1.53) };
+  }
+
+  // Latch a heading per deliberate thumb direction. Recomputing from the
+  // already-turning camera on every frame would turn a held left stick into a circle.
+  function movementBasis(R, I, manual) {
+    const view = R.camYaw ?? R.yaw;
+    if (Math.hypot(I.h, I.v) < .0001) { R.moveBasis = null; return view; }
+    const bearing = Math.atan2(I.h, I.v), previous = R.moveBasis;
+    if (manual || !previous || previous.keys !== I.keys || Math.abs(angleDelta(bearing, previous.bearing)) >= .45) {
+      R.moveBasis = { bearing, yaw: view, keys: I.keys };
+    }
+    return R.moveBasis.yaw;
   }
 
   // Finger steering responds immediately; only speed eases. The visual body still turns smoothly and
@@ -662,7 +674,7 @@
     // Once the orbit reaches eye level, tilt the lens toward the sky instead of lowering the
     // camera through the street. Leave some foreground and the Fighter visible for orientation.
     const orbitPitch = Math.max(PITCH_ORBIT_MIN, target);
-    const lock = !snap ? R.touchAim?.offset : undefined;
+    const lock = !snap && R.manualLook ? R.touchAim?.offset : undefined;
     const selected = lock === undefined
       ? cameraView(R.town, x, y, z, R.yaw, d, snap ? 0 : R.camOffset, orbitPitch)
       : { ...cameraRay(R.town, x, y, z, R.yaw + lock, orbitPitch, d), yaw: R.yaw + lock, off: lock, pitch: orbitPitch };
@@ -867,14 +879,12 @@
       const K = R.keys;
       if (R.lookStick) {
         const [h, v] = R.lookStick;
-        R.yaw -= h * 2.25 * dt; tiltLook(R, -v * 1.45 * dt); R.dragAt = ms;
+        R.yaw -= h * 2.25 * dt; tiltLook(R, -v * 1.45 * dt);
       }
       if (K.has('KeyQ')) R.yaw += dt * 1.6; if (K.has('KeyE')) R.yaw -= dt * 1.6;
-      if (K.has('KeyQ') || K.has('KeyE')) R.dragAt = ms;
+      const manual = R.manualLook = !!(R.lookStick || R.manualOrbit || K.has('KeyQ') || K.has('KeyE'));
       const I = movementIntent(R), touchHeld = !!R.touchAim && !I.keys;
-      // Do not turn the camera behind the player during a touch strafe; wall avoidance still works.
-      if (!touchHeld && R.s.walking && ms - (R.dragAt ?? -1e9) > 1500) { const d = Math.atan2(Math.sin(R.s.ry + Math.PI - R.yaw), Math.cos(R.s.ry + Math.PI - R.yaw)); R.yaw += d * (1 - Math.exp(-dt * 1.3)) * (R.walkAmt || 0); }
-      let [vx, vz] = C.velocity(I.h, I.v, R.camYaw ?? R.yaw, I.speed);
+      let [vx, vz] = C.velocity(I.h, I.v, movementBasis(R, I, manual), I.speed);
       // A cardinal drag must not slide in a visibly different direction when a solid rejects one world component.
       // Diagonal gestures and desktop input can still follow an edge.
       let steer = '';
@@ -891,6 +901,12 @@
       town.grid.move(R.s, vx, vz, dt, town.blocked, steer, R.maze?.allowed);
       R.maze?.tick();
       R.camVX = (R.s.x - oldX) / dt; R.camVZ = (R.s.z - oldZ) / dt;
+      // Track real travel, not the avatar's intended yaw against a wall.
+      // When stationary keep the last framing and the manual pitch setting.
+      if (R.moveBasis && !manual && Math.hypot(R.camVX,R.camVZ) > .30) {
+        const heading=Math.atan2(-R.camVX,-R.camVZ);
+        R.yaw += angleDelta(heading,R.yaw);
+      }
       const speed = Math.hypot(vx, vz);
       const obstructed = touchHeld && speed > .4 && Math.hypot(R.camVX, R.camVZ) < .12 * speed;
       R.blockedTouch = obstructed ? (R.blockedTouch || 0) + dt : 0;
