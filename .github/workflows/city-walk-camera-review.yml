@@ -20,6 +20,7 @@ jobs:
           - node qa/free-walk-city/one-stick-follow.cjs
           - node qa/approved-city/bruno-frontage-entry.cjs
           - node qa/approved-city/bruno-frontage-entry.cjs --high
+          - GOTR_SNAPSHOT_ONLY=1 node qa/approved-city/bruno-frontage-camera.cjs "$RUNNER_TEMP/fit-bruno-follow" --follow
     steps:
       - uses: actions/checkout@v6
         with:

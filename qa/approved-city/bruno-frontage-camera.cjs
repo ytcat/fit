@@ -4,6 +4,7 @@ const root=path.resolve(__dirname,'../..');
 const {serve,boot}=require(root+'/qa/free-walk-city/serve.cjs');
 const out=path.resolve(process.argv[2]||'qa/approved-city/bruno-camera-out');
 const baseline=process.argv.includes('--before'), discovery=process.argv.includes('--scan');
+const follow=process.argv.includes('--follow'), manual=process.argv.includes('--manual');
 const tier=process.argv.includes('--high')?'high':'low';
 const baselineSha='89169b6e1b7234afdf2e4dc079e450f8f60fcd53';
 const routes=[
@@ -71,7 +72,7 @@ const routes=[
      q.x=pos.x;q.z=pos.z;q.yaw=gym.rotation.y+q.angle*Math.PI/8;
      if(!g.allowed(q.x,q.z))throw Error('fixture off walk grid');
      Object.assign(R.s,{x:q.x,z:q.z,ry:q.yaw,walking:false});
-     Object.assign(R,{yaw:q.yaw,camYaw:q.yaw,camOffset:0,camD:11.5,camP:q.pitch,camVX:0,camVZ:0,groundY:g.height(q.x,q.z),pitchTarget:q.pitch,touchPace:null,touchAim:null,turn:q.yaw,camCandidate:undefined,camCandidateTime:0,walkAmt:0,blockedTouch:0,skyTilt:0,highCamera:0});
+     Object.assign(R,{yaw:q.yaw,camYaw:q.yaw,camOffset:0,camD:11.5,camP:q.pitch,camVX:0,camVZ:0,groundY:g.height(q.x,q.z),pitchTarget:q.pitch,touchPace:null,touchAim:null,moveBasis:null,manualLook:false,manualOrbit:false,turn:q.yaw,camCandidate:undefined,camCandidateTime:0,walkAmt:0,blockedTouch:0,skyTilt:0,highCamera:0});
      R.center.set(q.x,R.groundY+1.25,q.z);place(true);return this.sample();
     },
     sample(){
@@ -123,7 +124,12 @@ const routes=[
    const initial=await p.evaluate(q=>cameraSightlineQA.seed(q),q),move={id:1,x,y};
    const cos=Math.cos(initial.camYaw-setup.yaw),sin=Math.sin(initial.camYaw-setup.yaw);
    const h=q.vx*cos-q.vz*sin,v=-q.vx*sin-q.vz*cos;
-   await touch('touchStart',[move]);await touch('touchMove',[{...move,x:x+50*h,y:y-50*v}]);
+   let right=[];
+   if(manual){
+    const stick=await p.locator('.fw-look-pad .fw-stick').boundingBox();
+    right=[{id:2,x:Math.round(stick.x+stick.width/2),y:Math.round(stick.y+stick.height/2)}];
+   }
+   await touch('touchStart',[move,...right]);await touch('touchMove',[{...move,x:x+50*h,y:y-50*v},...right]);
    await p.waitForFunction(()=>cameraSightlineQA.hasInput());
    console.log('native held',q.label);
    const {frames,pics}=await p.evaluate(({length,render})=>{
@@ -143,7 +149,13 @@ const routes=[
    const drop=Math.max(0,...frames.slice(1).map((f,j)=>frames[j].dist-f.dist));
    const project=(x,z)=>Math.sin(setup.yaw)*(x-setup.origin[0])+Math.cos(setup.yaw)*(z-setup.origin[2]);
    const frontMin=Math.min(...frames.map(f=>project(f.x,f.z)));
-   const result={label:q.label,frontMin,both,brickBoth,heads,chests,near,close,min,drop,moved:Math.hypot(initial.x-last.x,initial.z-last.z),
+   const maxYawStep=Math.max(...frames.slice(1).map((f,i)=>Math.abs(Math.atan2(Math.sin(f.camYaw-frames[i].camYaw),Math.cos(f.camYaw-frames[i].camYaw)))));
+   const maxPitchStep=Math.max(...frames.slice(1).map((f,i)=>Math.abs(f.pitch-frames[i].pitch)));
+   const directionChange=Math.max(...frames.slice(1).map((f,i)=>{
+    const a=frames[i], dx=f.x-a.x,dz=f.z-a.z;
+    return Math.hypot(dx,dz)<.012?0:Math.abs(Math.atan2(Math.sin(Math.atan2(-dx,-dz)-f.requested),Math.cos(Math.atan2(-dx,-dz)-f.requested)));
+   }));
+   const result={label:q.label,maxYawStep,maxPitchStep,directionChange,frontMin,both,brickBoth,heads,chests,near,close,min,drop,moved:Math.hypot(initial.x-last.x,initial.z-last.z),
     camDelta:Math.max(...frames.map(f=>Math.abs(Math.sin((f.camYaw-initial.camYaw)/2)))),
     maxPitch:Math.max(...frames.map(f=>f.pitch))*180/Math.PI,
     held:frames.filter(f=>f.active&&!f.look?.some(Boolean)).length};
@@ -154,7 +166,13 @@ const routes=[
   assert.equal(setup.tier,tier);
   assert.ok(door.walk&&!door.contact,'existing Bruno objective remains reachable');
   assert.ok([...pavement,...alley].every(p=>!p.contact),'contact never fences off the sidewalk or outer alleys');
-  assert.ok(summary.every((r,i)=>r.held===(routes[i].length||54)&&r.camDelta<.01&&r.moved>1),JSON.stringify(summary));
+  assert.ok(summary.every((r,i)=>r.held===(routes[i].length||54)&&r.moved>1&&(follow?r.maxYawStep<.067:r.camDelta<.01)),JSON.stringify(summary));
+  if(follow){
+   assert.ok(summary.filter(r=>r.camDelta>.10).length>=3,'the helping camera really changes its bearing');
+   assert.ok(summary.every(r=>r.directionChange<.04),'desired chase bearing follows measured travel without steering the player');
+   assert.ok(summary.every(r=>r.min>8&&r.drop<.6&&r.maxPitchStep<.07),'avoid a sharp contraction while automatic yaw traverses the frontage');
+
+  }
   const attack=summary.at(-1);
   if(baseline){
    assert.ok(summary.some(r=>r.near>5),'prove the original near-plane clip');
@@ -162,7 +180,7 @@ const routes=[
   }else{
    assert.ok(wall.every(p=>p.contact),'actual closed brick segment is solid');
    assert.ok(summary.every(r=>r.near===0&&r.close===0&&r.min>5),JSON.stringify(summary));
-   assert.ok(summary.slice(0,-1).every(r=>r.brickBoth===0&&r.both<=(tier==='high'&&r.label==='tv-shop-side'?5:0)),JSON.stringify(summary));
+   assert.ok(summary.slice(0,-1).every(r=>r.brickBoth===0&&r.both<=((tier==='high'||follow)&&r.label==='tv-shop-side'?5:0)),JSON.stringify(summary));
    assert.ok(attack.frontMin>=9.80&&attack.drop<.6,JSON.stringify(attack));
   }
   assert.deepEqual(errors,[]);

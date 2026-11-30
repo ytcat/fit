@@ -702,14 +702,19 @@
     R.camOffset = best.off;
     const easy = snap || R.camYaw === undefined;
     const yawStep = easy ? 0 : angleDelta(best.yaw, R.camYaw) * (1 - Math.exp(-dt * 9));
-    const yaw = easy ? best.yaw : R.camYaw + Math.max(-3.4 * dt, Math.min(3.4 * dt, yawStep));
+    let yaw = easy ? best.yaw : R.camYaw + Math.max(-3.4 * dt, Math.min(3.4 * dt, yawStep));
     const vx = R.camVX || 0, vz = R.camVZ || 0, moving = Math.hypot(vx, vz) > .8;
     const g = R.town.grid, reference = best.pitch;
     const atAngle=(x,y,z,yaw,p,d)=>cameraRay(R.town,x,y,z,yaw,p,d,false,p>=1.18);
     let pitch = easy || R.camP === undefined ? reference : R.camP + (reference - R.camP) * (1 - Math.exp(-dt * 10));
     const overhead = 1.565, useHigh = !easy && !R.maze?.active && dolly < .2 && reference >= .30;
-    let occluded = false, threatX=x, threatZ=z;
-    if (useHigh && (moving || best.free < 3 || R.highCamera)) {
+    let occluded = false, threatX=x, threatZ=z, threatYaw=yaw;
+    // The normal follow ease can sweep across an opaque frontage even
+    // though its final bearing is clear. At Bruno preflight the actual yaw
+    // arc before the collision limit starts pulling the boom toward the lion.
+    const liveGymTurn=useHigh && !R.manualLook && R.moveBasis && Math.hypot(vx,vz)>.29
+      && R.town.gymCameraShell?.near(x,z,d+.54) && Math.abs(angleDelta(best.yaw,yaw))>.14;
+    if (useHigh && (moving || liveGymTurn || best.free < 3 || R.highCamera)) {
       const forward = moving ? [.32, .65, .99, 1.33] : [];
       const neutral = cameraRay(R.town,x,y,z,yaw,reference,d,false);
       occluded = neutral.free < 3;
@@ -731,13 +736,24 @@
         occluded=hit.free<3;
         if(occluded){threatX=x+vx*reach;threatZ=z+vz*reach;}
       }
+      if (liveGymTurn) {
+        const delta=angleDelta(best.yaw,yaw);
+        for(const t of [.10,.22]){
+          const heading=yaw+Math.max(-3.4*t,Math.min(3.4*t,delta*(1-Math.exp(-9*t))));
+          const px=x+vx*t,pz=z+vz*t;
+          if(!g.allowed(px,pz))continue;
+          if(atAngle(px,y,pz,heading,reference,d).free<Math.min(d*.68,7.6)){
+            occluded=true;threatX=px;threatZ=pz;threatYaw=heading;
+          }
+        }
+      }
       if (occluded) {
         const open=Math.min(d,10.1);
         // Prefer an oblique view. Go close to vertical only when the
         // same-bearing oblique rail is blocked as we approach the obstacle.
         const candidate=[.92,1.06,1.18,1.30,1.41,1.50,overhead].find(p=>
           p>reference+.06 && atAngle(x,y,z,yaw,p,d).free>=open
-            && atAngle(threatX,y,threatZ,yaw,p,d).free>=open);
+            && atAngle(threatX,y,threatZ,threatYaw,p,d).free>=open);
         if(candidate!==undefined){R.highCamera=.58; R.highTarget=candidate;}
         else if(atAngle(x,y,z,yaw,overhead,d).free>=Math.min(d,4.8)){R.highCamera=.58;R.highTarget=overhead;}
       } else R.highCamera = Math.max(0,(R.highCamera||0)-dt);
@@ -747,7 +763,13 @@
         // Use the shallower safe pitch if possible; no horizontal orbit is
         // added by this fallback, so held steering never changes.
         const preferred=Math.min(d,Math.max(4.8,(R.camD||d)-.30));
-        const trial=atAngle(x,y,z,yaw,pitch,d);
+        let trial=atAngle(x,y,z,yaw,pitch,d);
+        if(liveGymTurn&&trial.free<preferred){
+          const waiting=atAngle(x,y,z,R.camYaw,pitch,d);
+          // Keep the visible side for this step while a safe rail rises.
+          // Never pin yaw when even the old angle is already blocked.
+          if(waiting.free>=preferred){yaw=R.camYaw;trial=waiting;}
+        }
         if(trial.free<preferred) {
           const escape=atAngle(x,y,z,yaw,overhead,d);
           const required=Math.min(preferred,escape.free);

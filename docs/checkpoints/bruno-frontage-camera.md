@@ -34,3 +34,10 @@ Five held-touch routes; the right stick remained neutral. The low-tier real WebG
 High tier retained the same severe obstruction protection in the five native-touch routes. Three TV-side frames have a distant sign/trim between the eye and both body locations (not the red house). At deliberate wall pressure the pitch can approach vertical, and nearby signage can still partially cover the model. On the low-tier TV route the boom shortened by up to 1.225 m in one frame but stayed at or beyond 8.495 m. This is not a universal guarantee that every prop or any possible camera pitch keeps all of the lion visible.
 
 Both real Home → Adventure → Continue tests (low and high tiers) restored a disposable save 5.0 m from the unmodified ring. A native touch walked into it and launched the existing Bruno story film; the door target remained traversable and outside the new contact.
+
+
+## With the DEV 2.08 automatic follow camera
+
+The default chase is tested using `--follow`; `--manual` holds a second finger at the neutral right stick, preserving the manual pinned-bearing acceptance. An isolated combination initially shortened the boom to 3.586 m during the default yaw sweep past the gym entrance (1.458 m single-frame drop) despite fixing the original brick clip. Bruno-only yaw-arc preflight now anticipates the solid wing at the same movement threshold as follow, using two short future yaw samples; it can defer one turning step on a clear rail while the camera rises. It does not change the chosen travel bearing, other districts, or right-stick view.
+
+Rendered touch replay: all five routes stayed above 11.23 m (minimum 11.238 m at the gym entry, worst one-frame drop 0.262 m), zero near-plane clips and zero complete brick occlusion, with no travel-direction difference. Maximum sampled camera yaw and pitch changes were 3.25° and 2.01° per step. The known sign/trim occlusion at the TV stop and steep pitch when pressing the closed wall were not part of the original brick-layer fault and may still occur.
