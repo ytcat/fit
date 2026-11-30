@@ -6,7 +6,8 @@
   };
   const languages = { en: 'English', he: 'עברית', ru: 'Русский' };
   const entries = ['adventure', 'train', 'fight', 'world', 'learn'];
-  let dialog = null, view = 'home';
+  const HOME_SELECTION_MS = 1000;
+  let dialog = null, view = 'home', pendingHomeChoice = null;
   const career = () => window.app.engine.career;
   const store = () => window.ringfighterGame.store;
 
@@ -76,7 +77,7 @@
         try { if (select.value !== store().current().id) career().activateProfile(select.value); }
         catch (err) { message(status, errorCopy(words, err)); return; }
         enter('adventure');
-      }, true);
+      });
       resumeSave.dataset.adventureAction = 'continue';
       const newGame = menuRow(words.newGame, () => draw('new', true));
       newGame.dataset.adventureAction = 'new';
@@ -86,7 +87,7 @@
       const input = nameField(words, '');
       const label = make('label', 'first-menu-save-label', words.player); label.append(input);
       form.append(make('p', '', words.keep), label);
-      const start = menuRow(words.newGame, () => {}, true);
+      const start = menuRow(words.newGame, () => {});
       start.type = 'submit'; start.dataset.adventureAction = 'start';
       form.append(start);
       form.addEventListener('submit', event => {
@@ -112,7 +113,14 @@
     node.addEventListener('click', action);
     return node;
   }
+  function clearHomeChoice() {
+    if (!pendingHomeChoice) return;
+    window.clearTimeout(pendingHomeChoice.timer);
+    pendingHomeChoice.row.classList.remove('is-selected');
+    pendingHomeChoice = null;
+  }
   function close() {
+    clearHomeChoice();
     const open = dialog;
     dialog = null;
     open?.close();
@@ -136,8 +144,19 @@
       if (options === window.app.engine.fightOptions) show();
     }, { once: true });
   }
-  function menuRow(label, action, primary = false) {
-    const node = button('', 'first-menu-choice' + (primary ? ' first-menu-primary' : ''), action);
+  function menuRow(label, action, delayed = false) {
+    const node = button('', 'first-menu-choice', () => {
+      if (!delayed) { action(); return; }
+      if (pendingHomeChoice || view !== 'home' || !dialog?.open) return;
+      const origin = dialog;
+      node.classList.add('is-selected');
+      const timer = window.setTimeout(() => {
+        if (pendingHomeChoice?.row !== node) return;
+        clearHomeChoice();
+        if (dialog === origin && origin.open && node.isConnected && view === 'home') action();
+      }, HOME_SELECTION_MS);
+      pendingHomeChoice = { row: node, timer };
+    });
     const title = make('span', '', label);
     title.dir = 'auto';
     const arrow = make('span', 'first-menu-arrow', '›');
@@ -146,6 +165,7 @@
     return node;
   }
   function draw(page = 'home', focus = false) {
+    clearHomeChoice();
     view = page;
     const lang = labels[window.app.lang] ? window.app.lang : 'en';
     const words = labels[lang];
@@ -186,9 +206,6 @@
     } else if (page === 'adventure' || page === 'new') {
       dialog.replaceChildren(bar, make('h1', '', title), adventurePanel(words, lang, page === 'new'));
     } else {
-      const language = button(lang.toUpperCase(), 'first-menu-square first-menu-language', () => draw('settings', true));
-      language.setAttribute('aria-label', words.language);
-      bar.append(language);
       const scene = make('div', 'first-menu-scene');
       const art = make('div', 'first-menu-art');
       art.setAttribute('role', 'img');
@@ -202,14 +219,14 @@
       scene.append(art, profile);
       const choices = make('nav', 'first-menu-choices');
       for (const mode of entries) {
-        const row = menuRow(window.GameModes.copy[lang][mode], () => mode === 'adventure' ? draw('adventure', true) : enter(mode), mode === 'adventure');
+        const row = menuRow(window.GameModes.copy[lang][mode], () => mode === 'adventure' ? draw('adventure', true) : enter(mode), true);
         row.dataset.entry = mode;
         choices.append(row);
       }
-      const settings = menuRow(words.settings, () => draw('settings', true));
+      const settings = menuRow(words.settings, () => draw('settings', true), true);
       settings.classList.add('first-menu-settings-row');
       choices.append(settings);
-      dialog.replaceChildren(bar, scene, choices);
+      dialog.replaceChildren(scene, choices);
     }
     dialog.dataset.menuPage = page;
     dialog.classList.toggle('first-menu-settings-open', page === 'settings');
@@ -223,7 +240,8 @@
     dialog.dir = 'ltr';
     dialog.addEventListener('cancel', event => {
       event.preventDefault();
-      if (view !== 'home') draw(view === 'new' ? 'adventure' : 'home', true);
+      if (pendingHomeChoice) clearHomeChoice();
+      else if (view !== 'home') draw(view === 'new' ? 'adventure' : 'home', true);
       else resume();
     });
     draw();

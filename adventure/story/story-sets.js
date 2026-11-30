@@ -16,7 +16,7 @@
  *       balloon, balloon2 (gold), pigeon, crate, crate2, bar, bar2, basket } (hidden until a scene or trial uses them)
  * World: metres, y up, the street runs along x, the camera side is +z. Walking surfaces are at y = 0, the road at -0.15. */
 (() => {
-  const MAP_SRC = './adventure/gloryland-map.js?v=20261129combinedfair';
+  const MAP_SRC = './adventure/gloryland-map.js?v=20261129marketstone';
   let loader = null;
   function ready() {
     if (window.GlorylandMap?.kit) return Promise.resolve();
@@ -103,7 +103,7 @@
     };
     // Old Town lantern post
     const lamp = (x, z) => { shade(x, z, .5, .5); if (prop('Lamp', x, 0, z)) { lanterns.push([x, z]); return; } cyl(S, x, 0, z, .14, .5, '#2f3640', P.cyl8); cyl(S, x, .5, z, .06, 3.1, '#2f3640', P.cyl6); cyl(S, x, 3.55, z, .12, .06, '#2f3640', P.cyl6); cyl(S, x, 3.61, z, .19, .36, '#fff0c4', P.cyl6); S.add(P.cone6, M(x, 3.97, z, .28, .2, .28), C('#2f3640')); cyl(S, x, 4.17, z, .03, .1, '#2f3640', P.cyl6); box(S, x + .22, 3.2, z, .5, .04, .04, '#2f3640'); };
-    const bin = (x, z) => { shade(x, z, .7, .7); if (prop('Bin', x, 0, z)) return; cyl(S, x, 0, z, .26, .82, '#4f7a5a', P.cyl8); cyl(S, x, .82, z, .3, .07, '#3c5c45', P.cyl8); cyl(S, x, .3, z, .275, .05, '#3c5c45', P.cyl8); };
+    const bin = (x, z, withPavingPad = true) => { if (withPavingPad) shade(x, z, .7, .7); if (prop('Bin', x, 0, z)) return; cyl(S, x, 0, z, .26, .82, '#4f7a5a', P.cyl8); cyl(S, x, .82, z, .3, .07, '#3c5c45', P.cyl8); cyl(S, x, .3, z, .275, .05, '#3c5c45', P.cyl8); };
     const planter = (x, z, w = 1.1) => { shade(x, z, w + .25, .75); if (w > 1.3 ? prop('Planter_wide', x, 0, z, 0, w / 1.6) : prop('Planter', x, 0, z, 0, w / 1.1)) return; box(S, x, 0, z, w, .46, .5, '#b5643e', 0, { ao: .28 }); box(S, x, .44, z, w + .06, .06, .56, '#c97250'); for (let k = 0; k < 3; k++) S.add(P.ico, M(x - w * .3 + k * w * .3, .58, z, .3, .26, .26, k), C(PAL.leaf[(k * 2 + 1) % PAL.leaf.length])); for (const [d, c] of [[-.35, '#ff8fb1'], [.05, '#ffd166'], [.38, '#ff8fb1']]) S.add(P.ico, M(x + d, .78, z + .08, .07, .07, .07), C(c)); };
     const bollard = (x, z) => { if (prop('Bollard', x, 0, z)) return; cyl(S, x, 0, z, .08, .8, '#3b4350', P.cyl6); cyl(S, x, .8, z, .1, .06, '#f4c152', P.cyl6); };
     const wheel = (B, x, y, z, r, w) => { B.add(P.cyl12, M(x, y, z - w / 2, r, w, r, 0, Math.PI / 2), C('#1c1f25')); B.add(P.cyl12, M(x, y, z - w / 2 - .012, r * .62, w + .024, r * .62, 0, Math.PI / 2), C('#c9ccd2')); B.add(P.cyl8, M(x, y, z - w / 2 - .03, r * .2, w + .06, r * .2, 0, Math.PI / 2), C('#6b7280')); };

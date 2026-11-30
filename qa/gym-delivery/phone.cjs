@@ -86,7 +86,7 @@ function knownPairs() {
       assert.deepEqual(upright.bounds,peak.bounds,'stance must not slide with animation frames');
       // Sprite frame has transparent gutters; validate its actual opaque silhouette.
       const {x,y,w,h}=peak.bounds;
-      assert.ok(h*234/256>108&&x+w*45/192>=0&&x+w*150/192<=width&&y+h*4/256>=0,JSON.stringify(peak.bounds));
+      assert.ok(h*230/256>108&&x+w*33/192>=0&&x+w*164/192<=width&&y+h*6/256>=0,JSON.stringify(peak.bounds));
       await page.emulateMedia({reducedMotion:'reduce'});
     };
     await checkIdle(393);

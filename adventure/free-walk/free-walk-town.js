@@ -215,6 +215,19 @@
       return r !== undefined && Math.abs(y - r) < .32;
     };
     const grid = C.grid({ ...field, walk });
+    // Give the camera a little more clearance around the wheel's fixed
+    // boarding platform. Store the real world bounds once; the walking
+    // grid, rider geometry and camera's normal safety probes stay intact.
+    const wheelSupport = scene.getObjectByName('Ferris wheel collision support');
+    const wheelBounds = wheelSupport && new T.Box3().setFromObject(wheelSupport);
+    const wheelCenter = wheelBounds?.getCenter(new T.Vector3()), wheelSize = wheelBounds?.getSize(new T.Vector3());
+    function wheelDolly(x,z) {
+      if (!wheelCenter) return 0;
+      const u = Math.max(Math.abs(x-wheelCenter.x)/(wheelSize.x*.5+8), Math.abs(z-wheelCenter.z)/(wheelSize.z*.5+8));
+      const q = Math.min(1,Math.max(0,(1-u)*3.1));
+      return .66*q*q*(3-2*q);
+    }
+
     const containerDetail = window.FreeWalkContainerDetail?.mount(map, S);
     if (night) { const pools = streetLampPools(T, lay.inst.lamps?.list || [], grid.top, own); if (pools) scene.add(pools); }
     // a device that cannot read the height field back (or renders it wrong) gets a clean failure, never a walk inside walls
@@ -757,7 +770,7 @@
       map.dispose();
     }
     const tileMeshes = () => map.group.children.filter(o => o.userData.tileOf);
-    return { scene, map, grid, cameraCover, places, targets, roads, trafficRoads, night, update, blocked, snapshot, dispose, park, resume, ready, S, tier,
+    return { scene, map, grid, cameraCover, wheelDolly, places, targets, roads, trafficRoads, night, update, blocked, snapshot, dispose, park, resume, ready, S, tier,
       turnProbe:curveRoutes?{curve,pose:carPose,busLoops:()=>trafficRoads.edges.flatMap(e=>(e.fleet?.includes('bus')?[1,-1]:[]).flatMap(dir=>{
         const base={kind:'bus',e:e.id,dir},loop=chooseBusCircuit(base);
         return loop?[{...base,loop,anchor:C.lanePose(trafficRoads,e.id,dir,e.len*.5)}]:[];

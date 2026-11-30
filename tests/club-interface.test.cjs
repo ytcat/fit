@@ -66,6 +66,14 @@ for(let i=0;i<300;i++)e.career.onFrame({...ropeFrame,jumps:i%12===0?1:0},.05);as
 for(let i=0;i<20;i++)e.career.onFrame(ropeFrame,.05);assert.equal(e.career.store.current().boxers.rabbit.xp,earned,'preview must not award XP');
 document.querySelector('[data-equipment="pads"]').click();assert.equal(e.targetMode,'pads');assert.ok(!get('playMode').disabled);get('startTraining').click();for(let i=0;i<300;i++)e.career.onFrame({contacts:[{actor:'lion',blocked:false}],swings:[{actor:'lion'}],defences:0},.05);document.querySelector('[data-equipment="none"]').click();assert.equal(e.career.active,null,'changing stations must settle the previous session');assert.ok(e.career.store.current().boxers.rabbit.xp>earned);
 get('playerProfile').click();playerDialog=document.querySelector('dialog[open]');assert.ok(playerDialog.textContent.includes('Test player'));playerDialog.close();
+get('playerProfile').click();assert.ok(document.querySelector('dialog.career-returning[open]'));
+e.targetMode='fight';e.career.paint(true);
+assert.equal(document.querySelector('dialog.career-returning[open]'),null);
+assert.ok(get('playerProfile').hidden && get('playerProfile').disabled);
+e.career.profileDialog();
+assert.equal(document.querySelector('dialog.career-returning[open]'),null,'the player chooser cannot intercept a fight');
+e.targetMode='none';e.career.paint(true);
+assert.ok(!get('playerProfile').hidden && !get('playerProfile').disabled);
 let ticks=[];app.audio={countdown:n=>ticks.push(n)};e.isPlaying=true;const match=new ctx.BoxingFight({rounds:2,roundSeconds:20,restSeconds:5}),v={match};ctx.fightUI.render(v);assert.ok(document.querySelector('.bout-announcement').textContent.includes('Lion vs Rabbit'));match.advance(3);ctx.fightUI.render(v);assert.ok(document.querySelector('.bout-announcement').textContent.includes('Fight'));match.roundTime=10.1;ctx.fightUI.render(v);ctx.fightUI.render(v);assert.deepEqual(ticks,[10]);e.isPlaying=false;match.roundTime=11.1;ctx.fightUI.render(v);assert.deepEqual(ticks,[10]);ctx.fightUI.hide();assert.equal(document.querySelector('.bout-announcement').hidden,true);
 ctx.GameIdentity={labels:()=>({lion:'Yossi',rabbit:'Shadow'})};match.finish('rabbit','KO');ctx.fightUI.render(v);const ko=document.querySelector('.bout-announcement');assert.equal(ko.dataset.ko,'true');assert.equal(ko.children[0].textContent,'KO');assert.ok(ko.children[1].textContent.includes('Shadow'));assert.ok(!ko.textContent.includes('Rabbit'));
 console.log('PASS career UI: onboarding, separate boxer progress, pause/no-preview rewards, station changes, saved profiles and state-driven fight announcements');

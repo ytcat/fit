@@ -154,6 +154,7 @@
     // Independently of the hidden pairs: five carton profiles, seven print runs and a numbered dispatch slip.
     const cardboard=[0xb38551,0x8f5e39,0xc19b6b,0x99836a,0xa07145].map(c=>mat(c));
     const profiles=[[.72,.69,.31],[.82,.54,.26],[.55,.78,.40],[.64,.62,.44],[.76,.65,.35]];
+    const openAngles=Object.freeze({major:[1.73,1.76],end:[1.83,1.88]});
     const inside=mat(0x805937);
     const frac=n=>n-Math.floor(n);
     const noise=(i,c)=>frac(Math.sin((i+3)*17.317+c*57.293)*43758.54);
@@ -332,11 +333,11 @@
         // Break the split tape at the middle, open the two major leaves, then clear the
         // lower ends. Traversing the same path in reverse keeps closing order physical.
         mains.forEach(([a,side],k)=>{
-          a.rotation.z=-side*phase(u,k*.10,.89+k*.10)*(k===0?2.18:2.33);
+          a.rotation.z=-side*phase(u,k*.10,.89+k*.10)*openAngles.major[k];
         });
         ends.forEach(([b,side],k)=>{
           b.visible=u>.19; // at rest they are tucked underneath the meeting major flaps
-          b.rotation.x=side*phase(u,.35+k*.06,1)*(side<0?1.99:2.76);
+          b.rotation.x=side*phase(u,.35+k*.06,1)*openAngles.end[k];
         });
       };
       fold(0);return {fold,mains,ends};
@@ -354,17 +355,30 @@
     }
     const pos=(i)=>{
       // Real clusters and small aisles, rather than a rectangular memory-card matrix.
-      const rows=[4,3,5,4,5,3],starts=[0,4,7,12,16,21],row=starts.findIndex((v,j)=>i>=v&&i<v+rows[j]);
-      const cols=rows[row],col=i-starts[row],step=6.05/cols;
-      const cellX=(col-(cols-1)/2)*step,cellZ=-2.57+row*1.59;
-      return {x:Math.max(-2.37,Math.min(2.37,cellX+(noise(i,1)-.5)*step*.28)),z:cellZ+(noise(i,2)-.5)*.43,yaw:(noise(i,10)-.5)*.77,
-        cellX,cellZ,halfWidth:step*.483,scale:(cols===5?1.21:cols===3?1.57:1.41)*(1+(noise(i,7)-.5)*.06)};
+      const rows=[4,4,5,4,4,3],starts=[0,4,8,13,17,21],row=starts.findIndex((v,j)=>i>=v&&i<v+rows[j]);
+      const cols=rows[row],col=i-starts[row],aisle=row>=4,step=(aisle?3.87:6.05)/cols;
+      const cellX=(col-(cols-1)/2)*step-(aisle?.685:0),cellZ=-2.57+row*1.59+(row===5?.26:0);
+      const halfWidth=step*.483, dx=(noise(i,1)-.5)*step*.15,dz=(noise(i,2)-.5)*.30;
+      const yaw=(noise(i,10)-.5)*.69, [w,d]=profiles[Math.floor(noise(i,14)*profiles.length)];
+      const c=Math.abs(Math.cos(yaw)),r=Math.abs(Math.sin(yaw));
+      const preferred=(aisle?(cols===4?1.25:1.48):cols===5?1.30:1.52)*(1+(noise(i,7)-.5)*.09);
+      // Bound the complete flap sweep inside its bay, not just the closed box.
+      // The stiff leaves are open past upright, but never enter a neighbour's bay.
+      const openW=w*(1-Math.cos(openAngles.major[1]))+.025;
+      const openD=d*(1-.58*Math.cos(openAngles.end[1]))+.025;
+      const footW=openW*c+openD*r,footD=openW*r+openD*c;
+      const scale=Math.min(preferred,2*(halfWidth-Math.abs(dx)-.057)/footW,
+        2*(.765-Math.abs(dz)-.077)/footD);
+      return {x:cellX+dx,z:cellZ+dz,yaw,cellX,cellZ,halfWidth,scale,footW,footD};
     };
     // Three shelves at distinct heights. Put stock on the real plank (not the floor).
-    const rack={left:-1.54,right:2.91,z:-4.54,height:[.27,1.12,1.97]};
+    const rack={left:-1.54,right:2.91,z:-4.54,height:[.27,1.12,1.97]}, rackOffset=0;
+    const handler=Object.freeze({x:2.22,z:7.65});
+    let handlerShadow = null;
+    const setHandlerGround = (x,z) => { if(handlerShadow){handlerShadow.position.x=x;handlerShadow.position.z=z;} };
     const shelfPoint=(slot,side)=>{
       const row=Math.floor(slot/4), col=slot%4;
-      return new T.Vector3(rack.left+.59+col*1.08+(side?1:-1)*.20,rack.height[row]+.05,rack.z-.26*row+.05);
+      return new T.Vector3(rackOffset+rack.left+.59+col*1.08+(side?1:-1)*.20,rack.height[row]+.05,rack.z-.26*row+.05);
     };
     // All immobile architecture uses shared instanced geometry, not one draw per board/bolt.
     function batch(parent){
@@ -379,7 +393,7 @@
     }
     function stage(scene){
       const p=g();scene.add(p);
-      const feet=mesh(p,cardTop,-2.36,.006,-3.76,.94,.37,1,shadow);feet.rotation.x=-Math.PI/2;
+      const feet=mesh(p,cardTop,handler.x,.006,handler.z,1.06,.40,1,shadow);feet.rotation.x=-Math.PI/2;handlerShadow=feet;
       const wood=(key,tint)=>painted(key,texture(64,256,c=>{
         c.fillStyle=tint;c.fillRect(0,0,64,256);
         for(let i=0;i<63;i++){c.beginPath();c.strokeStyle=i%4?'rgba(49,24,12,.054)':'rgba(255,218,146,.067)';c.lineWidth=.7+noise(i,9);const x=noise(i,2)*64;c.moveTo(x,0);c.bezierCurveTo(x-2,80,x+4,135,x+1,256);c.stroke();}
@@ -388,32 +402,72 @@
       box(p,0,-.09,0,15,.12,19,mat(0x402c22));
       for(let col=0;col<26;col++)for(let row=-3;row<4;row++){const z=row*2.87+((col*7)%5)*.49;
         box(p,-7.12+col*.565,-.033,z,.556,.023,2.854,floor[(col*5+row+12)%4]);}
-      // Weathered painted back wall, rubbed kick plate and loading door.
-      const plaster=mat(0x6f7368), deep=mat(0x384540), dark=mat(0x283331,.32), brass=mat(0xd3ac6d,.48);
-      box(p,0,2.05,-5.73,15,4.1,.18,plaster);
-      box(p,0,.68,-5.59,15,1.35,.06,deep);box(p,0,1.38,-5.55,15,.055,.05,brass);
-      box(p,0,.09,-5.52,15,.18,.08,dark);
-      const door=mat(0x5f4535);box(p,-2.57,1.06,-5.55,1.44,2.12,.11,door);
-      for(let i=0;i<6;i++)box(p,-3.15+i*.229,1.06,-5.475,.217,2.07,.045,floor[i%4]);
-      for(const x of [-3.28,-1.85])box(p,x,1.10,-5.44,.075,2.23,.09,dark);
-      box(p,-2.57,2.21,-5.44,1.5,.087,.09,dark);box(p,-2.04,.96,-5.43,.14,.04,.09,brass);
-      // A dark rear board and diagonal steel braces make the vertical gaps read as open shelving.
-      const timber=wood('rack','#a17352'), fascia=mat(0x5e4434),back=mat(0x4a4136);
-      box(p,.68,1.02,-5.35,4.51,2.04,.065,back);
-      for(const x of [-.44,1.79]){const brace=box(p,x,1.04,-5.29,.043,2.87,.033,dark);brace.rotation.z=(x<0?-1:1)*.76;}
-      for(const x of [-1.47,.69,2.82])box(p,x,1.025,-5.27,.045,2.04,.040,brass);
-      for(const x of [rack.left,rack.right])for(const z of [rack.z-.61,rack.z+.25]) {
-        box(p,x,1.03,z,.058,2.06,.062,dark);box(p,x,.04,z,.115,.066,.12,dark);
+      // Same vocabulary as Bruno's main hall: warm exposed brick, navy
+      // wainscot and oxblood-painted steel, with purpose-built boxing storage.
+      const brick=painted('stockroom-masonry',texture(1024,256,c=>{
+        c.fillStyle='#5c4642';c.fillRect(0,0,1024,256);
+        const reds=['#a56c57','#a8725c','#975e4e','#b27a62','#9c654f','#ad765e'];
+        for(let y=0;y<9;y++)for(let x=-1;x<22;x++){
+          const u=x*49+(y%2)*24,v=y*29;
+          c.fillStyle=reds[Math.floor(noise(y*29+x+62,3)*reds.length)];
+          c.fillRect(u+1,v+1,47,26);c.fillStyle='#e5b59a35';c.fillRect(u+2,v+2,45,2);
+          c.fillStyle='#523a362c';c.fillRect(u+2,v+24,46,2);
+          for(let k=0;k<7;k++){c.fillStyle=k%2?'#f6c5aa27':'#522f222b';c.fillRect(u+5+noise(x+y+k+30,1)*39,v+5+noise(y*7+k+3,7)*17,2+k%3,1);}
+        }
+      }));
+      const navy=mat(0x273843), iron=mat(0x2d3032,.27), trim=mat(0xa3a398,.34);
+      box(p,0,2.15,-5.73,15,4.3,.18,brick);
+      box(p,0,.62,-5.59,15,1.24,.06,navy);
+      box(p,0,1.26,-5.54,15,.048,.04,trim);
+      box(p,0,.09,-5.51,15,.18,.08,iron);
+
+      const loadingDoor=g();loadingDoor.name='Gym lockers';p.add(loadingDoor);
+      const locker=mat(0x383f41,.25), lockerInset=mat(0x555955,.24);
+      box(loadingDoor,-2.70,1.01,-5.16,1.44,2.02,.73,locker);
+      for(const x of [-3.04,-2.36]){
+        box(loadingDoor,x,1.035,-4.776,.627,1.89,.046,lockerInset);
+        for(let i=0;i<6;i++)box(loadingDoor,x,1.72-i*.045,-4.747,.265,.012,.008,iron);
+        box(loadingDoor,x+.20,1.12,-4.731,.038,.17,.033,trim);
+        box(loadingDoor,x,1.88,-4.745,.128,.050,.009,trim);
       }
-      for(let i=0;i<3;i++){const z=rack.z-.26*i,y=rack.height[i],mid=(rack.left+rack.right)/2;
-        box(p,mid,y,z,4.50,.085,.46,timber);box(p,mid,y-.037,z+.23,4.53,.073,.035,fascia);
-        for(const x of [rack.left+.04,rack.right-.04]){box(p,x,y-.095,z,.092,.11,.61,dark);box(p,x,y,z+.257,.043,.047,.025,brass);}
+      for(const x of [-3.27,-2.14])box(loadingDoor,x,.045,-4.9,.13,.09,.18,iron);
+
+      const placard=painted('stockroom-boxing-placard',texture(512,176,c=>{
+        c.fillStyle='#23282d';c.fillRect(0,0,512,176);
+        c.strokeStyle='#c9a66d';c.lineWidth=3;c.strokeRect(8,8,496,160);
+        c.fillStyle='#e0caa0';c.textAlign='center';c.font='bold 46px Georgia';
+        c.fillText('GLORY OF THE RING',256,72);
+        c.fillStyle='#bd5143';c.fillRect(194,111,124,4);c.fillRect(222,127,68,3);
+        for(const x of [159,353]){c.fillStyle='#c6a872';c.beginPath();c.moveTo(x,101);c.lineTo(x+12,113);c.lineTo(x,125);c.lineTo(x-12,113);c.closePath();c.fill();}
+      }));
+      box(p,.71,2.96,-5.55,3.67,1.14,.09,iron);
+      box(p,.71,2.96,-5.49,3.57,1.04,.03,placard);
+      // Three clear, load-bearing levels; contents use the very same rack
+      // coordinates. Toe plates and braces make the rack distinct from UI.
+      const rackGroup=g();rackGroup.name='Boxing storage rack';rackGroup.position.x=rackOffset;p.add(rackGroup);
+      const ply=wood('gym-rack-laminate','#79634e'), steel=mat(0x762f2a,.28), endCap=mat(0x353535,.2);
+      for(const x of [rack.left,rack.right])for(const z of [rack.z-.51,rack.z+.29]){
+        box(rackGroup,x,1.13,z,.103,2.25,.105,steel);
+        box(rackGroup,x,.045,z,.178,.081,.198,endCap);
+        box(rackGroup,x,2.267,z,.112,.046,.112,endCap);
       }
-      for(const x of [rack.left,rack.right]){box(p,x,1.03,rack.z-.17,.042,.049,.89,dark);}
-      batch(p);return p;
+      for(const side of [-1,1]){
+        const strap=box(rackGroup,.685,1.13,rack.z-.55,.057,4.86,.04,iron);strap.rotation.z=side*1.13;
+      }
+      for(let i=0;i<3;i++){
+        const z=rack.z-.26*i,y=rack.height[i],mid=(rack.left+rack.right)/2;
+        box(rackGroup,mid,y,z,4.39,.081,.62,ply);
+        box(rackGroup,mid,y-.054,z+.317,4.44,.145,.070,steel);
+        box(rackGroup,mid,y-.062,z-.319,4.43,.116,.068,iron);
+        for(const x of [rack.left+.056,rack.right-.056]){
+          box(rackGroup,x,y-.08,z,.095,.12,.73,iron);
+          box(rackGroup,x,y-.041,z+.362,.042,.044,.016,trim);
+        }
+      }
+      batch(rackGroup);batch(loadingDoor);batch(p);return p;
     }
     function dispose() { for (const o of [...materials.values(), ...geometry.values(), ...own]) o.dispose(); }
-    return {gear,carton,stage,pos,shelfPoint,dispose};
+    return {gear,carton,stage,pos,shelfPoint,handler,setHandlerGround,rackOffset,dispose};
   }
   const api={kit};
   if(typeof module!=='undefined')module.exports=api;else root.GymDeliveryArt=api;

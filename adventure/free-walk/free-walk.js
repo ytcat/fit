@@ -23,7 +23,7 @@
  * World: metres, x east, z south, y up. */
 (() => {
   'use strict';
-  const MAP_SRC = './adventure/gloryland-map.js?v=20261129combinedfair';
+  const MAP_SRC = './adventure/gloryland-map.js?v=20261129marketstone';
   const Core = () => window.FreeWalkCore;
   const STORY_IDS = ['bruno', 'market_stall', 'otto', 'docks_quay'];
   const PLACE_IDS = ['oldtown', 'market', 'docks', 'downtown', 'neon', 'dome', 'hill', 'tech', 'fair', 'cove', 'fort'];
@@ -115,11 +115,12 @@
     const b = axis + off * u * u * (3 - 2 * u), gain = Math.min(1, (len - dead) / (radius - dead));
     return [Math.abs(Math.sin(b)) < 1e-8 ? 0 : gain * Math.sin(b), Math.abs(Math.cos(b)) < 1e-8 ? 0 : gain * Math.cos(b)];
   }
-  // One touch direction frame until neutral. Automatic camera avoidance never steers a held stick.
+  // Preserve the existing automatic wall offset until neutral, not the
+  // screen direction: the other thumb may still orbit the camera deliberately.
   function aimTouch(R, analog) {
     R.analog = analog;
     if (!Math.hypot(...analog)) R.touchAim = null;
-    else if (!R.touchAim) R.touchAim = { yaw: R.camYaw ?? R.yaw };
+    else if (!R.touchAim) R.touchAim = { offset: angleDelta(R.camYaw ?? R.yaw, R.yaw) };
   }
   function tiltLook(R, amount) {
     R.pitchTarget = Math.max(PITCH_UP, Math.min(PITCH_DOWN, (R.pitchTarget ?? PITCH) + amount));
@@ -222,7 +223,7 @@
   // Finger steering responds immediately; only speed eases. The visual body still turns smoothly and
   // the distance-driven gait plants against real movement, including partial steps at curb/wall contact.
   function fingerPace(R, vx, vz, active, dt) {
-    const s = R.touchPace || (R.touchPace = { v: 0, x: 0, z: 0, straight: false });
+    const s = R.touchPace || (R.touchPace = { v: 0, x: 0, z: 0, steer: '' });
     const want = active ? Math.hypot(vx, vz) : 0;
     if (want > 1e-4) { s.x = vx / want; s.z = vz / want; }
     s.v += Math.max(-26 * dt, Math.min(14 * dt, want - s.v));
@@ -235,7 +236,8 @@
     const e = engine(), C = Core();
     if (!e?.renderer || !e.coach?.root || !window.FreeWalkTown || !C || e.fightIQDemo || window.StoryScenes?.playing) return false;
     if (!profileId()) { game()?.home?.(); return false; }
-    const plan = storyPlan(), walk = plan.walk && (!opts.walk || opts.walk === plan.walk.step) ? plan.walk : null;
+    const plan = opts.arrivalReplay ? { time: 'morning', target: null, walk: null, done: false } : storyPlan();
+    const walk = plan.walk && (!opts.walk || opts.walk === plan.walk.step) ? plan.walk : null;
     if (opts.walk && !walk) return false; // the story moved on: the caller goes on without a walk
     game()?.close?.();
     window.FreeWalkTown?.prepare?.(4000); // walk-town-look: the films' street models load alongside the map script
@@ -282,8 +284,8 @@
     // the story ticket: entering the ring of the current step's place opens that step once (re-checked live). A story walk
     // without session storage keeps its ticket in memory (still re-checked live), so the story never blocks.
     const live = storyNow();
-    tickets().clear();
-    if (live && !live.boss && live.target === R.destination) { R.ticket = tickets().arm(live.target) || (walk ? { ...live, nonce: null, mem: true } : null); R.prevD = null; }
+    if (!opts.arrivalReplay) tickets().clear();
+    if (!opts.arrivalReplay && live && !live.boss && live.target === R.destination) { R.ticket = tickets().arm(live.target) || (walk ? { ...live, nonce: null, mem: true } : null); R.prevD = null; }
     // input
     const down = ev => {
       if (R.closed) return;
@@ -376,7 +378,7 @@
   /** What the Fighter carries on this walk: his duffel (off the bus), or the new heavy bag on his right shoulder (the carry of
    *  Otto's film, market-sets.js, settled on the shoulder). Optional: without the props he walks empty-handed. */
   function takeCarry(town) {
-    const R = run, c = R.rig, kind = R.walk?.carry; R.carry = null;
+    const R = run, c = R.rig, kind = R.opts.arrivalReplay ? 'duffel' : R.walk?.carry; R.carry = null;
     try {
       if (kind === 'duffel' && window.StoryCast?.bag) { window.StoryCast.bag(c, 'shoulder'); R.carry = 'duffel'; }
       else if (kind === 'heavybag' && window.MarketProps?.create && window.BagBreak?.bag) {
@@ -402,6 +404,11 @@
         R.faceRoute = true; return { x: ok ? x : at.x, z: ok ? z : at.z, ry, dist: 0, walking: false };
       }
     }
+    if (o.arrivalReplay && town.targets.bus_stop) {
+      const at = town.targets.bus_stop, ry = routeHeading(town, at, town.targets.bruno);
+      R.faceRoute = true;
+      return { x: at.x, z: at.z, ry, dist: 0, walking: false };
+    }
     const at = o.start && o.start !== 'resume' ? (town.places.find(p => p.id === o.start)?.spawn || town.targets[o.start] || null) : null;
     if (at) return { x: at.x, z: at.z, ry: Math.PI, dist: 0, walking: false };
     const legacy = !raw && !window.ringfighterGame?.store.current()?.scopedStory ? C.legacyPlace(read(C.LEGACY_KEY)) : null; // the v1.92 Chapter 1 roam: start in the same district
@@ -417,11 +424,16 @@
   function cameraRay(town, x0, y0, z0, yaw, pitch, distance, foliage = true) {
     const g = town.grid, dx = Math.sin(yaw) * Math.cos(pitch), dz = Math.cos(yaw) * Math.cos(pitch), dy = Math.sin(pitch);
     const n = Math.ceil(distance / .38);
+    const wheel = Math.min(1, (town.wheelDolly?.(x0,z0) || 0) / .42);
     function obstruction(f) {
       const x = x0 + dx * f, y = y0 + dy * f, z = z0 + dz * f;
       let kind = 0;
-      for (const [a, b] of CAMERA_BODY) if (g.top(x + a, z + b) > y - .32) {
-        if (!g.allowed(x + a, z + b)) return 1;
+      // At the platform, taper the camera-body envelope near the actor.
+      // The center ray is always checked, and the full eye margin returns
+      // beyond 2.4 m; do not turn a low edge beside the actor into a wall.
+      const scale = 1 - wheel * Math.max(0, 1 - f / 2.4), margin = .09 + .23 * scale;
+      for (const [a, b] of CAMERA_BODY) if (g.top(x + a * scale, z + b * scale) > y - margin) {
+        if (!g.allowed(x + a * scale, z + b * scale)) return 1;
         kind = 2;
       }
       return kind;
@@ -481,7 +493,7 @@
     return Math.atan2(to[0] - a.x, to[1] - a.z);
   }
   function save() {
-    const R = run; if (!R?.s || !R.town || R.busy) return;
+    const R = run; if (!R?.s || !R.town || R.busy || R.opts.arrivalReplay) return;
     write(Core().saveKey(profileId()), Core().serialize(R.s));
     if (R.walk && !R.walkDone) walkWrite({ step: R.walk.step, phase: 'walk', open: !R.closed, x: Math.round(R.s.x * 100) / 100, z: Math.round(R.s.z * 100) / 100, ry: Math.round(R.s.ry * 1000) / 1000 });
   }
@@ -495,16 +507,20 @@
   }
   function place(snap, dt = 1 / 60) {
     const R = run, d = DIST * R.zoom;
-    const goal = new THREE.Vector3(R.s.x, R.groundY + 1.25, R.s.z);
+    const dolly = R.town.wheelDolly?.(R.s.x, R.s.z) || 0;
+    const goal = new THREE.Vector3(R.s.x, R.groundY + 1.25 + dolly, R.s.z);
     if (snap) R.center.copy(goal); else R.center.lerp(goal, 1 - Math.exp(-dt * 12));
     const x = R.center.x, y = R.center.y, z = R.center.z;
     const target = R.pitchTarget ?? PITCH;
     // Once the orbit reaches eye level, tilt the lens toward the sky instead of lowering the
     // camera through the street. Leave some foreground and the Fighter visible for orientation.
     const orbitPitch = Math.max(PITCH_ORBIT_MIN, target);
-    const selected = cameraView(R.town, x, y, z, R.yaw, d, snap ? 0 : R.camOffset, orbitPitch);
+    const lock = !snap ? R.touchAim?.offset : undefined;
+    const selected = lock === undefined
+      ? cameraView(R.town, x, y, z, R.yaw, d, snap ? 0 : R.camOffset, orbitPitch)
+      : { ...cameraRay(R.town, x, y, z, R.yaw + lock, orbitPitch, d), yaw: R.yaw + lock, off: lock, pitch: orbitPitch };
     let best = selected;
-    if (!snap && R.camOffset && selected.off !== R.camOffset) {
+    if (!snap && lock === undefined && R.camOffset && selected.off !== R.camOffset) {
       const held = cameraRay(R.town, x, y, z, R.yaw + R.camOffset, orbitPitch, d);
       const decisive = selected.free > held.free + 1.2 || (held.eyeCover && !selected.eyeCover);
       const sameChoice = R.camCandidate === selected.off;
@@ -614,15 +630,15 @@
       const I = movementIntent(R, dt), touchHeld = !!R.touchAim && !I.keys;
       // Do not turn the camera behind the player during a touch strafe; wall avoidance still works.
       if (!touchHeld && R.s.walking && ms - (R.dragAt ?? -1e9) > 1500) { const d = Math.atan2(Math.sin(R.s.ry + Math.PI - R.yaw), Math.cos(R.s.ry + Math.PI - R.yaw)); R.yaw += d * (1 - Math.exp(-dt * 1.3)) * (R.walkAmt || 0); }
-      let [vx, vz] = C.velocity(I.h, I.v, touchHeld ? R.touchAim.yaw : (R.camYaw ?? R.yaw), I.speed);
-      // A straight forward or backward drag must not become sideways movement when the world-space X/Z collision grid
-      // rejects one component. Intentional lateral and diagonal moves, and desktop inputs, can still slide along an edge.
+      let [vx, vz] = C.velocity(I.h, I.v, R.camYaw ?? R.yaw, I.speed);
+      // A cardinal drag must not slide in a visibly different direction when a solid rejects one world component.
+      // Diagonal gestures and desktop input can still follow an edge.
       let steer = '';
       if (!I.keys && (touchHeld || R.touchPace)) {
         R.pace = null;
         [vx, vz] = fingerPace(R, vx, vz, touchHeld, dt);
-        if (touchHeld && R.touchPace) R.touchPace.straight = I.h === 0;
-        if (R.touchPace) steer = R.touchPace.straight ? 'straight' : 'edge';
+        if (touchHeld && R.touchPace) R.touchPace.steer = I.h === 0 ? 'straight' : I.v === 0 ? 'lateral' : 'edge';
+        if (R.touchPace) steer = R.touchPace.steer;
       } else {
         R.touchPace = null;
         if (window.DreamPose?.pace) [vx, vz] = window.DreamPose.pace(R.pace || (R.pace = {}), vx, vz, R.turn, dt);

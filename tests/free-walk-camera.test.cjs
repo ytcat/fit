@@ -88,3 +88,23 @@ assert.ok(rig.camera.position.distanceTo(retired)>.2,'underlying target should e
 for(let i=0;i<135;i++)place(false,1/60);
 assert.ok(rig.camera.position.distanceTo(retired)<.01&&rig.pitchTarget===-.22);
 console.log('PASS manual pitch is preserved through hard wall avoidance and easing.');
+
+// A local boarding-platform clearance changes only the elevation target.
+// Enter smoothly, keep the manual camera bearing, and retain the hard solid test.
+rig.zoom=1;rig.yaw=.42;rig.pitchTarget=.6;rig.town=scene();rig.s={x:0,z:0};place(true);
+const previousY=rig.camera.position.y;
+rig.town.wheelDolly=()=>.66;
+place(false,1/60);
+assert.ok(rig.camera.position.y-previousY<.15);
+assert.ok(rig.camera.position.y>previousY);
+for(let i=0;i<90;i++)place(false,1/60);
+assert.ok(Math.abs(rig.camera.position.y-previousY-.66)<.001);
+assert.ok(Math.abs(rig.camYaw-.42)<.0001 && rig.camP===.6 && rig.camD===d);
+const platform={x:0,z:0};
+rig.town=scene((x,z)=>Math.abs(x-platform.x)<.9&&z>2.1&&z<5);
+rig.town.wheelDolly=()=>.66;
+for(let i=0;i<90;i++){
+ place(false,1/60);
+ assert.ok(rig.camD<=cameraRay(rig.town,rig.center.x,rig.center.y,rig.center.z,rig.camYaw,rig.camP,d,false).free+1e-6);
+}
+console.log('PASS boarding platform camera-only elevation eases without changing manual bearing or disabling the hard safe ray.');

@@ -14,9 +14,8 @@
   'use strict';
   const L = (en, he, ru) => ({ en, he, ru });
   const COPY = {
-    title: L('Free walk', 'הליכה חופשית', 'Свободная прогулка'),
     loading: L('Building the town…', 'בונים את העיר…', 'Строим город…'),
-    failed: L('Free walk could not start on this device.', 'לא ניתן להתחיל הליכה חופשית במכשיר הזה.', 'Свободная прогулка не запускается на этом устройстве.'),
+    failed: L('The city could not load on this device.', 'לא ניתן לטעון את העיר במכשיר הזה.', 'Не удалось загрузить город на этом устройстве.'),
     lost: L('The view stopped. Close and open the walk again.', 'התצוגה נעצרה. סגרו ופתחו שוב את ההליכה.', 'Изображение остановилось. Закройте и снова откройте прогулку.'),
     help: L('Walk anywhere in town. Missions do not start or change here.', 'אפשר ללכת לכל מקום בעיר. משימות לא מתחילות ולא משתנות כאן.', 'Гуляйте по всему городу. Задания здесь не начинаются и не меняются.'),
     exit: L('Map', 'מפה', 'Карта'),
@@ -36,7 +35,6 @@
     night: L('Night', 'לילה', 'Ночь'),
     outskirts: L('Gloryland', 'גלורילנד', 'Глориленд'),
     walkHere: L('Walk here', 'ללכת כאן', 'Пройтись здесь'),
-    freeWalk: L('Free walk', 'הליכה חופשית', 'Прогулка'),
     freeWalkHint: L('Walk anywhere in town. No missions start.', 'הליכה בכל העיר. משימות לא מתחילות.', 'Прогулка по городу. Задания не начинаются.'),
     // story waypoints (Chapter 1): places, not steps
     bruno: L('Bruno’s gym', 'חדר הכושר של ברונו', 'Зал Бруно'),
@@ -58,8 +56,8 @@
     walkHelp: L('Walk into the glowing ring to go on with the story.', 'היכנסו לטבעת הזוהרת כדי להמשיך בסיפור.', 'Войдите в светящийся круг, чтобы продолжить историю.'),
     keysHint: L('Arrow keys or WASD to walk · Shift to hurry · Q/E to turn', 'חצים או WASD להליכה · Shift למהר · Q/E לסובב', 'Стрелки или WASD — идти · Shift — быстрее · Q/E — поворот'),
     entry: L('Walk', 'הליכה', 'Прогулка'),
-    entryLabel: L('Free walk through the town', 'הליכה חופשית בעיר', 'Свободная прогулка по городу'),
-    entryBusy: L('Free walk opens after the film or fight', 'ההליכה החופשית תיפתח אחרי הסרט או הקרב', 'Прогулка откроется после фильма или боя')
+    entryLabel: L('Walk in the city', 'ללכת בעיר', 'Прогулка по городу'),
+    entryBusy: L('You can walk in the city after the scene or fight', 'אפשר ללכת בעיר אחרי הסצנה או הקרב', 'В город можно выйти после сцены или боя')
   };
   const LANGS = ['en', 'he', 'ru'];
   const langOf = lang => LANGS.includes(lang) ? lang : 'en';
@@ -166,7 +164,18 @@
       for (let k = 0; k < n; k++) {
         const x = s.x + vx * h, z = s.z + vz * h;
         if (free(x, z)) { s.x = x; s.z = z; }
-        else if (steer === 'straight') {
+        else if (steer === 'lateral') {
+          // A sideways thumb may skim a shallow edge but must not be turned
+          // into forward/backward travel by an axis-aligned fallback.
+          const dx = x - s.x, dz = z - s.z;
+          let skim = false;
+          for (const a of [.13, -.13, .26, -.26, .39, -.39, .52, -.52, .65, -.65, .75, -.75]) {
+            const c = Math.cos(a), t = Math.sin(a);
+            const sx = s.x + (dx*c-dz*t)*c, sz = s.z + (dx*t+dz*c)*c;
+            if (free(sx, sz)) { s.x = sx; s.z = sz; skim = true; break; }
+          }
+          if (!skim) break;
+        } else if (steer === 'straight') {
           // Keep a straight touchscreen drag on its line and take the reachable part of the last
           // substep. Do not run the axis-slide fallback (it can drift along a car or rotate at a corner).
           let lo = 0, hi = 1; const dx = x - s.x, dz = z - s.z;

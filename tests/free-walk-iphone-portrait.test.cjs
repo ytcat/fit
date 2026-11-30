@@ -51,7 +51,7 @@ const runStroke = (padOn, dx, dy, end='pointerup') => {
   const target=padOn?pad:host;
   assert.equal(target.event('pointerdown',x,y),true);
   target.event('pointermove',x+dx,y+dy);
-  for(let i=0;i<36;i++){r.camYaw=yaw+.007*i;step(1/60,2000+17*i,false);}
+  for(let i=0;i<36;i++)step(1/60,2000+17*i,false);
   const out=project(start,r.s,yaw);
   target.event(end,x+dx,y+dy);
   const released={...r.s};
@@ -103,7 +103,6 @@ function nearObstacle(kind) {
   let maxFrameDy=0;
   for(let i=0;i<87;i++){
     const old=r.groundY;
-    r.camYaw=yaw+Math.sin(i*.2)*.43;
     step(1/60,2000+i*17,false);
     maxFrameDy=Math.max(maxFrameDy,Math.abs(r.groundY-old));
     assert.ok(r.town.grid.allowed(r.s.x,r.s.z),'no solid grid penetration');
@@ -116,7 +115,7 @@ function nearObstacle(kind) {
     r.camYaw=yaw; // make the intentional turn relative to a known rendered right vector
     host.event('pointermove',244,426); // deliberate right after blocked forward: leave instead of needing to lift/reset
     for(let i=0;i<27;i++)step(1/60,3600+i*17,false);
-    assert.ok(project(start,r.s,yaw).right>.65,kind+' responds sideways after contact without sticking: '+JSON.stringify(project(start,r.s,yaw))+' aim '+JSON.stringify(r.touchAim)+ ' straight '+ r.touchPace.straight);
+    assert.ok(project(start,r.s,yaw).right>.65,kind+' responds sideways after contact without sticking: '+JSON.stringify(project(start,r.s,yaw))+' aim '+JSON.stringify(r.touchAim)+ ' straight '+ r.touchPace.steer);
   }
   return contact;
 }
@@ -139,15 +138,18 @@ console.log(JSON.stringify({wallContact,carContact,treeContact,curb},null,2));
   assert.ok(r.s.x===0&&r.s.z===0,'orbit has no movement');
   pad.event('pointerdown',50,747,5); pad.event('pointermove',50,700,5);
   assert.ok(r.analog[0]===0&&r.analog[1]===1,'second finger can move');
-  const before={...r.s}, basis=r.touchAim.yaw;
+  const before={...r.s}, basis=r.touchAim.offset;
   host.event('pointermove',288,y,4);
-  assert.equal(r.touchAim.yaw,basis,'concurrent orbit does not rotate held movement');
+  assert.equal(r.touchAim.offset,basis,'concurrent orbit preserves only the automatic wall offset');
   host.event('pointerup',288,y,4);
   assert.equal(host.hasPointerCapture(4),false);
   assert.equal(pad.hasPointerCapture(5),true,'look release does not cancel movement');
-  for(let i=0;i<30;i++)step(1/60,performance.now()+i*17,false);
-  const during=project(before,r.s,basis);
-  assert.ok(during.forward>1.0&&Math.abs(during.right)<.001);
+  for(let i=0;i<30;i++){
+    const prev={...r.s}, yaw=r.camYaw;step(1/60,performance.now()+i*17,false);
+    const during=project(prev,r.s,yaw);
+    assert.ok(during.forward>0&&Math.abs(during.right)<.001,JSON.stringify(during));
+  }
+  assert.ok(Math.hypot(r.s.x-before.x,r.s.z-before.z)>1);
   pad.event('pointercancel',50,700,5);
   assert.ok(r.s.x!==0||r.s.z!==0);
   assert.ok(!r.touchPace&&Math.hypot(...r.analog)===0);
@@ -178,10 +180,10 @@ console.log('Right-side look: both directions, no avatar motion, simultaneous st
   assert.ok(lookDir().y<-.82 && actorOnScreen(), 'downward endpoint shows ground around player');
   assert.ok(Math.hypot(r.s.x-from.x,r.s.z-from.z)===0);
   pad.event('pointerdown',50,747,5); pad.event('pointermove',50,700,5);
-  const basis=r.touchAim.yaw;
+  const basis=r.touchAim.offset;
   host.event('pointermove',300,339,4);
   assert.ok(r.pitchTarget<.1&&Math.abs(r.yaw-.288)<1e-8);
-  assert.equal(r.touchAim.yaw,basis);
+  assert.equal(r.touchAim.offset,basis);
   host.event('pointercancel',300,339,4);
   assert.ok(pad.hasPointerCapture(5));
   assert.ok(Core.text('en','lookDrag').includes('↕')&&Core.text('he','lookDrag').includes('↕')&&Core.text('ru','lookDrag').includes('↕'));
@@ -203,12 +205,17 @@ console.log('Vertical look: joint yaw/pitch, smooth limits, above ground, avatar
   assert.equal(host.hasPointerCapture(6),false,'second look pointer does not fight the stick');
   assert.ok(r.s.x===0&&r.s.z===0,'no movement from camera stick');
   pad.event('pointerdown',50,747,2); pad.event('pointermove',50,700,2);
-  const basis=r.touchAim.yaw;
+  const basis=r.touchAim.offset;
   lookPad.event('pointermove',285,805,5);
-  ticks(24);
+  const fromMove={...r.s};
+  for(let i=0;i<24;i++){
+    const prev={...r.s}, yaw=r.camYaw;step(1/60,performance.now()+i*17,false);
+    const d=project(prev,r.s,yaw);
+    assert.ok(d.forward>0&&Math.abs(d.right)<.001,JSON.stringify(d));
+  }
   assert.ok(Math.abs(r.yaw)<.1&&r.pitchTarget>.57,'left-down reverses the stick');
-  assert.equal(r.touchAim.yaw,basis,'camera joystick does not rotate held movement');
-  assert.ok(project({x:0,z:0},r.s,basis).forward>.9);
+  assert.equal(r.touchAim.offset,basis,'camera joystick preserves the automatic wall offset');
+  assert.ok(Math.hypot(r.s.x-fromMove.x,r.s.z-fromMove.z)>.9);
   lookPad.event('pointerup',285,805,5);
   assert.equal(lookPad.hasPointerCapture(5),false);
   assert.equal(pad.hasPointerCapture(2),true);
@@ -223,3 +230,16 @@ console.log('Vertical look: joint yaw/pitch, smooth limits, above ground, avatar
   for(const l of ['en','he','ru']) assert.notEqual(Core.text(l,'lookStick'),'lookStick');
 }
 console.log('Camera-only right stick: full four directions, stationary hold, diagonals, concurrent movement, separate cancellation and localized labels passed.');
+
+// A screen-left cardinal almost perpendicular into a wall must not walk up
+// the screen along the wall's open world-X axis.
+{
+  const {r,pad}=harness(true), yaw=-Math.PI/2+.15;
+  r.yaw=r.camYaw=yaw; r.s.z=-1.1;
+  const before={...r.s};
+  pad.event('pointerdown',70,747);pad.event('pointermove',23,747);
+  for(let i=0;i<80;i++)step(1/60,2000+17*i,false);
+  const d=project(before,r.s,yaw);
+  assert.ok(d.right<-.55&&d.right>-.85&&Math.abs(d.forward)<.02,JSON.stringify(d));
+  assert.ok(r.town.grid.allowed(r.s.x,r.s.z));
+}

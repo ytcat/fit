@@ -11,7 +11,8 @@ for (const [k, v] of Object.entries(C.COPY)) {
   if (LETTERS.test(v.en.replace(/WASD/g, ''))) { assert.ok(HE.test(v.he), `${k}: he is not Hebrew`); assert.ok(RU.test(v.ru), `${k}: ru is not Russian`); }
   for (const l of C.LANGS) assert.equal((v[l].match(/\{n\}/g) || []).length, (v.en.match(/\{n\}/g) || []).length, `${k}: placeholders differ in ${l}`);
 }
-assert.equal(C.text('he', 'metres', { n: 12 }), '12 מ׳'); assert.equal(C.text('xx', 'title'), 'Free walk'); assert.equal(C.text('ru', 'title'), 'Свободная прогулка');
+assert.equal(C.text('he', 'metres', { n: 12 }), '12 מ׳'); assert.equal(C.text('xx', 'entryLabel'), 'Walk in the city'); assert.equal(C.text('ru', 'entryLabel'), 'Прогулка по городу');
+for (const words of Object.values(C.COPY)) for (const value of Object.values(words)) assert.doesNotMatch(value, /free walk|הליכה חופשית|свободная прогулка/i);
 // The mode never shows a literal: visible text comes from t(...) / placeName(...) (symbols only otherwise), and no RTL layout.
 for (const file of ['adventure/free-walk/free-walk.js', 'adventure/free-walk/free-walk-town.js']) {
   const s = src(file);
@@ -114,7 +115,7 @@ assert.equal(C.district(100, 0, [{ id: 'a', x: 0, z: 0, r: 30 }]), null);
   assert.match(fw, /tickets\(\)\.entered\(R\.prevD, straight\)/); assert.match(fw, /tickets\(\)\.consume\(R\.ticket\.nonce\)/);
   // GOTR-0122 (owner 2026-11-25): the game sets the destination from the story (no selector, no Day/Night): the ticket is armed
   // for the live current step's place only, never for a boss
-  assert.match(fw, /if \(live && !live\.boss && live\.target === R\.destination\) \{ R\.ticket = tickets\(\)\.arm\(live\.target\)/);
+  assert.match(fw, /if \(!opts\.arrivalReplay && live && !live\.boss && live\.target === R\.destination\) \{ R\.ticket = tickets\(\)\.arm\(live\.target\)/);
   assert.ok(!/createElement\('select'\)|fw-select|fw-time|TIME_KEY/.test(fw), 'no destination selector and no Day/Night buttons');
   assert.match(ui, /story: ticket => alive && !window\.StoryScenes\?\.playing && !window\.app\?\.engine\?\.fightIQDemo && !!window\.FreeWalk\?\.tickets\?\.\(\)\.still\(ticket\) && !!window\.AdventureOldTown\?\.start && \(window\.AdventureOldTown\.start\(ctx, ticket\.step\), true\)/);
   assert.ok(!/gameAction|recordStory|devSkip/.test(fw), 'the walk never writes the game save itself');

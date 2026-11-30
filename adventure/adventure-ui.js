@@ -3,7 +3,7 @@
  * buttons that open the matching existing activity. The map script is loaded and built only when the
  * tab opens, and everything (renderer, GPU memory, listeners) is released when the dialog closes. */
 (() => {
-  const MAP_SRC = './adventure/gloryland-map.js?v=20261129combinedfair';
+  const MAP_SRC = './adventure/gloryland-map.js?v=20261129marketstone';
   const L = (en, he, ru) => ({ en, he, ru });
   const copy = {
     en: { loading: 'Building Gloryland…', failed: 'The map could not start on this device.', chapter: 'Chapter', side: 'Side zone', place: 'Chapter 4 place', coach: 'Coach', boss: 'Boss', entry: 'entry level', soon: 'Missions are coming next. For now everything is open: train or fight here freely.', sideSoon: 'Side missions come later. You can still fight a free bout.', train: 'Train', fight: 'Fight', day: 'Day', night: 'Night', all: 'Whole city', hint: 'Tap a place to travel there.', close: 'Back to map', more: 'Details', sq: 'Side quest', sqNote: 'Optional bonus zone' },
@@ -43,7 +43,7 @@
     const tools = el('div', 'adv-tools'), seg = el('div', 'adv-seg'), dayB = button(w.day, () => setTime('day'), 'adv-seg-b'), nightB = button(w.night, () => setTime('night'), 'adv-seg-b'), allB = button(w.all, () => { card.hidden = true; fly(home()); }, 'adv-chip');
     seg.append(dayB, nightB); tools.append(seg, allB);
     // GOTR-0118: free walk across the whole town, any time (resumes where the player last walked)
-    const FWC = window.FreeWalkCore, walkB = window.FreeWalk && FWC ? button(FWC.text(lang, 'freeWalk'), () => window.FreeWalk.open({ start: 'resume' }), 'adv-chip adv-walk') : null;
+    const FWC = window.FreeWalkCore, walkB = window.FreeWalk && FWC ? button(FWC.text(lang, 'entry'), () => window.FreeWalk.open({ start: 'resume' }), 'adv-chip adv-walk') : null;
     if (walkB) { walkB.title = FWC.text(lang, 'freeWalkHint'); tools.append(walkB); }
     stage.append(status, pinsEl, tools);
     modal.append(stage, card, el('p', 'adv-hint', w.hint));

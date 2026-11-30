@@ -22,7 +22,7 @@
  * World: metres, x east, z south, y up. Set frames: x along the street, +z toward the street (out of the building row). */
 (() => {
   'use strict';
-  const S = 3;
+  const S = 3, DOCK_LITTER_BIN = [6.4, .85];
   const PUBLIC_ART = ['harborGull', 'ferrisWheel', 'bus', 'movingBusFar', 'movingHatchback', 'oldParkFountain', 'oldParkBroad', 'oldParkUpright'];
   const MODELS = ['oldtown', 'station', 'hazelStall', 'props', 'marketProps', 'dockProps', 'stopProps'];
   // the films' sign words (dream-sets.js, market-sets.js, the map's SIGN_TEXT) in the player's language
@@ -360,7 +360,7 @@
 
     /* ---------------- The Docks: the hangar's quay door (frame: the door, +z toward the quay) */
     Sets.register('walk_docks', c => {
-      const { C, P, M, S: B, box, cyl, shade, glow: G, pool } = c, X = extras(c), lit = night(X.time);
+      const { C, P, M, S: B, box, cyl, bin, shade, glow: G, pool } = c, X = extras(c), lit = night(X.time);
       // the hangar's front (the map's barrel vault is open at its ends: seen from the quay it showed the dark inside of the
       // vault): a corrugated gable with the big quay door, the hall behind it (floor, walls, roof, crates, the sodium lamps)
       { const R = 14.4, H0 = 4.2, H1 = 11.8, DW = 7.8, DH = 9.6, sh = new THREE.Shape();
@@ -401,6 +401,8 @@
         if (!c.prop('Work_lamp', x, 3.1, 1.0, s * .4)) box(B, x, 2.9, 1.0, .3, .2, .3, '#2a2d33');
         G.add(P.box, M(x, 2.92, 1.08, .26, .06, .2), C('#ffcf8a')); if (night(X.time)) pool(x * .8, 2.6, 3.4, '#ffbf70');
       }
+      // Against the door leaf, outside the open mouth and the quay walking line.
+      bin(...DOCK_LITTER_BIN, false);
       board(c, X.lang, 'DOCKSIDE HANGAR', 0, 10.55, .14, 6.2, .95, 0, '#1d2430', '#f4c152');
       shade(0, 2.4, 9, 4);
       X.overhead();
@@ -456,6 +458,7 @@
     v('gym', 'gym', -.35, 12.2); v('busstop', 'gym', -9.0, 13.1, .25); v('market', 'market', 0, 1.0); v('otto', 'otto', .9, 2.6); v('docks', 'docks', 2.5, 4.2, .45); v('basement', 'basement', 0, 4.0);
     // trunks and posts are thin: they block the walk as discs
     const disc = (id, lx, lz, r) => { const f = F[id]; if (!f) return; const p = toWorld(f, lx, lz); discs.push([p.x, p.z, r]); };
+    disc('docks', ...DOCK_LITTER_BIN, .32);
     for (const [x, z] of [[-4.6, 13.05], [6.2, 13.05], [-13.0, 12.9]]) disc('gym', x, z, .25); disc('gym', 11.4, 12.35, .45);
     for(const s of sets) for(const [x,z,u,v] of [...(s.set.objects.fwShelterEdges||[]),...(s.set.objects.fwHangarEdges||[])]){
       const n=Math.ceil(Math.hypot(u-x,v-z)/.19);
