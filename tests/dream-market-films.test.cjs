@@ -71,8 +71,8 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     const wait = (f, a) => p.waitForFunction(f, a, { timeout: 300000 });
     await p.addInitScript(() => { try { if (!sessionStorage.getItem('qa')) { localStorage.clear(); sessionStorage.setItem('qa', '1'); } localStorage.setItem('shadowbox-language', 'en'); localStorage.setItem('gotr.adv.nointro', '1'); } catch { /* none */ } });
     await p.goto(url, { timeout: 300000 }); await wait(() => window.ringfighterGame && window.GameModes && window.DreamScenes && window.MarketProps);
-    await wait(() => document.querySelector('dialog.career-welcome[open]'));
-    await p.evaluate(() => { const d = document.querySelector('dialog.career-welcome[open]'); d.querySelector('input').value = 'Market QA'; d.querySelector('button[type=submit]').click(); });
+    await p.waitForFunction(()=>!!ringfighterGame.store.current(),null,{timeout:120000});
+    await p.evaluate(()=>app.engine.career.editPlayerName('Market QA'));
     await wait(() => app.engine.coach?.anatomy); await p.evaluate(() => window.StoryScenes?.stop?.()); await p.waitForTimeout(800);
     assert.deepEqual(await p.evaluate(() => MarketCore.ids.every(id => StoryScenes.sceneIds.includes(id) && DreamScenes.has(id))), true, 'the films are known to StoryScenes');
     const rigState = () => p.evaluate(() => { const c = app.engine.coach, f = StoryCast.rig('fang', app.engine), hz = StoryCast.rig('hazel', app.engine); return { scale: c.root.scale.toArray(), outfit: StoryCast.outfitOf(c), fang: f.castWear, fangScale: f.root.scale.toArray(), handbag: StoryCast.market.handbag(hz)?.parent === hz.joints.handL, demo: !!app.engine.fightIQDemo, dialog: !!document.querySelector('dialog.dream-scene') }; });

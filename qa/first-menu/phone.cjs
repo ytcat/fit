@@ -13,10 +13,10 @@ async function main() {
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => localStorage.setItem('gotr.adv.nointro', '1'));
     await page.goto('http://localhost:' + server.address().port);
-    const welcome = page.locator('dialog.career-welcome[open]');
-    await welcome.locator('input[name=player]').fill('Alexander Stone', { timeout: 180000 });
-    await welcome.locator('button[type=submit]').tap();
-
+    await page.waitForFunction(()=>!!ringfighterGame.store.current(),null,{timeout:120000});
+    assert.equal(await page.locator('dialog.career-welcome[open]').count(),0);
+    await page.evaluate(()=>app.engine.career.editPlayerName('Alexander Stone'));
+    await page.evaluate(()=>GameMainMenu.refreshProfile());
     const menu = page.locator('dialog.first-menu[open]');
     await menu.waitFor({ timeout: 30000 });
     assert.equal(await menu.locator('.first-menu-choice').count(), 6);

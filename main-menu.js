@@ -1,8 +1,8 @@
 (() => {
   const labels = {
-    en: { options:'Options',resume:'Resume',mainMenu:'Main Menu',restore:'Use save',slot:'Save {n}', back: 'Back', settings: 'Settings', language: 'Language', sound: 'Sound', player: 'Player name', edit: 'Edit name', save: 'Save', cancel: 'Cancel', newGame: 'New Game', continueGame: 'Continue', saves: 'Saved adventure', keep: 'This starts a separate save. Your current adventure stays saved.', invalid: 'Enter a name. Choose a different one if it is already used.', saveError: 'Could not save. Check browser storage and try again.', saved: 'Name saved.' },
-    he: { options:'אפשרויות',resume:'המשך',mainMenu:'תפריט ראשי',restore:'בחירת שמירה',slot:'שמירה {n}', back: 'חזרה', settings: 'הגדרות', language: 'שפה', sound: 'צליל', player: 'שם השחקן', edit: 'עריכת שם', save: 'שמירה', cancel: 'ביטול', newGame: 'משחק חדש', continueGame: 'המשך', saves: 'הרפתקה שמורה', keep: 'ההרפתקה החדשה תישמר בנפרד. השמירה הקיימת תישאר.', invalid: 'יש להזין שם שאינו בשימוש.', saveError: 'השמירה נכשלה. כדאי לבדוק את אחסון הדפדפן ולנסות שוב.', saved: 'השם נשמר.' },
-    ru: { options:'Настройки игры',resume:'Продолжить',mainMenu:'Главное меню',restore:'Выбрать сохранение',slot:'Сохранение {n}', back: 'Назад', settings: 'Настройки', language: 'Язык', sound: 'Звук', player: 'Имя игрока', edit: 'Изменить имя', save: 'Сохранить', cancel: 'Отмена', newGame: 'Новая игра', continueGame: 'Продолжить', saves: 'Сохранённая игра', keep: 'Будет создано отдельное сохранение. Текущее приключение останется.', invalid: 'Введите имя, которое ещё не используется.', saveError: 'Не удалось сохранить. Проверьте хранилище браузера.', saved: 'Имя сохранено.' }
+    en: { options:'Options',resume:'Resume',mainMenu:'Main Menu',restore:'Use save',slot:'Save {n}', back: 'Back', settings: 'Settings', language: 'Language', sound: 'Sound', player: 'Player name', edit: 'Edit name', save: 'Save', cancel: 'Cancel', newGame: 'New Game', continueGame: 'Continue', saves: 'Saved adventure', keep: 'This starts a separate save. Your current adventure stays saved.', invalid: 'Enter a name. Choose a different one if it is already used.', saveError: 'Could not save. Check browser storage and try again.', saved: 'Name saved.', noProfile:'No save is available here. You can import a backup below.' },
+    he: { options:'אפשרויות',resume:'המשך',mainMenu:'תפריט ראשי',restore:'בחירת שמירה',slot:'שמירה {n}', back: 'חזרה', settings: 'הגדרות', language: 'שפה', sound: 'צליל', player: 'שם השחקן', edit: 'עריכת שם', save: 'שמירה', cancel: 'ביטול', newGame: 'משחק חדש', continueGame: 'המשך', saves: 'הרפתקה שמורה', keep: 'ההרפתקה החדשה תישמר בנפרד. השמירה הקיימת תישאר.', invalid: 'יש להזין שם שאינו בשימוש.', saveError: 'השמירה נכשלה. כדאי לבדוק את אחסון הדפדפן ולנסות שוב.', saved: 'השם נשמר.', noProfile:'אין שמירה זמינה כאן. אפשר לייבא גיבוי למטה.' },
+    ru: { options:'Настройки игры',resume:'Продолжить',mainMenu:'Главное меню',restore:'Выбрать сохранение',slot:'Сохранение {n}', back: 'Назад', settings: 'Настройки', language: 'Язык', sound: 'Звук', player: 'Имя игрока', edit: 'Изменить имя', save: 'Сохранить', cancel: 'Отмена', newGame: 'Новая игра', continueGame: 'Продолжить', saves: 'Сохранённая игра', keep: 'Будет создано отдельное сохранение. Текущее приключение останется.', invalid: 'Введите имя, которое ещё не используется.', saveError: 'Не удалось сохранить. Проверьте хранилище браузера.', saved: 'Имя сохранено.', noProfile:'Нет сохранения. Ниже можно импортировать копию.' }
   };
   const languages = { en: 'English', he: 'עברית', ru: 'Русский' };
   const entries = ['adventure', 'train', 'fight', 'world', 'learn'];
@@ -105,13 +105,20 @@
     open?.remove();
   }
   function resume() {
+    if(!store().current())return;
     close();
     const game = window.ringfighterGame;
     if (game.modalTab || game.activity) return;
     if (window.gotrBoot?.mode() === 'train') game.activity = true;
     else game.home();
   }
-  function enter(mode, optionsForMode) {
+  async function enter(mode, optionsForMode) {
+    const origin=dialog;
+    if(!store().current()&&!await career().ensureBootProfile()){
+      if(dialog===origin&&origin?.open)draw('settings',true);
+      return;
+    }
+    if(dialog!==origin||!origin?.open)return;
     close();
     const game = window.ringfighterGame;
     const options = window.app.engine.fightOptions;
@@ -179,8 +186,12 @@
       });
       sound.setAttribute('role', 'switch');
       sound.setAttribute('aria-checked', String(!audio.muted));
-      panel.append(language, choices, sound, nameEditor(words));
-      if(store().data.profiles.length>1)panel.append(savedAdventures(words,lang));
+      panel.append(language, choices, sound);
+      if(store().current())panel.append(nameEditor(words));
+      else panel.append(make('p','first-menu-notice',words.noProfile));
+      const backup=career().backupControls?.(()=>refreshProfile());
+      if(backup){backup.backup.classList.add('first-menu-profile');panel.append(backup.backup,backup.notice);}
+      if(store().current()&&store().data.profiles.length>1)panel.append(savedAdventures(words,lang));
       dialog.replaceChildren(bar, heading, panel);
     } else {
       const oldScene=dialog.querySelector('.first-menu-scene');
@@ -206,7 +217,10 @@
         const fresh=menuRow(words.newGame,async()=>{
           if(fresh.disabled)return;
           fresh.disabled=go.disabled=back.disabled=true;
-          try { await career().forkAdventure(); enter('adventure',{freshAdventure:true}); }
+          try {
+            if(!store().current()&&!await career().ensureBootProfile()){draw('settings',true);return;}
+            await career().forkAdventure();enter('adventure',{freshAdventure:true});
+          }
           catch(err){fresh.disabled=go.disabled=back.disabled=false;message(status,errorCopy(words,err));}
         });
         go.dataset.adventureAction='continue';fresh.dataset.adventureAction='new';
@@ -229,7 +243,7 @@
     if (focus) (back || dialog.querySelector('[data-entry=adventure]'))?.focus({preventScroll:true});
   }
   function show() {
-    if (!window.ringfighterGame?.store.current() || !window.GameModes) return false;
+    if (!window.ringfighterGame?.store || !window.GameModes) return false;
     if (dialog?.open) return true;
     dialog?.remove();
     dialog = make('dialog', 'first-menu');
@@ -280,5 +294,9 @@
     (parent||document.body).append(box);box.showModal();
     resume.focus({preventScroll:true});return true;
   }
-  window.GameMainMenu = { show, options, optionLabel:()=> (labels[window.app?.lang]||labels.en).options };
+  function refreshProfile(){
+    const name=dialog?.querySelector('.first-menu-player-name');
+    if(name){name.textContent=window.CareerProgress.displayName(store().current(),window.app.lang);name.title=name.textContent;}
+  }
+  window.GameMainMenu = { show, options, refreshProfile, optionLabel:()=> (labels[window.app?.lang]||labels.en).options };
 })();

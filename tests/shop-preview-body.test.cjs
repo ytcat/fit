@@ -41,8 +41,8 @@ const gameState = () => { const e = app.engine; return { mode: e.targetMode, sce
     const p = await browser.newPage({ viewport: { width: 402, height: 690 } }), errors = []; p.on('pageerror', x => errors.push(x.message));
     await p.goto(url, { timeout: 300000 }); await wait(p, () => window.ringfighterGame && window.GameModes);
     await p.evaluate(() => { localStorage.clear(); localStorage.setItem('shadowbox-language', 'en'); localStorage.setItem('gotr.adv.nointro', '1'); }); await p.reload({ timeout: 300000 }); await wait(p, () => window.ringfighterGame && window.GameModes);
-    await wait(p, () => document.querySelector('dialog.career-welcome[open]'));
-    await p.evaluate(() => { const d = document.querySelector('dialog.career-welcome[open]'); d.querySelector('input').value = 'Shop QA'; d.querySelector('button[type=submit]').click(); });
+    await p.waitForFunction(()=>!!ringfighterGame.store.current(),null,{timeout:120000});
+    await p.evaluate(()=>app.engine.career.editPlayerName('Shop QA'));
     await p.locator('dialog.first-menu[open] [data-entry=adventure]').click({ timeout: 60000 });
     await p.locator('dialog.first-menu[open] [data-adventure-action=continue]').click({ timeout: 60000 });
     await wait(p, () => document.querySelector('dialog.game-home[open]') && app.engine.coach?.anatomy);

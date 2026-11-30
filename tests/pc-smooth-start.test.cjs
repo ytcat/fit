@@ -11,13 +11,13 @@ const html = read('index.html'), shell = read('game-shell.js'), modes = read('mo
   const head = html.slice(0, html.indexOf('</head>')), cover = head.indexOf("setAttribute('data-boot'"), firstSrc = head.indexOf('<script src=');
   assert.ok(cover > 0 && cover < firstSrc, 'the cover is set before the first external script');
   assert.match(head, /uiSay\('Loading…','טוען…','Загрузка…'\)/, 'loading line in EN/HE/RU');
-  assert.match(head, /html\[data-boot\] body\{visibility:hidden\}/); assert.match(head, /html\[data-boot\] dialog\.career-welcome\{visibility:visible\}/, 'the welcome card stays usable over the cover');
+  assert.match(head, /html\[data-boot\] body\{visibility:hidden\}/); assert.doesNotMatch(head, /dialog\.career-welcome/, 'no special launch path for a fighter picker');
   assert.match(head, /t=setTimeout\(done,30000\)/, 'never a permanent cover'); assert.match(head, /game=classic/);
   assert.ok(!/dir=["']?rtl/.test(head), 'no right-to-left container');
-  // the shell decides: Adventure home, or the gym for a Training player; the welcome card keeps the cover until it closes
-  assert.ok(shell.indexOf('if(!window.GameMainMenu?.show())') < shell.lastIndexOf('window.gotrBoot?.done()'));
-  assert.ok(shell.includes("if(!window.GameMainMenu?.show()){if(window.gotrBoot?.mode()==='train')activity=true;else home();}"));
-  assert.match(shell, /function home\(options=\{\}\)\{if\(!current\(\)\)\{e\.career\.profileDialog\(\);return;\}window\.gotrBoot\?\.mode\('adventure'\);/);
+  // Boot presents Home before doing any save work. Training and Adventure are explicit.
+  assert.match(shell,/window\.GameMainMenu\?\.show\(\);\s*window\.GameModes\?\.paint\(\);window\.gotrBoot\?\.done\(\);/);
+  assert.doesNotMatch(shell,/gotrBoot\?\.welcome\(/);
+  assert.match(shell, /function home\(options=\{\}\)\{if\(!current\(\)\)\{window\.GameMainMenu\?\.show\(\);return;\}window\.gotrBoot\?\.mode\('adventure'\);/);
   assert.match(modes, /g\.activity = true; window\.gotrBoot\?\.mode\('train'\);/, 'Modes > Training is remembered');
   assert.match(modes, /pid = id; window\.gotrBoot\?\.done\(\);/, 'the welcome card lifts the cover when it closes');
 }
@@ -55,11 +55,8 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     let p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message));
     await p.addInitScript(() => { localStorage.setItem('shadowbox-language', 'en'); localStorage.setItem('gotr.adv.nointro', '1'); });
     await p.goto(url); await p.waitForFunction(() => window.ringfighterGame?.store, null, { timeout: 180000 });
-    assert.equal(await p.evaluate(() => document.documentElement.hasAttribute('data-boot')), true, 'no profile: the cover stays under the welcome card');
-    for (let k = 0; k < 120 && !(await p.evaluate(() => !!ringfighterGame.store.game())); k++) {
-      if (await p.locator('dialog.career-welcome[open]').count()) { await p.locator('dialog.career-welcome[open] input[name=player]').fill('Boot QA'); await p.locator('dialog.career-welcome[open] button[type=submit]').click(); }
-      await p.waitForTimeout(500);
-    }
+    await p.waitForFunction(()=>!!ringfighterGame.store.current(),null,{timeout:120000});
+    assert.equal(await p.locator('dialog.career-welcome[open]').count(),0);
     const menu = () => p.locator('dialog.first-menu[open]');
     const ready = () => p.waitForFunction(() => !document.documentElement.hasAttribute('data-boot') && !!document.querySelector('dialog.first-menu[open]'), null, { timeout: 60000 });
     await ready();

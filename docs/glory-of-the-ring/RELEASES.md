@@ -8,6 +8,7 @@ v1.0 is the build found on 2026-11-10 before this series (`180ecef`). Times are 
 
 | Version | Published | Commit | What changed |
 |---|---|---|---|
+| v2.10 | 2026-11-30 | [PR #64](https://github.com/ytcat/fit/pull/64) `8f41e663` | Night Fair: three-basket toss and boxing cabinet, consent-only earned-coin entry and one prize. Market Hall walking roof repaired near Bruno; original overhead map. [Exact public proof](https://github.com/ytcat/fit/issues/49#issuecomment-7286996733). |
 | v2.09 | 2026-11-30 | [PR #63](https://github.com/ytcat/fit/pull/63) `3cbaa910` | Walking city: continuous roof joins, limestone and turf, park willows. Fair: sculpted bumper cars, obsolete non-game booths removed, amber entry at the existing maze. One original overhead 3D map. [Exact CI](https://github.com/ytcat/fit/actions/runs/46447535742) and [Pages](https://github.com/ytcat/fit/actions/runs/46454345098). |
 | v2.08 | 2026-11-30 | [PR #62](https://github.com/ytcat/fit/pull/62) `bca13cb6` | One-stick follow/manual override, Bruno wall camera clearance, faster Run and compact walking controls. [Public verification](https://github.com/ytcat/fit/issues/49#issuecomment-7282097950). |
 | v2.07 | 2026-11-30 | [PR #61](https://github.com/ytcat/fit/pull/61) `89169b6e` | One original 3D map with same-position navigation and return to walking. [Public verification](https://github.com/ytcat/fit/issues/49#issuecomment-7280494294). |

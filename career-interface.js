@@ -64,6 +64,24 @@
   function editPlayerName(name){return wrote(()=>{const p=store.rename(name);paint(true);return p;});}
   let returningProfile=null;
   const inFightFlow=()=>e.targetMode==='fight'||document.querySelector('dialog.fight-dialog[open]')?.open===true;
+  function backupControls(onImported, notice=make('p','career-error'), busy=false){
+   const w=t();notice.setAttribute('role','status');
+   const backup=make('details','career-backup-group'),summary=make('summary','',w.backup),row=make('div','career-backup'),save=make('button','career-secondary',w.export),load=make('label','career-secondary',w.import),file=make('input');save.type='button';file.type='file';file.accept='application/json,.json';file.hidden=true;load.append(file);save.disabled=!store.current();save.onclick=()=>{const url=URL.createObjectURL(new Blob([store.export()],{type:'application/json'})),a=make('a');a.href=url;a.download='ringfighter-progress.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};file.disabled=busy;file.onchange=async()=>{try{const f=file.files?.[0];if(!f)return;if(f.size>8e6)throw Error('Backup is too large.');const raw=await f.text(),count=await wrote(()=>store.import(raw));notice.textContent=w.imported.replace('{n}',count);applyFighter();paint(true);save.disabled=!store.current();onImported?.();}catch(err){notice.textContent=say(err.message);}};row.append(save,load);backup.append(summary,row);
+   return {backup,notice};
+  }
+  let bootProfile;
+  function ensureBootProfile(){
+   if(store.current())return Promise.resolve(store.current());
+   if(store.locked)return Promise.resolve(null);
+   bootProfile ||= Promise.resolve().then(()=>wrote(()=>{
+    if(store.current())return store.current();
+    if(store.locked)return null;
+    const saved=store.data.profiles.at(-1);
+    if(saved){if(!store.select(saved.id))return null;return store.current();}
+    return store.guest(e.coach?.species||window.CoachRoster?.preferred?.()||'lion');
+   })).then(p=>{if(p){applyFighter();paint(true);}return p;},()=>null).finally(()=>{bootProfile=null;});
+   return bootProfile;
+  }
   function profileDialog(){
    const first=!store.data.profiles.length;
    if(!first&&inFightFlow())return;
@@ -84,11 +102,11 @@
    form.onsubmit=async event=>{event.preventDefault();try{const name=input.value.trim();await wrote(()=>name?store.create(name,false,chosen):store.guest(chosen));applyFighter();paint(true);d.close();}catch(err){error.textContent=say(err.message);}};
    // Returning players: adding another player is a secondary step, folded away and named.
    if(first)d.append(form);else{input.required=true;const more=make('details','career-backup-group career-add-group');more.append(make('summary','',w.create),form);d.append(more);}
-   const backup=make('details','career-backup-group'),summary=make('summary','',w.backup),row=make('div','career-backup'),save=make('button','career-secondary',w.export),load=make('label','career-secondary',w.import),file=make('input');save.type='button';file.type='file';file.accept='application/json,.json';file.hidden=true;load.append(file);save.disabled=first;save.onclick=()=>{const url=URL.createObjectURL(new Blob([store.export()],{type:'application/json'})),a=make('a');a.href=url;a.download='ringfighter-progress.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};file.disabled=busy;file.onchange=async()=>{try{const f=file.files?.[0];if(!f)return;if(f.size>8e6)throw Error('Backup is too large.');const raw=await f.text(),count=await wrote(()=>store.import(raw));notice.textContent=w.imported.replace('{n}',count);applyFighter();paint(true);}catch(err){notice.textContent=say(err.message);}};row.append(save,load);backup.append(summary,row);d.append(backup,notice);
+   const {backup}=backupControls(null,notice,busy);d.append(backup,notice);
    // Reset game (all builds): a plain confirm step, then the device storage is cleared and the page reloads (welcome + opening film again).
    const reset=make('details','career-backup-group career-reset-group'),rsum=make('summary','',w.reset),ask=make('p','career-storage-note',w.resetAsk),rrow=make('div','career-backup'),go=make('button','career-secondary career-reset-go',w.resetGo),no=make('button','career-secondary',w.resetCancel);
    go.type=no.type='button';go.disabled=busy;no.onclick=()=>{reset.open=false;};go.onclick=async()=>{try{await (CareerProgress.resetDeviceAsync??CareerProgress.resetDevice)(localStorage,sessionStorage);location.reload();}catch(err){notice.textContent=say(err.message);}};rrow.append(go,no);reset.append(rsum,ask,rrow);if(!first)d.append(reset);
-   d.addEventListener('close',async()=>{if(returningProfile===d)returningProfile=null;if(!store.current())try{await wrote(()=>store.guest(chosen));applyFighter();}catch(err){recap=say(err.message);}d.remove();paint(true);},{once:true});document.body.append(d);d.showModal();d.tabIndex=-1;d.focus?.({preventScroll:true});
+   d.addEventListener('close',async()=>{if(returningProfile===d)returningProfile=null;if(!store.current())try{await wrote(()=>store.guest(chosen));applyFighter();}catch(err){recap=say(err.message);}d.remove();paint(true);if(first){window.GameMainMenu?.show();window.gotrBoot?.done();}},{once:true});document.body.append(d);d.showModal();d.tabIndex=-1;d.focus?.({preventScroll:true});
   }
   function paint(force=false){const species=e.coach?.species||'lion',p=store.current(),r=store.rank(species),values=store.ratings(species),mode=e.targetMode||'none',fight=mode==='fight';const key=[app.lang,p?.id,species,r.xp,mode,inFightFlow(),!!e.coach,e.compactLayout,active?.id,Math.floor(active?.seconds||0),e.isPlaying,recap,store.error,e.account?.status].join('|');if(!force&&key===lastPaint)return;lastPaint=key;
    const blockedProfile=!!p&&inFightFlow();
@@ -108,7 +126,7 @@
    const rival=rules.rivals.find(r=>r.id===rivalId);if(rival&&rival.species===e.coach.species)return {};
    return {...(eventId?{eventId}:{}),...(rivalId?{rivalId}:{})};
   }
-  function startSession(options={}){if(active){finish('stop');return;}if(!store.current()){profileDialog();return;}const mode=e.targetMode||'none';if(mode==='fight'||!e.coach)return;trackControls();active={id:CareerProgress.id(),profileId:store.current().id,species:e.coach.species,mode,control:e.player?.enabled?'play':'coach',seconds:0,hits:0,attempts:0,defences:0,jumps:0,pendingSwings:{},speedAttemptKey:null,duration:Number.isFinite(options.duration)?Math.max(10,Math.min(60,options.duration)):15,evidence:{...opportunityEvidence(mode),playerName:identity(store.current().name)||'Player'},chainStep:0,chainDeadline:0};recap='';e.isPlaying=true;e.speed=1;lastSave=0;/* owner 2026-11-13: no bell in training — the bell belongs to fights */round({phase:'start',mode,duration:active.duration,control:active.control});paint(true);return active;}
+  function startSession(options={}){if(active){finish('stop');return;}if(!store.current()){window.GameMainMenu?.show();return;}const mode=e.targetMode||'none';if(mode==='fight'||!e.coach)return;trackControls();active={id:CareerProgress.id(),profileId:store.current().id,species:e.coach.species,mode,control:e.player?.enabled?'play':'coach',seconds:0,hits:0,attempts:0,defences:0,jumps:0,pendingSwings:{},speedAttemptKey:null,duration:Number.isFinite(options.duration)?Math.max(10,Math.min(60,options.duration)):15,evidence:{...opportunityEvidence(mode),playerName:identity(store.current().name)||'Player'},chainStep:0,chainDeadline:0};recap='';e.isPlaying=true;e.speed=1;lastSave=0;/* owner 2026-11-13: no bell in training — the bell belongs to fights */round({phase:'start',mode,duration:active.duration,control:active.control});paint(true);return active;}
   function onFrame(frame,dt){const custom=['rope','pads'].includes(e.targetMode);cue.hidden=!custom;if(custom){const w=t(),rope=frame.rope&&w.ropeNames[frame.rope.exercise];cue.textContent=rope?rope+' · '+w.ropeTail:frame.cue||'';}
    if(!active||!(dt>0))return;if(active.mode!==(e.targetMode||'none')||active.species!==e.coach.species){finish();return;}
    if(!e.player?.enabled)active.control='coach';
@@ -145,7 +163,7 @@
    const data={id:entry.id,profileId:entry.profileId,species:entry.species,mode:'fight',control:entry.watchSeen?'watch':'play',seconds:(m.round-1)*m.roundSeconds+Math.min(m.roundSeconds,m.roundTime),hits:t.landed,attempts:t.thrown,defences:t.blocked+t.evaded,jumps:0,result:m.result.winner?(m.result.winner===entry.species?'win':'loss'):'draw',evidence};
    return done(submitAward(data,view),award=>{if(award){recap=fill((words[app.lang]||words.en).bout,{xp:award.xp,rank:rankName(award.rank)});}else if(pending.has(data.id))recap=(words[app.lang]||words.en).pending;paint(true);});
   }
-  e.career={store,onFrame,onFight,fightOptions,startSession,startTraining:startSession,finish,retryAwards,get pendingAwards(){return JSON.parse(JSON.stringify([...pending.values()]));},paint,profileDialog,activateProfile,createAdventure,forkAdventure,editPlayerName,get active(){return active;}};profileButton.onclick=profileDialog;start.onclick=()=>{if(!active&&e.coach&&e.targetMode!=='fight'&&e.player&&!e.player.enabled){e.player.setEnabled(true);window.fighterPad?.paint?.();}return startSession();};
+  e.career={store,onFrame,onFight,fightOptions,startSession,startTraining:startSession,finish,retryAwards,get pendingAwards(){return JSON.parse(JSON.stringify([...pending.values()]));},paint,profileDialog,backupControls,ensureBootProfile,activateProfile,createAdventure,forkAdventure,editPlayerName,get active(){return active;}};profileButton.onclick=profileDialog;start.onclick=()=>{if(!active&&e.coach&&e.targetMode!=='fight'&&e.player&&!e.player.enabled){e.player.setEnabled(true);window.fighterPad?.paint?.();}return startSession();};
   if(store.atomic)try{
    for(let i=0;i<storage.length;i++){
     const k=storage.key(i);if(!k?.startsWith(awardKey('')))continue;
@@ -153,7 +171,7 @@
    }
    if(pending.size)retryAwards();
   }catch{}
-  window.addEventListener('pagehide',finish);window.addEventListener('shadowbox-character',()=>{finish();if(store.current()&&e.coach){const profile=store.current(),species=e.coach.species;wrote(()=>store.setSpecies(species,profile));}paint(true);});window.addEventListener('storage',ev=>{if(ev.key===store.key&&store.refresh?.())paint(true);});window.addEventListener('shadowbox-ready',applyFighter);setInterval(()=>paint(),250);paint(true);if(!store.current())profileDialog();
+  window.addEventListener('pagehide',finish);window.addEventListener('shadowbox-character',()=>{finish();if(store.current()&&e.coach){const profile=store.current(),species=e.coach.species;wrote(()=>store.setSpecies(species,profile));}paint(true);});window.addEventListener('storage',ev=>{if(ev.key===store.key&&store.refresh?.())paint(true);});window.addEventListener('shadowbox-ready',applyFighter);setInterval(()=>paint(),250);paint(true);
  }
  if(document.readyState==='loading'||!window.app)document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();
