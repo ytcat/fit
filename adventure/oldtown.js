@@ -380,7 +380,7 @@
   // GOTR-0063: leave a running mission/boss run without opening the map (the modes menu decides where to go). Returns its chapter pin.
   // GOTR-0078: Brick (agent/dream-1 StoryCast) stands in the partner slot only during his bouts; always put the partner back.
   function restoreCast(r) { try { r?.restore?.(); } catch (x) { console.warn('adventure', x); } if (r) r.restore = null; }
-  function leave() { if (!run) return null; restoreCast(run); const pin = CH[chapterOfId(run.id)]?.pin || null; if (!run.ended) { if (run.def.kind === 'lesson') window.AcademyStage?.stop(); run.ended = true; try { window.app.engine.career.finish(); } catch { /* none active */ } } cleanup(); run = null; return pin; }
+  function leave() { if (!run) return null; restoreCast(run); const pin = CH[chapterOfId(run.id)]?.pin || null; if (!run.ended) { if (run.def.kind === 'lesson') window.AcademyStage?.stop(); run.ended = true; try { window.app.engine.career.finish(); } catch { /* none active */ } } cleanup(); run = null; pendingAfter = false; return pin; }
   function abort() { if (!run) return; restoreCast(run); const e = window.app.engine; if (run.def.kind === 'lesson') window.AcademyStage?.stop(); run.ended = true; try { e.career.finish(); } catch { /* none active */ } backToTown(); }
 
   async function finishRun() {
@@ -457,6 +457,31 @@
   }
   /** After a story event: the walk the story waits for now (if any) opens at once. */
   const walkOn = () => { const w = FWalk()?.storyWalk?.(); return !!w && walkGate(w.step); };
+  const currentBout = r => run === r && !!r.profileId && r.ctx.store.current()?.id === r.profileId;
+  // Both bouts end inside Bruno's gym. Continue on its doorstep, not on
+  // the legacy chapter map. Keep the chapter result available on request.
+  async function brickStreet(r, fallback, summary = null) {
+    if (!currentBout(r)) return;
+    const F = FWalk();
+    cleanup(); closeBeat();
+    if (F?.available?.() && !F.busy?.()) {
+      const opts = { start: 'bruno', fromGymFight: true, ...(summary ? { summary } : {}) };
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (!currentBout(r) || window.StoryScenes?.playing) return;
+        try {
+          if (await F.open(attempt ? { ...opts, quality: 'low' } : opts)) {
+            if (currentBout(r)) { run = null; pendingAfter = false; rg().activity = false; }
+            return;
+          }
+        } catch (err) { console.warn('Brick street return', err); F.close?.('quiet'); }
+      }
+    }
+    // If town/WebGL cannot reopen, keep a usable story result and Next/Retry
+    // on the current stage instead of trying a second renderer or opening Home.
+    if (currentBout(r) && !window.StoryScenes?.playing) {
+      run = null; pendingAfter = false; fallback();
+    }
+  }
   // The arrival film ends when the Fighter sets off from the bus (dream-core.js: he leaves the kerb at 14.8 s, the walk cut at 15.6 s);
   // the player walks on to the gym in the town.
   const OPENING_CUT = 15.6;
@@ -648,7 +673,7 @@
   // Boss: a bout in the chapter's arena against an existing opponent with the boss's name and strength. Its intro scene is the step's BEFORE beat.
   async function bossStart(ctx, bossId = 'brick') {
     const e = window.app.engine, b = A().bosses.find(x => x.id === bossId), cfg = BOSS[bossId], edge = A().bossEdge(ctx.store.game(), bossId);
-    cleanup(); run = { id: bossId, def: { kind: 'boss' }, ctx, ended: false, mission: { titles: b.names, metric: 'wins' }, value: 0, target: 1 };
+    cleanup(); run = { id: bossId, def: { kind: 'boss' }, ctx, profileId: ctx.store.current()?.id, ended: false, mission: { titles: b.names, metric: 'wins' }, value: 0, target: 1 };
     hook(); await ctx.change({ type: 'venue', venueId: CH[cfg.chapter].venue });
     if (bossId === 'brick') castBrick(run);
     ctx.startFight({ preset: 'quick', rounds: 2, roundSeconds: 30, restSeconds: 8, ...(cfg.place ? { place: cfg.place } : {}) });
@@ -661,17 +686,29 @@
     const txt = mk('span', 'adv-goal-text', `${T(b.names)} · ${W().entry} ${b.entry}`), quit = btn('×', () => abort(), 'adv-goal-quit'); quit.title = W().quit; quit.setAttribute('aria-label', W().quit); strip2.append(txt, quit); (window.app?.engine?.stage || document.body).append(strip2); run.ui = { root: strip2, txt };
   }
   async function bossDone(view) {
-    const r = run; if (!r || r.ended) return; r.ended = true; r.ui?.root.remove(); restoreCast(r);
+    const r = run; if (!r || r.ended || view !== r.view) return; r.ended = true; r.ui?.root.remove(); restoreCast(r);
     const entry = view.careerEntry, won = view.match.result.winner === entry.species, store = r.ctx.store, w = W();
     const res = await careerAction(store,{ type: 'adventure', adventure: 'boss', bossId: r.id, won });
+    if (r.id === 'brick' && !currentBout(r)) return;
     toast(res.ok ? (won ? w.bossWin : w.bossLoss) : w.err + res.error, won ? 'gold' : 'bad');
     stamp(); pendingAfter = true;
     const chp = BOSS[r.id].chapter, pin = pinOf(chp), S = window.StoryScenes, out = BOSS_SCENE[r.id]?.[1];
     if (won && res.ok) {
-      lsSet('gotr.adv.route.' + chp, '1'); // the route dots still draw on the map; the story itself moves on through the summary's Next
-      const go = () => { pendingAfter = false; openMap(pin, () => chapterSummary(chp)); };
-      setTimeout(() => { if (S && out) S.play(out, { onDone: go }); else go(); }, 600);
-    } else setTimeout(() => { pendingAfter = false; openMap(pin, () => afterBeat(r.id, { won: false })); }, 1200);
+      lsSet('gotr.adv.route.' + chp, '1'); // don't re-run the old map's automatic chapter transition
+      const result = () => chapterSummary(chp);
+      const go = () => {
+        if (r.id === 'brick') return brickStreet(r, result, {
+          label: () => fill(FW().complete, { n: chp }),
+          open: () => { if (store.current()?.id === r.profileId) openMap(pin, result); }
+        });
+        pendingAfter = false; openMap(pin, result);
+      };
+      setTimeout(() => { if (r.id === 'brick' && !currentBout(r)) return; if (S && out) S.play(out, { onDone: go }); else go(); }, 600);
+    } else setTimeout(() => {
+      const result = () => afterBeat(r.id, { won: false });
+      if (r.id === 'brick') return brickStreet(r, result);
+      pendingAfter = false; openMap(pin, result);
+    }, 1200);
   }
   // ---- development build only (owner: "I want to get to all tasks to check them"): skip a step with its minimum passing result ----
   const devMode = () => { try { return !!(window.GameDomain?.freeMode ? window.GameDomain.freeMode() : A().freeMode()); } catch { return false; } };
@@ -704,7 +741,7 @@
   }
   async function storyFightStart(ctx, id) {
     const e = window.app.engine, d = DEFS[id], s = SF().find(id);
-    cleanup(); closeBeat(); run = { id, def: d, ctx, ended: false, mission: { titles: s.title, metric: 'wins' }, value: 0, target: 1 };
+    cleanup(); closeBeat(); run = { id, def: d, ctx, profileId: ctx.store.current()?.id, ended: false, mission: { titles: s.title, metric: 'wins' }, value: 0, target: 1 };
     hook(); await ctx.change({ type: 'venue', venueId: d.venue || CH[1].venue });
     if (d.brick || d.cast) castBrick(run, d.cast || 'brick');
     try { ctx.startFight({ preset: 'quick', rounds: d.rounds, roundSeconds: d.roundSeconds, restSeconds: d.restSeconds, ...(d.place ? { place: d.place } : {}) }); } catch (x) { console.warn('adventure', x); } // place 'gym': on the gym floor, Bruno referees (GOTR-0083)
@@ -715,20 +752,25 @@
     run.ui = goalStrip(`${T(s.title)} · ${goalLine(s).split(': ').slice(1).join(': ')}`);
   }
   async function storyFightDone(view) {
-    const r = run; if (!r || r.ended) return; r.ended = true; r.ui?.root.remove();
-    const won = view.match.result.winner === view.careerEntry.species, d = r.def, ctx = r.ctx, pin = CH[1].pin;
+    const r = run; if (!r || r.ended || view !== r.view) return; r.ended = true; r.ui?.root.remove();
+    const won = view.match.result.winner === view.careerEntry.species, d = r.def, ctx = r.ctx, pin = CH[1].pin, firstBrick = r.id === 'first_brick';
     // The first Brick fight records either outcome; the others only a win (a loss can be retried).
     const res = d.any || won ? await recordStory(ctx, r.id, won ? 'won' : 'lost') : null;
+    if (firstBrick && !currentBout(r)) return;
     if (res?.ok && res.coins) toast(fill(W().coins, { n: res.coins }), 'coin');
     pendingAfter = true; const at = { ok: d.any ? !!res?.ok : won && !!res?.ok, won, coins: res?.ok ? res.coins : 0 };
-    const after = () => { pendingAfter = false; if (at.ok && walkOn()) return; openMap(pin, () => afterBeat(r.id, at)); }; // GOTR-0122
+    const result = () => afterBeat(r.id, at);
+    const after = () => {
+      if (firstBrick) return brickStreet(r, result);
+      pendingAfter = false; if (at.ok && walkOn()) return; openMap(pin, result); // GOTR-0122
+    };
     // The street/Docks bout keeps its ringless look (no ring, no referee, bare hands, street clothes) until the next screen covers
     // it: gloves, outfit and hand gear go back in the same task that opens the film or the map, so no frame shows the ring or the
     // boxing kit in the street (owner report on v1.97: after the KO of Fang the ring, the referee and the gloves came back).
     const handBack = () => window.RinglessVenues?.release(window.app?.engine, true);
     const S = window.StoryScenes;
-    if (d.after && res?.ok && S && (S.sceneIds || []).includes(d.after)) setTimeout(() => { handBack(); restoreCast(r); rg()?.close?.(); S.play(d.after, { outcome: won ? 'win' : 'loss', onDone: after }); }, 600); // Brick stays in the room until the scene takes over
-    else setTimeout(() => { handBack(); restoreCast(r); after(); }, 1200);
+    if (d.after && res?.ok && S && (S.sceneIds || []).includes(d.after)) setTimeout(() => { if (firstBrick && !currentBout(r)) return; handBack(); restoreCast(r); rg()?.close?.(); S.play(d.after, { outcome: won ? 'win' : 'loss', onDone: after }); }, 600); // Brick stays in the room until the scene takes over
+    else setTimeout(() => { if (firstBrick && !currentBout(r)) return; handBack(); restoreCast(r); after(); }, 1200);
   }
   // ---- story flow (GOTR-0060): title cards, first open, Continue button, chapter goal, recap ----
   const CH_TITLE = { 1: L('The Dream', 'החלום', 'Мечта'), 2: L('Junior League', 'ליגת הנוער', 'Юниорская лига'), 3: L('The Underground', 'המחתרת', 'Подполье'), 4: L('Rising', 'בדרך למעלה', 'Восхождение'), 5: L('The Championship', 'האליפות', 'Чемпионат') };

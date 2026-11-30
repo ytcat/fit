@@ -16,9 +16,9 @@ const {chromium}=require('playwright'),{serve,boot}=require('./serve.cjs');
     renderer.render=function(scene,...args){if(scene!==FreeWalk.qa.town?.scene) return render.call(this,scene,...args);};
   });
   const step='dream_gym_talk';
-  const prepared=await p.evaluate(step=>{
+  const prepared=await p.evaluate(async step=>{
    const g=ringfighterGame,ctx={store:g.store,startFight:g.startFight,startTraining:g.startTraining,change:a=>{const r=g.store.gameAction(a);if(r.ok)g.apply?.();return r.ok;}};
-   for(const id of AdventureProgress.dreamSteps){if(id===step)break;if(!AdventureProgress.dreamDone(g.store.game(),id))AdventureOldTown.devSkip(ctx,id);}
+   for(const id of AdventureProgress.dreamSteps){if(id===step)break;if(!AdventureProgress.dreamDone(g.store.game(),id))await AdventureOldTown.devSkip(ctx,id);}
    document.querySelectorAll('dialog[open]').forEach(d=>d.close());AdventureOldTown.closeBeat();
    window.__calls=[];const original=AdventureOldTown.start;
    AdventureOldTown.start=(ctx,id)=>{__calls.push(id);return original(ctx,id);};
@@ -27,16 +27,17 @@ const {chromium}=require('playwright'),{serve,boot}=require('./serve.cjs');
   assert.equal(prepared?.step,step);
   const open=async()=>{await p.evaluate(step=>FreeWalk.open({walk:step}),step);await p.waitForFunction(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy,null,{timeout:150000});};
   await open();
-  const hud=p.locator('.free-walk[open]');const go=hud.locator('.fw-skip'),run=hud.locator('.fw-run');
-  await go.waitFor({state:'visible',timeout:15000});
+  const hud=p.locator('.free-walk[open]');const run=hud.locator('.fw-run');
+  assert.equal(await hud.locator('.fw-skip').count(),0,'story walks cannot be skipped from the HUD');
   assert.equal(await hud.locator('.fw-hud,.fw-title').count(),0);
   assert.ok((await hud.locator('.fw-zoom').boundingBox()).y<(await run.boundingBox()).y);
   const out=process.argv[2];if(out) fs.mkdirSync(out,{recursive:true});
   for(const width of [375,393]) {
    await p.setViewportSize({width,height:852});
-   for(const [l,expected] of [['he',['ריצה','ליעד','הגעה ליעד']],['ru',['Бег','К цели','К цели']],['en',['Run','Go there','Go to destination']]]){
+   for(const [l,expected] of [['he','ריצה'],['ru','Бег'],['en','Run']]){
     await p.evaluate(l=>app.setLanguage(l),l);
-    assert.deepEqual([await run.textContent(),await go.textContent(),await go.getAttribute('aria-label')],expected);
+    assert.equal(await run.textContent(),expected);
+    assert.equal(await hud.locator('.fw-skip').count(),0);
     assert.equal(await hud.evaluate(d=>getComputedStyle(d).direction),'ltr');
     const a=await hud.locator('.fw-nav').boundingBox();
     assert.ok(a.height<=32,'objective should fit one line');
@@ -78,21 +79,24 @@ const {chromium}=require('playwright'),{serve,boot}=require('./serve.cjs');
   assert.ok(a>1.8&&c>a*1.30&&d>1.8&&d<c/1.3,JSON.stringify({ordinary:a,run:c,walkAgain:d,controlled}));
   await run.tap(); assert.equal(await run.getAttribute('aria-pressed'),'true');
   await run.tap(); assert.equal(await run.getAttribute('aria-pressed'),'false');
-  // A stale/cancelled ticket must not sneak past the current chapter.
-  const stale=await p.evaluate(()=>{
-    const before=__calls.length;FreeWalk.tickets().clear();
-    document.querySelector('.fw-skip').click();
-    return {before,after:__calls.length,walking:FreeWalk.playing};
+  // Deliver the same destination coordinates to the real walking guide;
+  // both stale and live cases go through the arrival ring, never a HUD button.
+  const enterRing=()=>p.evaluate(()=>{
+    const target=FreeWalk.qa.town.targets.bruno;
+    if(!FreeWalk.qa.teleport(target.x,target.z))throw Error('Bruno arrival ring must remain reachable');
   });
-  assert.deepEqual(stale,{before:0,after:0,walking:true});
-  await go.waitFor({state:'hidden'});
+  await p.evaluate(()=>FreeWalk.tickets().clear());
+  await enterRing();await p.waitForTimeout(800);
+  const stale=await p.evaluate(()=>({calls:__calls.length,walking:FreeWalk.playing}));
+  assert.deepEqual(stale,{calls:0,walking:true});
   await p.evaluate(()=>FreeWalk.close('quiet'));
   await open();
-  await go.tap({timeout:25000});
+  assert.equal(await hud.locator('.fw-skip').count(),0);
+  await enterRing();
   await p.waitForFunction(step=>!FreeWalk.playing&&__calls.includes(step),step,{timeout:90000,polling:300});
   assert.deepEqual(await p.evaluate(()=>__calls),[step]);
   assert.deepEqual(errors,[]);
   if(out)fs.writeFileSync(path.join(out,'proof.json'),JSON.stringify({step,walkSpeed:a,runSpeed:c,walkAgain:d,stale,errors},null,2));
-  console.log('PASS real touch HUD, three LTR languages, sprint and exactly-once quest shortcut',JSON.stringify({walk:a,run:c,walkAgain:d,step,stale}));
+  console.log('PASS real touch HUD, three LTR languages, sprint and exactly-once quest arrival',JSON.stringify({walk:a,run:c,walkAgain:d,step,stale}));
  }finally{await b.close();s.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
