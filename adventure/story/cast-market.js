@@ -387,7 +387,15 @@
     hazel: { url: './assets/characters/hazel/hazel-head.glb?v=2026112502', label: 'Hazel', fold: { from: 1.745, to: 1.775, column: { zc: -.03, rx: .085, rz: .09, margin: .85, maxX: .16 } }, hide: ['Hazel: headscarf'] },
     // Hazel's code jaw starts right above her cardigan (y 1.77-1.81, front z to 0.3): her skin above the neckline goes into a column inside
     // the model's neck, eased in from 1.745 so the dress neckline slopes in to meet it (owner 2026-11-25: "what is in her neck?")
-    bruno: { url: './assets/characters/bruno/bruno-head.glb?v=2026112604', label: 'Bruno', fold: { from: 1.75, to: 1.78, column: { zc: 0, rx: .215, rz: .2, margin: .7, maxX: .2 } }, hide: [], gestures: { chin: [.06, 1.645, .385], waveOff: { x0: .47, amp: .09, z: .22 } }, eyes: [[-.0681, .1931, .248], [.07, .1922, .2472]], face: { jaw: .8, blink: 1.25 }, bodyFur: '#4f3f34' }
+    bruno: { url: './assets/characters/bruno/bruno-head.glb?v=2026112604', label: 'Bruno', fold: { from: 1.75, to: 1.78, column: { zc: 0, rx: .215, rz: .2, margin: .7, maxX: .2 } }, hide: [], gestures: { chin: [.06, 1.645, .385], waveOff: { x0: .47, amp: .09, z: .22 } }, eyes: [[-.0681, .1931, .248], [.07, .1922, .2472]], face: { jaw: .8, blink: 1.25 }, bodyFur: '#4f3f34' },
+    brick: {
+      url: './assets/characters/brick/brick-head.glb?v=20261130brick1', label: 'Brick',
+      // Preserve the stock trapezius and tuck the old head's skinned surface into the neck.
+      fold: { from: 1.746, to: 1.844, ceiling: 1.831, column: { zc: -.032, rx: .191, rz: .165, margin: .87, maxX: .28 } },
+      hide: [], face: { jaw: .94, blink: .9 },
+      // Outer envelope of the recovered skull and heavy flews, in head-joint metres.
+      clearance: [[0,.166,-.012,.294,.224,.237], [0,.081,.191,.229,.145,.146]]
+    }
     // Coach Bruno (story-cast.js; owner 2026-11-26: "yes"): his ears, flat cap, brows, eyes, nose, mouth and cheek ruff are all children
     // of the head joint and leave with the code head; his whistle and cord stay, his towel is swapped (brunoTowel). The model's neck
     // tube (tools/blender/bruno_head_game.py: centre z 0, 0.2 x 0.15/0.17 at the collar, tapering to the nape) goes down into the
@@ -424,6 +432,27 @@
     };
     mat.customProgramCacheKey = () => 'bruno-cap-mouse-grey-1';
   }
+  // The archived bust has a dark baked cut below the nape. Blend only this
+  // under-side into the game's fawn/cream collar colours, retaining its grain.
+  function brickNeckTint(mat) {
+    if (mat.userData.brickNeckTint) return;
+    mat.userData.brickNeckTint = true;
+    mat.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 brickNeckPos;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nbrickNeckPos = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 brickNeckPos;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          vec3 p = brickNeckPos;
+          float back = (1.0 - smoothstep(-.050, .095, p.z));
+          float low = 1.0 - smoothstep(-.139, mix(-.040, .090, back), p.y);
+          float middle = (1.0 - smoothstep(.044, .168, abs(p.x))) * mix(.98, .40, back);
+          vec3 fawn = mix(vec3(.405,.262,.147), vec3(.638,.529,.383), middle);
+          float grain = (dot(diffuseColor.rgb, vec3(.2126,.7152,.0722)) - .21) * .19;
+          diffuseColor.rgb = mix(diffuseColor.rgb, fawn+vec3(grain), low*.76);
+        `);
+    };
+    mat.customProgramCacheKey = () => 'brick-fawn-neck-fit-1';
+  }
   const headFiles = {};
   const fileOf = id => headFiles[id] || (headFiles[id] = { id, state: 'idle', promise: null, scene: null, rigs: new Set() });
   function loadHead(id = 'fang') {
@@ -459,13 +488,14 @@
       const name = cfg.label + ': authored head', group = h.group || (h.group = (() => {
         const g = new THREE.Group(), m = f.scene.clone(true); g.name = name; g.userData.storyPart = true; g.userData.mane = true; g.add(m);
         // the parts the face acting moves (Bruno, round 5): meshes with a 'jaw' morph, the eyelids (nodes named *Lid*, turned about x)
-        const face = g.userData.face = { jaw: [], lids: [] };
-        m.traverse(o => { const k = o.morphTargetDictionary?.jaw; if (k !== undefined) { o.morphTargetInfluences.fill(0); face.jaw.push([o, k]); } if (/Lid[LR]$/.test(o.name)) face.lids.push([o, o.quaternion.clone()]); if (o.isMesh) o.userData.part = o.name; });
+        const face = g.userData.face = { jaw: [], lids: [], blink: [], jowls: [], ears: [], gazeLeft: [], gazeRight: [] };
+        m.traverse(o => { const k = o.morphTargetDictionary?.jaw; if (k !== undefined) { o.morphTargetInfluences.fill(0); face.jaw.push([o, k]); } for (const k of ['blink', 'jowls', 'ears', 'gazeLeft', 'gazeRight']) if (o.morphTargetDictionary?.[k] !== undefined) face[k].push([o, o.morphTargetDictionary[k]]); if (/Lid[LR]$/.test(o.name)) face.lids.push([o, o.quaternion.clone()]); if (o.isMesh) o.userData.part = o.name; });
         // fur cards (Bruno, main review round 5c): faded out where a card faces the camera, so the strands show on the outline only
         // (alpha-tested: the fade erodes the strands, nothing is blended or sorted)
         m.traverse(o => { const mt = o.isMesh && o.material; if (!mt || !/fur cards/.test(mt.name) || mt.userData.edgeFade) return; mt.userData.edgeFade = true;
           mt.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a *= 1.0 - smoothstep(.3, .72, abs(dot(normalize(vNormal), normalize(vViewPosition))));\n#include <alphatest_fragment>'); };
           mt.customProgramCacheKey = () => 'bruno-fur-cards-edge'; });
+        if (h.id === 'brick') m.traverse(o => { if (o.isMesh) brickNeckTint(o.material); });
         if (h.id === 'bruno') m.traverse(o => { if (o.isMesh && o.userData.part === 'brunoHead') brunoCap(o.material); });
         g.traverse(o => { o.userData.storyPart = true; o.userData.mane = true; if (o.isMesh) { o.name = name; o.castShadow = true; o.receiveShadow = true; } });
         return g;
@@ -473,9 +503,9 @@
       const off = o => { if (o.isMesh || o.isLine || o.isPoints || o.isSprite) { h.hidden.push([o, o.layers.mask]); o.layers.disableAll(); } };
       h.hidden = []; for (const c of head.children) if (c !== group) c.traverse(off);
       if (cfg.hide.length) rig.root.traverse(o => { if (cfg.hide.includes(o.name)) off(o); });
-      skinHead(rig, true); head.add(group); h.on = true; if (cfg.gestures) rig.gestureAt = cfg.gestures; if (h.id === 'bruno') towelOn(rig, true); if (cfg.bodyFur) bodyTint(rig, cfg.bodyFur, true);
+      skinHead(rig, true); if (h.id === 'brick') brickCollar(rig, true); head.add(group); h.on = true; if (cfg.gestures) rig.gestureAt = cfg.gestures; if (h.id === 'bruno') towelOn(rig, true); if (cfg.bodyFur) bodyTint(rig, cfg.bodyFur, true);
     } else {
-      h.group?.parent?.remove(h.group); for (const [o, mask] of h.hidden) o.layers.mask = mask; h.hidden = []; skinHead(rig, false); h.on = false; if (rig.gestureAt === cfg.gestures) rig.gestureAt = null; if (h.id === 'bruno') towelOn(rig, false); if (cfg.bodyFur) bodyTint(rig, cfg.bodyFur, false);
+      h.group?.parent?.remove(h.group); for (const [o, mask] of h.hidden) o.layers.mask = mask; h.hidden = []; skinHead(rig, false); if (h.id === 'brick') brickCollar(rig, false); h.on = false; if (rig.gestureAt === cfg.gestures) rig.gestureAt = null; if (h.id === 'bruno') towelOn(rig, false); if (cfg.bodyFur) bodyTint(rig, cfg.bodyFur, false);
     }
     return h.on;
   }
@@ -529,13 +559,49 @@
    *  inner part: its height is the amount) or a hit (anatomy channel 12), eased; the lids blink on the rigs' own blink rhythm. */
   const faceQ = new THREE.Quaternion(), X_AXIS = new THREE.Vector3(1, 0, 0);
   function headFace(rig, time) {
-    const h = rig.castHead, F = h?.on && h.group?.userData.face; if (!F || (!F.jaw.length && !F.lids.length)) return;
+    const h = rig.castHead, F = h?.on && h.group?.userData.face; if (!F || (!F.jaw.length && !F.lids.length && !F.blink.length && !F.jowls.length)) return;
     const cfg = HEADS[h.id].face || {}, fa = rig.faceActing, talk = fa?.inner?.visible ? clamp((fa.inner.scale.y - .001) / .016) : 0;
     const want = Math.max(talk * (cfg.jaw ?? .8), rig.anatomy?.value?.[12] || 0), dt = time - (h.faceT ?? time); h.faceT = time;
     h.jaw = (h.jaw || 0) + (want - (h.jaw || 0)) * (dt > 0 ? Math.min(1, dt * 18) : 1);
     for (const [o, k] of F.jaw) o.morphTargetInfluences[k] = h.jaw;
     const ph = ((time % 4.6) + 4.6) % 4.6, blink = ph > 4.4 ? Math.sin((ph - 4.4) / .2 * Math.PI) ** 2 : 0;
+    for (const [o, k] of F.blink) o.morphTargetInfluences[k] = Math.max(blink, Math.min(1, (rig.anatomy?.value?.[12] || 0) * .7)) * (cfg.blink ?? 1);
+    for (const [o, k] of F.jowls) o.morphTargetInfluences[k] = Math.min(1, (rig.anatomy?.value?.[12] || 0) + h.jaw * .45);
+    if (F.ears.length) {
+      const hit = rig.anatomy?.value?.[12] || 0, q = rig.joints.head.quaternion, k = dt > 0 ? Math.min(1, dt * 10) : 1;
+      const turn = dt > 0 && dt < .1 ? Math.min(1, Math.abs(q.y - (h.turnY ?? q.y)) / dt * .19) : 0;
+      h.ear = (h.ear || 0) + (Math.min(1, hit + h.jaw * .64 + turn) - (h.ear || 0)) * k; h.turnY = q.y;
+      for (const [o, i] of F.ears) o.morphTargetInfluences[i] = h.ear;
+      const gaze = Math.max(-1, Math.min(1, q.y * 2.5 + .20 * Math.sin(time * 1.85)));
+      for (const [o, i] of F.gazeLeft) o.morphTargetInfluences[i] = Math.max(0, -gaze);
+      for (const [o, i] of F.gazeRight) o.morphTargetInfluences[i] = Math.max(0, gaze);
+    }
     for (const [o, q0] of F.lids) o.quaternion.copy(q0).multiply(faceQ.setFromAxisAngle(X_AXIS, blink * (cfg.blink ?? 1.25)));
+  }
+  function brickCollar(rig, on) {
+    const h = rig.castHead, colors = rig.skin.geometry.attributes.color;
+    if (!colors) return;
+    if (!on) {
+      for (const [i, r, g, b] of h.collar || []) colors.setXYZ(i, r, g, b);
+      if (rig.bodyFur && h.coatVisible != null) rig.bodyFur.visible = h.coatVisible;
+      h.coatVisible = null; h.collar = null; colors.needsUpdate = true; return;
+    }
+    if (h.collar) return;
+    // Legacy coat cards sample the original head and leave floating speckles
+    // after its replacement. Use the boxer’s short, bump-mapped skin instead.
+    if (rig.bodyFur) { h.coatVisible = rig.bodyFur.visible; rig.bodyFur.visible = false; }
+    const pos = rig.skin.geometry.attributes.position, original = h.skin?.saved?.get(pos), map = new Map();
+    if (original) for (const [i, vertex] of h.skin.idx.entries()) map.set(vertex, i * 3);
+    const match = new THREE.Color('#b8875f').convertSRGBToLinear(), save = h.collar = [];
+    for (let i = 0; i < colors.count; i++) {
+      const a = map.get(i), x = a == null ? pos.getX(i) : original[a], y = a == null ? pos.getY(i) : original[a+1], z = a == null ? pos.getZ(i) : original[a+2];
+      if (y < 1.688 || y > 1.86) continue;
+      const k = .92 * smooth((y - 1.688) / .128) * (1 - smooth((Math.abs(x) - .136) / .135)) * smooth((.048 - z) / .169);
+      if (k < .01) continue;
+      const r = colors.getX(i), g = colors.getY(i), b = colors.getZ(i);
+      save.push([i,r,g,b]); colors.setXYZ(i,lerp(r,match.r,k),lerp(g,match.g,k),lerp(b,match.b,k));
+    }
+    colors.needsUpdate = true;
   }
   // the skin above the collar (head and neck bones) folds toward the neck axis: fully on the head, fading out down to the collar
   function skinHead(rig, on) {
@@ -547,9 +613,16 @@
       for (let i = 0; i < P.count; i++) {
         const y = P.getY(i); if (y < FOLD.from) continue;
         if (C) { // into a column inside the model's neck (an ellipse round x 0, z C.zc), eased in from the collar: the old jaw and throat never show under the model's jaw
-          const x = P.getX(i), z = P.getZ(i); if (Math.abs(x) > C.maxX && y < FOLD.to + .02) continue; // maxX keeps the shoulders out; the whole head goes in
-          const e = Math.hypot(x / C.rx, (z - C.zc) / C.rz) / C.margin; if (e <= 1) continue;
-          idx.push(i); k.push((1 - 1 / e) * smooth((y - FOLD.from) / (FOLD.to - FOLD.from))); continue;
+          const x = P.getX(i), z = P.getZ(i); if (!FOLD.ceiling && Math.abs(x) > C.maxX && y < FOLD.to + .02) continue; // old presets preserve the shoulder sheet
+          const e = Math.hypot(x / C.rx, (z - C.zc) / C.rz) / C.margin;
+          const erase = FOLD.ceiling ? smooth((y - (FOLD.ceiling - .035)) / .041) : 0;
+          if (e <= 1 && !erase) continue;
+          const collar = (1 - 1 / Math.max(1, e)) * smooth((y - FOLD.from) / (FOLD.to - FOLD.from));
+          // Brick's original cheeks fill the same x-range as his traps, but
+          // sit higher. Protect the traps by height with a soft transition;
+          // an x-only cutoff here leaves two flat sheets above his shoulders.
+          const keep = FOLD.ceiling ? 1 - smooth((Math.abs(x) - .236) / .071) * (1 - smooth((y - 1.767) / .035)) : 1;
+          idx.push(i); k.push((1 - (1 - collar) * (1 - erase * .998)) * keep); continue;
         }
         let w = 0; for (let j = 0; j < 4; j++) { const b = SI[i * 4 + j]; if (b === nb || b === hb) w += SW[i * 4 + j]; } if (w < .5) continue;
         idx.push(i); k.push(FOLD.amount * smooth((y - FOLD.from) / (FOLD.to - FOLD.from)));
@@ -562,7 +635,7 @@
       const a = A.array;
       if (on) {
         if (s.saved.has(A)) continue; const keep = new Float32Array(s.idx.length * 3);
-        for (let n = 0; n < s.idx.length; n++) { const o = s.idx[n] * 3, f = 1 - s.k[n]; keep[n * 3] = a[o]; keep[n * 3 + 1] = a[o + 1]; keep[n * 3 + 2] = a[o + 2]; a[o] *= f; a[o + 2] = s.zc + (a[o + 2] - s.zc) * f; }
+        for (let n = 0; n < s.idx.length; n++) { const o = s.idx[n] * 3, f = 1 - s.k[n]; keep[n * 3] = a[o]; keep[n * 3 + 1] = a[o + 1]; keep[n * 3 + 2] = a[o + 2]; a[o] *= f; if (FOLD.ceiling && a[o + 1] > FOLD.ceiling) a[o + 1] = FOLD.ceiling + (a[o + 1] - FOLD.ceiling) * .03; a[o + 2] = s.zc + (a[o + 2] - s.zc) * f; }
         s.saved.set(A, keep);
       } else {
         const keep = s.saved.get(A); if (!keep) continue;
@@ -1142,6 +1215,18 @@
     const t = rig.castTowel; if (!t) return;
     t.orig.geometry.setDrawRange(on ? t.cord : 0, Infinity); t.alt.visible = !!on;
   }
+  // Brick's sculpt is loaded by the same cache/fallback path as the other authored cast heads.
+  const BRICK = SC.defs.brick;
+  if (BRICK && !BRICK.castHeadHook) {
+    const finish = BRICK.finish; BRICK.castHeadHook = true;
+    BRICK.finish = function (rig) {
+      finish.call(this, rig);
+      const base = rig.updateMane.bind(rig);
+      rig.updateMane = time => { base(time); if (rig.castHead) headFace(rig, time); };
+      authoredHead(rig);
+      rig.ownFaceEnvelope = HEADS.brick.clearance;
+    };
+  }
   // the street fight: Fang takes the Opponent slot in his fight clothes (tank top, bare fists); back in the jacket afterwards
   const baseOpponent = SC.asOpponent;
   SC.asOpponent = (engine, id) => {
@@ -1150,5 +1235,5 @@
     return () => { restore(); wear(c, 'jacket'); };
   };
   SC.market = { ids: Object.keys(DEFS), barehanded: ['fang'], handbag: rig => rig?.castProps?.handbag || null, wear, jacketOff, settle, version: 3,
-    head: headApi('fang'), heads: { fang: headApi('fang'), hazel: headApi('hazel'), bruno: headApi('bruno') } };
+    head: headApi('fang'), heads: { fang: headApi('fang'), hazel: headApi('hazel'), bruno: headApi('bruno'), brick: headApi('brick') } };
 })();

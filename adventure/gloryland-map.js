@@ -637,7 +637,7 @@ function build(scene, opts = {}) {
     // The town plan for street level (adventure/free-walk): blocks, road ribbons, street segments between blocks, the
     // instanced props (trees, lamps, ...: { mesh, list }), the coast and the named landmarks. Map units, y up.
     layout: { blocks: W.blocks, roads: W.roads, streets: W.streets, land: LAND, landY: LAND_Y, blockY: BLOCK_Y, scale: SCALE,
-      inst: W.instMeshes || {}, marketFrame: W.marketFrame, landmarks: { homeGym: W.homeGym, marketHall: W.marketHall, hangar: W.hangar, boxingClub: W.boxingClub, dome: W.dome, arena: W.arena, fort: W.fort, cove: W.cove, tech: W.tech, fair: W.fair, neonSign: W.neonSign } },
+      inst: W.instMeshes || {}, marketFrame: W.marketFrame, fairMaze: W.fairMaze, fairAttractions: W.fairAttractions, fairAttendants: W.fairAttendants, fairOperatingHours: W.fairOperatingHours, landmarks: { homeGym: W.homeGym, marketHall: W.marketHall, hangar: W.hangar, boxingClub: W.boxingClub, dome: W.dome, arena: W.arena, fort: W.fort, cove: W.cove, tech: W.tech, fair: W.fair, neonSign: W.neonSign } },
     meshes: Object.fromEntries(group.children.filter(o => o.name).map(o => [o.name, o])),
     animate: step => W.animated.push(step),
     dispose() { scene.remove(group); for (const d of disposables) d && d.dispose && d.dispose(); }
@@ -1368,6 +1368,12 @@ const SIGN_WORDS = {
   'PIRATE COVE': ['מפרץ הפיראטים', 'ПИРАТСКАЯ БУХТА'], 'TECH PIER': ['מזח הטכנולוגיה', 'ТЕХНОПИРС'],
   'RING TOSS': ['קליעת טבעות', 'КОЛЬЦЕБРОС'], 'DUCK TARGETS': ['מטרות ברווזים', 'УТОЧКИ'],
   'BALL TOSS': ['קליעת כדורים', 'БРОСОК МЯЧА'], 'HIGH STRIKER': ['מבחן כוח', 'СИЛОМЕР'],
+  'FERRIS WHEEL': ['גלגל ענק', 'КОЛЕСО ОБОЗРЕНИЯ'], 'CAROUSEL': ['קרוסלה', 'КАРУСЕЛЬ'], 'DROP TOWER': ['מגדל נפילה', 'БАШНЯ ПАДЕНИЯ'],
+  'BUMPER CARS': ['מכוניות מתנגשות', 'АВТОДРОМ'], 'VIOLET BIG TOP': ['האוהל הסגול', 'ЛИЛОВЫЙ ШАТЁР'],
+  'CRIMSON BIG TOP': ['האוהל האדום', 'АЛЫЙ ШАТЁР'], 'TEAL BIG TOP': ['האוהל הירוק', 'БИРЮЗОВЫЙ ШАТЁР'],
+  'SPICED CIDER': ['סיידר חם', 'ПРЯНЫЙ СИДР'], 'FAIR SWEETS': ['ממתקי היריד', 'СЛАДОСТИ'], 'PRIZE EXCHANGE': ['דלפק פרסים', 'ПРИЗЫ'],
+  'FAIR PHOTOS': ['תמונות מהיריד', 'ФОТО'], 'RIDE TICKETS': ['כרטיסים למתקנים', 'БИЛЕТЫ'],
+  'HEDGE MAZE': ['מבוך שיחים', 'ЛАБИРИНТ'], 'MAZE EXIT': ['יציאה מהמבוך', 'ВЫХОД'], 'CHECKPOINT': ['נקודת ביקורת', 'ОТМЕТКА'],
   'HAUNTED HOUSE': ['בית הרוחות', 'ДОМ С ПРИЗРАКАМИ'], 'MIDNIGHT FAIR': ['יריד חצות', 'ПОЛНОЧНАЯ ЯРМАРКА'], 'NEON STRIP': ['שדרת הניאון', 'НЕОНОВАЯ УЛИЦА'],
   'HOTEL': ['מלון', 'ОТЕЛЬ'], 'GLORY INN': ['מלון גלורי', 'ГЛОРИ ИНН'], 'DINER': ['דיינר', 'ДАЙНЕР'], 'OPEN 24H': ['פתוח 24/7', 'КРУГЛОСУТОЧНО'],
   'ARCADE': ['משחקייה', 'АРКАДА'], 'PLAY': ['שחקו', 'ИГРАЙ'], 'DANCE': ['ריקודים', 'ТАНЦЫ'], 'KO BAR': ['בר KO', 'KO БАР'],
@@ -2910,6 +2916,477 @@ function fairWalkPaving(B,y) {
   }
 }
 
+function fairSign(W,s){return sign(W,{...s,fairFixture:true});}
+// Keep new Fair lighting variation independent of the stream that places other districts and cars.
+function fairDetailGlow(W,x,y,z,hex,size,k=1){
+  if(!W.NIGHT)return;
+  const c=CS(hex);W.glow.p.push(x,y,z);W.glow.c.push(c.r*k,c.g*k,c.b*k);W.glow.s.push(size);
+  W.glow.ph.push(hash2(x*17+y*11,z*31+y*19));
+}
+// Map-space coordinates, shared by the aerial set, street walk, and independent NPC/game controllers.
+const FAIR_ATTRACTIONS = [
+  {id:'fair-maze',theme:'hedge-maze',playability:'timed-game-hook',attend:[89.24,-3.99,Math.PI],path:[[86,-3.2],[87.4,-3],[88.8,-3],[89,-3.2],[89.48,-3.54]]},
+  {id:'fair-maze-exit',theme:'hedge-maze',playability:'exit',attend:[89.35,-.94,-Math.PI/2],path:[[86,-3.2],[87.4,-3],[88.8,-3],[89,-3.2],[89.06,-2.46],[89.06,-.56],[89.48,-.42]]},
+  {id:'haunted-house',theme:'haunted-mansion',playability:'decorative',attend:[97.36,-23.15,0],path:[[91,-19.3],[98,-22],[99,-22.8],[99,-23],[98.8,-23.2],[98.76,-23.28]]},
+  {id:'ferris-wheel',theme:'ferris-wheel',playability:'decorative',attend:[93.98,-8.18,0],path:[[86,-6],[88.41,-6.15],[91.37,-7.12],[94.72,-8.24]]},
+  {id:'drop-tower',theme:'drop-tower',playability:'decorative',attend:[99.37,-8.43,0],path:[[94.72,-8.24],[96.26,-7.91],[98.34,-8.02],[99.85,-8.34]]},
+  {id:'carousel',theme:'carousel',playability:'decorative',attend:[82.90,-16.92,.22],path:[[80,-16.15],[81.1,-16.42],[82.89,-17.31]]},
+  {id:'bumper-cars',theme:'bumper-cars',playability:'decorative',attend:[80.81,1.62,0],path:[[86,2.60],[82.80,2.40],[82.59,2.57],[80.2,2.15],[80.2,1.45]]},
+  {id:'violet-big-top',theme:'big-top',playability:'decorative',attend:[81.91,-4.21,0],path:[[86,-5.90],[84.34,-5.38],[84.4,-5.4],[82.6,-4.2],[82.6,-4],[82.63,-3.93],[81.16,-3.91]]},
+  {id:'crimson-big-top',theme:'big-top',playability:'decorative',attend:[77.26,-20.11,0],path:[[80,-18.45],[78.28,-19.1],[76.53,-20.05]]},
+  {id:'teal-big-top',theme:'big-top',playability:'decorative',attend:[88.80,-23.84,-.27],path:[[89.52,-17.78],[89.6,-17.8],[91,-22.6],[91.8,-23.4],[90.48,-23.54],[89.57,-23.82]]},
+];
+const FAIR_TRADES = [
+  {id:'cider-cart',theme:'cider',label:'SPICED CIDER',x:82.73,z:-2.42,yaw:Math.PI/2,access:[[84.34,-5.38],[84.68,-3.52],[83.60,-2.42]],cloth:'#a04744',goods:['#724d39','#cf9b4e','#d28e68']},
+  {id:'sweet-cart',theme:'confectionery',label:'FAIR SWEETS',x:76.96,z:-13.60,yaw:Math.PI/2,access:[[80,-16.6],[79.14,-15.07],[78.12,-13.60]],cloth:'#586f89',goods:['#d9979c','#e4c893','#b5b889']},
+  {id:'prize-counter',theme:'prizes',label:'PRIZE EXCHANGE',x:95.15,z:-24.13,yaw:0,attend:[94.70,-23.26],access:[[96.5,-21.42],[96.07,-22.96],[95.15,-23.17]],cloth:'#4e754d',goods:['#a98243','#ab7072','#cdb8a1']},
+  {id:'photo-cart',theme:'photographs',label:'FAIR PHOTOS',x:76.14,z:-26.45,yaw:Math.PI/2,access:[[80,-25.68],[78.27,-25.91],[77.25,-26.45]],cloth:'#68527c',goods:['#ac9471','#697b92','#d7c8a4']},
+  {id:'ride-tickets',theme:'tickets',label:'RIDE TICKETS',x:98.80,z:-6.71,yaw:Math.PI,access:[[96.26,-7.91],[98.25,-8.10],[98.80,-7.62]],cloth:'#426979',goods:['#b85b50','#d1a754','#eadbc0']},
+];
+function fairDistrictGround(W,y){
+  const B=W.parkTrim;
+  // Landings use different masonry finishes without turning into disconnected colored slabs.
+  // Keep the original paved midway and install continuous stone approaches on either side of it.
+  const beds=[
+    [78.65,-1.0,4.28,2.32,'#8e8980','#b5a797'],      // bumper-car service court
+    [81.07,-7.18,3.62,3.63,'#93806a','#bcab8b'],     // brass and ochre big top court
+    [76.65,-22.61,2.72,3.01,'#997a72','#bc9484'],    // red canvas court
+    [89.55,-26.10,2.78,2.55,'#80928d','#9eb1a7'],    // teal canvas court
+    [84.0,-20.15,3.80,3.78,'#8f867d','#b49f85'],    // carousel roundel
+    [94.2,-12.86,5.51,5.07,'#8b918e','#a9aca3'],    // wheel heavy stone plinth apron
+    [98.6,-25.64,4.10,4.42,'#625f6e','#897e87'],    // haunted slate manor court
+    [99.9,-9.74,1.53,1.74,'#8d7c91','#b4a0a8'],     // drop-tower basalt and egg powder
+    [89.2,-2.01,1.14,2.06,'#7c8c72','#a9ad8c'],     // maze ticket and exit apron
+  ];
+  const runs=[...FAIR_ATTRACTIONS,...FAIR_TRADES.map(o=>({path:o.access}))].flatMap(o=>o.path.slice(1).map(([x,z],i)=>{
+    const a=o.path[i],dx=x-a[0],dz=z-a[1];return [a[0],a[1],dx,dz,dx*dx+dz*dz];}));
+  const oldRuns=FAIR_LANES.flatMap(o=>o.slice(1).map(([x,z],i)=>{
+    const a=o[i],dx=x-a[0],dz=z-a[1];return[a[0],a[1],dx,dz,dx*dx+dz*dz];
+  }));
+  const dist=(list,x,z)=>{
+    let d=Infinity;for(const [ax,az,dx,dz,q] of list){const t=clamp(((x-ax)*dx+(z-az)*dz)/q,0,1);
+      d=Math.min(d,Math.hypot(ax+dx*t-x,az+dz*t-z));}return d;
+  };
+  const at=(x,z,h)=>[x,y+h,z];
+  const p=(x,z,h,col)=>C(col).multiplyScalar(.92+hash2(x+87,z-4)*.156+h);
+  const zone=(x,z)=>{
+    // Stay visually beneath 2.04's original herringbone center strips, even where a new path meets them.
+    if(dist(oldRuns,x,z)<1.015)return null;
+    let best=null;
+    for(const [a,b,w,d,edge,core] of beds){const q=Math.hypot((x-a)/w,(z-b)/d);if(q<.995&&(!best||q<best[0]))best=[q,edge,core];}
+    if(dist(runs,x,z)<.65&&(!best||best[0]>.9))return [dist(runs,x,z)/.67,'#887a69','#baa991'];
+    return best;
+  };
+  const box=(x,z,w,d,h,c)=>B.quadF(at(x-w/2,z-d/2,h),at(x-w/2,z+d/2,h),at(x+w/2,z+d/2,h),at(x+w/2,z-d/2,h),c,c,[0,1,0]);
+  const size=W.walk?.28:.37,depth=W.walk?.21:.27;
+  for(let j=0,z=-31;z<=3.1;z+=depth,j++)for(let i=0,x=74.25+(j%2)*size*.48;x<=102.65;x+=size,i++){
+    const group=zone(x,z);if(!group)continue;
+    const [q,edge,core]=group,h=.009+hash2(x*17,z*19)*.0008, dark=q>.91;
+    box(x,z,size+.004,depth+.004,h,C(dark?edge:'#746954'));
+    const ox=(hash2(i,j)-.5)*.012,oz=(hash2(j,i)-.5)*.010;
+    box(x+ox,z+oz,size-.012,depth-.013,h+.008,p(x,z,dark?-.01:0,dark?edge:core));
+  }
+  // A painted planting plan is shared across both views. The moving/collision model
+  // remains the actual ground and same physical paving, not a capability-changing texture.
+  W.paint.push((c,X,Y,S,path,line)=>{
+    for(const [x,z,rx,rz,fill,stroke] of [
+      [76.37,-6.4,2.72,3.72,'#788b59','#a5a77a'],[77.51,-17.98,2.14,2.15,'#889661','#b6b37f'],
+      [85.6,-29.34,3.61,1.55,'#7b8d57','#b9aa82'],[94.28,-30.10,2.03,1.30,'#78865e','#b2a67e'],
+      [100.98,-19.10,1.15,5.25,'#78865d','#9c977b'],[100.93,-2.48,1.14,4.65,'#7e8c61','#a9ab80'],
+      [92.38,2.09,5.13,.64,'#84915d','#b0a77d'],[84.18,-10.50,1.48,1.27,'#8c9262','#b1a784'],
+      [80.80,-12.33,1.82,1.61,'#88955e','#aca87e'],[87.44,-22.00,1.37,.96,'#899766','#acaa83'],
+    ]){
+      c.beginPath();c.ellipse(X(x),Y(z),rx*S,rz*S,0,0,TAU);c.fillStyle=fill;c.fill();c.strokeStyle=stroke;c.lineWidth=S*.09;c.stroke();
+      for(let i=0;i<22;i++){
+        const angle=i*2.39996,rr=Math.sqrt(hash2(i,x))*.94,sz=(.08+.17*hash2(i,z))*S;
+        c.beginPath();c.ellipse(X(x+Math.cos(angle)*rx*rr),Y(z+Math.sin(angle)*rz*rr),sz*1.3,sz,.32,0,TAU);
+        c.fillStyle=i%2?'rgba(76,114,49,.19)':'rgba(196,190,117,.23)';c.fill();
+      }
+    }
+  });
+}
+function fairLandscaping(W,y){
+  const R=W.overhead,T=W.parkTrim,B=W.solid,terracotta=C('#8f6e4e'),beige=C('#b5a687'),leaf=['#64774c','#708750','#506745','#879255'].map(C);
+  // Keep new planting on explicitly bounded islands, never at an entrance, curb cut or ride boarding point.
+  for(const [x,z,rx,rz] of [
+    [75.94,-7.2,.65,1.59],[77.15,-18.05,.84,.65],[84.9,-28.78,1.64,.63],
+    [93.75,-30.35,1.24,.57],[100.9,-17.96,.56,2.13],[100.92,-20.94,.55,.86],
+    [91.02,2.12,1.52,.33],[96.04,2.12,2.23,.33],[81.6,-12.46,1.13,.53],
+    [85.16,-10.64,.66,.64],
+  ]){
+    T.add(P.cyl20,M(x,y+.017,z,rx,.067,rz),terracotta);
+    T.add(P.cyl20,M(x,y+.075,z,rx*.91,.035,rz*.91),C('#5d573d'));
+    const n=Math.max(5,Math.floor((rx+rz)*5));
+    for(let i=0;i<n;i++){
+      const a=i*2.399963,d=Math.sqrt((i+.3)/n)*.83,px=x+Math.sin(a)*rx*d,pz=z+Math.cos(a)*rz*d;
+      const c=leaf[i%leaf.length],r=.16+hash2(px,pz)*.087;
+      R.add(P.ico,M(px,y+.083,pz,r,.17+hash2(pz,px)*.18,r,i*.32),c);
+      if(i%3===0)R.add(P.ico,M(px+.03,y+.274,pz+.04,r*.28,.05,r*.31,a),C(i%2?'#d0a96e':'#ad7981'));
+    }
+  }
+  // Grounded amber path bollards and the appropriate entrance side, not a runway down the center.
+  for(const [x,z] of [[88.63,-4.32],[88.64,.19],[91.05,-7.50],[95.78,-7.32],[98.08,-8.94],
+    [87.55,-14.31],[83.04,-15.77],[79.0,-21.25],[79.36,-2.31],[93.54,-21.88],[98.76,-22.89],[90.38,-24.39],[82.24,-4.60]]){
+    B.add(P.cyl8,M(x,y,z,.074,.525,.074),C('#3c4044'));
+    B.add(P.cyl8,M(x,y,z,.112,.069,.112),beige);
+    R.add(P.cyl8,M(x,y+.50,z,.095,.062,.095),C('#7a6643'));
+    R.add(P.cyl8,M(x,y+.551,z,.065,.084,.065),C('#e9c980'));
+    R.add(P.cone8,M(x,y+.629,z,.093,.087,.093),C('#3c4044'));
+    if(W.NIGHT){fairDetailGlow(W,x,y+.586,z,'#ffc66f',.33,.42);pool(W,x,z,.58,'#ffc26c',.21,y+.032);}
+  }
+}
+function fairTradeKiosk(W,y,o){
+  const fr=frame(o.x,o.z,o.yaw),stage=W.overhead, base=W.solid;
+  const wood=C('#5a4e43'),trim=C('#b28b52'),canvas=C('#ecd9b6'),primary=C(o.cloth),dark=C('#3a3432'),ivory=C('#f2dcbc');
+  const pt=(a,h,b)=>{const [x,z]=fr.p(a,b);return [x,y+h,z];};
+  const box=(B,a,h,b,w,t,d,color)=>B.add(P.box,M(...pt(a,h,b),w,t,d,o.yaw),color);
+  box(base,0,0,-.015,1.19,.358,.65,wood);
+  box(stage,0,.328,.25,1.25,.069,.30,trim);
+  for(const a of [-.55,.55])for(const t of [-.267,.258]){
+    box(stage,a,.072,t,.081,.82,.07,dark);box(stage,a,.105,t,.114,.078,.105,trim);
+  }
+  for(let a=-.48;a<.51;a+=.12)box(stage,a,.075,.317,.108,.226,.023,shade(primary,1.08+hash2(a,o.x)*.16));
+  box(stage,0,.40,-.287,1.015,.409,.052,shade(primary,.55));
+  box(stage,0,.504,-.217,1.058,.029,.125,wood);
+  box(stage,0,.654,-.219,1.02,.025,.133,trim);
+  for(let k=0;k<6;k++){
+    const a=-.62+k*.2065,b=a+.207,c=k%2?primary:canvas;
+    stage.quadF(pt(a,.935,-.35),pt(b,.935,-.35),pt(b,.815,.421),pt(a,.815,.421),c,shade(c,.85),[0,1,0]);
+    stage.quadF(pt(a,.815,.421),pt(b,.815,.421),pt(b,.755,.421),pt(a,.755,.421),c,shade(c,.85),[Math.sin(o.yaw),0,Math.cos(o.yaw)]);
+    beam(stage,pt(a,.937,-.352),pt(a,.817,.422),.012,shade(canvas,.85));
+  }
+  box(stage,0,.661,.345,1.11,.098,.080,dark);
+  const [sx,sy,sz]=pt(0,.742,.390);
+  fairSign(W,{text:o.label,x:sx,y:sy,z:sz,ry:o.yaw,h:.105,style:'letters',fg:'#ffedc1',glow:'#ffcc81',outline:'rgba(15,10,18,.96)'});
+  for(let j=0;j<3;j++){
+    const x=(j-1)*.27,col=C(o.goods[j]);
+    box(stage,x,.398,.188,.22,.027,.14,wood);
+    if(o.theme==='prizes'){
+      stage.add(P.ico,M(...pt(x,.475,.192),.082,.115,.065,o.yaw),col);
+      for(const side of [-1,1])stage.add(P.ico,M(...pt(x+side*.045,.536,.193),.027,.046,.035,o.yaw),ivory);
+    }else if(o.theme==='photographs'||o.theme==='tickets'){
+      for(let k=0;k<3;k++)box(stage,x+.014*k,.424+.017*k,.192,.155,.017,.096,shade(col,1+k*.095));
+    }else for(let k=0;k<3;k++){
+      const xx=x+(k-1)*.059;
+      stage.add(P.cyl8,M(...pt(xx,.424,.196),.026,.072+k*.016,.027,o.yaw),col);
+      stage.add(P.ico,M(...pt(xx,.483+k*.011,.196),.029,.029,.025,o.yaw),ivory);
+    }
+    for(let k=0;k<2;k++)stage.add(P.cyl8,M(...pt(x+.035*k,.686,-.208),.027,.063,.030,o.yaw),shade(col,.86+k*.14));
+  }
+  if(W.NIGHT)for(const u of [-.40,.40]){
+    const q=pt(u,.78,.365);stage.add(P.ico,M(...q,.031,.035,.03),ivory);
+    fairDetailGlow(W,...q,'#ffba76',.32,.39);
+  }
+}
+
+// Fixed, audited 11 x 6 garden. Digits carry an opening east (1) and south (2).
+// There is no straight shot through; every valid entrance-to-exit route touches the compass.
+const FAIR_MAZE_LINKS = [
+  '13112312312','21222122222','11021101030',
+  '30311130302','31011211032','11111111100',
+];
+const FAIR_MAZE = {
+  entrance:{x:89.48,z:-3.54}, start:{x:90.52,z:-3.54},
+  checkpoint:{x:99.88,z:-2.50}, exit:{x:89.48,z:-.42},
+  bounds:{x0:90,x1:101.44,z0:-5.10,z1:1.14},
+};
+const MAZE_STEP=1.04, MAZE_EDGE=.219;
+function fairMazeWallLines(){
+  const {x0,x1,z0,z1}=FAIR_MAZE.bounds, walls=[];
+  const wall=(a,b,c,d,outer=false)=>walls.push([a,b,c,d,outer]);
+  wall(x0,z0,x1,z0,true);wall(x0,z1,x1,z1,true);wall(x1,z0,x1,z1,true);
+  // Two deliberate gate gaps; visually and physically identical on the overview perimeter.
+  let from=z0;
+  for(const {z} of [FAIR_MAZE.entrance,FAIR_MAZE.exit]){
+    wall(x0,from,x0,z-.47,true);from=z+.47;
+  }
+  wall(x0,from,x0,z1,true);
+  for(let r=0;r<6;r++)for(let c=0;c<11;c++){
+    const ox=x0+c*MAZE_STEP,oz=z0+r*MAZE_STEP,n=Number(FAIR_MAZE_LINKS[r][c]);
+    if(c<10&&!(n&1))wall(ox+MAZE_STEP,oz,ox+MAZE_STEP,oz+MAZE_STEP);
+    if(r<5&&!(n&2))wall(ox,oz+MAZE_STEP,ox+MAZE_STEP,oz+MAZE_STEP);
+  }
+  return walls;
+}
+function fairMaze(W,y){
+  const B=new Batch(),block=new Batch(),T=W.parkTrim;
+  const {x0,x1,z0,z1}=FAIR_MAZE.bounds;
+  const rect=(x,z,h,w,d,c,height=.016)=>T.add(P.box,M(x,y+h,z,w,height,d),C(c));
+  rect((x0+x1)/2,(z0+z1)/2,.009,x1-x0+.26,z1-z0+.26,'#707c4d');
+  if(W.walk){
+    const palette=['#b2a079','#a89974','#b5a986','#ae9f80','#a99a79'];
+    for(let r=0;r<6;r++)for(let c=0;c<11;c++){
+      const ox=x0+c*MAZE_STEP,oz=z0+r*MAZE_STEP,area=(dx,dz,w,d)=>rect(ox+dx,oz+dz,.029,w,d,palette[Math.floor(hash2(c*31+dx,r*71+dz)*palette.length)],.006);
+      for(let j=0;j<4;j++)for(let k=0;k<4;k++)area((j+.5)*.20+.12,(k+.5)*.20+.12,.197,.197);
+      const n=Number(FAIR_MAZE_LINKS[r][c]);
+      if(n&1)area(1.04,.52,.246,.79);
+      if(n&2)area(.52,1.04,.79,.246);
+    }
+    for(const {z} of [FAIR_MAZE.entrance,FAIR_MAZE.exit])rect(x0,z,.028,.28,.80,'#a39a72',.006);
+  }
+  const bark=C('#5c583a'),dark=C('#283e31'),foliage=['#556f46','#647d4b','#526c45','#5c7547','#687d4e','#4d6842'].map(C);
+  const points=fairMazeWallLines();
+  for(let i=0;i<points.length;i++){
+    const [a,b,c,d,outer]=points[i];if(!W.walk&&!outer)continue;
+    const horizontal=a!==c,length=Math.hypot(c-a,d-b),ry=horizontal?0:Math.PI/2;
+    const mx=(a+c)/2,mz=(b+d)/2,top=1.12, half=(outer?.02:.042);
+    // A grounded soil base and a closed broad clipped crown remain solid even between the detailed leaves.
+    const width=MAZE_EDGE, at=(g,h,n)=>[lerp(a,c,g)+(horizontal?0:n),y+h,lerp(b,d,g)+(horizontal?n:0)];
+    const end=outer?.016:.066;
+    block.add(P.box,M(mx,y-.035,mz,length+end,top+.038,width,ry),dark);
+    B.add(P.box,M(mx,y,mz,length+end,.122,width+.037,ry),bark);
+    const plate=outer?Math.min(18,Math.ceil(length/.25)):4;
+    for(let k=0;k<plate;k++){
+      const f=k/plate,g=(k+1)/plate,n=(k+.5)/plate;
+      const q=hash2(i*13,k*19),col=foliage[Math.floor(q*foliage.length)];
+      const dy=(hash2(i*31,k*7)-.5)*.075;
+      B.add(P.box,M(...at(n,.119,0),(length/plate)+.024,.908+dy,width-.020,ry),shade(col,.79));
+      for(const side of [-1,1]){
+        const qcol=shade(col,side<0?.88:1.05);
+        B.quadF(at(f,.113,side*.12),at(g,.113,side*.12),at(g,.956+dy,side*(.117+half)),at(f,.956+dy,side*(.117+half)),shade(qcol,.82),qcol,horizontal?[0,0,side]:[side,0,0]);
+        B.add(P.ico,M(...at(n,.88+dy,side*.093),horizontal?length/plate*.54:.08,.177,horizontal?.08:length/plate*.54,k*.38),shade(qcol,1.15));
+        if(k%2===1||!outer)B.add(P.ico,M(...at(n,.38+dy,side*.126),horizontal?length/plate*.41:.042,.121,horizontal?.042:length/plate*.41,k*.42),shade(qcol,.99));
+      }
+      // Randomized but deterministic clipped living top, not a flat concrete silhouette.
+      B.add(P.ico,M(...at(n,1.017+dy,0),horizontal?length/plate*.62:.189,.133,horizontal?.189:length/plate*.62,i*.64),shade(col,1.11));
+    }
+  }
+  if(!W.walk){
+    // An aerial view sees the same portals, shape and hedge-garden identity, not a free plan of the timed challenge.
+    // Interior layout is deliberately not included at all; a dense, compact overhead grove occupies that silhouette.
+    for(let r=0;r<5;r++)for(let c=0;c<9;c++){
+      const a=hash2(c*43,r+1),b=hash2(c,r*27+5),x=x0+1.31+c*1.01+(a-.5)*.50,z=z0+.90+r*1.10+(b-.5)*.37;
+      B.add(P.ico1,M(x,y+.83,z,.89+a*.24,.43+b*.32,.74+b*.23,a*TAU),shade(foliage[(r*4+c*5)%6],.97+b*.24));
+      B.add(P.ico,M(x-.38,y+1.22,z+.19,.44,.27,.46,b*TAU),foliage[(c+r+1)%6]);
+    }
+  }
+  const add=(batch,name,draw,solid)=>{
+    if(!batch.tris)return;
+    const g=batch.geometry(),m=draw?new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96}):new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
+    if(draw){
+      // One tiny repeating leaf atlas adds layered broadleaf grain without extra geometry or draws.
+      const image=canvas(256,256),ctx=image.getContext('2d');
+      ctx.fillStyle='#909090';ctx.fillRect(0,0,256,256);
+      for(let i=0;i<1800;i++){
+        const x=256*hash2(i,11),z=256*hash2(i,25),a=TAU*hash2(i,1),sz=1.8+6.3*hash2(i,4);
+        const light=Math.round(113+132*hash2(i,35));ctx.fillStyle=`rgb(${light},${light},${light})`;
+        for(const dx of [-256,0,256])for(const dz of [-256,0,256]){
+          if(x+dx < -10 || x+dx > 266 || z+dz < -10 || z+dz > 266)continue;
+          ctx.beginPath();ctx.ellipse(x+dx,z+dz,sz,sz*.41,a,0,TAU);ctx.fill();
+        }
+      }
+      const tex=new THREE.CanvasTexture(image);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+      tex.anisotropy=W.low?1:2;tex.encoding=THREE.sRGBEncoding;
+      const p=g.attributes.position,n=g.attributes.normal,uv=new Float32Array(p.count*2);
+      for(let i=0;i<p.count;i++){
+        const ax=Math.abs(n.getX(i)),ay=Math.abs(n.getY(i)),az=Math.abs(n.getZ(i));
+        const x=p.getX(i),h=p.getY(i),z=p.getZ(i),f=1.52;
+        uv[i*2]=(ax>ay&&ax>az?z:x)*f;uv[i*2+1]=(ay>ax&&ay>az?z:h)*f;
+      }
+      g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+      m.map=tex;m.color.setRGB(1.28,1.28,1.28);W.disposables.push(tex);
+    }
+    const o=new THREE.Mesh(g,m);o.name=name;o.castShadow=draw;o.receiveShadow=draw;o.userData.fwSolid=solid;
+    W.group.add(o);W.disposables.push(g,m);
+  };
+  add(B,'Midnight Fair living hedges',true,false);
+  if(W.walk)add(block,'Fair maze hedge collision: physical walls',false,true);
+
+  const gold=C('#b09753'),cream=C('#d4c5a2'),iron=C('#283c34'),brass=C('#725b34');
+  const arch=(z,enter)=>{
+    const face=x0-.035, outside=face-.155, R=W.walk?W.overhead:W.solid, s=enter?1:0;
+    for(const b of [-1,1]){
+      const az=z+b*.54;W.solid.add(P.box,M(face,y,az,.29,.16,.24),cream);
+      W.solid.add(P.cyl8,M(face,y+.12,az,.071,1.31,.080),iron);
+      W.solid.add(P.cyl8,M(face,y+1.23,az,.115,.10,.115),gold);
+      W.solid.add(P.ico,M(face,y+1.32,az,.079,.092,.079),cream);
+      W.overhead.add(P.box,M(outside,y+.93,az,.108,.15,.101),brass);
+      if(W.NIGHT)fairDetailGlow(W,outside-.013,y+1.01,az,'#ffca7b',.35,.42);
+    }
+    for(let k=0;k<10;k++){
+      const u=-1+k/5,v=u+.2, at=n=>[face,y+1.30+.33*Math.sqrt(Math.max(0,1-n*n)),z+n*.54];
+      beam(R,at(u),at(v),.034,iron);
+    }
+    R.add(P.box,M(face-.07,y+1.258,z,.115,.241,s?1.23:.86),iron);
+    R.add(P.box,M(face-.082,y+1.245,z,.123,.026,s?1.24:.87),gold);
+    R.add(P.box,M(face-.082,y+1.490,z,.123,.026,s?1.24:.87),gold);
+    fairSign(W,{text:enter?'HEDGE MAZE':'MAZE EXIT',x:outside,y:y+1.455,z,ry:-Math.PI/2,h:.169,style:'letters',fg:'#fff1b6',glow:'#f3c77b',outline:'rgba(20,23,21,.95)'});
+    if(W.NIGHT)pool(W,face-.48,z,.78,'#ffcb82',.32,y+.040);
+  };
+  arch(FAIR_MAZE.entrance.z,true);arch(FAIR_MAZE.exit.z,false);
+  if(W.walk){
+    const {x,z}=FAIR_MAZE.checkpoint, dir=Math.PI/2;
+    T.add(P.cyl12,M(x,y+.030,z,.32,.015,.32),brass);
+    T.add(P.cyl12,M(x,y+.046,z,.267,.007,.267),iron);
+    for(let k=0;k<8;k++){
+      const a=k*Math.PI/4, q=k%2?.112:.228;
+      const front=[x+q*Math.sin(a),y+.054,z+q*Math.cos(a)];
+      T.tri([x,y+.054,z],front,[x+.037*Math.sin(a+.8),y+.054,z+.037*Math.cos(a+.8)],cream);
+      T.tri([x,y+.054,z],[x+.037*Math.sin(a-.8),y+.054,z+.037*Math.cos(a-.8)],front,gold);
+    }
+    const xw=x-.371;
+    W.overhead.add(P.box,M(xw,y+.85,z,.068,.203,.53),iron);
+    fairSign(W,{text:'CHECKPOINT',x:xw+.04,y:y+1.012,z,ry:dir,h:.107,style:'letters',fg:'#fff1b6',glow:'#f3c77b',outline:'rgba(20,23,21,.95)'});
+    if(W.NIGHT){pool(W,x,z,.58,'#ffca7a',.35,y+.054);fairDetailGlow(W,xw+.044,y+1.07,z,'#ffd58a',.22,.40);}
+  }
+  W.fairMaze=JSON.parse(JSON.stringify(FAIR_MAZE));
+}
+
+function fairHauntedHouse(W,y){
+  const hx=98.5,hz=-26.5,ry=-.12,fr=frame(hx,hz,ry),B=W.solid,shell=W.walk?W.overhead:B;
+  // Consume the old generic structure's two facade random draws, so unrelated streets don't move.
+  building(sinkOf(W),{x:hx,z:hz,ry,w:6,d:4.6,floors:2,style:'plaster',tint:C('#6d5a86'),roof:'gable',roofColor:C('#3a2f4a'),roofH:2.2,y0:y});
+  // The removed five green window glow phases must leave the town stream at the same offset.
+  if(W.NIGHT)for(let i=0;i<5;i++)R();
+  const wall=C('#594963'),wood=C('#49343b'),lead=C('#292c3a'),copper=C('#6d7669'),marble=C('#8b7986'),shadow=C('#272631');
+  const slates=['#333649','#4c4455','#3b3c51','#423c50','#4f4357'].map(C);
+  const p=(a,h,b)=>{const [x,z]=fr.p(a,b);return [x,y+h,z];};
+  const put=(bt,a,h,b,w,t,d,c)=>bt.add(P.box,M(...p(a,h,b),w,t,d,ry),c);
+  const glass=W.NIGHT?C('#a8ffac'):C('#63766f');
+  const lr=(a,b,rad,c,bt=shell)=>beam(bt,p(...a),p(...b),rad,c);
+  const polygon=(bt,arr,co,n=[Math.sin(ry),0,Math.cos(ry)])=>{
+    const v=arr.map(q=>p(...q));
+    for(let i=1;i+1<v.length;i++){
+      const A=v[0],E=v[i],F=v[i+1],u=[E[0]-A[0],E[1]-A[1],E[2]-A[2]],vv=[F[0]-A[0],F[1]-A[1],F[2]-A[2]];
+      const d=(u[1]*vv[2]-u[2]*vv[1])*n[0]+(u[2]*vv[0]-u[0]*vv[2])*n[1]+(u[0]*vv[1]-u[1]*vv[0])*n[2];
+      if(d>=0)bt.tri(A,E,F,co);else bt.tri(A,F,E,co);
+    }
+  };
+  put(B,0,0,0,6.04,2.83,4.58,wall);
+  put(B,0,0,0,6.23,.20,4.73,shadow);
+  put(shell,0,1.18,0,6.10,.047,4.66,marble);
+  put(shell,0,2.71,0,6.17,.111,4.69,wood);
+  put(shell,0,2.84,0,6.28,.151,4.86,lead);
+  for(const side of [-1,1])for(const t of [-1,1])for(let i=0;i<15;i++){
+    const xx=side*(2.96-(i%2)*.071), zz=t*(2.27-(i%2===0?.045:.121));
+    put(shell,xx,.187+i*.166,zz,i%2===0?.22:.28,.136,i%2===0?.21:.32,shade(marble,.71+(i%4)*.057));
+  }
+  for(const s of [-1,1]){
+    const roof=(u,t)=>[u,2.96+1.76*t,s*(2.465-2.465*t)];
+    for(let j=0;j<9;j++){
+      const a=j/9,b=(j+1)/9;
+      for(let i=0;i<18;i++){
+        const x=(i-9)*.373+(j%2)*.16;
+        const u=Math.max(-3.16,x),v=Math.min(3.16,x+.371);
+        if(v-u<.04)continue;
+        shell.quadF(p(...roof(u,a-.005)),p(...roof(v,a-.005)),p(...roof(v,b)),p(...roof(u,b)),slates[(i*7+j*13)%slates.length],slates[(i*7+j*13)%slates.length],[0,.85,s*.55]);
+        lr(roof(u,a),roof(v,a),.013,lead);
+      }
+    }
+  }
+  for(const s of [-1,1]){
+    polygon(shell,[[s*3.10,2.89,2.46],[s*3.10,2.89,-2.46],[s*3.10,4.72,0]],wall,[s,0,0]);
+    for(const t of [-1,1])lr([s*3.16,2.94,t*2.48],[s*3.16,4.72,0],.091,lead);
+  }
+  lr([-3.18,4.72,0],[3.17,4.72,0],.07,lead);
+  for(let i=0;i<21;i++){const x=(i-10)*.268;lr([x,4.75,0],[x,4.88+((i%3)==0?.07:0),0],.018,copper);}
+  lr([-2.71,4.89,0],[2.71,4.89,0],.028,lead);
+  put(B,2.18,4.15,-.90,.53,1.20,.61,shade(wall,.75));
+  put(shell,2.18,5.31,-.90,.69,.13,.76,lead);
+  for(const a of [-.16,.16]){const q=p(2.18+a,5.44,-.90);shell.add(P.cyl8,M(...q,.106,.25,.112,ry),shadow);}
+
+  const lancet=(x,h,z,w,t,ill=true)=>{
+    const half=w/2,top=h+t,cut=h+t*.61,shape=[[x-half,h,z],[x+half,h,z],[x+half,cut,z],[x,top,z],[x-half,cut,z]];
+    put(shell,x,h-.07,z,.18+w,.076,.17,marble);
+    polygon(ill&&W.NIGHT?W.glowSolid:shell,shape,ill?glass:shadow);
+    for(let i=0;i<5;i++)lr(shape[i],shape[(i+1)%5],i===0?.082:.056,marble);
+    lr([x,h+.01,z+.033],[x,top-.098,z+.033],.031,lead);
+    for(const u of [-.24,.24])lr([x+u*w,h+.041,z+.035],[x+u*w,cut+.025,z+.035],.022,lead);
+    lr([x-half,cut-.082,z+.034],[x+half,cut-.082,z+.034],.033,lead);
+  };
+  for(const x of [-1.72,1.90]){
+    lancet(x,.52,2.306,.64,1.04);lancet(x,1.79,2.310,.63,.83);
+    const q=p(x,.96,2.43);if(W.NIGHT){fairDetailGlow(W,...q,'#94fdb9',.60,.3);pool(W,q[0],q[2]+.30,.87,'#9ae2a6',.21,y+.039);}
+  }
+  for(const x of [-2.18,-.81,.80,2.15]){
+    const q=p(x,1.88,-2.34);
+    // Dim rear panes instead of a lit duplicate front sign.
+    put(shell,x,1.54,-2.298,.39,.61,.066,shadow);put(shell,x,1.63,-2.339,.22,.40,.01,glass);
+    if(W.NIGHT)fairDetailGlow(W,...q,'#b3e5ad',.32,.17);
+  }
+
+  // Twin carnival turrets and a taller center vestibule distinguish the attraction in silhouette.
+  for(const [a,b,ht,roofH] of [[-2.50,1.72,3.13,1.83],[2.46,1.71,2.93,1.47]]){
+    const q=p(a,0,b);B.add(P.cyl8,M(...q,.73,ht,.74,ry+Math.PI/8),wall);
+    const at=(h)=>p(a,h,b);
+    shell.add(P.cyl8,M(...at(ht-.04),.84,.21,.86,ry+Math.PI/8),marble);
+    shell.add(P.cone8,M(...at(ht+.11),.92,roofH,.94,ry+Math.PI/8),lead);
+    for(let k=0;k<8;k++){
+      const v=k*TAU/8+Math.PI/8;
+      lr([a+Math.cos(v)*.86,ht+.139,b+Math.sin(v)*.86],[a,ht+.08+roofH,b],.025,slates[k%5]);
+    }
+    shell.add(P.sph,M(...at(ht+.098+roofH),.081,.075,.083),copper);
+    lancet(a,Math.min(2.17,ht*.69),b+.715,.21,.63);
+  }
+  const cx=.23,px=2.35;
+  put(B,cx,.035,px+.16,1.36,1.24,.35,shadow);
+  polygon(shell,[[cx-.68,1.12,px+.35],[cx+.68,1.12,px+.35],[cx,1.85,px+.35]],shadow);
+  for(const side of [-1,1]){
+    put(shell,cx+side*.735,.092,px+.37,.118,1.27,.23,marble);
+    lr([cx+side*.735,1.32,px+.49],[cx,1.91,px+.49],.099,marble);
+    lr([cx+side*.622,1.16,px+.50],[cx,1.73,px+.50],.049,copper);
+    const q=p(cx+side*.91,1.05,px+.49);
+    shell.add(P.cyl8,M(...q,.076,.19,.076),C('#e2a45f'));
+    shell.add(P.cone8,M(q[0],q[1]+.164,q[2],.115,.088,.115),lead);
+    if(W.NIGHT)fairDetailGlow(W,q[0],q[1]+.087,q[2]+.025,'#ffc177',.49,.59);
+  }
+  for(let i=0;i<9;i++){
+    const u=cx+(i-4)*.127;
+    put(shell,u,.164,px+.459,.116,.96,.042,shade(wood,.81+(i%3)*.08));
+    put(shell,u,.26,px+.485,.012,.765,.012,shadow);
+  }
+  for(const h of [.37,.94])put(shell,cx,h,px+.49,1.07,.05,.070,lead);
+  for(const u of [-.106,.106])shell.add(P.sph,M(...p(cx+u,.619,px+.535),.041,.040,.022),copper);
+  put(W.parkTrim,cx,.024,px+.51,1.32,.043,.65,marble);
+  put(W.parkTrim,cx,.013,px+.86,1.48,.024,.55,shade(marble,.86));
+  const sx=p(cx,2.34,px+.515);
+  put(shell,cx,1.945,px+.394,2.42,.465,.204,lead);
+  const retired=sign(W,{text:'HAUNTED HOUSE',x:hx,y,z:hz,ry,h:.5,style:'letters'});
+  W.signs.pop();
+  fairSign(W,{text:'HAUNTED HOUSE',x:sx[0],y:sx[1],z:sx[2],ry,h:.258,style:'letters',fg:'#b6f6ad',glow:'#99f0a8',outline:'rgba(13,23,24,.98)',
+    legacyPhases:nightSignGlowCount(retired)});
+  // Bronze bat crest fixed to the upper eave instead of a billboard.
+  const wing=[[-.74,3.34],[-.6,3.62],[-.33,3.48],[-.19,3.47],[-.12,3.65],[0,3.53],[.12,3.65],[.19,3.47],[.33,3.48],[.6,3.62],[.74,3.34],[.40,3.40],[.24,3.22],[0,3.36],[-.24,3.22],[-.40,3.40]];
+  const sealZ=1.83;
+  shell.add(P.cyl20,M(...p(0,3.45,sealZ),.49,.098,.49,ry,Math.PI/2),shade(marble,.86));
+  for(let i=0;i<wing.length;i++){
+    const a=wing[i],b=wing[(i+1)%wing.length];
+    polygon(shell,[[0,3.45,sealZ+.095],[a[0],a[1],sealZ+.095],[b[0],b[1],sealZ+.095]],lead);
+    lr([a[0],a[1],sealZ+.095],[b[0],b[1],sealZ+.095],.019,copper);
+  }
+  for(const side of [-1,1]){
+    // Low wrought yard rail, cut open exactly across the manor’s approach.
+    const ax=side*1.41,bx=side*2.73,qz=3.04;
+    for(const h of [.16,.45])lr([ax,h,qz],[bx,h,qz],.029,lead,B);
+    for(let i=0;i<7;i++){
+      const a=lerp(ax,bx,i/6);lr([a,0,qz],[a,.54,qz],.036,lead,B);
+      shell.add(P.ico,M(...p(a,.515,qz),.039,.081,.039),copper);
+    }
+  }
+  if(W.NIGHT){const q=p(cx,.25,px+.99);pool(W,q[0],q[2],1.08,'#caf592',.36,y+.040);}
+}
+
+function fairAttractionPlaques(W,y){
+  const R=W.overhead,shade=C('#403a41'),brass=C('#b99357');
+  const plaques=[
+    ['FERRIS WHEEL',94.42,-9.64,.78,1.51,.36],
+    ['CAROUSEL',84,-17.56,.74,1.18,0],
+    ['DROP TOWER',100.0,-9.64,1.24,.99,0],
+    ['BUMPER CARS',78.50,1.115,2.29,1.81,0],
+    ['VIOLET BIG TOP',81.1,-4.38,.811,.90,0],
+    ['CRIMSON BIG TOP',76.5,-20.59,.785,1.0,0],
+    ['TEAL BIG TOP',89.5,-24.29,.790,.82,0],
+  ];
+  for(const [label,x,z,h,w,yaw] of plaques){
+    const f=frame(x,z,yaw),[tx,tz]=f.p(0,.042);
+    const v=label.endsWith('BIG TOP')?.156:.182;
+    R.add(P.box,M(x,y+h-v-.025,z,w,v+.052,.086,yaw),shade);
+    R.add(P.box,M(x,y+h+.014,z,w+.035,.030,.107,yaw),brass);
+    R.add(P.box,M(x,y+h-v-.029,z,w+.035,.024,.106,yaw),brass);
+    fairSign(W,{text:label,x:tx,y:y+h,z:tz,ry:yaw,h:v,style:'letters',fg:'#fff0c5',glow:'#ffc57d',outline:'rgba(21,17,20,.95)'});
+  }
+}
+
 /* ---- Midnight Fairground */
 function fairground(W) {
   const area = [[73, -33], [103, -33], [103, 3.2], [73, 3.2]];
@@ -2922,6 +3399,8 @@ function fairground(W) {
   });
   const y = LAND_Y;
   if(W.walk)fairWalkPaving(W.parkTrim,y);
+  fairDistrictGround(W,y);
+  fairLandscaping(W,y);
   // Ferris wheel facing the camera, rotating
   ferrisWheel(W, 94, -13, y);
   // World metres are three times map units: 15.3 / 11.1 / 9.9 m canvas diameters,
@@ -2930,14 +3409,8 @@ function fairground(W) {
   fairCanvas(W,76.5,-22.5,1.85,.86,.81,y,'#a93246','#f6dfc1',14);
   fairCanvas(W,89.5,-26,1.65,.84,.76,y,'#1b7778','#dceddb',12);
   fairCarousel(W,84,-20,y);
-  // haunted house
-  const hx = 98.5, hz = -26.5, hf = frame(hx, hz, -.12);
-  building(W, { x: hx, z: hz, ry: -.12, w: 6, d: 4.6, floors: 2, style: 'plaster', tint: C('#6d5a86'), roof: 'gable', roofColor: C('#3a2f4a'), roofH: 2.2, y0: y });
-  const tq = hf.p(-2.6, 1.6);
-  W.solid.add(P.box, M(tq[0], y, tq[1], 1.6, 5.2, 1.6, -.2, 0, .04), C('#5c4a74'), { ao: .3 });
-  W.solid.add(P.cone4, M(tq[0] + .2, y + 5.2, tq[1], 1.35, 2.6, 1.35, -.2 + Math.PI / 4, 0, .08), C('#2e2540'));
-  for (let k = -2; k <= 2; k++) { const q = hf.p(k * 1.05, 2.31); litQuad(W, [q[0] - .22, y + 1.2, q[1]], [q[0] + .22, y + 1.2, q[1]], [q[0] + .22, y + 1.75, q[1]], [q[0] - .22, y + 1.75, q[1]], [Math.sin(-.12), 0, Math.cos(-.12)], '#7dff8a', '#2d2a35'); glow(W, q[0], y + 1.5, q[1] + .2, '#5cff8a', 1.6, .6); }
-  { const q = hf.p(.3, 2.35); sign(W, { text: 'HAUNTED HOUSE', x: q[0], y: y + 3.45, z: q[1], ry: -.12, h: .5, style: 'letters', fg: '#9dff9a', glow: '#5cff8a', outline: 'rgba(20,10,30,.95)' }); }
+  fairHauntedHouse(W,y);
+  fairMaze(W,y);
   fairMarquee(W,86,y,3);
   fairRestBay(W,87.61,y,-4.35,-Math.PI/2);
   fairRestBay(W,81.61,y,-24.1,-Math.PI/2);
@@ -2960,6 +3433,16 @@ function fairground(W) {
       kioskCollision.add(P.box, M(x, y, z, 1.50 * ksx, .95 * ksy, 1.10 * ksz, yaw), C('#ffffff'));
     }
   }
+  // 2.04's nine fixed booths retain the same meshes and collisions. Further dedicated
+  // trade kiosks are scenery until separate gameplay is authorized.
+  FAIR_TRADES.forEach(o=>fairTradeKiosk(W,y,o));
+  const theme=['ring-toss','duck-targets','ball-toss','boxing','high-striker'];
+  W.fairAttendants=rows.map(([x,z,yaw],i)=>({id:'fair-booth-'+(i+1),kind:'stall',theme:theme[[0,1,2,3,4,0,2,1,4][i]],
+    x:x-.59*Math.sin(yaw)+.41*Math.cos(yaw),z:z-.59*Math.cos(yaw)-.41*Math.sin(yaw),yaw}));
+  for(const o of FAIR_TRADES)W.fairAttendants.push({id:o.id,kind:'stall',theme:o.theme,x:o.attend?.[0]??o.x-.58*Math.sin(o.yaw),z:o.attend?.[1]??o.z-.58*Math.cos(o.yaw),yaw:o.yaw});
+  for(const {id,theme,attend:[x,z,yaw]} of FAIR_ATTRACTIONS)W.fairAttendants.push({id,kind:'attraction',theme,x,z,yaw});
+  W.fairAttractions=FAIR_ATTRACTIONS.map(({attend,...a})=>({...a,path:a.path.map(p=>p.slice())})).concat(
+    FAIR_TRADES.map(o=>({id:o.id,theme:o.theme,playability:'decorative',path:o.access.map(p=>p.slice())})));
   if (W.walk) {
     const geometry = kioskCollision.geometry(), material = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
     const proxy = new THREE.Mesh(geometry, material); proxy.name = 'Fair kiosks collision';
@@ -3008,7 +3491,8 @@ function fairground(W) {
   poleMesh.receiveShadow = true;
   W.group.add(poleMesh);
   W.disposables.push(poleGeo, poleMat);
-  for (let k = 0; k < 60; k++) addInst(W, 'people', { x: rnd(75, 101), y, z: rnd(-31, 1), s: 1, color: pick(PAL.car) });
+  // Preserve the original placement and later heading draws without displaying placeholder Fair figures.
+  for (let k = 0; k < 60; k++) addInst(W,'people',{x:rnd(75,101),y,z:rnd(-31,1),s:1,color:pick(PAL.car),retiredFairPerson:true});
   // Keep the town RNG stable when replacing arbitrary ground spill positions.
   for (let k = 0; k < 6; k++) { rnd(76, 100); rnd(-30, 0); pick(['#b47bff', '#ff8a2a', '#ff5fb0']); }
   // drop tower
@@ -3028,6 +3512,8 @@ function fairground(W) {
   for (let k = 0; k < 9; k++) W.solid.add(P.box, M(bx - 3.1 + k * .78, y + 2.2, bz + 2.31, .39, .35, .02), C(k % 2 ? '#f28c28' : '#ffd34a'));
   for (let k = 0; k < 7; k++) W.solid.add(P.box, M(bx + rnd(-2.4, 2.4), y + .08, bz + rnd(-1.5, 1.5), .55, .3, .4, rnd(0, TAU)), C(pick(['#e8473b', '#f2c14e', '#2fa59a', '#3c7fc0', '#d63d6d'])));
   if (W.NIGHT) { for (let k = 0; k < 10; k++) glow(W, bx - 3.2 + k * .71, y + 2.5, bz + 2.4, k % 2 ? '#ffd34a' : '#ff8a2a', .9, .9); pool(W, bx, bz, 4, '#b47bff', .5, y + .1); }
+  fairAttractionPlaques(W,y);
+  W.fairOperatingHours={activities:'night', attendants:'night', publicPaths:'always'};
   W.fair = { x: 88, z: -14, top: 20 };
 }
 // Free Walk scale: 2.8 m counter width, 1.8 m base depth and 1.09 m worktop.
@@ -3288,12 +3774,176 @@ function civicPlanting(W) {
     }
   }
 }
+// This one civic pond belongs to the middle park opposite Market Row. The other
+// two plots keep their paths and vegetation, without duplicated blue discs.
+const MARKET_POND_X = 44, MARKET_POND_Z = -1;
+const isMarketPondPlot = b => Math.abs(b.x-MARKET_POND_X)<.001 && Math.abs(b.z-MARKET_POND_Z)<.001;
+const pondClear = (x,z) => ((x-MARKET_POND_X)/3.24)**2 + ((z-MARKET_POND_Z)/2.64)**2 < 1;
+function marketParkPond(W, b) {
+  const X=b.x,Z=b.z,Y=BLOCK_Y, slices=W.low?32:48, basin=new Batch(), landscaping=new Batch(), proxy=new Batch();
+  const up=[0,1,0], flag=(hex)=>C(hex);
+  const profile=(a)=>1+.039*Math.cos(3*a+.43)+.024*Math.sin(5*a-.7);
+  const at=(a,r,h)=>[X+2.17*r*Math.cos(a)*profile(a),Y+h,Z+1.47*r*Math.sin(a)*profile(a)];
+  const facing=a=>[Math.cos(a),0,Math.sin(a)];
+  const stone=['#999889','#a6a594','#aaa996','#b3ad98','#a4a290'].map(flag);
+  const shelf=['#527768','#63816d','#758d71','#55776a'].map(flag);
+  const dark=flag('#31564f'), deepest=flag('#254e48'), grout=flag('#626357');
+  const waterHeight=.255;
+  const water=new Batch();
+  for(let i=0;i<slices;i++){
+    const a=i*TAU/slices,b=(i+1)*TAU/slices,m=(a+b)*.5,dir=facing(m);
+    const p=(q,r,h)=>at(q,r,h), ring=(batch,lo,hlo,hi,hhi,top,bottom,normal=up)=>{
+      batch.quadF(p(a,lo,hlo),p(b,lo,hlo),p(b,hi,hhi),p(a,hi,hhi),top,bottom,normal);
+    };
+    // Rounded walls, waterline stain and a sloped tiled floor beneath a dropped waterline.
+    ring(basin,1.014,.007,1.006,.19,stone[(i+1)%5],grout,dir);
+    ring(basin,1.006,.19,1.035,.212,grout,grout,dir);
+    ring(basin,1.035,.212,1.028,.367,stone[i%5],grout,dir);
+    ring(basin,1.028,.367,.894,.367,stone[i%5],stone[(i+1)%5]);
+    ring(basin,.894,.367,.888,.303,grout,stone[i%5],dir.map(v=>-v));
+    ring(basin,.888,.303,.850,.135,shelf[i%4],grout,dir.map(v=>-v));
+    ring(basin,.850,.135,.57,.036,shelf[i%4],dark);
+    ring(basin,.57,.036,.31,.015,dark,deepest);
+    ring(basin,.31,.015,0,.015,deepest,deepest);
+    // A flush footpath around the pool, not an additional obstacle.
+    ring(landscaping,1.04,.011,1.33,.011,flag(i%3?'#b7ad95':'#beb39d'),flag('#bcb3a0'));
+    // Deep-zone water is slightly less transparent than water over the submerged shelves.
+    ring(water,.885,waterHeight,.55,waterHeight,flag('#307a72'),flag('#74a18f'));
+    ring(water,.55,waterHeight,0,waterHeight,flag('#346e69'),flag('#318075'));
+    // Physics uses a disk precisely inset to the exterior object envelope.
+    ring(proxy,1.013,.367,0,.367,grout,grout);
+  }
+  function add(batch,name,mat,solid=false){
+    const geo=batch.geometry(), mesh=new THREE.Mesh(geo,mat);
+    mesh.name=name;mesh.userData.fwSolid=solid;mesh.receiveShadow=!solid;W.group.add(mesh);W.disposables.push(geo,mat);
+    return mesh;
+  }
+  const grass=['#607642','#536f3b','#6e8148','#809047'].map(flag);
+  for(const a of [.54,2.66,3.71,5.78]){
+    // The reeds and stones have real submerged roots and remain wholly inside the collision rim.
+    for(let i=0;i<5;i++){
+      const ang=a+.066*(i-2),[x,h,z]=at(ang,.777+.029*Math.sin(i*2.3),.108);
+      basin.add(P.ico,M(x,h,z,.085,.047,.063,ang),flag(i%2?'#808576':'#9ba49a'));
+      const top=h+.25+.035*Math.sin(i*2.9);
+      rod(basin,[x,h,z],[x+.020*Math.cos(ang),top,z+.018*Math.sin(ang)],.008,grass[i%4]);
+      if(i%2===0)basin.add(P.ico,M(x+.020*Math.cos(ang),top-.025,z+.018*Math.sin(ang),.014,.044,.014),flag('#726250'));
+      for(let j=0;j<3;j++){
+        const d=j*2.4+ang, L=.093+.043*(j%2), dx=Math.cos(d)*L,dz=Math.sin(d)*L;
+        basin.tri([x-.014,h+.064,z+.012],[x+.014,h+.064,z-.012],[x+dx,top-.06+j*.02,z+dz],grass[(i+j)%4],grass[(j+1)%4],grass[(i+1)%4]);
+      }
+    }
+  }
+  // Two wooden slat seats looking into the water, placed in inset lateral alcoves.
+  const metal=flag('#384b48'), woods=['#966747','#ab7f55','#b08960'].map(flag);
+  for(const sign of [-1,1]){
+    const F=frame(X+sign*2.96,Z, -sign*Math.PI/2);
+    const bench=(geo,x,h,z,w,sy,d,col,rx=0)=>{
+      const [px,pz]=F.p(x,z);
+      W.solid.add(geo,M(px,Y+h,pz,w,sy,d,F.ry,rx),col);
+    };
+    for(const x of [-.24,.24]){
+      bench(P.box,x,0,0,.05,.19,.185,metal);
+      bench(P.box,x,.074,-.059,.037,.27,.038,metal,-.12);
+    }
+    for(let i=0;i<4;i++)bench(P.box,0,.176,-.069+.048*i,.64,.026,.043,woods[i%3]);
+    for(let i=0;i<3;i++)bench(P.box,0,.232+i*.041,-.08-i*.008,.64,.032,.025,woods[(i+1)%3],-.12);
+  }
+  const stoneMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94});
+  add(landscaping,'Market park pond flush paving',stoneMat.clone());
+  add(basin,'Market park pond stone basin and planted shallows',stoneMat);
+  add(proxy,'Market park pond collision',new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false}),true);
+  const tm={value:0}, surf=new THREE.MeshStandardMaterial({vertexColors:true,color:W.NIGHT?0xa8c5c1:0xeafcf5,
+    roughness:.32,metalness:.04,transparent:true,opacity:.56,depthWrite:false});
+  surf.onBeforeCompile=shader=>{
+    shader.uniforms.pondTime=tm;shader.uniforms.pondCenter={value:new THREE.Vector2(X,Z)};
+    shader.vertexShader='varying vec2 pondUV;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\npondUV = position.xz;');
+    shader.fragmentShader='varying vec2 pondUV; uniform float pondTime; uniform vec2 pondCenter;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      vec2 q = pondUV - pondCenter;
+      float wave = sin(dot(q,vec2(10.0,6.5)) + pondTime*1.15 + sin(q.y*4.4-pondTime*.52)*.81);
+      float breaks = .74+.26*sin(dot(q,vec2(-3.2,5.3))+pondTime*.45);
+      float shimmer = smoothstep(.80,1.0,wave)*.105*breaks;
+      float r = length(q/vec2(2.05,1.39));
+      diffuseColor.rgb += vec3(.48,.71,.62)*shimmer;
+      diffuseColor.a *= .68+.29*(1.0-smoothstep(.43,.92,r)) + shimmer*.30;`);
+  };
+  surf.customProgramCacheKey=()=> 'market-park-pond-water-v1';
+  const surface=add(water,'Market park pond translucent water',surf);surface.renderOrder=3;
+
+  const swimmers=[];
+  if(W.walk) {
+    const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.66});
+    for(let i=0;i<2;i++){
+      const fish=new Batch(), scales=flag(i?'#d7c9a5':'#d48042'), flank=flag(i?'#bca263':'#9d5532'), eye=flag('#32352b');
+      fish.add(P.ico1,M(0,-.031,0,.053,.071,.121),scales);
+      fish.add(P.ico1,M(.011,-.006,-.040,.043,.041,.058),flank);
+      fish.add(P.ico,M(.035,.012,.057,.010,.010,.010),eye);
+      fish.add(P.ico,M(-.035,.012,.057,.010,.010,.010),eye);
+      for(const sign of [-1,1])fish.tri([0,0,-.088],[sign*.043,-.012,-.188],[0,-.036,-.15],flank,scales,flank);
+      const o=add(fish,'Market park pond koi '+(i+1),i?mat.clone():mat);swimmers.push(o);
+    }
+  }
+  const update=t=>{tm.value=t;swimmers.forEach((o,i)=>{
+    const a=t*(i?.39:.50)+i*2.6,sx=i?1.27:.91,sz=i?.63:.49;
+    o.position.set(X+sx*Math.cos(a),Y+.169+.012*Math.sin(2.7*a+i),Z+sz*Math.sin(a));
+    o.rotation.y=Math.atan2(-sx*Math.sin(a),sz*Math.cos(a)) + .17*Math.sin(t*5.7+i);
+  });};
+  update(0);W.animated.push(update);
+}
+// Small edge bays in the two outer parks; the central koi-pond seating is already furnished.
+const parkBays = [[27,-1],[61,-1]];
+const parkHasBay = b => parkBays.some(([x,z])=>Math.abs(b.x-x)+Math.abs(b.z-z)<.001);
+const parkBayClear = (x,z) => Math.abs(x)<1.3 && Math.abs(Math.abs(z)-2.7)<.8;
+function furnishParkBays(W,b,fr) {
+  const dark=C('#354942'), timber=['#876148','#a37b53','#b58a61'].map(C);
+  for(const side of [-1,1]){
+    const [x,z]=fr.p(0,side*2.7), F=frame(x,z,fr.ry+(side>0?Math.PI:0));
+    const part=(lx,lz,dy,sx,sy,sz,c,proto=P.box)=>{
+      const [px,pz]=F.p(lx,lz);W.solid.add(proto,M(px,BLOCK_Y+dy,pz,sx,sy,sz,F.ry),c);
+    };
+    for(const x of [-.28,.28]){
+      part(x,0,0,.042,.17,.20,dark);
+      part(x,-.089,.099,.037,.23,.035,dark);
+    }
+    for(let k=0;k<4;k++)part(0,-.072+k*.049,.17,.69,.024,.044,timber[k%3]);
+    for(let k=0;k<3;k++)part(0,-.089,.218+k*.039,.69,.030,.027,timber[(k+1)%3]);
+    // Slatted cylindrical bin beside the seat, never in front of it.
+    part(.69,.08,0,.100,.248,.100,dark,P.cyl8);
+    for(let k=0;k<8;k++){
+      const a=k*TAU/8;part(.69+.096*Math.cos(a),.08+.096*Math.sin(a),.024,.025,.202,.025,timber[k%3]);
+    }
+    part(.69,.08,.246,.111,.016,.111,dark,P.cyl12);
+    part(.69,.08,.262,.069,.004,.069,C('#202923'),P.cyl8);
+  }
+}
 function buildVegetation(W) {
   for (const b of W.blocks) if (b.kind === 'park') {
     const fr = frame(b.x, b.z, b.ang), n = Math.round(b.w * b.d / 7);
-    for (let k = 0; k < n; k++) { const lx = rnd(-b.w / 2 + 1, b.w / 2 - 1), lz = rnd(-b.d / 2 + 1, b.d / 2 - 1); if (Math.abs(Math.abs(lx / b.w) - Math.abs(lz / b.d)) < .06) continue; const [x, z] = fr.p(lx, lz); if (fbm(x * .3, z * .3) > .38) addInst(W, 'trees', { x, y: BLOCK_Y, z, s: rnd(.75, 1.15) }); }
-    const [px, pz] = fr.p(0, 0); W.solid.add(P.cyl12, M(px, BLOCK_Y, pz, .9, .12, .9), C('#e4d9c4')); W.solid.add(P.cyl12, M(px, BLOCK_Y + .12, pz, .75, .02, .75), C('#6fd0e0'));
-    for (let k = 0; k < 5; k++) { const [qx, qz] = fr.p(rnd(-b.w / 2 + 1, b.w / 2 - 1), rnd(-b.d / 2 + 1, b.d / 2 - 1)); addInst(W, 'people', { x: qx, y: BLOCK_Y, z: qz, s: 1, color: pick(PAL.car) }); }
+    const pond=isMarketPondPlot(b), bays=parkHasBay(b);
+    for (let k = 0; k < n; k++) {
+      const lx=rnd(-b.w/2+1,b.w/2-1),lz=rnd(-b.d/2+1,b.d/2-1);
+      if(Math.abs(Math.abs(lx/b.w)-Math.abs(lz/b.d))<.06)continue;
+      const [x,z]=fr.p(lx,lz);
+      if(fbm(x*.3,z*.3)>.38) {
+        const s=rnd(.75,1.15); // consume the original RNG draw even in the clear pond apron
+        if(pond&&pondClear(x,z))continue; // keep the prior pond source's excluded locations
+        // Stable local variety. Keep the original tree's colour/rotation draws
+        // even when its visual slot is retired or replaced by a conifer.
+        const variant=Math.floor(hash2(x*1.31,z*1.73)*7);
+        const conifer=variant===1&&Math.abs(lx)>.9, retired=bays&&parkBayClear(lx,lz);
+        const tones=['#647c44','#5c7849','#769653','#67875f','#80964e','#8e974e','#627b42'];
+        addInst(W,'trees',{x,y:BLOCK_Y,z,s,parkTone:tones[variant],retiredParkTree:retired||conifer,
+          sx:variant===4?.76:1.03,sy:variant===4?1.11:variant===6?.76:.94,sz:variant===4?.78:.98});
+        if(conifer&&!retired)addInst(W,'pines',{x,y:BLOCK_Y,z,s:s*.86,color:tones[variant],ry:k*.89});
+      }
+    }
+    if(pond)marketParkPond(W,b);
+    if(bays)furnishParkBays(W,b,fr);
+    for(let k=0;k<5;k++){
+      const [x,z]=fr.p(rnd(-b.w/2+1,b.w/2-1),rnd(-b.d/2+1,b.d/2-1));
+      const color=pick(PAL.car);
+      if(!pond||!pondClear(x,z))addInst(W,'people',{x,y:BLOCK_Y,z,s:1,color,retiredFairPerson:bays&&parkBayClear(x-b.x,z-b.z)});
+    }
   }
   const busy = occupancy(W);
   for (let x = -126; x < 146; x += 2.1) for (let z = -84; z < 66; z += 2.1) {
@@ -3501,12 +4151,19 @@ function buildInstances(W, add) {
   };
   // movers get their own mesh per kind: they cast no shadow (the shadow map only refreshes when the view changes)
   for (const [k, def] of Object.entries(kinds)) for (const moving of [false, true]) {
-    const list = (W.inst[k] || []).filter(o => !!o.mv === moving); if (!list.length) continue;
+    const seedList = (W.inst[k] || []).filter(o => !!o.mv === moving); if (!seedList.length) continue;
+    const list=seedList.filter(o=>!o.retiredFairPerson&&!o.retiredParkTree);
+    if(!list.length){for(const o of seedList){if(o.ry==null)rnd(0,TAU);if(o.retiredParkTree&&def.colors)pick(def.colors);}continue;}
     const geo = def.geo(), mat = def.basic ? new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ vertexColors: !def.map, roughness: k === 'cars' ? .45 : .85, map: def.map ? ribTexture() : null });
     if (def.map) W.disposables.push(mat.map);
     const mesh = new THREE.InstancedMesh(geo, mat, list.length), col = new THREE.Color();
-    list.forEach((o, i) => {
+    let slot=0;
+    seedList.forEach(o => {
       const angle = o.ry ?? rnd(0, TAU);
+      if(o.retiredFairPerson)return;
+      const baseColor=o.color||(def.colors?pick(def.colors):'#ffffff');
+      if(o.retiredParkTree)return;
+      const i=slot++;
       const parkTree = k === 'trees' && o.parkArt ? W.art?.[o.parkArt]?.scene : null;
       if (parkTree) {
         const model = parkTree.clone(true);
@@ -3516,7 +4173,7 @@ function buildInstances(W, add) {
       // Keep the original list and transform RNG for collision/canopy. A zero matrix also
       // stops the near-tree dressing from creating a second tree at an authored site.
       mesh.setMatrixAt(i, parkTree ? new THREE.Matrix4().makeScale(0, 0, 0) : M(o.x, o.y, o.z, o.s * (o.sx || 1), o.s * (o.sy || 1), o.s * (o.sz || 1), angle));
-      col.copy(C(o.color || (def.colors ? pick(def.colors) : '#ffffff'))); mesh.setColorAt(i, col);
+      col.copy(C(o.parkTone || baseColor)); mesh.setColorAt(i, col);
       if (moving) { if (o.mv.type === 'orbit') { o.mv.cx = o.x - Math.cos(o.mv.ph) * o.mv.r; o.mv.cz = o.z - Math.sin(o.mv.ph) * o.mv.r; } W.movers.push({ mesh, i, o }); }
     });
     mesh.name = k + (moving ? ' moving' : ''); if (moving) mesh.frustumCulled = false; add(mesh, def.shadow !== false && !moving, !def.basic);
@@ -3565,6 +4222,27 @@ function buildHalo(W, disposables) {
 }
 
 /* ------------------------------------------------------------------ painted ground */
+function cityGroundPatterns(c) {
+  const px=96, tile=(color,draw)=>{
+    const cv=canvas(px,px),ctx=cv.getContext('2d'),r=mulberry(34811);
+    ctx.fillStyle=color;ctx.fillRect(0,0,px,px);
+    draw(ctx,r,px);return c.createPattern(cv,'repeat')||color;
+  };
+  const asphalt=tile('#4d5661',(ctx,r,n)=>{
+    const stones=['rgba(29,31,35,.24)','rgba(200,196,174,.13)','rgba(133,141,144,.19)'];
+    for(let k=0;k<980;k++) {ctx.fillStyle=stones[k%3];ctx.fillRect(Math.floor(r()*n),Math.floor(r()*n),1+(k%11===0),1);}
+    // Uneven aggregate, not paver joints or repeating lane marks.
+    for(let k=0;k<22;k++){ctx.fillStyle=k%2?'rgba(45,50,52,.13)':'rgba(144,143,131,.10)';ctx.fillRect(r()*n,r()*n,2+r()*6,1+r()*3);}
+  });
+  const sidewalk=tile('#ded7c8',(ctx,r,n)=>{
+    for(let row=0;row<8;row++)for(let col=-1;col<6;col++){
+      ctx.fillStyle=['#ded8ca','#e5ded0','#d6cdbf','#ddd4c4'][Math.floor(r()*4)];
+      ctx.fillRect(col*16+(row%2)*8,row*12,15,11);
+    }
+    for(let k=0;k<360;k++){ctx.fillStyle=k%2?'rgba(102,95,78,.14)':'rgba(247,239,224,.23)';ctx.fillRect(r()*n,r()*n,1,1);}
+  });
+  return {asphalt,sidewalk};
+}
 function paintGround(W) {
   const PX = 2048, cv = canvas(PX, Math.round(PX * GROUND.h / GROUND.w)), c = cv.getContext('2d'), S = PX / GROUND.w;
   const X = x => (x - GROUND.x0) * S, Y = z => (z - GROUND.z0) * S;
@@ -3574,22 +4252,37 @@ function paintGround(W) {
   c.fillStyle = PAL.grass; c.fillRect(0, 0, cv.width, cv.height);
   for (let k = 0; k < 2600; k++) { c.globalAlpha = .22; c.fillStyle = r() < .5 ? PAL.grass2 : PAL.grass3; c.beginPath(); c.arc(r() * cv.width, r() * cv.height, 4 + r() * 22, 0, TAU); c.fill(); }
   c.globalAlpha = 1;
+  const pavement=W.walk?cityGroundPatterns(c):{asphalt:PAL.asphalt,sidewalk:PAL.pave};
   // district asphalt: every block expanded by its street width
   for (const b of W.blocks) {
     const pts = roundRect(b.x, b.z, b.w + b.street * 2, b.d + b.street * 2, b.ang, 1.6);
-    path(pts); c.fillStyle = PAL.asphalt; c.fill();
+    path(pts); c.fillStyle = pavement.asphalt; c.fill();
   }
-  for (const rd of W.roads) line(rd.pts, rd.w, PAL.asphalt);
+  for (const rd of W.roads) line(rd.pts, rd.w, pavement.asphalt);
   // block tops
   for (const b of W.blocks) {
     path(b.pts);
     if (b.kind === 'park' || b.kind === 'square') { c.fillStyle = PAL.park; c.fill(); }
     else if (b.district === 'suburb') { c.fillStyle = PAL.lawn; c.fill(); c.save(); path(b.pts); c.clip(); c.strokeStyle = PAL.pave; c.lineWidth = .9 * S; c.stroke(); c.restore(); }
-    else { c.fillStyle = b.kind === 'plaza' ? PAL.plaza : PAL.pave; c.fill(); }
+    else { c.fillStyle = b.kind === 'plaza' ? PAL.plaza : pavement.sidewalk; c.fill(); }
     if (b.pools) for (const [px, pz, ang] of b.pools) { c.save(); c.translate(X(px), Y(pz)); c.rotate(-ang); c.fillStyle = '#e9e4da'; c.fillRect(-.8 * S, -.5 * S, 1.6 * S, 1 * S); c.fillStyle = '#4fc6e0'; c.fillRect(-.65 * S, -.36 * S, 1.3 * S, .72 * S); c.restore(); }
     if (b.kind === 'park') {
       c.save(); path(b.pts); c.clip();
       const fr = frame(b.x, b.z, b.ang);
+      if(W.walk) {
+        // Only the known Park Strip lawns: lay short turf wholly inside the
+        // green parcels, before paving is drawn over it.
+        const r=mulberry(Math.round(b.x*137+b.z*53));
+        for(let i=0;i<260;i++){
+          const x=(r()-.5)*(b.w-.2),z=(r()-.5)*(b.d-.2),[px,pz]=fr.p(x,z);
+          const shade=['rgba(163,177,113,.27)','rgba(82,112,56,.20)','rgba(171,187,116,.25)'][i%3];
+          c.beginPath();c.fillStyle=shade;c.ellipse(X(px),Y(pz),(.06+r()*.18)*S,(.045+r()*.09)*S,i*.29,0,TAU);c.fill();
+        }
+        if(parkHasBay(b))for(const side of [-1,1]){
+          const pts=[fr.p(-.48,side*2.18),fr.p(1.18,side*2.18),fr.p(1.18,side*3.21),fr.p(-.48,side*3.21)];
+          path(pts);c.fillStyle=pavement.sidewalk;c.fill();
+        }
+      }
       const paths=[[fr.p(-b.w/2,-b.d/2),fr.p(b.w/2,b.d/2)],[fr.p(-b.w/2,b.d/2),fr.p(b.w/2,-b.d/2)]];
       if(W.walk){
         // A shoulder made of flattened stone with a dark soil reveal between
@@ -3634,6 +4327,7 @@ function paintGround(W) {
 }
 
 /* ------------------------------------------------------------------ signs atlas */
+function nightSignGlowCount(s){return Math.max(1,Math.round(s.w/Math.max(.6,s.h*1.2)));}
 function buildSigns(W, add, disposables) {
   if (!W.signs.length) return;
   const AW = 2048; let x = 0, y = 0, rowH = 0;
@@ -3651,7 +4345,13 @@ function buildSigns(W, add, disposables) {
     pos.push(...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]);
     uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
     for (let k = 0; k < 6; k++) nor.push(Math.sin(s.ry), 0, Math.cos(s.ry));
-    if (W.NIGHT) { const n = Math.max(1, Math.round(s.w / Math.max(.6, s.h * 1.2))); for (let k = 0; k < n; k++) { const f = (k + .5) / n, p = fr.p(-hw + s.w * f, .3); glow(W, p[0], s.y - s.h / 2, p[1], s.glow || s.fg || '#ffffff', Math.max(s.h, s.w / n) * 2.1, .32); } }
+    if (W.NIGHT) {
+      // New Fair plaques belong to an isolated phase stream. The original manor’s
+      // existing phase count remains in place so later non-Fair signs do not drift.
+      for(let i=0;i<(s.legacyPhases||0);i++)R();
+      const phase=s.fairFixture?fairDetailGlow:glow,n=nightSignGlowCount(s);
+      for (let k = 0; k < n; k++) { const f = (k + .5) / n, p = fr.p(-hw + s.w * f, .3); phase(W, p[0], s.y - s.h / 2, p[1], s.glow || s.fg || '#ffffff', Math.max(s.h, s.w / n) * 2.1, .32); }
+    }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

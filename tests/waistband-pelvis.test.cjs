@@ -34,3 +34,24 @@ for(const [first,second] of [['lion','rabbit'],['rabbit','lion']]){const e=engin
  assert.ok(e.roster.select(second),'switch to '+second);assert.equal(e.coach.species,second);e.arena.update(.2,'guard','one_two');P.apply(e.coach,equipment('belt_default'),D.catalog);const m=measure(e.coach);ok(m,second+' after switching from '+first+' at the heavy bag');report[first+' -> '+second+' at heavy']=m;
  e.roster.select(first);e.arena.update(.2,'guard','one_two');ok(measure(e.coach),first+' after switching back');}
 console.log(JSON.stringify(report,null,1));console.log('PASS waistband on the pelvis: both species, every station, four designs, after a species switch');
+
+{
+ const {CareerStore}=require('../career-progress.js'),disk={map:new Map(),getItem(k){return this.map.get(k)||null;},setItem(k,v){this.map.set(k,v);}};
+ const st=new CareerStore(disk);st.create('Otto fight kit');
+ const gloves='gloves_otto_crimson',belt='belt_otto_brass';
+ for(let i=0;i<4;i++)assert.ok(st.award({id:'otto-pose-'+i,profileId:st.current().id,species:'lion',mode:'heavy',seconds:60,hits:30,attempts:40}));
+ assert.ok(st.gameAction({type:'buy',itemId:gloves}).ok);assert.ok(st.gameAction({type:'buy',itemId:belt}).ok);
+ assert.ok(st.gameAction({type:'equip',slot:'gloves',itemId:gloves}).ok);assert.ok(st.gameAction({type:'equip',slot:'belt',itemId:belt}).ok);
+ const e=engine('lion');e.targetMode='fight';e.fightOptions={preset:'quick',place:'gym',seed:27,rounds:2,roundSeconds:30};e.arena.setTarget('fight');e.arena.fightView.match.phase='round';
+ const {lion,rabbit}=e.arena.fightView.coaches,opponentGlove=rabbit.gloveMeshes.L.material.color.clone();
+ const profile=new CareerStore(disk).game();P.applyGameEquipment(e,profile,D.catalog);
+ const expected=new THREE.Color(0xb9222c).convertSRGBToLinear();
+ for(const side of ['L','R'])assert.ok(lion.gloveMeshes[side].material.color.equals(expected));
+ assert.ok(rabbit.gloveMeshes.L.material.color.equals(opponentGlove),'opponent does not receive the player’s paid gloves');
+ assert.ok(lion.trunkWaistband.visible&&lion.trunkWaistband.material.map,'paid belt physically appears on the fight rig');
+ assert.equal(rabbit.trunkWaistband.visible,false,'opponent does not receive the player’s paid belt');
+ for(let i=0;i<30;i++)e.arena.fightView.step();
+ assert.ok(lion.gloveMeshes.L.material.color.equals(expected));
+ ok(measure(lion),'Otto belt in the Adventure gym fight');
+ console.log('Otto charged/equipped/reloaded gloves and belt reach the player’s actual fight rig; opponent remains unchanged');
+}

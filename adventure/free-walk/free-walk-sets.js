@@ -28,7 +28,7 @@
   // the films' sign words (dream-sets.js, market-sets.js, the map's SIGN_TEXT) in the player's language
   const WORDS = {
     "BRUNO'S GYM": { he: 'האולם של ברונו', ru: 'ЗАЛ БРУНО' }, "HAZEL'S FRUIT": { he: 'הפירות של הייזל', ru: 'ФРУКТЫ ХЕЙЗЕЛ' },
-    "OTTO'S CORNER": { he: 'הפינה של אוטו', ru: 'УГОЛОК ОТТО' }, BOXING: { he: 'אגרוף', ru: 'БОКС' },
+    "OTTO'S CORNER": { he: 'הפינה של אוטו', ru: 'УГОЛОК ОТТО' }, BOXING: { he: 'אגרוף', ru: 'БОКС' }, 'OTTO BOXING SHOP': { he: 'חנות האיגרוף של אוטו', ru: 'БОКСЁРСКИЙ МАГАЗИН ОТТО' },
     'DOCKSIDE HANGAR': { he: 'ההאנגר בנמל', ru: 'АНГАР В ДОКАХ' }, 'THE BASEMENT': { he: 'המרתף', ru: 'ПОДВАЛ' },
     'CORNER COFFEE': { he: 'קפה פינתי', ru: 'КОФЕ НА УГЛУ' }, BAKERY: { he: 'מאפייה', ru: 'ПЕКАРНЯ' },
     'FISH MARKET': { he: 'דגים טריים', ru: 'СВЕЖАЯ РЫБА' }, 'SPICES & GRAINS': { he: 'תבלינים ודגנים', ru: 'СПЕЦИИ И КРУПЫ' },
@@ -389,6 +389,63 @@
       c.objects.marketTrunks=treeXs.map(([x,z])=>[x,z,.34]);
       for(const [x,z] of [[-55,9.3],[-25,-9.4],[19,9.2],[56,9.4]])planter(x,z,1.35);
 
+      // Three owner-requested parasols over curb-side display pockets only.
+      // They live behind the narrow shop awnings and leave the cross-passages
+      // and center spine untouched; each mast is bolted to real ballast.
+      const parasols=[[-47,-7.65,'#995e50','#c68a73'],[26,7.65,'#657970','#91a397'],[38,-7.7,'#97734d','#c0a070']];
+      const parasolCloth=new c.K.Batch(), parasolRig=new c.K.Batch(), parasolMasts=new c.K.Batch();
+      for(const [x,z,dark,light] of parasols){
+        const rad=1.30, cap=3.08, rim=2.53, ribs=8, turn=Math.PI/8;
+        const cloth=(r,a,h)=>[x+Math.cos(a)*r,h,z+Math.sin(a)*r];
+        const span=r=>rim+(cap-rim)*Math.pow(1-r/rad,.65);
+        const timber='#675346', metal='#684f3f', copper='#a27b57';
+        const rib=(a,b,width,color)=>{
+          const d=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]), p=new THREE.Vector3(...a);
+          const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());
+          parasolRig.add(P.cyl6,new THREE.Matrix4().compose(p,q,new THREE.Vector3(width,d.length(),width)),C(color));
+        };
+        cyl(parasolMasts,x,0,z,.25,.10,'#a19786',P.cyl8);
+        cyl(parasolMasts,x,.095,z,.105,.17,metal,P.cyl8);
+        cyl(parasolMasts,x,.15,z,.053,cap-.15,timber,P.cyl12);
+        for(const h of [.28,2.28,2.86])cyl(parasolRig,x,h,z,.079,.065,copper,P.cyl8);
+        cyl(parasolRig,x,cap-.025,z,.07,.09,copper,P.cyl8);
+        parasolRig.add(P.ico1,M(x,cap+.074,z,.043,.047,.043),C(copper));
+        for(let i=0;i<ribs;i++){
+          const a=turn+i*Math.PI*2/ribs,b=turn+(i+1)*Math.PI*2/ribs;
+          const color=C(i%2?dark:light), hem=C(dark).multiplyScalar(.81);
+          const edge=(r,t,h)=>[x+r*((1-t)*Math.cos(a)+t*Math.cos(b)),h,z+r*((1-t)*Math.sin(a)+t*Math.sin(b))];
+          for(let j=0;j<5;j++) {
+            const r=rad*j/5,s=rad*(j+1)/5;
+            for(const [t,u] of [[0,.5],[.5,1]]){
+              const y=(r,k)=>span(r)-Math.sin(k*Math.PI)*.046*Math.sin(r*Math.PI/rad);
+              const A=edge(r,t,y(r,t)),B=edge(s,t,y(s,t)),D=edge(s,u,y(s,u));
+              if (j===0) parasolCloth.tri(A,D,B,color);
+              else parasolCloth.quad(A,edge(r,u,y(r,u)),D,B,color);
+            }
+            const ra=cloth(r,a,span(r)-.027),rb=cloth(s,a,span(s)-.027);
+            rib(ra,rb,.016,timber);
+            const seam=color.clone().multiplyScalar(.79);
+            const start=edge(r,0,span(r)+.003), next=edge(s,0,span(s)+.003), wide=edge(s,.019,span(s)+.003);
+            if (j===0) parasolCloth.tri(start,wide,next,seam);
+            else parasolCloth.quad(start,edge(r,.019,span(r)+.003),wide,next,seam);
+          }
+          rib([x,2.305,z],cloth(rad*.63,a,span(rad*.63)-.023),.018,metal);
+          for(let j=0;j<4;j++) {
+            const t=j/4,u=(j+1)/4, drop=k=>.078+.047*Math.sin(k*Math.PI);
+            parasolCloth.quad(edge(rad,t,rim),edge(rad,u,rim),edge(rad,u,rim-drop(u)),edge(rad,t,rim-drop(t)),color);
+            parasolCloth.quad(edge(rad+.003,t,rim-drop(t)+.014),edge(rad+.003,u,rim-drop(u)+.014),
+              edge(rad+.003,u,rim-drop(u)),edge(rad+.003,t,rim-drop(t)),hem);
+          }
+        }
+      }
+      const parasolSkin=c.add(new THREE.Mesh(parasolCloth.geometry(),mats()),false,true);
+      parasolSkin.name='overhead';parasolSkin.userData.fwSolid=false;parasolSkin.userData.marketParasolCloth=true;
+      const parasolHardware=c.add(new THREE.Mesh(parasolRig.geometry(),mats()),false,true);
+      parasolHardware.name='Market parasol ribs, braces and fittings';parasolHardware.userData.fwSolid=false;
+      const parasolMast=c.add(new THREE.Mesh(parasolMasts.geometry(),mats()),false,true);
+      parasolMast.name='Market anchored parasol masts';parasolMast.userData.fwSolid=true;
+      c.objects.marketParasols=parasols.map(([x,z])=>({x,z,radius:1.30,clearance:2.405}));
+
       // Cast-iron uprights are planted in curb-side stone bases, with visible clevises,
       // continuous overhead wire and an actual drop from each wire to each lantern.
       const cables=[-53,-37,-13,2,16,33,48,63], WIRE=8.05, POST=4.38, metal='#383940', ear='#916d54';
@@ -450,7 +507,7 @@
       for (let k = 0; k < 4; k++) { const gx = -3 + k * .72, col = ['#d9473b', '#2f6fc0', '#1d1f24', '#f4c152'][k]; for (const s of [-1, 1]) B.add(P.sph, M(gx + s * .12, 1.55 + (k % 2) * .18, fz + .16, .11, .14, .1), C(col)); cyl(B, gx, 1.72 + (k % 2) * .18, fz + .16, .006, .3, '#e9e2cc', P.cyl6); }
       cyl(B, 2.75, .7, fz + .2, .17, .95, '#2f6fc0', P.cyl12); cyl(B, 2.75, 1.65, fz + .2, .01, .55, '#aab2bc', P.cyl6);
       { const x0 = -3.6, x1 = 3.6, n = 14, zf2 = fz + 1.25, y0 = 2.85, y1 = 2.4; for (let k = 0; k < n; k++) { const a = x0 + (x1 - x0) * k / n, b2 = x0 + (x1 - x0) * (k + 1) / n, col = C(k % 2 ? '#fff4e0' : '#7a2f26'), lo = col.clone().multiplyScalar(.8); X.OV.quad([a, y1, zf2], [b2, y1, zf2], [b2, y0, fz + .1], [a, y0, fz + .1], col, lo); X.OV.add(P.box, M((a + b2) / 2, y1 - .2, zf2, b2 - a, .2, .02), C(k % 2 ? '#fff4e0' : '#7a2f26')); } }
-      board(c, X.lang, "OTTO'S CORNER", 0, 3.45, fz + .1, 4.2, .62, 0, '#14202b', '#f4c152');
+      board(c, X.lang, 'OTTO BOXING SHOP', 0, 3.45, fz + .1, 5.2, .62, 0, '#14202b', '#f4c152');
       box(B, 3.9, 2.95, fz + .1, .05, .05, .7, '#2f3640'); board(c, X.lang, 'BOXING', 3.9, 2.62, fz + .78, .7, .32, Math.PI / 2, '#7a2f26', '#fff4e0'); board(c, X.lang, 'BOXING', 3.9, 2.62, fz + .78, .7, .32, -Math.PI / 2, '#7a2f26', '#fff4e0');
       bin(4.4, .5); planter(-4.0, .5, 1.3); lamp(-4.9, 1.6);
       X.overhead();
@@ -567,7 +624,7 @@
       const n=Math.ceil(Math.hypot(u-x,v-z)/.19);
       for(let j=0;j<=n;j++)disc(s.id,x+(u-x)*j/n,z+(v-z)*j/n,.065);
     }
-    for (const s of sets) for (const [x,z,r] of [...(s.set.objects.marketAnchors||[]),...(s.set.objects.marketTrunks||[])]) disc(s.id,x,z,r);
+    for (const s of sets) for (const [x,z,r] of [...(s.set.objects.marketAnchors||[]),...(s.set.objects.marketTrunks||[]),...(s.set.objects.marketParasols||[]).map(({x,z})=>[x,z,.25])]) disc(s.id,x,z,r);
     disc('otto', -4.9, 1.6, .25); for (const s of [-1, 1]) disc('docks', s * 8.7, .9, .25); disc('basement', -3.2, .5, .2);
     const bookshop = window.FreeWalkBookshopDetail?.mount(map, scene, lang);
     const V = new THREE.Vector3();

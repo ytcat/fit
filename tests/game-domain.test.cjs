@@ -6,7 +6,7 @@ function setup(){const disk=memory(),s=new CareerStore(disk);s.create('School Ow
 function event(s,id,more={}){return {id,profileId:s.current().id,species:'lion',mode:'heavy',seconds:60,hits:30,attempts:40,...more};}
 function grant(s,id,more){const result=s.award(event(s,id,more));assert.ok(result,'valid activity '+id);return result;}
 {
- const {s,disk}=setup();assert.equal(s.wallet().coins,0);assert.equal(D.catalog.filter(c=>c.price>0&&!c.delivery).length,12);assert.equal(s.game().inventory.length,4);
+ const {s,disk}=setup();assert.equal(s.wallet().coins,0);assert.equal(D.catalog.filter(c=>c.price>0&&!c.delivery&&!c.ottoStock).length,12);assert.equal(s.game().inventory.length,4);
  const a=grant(s,'first');assert.equal(a.coins,35);assert.deepEqual(a.unlocks,['first_rhythm']);assert.deepEqual(s.game().combos.training,[]);assert.deepEqual(s.game().combos.fight,[]);assert.equal(s.wallet().xp,s.current().boxers.lion.xp);
  assert.equal(s.award(event(s,'first')),null);
  assert.equal(s.gameAction({type:'buy',itemId:'gloves_midnight'}).ok,true);assert.equal(s.wallet().coins,10);assert.equal(s.game().equipment.gloves,'gloves_default','purchase does not force equip');
@@ -176,3 +176,22 @@ function grant(s,id,more){const result=s.award(event(s,id,more));assert.ok(resul
  assert.deepEqual([gloves,classic,corner,ribbon,first].map(i=>Shop.state(i,rg,rc)),['equipped','owned','equipped','equipped','owned']);
 }
 console.log('PASS R1 catalog, ledger, migration, idempotence beyond 200, purchase/equip, profile isolation, watch guardrails, four unlock routes, loadout slots, atomic failure, backup recovery, import validation, bounded local evidence history and Academy lesson rewards (pay once, unlock, reload/backup, forged rows rejected)');
+
+{
+ const {s,disk}=setup();
+ const gloves='gloves_otto_crimson', belt='belt_otto_brass';
+ assert.deepEqual(D.catalog.filter(c=>c.ottoStock).map(c=>c.id),[gloves,belt]);
+ assert.equal(s.gameAction({type:'buy',itemId:gloves}).ok,false);
+ for(let i=0;i<4;i++)grant(s,'otto-test-'+i);
+ const total=s.wallet().coins;
+ for(const [slot,id] of [['gloves',gloves],['belt',belt]]){
+   assert.equal(s.gameAction({type:'buy',itemId:id}).ok,true);
+   assert.equal(s.game().equipment[slot],slot+'_default');
+   assert.equal(s.gameAction({type:'buy',itemId:id}).ok,false);
+   assert.equal(s.gameAction({type:'equip',slot,itemId:id}).ok,true);
+ }
+ const equipped=new CareerStore(disk),g=equipped.game();
+ assert.equal(equipped.wallet().coins,total-95);
+ assert.equal(g.ledger.filter(t=>t.id==='purchase:'+gloves||t.id==='purchase:'+belt).length,2);
+ assert.deepEqual([g.equipment.gloves,g.equipment.belt],[gloves,belt]);
+}

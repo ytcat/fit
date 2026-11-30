@@ -19,6 +19,9 @@ jobs:
         shard: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -65,12 +68,24 @@ jobs:
           SHARD: ${{ matrix.shard }}
           SHARD_COUNT: ${{ strategy.job-total }}
         run: |
+          export LC_ALL=C
           tests=(tests/*.test.cjs)
+          exact="$(git rev-parse HEAD)"
+          total=$(( (${#tests[@]} + SHARD_COUNT - 1 - SHARD) / SHARD_COUNT ))
+          pass=0 failed=0
+          report() {
+            printf 'CI-PROGRESS sha=%s shard=%s passed=%s failed=%s remaining=%s total=%s\n' "$exact" "$SHARD" "$pass" "$failed" "$((total-pass-failed))" "$total"
+          }
+          report
           for ((index = SHARD; index < ${#tests[@]}; index += SHARD_COUNT)); do
             test_file="${tests[index]}"
-            echo "Running $test_file"
-            node "$test_file"
+            echo "::group::Running $test_file"
+            if node "$test_file"; then ((pass+=1)); else ((failed+=1)); echo "::error::$test_file failed"; fi
+            echo "::endgroup::"
+            report
           done
+          { echo "### Node shard $SHARD"; echo "Commit: \`$exact\`"; echo "Passed: **$pass** · Failed: **$failed** · Total: **$total**"; } >> "$GITHUB_STEP_SUMMARY"
+          test "$failed" -eq 0
   browser-regressions:
     name: Browser regressions (Chromium)
     runs-on: ubuntu-22.04
@@ -127,6 +142,13 @@ jobs:
           path: ${{ runner.temp }}/fit-mop-qa/
           if-no-files-found: ignore
           retention-days: 7
+      - name: Verify localized DEV map, HUD and shop interactions
+        if: ${{ !cancelled() && steps.chromium-ready.outcome == 'success' }}
+        shell: bash
+        run: |
+          node qa/free-walk-city/map-locales.cjs
+          node qa/stage-hud/notice-lanes.cjs
+          node qa/free-walk-city/otto-shop-ui-stub.cjs
       - name: Run four remaining browser test paths (no skips)
         if: ${{ !cancelled() && steps.chromium-ready.outcome == 'success' }}
         shell: bash

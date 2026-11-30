@@ -47,6 +47,7 @@
   default:{base:'#d3ad57',ink:'#17191d',edge:'#17191d',tag:'#17191d',tagInk:'#e3bb5c',draw:'pinstripes'},
   midnight:{base:'#1b2742',ink:'#f2efe6',edge:'#f2efe6',stripe:'#c8283a',tag:'#f2efe6',tagInk:'#1b2742',draw:'racing'},
   jade:{base:'#1f7d6c',ink:'#e3bb5c',edge:'#101417',tag:'#101417',tagInk:'#58c7ad',draw:'chevrons'},
+  otto_brass:{base:'#49302a',base2:'#603e30',ink:'#d2a760',edge:'#ad8549',tag:'#332420',tagInk:'#e7bf72',draw:'pinstripes'},
   sunrise:{base:'#e9792f',base2:'#f2b544',ink:'#5a1d12',edge:'#f6d27a',tag:'#f6d27a',tagInk:'#5a1d12',draw:'wordmark'}};
  const bandTextures=new Map();
  function canvas(w,h){const c=(globalThis.document||{}).createElement?.('canvas');if(!c)return null;c.width=w;c.height=h;return c;}
@@ -144,7 +145,7 @@
  // exactly as they were.
  const STUDIO_TURN=-.42; // the Fighter's yaw in the studio: lead shoulder toward the camera (three-quarter view)
  function studioTexture(draw,w,h){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t;}
- function buildStudio(source,renderer){
+ function buildStudio(source,renderer,outlet){
   const scene=new THREE.Scene();scene.name='Shop preview studio';scene.background=new THREE.Color(0x1d2229);scene.fog=new THREE.Fog(0x1d2229,40,60);scene.environment=null;
   const back=new THREE.Mesh(new THREE.PlaneGeometry(26,14),new THREE.MeshBasicMaterial({fog:false,map:studioTexture((g,w,h)=>{const r=g.createRadialGradient(w/2,h*.62,8,w/2,h*.62,w*.55);r.addColorStop(0,'#4a525e');r.addColorStop(.55,'#2b313a');r.addColorStop(1,'#1d2229');g.fillStyle=r;g.fillRect(0,0,w,h);},256,128)}));
   back.position.set(0,5,-6);
@@ -156,7 +157,12 @@
   const camera=new THREE.PerspectiveCamera(30,1,.05,80);camera.name='Shop preview camera';
   // Render realism (2026-11-22): a studio environment (softbox, rim strip) when the game's picture has one, so gloves, belts and metal reflect.
   let look=null;try{look=source?.environment&&renderer&&window.RenderLook?window.RenderLook.attach(scene,renderer,{look:'studio',high:true,noHook:true}):null;}catch(error){look=null;}
-  return {scene,camera,dispose(){look?.dispose();look=null;for(const m of [back,floor]){m.geometry.dispose();m.material.map.dispose();m.material.dispose();}}};
+  let room=null;
+  if(outlet==='otto') {
+   try{room=window.OttoShopRoom?.mount?.(scene,renderer);}catch(error){console.warn('Otto shop room',error);}
+   if(room){back.visible=false;floor.visible=false;scene.background=new THREE.Color('#241c18');scene.name='Otto Boxing Shop interior';}
+  }
+  return {scene,camera,dispose(){room?.dispose();look?.dispose();look=null;for(const m of [back,floor]){m.geometry.dispose();m.material.map.dispose();m.material.dispose();}}};
  }
  // The posed body as drawn, as points: skinned meshes sampled through their bones (the bind-pose box of a skinned mesh is the
  // T-pose), rigid parts (mane, gloves, boots) by their vertices. Hidden parts are ignored. Projecting the points (not a box,
@@ -170,7 +176,7 @@
   return pts;
  }
  class Preview {
-  constructor(engine,container){
+  constructor(engine,container,{outlet}={}){
    this.e=engine;this.token=engine.gamePreviewToken=(engine.gamePreviewToken||0)+1;this.stage=document.getElementById('stageContainer');this.playing=engine.isPlaying;this.placeholder=document.createComment('locker stage');this.stage.before(this.placeholder);this.visibility=new Map();
    const c=engine.camera,v=engine.viewControls;this.camera={position:c.position.clone(),quaternion:c.quaternion.clone(),zoom:c.zoom,orbit:c.userData.orbitTarget?.clone(),yaw:v?.yaw,target:v?.target?.clone(),offset:v?.offset?.clone(),userView:engine.arena?.fightView?.userView};
    this.oldMode=engine.targetMode;this.oldFight=engine.arena?.fightView;this.oldFit=engine.fitCameraToModel;engine.isPlaying=false;v?.reset();engine.fitCameraToModel=()=>this.frame();
@@ -184,7 +190,7 @@
    // GOTR-0072: the preview shows the Fighter as the game poses it now, never a pose (or a skin position) left by a story scene.
    if(engine.arena?.repose)engine.arena.repose();else{engine.lastPoseStamp=null;engine.lastRenderStamp=null;}
    const root=engine.coach.root;this.rig={root,parent:root.parent,index:root.parent?root.parent.children.indexOf(root):-1,position:root.position.clone(),quaternion:root.quaternion.clone(),scale:root.scale.clone(),visible:root.visible};
-   const e0=engine;this.studio=buildStudio(engine.scene,engine.renderer);this.scene=engine.scene;this.gameCamera=engine.camera;this.studio.camera.aspect=c.aspect;
+   const e0=engine;this.studio=buildStudio(engine.scene,engine.renderer,outlet);this.scene=engine.scene;this.gameCamera=engine.camera;this.studio.camera.aspect=c.aspect;
    this.studio.scene.add(root);this.place();this.studio.scene.onBeforeRender=()=>{if(this.closed)return;this.place();const k=[e0.lastPoseStamp,this.studio.camera.aspect.toFixed(3)].join('|');if(k!==this.fitKey)this.frame();};
    engine.scene=this.studio.scene;engine.camera=this.studio.camera;engine.coach.maneInitialized=false;
    container.append(this.stage);this.stage.classList.add('game-preview-live');this.frame();requestAnimationFrame(()=>{if(this.closed)return;window.dispatchEvent(new Event('resize'));this.frame();});
@@ -220,7 +226,19 @@
   const species={en:{lion:'Lion',rabbit:'Rabbit'},he:{lion:'אריה',rabbit:'ארנב'},ru:{lion:'Лев',rabbit:'Кролик'}}[lang]||{lion:'Lion',rabbit:'Rabbit'},owner=view.careerEntry?.species||'lion',raw=view.careerEntry?.playerName||profile?.name||'Guest',name=/^Guest( \d+)?$/.test(raw)&&profile?.guest!==false?raw.replace('Guest',{he:'אורח',ru:'Гость'}[lang]||'Guest'):raw,opp=view.careerEntry?.opponentName||'Shadow',rival=typeof window!=='undefined'?[...(window.GameWorld?.rivals||[]),...Object.values(window.GameTournament?.rosters||{}).flat()].find(r=>r.names?.en===opp):null;
   return Object.fromEntries(['lion','rabbit'].map(actor=>[actor,(actor===owner?name:(rival?.names?.[lang]||opp))]));
  }
- const api={deliveryFinish,apply,materials,Preview,posedPoints,labels,waistbands:WAISTBANDS};if(typeof module!=='undefined')module.exports=api;else{
+ // Shared shop-to-fight presentation: carry the saved look onto the player's
+ // real fight rig, never onto the opponent and never into combat data.
+ function applyGameEquipment(e,g,catalog){
+  const view=e.arena?.fightView,owner=view?.careerEntry?.species||e.coach?.species;
+  const coaches=new Set([e.coach,...Object.values(view?.coaches||{})]);
+  for(const c of coaches){
+   if(!c)continue;
+   const player=!view||c.species===owner;
+   apply(c,player?g.equipment:null,catalog);
+   window.GameAccessories?.look(c,player?g.accessories?.equipped:[]);
+  }
+ }
+ const api={deliveryFinish,apply,applyGameEquipment,materials,Preview,posedPoints,labels,waistbands:WAISTBANDS};if(typeof module!=='undefined')module.exports=api;else{
   window.GamePresentation=api;window.GameIdentity={labels:view=>labels(view,window.app?.engine?.career?.store.current(),window.app?.lang||'en')};
  }
 })();

@@ -13,7 +13,12 @@
     textile: {species:'wolf', outfit:'hoodie', fur:'#96939c', muzzle:'#e5dfd8', top:'#925671', shirt:'#d4bb87', legs:'#505162'},
     fruit: {species:'deer', outfit:'jacket', fur:'#9a6640', muzzle:'#efe4d2', top:'#d9bb98', shirt:'#536a5d', legs:'#5f4a48'},
     game: {species:'dog', outfit:'vest', fur:'#8b7768', muzzle:'#d9c8b5', top:'#785586', shirt:'#a88051', legs:'#414d4c'},
-    ride: {species:'rabbit', outfit:'jacket', fur:'#ac938a', muzzle:'#e4d3c5', top:'#e7cb92', shirt:'#286c77', legs:'#454d5f'}
+    ride: {species:'rabbit', outfit:'jacket', fur:'#ac938a', muzzle:'#e4d3c5', top:'#e7cb92', shirt:'#286c77', legs:'#454d5f'},
+    midway:{species:'bear',outfit:'jacket',fur:'#655044',muzzle:'#b6936f',top:'#e3b96d',shirt:'#7e393e',legs:'#44424a'},
+    candy:{species:'fox',outfit:'overalls',fur:'#c4784d',muzzle:'#e6c9a4',top:'#e1bd86',shirt:'#9f5671',legs:'#58455d'},
+    tickets:{species:'deer',outfit:'vest',fur:'#896244',muzzle:'#e3c8a6',top:'#36677a',shirt:'#e5cd9a',legs:'#4a454c'},
+    operator:{species:'otter',outfit:'overalls',fur:'#80644e',muzzle:'#d7ba96',top:'#497b74',shirt:'#d4bb87',legs:'#3c4952'},
+    mansion:{species:'wolf',outfit:'jacket',fur:'#817f87',muzzle:'#d0bdbc',top:'#d8b5a1',shirt:'#5e4059',legs:'#3e3b43'}
   };
   const hash = id => Array.from(id).reduce((n,c) => Math.imul(n ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
   function mount(parent, entries, {tier='high'}={}) {
@@ -115,7 +120,7 @@
         }
         for(const e of wanted)if(!e.rig)activate(e);
         for(const e of all)show(e,e.inRange&&!e.rig);
-        rendered=all.filter(e=>e.inRange).length;animated=wanted.size;
+        rendered=all.filter(e=>e.inRange).length;animated=wanted.size;group.visible=rendered>0;
       }
       if(t-last>=1/(low?15:24)||t<last){
         last=t;for(const slot of moving){if(slot.entry)pose(slot.rig,slot.entry,t);}
@@ -124,8 +129,29 @@
     const stats=()=>({placed:all.length,rendered,animated,animationCap:nearCap,staticBatches:byLook.size,rigPool:moving.length,
       species:[...byLook.keys()].map(k=>profiles[k].species), ids:all.map(e=>e.id)});
     function dispose(){group.parent?.remove(group); moving.forEach(s=>s.rig?.skeleton.dispose?.()); owned.forEach(x=>x.dispose?.());}
-    group.userData.stats=stats;group.userData.update=update;group.userData.anchors=all.map(({id,x,z,key})=>({id,x,z,key}));
+    group.userData.stats=stats;group.userData.update=update;group.userData.anchors=all.map(({id,x,y,z,yaw,key})=>({id,x,y,z,yaw,key}));
     return {group,update,stats,dispose};
   }
-  window.FreeWalkVenueAttendants={mount};
+  const fairProfiles=Object.freeze({
+    'ring-toss':'midway','duck-targets':'game','ball-toss':'ride','boxing':'midway','high-striker':'operator',
+    cider:'operator',confectionery:'candy',prizes:'midway',photographs:'mansion',tickets:'tickets',
+    'hedge-maze':'operator','haunted-mansion':'mansion','ferris-wheel':'tickets','drop-tower':'operator',
+    carousel:'ride','bumper-cars':'game','big-top':'midway'
+  });
+  // Shoulder room next to the audited path centerlines, without touching the
+  // stall, ride geometry, map pin, yaw or collision. Offsets are map units.
+  const fairQueueClearance=Object.freeze({'fair-booth-9':[0,.16],'ferris-wheel':[0,-.12],'drop-tower':[0,-.10]});
+  function mountFair(parent,layout,grid,{tier='high',time,scale=3}={}){
+    const stations=layout?.fairAttendants;
+    if(!stations?.length||time!==layout.fairOperatingHours?.attendants)return null;
+    const entries=stations.map(s=>{
+      const [dx,dz]=fairQueueClearance[s.id]||[0,0];
+      const x=(s.x+dx)*scale,z=(s.z+dz)*scale,y=grid.height(x,z);
+      return {...s,x,z,y,profile:fairProfiles[s.theme]||(s.kind==='attraction'?'ride':'game')};
+    });
+    const service=mount(parent,entries,{tier});
+    if(service)service.group.name='Fair night attendants';
+    return service;
+  }
+  window.FreeWalkVenueAttendants={mount,mountFair};
 })();

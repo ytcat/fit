@@ -170,7 +170,13 @@
     const gr = g.getBoundingClientRect(), h = gr.height || 24, base = parseFloat(getComputedStyle(host).getPropertyValue('--hud-status-top')) || 58;
     const free = y => { const t = hb.top + y, b = t + h; return !avoid.some(r => gr.left < r.right && gr.right > r.left && t < r.bottom + 2 && b > r.top - 2); };
     const cands = [base, 6]; for (let y = 6; y < hb.height * .5; y += 8) cands.push(y);
-    g.style.top = (cands.find(free) ?? 6) + 'px';
+    const top = (cands.find(free) ?? 6) + 'px';
+    if (g.style.top !== top) {
+      g.style.top = top;
+      // A counter can reflow while a reward is visible. Resolve it in the
+      // same task rather than drawing them over each other for one frame.
+      if (activeNotice?.box.parentElement === host) layoutActiveNotice(activeNotice, now);
+    }
   }
   // Wrapped once: engine.onImpact (every contact), career.onFrame (every frame, with its dt), career.onFight (fight state each frame).
   function hook() {
@@ -240,10 +246,70 @@
   // ---- non-blocking feedback and the "Next" bar (GOTR-0052): replaces the full-screen post-activity card ----
   const rg = () => window.ringfighterGame, toastLog = [];
   const gameCtx = () => ({ store: rg().store, startTraining: rg().startTraining, startFight: rg().startFight, change: a => { const r = rg().store.gameAction(a); if (r.ok) rg().apply?.(); return r.ok; } });
+  const noticeQueue = [];
+  let activeNotice = null, noticeTimer = 0;
+  // The objective keeps its existing priority. Rewards use measured free slots
+  // only, and wait briefly if the controls, goal or fighter cover the upper band.
+  function placeNotice(box, t) {
+    const host = box.parentElement;
+    if (host?.id !== 'stageContainer') return true;
+    const hb = host.getBoundingClientRect(), r = t.getBoundingClientRect(), avoid = [];
+    const tracked = host.querySelectorAll('button, .adv-goal, .adv-calls, .academy-hud, .academy-hint, .career-drill-cue, .gr-power-gauge, .bout-announcement, .fight-knockout, .fight-card-grid, #fightHud, #fightHealth, .burst-tip, .fighter-pad');
+    for (const el of [...tracked, ...document.querySelectorAll('#gameModes .gm-fab, #gameModes .gm-tool')]) {
+      if (el.hidden || !el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') continue;
+      const b = el.getBoundingClientRect();
+      if (b.width && b.height) avoid.push(b);
+    }
+    const fighter = headBox(host); if (fighter) avoid.push(fighter);
+    const maxY = Math.min(132, hb.height * .35) - r.height;
+    const old = box._stageSlot, y0 = Math.min(30, maxY);
+    const ys = [y0, 6, 42, 58, 74, 90, 106], xs = [(hb.width - r.width) / 2, 8, hb.width - r.width - 8];
+    const candidates = old ? [old] : [];
+    for (const y of ys) for (const x of xs) candidates.push([x, y]);
+    const slot = candidates.find(([x, y]) => {
+      if (x < 7 || y < 4 || x + r.width > hb.width - 7 || y > maxY) return false;
+      const a = hb.left + x, b = hb.top + y;
+      return !avoid.some(o => a < o.right + 4 && a + r.width > o.left - 4 && b < o.bottom + 4 && b + r.height > o.top - 4);
+    });
+    if (slot) { box._stageSlot = slot; t.style.left = slot[0] + 'px'; t.style.top = slot[1] + 'px'; }
+    return !!slot;
+  }
+  function layoutActiveNotice(a, now) {
+    if (placeNotice(a.box, a.el)) {
+      if (!a.until) a.until = now + 2200;
+      a.el.dataset.placed = 'true';
+    } else delete a.el.dataset.placed;
+  }
+  function paintNotice() {
+    noticeTimer = 0;
+    const now = performance.now();
+    if (activeNotice) {
+      const a = activeNotice;
+      const open = now < a.expires && a.box.isConnected;
+      if (open && (!a.until || a.until > now)) layoutActiveNotice(a, now);
+      else { a.el.remove(); activeNotice = null; }
+    }
+    if (!activeNotice) {
+      while (noticeQueue.length) {
+        const a = noticeQueue.shift();
+        if (a.expires <= now || !a.box.isConnected) continue;
+        const t = mk('div', 'adv-toast ' + (a.cls || ''), a.text); t.dir = 'auto';
+        a.el = t; a.box._stageSlot = null; a.box.replaceChildren(t);
+        activeNotice = a;
+        layoutActiveNotice(a, now);
+        break;
+      }
+    }
+    if (activeNotice || noticeQueue.length) noticeTimer = setTimeout(paintNotice, 100);
+  }
   function toast(text, cls) {
     let box = document.getElementById('advToasts');
     if (!box) { box = mk('div', 'adv-toasts'); box.id = 'advToasts'; box.setAttribute('aria-live', 'polite'); (window.app?.engine?.stage || document.body).append(box); } // GOTR-0054: reward chips live in the stage's centre zone
-    toastLog.push(text); const t = mk('div', 'adv-toast ' + (cls || ''), text); box.append(t); while (box.children.length > 5) box.firstChild.remove(); setTimeout(() => t.remove(), 4200);
+    toastLog.push(text);
+    if (activeNotice?.text === text || noticeQueue.some(a => a.text === text)) return;
+    noticeQueue.push({ box, text, cls, expires: performance.now() + 9600 });
+    if (noticeQueue.length > 4) noticeQueue.shift();
+    if (!noticeTimer) paintNotice();
   }
   const starsOf = (g, id) => g.adventure?.missions[id]?.stars || 0;
   function nextMission(g, afterId, chap) {

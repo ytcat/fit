@@ -1,0 +1,5 @@
+# Fight and training reward notice lane
+
+Base 70a681f. Persistent city Adventure mission/counter keeps its existing priority and formatting. Stage rewards no longer stack at a separate percentage of the ring. One concise live-region notice at a time: exact duplicates coalesce and a bounded pending list drains in order. Placement checks available upper-band slots against the counter, known stage controls, fight messages and projected fighter. It waits rather than covering the protected region where no slot is available. Uses existing transparent text and tokens. Raw award log unchanged.
+
+QA: qa/stage-hud/notice-lanes.cjs exercises real oldtown.js handlers and actual stage styles in a CPU-only browser DOM, with representative concurrent fight/training HUD elements, EN/HE/RU, 360x580, 393x650 and 667x350. It tests non-overlapping rectangles, visible order, duplicate coalescing, blocked-lane deferral, and a right-to-left label inside an overall left-to-right layout. It does not play the 3D bout. No deployment. Integrator: bump the revision tag for stage-hud.css and adventure/oldtown.js, then refresh the offline manifests as part of the eventual release.

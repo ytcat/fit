@@ -1,0 +1,343 @@
+{
+  "actors": [
+    {
+      "role": "driver",
+      "species": "dog",
+      "x": 4.1,
+      "y": 0.72,
+      "z": 0.67,
+      "scale": 1,
+      "pose": "driving"
+    },
+    {
+      "role": "passenger",
+      "species": "rabbit",
+      "x": 2.45,
+      "y": 0.7,
+      "z": -0.99,
+      "scale": 0.98,
+      "pose": "lap"
+    },
+    {
+      "role": "passenger",
+      "species": "bear",
+      "x": 0.73,
+      "y": 0.7,
+      "z": -0.99,
+      "scale": 0.99,
+      "pose": "knees"
+    },
+    {
+      "role": "passenger",
+      "species": "fox",
+      "x": -2.3,
+      "y": 0.7,
+      "z": -0.99,
+      "scale": 0.96,
+      "pose": "phone"
+    },
+    {
+      "role": "passenger",
+      "species": "otter",
+      "x": 1.6,
+      "y": 0.7,
+      "z": 0.99,
+      "scale": 0.95,
+      "pose": "crossed"
+    }
+  ],
+  "triangles": 1960,
+  "lookouts": [
+    {
+      "t": 4.55,
+      "seen": [
+        "dog",
+        "rabbit",
+        "bear"
+      ]
+    },
+    {
+      "t": 4.6,
+      "seen": [
+        "dog",
+        "rabbit",
+        "bear"
+      ]
+    },
+    {
+      "t": 4.65,
+      "seen": [
+        "dog",
+        "rabbit",
+        "bear"
+      ]
+    },
+    {
+      "t": 4.7,
+      "seen": [
+        "dog",
+        "rabbit",
+        "bear"
+      ]
+    },
+    {
+      "t": 4.75,
+      "seen": [
+        "dog",
+        "rabbit",
+        "bear"
+      ]
+    },
+    {
+      "t": 4.8,
+      "seen": [
+        "dog",
+        "rabbit",
+        "bear"
+      ]
+    },
+    {
+      "t": 4.85,
+      "seen": [
+        "dog",
+        "rabbit",
+        "bear"
+      ]
+    },
+    {
+      "t": 4.9,
+      "seen": [
+        "dog",
+        "rabbit",
+        "bear"
+      ]
+    },
+    {
+      "t": 4.95,
+      "seen": [
+        "dog",
+        "rabbit",
+        "bear"
+      ]
+    },
+    {
+      "t": 5,
+      "seen": [
+        "dog",
+        "rabbit",
+        "bear"
+      ]
+    },
+    {
+      "t": 5.05,
+      "seen": [
+        "dog",
+        "rabbit",
+        "bear"
+      ]
+    },
+    {
+      "t": 5.1,
+      "seen": [
+        "dog",
+        "rabbit",
+        "bear"
+      ]
+    },
+    {
+      "t": 5.15,
+      "seen": [
+        "dog",
+        "rabbit",
+        "bear"
+      ]
+    },
+    {
+      "t": 5.2,
+      "seen": [
+        "dog",
+        "rabbit",
+        "bear"
+      ]
+    },
+    {
+      "t": 5.25,
+      "seen": [
+        "dog",
+        "rabbit",
+        "bear"
+      ]
+    },
+    {
+      "t": 5.3,
+      "seen": [
+        "dog",
+        "rabbit",
+        "bear",
+        "otter"
+      ]
+    },
+    {
+      "t": 5.35,
+      "seen": [
+        "dog",
+        "rabbit",
+        "bear",
+        "otter"
+      ]
+    },
+    {
+      "t": 5.4,
+      "seen": [
+        "rabbit",
+        "bear"
+      ]
+    },
+    {
+      "t": 5.45,
+      "seen": [
+        "rabbit",
+        "bear",
+        "otter"
+      ]
+    },
+    {
+      "t": 5.5,
+      "seen": [
+        "rabbit",
+        "bear",
+        "otter"
+      ]
+    },
+    {
+      "t": 5.55,
+      "seen": [
+        "rabbit",
+        "bear",
+        "otter"
+      ]
+    },
+    {
+      "t": 5.6,
+      "seen": [
+        "rabbit",
+        "bear",
+        "otter"
+      ]
+    },
+    {
+      "t": 5.65,
+      "seen": [
+        "rabbit",
+        "bear",
+        "otter"
+      ]
+    },
+    {
+      "t": 5.7,
+      "seen": [
+        "rabbit",
+        "bear",
+        "otter"
+      ]
+    },
+    {
+      "t": 5.75,
+      "seen": [
+        "rabbit",
+        "bear",
+        "otter"
+      ]
+    },
+    {
+      "t": 5.8,
+      "seen": [
+        "rabbit",
+        "bear",
+        "otter"
+      ]
+    },
+    {
+      "t": 5.85,
+      "seen": [
+        "rabbit",
+        "bear"
+      ]
+    },
+    {
+      "t": 5.9,
+      "seen": [
+        "rabbit",
+        "bear",
+        "otter"
+      ]
+    },
+    {
+      "t": 5.95,
+      "seen": [
+        "rabbit",
+        "bear",
+        "otter"
+      ]
+    },
+    {
+      "t": 6,
+      "seen": [
+        "rabbit",
+        "bear",
+        "otter"
+      ]
+    },
+    {
+      "t": 6.05,
+      "seen": [
+        "rabbit",
+        "bear",
+        "otter"
+      ]
+    },
+    {
+      "t": 6.1,
+      "seen": [
+        "rabbit",
+        "otter"
+      ]
+    },
+    {
+      "t": 6.15,
+      "seen": [
+        "rabbit"
+      ]
+    },
+    {
+      "t": 6.2,
+      "seen": [
+        "rabbit",
+        "otter"
+      ]
+    }
+  ],
+  "gripContactM": [
+    0.03410935925747733,
+    0.03410935925747739
+  ],
+  "seatY": [
+    1.1500000432133675,
+    1.0999999605119228,
+    1.0999999605119228,
+    1.0999999605119228,
+    1.0999999605119228
+  ],
+  "authoredRoofThresholdM": 2.5000000283122064,
+  "oldPeakM": 2.5741140585638136,
+  "stagedPeakM": 2.425144648779653,
+  "clearanceM": 0.07485537953255328,
+  "railGapM": 0.39288176746277353,
+  "formerlyClippedFrames": 25,
+  "fallbackPeakM": 2.2765536473016135,
+  "bothModesFrames": [
+    138,
+    138
+  ],
+  "footSlideM": 0.0385
+}

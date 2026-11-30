@@ -23,7 +23,7 @@
  * World: metres, x east, z south, y up. */
 (() => {
   'use strict';
-  const MAP_SRC = './adventure/gloryland-map.js?v=202611300205';
+  const MAP_SRC = './adventure/gloryland-map.js?v=20261130rd205';
   const Core = () => window.FreeWalkCore;
   const STORY_IDS = ['bruno', 'market_stall', 'otto', 'docks_quay'];
   const PLACE_IDS = ['oldtown', 'market', 'docks', 'downtown', 'neon', 'dome', 'hill', 'tech', 'fair', 'cove', 'fort'];
@@ -81,11 +81,7 @@
     const plan = { chapter: 1, step: null, target: null, time: 'day', walk: null, done: false };
     try {
       const g = game()?.store?.game?.(), flow = window.StoryFlow, A = window.AdventureProgress;
-      if (A && g) { const i = A.chapters.findIndex(c => !A.bossWon(g, c.boss)); plan.chapter = i < 0 ? A.chapters.length : i + 1; plan.done = i < 0; }
-      const cur = flow && g ? flow.state(g, plan.chapter)?.current : null;
-      plan.step = cur?.id || null;
-      plan.target = plan.chapter === 1 ? Core().storyTarget(plan.step) : (flow?.chapters?.[plan.chapter]?.pin || null);
-      if (plan.done && !cur) plan.target = null;
+      Object.assign(plan,Core().storyMission(g,A,flow));
       plan.time = Core().storyTime(plan.step, plan.chapter);
       plan.walk = storyWalk();
     } catch { /* no story data: a plain walk */ }
@@ -248,7 +244,8 @@
     const exit = el('button', 'fw-exit', t('exit')); exit.type = 'button'; exit.setAttribute('aria-label', t('exitLabel')); exit.onclick = () => { if (R.town && !R.busy && !R.lost && window.FreeWalkNav) openCityMap(); else close('map'); };
     // the objective: set by the game from the story (owner 2026-11-25: "The game should select for me")
     const goalOf = () => walk ? t('goal_' + walk.step) : plan.target ? t('goalPlace', { place: targetName(plan.target) }) : plan.done ? t('goalDone') : '', goalText = goalOf();
-    const nav = el('section', 'fw-nav'), goal = el('strong', 'fw-goal', goalText), status = el('div', 'fw-nav-status'), arrow = el('span', 'fw-arrow', '➤'), dist = el('strong', 'fw-dist', ''), help = el('span', 'fw-help', t(plan.target ? 'walkHelp' : 'help'));
+    const nav = el('section', 'fw-nav'), goal = el('strong', 'fw-goal', goalText), status = el('div', 'fw-nav-status'), arrow = el('span', 'fw-arrow'), dist = el('strong', 'fw-dist', ''), help = el('span', 'fw-help', t(plan.target ? 'walkHelp' : 'help'));
+    arrow.innerHTML='<svg viewBox="0 0 26 26" focusable="false" aria-hidden="true"><path d="M2 10h12V4l10 9-10 9v-6H2z"/></svg>';
     arrow.setAttribute('aria-hidden', 'true'); arrow.hidden = true; status.append(arrow, dist); nav.append(goal, status, help); nav.hidden = !goalText;
     goal.dir = 'auto'; dist.dir = 'auto';
     // the stick (GOTR-0122 redesign): a floating stick in the lower-left area, resting at a fixed spot; keys on a computer
@@ -289,19 +286,47 @@
     const topTools = el('div', 'fw-view-top'); topTools.append(zoomBox, exit);
     const actionTools = el('div', 'fw-view-actions'); actionTools.append(runButton, skip);
     const viewTools = el('div', 'fw-view-tools'); viewTools.append(topTools, actionTools);
+    const shop = el('button', 'fw-otto-door', t('ottoEnter'));shop.type='button';shop.hidden=true;
+    function atOtto() {
+      if(R.busy||R.closed||R.lost||R.cityMap||R.shopOpen||R.opts.arrivalReplay||!R.s)return false;
+      const door=R.town?.targets?.otto;
+      return !!door&&Math.hypot(R.s.x-door.x,R.s.z-door.z)<1.9&&typeof game()?.openOttoShop==='function';
+    }
+    function enterOtto(){
+      if(!atOtto())return;
+      R.keys.clear();release(null,true);setRun(false);R.s.walking=false;R.camVX=R.camVZ=0;
+      save();R.shopOpen=true;shop.hidden=true;
+      const leave=()=>{
+        if(R.closed)return;
+        R.shopOpen=false;R.keys.clear();R.last.guide=-1;place(true);shop.hidden=!atOtto();
+        if(!shop.hidden)shop.focus({preventScroll:true});
+      };
+      try{if(!game().openOttoShop(leave))leave();}catch(error){console.warn('Otto Boxing Shop',error);game()?.close?.();leave();}
+    }
+    shop.onclick=enterOtto;R.updateOtto=()=>{shop.hidden=!atOtto();};
     const back = el('button', 'fw-story', t('storyReturn')); back.type = 'button'; back.hidden = true; back.onclick = () => close('story');
     const notice = el('p', 'fw-notice', t('loading')); notice.setAttribute('role', 'status');
     const fade = el('div', 'fw-fade active');
-    d.append(host, viewTools, nav, pad, keysHint, lookPad, back, fade, notice); document.body.append(d);
+    const routeHelp=el('p','fw-route-help','');routeHelp.hidden=true;routeHelp.setAttribute('role','status');
+    function paintRouteHelp(){
+      if(!R.userNav){routeHelp.hidden=true;return;}
+      routeHelp.textContent=window.FreeWalkNav.text(lang(),R.userNav.story?'missionIntro':'walkIntro');
+    }
+    function showRouteHelp(){
+      paintRouteHelp();routeHelp.hidden=false;clearTimeout(R.routeHelpTimer);
+      R.routeHelpTimer=setTimeout(()=>{routeHelp.hidden=true;},5700);
+    }
+    R.routeHelp=routeHelp;
+    d.append(host, viewTools, nav, routeHelp, pad, keysHint, lookPad, shop, back, fade, notice); document.body.append(d);
     d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.focus({ preventScroll: true });
     d.addEventListener('cancel', ev => { ev.preventDefault(); if(R.cityMap)hideCityMap(true);else close('map'); });
     Object.assign(R, { d, host, goal, nav, arrow, dist, back, notice, fade, stick, thumb, glow, pad, skip });
     // the player's language can change while walking (or be applied after a resumed walk opened at boot): every line follows it
     R.relabel = () => {
       d.lang = lang(); runButton.textContent = t('runButton'); skip.textContent = t('skipWalkShort'); skip.setAttribute('aria-label', t('skipWalk')); exit.textContent = t('exit'); exit.setAttribute('aria-label', t('exitLabel'));
-      goal.textContent = goalOf(); help.textContent = t(plan.target ? 'walkHelp' : 'help'); keysHint.textContent = t('keysHint'); lookPad.setAttribute('aria-label', t('lookStick')); back.textContent = t('storyReturn');
+      goal.textContent = goalOf(); help.textContent = t(plan.target ? 'walkHelp' : 'help'); keysHint.textContent = t('keysHint'); lookPad.setAttribute('aria-label', t('lookStick')); back.textContent = t('storyReturn'); shop.textContent=t('ottoEnter');
       stick.setAttribute('aria-label', t('stick')); plus.setAttribute('aria-label', t('zoomIn')); minus.setAttribute('aria-label', t('zoomOut'));
-      updateGoal();R.cityMap?.paint();
+      updateGoal();paintRouteHelp();R.cityMap?.paint();
       if (!notice.hidden) notice.textContent = t(R.lost ? 'lost' : 'loading'); R.zone = ''; R.last.hud = -1; R.last.guide = -1;
     };
     function updateGoal() {
@@ -339,10 +364,12 @@
         go:route=>{
           if(route.story){const next=nextMission();if(!next||route.id!==next.id||route.step!==next.step)return;}
           R.userNav=route;R.prevD=null;
-          hideCityMap(true);resetRoute();
+          hideCityMap(true);resetRoute();if(!R.arrived)showRouteHelp();
         },
-        close:()=>hideCityMap(true),home:()=>close('map'),
-        clear:()=>{R.userNav=null;R.prevD=R.destination&&T.targets[R.destination]?Math.hypot(T.targets[R.destination].x-R.s.x,T.targets[R.destination].z-R.s.z):null;resetRoute();}
+        close:()=>hideCityMap(true),
+        home:()=>{close('quiet');window.GameMainMenu?.show();},
+        story:()=>{close('quiet');game()?.home?.({story:true});},
+        clear:()=>{R.userNav=null;paintRouteHelp();R.prevD=R.destination&&T.targets[R.destination]?Math.hypot(T.targets[R.destination].x-R.s.x,T.targets[R.destination].z-R.s.z):null;resetRoute();}
       });
       if(!city)return;
       R.cityMap=city;d.dataset.map='on';d.append(city.box);city.paint();city.focus();
@@ -356,9 +383,10 @@
     if (!opts.arrivalReplay && live && !live.boss && live.target === R.destination) { R.ticket = tickets().arm(live.target) || (walk ? { ...live, nonce: null, mem: true } : null); R.prevD = null; }
     // input
     const down = ev => {
-      if(R.cityMap)return;
+      if(R.cityMap||R.shopOpen)return;
       if (R.closed) return;
       const k = ev.code;
+      if(k==='KeyF'&&atOtto()){ev.preventDefault();if(!ev.repeat)enterOtto();return;}
       if (['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'KeyD', 'KeyA', 'KeyW', 'KeyS', 'ShiftLeft', 'ShiftRight'].includes(k)) { ev.preventDefault(); R.keys.add(k); }
       else if (k === 'KeyQ' || k === 'KeyE') { ev.preventDefault(); R.keys.add(k); }
       else if (k === 'Equal' || k === 'Minus' || k === 'NumpadAdd' || k === 'NumpadSubtract') { ev.preventDefault(); if (!ev.repeat) zoomBy(k === 'Equal' || k === 'NumpadAdd' ? -.15 : .15); }
@@ -579,7 +607,7 @@
     const R = run; if (!R?.town) return;
     if (R.ringMesh) { R.town.scene.remove(R.ringMesh); R.ringMesh.geometry.dispose(); R.ringMesh.material.dispose(); R.ringMesh = null; }
     const at = R.userNav?.target || (R.destination && R.town.targets[R.destination]); if (!at) return;
-    const m = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.85, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: R.userNav?0xf7cc72:0x5ce6d8, transparent: true, opacity: .9, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+    const m = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.85, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: R.userNav?0x76d5ff:0x5ce6d8, transparent: true, opacity: .9, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
     m.position.set(at.x, R.town.grid.height(at.x, at.z) + .04, at.z); m.renderOrder = 3; R.ringMesh = m; R.town.scene.add(m);
   }
   function place(snap, dt = 1 / 60) {
@@ -660,6 +688,7 @@
     }
     R.arrived=!!g?.arrived;
     if(R.arrived){
+      if(R.routeHelp)R.routeHelp.hidden=true;
       R.arrow.hidden=true;R.dist.textContent=t('arrived');
       // A next-mission route may complete the original live story ticket by
       // walking there; a pin/arbitrary destination must never play a story.
@@ -680,6 +709,7 @@
     R.arrow.style.transform='rotate('+Math.atan2(A.y-B.y,(B.x-A.x)*R.camera.aspect)+'rad)';R.arrow.hidden=false;
   }
   function guide(ms) {
+    run?.updateOtto?.();
     const R = run, town = R.town, at = R.destination && town.targets[R.destination], C = Core();
     if(R.userNav){manualGuide(R,ms);return;}
     R.skip.hidden = !(R.walk && R.ticket && !R.launched && R.ticket.target === R.destination && tickets().still(R.ticket) && (R.ticket.mem || tickets().read()?.nonce === R.ticket.nonce));
@@ -719,7 +749,7 @@
     const e = R.e, town = R.town, dt = Math.min(Math.max(delta || 0, 0), .05), ms = performance.now();
     const cv = e.renderer.domElement, w = cv.clientWidth || cv.width, h = cv.clientHeight || cv.height;
     if (w && h && Math.abs(R.camera.aspect - w / h) > .002) { R.camera.aspect = w / h; R.camera.updateProjectionMatrix(); }
-    if(R.cityMap)return; // map open: freeze street inputs, traffic and the player's saved position
+    if(R.cityMap||R.shopOpen)return; // overlay open: freeze street inputs, traffic and the player's saved position
     if (!R.busy && dt > 0) step(dt, ms, true);
     const t0 = performance.now();
     e.renderer.render(town.scene, R.camera);
@@ -729,7 +759,7 @@
   /** One step of the walk (input, movement, traffic, people, the Fighter's pose, the camera, the HUD). QA calls it without a render. */
   function step(dt, ms, pose) {
     const R = run, C = Core(), town = R.town;
-    if(R.cityMap)return;
+    if(R.cityMap||R.shopOpen)return;
     {
       const K = R.keys;
       if (R.lookStick) {
@@ -788,11 +818,13 @@
     R.analog = keep; if (run === R && !R.closed) step(1 / 30, ms + 34, true); return snapshot() || { closed: true, launched: R.launched || null };
   }
   function close(how = 'map', ticket = null) {
-    const R = run; if (!R || R.closed) return; R.closed = true; save(); run = null;
+    const R = run; if (!R || R.closed) return;
+    if(R.shopOpen){game()?.close?.();R.shopOpen=false;}
+    R.closed = true; save(); run = null;
     const e = R.e, c = R.rig;
     try {
       if (e.fightIQDemo === R || (R.hold && e.fightIQDemo === R.hold)) e.fightIQDemo = null;
-      R.cityMap?.close();R.cityMap=null;
+      clearTimeout(R.routeHelpTimer);R.cityMap?.close();R.cityMap=null;
       R.unlisten?.(); e.renderer.domElement.removeEventListener('webglcontextlost', R.onLost);
       dropCarry(R);
       if (c) {
@@ -824,7 +856,7 @@
     const R = run; if (!R) return null;
     const P = R.perf;
     return { s: R.s && { x: +R.s.x.toFixed(2), z: +R.s.z.toFixed(2), ry: +R.s.ry.toFixed(3), walking: !!R.s.walking }, busy: !!R.busy, district: R.district || null, zone: R.zone || '',
-      time: R.time, destination: R.destination, mapOpen:!!R.cityMap, manual:R.userNav?{id:R.userNav.id,story:!!R.userNav.story,step:R.userNav.step||null,target:R.userNav.target,points:R.userNav.points.length}:null, story: R.story, walk: R.walk ? R.walk.step : null, goal: R.goal.textContent, carry: R.carry || null, ticket: R.ticket ? R.ticket.step : null, launched: R.launched || null, arrived: R.arrived, storyReturn: !R.back.hidden, distance: R.dist.textContent, yaw: R.camYaw ?? R.yaw, zoom: R.zoom, camDist: R.camD, camPitch: R.camP,
+      time: R.time, destination: R.destination, mapOpen:!!R.cityMap, shopOpen:!!R.shopOpen, manual:R.userNav?{id:R.userNav.id,story:!!R.userNav.story,step:R.userNav.step||null,target:R.userNav.target,points:R.userNav.points.length}:null, story: R.story, walk: R.walk ? R.walk.step : null, goal: R.goal.textContent, carry: R.carry || null, ticket: R.ticket ? R.ticket.step : null, launched: R.launched || null, arrived: R.arrived, storyReturn: !R.back.hidden, distance: R.dist.textContent, yaw: R.camYaw ?? R.yaw, zoom: R.zoom, camDist: R.camD, camPitch: R.camP,
       perf: { frames: P.n, meanMs: P.n ? +(P.sum / P.n * 1000).toFixed(1) : null, maxMs: +(P.max * 1000).toFixed(1), calls: P.calls, triangles: P.tris, cpuMs: P.cpu && +P.cpu.toFixed(1), buildMs: R.buildMs },
       town: R.town?.snapshot() || null };
   }

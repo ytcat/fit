@@ -215,6 +215,8 @@
       return r !== undefined && Math.abs(y - r) < .32;
     };
     const grid = C.grid({ ...field, walk });
+    const mountFairStaff=()=>window.FreeWalkVenueAttendants?.mountFair(scene,lay,grid,{tier,time:hour,scale:S})||null;
+    let fairStaff=keep.fairStaff=mountFairStaff();
     // Give the camera a little more clearance around the wheel's fixed
     // boarding platform. Use the deck footprint rather than the narrow
     // support beams, so the lift remains smooth across the full solid edge.
@@ -732,17 +734,18 @@
       containerDetail?.update(p);
       map.harbor?.update(p);
       map.update(dt, camera, renderer);
-      look?.update(dt, p, camera); places3d?.update(p, camera); dress?.update(p);
+      look?.update(dt, p, camera); places3d?.update(p, camera); dress?.update(p); fairStaff?.update(p,camera,time);
     }
     function snapshot() {
       return { cars: cars.map(c => ({ x: +(c.x ?? 0).toFixed(2), z: +(c.z ?? 0).toFixed(2), speed: +c.speed.toFixed(2), ry:+(c.ry ?? 0).toFixed(4), edge:c.e, dir:c.dir, arc:!!c.arc, waiting: !!c.waiting })), walkers: walkers.length, containerDetail: containerDetail?.snapshot() || [], harbor: map.harbor?.snapshot() || [],
-        grid: { nx: grid.nx, nz: grid.nz, cell: CELL, walkable: walk.reduce((n, v) => n + v, 0), pockets }, roads: { nodes: roads.nodes.length, edges: roads.edges.length, trafficEdges: trafficRoads.edges.length }, loops: loops.length, look: look?.stats() || null, dressing: dress?.stats() || null, sets: places3d ? { built: places3d.sets.map(s => s.id), models: places3d.models } : null, tiles, flocks: flocks.filter(Boolean).map(F => ({ x: +F.x.toFixed(1), z: +F.z.toFixed(1), flushed: F.flushed >= 0 })), msHeight: Math.round(msHeight), build: { ...ms, start: undefined }, parked: !!parkedAt, map: map.stats() };
+        grid: { nx: grid.nx, nz: grid.nz, cell: CELL, walkable: walk.reduce((n, v) => n + v, 0), pockets }, roads: { nodes: roads.nodes.length, edges: roads.edges.length, trafficEdges: trafficRoads.edges.length }, loops: loops.length, look: look?.stats() || null, dressing: dress?.stats() || null, fairAttendants:fairStaff?.stats()||null, sets: places3d ? { built: places3d.sets.map(s => s.id), models: places3d.models } : null, tiles, flocks: flocks.filter(Boolean).map(F => ({ x: +F.x.toFixed(1), z: +F.z.toFixed(1), flushed: F.flushed >= 0 })), msHeight: Math.round(msHeight), build: { ...ms, start: undefined }, parked: !!parkedAt, map: map.stats() };
     }
     /* ---- the same town again in this session (owner: the walk is opened often): closing parks it (its GPU copies freed, the
      * built town kept in memory for a few minutes); opening with the same time of day, language and tier resumes it. */
     let parkedAt = 0;
     function park() {
       parkedAt = performance.now();
+      fairStaff?.dispose();fairStaff=keep.fairStaff=null;
       try { look?.dispose(); } catch (x) { console.warn('walk look dispose', x); } look = null;
       try { dress?.dispose(); } catch (x) { console.warn('walk dressing dispose', x); } dress = null;
       const seen = new Set(); // GPU copies only: geometry, textures (the arrays and images stay; three uploads them again)
@@ -750,6 +753,7 @@
     }
     function resume(defer) { // defer: the caller warms up with ready()
       const t0 = performance.now(); parkedAt = 0;
+      fairStaff=keep.fairStaff=mountFairStaff();
       try { look = Look?.attach({ renderer, scene, map, time: hour, tier }) || null; } catch (x) { console.warn('walk look', x); look = null; }
       try { dress = Sets?.dressing?.({ map, scene, city: window.CityAssets?.cached?.(['props'], false), time: hour, tier }) || null; } catch (x) { console.warn('walk dressing', x); dress = null; }
       ms.resumed = Math.round(performance.now() - t0); if (!defer) ms.warm = warm(); ms.resumeTotal = Math.round(performance.now() - t0);
@@ -767,6 +771,7 @@
       for (const x of owned) x.dispose?.();
       for (const m of tileMeshes()) m.geometry.dispose();
       containerDetail?.dispose();
+      fairStaff?.dispose();fairStaff=keep.fairStaff=null;
       map.dispose();
     }
     const tileMeshes = () => map.group.children.filter(o => o.userData.tileOf);
@@ -787,7 +792,7 @@
     drop();
     const keep = {};
     let town;
-    try { town = buildTown(opts, keep); } catch (x) { try { keep.dress?.dispose(); keep.look?.dispose(); keep.sets?.dispose(); keep.map?.dispose(); } catch { /* already gone */ } throw x; }
+    try { town = buildTown(opts, keep); } catch (x) { try { keep.dress?.dispose(); keep.look?.dispose(); keep.sets?.dispose(); keep.fairStaff?.dispose(); keep.map?.dispose(); } catch { /* already gone */ } throw x; }
     // the mode calls dispose() when the walk closes: the town is parked instead (released for good later, or on a small device now)
     const destroy = town.dispose; town.destroy = destroy;
     town.dispose = () => {

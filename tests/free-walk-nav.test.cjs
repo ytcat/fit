@@ -21,7 +21,44 @@ assert.equal(nav.find(A,{x:200,z:220}),null);
 assert.equal(nav.find(A,A).distance,0);
 assert.equal(N.title(null,'he',()=> 'Wrong'),'נקודה במפה');
 assert.equal(N.text('en','go'),'Go');
+const dotted=N.mapDots([[0,0],[10,0],[10,20]],7);
+assert.deepEqual(dotted.dots,[[0,0,0],[7,0,7],[10,4,14],[10,11,21],[10,18,28]]);
+assert.equal(dotted.distance,30);
+for(const l of ['en','he','ru']){
+  assert.ok(N.text(l,'walkIntro').length>15);
+  assert.ok(N.text(l,'missionIntro').length>N.text(l,'walkIntro').length);
+}
 const corner=C.grid({nx:2,nz:2,cell:1,x0:0,z0:0,heights:new Float32Array(4),walk:Uint8Array.of(1,0,0,1)});
 assert.equal(N.visible(corner,{x:.5,z:.5},{x:1.5,z:1.5}),false);
 assert.equal(N.planner(corner).find({x:.5,z:.5},{x:1.5,z:1.5}),null);
 console.log('PASS map path uses the player grid, keeps exact open positions, never shortcuts through corners, and handles unreachable destinations');
+
+// The story determines the destination. The separate route planner supplies
+// the origin, regardless of which part of town is closest.
+const Adv=require('../adventure-progress.js'),Flow=require('../adventure/story-flow.js');
+const progressThrough=(last)=>{
+  const g={adventure:Adv.fresh(),stats:{}};
+  const i=Adv.dreamSteps.indexOf(last);
+  g.adventure.story.done=Adv.dreamSteps.slice(0,i+1);
+  if(i>=Adv.dreamSteps.indexOf('first_brick'))g.adventure.story.firstBrick='lost';
+  if(i>=Adv.dreamSteps.indexOf('first_brick'))g.adventure.missions.clean_gym={stars:3};
+  return g;
+};
+for(const [prior,step,target] of [
+  ['dream_arrival','dream_gym_talk','bruno'],
+  ['dream_apology','market_robber','market_stall'],
+  ['market_robber','buy_heavy_bag','otto'],
+  ['buy_heavy_bag','bag_drill','bruno'],
+  ['fight_prep','docks_fight','docks_quay'],
+  ['docks_fight','advanced_training','bruno']
+]){
+  const g=progressThrough(prior),expected={chapter:1,step,target,done:false};
+  assert.deepEqual(C.storyMission(g,Adv,Flow),expected);
+}
+assert.equal(C.storyMission(progressThrough(null),Adv,Flow).target,null,'unplayed arrival is a film, not a walking destination');
+const later=progressThrough('advanced_training');
+later.adventure.bosses.brick={wins:1,losses:0,free:false};
+assert.equal(C.storyMission(later,Adv,Flow).chapter,2);
+assert.ok(C.storyMission(later,Adv,Flow).step);
+assert.equal(C.storyMission(later,Adv,Flow).target,'market','new chapter resolves its own landmark');
+console.log('PASS real story progress gives Bruno, market, Otto, Docks and return, independently of route location');

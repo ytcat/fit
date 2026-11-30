@@ -101,3 +101,43 @@
 .fw-city-map .fw-map-next{flex:none;color:#ffe2db;border-color:#ab7066;background:#472e35;font-size:12px;max-width:50%}
 .fw-city-map .fw-map-next[aria-pressed=true]{color:#201715;background:#ffaaa1;border-color:#ffdad4}
 @media(max-height:550px) and (orientation:landscape){.fw-map-summary{align-items:stretch;flex-direction:column}.fw-city-map .fw-map-next{max-width:none}}
+
+/* Shared map/roaming family. Same optical sizing and touch area; accent is a color variant, not a bigger box. */
+.free-walk,.fw-city-map{
+  --fw-control-bg:var(--gr-surface-2,#253f4c);--fw-control-edge:var(--gr-border,#597580);
+  --fw-control-ink:var(--gr-text,#f6f3df);--fw-control-accent:#a1e2ce;--fw-control-accent-ink:#102630;
+}
+.fw-city-map button,.free-walk .fw-view-tools button{
+  box-sizing:border-box;height:var(--gr-control-h,44px);min-height:var(--gr-control-h,44px);min-width:var(--gr-control-h,44px);
+  padding-inline:10px;border:1px solid var(--fw-control-edge);border-radius:var(--gr-radius-s,9px);
+  background:var(--fw-control-bg);color:var(--fw-control-ink);font-weight:700;
+}
+.fw-city-map .fw-map-actions button:last-child,.fw-city-map .fw-map-next[aria-pressed=true]{
+  min-width:44px;border-color:#c7ffe9;background:var(--fw-control-accent);color:var(--fw-control-accent-ink);
+}
+.fw-city-map .fw-map-next{background:var(--fw-control-bg);color:var(--fw-control-ink);border-color:var(--fw-control-edge)}
+.free-walk .fw-zoom{padding:0;border:0;background:none;gap:4px}
+.free-walk .fw-nav{padding:1px 2px;border:0;background:none;text-shadow:0 1px 3px #06100d,0 0 6px #06100d}
+.free-walk .fw-arrow{width:26px;height:26px;color:#96ff91;filter:drop-shadow(0 0 4px #58f96ab8) drop-shadow(0 1px 2px #0b4619)}
+.free-walk .fw-arrow svg{width:26px;height:26px;fill:currentColor;stroke:#134d24;stroke-width:.9;stroke-linejoin:round}
+.free-walk .fw-route-help{
+  position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 108px);
+  left:max(10px,env(safe-area-inset-left));z-index:3;box-sizing:border-box;margin:0;
+  width:max-content;max-width:min(79vw,330px);padding:7px 10px;
+  font:700 12px/1.35 system-ui,sans-serif;color:#e2fff5;background:#192c37ed;
+  border-radius:9px;border:1px solid #506d77;pointer-events:none;
+}
+.free-walk .fw-route-help[hidden]{display:none}
+/* Optional story access, separate from finding a route. */
+.fw-city-map .fw-map-story{margin-inline-start:2px;white-space:nowrap}
+@media(max-width:575px){.fw-map-story{grid-column:2;justify-self:end}.fw-map-header{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto}.fw-map-tools{justify-self:end;grid-column:2;grid-row:1}.fw-map-header h2{grid-row:1 / span 2}}
+
+/* Physical Otto doorway action: keep it away from both virtual sticks. */
+.free-walk .fw-otto-door{
+  position:absolute;z-index:6;left:50%;bottom:calc(9.1rem + env(safe-area-inset-bottom));
+  transform:translateX(-50%);max-width:78vw;min-height:44px;padding:.58rem 1rem;
+  background:#241d19;color:#fff0ca;border:1px solid #d1a46a;border-radius:9px;
+  box-shadow:0 .23rem .8rem #0009;font:700 clamp(.84rem,2.9vw,1rem) system-ui,sans-serif;
+}
+.free-walk .fw-otto-door[hidden]{display:none}
+@media (orientation:landscape){.free-walk .fw-otto-door{bottom:calc(3.2rem + env(safe-area-inset-bottom));}}

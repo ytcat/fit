@@ -11,8 +11,29 @@ const {chromium}=require('playwright'),{serve,boot}=require('./serve.cjs');
    const page=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'});
    page.setDefaultTimeout(20000);
    const log=(label)=>console.log('map-test',lang,label);
-   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-   await boot(page,'http://127.0.0.1:'+server.address().port,lang,'City map QA');
+   const errors=[];page.on('pageerror',e=>{errors.push(e.message);if(process.env.GOTR_NAV_LOGIC_ONLY)log('page error: '+e.message);});
+   if(process.env.GOTR_NAV_LOGIC_ONLY)page.on('console',m=>{if(/free walk |MAP_BOOT/.test(m.text())&&m.type()!=='log')log(m.text());});
+   if(process.env.GOTR_NAV_LOGIC_ONLY==='1'){
+    // Run actual Three.js scene construction, projections, touch handlers and navigation,
+    // but reserve the shared software GPU for visual character verification.
+    await page.route('**/assets/vendor/three.min.js',async req=>{
+     const res=await req.fetch(),three=await res.text();
+     await req.fulfill({response:res,body:three+`;window.THREE.WebGLRenderer=class {
+      constructor(opts={}){this.domElement=opts.canvas||document.createElement('canvas');this.shadowMap={};this.capabilities={getMaxAnisotropy:()=>1};this.info={render:{calls:0,triangles:0,frame:0},programs:[]};this.width=this.height=1;this.ratio=1;this.viewport=new THREE.Vector4(0,0,1,1);}
+      setPixelRatio(r){this.ratio=r||1;}getPixelRatio(){return this.ratio;}
+      setSize(w,h,style=true){this.width=w;this.height=h;this.domElement.width=w*this.ratio;this.domElement.height=h*this.ratio;if(style){this.domElement.style.width=w+'px';this.domElement.style.height=h+'px';}}
+      getSize(v){return v.set(this.width,this.height);}getDrawingBufferSize(v){return v.set(this.domElement.width,this.domElement.height);}
+      render(){this.info.render.frame++;}compile(){}initTexture(){}dispose(){}forceContextLoss(){}
+      getRenderTarget(){return this.target||null;}setRenderTarget(v){this.target=v;}
+      getClearColor(o){return o.copy(this.clearColor||new THREE.Color(0));}
+      getClearAlpha(){return this.alpha??1;}setClearAlpha(v){this.alpha=v;}
+      setClearColor(c,a=1){this.clearColor=new THREE.Color(c);this.alpha=a;}
+      clear(){}getViewport(v){return v.copy(this.viewport);}setViewport(x,y,w,h){typeof x==='object'?this.viewport.copy(x):this.viewport.set(x,y,w,h);}
+      setScissor(){}setScissorTest(){}getContext(){return {getExtension:()=>null};}
+     };`});
+    });
+   }
+   log('booting');await boot(page,'http://127.0.0.1:'+server.address().port,lang,'City map QA');log('booted');
    await page.evaluate(()=>{
     // The map is a real visible canvas. Skip underlying renderer warmup in the software-GPU harness.
     app.engine.renderer.render=()=>{};
@@ -27,8 +48,13 @@ const {chromium}=require('playwright'),{serve,boot}=require('./serve.cjs');
     for(const id of AdventureProgress.dreamSteps){if(id==='dream_gym_talk')break;
      if(!AdventureProgress.dreamDone(g.store.game(),id))AdventureOldTown.devSkip(ctx,id);}
     document.querySelectorAll('dialog[open]').forEach(d=>d.close());AdventureOldTown.closeBeat();
-    return FreeWalk.open({walk:'dream_gym_talk',look:'day'});
+    window.initialWalkPromise=FreeWalk.open({walk:'dream_gym_talk',look:'day'}).then(ok=>{window.initialWalkOK=ok;return ok;}).catch(e=>{window.initialWalkError=String(e);});
+    return true;
    });
+   log('initiated street');
+   try{await page.waitForFunction(()=>window.initialWalkOK!==undefined||window.initialWalkError,null,{timeout:70000});}
+   catch(e){console.error(await page.evaluate(()=>({notice:document.querySelector('.fw-notice')?.textContent,active:FreeWalk.playing,asset:!!GlorylandMap,profile:ringfighterGame.store.current()?.id})));throw e;}
+   assert.ok(await page.evaluate(()=>window.initialWalkOK), 'street should open with active mission');
    await page.waitForFunction(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy,null,{timeout:120000});
    const a=await page.evaluate(()=>{
     const t=FreeWalk.qa.town,p=t.targets.market_stall;
@@ -101,29 +127,15 @@ const {chromium}=require('playwright'),{serve,boot}=require('./serve.cjs');
    const aimed=await page.evaluate(()=>FreeWalk.snapshot());
    assert.equal(aimed.manual.id,'bruno');assert.equal(aimed.manual.story,true);
    assert.equal(aimed.ticket,a.ticket);assert.equal(aimed.s.x,a.s.x);assert.equal(aimed.s.z,a.s.z);
+   const how=page.locator('.fw-route-help');
+   assert.ok(await how.isVisible(),'Go reveals guide instructions over the unchanged street');
+   assert.equal(await how.textContent(),await page.evaluate(l=>FreeWalkNav.text(l,'missionIntro'),lang));
+   const arrow=await page.locator('.fw-arrow').boundingBox();assert.ok(arrow&&arrow.width>=25&&arrow.height>=25);
+
    await exit.tap();
    await map.locator('.fw-map-tools button').last().tap();
    assert.ok(!(await page.evaluate(()=>FreeWalk.snapshot().mapOpen)));
    if(lang==='en'){
-    // Real Adventure three-dimensional map -> Whole city -> Fair pin ->
-    // exact route preview from persisted player position -> Go.
-    const from=await page.evaluate(()=>{const s=FreeWalk.snapshot().s;FreeWalk.close('quiet');return s;});
-    await page.evaluate(()=>{
-     const R=THREE.WebGLRenderer;THREE.WebGLRenderer=class extends R{constructor(o){super(o);this.render=()=>{};}};
-     ringfighterGame.open('adventure',{onReady:()=>{window.navMapReady=true;}});
-    });
-    log('opening Adventure map');await page.waitForFunction(()=>window.navMapReady===true,null,{timeout:90000});
-    log('Adventure ready');await page.getByRole('button',{name:'Whole city',exact:true}).tap();log('whole city tapped');
-    await page.waitForFunction(()=>!document.querySelector('.adv-player-spot')?.hidden);
-    const fair=page.locator('.adv-pin[data-place=fair]');
-    log('player marker visible');await fair.waitFor({state:'visible',timeout:15000});
-    log('Fair pin visible');await fair.tap();log('Fair pin tapped');
-    await page.waitForFunction(()=>FreeWalk.snapshot()?.mapOpen&&!document.querySelector('.fw-map-actions button:last-child').disabled,null,{timeout:120000});
-    const here=await page.evaluate(()=>FreeWalk.snapshot().s);
-    assert.equal(here.x,from.x);assert.equal(here.z,from.z);
-    assert.match(await map.locator('.fw-map-caption').textContent(),/Fairground/);
-    await go.tap();assert.equal(await page.evaluate(()=>FreeWalk.snapshot()?.manual?.id),'fair');
-    console.log('PASS full Adventure map marker and named pick opens routed walk from saved position');
     // Advance the real Adventure profile without playing the unrelated timed activities.
     // Movement origin is varied even when it is nowhere near the prior story target.
     for(const [step,id,origin,prior] of [
@@ -155,6 +167,29 @@ const {chromium}=require('playwright'),{serve,boot}=require('./serve.cjs');
      assert.equal(guided.manual.id,id);assert.equal(guided.manual.step,step);assert.equal(guided.s.x,start.x);assert.equal(guided.s.z,start.z);
      log('live story '+step+' → '+id+' from '+origin);
     }
+    // Real Adventure three-dimensional map -> Whole city -> Fair pin ->
+    // exact route preview from persisted player position -> Go.
+    const from=await page.evaluate(()=>{const s=FreeWalk.snapshot().s;FreeWalk.close('quiet');return s;});
+    await page.evaluate(()=>{
+     const R=THREE.WebGLRenderer;THREE.WebGLRenderer=class extends R{constructor(o){super(o);this.render=()=>{};}};
+     ringfighterGame.open('adventure',{onReady:()=>{window.navMapReady=true;}});
+    });
+    log('opening Adventure map');await page.waitForFunction(()=>window.navMapReady===true,null,{timeout:90000});
+    log('Adventure ready');await page.getByRole('button',{name:'Whole city',exact:true}).tap();log('whole city tapped');
+    await page.waitForFunction(()=>!document.querySelector('.adv-player-spot')?.hidden);
+    const fair=page.locator('.adv-pin[data-place=fair]');
+    log('player marker visible');await fair.waitFor({state:'visible',timeout:15000});
+    log('Fair pin visible');
+    await page.evaluate(()=>{const open=FreeWalk.open;FreeWalk.open=(...a)=>{window.nav3dCalled=a[0];return open(...a).then(ok=>{window.nav3dOK=ok;return ok;}).catch(e=>{window.nav3dFail=String(e);throw e;});};});
+    await fair.tap();log('Fair pin tapped');
+    try{await page.waitForFunction(()=>FreeWalk.snapshot()?.mapOpen&&!document.querySelector('.fw-map-actions button:last-child')?.disabled,null,{timeout:80000});}
+    catch(e){console.error(await page.evaluate(()=>({called:window.nav3dCalled,ok:window.nav3dOK,fail:window.nav3dFail,active:FreeWalk.playing,scenario:FreeWalk.snapshot()?.walk,caption:document.querySelector('.fw-map-caption')?.textContent,notice:document.querySelector('.fw-notice')?.textContent,routeFrom:routeQA?.from,routeTo:routeQA?.to,currentDialog:ringfighterGame.modalTab})));throw e;}
+    const here=await page.evaluate(()=>FreeWalk.snapshot().s);
+    assert.equal(here.x,from.x);assert.equal(here.z,from.z);
+    assert.match(await map.locator('.fw-map-caption').textContent(),/Fairground/);
+    await go.tap();assert.equal(await page.evaluate(()=>FreeWalk.snapshot()?.manual?.id),'fair');
+    console.log('PASS full Adventure map marker and named pick opens routed walk from saved position');
+
    }
    assert.deepEqual(errors,[]);
    console.log('PASS market → fair',width,height,lang,JSON.stringify(route));await page.close();

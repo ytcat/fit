@@ -11,6 +11,12 @@
  // Belt-slot items are designed boxing-trunk waistbands (GOTR-0030); ids, prices and saves are unchanged.
  const waistbands={en:{default:'Gold pinstripe',midnight:'Navy racing stripe',jade:'Jade chevron',sunrise:'Sunrise wordmark'},he:{default:'פסי זהב',midnight:'פס מרוץ כחול',jade:'זיגזג ירקן',sunrise:'זריחה עם כיתוב'},ru:{default:'Золотая полоска',midnight:'Синяя с полосой',jade:'Нефритовый зигзаг',sunrise:'Рассвет с надписью'}};
  const catalog=slots.flatMap(slot=>palette.map(([variant,price,color])=>({id:slot+'_'+variant,slot,variant,price,color:variant==='default'?{gloves:0xc53d32,shorts:0x202535,boots:0x202535,belt:0xd8ad4a}[slot]:color,species:[...species],name:(slot==='belt'?'Waistband · '+waistbands.en[variant]:slot[0].toUpperCase()+slot.slice(1)+' · '+variant),names:slot==='belt'?{en:'Waistband · '+waistbands.en[variant],he:'רצועת מותניים · '+waistbands.he[variant],ru:'Пояс шорт · '+waistbands.ru[variant]}:{en:slot+' · '+variant,he:({gloves:'כפפות',shorts:'מכנסיים',boots:'נעליים'}[slot])+' · '+({default:'בסיס',midnight:'חצות',jade:'ירקן',sunrise:'זריחה'}[variant]),ru:({gloves:'Перчатки',shorts:'Шорты',boots:'Ботинки'}[slot])+' · '+({default:'базовый',midnight:'полночь',jade:'нефрит',sunrise:'рассвет'}[variant])}})));
+ // Otto's same-store stock: ordinary gear IDs use the same wallet, inventory and equipment actions.
+ catalog.push(
+  {id:'gloves_otto_crimson',slot:'gloves',variant:'otto_crimson',price:40,color:0xb9222c,species:[...species],ottoStock:true,
+   name:'Otto’s Crimson Gloves',names:{en:'Crimson gloves',he:'כפפות ארגמן',ru:'Багровые перчатки'}},
+  {id:'belt_otto_brass',slot:'belt',variant:'otto_brass',price:55,color:0xb99152,species:[...species],ottoStock:true,
+   name:'Otto’s Brass-Trim Belt',names:{en:'Brass-trim belt',he:'חגורה בגימור פליז',ru:'Пояс с латунной отделкой'}});
  const delivery=typeof module!=='undefined'?require('./adventure/story/gym-delivery-core.js'):window.GymDeliveryCore;
  const deliverySlots={glove:'gloves',boot:'boots',shorts:'shorts'};
  for(const item of delivery?.ITEMS||[])if(deliverySlots[item.family]){

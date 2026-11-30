@@ -3,7 +3,7 @@
  * buttons that open the matching existing activity. The map script is loaded and built only when the
  * tab opens, and everything (renderer, GPU memory, listeners) is released when the dialog closes. */
 (() => {
-  const MAP_SRC = './adventure/gloryland-map.js?v=202611300205';
+  const MAP_SRC = './adventure/gloryland-map.js?v=20261130rd205';
   const L = (en, he, ru) => ({ en, he, ru });
   const copy = {
     en: { loading: 'Building Gloryland…', failed: 'The map could not start on this device.', chapter: 'Chapter', side: 'Side zone', place: 'Chapter 4 place', coach: 'Coach', boss: 'Boss', entry: 'entry level', soon: 'Missions are coming next. For now everything is open: train or fight here freely.', sideSoon: 'Side missions come later. You can still fight a free bout.', train: 'Train', fight: 'Fight', day: 'Day', night: 'Night', all: 'Whole city', hint: 'Tap a place to travel there.', close: 'Back to map', more: 'Details', sq: 'Side quest', sqNote: 'Optional bonus zone' },
@@ -123,27 +123,30 @@
       return out;
     }
     let routeTimers = [], routeGroup = null, routeMarks = [];
-    // Route markers are real 3D discs on the road (depth-tested: buildings hide them), gold with a dark rim, popping in one by one.
+    // Route markers are real 3D discs on the road (depth-tested: buildings hide them), blue with a dark rim, appearing one by one.
     function clearRoute3d() { if (routeGroup) { scene?.remove(routeGroup); routeGroup.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); } routeGroup = null; routeMarks = []; }
     function playRoute(n, story) {
       const a = map?.places.find(q => q.id === CHAPTER_PIN[n]), b = map?.places.find(q => q.id === CHAPTER_PIN[n + 1]); if (!a || !b || !scene) return false;
       routeTimers.forEach(clearTimeout); routeTimers = []; clearRoute3d(); pins.forEach(q => q.el.classList.remove('adv-nextpin'));
-      // along the streets (A* on the road network, preferring streets the default camera can see); a straight line only if the places are not connected
-      const path = map.route?.(a.anchor, b.anchor), line = path && path.length > 3 ? path : [[a.anchor.x, a.anchor.z], [b.anchor.x, b.anchor.z]], count = Math.max(8, Math.min(16, Math.round(line.length / 6)));
-      routeGroup = new THREE.Group(); const rim = new THREE.MeshBasicMaterial({ color: 0x1a1206 }), gold = new THREE.MeshBasicMaterial({ color: 0xf4c152 });
-      const g1 = new THREE.CylinderGeometry(2.1, 2.1, .1, 20), g2 = new THREE.CylinderGeometry(1.5, 1.5, .16, 20);
-      const pts = [line[0], ...along(line, count), line[line.length - 1]]; // first and last sit at the pin bases
-      for (const [x, z] of pts) { const m = new THREE.Group(); m.add(new THREE.Mesh(g1, rim), new THREE.Mesh(g2, gold)); m.position.set(x, .8, z); m.scale.setScalar(.001); m.visible = false; routeGroup.add(m); routeMarks.push({ m, t0: 0 }); }
+      // Keep chapter previews on the mapped street graph, even if a path has only one turn.
+      const S=map.layout.scale===1?3:map.layout.scale||3;
+      const origin=playerAt?{x:playerAt.x/S,z:playerAt.z/S}:a.anchor, path=map.route?.(origin,b.anchor);
+      if(!path||path.length<2)return false;
+      const line=path,count=Math.max(12,Math.min(42,Math.round(line.length*.65)));
+      routeGroup = new THREE.Group(); const rim = new THREE.MeshBasicMaterial({ color: 0x14314d }), blue = new THREE.MeshBasicMaterial({ color: 0x76d5ff });
+      const g1 = new THREE.CylinderGeometry(.38,.38,.035,12), g2 = new THREE.CylinderGeometry(.27,.27,.05,12);
+      const pts = [line[0], ...along(line,count), line[line.length-1]];
+      for (const [x,z] of pts) { const m=new THREE.Group();m.add(new THREE.Mesh(g1,rim),new THREE.Mesh(g2,blue));m.position.set(x,map.layout.blockY+.08,z);m.scale.setScalar(.001);m.visible=false;routeGroup.add(m);routeMarks.push({m,t0:0}); }
       scene.add(routeGroup);
       fly({ x: (a.anchor.x + b.anchor.x) / 2, z: (a.anchor.z + b.anchor.z) / 2, dist: Math.min(300, 90 + a.anchor.distanceTo(b.anchor) * 1.1) });
-      const step = reduced ? 0 : 150;
+      const step = reduced ? 0 : 42;
       routeMarks.forEach((d, i) => routeTimers.push(setTimeout(() => { if (!alive) return; d.m.visible = true; d.t0 = performance.now(); if (reduced) d.t0 = -1e9; dirty = true; }, reduced ? 0 : 500 + i * step)));
       routeTimers.push(setTimeout(() => { if (!alive) return; pins.find(q => q.p === b)?.el.classList.add('adv-nextpin'); modal.dataset.route = String(n); modal.dataset.routeDots = String(routeMarks.length); if (story && window.AdventureOldTown) setTimeout(() => { if (!alive) return; AdventureOldTown.titleCard(AdventureOldTown.chapterTitle(n + 1), 2000, () => { if (alive) select(b); }); }, 700); }, reduced ? 0 : 500 + routeMarks.length * step + 150));
       flag(n, true); dirty = true; return true;
     }
     function animateRoute(now) {
-      if (!routeMarks.length) return; const base = Math.max(.7, cam.dist / 170);
-      for (const d of routeMarks) { if (!d.t0) continue; const k = Math.min(1, (now - d.t0) / 350), pop = k < .6 ? k / .6 * 1.7 : 1.7 - (k - .6) / .4 * .7; d.m.scale.setScalar(Math.max(.001, pop * base)); }
+      if (!routeMarks.length) return; const base = Math.max(.7,Math.min(1.42,cam.dist/160));
+      for (const d of routeMarks) { if (!d.t0) continue; const k = Math.min(1, (now - d.t0) / 140), pop = .25+.75*k; d.m.scale.setScalar(Math.max(.001, pop * base)); }
     }
     function checkRoute() { const A = P(), g = game(); if (!A || !g) return; for (let n = 1; n <= 4; n++) if (A.bossWon(g, A.chapters[n - 1].boss) && !flag(n)) { playRoute(n, true); return; } }
     function makePins() {
