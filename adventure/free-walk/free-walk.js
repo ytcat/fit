@@ -1005,7 +1005,7 @@
       place(false, dt);
       if (ms - R.last.hud > 400) { R.last.hud = ms; const p = C.district(R.s.x, R.s.z, town.places); const name = p ? placeName(p.id) : t('outskirts'); R.zone = name; R.district = p?.id || null; }
       if (!R.maze?.active && ms - R.last.guide > 200) { R.last.guide = ms; guide(ms); }
-      else if (!R.maze?.active && !R.arrow.hidden && R.arrowPoint) paintArrow(R);
+      else if (!R.maze?.active && R.arrowPoint && R.arrow && !R.arrow.hidden) paintArrow(R);
       if (ms - R.last.save > 1000) { R.last.save = ms; save(); }
     }
   }
@@ -1048,11 +1048,7 @@
     paintEntry();
     if (how === 'quiet') return;
     if (how === 'at-gym' && ticket) { // already here: the same ticket and quest confirmation, without opening the map
-      const g = game();
-      if (g && tickets().still(ticket)) window.AdventureOldTown?.start({
-        store: g.store, startFight: g.startFight, startTraining: g.startTraining,
-        change: async a => { const res = await (g.store.actionAsync?.(a) ?? g.store.gameAction(a)); if (res.ok) g.apply?.(); return res.ok; }
-      }, ticket.step);
+      window.AdventureOldTown?.startFromStreet?.(ticket);
       return;
     }
     if (how === 'quest' && ticket) { // the quest card's own action for that step (its confirmations, films and rewards)

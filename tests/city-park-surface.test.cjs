@@ -15,7 +15,8 @@ const baseline={random:0.41241261176764965,triangles:264,farSha:'676ea06e02aa4df
 const cur=open(fs.readFileSync(path,'utf8'));
 const pavement=cur.patterns({createPattern:canvas=>canvas});
 assert.equal(pavement.asphalt.draws[0],'#4d5661');
-assert.equal(pavement.sidewalk.draws[0],'#ded7c8');
+assert.equal(pavement.sidewalk.draws[0],'#aba79d','new route uses the intended concrete-flag mortar');
+assert.equal(new Set(['sidewalk','coastwalk','neonwalk','marketwalk'].map(k=>pavement[k].draws[0])).size,4,'district paving still has distinct materials');
 assert.ok(new Set(pavement.asphalt.draws).size>=6&&new Set(pavement.sidewalk.draws).size>=7);
 assert.equal(pavement.oldtown.draws[0],'#a59a8a');
 assert.equal(pavement.oldtown.filledPaths.length,27,'24 irregular beveled stones plus 3 exact side wraps');

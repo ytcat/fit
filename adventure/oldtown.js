@@ -615,6 +615,10 @@
   }
   // Older entry point (Next bar, tests, QA): a story step goes through its BEFORE beat when it is a story step.
   function start(ctx, id) { if (SF()?.find(id) && SF().playable(ctx.store.game(), id)) { if (!before(ctx, id)) launch(ctx, id); } else launch(ctx, id); }
+  function startFromStreet(ticket) {
+    if(!rg()?.store || window.StoryScenes?.playing || !FWalk()?.tickets()?.still(ticket))return false;
+    start(gameCtx(),ticket.step);return true;
+  }
   function sceneDone(id, res) {
     const g = rg()?.store?.game(), got = res?.mission?.stars ?? res?.saved?.stars;
     if (res?.skipped && got == null && starsOf(g, id) === snaps[id]?.stars) { openMap(CH[chapterOfId(id)]?.pin); return; }
@@ -883,5 +887,5 @@
     rest.push(sofar);
     return { tiles: [], rest, quest, goal: null, primary: null, recap: null };
   }
-  window.AdventureOldTown = { devSkipAction, devSkip, devMode, recordStory, storyFightStart, storyFightDone, playFilm, shop, before, afterBeat, chapterSummary, launch, closeBeat, onOpen, chapterIntro, titleCard, chapterTitle, SHORT, CH, BOSS, toastLog, reward, render, start, bossStart, goalText, leave, defs: DEFS, get run() { return run; }, copy };
+  window.AdventureOldTown = { devSkipAction, devSkip, devMode, recordStory, storyFightStart, storyFightDone, playFilm, shop, before, afterBeat, chapterSummary, launch, closeBeat, onOpen, chapterIntro, titleCard, chapterTitle, SHORT, CH, BOSS, toastLog, reward, render, start, startFromStreet, bossStart, goalText, leave, defs: DEFS, get run() { return run; }, copy };
 })();

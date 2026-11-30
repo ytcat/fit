@@ -11,8 +11,9 @@ process.chdir(path.join(__dirname, '..'));
   const src = fs.readFileSync('adventure/oldtown.js', 'utf8'), a = src.indexOf('function storyFightDone('), b = src.indexOf('\n  }\n', a), body = src.slice(a, b);
   assert.ok(a > 0 && b > a, 'storyFightDone found');
   const calls = body.split('\n').filter(l => /RinglessVenues\?*\.release|handBack\(\)/.test(l) && !/^\s*\/\//.test(l));
-  for (const l of calls) assert.ok(/const handBack = \(\) =>/.test(l) || /setTimeout\(\(\) => \{ handBack\(\);/.test(l), 'release only at the start of the deferred step: ' + l.trim());
-  assert.equal(calls.filter(l => /setTimeout\(\(\) => \{ handBack\(\);/.test(l)).length, 2, 'both outcomes (film, map) hand the gear back in their own step');
+  const deferredRelease = /setTimeout\(\(\) => \{ (?:if \(firstBrick && !currentBout\(r\)\) return; )?handBack\(\);/;
+  for (const l of calls) assert.ok(/const handBack = \(\) =>/.test(l) || deferredRelease.test(l), 'release only at the start of the deferred step: ' + l.trim());
+  assert.equal(calls.filter(l => deferredRelease.test(l)).length, 2, 'both outcomes (film, map) hand the gear back in their own step');
   assert.ok(!/else \{ restoreCast\(r\); setTimeout/.test(body), 'the Opponent stays the story character until the map covers the bout');
   console.log('PASS part 1: storyFightDone keeps the ringless look until the next screen');
 }
@@ -24,7 +25,7 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
   fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); });
 (async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r)); const url = `http://127.0.0.1:${server.address().port}/`;
-  const browser = await chromium.launch({ args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ executablePath: process.env.GOTR_CHROMIUM_EXECUTABLE, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
   try {
     for (const outcome of ['win', 'loss']) {
       const p = await browser.newPage({ viewport: { width: 393, height: 852 } }), errors = [];
