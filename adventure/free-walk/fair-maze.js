@@ -10,7 +10,7 @@
   const page = nonce();
   const point = (p, S) => ({ x:p.x*S, z:p.z*S });
   const dist = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
-  function mount({host, store, layout, S, lang, position, relocate, accessible}) {
+  function mount({host, store, layout, S, lang, position, relocate, accessible, entryRing}) {
     if (!store?.current?.() || !window.FairMazeDomain || !layout?.bounds) return null;
     const {FEE} = window.FairMazeDomain, profile = store.current().id;
     const entrance = point(layout.entrance,S), start = point(layout.start,S),
@@ -41,7 +41,9 @@
       return true;
     }
     function paint() {
-      const near=(!accessible||accessible(start))&&dist(position(),entrance)<.92*S,t=words[lang()]||words.en;
+      const ready=(!accessible||accessible(start)), metres=dist(position(),entrance);
+      if (entryRing) entryRing.visible=!closed&&ready&&!attempt&&metres<16;
+      const near=ready&&metres<.92*S,t=words[lang()]||words.en;
       const time=attempt ? Math.max(0,Math.ceil((attempt.ends-Date.now())/1000)) : 0;
       const showing=until>Date.now(), visible=near||!!attempt||showing;
       const next=[lang(),visible,dialog,result,showing,failed,time,pending,!!attempt,attempt?.checkpoint,near].join('|');

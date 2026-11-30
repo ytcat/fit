@@ -102,6 +102,24 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
  await winner.waitForFunction(()=>document.querySelector('.fw-maze p')?.textContent.includes('זכיתם'));
  assert.equal((await status(winner)).wallet,bal+10);
 
+ const poor=await mk();
+ await poor.evaluate(async()=>{
+  await db.withWrite(()=>db.create('No earned fare'));
+  window.marker={visible:false};window.moves=0;window.pos={x:83,z:-3.54};
+  window.poorHUD=FairMaze.mount({host:document.body,store:db,S:1,lang:()=>'en',position:()=>pos,
+   entryRing:marker,relocate:()=>{moves++;},accessible:()=>true,
+   layout:{entrance:{x:89.48,z:-3.54},start:{x:90.52,z:-3.54},checkpoint:{x:99.88,z:-2.5},exit:{x:89.48,z:-.42},bounds:{x0:90,x1:101.44,z0:-5.1,z1:1.14}}});
+  for(let x=83;x<89.49;x+=.01){pos.x=x;poorHUD.tick();}
+ });
+ const passage=await poor.evaluate(()=>({wallet:db.wallet().coins,moves,marker:marker.visible,active:poorHUD.active}));
+ assert.deepEqual(passage,{wallet:0,moves:0,marker:true,active:false});
+ await press(poor);
+ await poor.getByText('You need 5 earned coins to enter.',{exact:true}).waitFor();
+ assert.deepEqual(await poor.evaluate(()=>({wallet:db.wallet().coins,moves,marker:marker.visible,active:poorHUD.active})),passage);
+ await poor.getByRole('button',{name:'Cancel',exact:true}).click();
+ await poor.evaluate(()=>{pos.x=58;poorHUD.tick();});
+ assert.equal(await poor.evaluate(()=>marker.visible),false);
+ console.log('PASS proximity shows cue without relocation or payment; insufficient earned fare is rejected');
  console.log('PASS two same-save tabs, independent save, concurrent shop + award + checkpoint, single payout and orphan recovery');
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

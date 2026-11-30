@@ -668,20 +668,23 @@
     const hash = (x, z) => Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
     const mf = L.marketFrame, inMarket = (x, z) => { const [u, w] = marketUW(mf, x / S, z / S); return u > -6 && u < 56 && Math.abs(w) < 16; };
     /** One kind: the map's instanced mesh `src` and its list, drawn near by `parts` [{ geometry, material }] instanced. */
-    function kind(src, parts, place, MAX) {
+    function kind(src, parts, place, MAX, label=src?.mesh?.name) {
       if (!src?.mesh || !src.list?.length || !parts.length) return;
       const orig = src.list.map((o, i) => { const m = new THREE.Matrix4(); src.mesh.getMatrixAt(i, m); return m; });
       // positions and the detailed piece's turn and size, worked out once (the refresh only measures distances)
       const xs = new Float32Array(src.list.length), zs = new Float32Array(src.list.length), q = src.list.map((o, i) => { xs[i] = o.x * S; zs[i] = o.z * S; return orig[i].elements[0] !== 0 ? place(o, xs[i], zs[i]) : null; });
       const meshes = parts.map(({ geometry, material, cast = true, before }) => { const im = new THREE.InstancedMesh(geometry, material, MAX); im.count = 0; im.frustumCulled = false; im.castShadow = cast; im.receiveShadow = true; im.name = 'street detail'; if (before) im.onBeforeRender = before; scene.add(im); made.push(im); return im; });
-      kinds.push({ src, orig, meshes, xs, zs, q, MAX, shown: new Set() });
+      kinds.push({ src, orig, meshes, xs, zs, q, MAX, label, shown: new Set() });
     }
-    // trees: the Old Town shade tree, Market Row's narrow tree (by district, as on the map)
-    for (const form of ['broad', 'upright']) {
+    // Keep the same 36 close-detail tree slots, now shared by a variety of
+    // crowns. Only existing unretired park trunks can become a willow.
+    const forms=window.CityTrees.FORMS.includes('willow')?[['broad',18],['upright',12],['willow',6]]:[['broad',22],['upright',14]];
+    const treeForm=(o,x,z)=>forms.length===3&&o.parkTone&&hash(x+19,z-31)<.52?'willow':inMarket(x,z)?'upright':'broad';
+    for (const [form,MAX] of forms) {
       const T = window.CityTrees.template(form), wood = window.CityTrees.mesh(T.wood, 'tree wood', 'wood'), leaf = window.CityTrees.mesh(T.leaf, 'tree leaves', 'leaf');
-      const up = form === 'upright';
+      const up = form === 'upright', willow=form==='willow';
       kind(inst.trees, [{ geometry: wood.geometry, material: wood.material }, { geometry: leaf.geometry, material: leaf.material, before: leaf.onBeforeRender }],
-        (o, x, z) => (inMarket(x, z) === up) ? { s: (o.s || 1) * (up ? 1.75 : 1.6) * (.92 + .16 * hash(x, z)), ry: hash(z, x) * 6.283, sx: .84 + .33 * hash(x + 4, z), sy: .90 + .23 * hash(x, z + 7) } : null, up ? 14 : 22);
+        (o, x, z) => treeForm(o,x,z)===form ? { s: (o.s || 1) * (up ? 1.75 : willow ? 1.54 : 1.6) * (.92 + .16 * hash(x, z)), ry: hash(z, x) * 6.283, sx: .84 + .33 * hash(x + 4, z), sy: .90 + .23 * hash(x, z + 7) } : null, MAX, form);
     }
     // street lamps: the Blender lamp (street-props.py); lantern glass lit at dusk and at night
     const kit = window.CityAssets?.propKit?.(city), lampParts = kit?.get('Lamp');
@@ -713,7 +716,7 @@
       }
     }
     function dispose() { for (const k of kinds) { for (const i of k.shown) k.src.mesh.setMatrixAt(i, k.orig[i]); k.src.mesh.instanceMatrix.needsUpdate = true; } for (const m of made) { if (m.isObject3D) { scene.remove(m); m.geometry?.dispose(); m.material?.dispose?.(); } else m.dispose(); } }
-    const stats = () => kinds.map(k => ({ kind: k.src.mesh.name, shown: k.shown.size }));
+    const stats = () => kinds.map(k => ({ kind: k.src.mesh.name, form:k.label, shown: k.shown.size }));
     return { update, dispose, stats };
   }
 

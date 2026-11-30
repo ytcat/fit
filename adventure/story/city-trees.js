@@ -23,7 +23,10 @@
       leaves: ['#6a9a3e', '#77a646', '#5b8a37', '#86b250', '#6f9c40', '#62923b'], bark: ['#6e5642', '#5b4636'] },
     upright: { ref: 4.4, trunk: 1.45, r0: .12, crown: [0, 3.05, 0], rad: [1.02, 1.78, 1.0], limbs: 4, lean: [.32, .55], limb: [1.2, 1.5], twigs: [2, 3], twig: [.5, .75],
       clumps: 92, inner: 18, perClump: [8, 10], leafLen: [.22, .32], seed: 19,
-      leaves: ['#5c8c40', '#679a48', '#517f39', '#74a650', '#5e8c3f'], bark: ['#6a5644', '#584636'] }
+      leaves: ['#5c8c40', '#679a48', '#517f39', '#74a650', '#5e8c3f'], bark: ['#6a5644', '#584636'] },
+    willow: { ref: 4.15, trunk: 1.82, r0: .14, crown: [.24, 2.85, -.12], rad: [1.82, 1.32, 1.47], limbs: 5, lean: [.91, 1.25], limb: [1.19, 1.51], twigs: [1, 2], twig: [.46, .74],
+      clumps: 112, inner: 20, perClump: [6, 8], leafLen: [.43, .76], droop: .61, seed: 58,
+      leaves: ['#657942', '#80974c', '#52673e', '#8b9c58', '#6b8a52'], bark: ['#786a56', '#5a4b3a'] }
   };
   const cache = new Map();
   const col = hex => { const c = new THREE.Color(hex); if (c.convertSRGBToLinear) c.convertSRGBToLinear(); return [c.r, c.g, c.b]; };
@@ -85,12 +88,13 @@
       const deep = anchors.length >= F.clumps - F.inner, t = rnd(0, TAU), y = rnd(-.55, 1), r = Math.sqrt(1 - y * y), k = deep ? rnd(.35, .7) : rnd(.74, 1.0);
       anchors.push(new V(cen.x + Math.cos(t) * r * rad.x * k, cen.y + y * rad.y * k, cen.z + Math.sin(t) * r * rad.z * k));
     }
-    const up = new V(0, 1, 0), tmp = new V();
+    const up = new V(0, 1, 0), fall = new V(0, -1, 0), tmp = new V();
     for (let a = 0; a < anchors.length; a++) {
       const q = anchors[a], out = crownNormal(q), c0 = pal[Math.floor(rnd(0, pal.length)) % pal.length], n = Math.round(rnd(F.perClump[0], F.perClump[1]));
       for (let k = 0; k < n; k++) {
         const dir = new V(rnd(-1, 1), rnd(-.7, 1), rnd(-1, 1)).normalize().addScaledVector(out, .6).normalize();
-        const len = rnd(F.leafLen[0], F.leafLen[1]), wdt = len * rnd(.46, .6), B = new V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(.2).add(q).addScaledVector(dir, rnd(0, .1)); // scattered round the clump, not a star
+        if(F.droop)dir.lerp(fall,F.droop).normalize();
+        const len = rnd(F.leafLen[0], F.leafLen[1]), wdt = len * (F.droop ? rnd(.17,.25) : rnd(.46, .6)), B = new V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(.2).add(q).addScaledVector(dir, rnd(0, .1)); // scattered round the clump, not a star
         const T = new V().copy(B).addScaledVector(dir, len);
         const side = tmp.crossVectors(dir, Math.abs(dir.y) > .95 ? new V(1, 0, 0) : up).normalize().applyAxisAngle(dir, rnd(-.9, .9));
         const M1 = new V().copy(B).addScaledVector(dir, len * .42).addScaledVector(side, wdt / 2), M2 = new V().copy(B).addScaledVector(dir, len * .42).addScaledVector(side, -wdt / 2);

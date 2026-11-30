@@ -1,0 +1,12 @@
+# Walking city roof joins
+
+Based on verified DEV 2.07 `89169b6e1b7234afdf2e4dc079e450f8f60fcd53`. Road-level upward views of shared sloped roofs could show sky where the roof should be visible: the upper mesh was intentionally one-sided, hip roofs had one vertical fascia strip without soffits, and gable closures stopped at a fixed `h-.1` regardless of pitch. These source-level defects were reproduced against the prior geometry. The exact photographed user location is not asserted.
+
+Generated hipped Old Town, Market and suburban buildings now have continuous soffits on all four sides. Generated gable ends, including industrial docks roofs that use the same kit, close the upper wall all the way to the roof plane and line the underside of both protruding rakes. Existing styled flat parapets, author-authored roofs (the Old Town GLB has solidify/ceiling), detached rides, existing channels, and cinematic sets were not restyled. Street-stitched fallback sets use the same detail only when constructed for Free Walk. The street-only roof faces reuse the city overhead visual draw batch and do not enter the walk-height/collision batch; existing collision geometry is unchanged. The original map view never receives the new batches.
+
+Checks:
+- `node qa/free-walk-city/city-roof-seams-geometry.cjs`: clockwise/counter-oriented rotated footprints for each gable and hip axis; upward rays previously exposed all four eaves and now meet front-facing coverage; old crest gaps close; original positions, normals, colors and facade geometry retained; flat roofs remain identical. Per-roof cost: 8 new triangles hip, 22 gable.
+- `node qa/free-walk-city/city-roof-seams-render.cjs PATH`: matched 393×852 touch-config Chromium WebGL views at ground height in Old Town, Market and suburbs across day-low, night-low and day-high. The exposed gable border now reads as continuous terracotta over the green-shutter facade; hip eave has a continuous dark return. The original overhead map solid position/normal/color buffers and walking solid-geometry positions match exactly. Phone viewport is Chromium, not actual iPhone or a drive through every custom asset.
+- `walk-town-look`, `free-walk-height-raster`, `free-walk-camera`, `story-street-wear`, `city-park-surface`: passing.
+
+No source image, screenshot, photos, version or publish changes. On integration, refresh the documented map and story-set cache keys as normal and run the constrained live smoke.
