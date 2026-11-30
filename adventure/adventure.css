@@ -127,9 +127,14 @@
 .adv-live-actions .adv-chip[hidden]{display:none}
 .adv-live-map .adv-nav-pin{width:46px;height:46px;min-height:46px;display:grid;place-items:center;border:0;padding:0;background:transparent;box-shadow:none;border-radius:50%;color:#effbf7}
 .adv-nav-pin .adv-pin-icon{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#172c3a;border:1px solid #adc9d5;box-shadow:0 2px 6px #0d1826;pointer-events:none}
-.adv-nav-pin .adv-pin-icon svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round}
-.adv-nav-pin.adv-shop .adv-pin-icon{background:#48351f;color:#ffedbd;border-color:#dbb875}
+.adv-nav-pin .adv-pin-icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.adv-nav-pin[data-place=bruno] .adv-pin-icon{background:#632c30;color:#fff2ed;border-color:#ff9c88}
+.adv-nav-pin[data-place=otto] .adv-pin-icon{background:#4f381c;color:#fff1c8;border-color:#edc783}
+.adv-nav-pin[data-place=market] .adv-pin-icon{background:#194c37;color:#eaffdd;border-color:#92d696}
+.adv-nav-pin:is([data-place=docks],[data-place=dome],[data-place=cove]) .adv-pin-icon{background:#16436c;color:#e4f6ff;border-color:#9fdaff}
+.adv-nav-pin:is([data-place=fair],[data-place=neon]) .adv-pin-icon{background:#4d2c64;color:#fcf0ff;border-color:#e5b8ff}
+.adv-nav-pin:is([data-place=hill],[data-place=fort]) .adv-pin-icon{background:#4a3c31;color:#fff2dc;border-color:#d8b794}
 .adv-live-map .adv-nav-pin[aria-pressed=true]{z-index:2;background:transparent;color:#effbf7;border:0}
 .adv-live-map .adv-nav-pin:focus-visible{outline:0}
-.adv-nav-pin[aria-pressed=true] .adv-pin-icon,.adv-nav-pin:focus-visible .adv-pin-icon{background:#b0e7d7;color:#142b33;outline:2px solid #245b57;outline-offset:2px}
+.adv-live-map .adv-nav-pin[aria-pressed=true] .adv-pin-icon,.adv-live-map .adv-nav-pin:focus-visible .adv-pin-icon{background:#b0e7d7;color:#142b33;outline:2px solid #245b57;outline-offset:2px}
 .adv-stage[data-routing=on] .adv-nav-pin.adv-hidden.adv-route-visible{display:grid!important}

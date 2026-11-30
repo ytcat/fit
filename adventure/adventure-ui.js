@@ -33,22 +33,23 @@
   }
   const VIEW = { yaw: .24, pitch: .9 };
   const PIN_MARK={
-    otto:'M3 9h18l-2-5H5z M4 9v10h16V9 M9 19v-6h6v6 M5 9c0 3 4 3 4 0m0 0c0 3 3 3 3 0m0 0c0 3 3 3 3 0m0 0c0 3 4 3 4 0',
+    otto:'M3 9h18l-2-5H5z M4 9v11h16V9 M9 20v-6h6v6',
     bruno:'M8 17c-1.1-.6-2.2-1.5-3-2.7l-1.3-2c-.9-1.4-.5-3 .6-3.7 1.1-.7 2.3-.3 3.1.8l.7 1V8a5 5 0 0 1 5-5h2.5A5.4 5.4 0 0 1 21 8.4v3.4c0 2.1-1.2 3.6-3 5.2v4H8z M8 17h10 M8.1 10.4l1.1 2.1',
-    market:'M3 10h18l-2 9H5z M8 10l3-6m5 6l-3-6 M9 13v3m3-3v3m3-3v3',
-    docks:'M8 17l4 3 4-3m-9-5v2c0 3 2 5 5 5s5-2 5-5v-2 M12 8v12m-4-8h8 M12 4a2 2 0 1 0 0 4a2 2 0 0 0 0-4',
-    downtown:'M4 20V8h6V4h6v7h4v9z M7 11v2m0 3v1m6-10v2m0 3v2m4 1v2',
-    neon:'M5 14h14 M6 17h12 M12 3v2m-7 1 2 2m12-2-2 2 M7 14a5 5 0 0 1 10 0',
-    dome:'M3 17h18 M5 17a7 7 0 0 1 14 0 M8 20h8 M12 7v-3',
-    hill:'M3 20 10 7l3 5 2-4 6 12z M8 11l2 2 2-2 M15 8V4h5l-2 2 2 2z',
-    tech:'M6 6h12v12H6z M9 9h6v6H9z M8 3v3m4-3v3m4-3v3 M8 18v3m4-3v3m4-3v3 M3 8h3m-3 4h3m-3 4h3m12-8h3m-3 4h3m-3 4h3',
-    cove:'M3 17h18c-1 3-4 3-6 2-2 1-4 1-6 0-2 1-4 1-6-2zm9-3V4l6 10zm-2 0H6l4-6z',
-    fort:'M4 20V5h3v3h3V5h4v3h3V5h3v15z M10 20v-5h4v5'
+    market:'M3 11h18l-2.4 8H5.4z M7 11l3-6m7 6-3-6 M9.5 14v2.5m5-2.5v2.5',
+    fair:'M12 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14z M12 3v14M5 10h14M12 10l-6 11m6-11 6 11M4 21h16',
+    docks:'M12 7v14m-4-10h8 M4 12v3a8 6 0 0 0 16 0v-3 M4 12l-2 2m18-2 2 2 M12 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+    downtown:'M3 21V10h6V4h6v8h6v9z M6 14v2m6-8v2m0 4v2m6-1v2',
+    neon:'M13 2 5 13h6l-1 9 9-12h-6z',
+    dome:'M3 18h18 M5 18v-3a7 7 0 0 1 14 0v3 M12 8V3m0 0h5l-1.4 1.5L17 6h-5 M7 21h10',
+    hill:'M3 20 9 9l4 5 2-3 6 9z M9 9V3m0 0h7l-2 2 2 2H9',
+    tech:'M6 6h12v12H6z M9 9h6v6H9z M9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3',
+    cove:'M4 16h16l-2 4H6z M12 4v12 M12 4l6 9h-6m-2 0H6l4-6z',
+    fort:'M4 21V5h4v4h3V5h3v4h3V5h3v16z M10 21v-5a2 2 0 0 1 4 0v5'
   };
   const makeIcon=id=>{
     const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),shape=document.createElementNS(ns,'path');
     svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
-    shape.setAttribute('d',id==='fair'?'M12 16a7 7 0 1 0 0-14a7 7 0 0 0 0 14z M12 9l-6 12m6-12 6 12M4 21h16 M5 9h14M12 2v14':PIN_MARK[id]||PIN_MARK.downtown);
+    shape.setAttribute('d',PIN_MARK[id]||PIN_MARK.downtown);
     svg.append(shape);return svg;
   };
   function render(ctx) {
