@@ -40,13 +40,15 @@ function check(src,walk,quality){
    found.push({side,j,normal:[...new Set(normals)],hits:ray.intersectObject(out,false).length,eave});
   }
  }
- const invariant={colors:digest(out.geometry.attributes.color.array),verts:pos.length,blocks:map.layout.blocks.length};
- const full={p:digest(pos),n:digest(normal),c:invariant.colors};
- map.dispose();return {found,invariant,full};
+ const full={p:digest(pos),n:digest(normal),c:digest(out.geometry.attributes.color.array)};
+ const marketFootprint=[b.x,b.z,b.w,b.d,b.ang];
+ map.dispose();return {found,marketFootprint,full};
 }
 for(const quality of ['low','high']){
  const old=check(before,true,quality), next=check(source,true,quality);
- assert.equal(old.invariant.verts,next.invariant.verts);
+ // Street detail elsewhere in town may change the shared batch size.
+ // Check the actual Market Hall footprint and all four exact cap fans.
+ assert.deepEqual(old.marketFootprint,next.marketFootprint);
  assert.ok(old.found.every(x=>x.normal[0]===-1&&x.hits===0),'old ceiling end caps point inside');
  assert.ok(next.found.every(x=>x.normal[0]===1&&x.hits>0),'each real walk camera end ray hits a closed outward cap');
  assert.ok(next.found.filter(x=>x.j===0).every(x=>x.eave>0),'closed fascia seats the overhang without any daylight gap');

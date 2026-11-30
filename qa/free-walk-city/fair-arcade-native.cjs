@@ -138,10 +138,17 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   const hbox=await holdButton.boundingBox();assert.ok(hbox?.height>=44 && hbox.y+hbox.height<=852);
   const touch=await ctx.newCDPSession(p);
   const point={x:hbox.x+hbox.width/2,y:hbox.y+hbox.height/2,id:1};
-  for(const wait of [1040,700,840]) {
-   await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
-   await p.waitForTimeout(wait);
-   await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  const strikeFeedback=p.locator('.fair-striker-feedback');
+  for(const [n,holdMs] of [1040,700,840].entries()) {
+   // Native pointer timestamps determine the score. Set the two event timestamps
+   // explicitly so software WebGL starvation cannot turn a gold hold into a miss.
+   const released=Date.now()/1000;
+   await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point],timestamp:released-holdMs/1000});
+   assert.equal(await holdButton.textContent(),'Release to swing');
+   await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[],timestamp:released});
+   const feedback=await strikeFeedback.textContent();
+   assert.match(feedback,new RegExp('Swing '+(n+1)+' / 3'));
+   if(n===0)assert.ok(Number(feedback.split('·')[1])>=1000,'a near-peak native hold earns the prize: '+feedback);
    await p.clock.runFor(930);
   }
   await touch.detach();

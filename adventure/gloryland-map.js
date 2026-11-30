@@ -3330,7 +3330,7 @@ function fairLandscaping(W,y){
   for(const [x,z] of (W.walk
     ? [[88.64,.19],[90.84,-9.2],[95.78,-6.83],[97.36,-9.02],[87.40,-14.1],[82.8,-15.45],[78.37,-21.25],[79.36,-2.31],[93.16,-21.95],[96.95,-23.2],[90.55,-24.72],[81.88,-3.50]]
     : [[88.63,-4.32],[88.64,.19],[91.05,-7.50],[95.78,-7.32],[98.08,-8.94],
-    [87.55,-14.31],[83.04,-15.77],[79.0,-21.25],[79.36,-2.31],[93.54,-21.88],[98.76,-22.89],[90.55,-24.72],[82.24,-4.60]])){
+    [87.55,-14.31],[83.04,-15.77],[79.0,-21.25],[79.36,-2.31],[93.54,-21.88],[98.76,-22.89],[90.38,-24.39],[82.24,-4.60]])){
     B.add(P.cyl8,M(x,y,z,.074,.525,.074),C('#3c4044'));
     B.add(P.cyl8,M(x,y,z,.112,.069,.112),beige);
     R.add(P.cyl8,M(x,y+.50,z,.095,.062,.095),C('#7a6643'));
@@ -4041,7 +4041,7 @@ function fairground(W) {
       }
       prev = pt;
     }
-    for (const f of (W.walk?[.23,.5,.77]:[.29,.71])) pool(W, lerp(a[0], b[0], f), lerp(a[1], b[1], f), W.walk?1.90:1.9, pools[i%pools.length], W.walk?.32:.23, y+.029);
+    for (const f of (W.walk?[.23,.5,.77]:[.29,.71])) pool(W, lerp(a[0], b[0], f), lerp(a[1], b[1], f), W.walk?1.90:1.9, pools[i%pools.length], W.walk?.32:.23, W.walk?y+.029:y+.01);
   });
   const poleGeo = poles.geometry(), poleMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .68 });
   const poleMesh = new THREE.Mesh(poleGeo, poleMat);

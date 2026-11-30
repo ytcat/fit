@@ -10,3 +10,11 @@ Base local 6618635e corresponds to public candidate 39dbb4a (critical blobs veri
 ## DEV 2.13.0 candidate
 
 Rebased the private Five-part Fair tree onto verified DEV 2.12.1 squash `f3d81fc47f277aeaa7affbee1bb0caf75b1947d7`; preserve the city and training release. The loader and offline manifest are regenerated together. Check the remote PR for exact Minor regression, branch and publication results. The locally scoped browser smoke supports a deployed URL with a disposable save plus exact version assertion. Prior live [2.12.1 deploy](https://github.com/ytcat/fit/actions/runs/46527124980) is the rollback baseline.
+
+Full-gate preflight detected a teal-tent bollard moved in both modes. Restored the original overhead-only coordinates and light pool height; the walking detour and connected paths stay. Browser geometry assertions still require the entire overhead map to match byte-for-byte.
+
+The native one-stick test now measures the same maximum 18 cm sideways drift relative to the camera facing at touch-down, not hard-coded world north. Near the Fair the visible camera can already be slightly yawed by the collision system. Runtime stick, camera and movement behavior are unchanged.
+
+The Market Hall regression still checks the same footprint, exact triangle count for each cap fan, outward-facing hits and seated fascia in both quality tiers, plus full aerial equality. It no longer conflates intentional Fair street meshes with the Market Hall roof by comparing the total city batch vertex count to historical v2.09.
+
+The integrated High Striker QA stamps real Chromium touch presses/releases and verifies every swing was processed, a prize-level hold, one debit and one payout. This isolates operator timing from overloaded runners; live game thresholds are unchanged. One-stick regression uses real CDP two-thumb input and a fixed production update budget in a surveyed open street; it verifies camera-relative drift, camera follow, manual override and Run independently of software draw latency.
