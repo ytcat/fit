@@ -4229,12 +4229,12 @@ function fairKiosk(W, x, y, z, k, yaw) {
   const box=(...p)=>put(P.box,...p), orb=(...p)=>put(P.sph,...p), cyl=(...p)=>put(P.cyl12,...p);
   box(0,0,0,1.50,.12,1.10,wood);
   box(0,.12,-.49,1.36,1.88,.07,shade(cloth,.56));
-  box(0,.12,.38,1.36,.74,.15,wood);
+  const arcadeFront = W.walk && (kind===3 || kind===4);
+  for(const u of arcadeFront?[-.605,.605]:[0])box(u,.12,.38,arcadeFront?.28:1.36,.74,.15,wood);
   for(const u of [-.69,.69])for(const v of [-.50,.50]){
     box(u,.12,v,.10,1.94,.10,wood);box(u,.12,v,.15,.09,.14,dark);
     for(const h of [.27,.82,1.96])box(u,h,v,.113,.032,.111,brass);
   }
-  const arcadeFront = W.walk && (kind===3 || kind===4);
   for(let i=0;i<7;i++){
     if(arcadeFront && i>=1 && i<=5)continue; // cabinet replaces the center of the counter
     const u=(i-3)*.185;
@@ -4318,7 +4318,7 @@ function fairKiosk(W, x, y, z, k, yaw) {
     }
     box(-.43,.952,.36,.35,.035,.25,wood);
     for(const [u,v] of [[-.53,.34],[-.42,.31],[-.32,.41]])orb(u,.991,v,.046,.044,.042,C('#c85d63'));
-  }else if(arcadeFront){
+  }else if(arcadeFront && kind===3){
     // Upright arcade cabinet, not a tabletop prop: score tower, cantilevered
     // rounded hood, exposed teardrop target and a rubber-edged standing deck.
     const ink=C('#1b202a'), edge=C('#363d4b'), wine=C('#80283f'), scarlet=C('#dc3c48');
@@ -4331,14 +4331,14 @@ function fairKiosk(W, x, y, z, k, yaw) {
     box(0,.21,-.29,.64,.32,.32,wine);
     box(0,.51,-.30,.66,1.18,.33,ink);
     box(0,.50,-.124,.49,.50,.025,wine);
-    box(0,1.001,-.124,.49,.475,.032,edge);
-    box(0,1.041,-.102,.43,.335,.024,ink);
-    for(const u of [-.247,.247])box(u,.56,-.096,.018,.865,.019,ice);
-    for(const h of [1.043,1.356])box(0,h,-.075,.432,.012,.01,ice);
+    box(0,.781,-.124,.49,.32,.032,edge);
+    box(0,.801,-.102,.43,.267,.024,ink);
+    for(const u of [-.247,.247])box(u,.64,-.096,.018,.485,.019,ice);
+    for(const h of [.805,1.047])box(0,h,-.075,.432,.012,.01,ice);
     // Own seven-segment zeroes: stand-by score, no decoration masquerading as buttons.
     for(const u of [-.123,0,.123]){
-      for(const h of [1.115,1.281])box(u,h,-.071,.068,.016,.010,digits);
-      for(const j of [-1,1])for(const h of [1.132,1.208])box(u+j*.034,h,-.071,.014,.066,.01,digits);
+      for(const h of [.839,1.003])box(u,h,-.071,.068,.016,.010,digits);
+      for(const j of [-1,1])for(const h of [.853,.929])box(u+j*.034,h,-.071,.014,.066,.01,digits);
     }
     box(0,.68,-.101,.143,.079,.025,steel);
     box(0,.699,-.082,.094,.023,.018,ink);
