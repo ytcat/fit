@@ -12,6 +12,25 @@ const renderer={capabilities:{getMaxAnisotropy:()=>1,isWebGL2:true}};
 const town=FreeWalkTown.build({renderer,quality:'low',time:'morning',lang:'en',defer:true,continuousTraffic:false});
 try{
   const {grid,S,targets}=town,layout=town.map.layout,districts=new Set();
+  const C=FreeWalkCore, boulevard=layout.roads.find(r=>r.pts[0][0]===26&&r.pts[0][1]===26);
+  assert.ok(boulevard?.lanes.length===2,'authored boulevard has two opposing lanes');
+  const offset=boulevard.lanes[1]*S, road=town.trafficRoads;
+  const coastalEdges=road.edges.filter(e=>Math.abs(e.laneOffset-offset)<1e-6);
+  assert.ok(coastalEdges.length>0,'authored lane centers reach the runtime traffic graph');
+  assert.ok(road.edges.some(e=>e.laneOffset===undefined&&C.laneOffset(e)===Math.min(e.w/4,2.2)),
+    'unmarked streets retain the existing lane positions');
+  for(const e of coastalEdges)for(const dir of [-1,1]) {
+    const lane=C.lanePose(road,e.id,dir,e.len/2);
+    assert.ok(Math.abs(Math.abs(lane.z-26*S)-offset)<1e-6);
+    for(const kind of Object.keys(C.FLEET)){
+      assert.ok(C.roadFits(e,{kind}),kind+' fits the boulevard');
+      for(const p of C.footprint(lane,{kind})){
+        const lateral=Math.abs(p.z-26*S);
+        assert.ok(lateral>.85*S&&lateral<e.w/2,
+          kind+' stays off the planted median and the promenade');
+      }
+    }
+  }
   const crossings=layout.sidewalkCrossings.filter(c=>c.marked);
   assert.ok(crossings.length>=64&&crossings.length<layout.sidewalkCrossings.length,'honor obstructions without losing the network');
   assert.ok(town.scene.getObjectByName('Verified sidewalk crossing paint'));
