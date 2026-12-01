@@ -149,7 +149,7 @@ for(const target of [9.7,7.4,11.5]){
   for(let n=0;n<85;n++){
     mazeRig.yaw=2;mazeRig.s.x+=.025;mazeRig.s.z-=.01;place(false);
     assert.equal(mazeRig.camYaw,-Math.PI/2);
-    assert.equal(mazeRig.camP,1.23);
+    assert.equal(mazeRig.camP,1.12);
     assert.ok(Math.abs(mazeRig.camera.position.distanceTo(mazeRig.center)-mazeRig.camD)<1e-9);
   }
   assert.ok(Math.abs(mazeRig.camD-target)<1e-4);

@@ -29,6 +29,7 @@
       night_bag: L(`Complete ${n} called combos on the bag`, `השלימו ${n} שילובים לפי ההנחיות על השק`, `Выполните ${n} названных серий на мешке`),
       bag_drill: L(`${n} hits on the new bag in 40 seconds`, `${n} פגיעות בשק החדש ב-40 שניות`, `${n} ударов по новому мешку за 40 секунд`),
       fight_prep: L(`Mitts: ${n} called combos with ${slip} and Duck`, `כפות: ${n} צירופים שנקראו עם ${slip} והתכופפות`, `Лапы: ${n} названных серий со ${slip} и нырком`),
+      morning_prep: L(`Morning warm-up: ${n} called combinations`, `חימום בוקר: ${n} צירופים לפי הקריאה`, `Разминка: ${n} серий по команде`),
       advanced_training: L(`Defend, then counter: ${n} called combos`, `הגנה ואז מכת נגד: ${n} צירופים שנקראו`, `Защита и контратака: ${n} названных серий`),
       first_stance: L(`Block ${n} partner punches with your ${guard}`, `חסמו ${n} מכות של בן הזוג עם ${guard}`, `Отбейте ${n} ударов партнёра, держа ${guard}`),
       one_two_mitts: L(`${n} clean ${jab}-${cross} hits on the mitts`, `${n} פגיעות נקיות של ${jab}-${cross} בכפות`, `${n} чистых попаданий ${jab}-${cross} по лапам`),
@@ -64,7 +65,7 @@
     dream_arrival: { kind: 'film', scene: 'dream_opening' },
     dream_gym_talk: { kind: 'film', scene: 'dream_gym_talk' },
     first_brick: { kind: 'story_fight', place: 'gym', brick: true, any: true, after: 'dream_after_brick', rounds: 1, roundSeconds: 60, restSeconds: 0, opponent: L('Brick', 'בריק', 'Брик'),
-      // Much stronger than the Fighter on day one (a regular partner is 0.85-1.15 power/tempo): a loss is expected, a win possible.
+      // First spar only: a playable round that leads into a story-authored stoppage.
       foe: { power: 1.4, tempo: 1.18, skill: .1 } },
     clean_gym: { kind: 'scene', scene: 'clean_gym' }, // GOTR-0099 side job A: delivery in Bruno's Gym; legacy scene remains available
     // Coach-called combos (owner 2026-11-22, adventure/story/call-core.js): the player's real presses must follow the call in order and in time
@@ -77,6 +78,9 @@
     fight_prep: { kind: 'training', mode: 'pads', duration: 45, calls: 'mitts' },
     docks_fight: { kind: 'story_fight', venue: 'docks', cast: 'rourke', after: 'dream_docks_after', rounds: 2, roundSeconds: 30, restSeconds: 8, opponent: L('Rourke', 'רורק', 'Рурк'), foe: { power: 1.12, tempo: 1.06, skill: .05 } },
     advanced_training: { kind: 'training', mode: 'pads', duration: 40, calls: 'counter' },
+    fair_kai: { kind: 'film', scene: 'dream_fair_departure' },
+    fair_back_gym: { kind: 'film', scene: 'dream_morning_rematch' },
+    morning_prep: { kind: 'training', mode: 'pads', duration: 45, calls: 'mitts' },
     // ---- older chapter-1 missions (GOTR-0069 list): still valid in saves, no longer story steps
     heavy_bag_van: { kind: 'scene', scene: 'carry_bag' },
     snoring_guard: { kind: 'scene', scene: 'snoring_guard' }, // GOTR-0056 / GOTR-0061 skill trials in the story sets (adventure/story/story-scenes.js)
@@ -257,6 +261,7 @@
     if (view.match?.finisherHold?.()) return; // the Super Punch film (knockout, blackout, celebration) plays to its end first; called again next frame
     r.fightDone = true;
     if (r.def.kind === 'boss') { setTimeout(() => bossDone(view), 1500); return; }
+    if (r.id === 'first_brick' && view.match.storyFinale) { setTimeout(()=>{if(currentBout(r))storyFightDone(view);},720); return; }
     if (r.def.kind === 'story_fight') { const t0 = performance.now(), wait = () => { const m = view.match; if (!m || m.phase !== 'ceremony' || m.phaseTime >= 3.2 || performance.now() - t0 > 7000) storyFightDone(view); else setTimeout(wait, 150); }; setTimeout(wait, 1500); return; } // the referee raises the winner's arm before the story goes on (GOTR-0083)
     const entry = view.careerEntry, m = view.match, totals = m.result.totals || m.totals, sp = entry.species, me = totals[sp], opp = totals[sp === 'lion' ? 'rabbit' : 'lion'], won = m.result.winner === sp, d = r.def;
     if (d.chain) { // Crowd circle: the next challenger steps in after every win; the first loss ends the run
@@ -493,7 +498,7 @@
     return el;
   }
   const gearPrice = id => window.GameDomain?.gear?.find(x => x.id === id)?.price ?? 90;
-  const goalLine = s => s.boss ? `${FW().goal}: ${FW().boss} · ${W().entry} ${A().bosses.find(b => b.id === s.id).entry}` : s.goal ? `${FW().goal}: ${fill(T(s.goal), { price: gearPrice('heavy_bag') })}` : `${FW().goal}: ${goalText(s.id, A().missions.find(m => m.id === s.id).thresholds[2])}`;
+  const goalLine = s => s.boss ? (s.id==='brick'&&A().storyRematchReady(rg()?.store.game()) ? `${FW().goal}: ${FW().boss}` : `${FW().goal}: ${FW().boss} · ${W().entry} ${A().bosses.find(b => b.id === s.id).entry}`) : s.goal ? `${FW().goal}: ${fill(T(s.goal), { price: gearPrice('heavy_bag') })}` : `${FW().goal}: ${goalText(s.id, A().missions.find(m => m.id === s.id).thresholds[2])}`;
   const standLine = s => s?.stand ? { text: fill(FW().stand, { t: T(s.stand) }), cls: 'sf-beat-stand' } : null;
   // A step's spoken lines, following the first Brick fight (GOTR-0078): AdventureStory.pick(id, kind, 'won' | 'lost').
   const said = (id, kind, variant) => (window.AdventureStory?.pick?.(id, kind, variant) || window.AdventureStory?.lines[id]?.[kind] || []).map(l => ({ who: l.who, text: T(l.text) }));
@@ -504,10 +509,35 @@
   // destination set, and walking into its ring starts the step once (free-walk.js ticket -> start -> before, walk now done).
   // A device that cannot show the walk gets the old direct transition (the walk is marked done), so the story never blocks.
   const FWalk = () => window.FreeWalk;
+  const walkFilms = { docks_fight: 'dream_offer', fair_kai: 'dream_fair_invite' };
+  const needsWalkFilm = id => !!(walkFilms[id]&&!seen(walkFilms[id])&&window.StoryScenes?.sceneIds?.includes(walkFilms[id]));
   function walkGate(id) {
+    const F = FWalk(), w = F?.storyWalk?.(), film = walkFilms[id], S = window.StoryScenes;
+    if (!w || w.step !== id || !F.available?.()) return false;
+    if (needsWalkFilm(id)) {
+      if (S.playing === film) return true;
+      const profile = rg()?.store.current()?.id;
+      closeBeat(); cleanup(); rg()?.close?.();
+      S.play(film,{onDone:result=>{
+        if(result?.replaced || !profile || rg()?.store.current()?.id!==profile || F.storyWalk()?.step!==id) return;
+        mark(film);
+        startStoryWalk(id);
+      }});
+      return true;
+    }
+    return startStoryWalk(id);
+  }
+  function startStoryWalk(id) {
     const F = FWalk(), w = F?.storyWalk?.(); if (!w || w.step !== id || !F.available?.()) return false;
     closeBeat(); cleanup();
-    const direct = () => { try { F.arrive?.(id); } catch { /* the save of the walk is optional */ } before(gameCtx(), id, { walked: true }); };
+    const profile = rg()?.store.current()?.id;
+    const direct = () => {
+      if (!profile || rg()?.store.current()?.id!==profile || F.storyWalk?.()?.step!==id) return;
+      // A failed town renderer never silently completes the exhibition. Keep its active map route retryable.
+      if(id==='fair_kai' || id==='fair_back_gym'){openMap(CH[1].pin);return;}
+      try { F.arrive?.(id); } catch { /* the save of the walk is optional */ }
+      before(gameCtx(), id, { walked: true });
+    };
     let p = null; try { p = F.open({ walk: id }); } catch (x) { console.warn('story walk', x); }
     Promise.resolve(p).then(ok => { if (!ok) direct(); }, direct);
     return true;
@@ -579,16 +609,26 @@
     const force=!!o.force&&devMode()&&!devBlock(g,id);
     if (A().blockedByGymShift(g,id) || (!SF().playable(g,id) && !force)) return false;
     if (!o.walked && !force && walkGate(id)) return true; // GOTR-0122: the step happens at another place: walk there first
+    if(id==='fair_kai' && !o.walked && !force && !SF().doneOf(g,s)) {
+      toast(T(L('Open the city to visit Kai’s exhibition.','פתח את העיר כדי לבקר בתערוכה של קאי.','Открой город, чтобы побывать на выставке Кая.')),'bad');
+      return false;
+    }
     const d = DEFS[id];
     if (d?.kind === 'film') { launch(ctx, id, o); return true; }
     if (d?.kind === 'buy') { shop(ctx, id); return true; }
     const S=window.StoryScenes, marketPrelude=id==='market_robber'&&!SF().doneOf(g,s);
     const sc=!o.missingFilm&&s.scene&&S&&(marketPrelude||!seen(s.scene))&&(S.sceneIds || []).includes(s.scene)?s.scene:null;
+    const heading=!o.chapterShown&&chapterEntry(ctx,s,g);
+    if(heading&&!sc){
+      titleCard(heading.text,1900,()=>{if(heading.mark())before(ctx,id,{...o,chapterShown:true});});
+      return true;
+    }
     const go=async()=>{
       if(d?.kind==='talk'){const r=await recordStory(ctx,id);afterBeat(id,{ok:r.ok});return;}
       if(!sc){launch(ctx,id,o);return;}
       if(!marketPrelude)mark(sc);
-      S.play(sc,{outcome: SF().firstBrick(g) || undefined,onDone:result=>{
+      if(heading&&!heading.mark())return;
+      S.play(sc,{chapterHeading:heading?.text,outcome: SF().firstBrick(g) || undefined,onDone:result=>{
         if(result?.replaced)return;
         if(marketPrelude&&result?.error){
           // If the cinematic renderer cannot start, show the story lines
@@ -601,7 +641,7 @@
     };
     if (sc && !o.lead) { go(); return true; }
     const lines = []; if (o.lead) lines.push({ text: T(o.lead) });
-    if (!sc) lines.push(...said(id, 'intro', SF().firstBrick(g)).slice(0, 2));
+    if (!sc) lines.push(...said(id, 'intro', SF().firstBrick(g)).slice(0,id==='bag_drill'?7:2));
     const label = d?.kind === 'talk' ? FW().cont : d?.kind === 'story_fight' || s.boss ? FW().fight : FW().go;
     // a finished step that ended with a film can show it again (GOTR-0087)
     const again = d?.after && SF().doneOf(g, s) && S && (S.sceneIds || []).includes(d.after) ? [[T(L('Watch the scene ▶', 'לצפות בסצנה ◀', 'Смотреть сцену ▶')), () => { rg()?.close?.(); S.play(d.after, { onDone: () => openMap(CH[chapterOfId(id)]?.pin) }); }]] : [];
@@ -640,7 +680,7 @@
       }
       try {
         // A replay must not write the player's Adventure progress again.
-        if (id !== 'dream_arrival' || fresh) {
+        if (fresh) {
           const r=await recordStory(ctx, id);
           if(!r.ok){openMap(CH[1].pin);return;}
         }
@@ -650,9 +690,20 @@
     };
     const streetCut = id === 'dream_arrival' && FWalk()?.available?.();
     const until = streetCut ? OPENING_CUT : undefined; // GOTR-0122
-    if (S && (S.sceneIds || []).includes(d.scene)) { rg()?.close?.(); mark(d.scene); S.play(d.scene, { onDone: finish, until }); return; }
-    const fb = SF().firstBrick(g);
-    conversation(g, s, [said(id, 'intro', fb), said(id, 'outro', fb)], () => finish({ id, skipped: true, fallback: true }));
+    const chapterHeading=id==='dream_arrival'?chapterTitle(1):undefined;
+    if (S && (S.sceneIds || []).includes(d.scene)) {
+      if(window.StoryScenes?.playing===d.scene)return;
+      rg()?.close?.();mark(d.scene);
+      S.play(d.scene,{onDone:result=>{
+        if (result?.error && (id==='fair_kai'||id==='fair_back_gym')) fallback();
+        else finish(result);
+      },until,chapterHeading});return;
+    }
+    const fallback=()=>{
+      const fb=SF().firstBrick(g);
+      conversation(g,s,[said(id,'intro',fb),said(id,'outro',fb)],()=>finish({id,skipped:true,fallback:true}));
+    };
+    if(chapterHeading)titleCard(chapterHeading,1900,fallback);else fallback();
   }
   // The cut ends at the bus stop, not on the map. A transient renderer/asset
   // handoff failure must not skip the street or mark the Bruno walk as completed.
@@ -692,6 +743,7 @@
         requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(timeout);resolve();}));
       });
     });
+    if (fresh && id === 'fair_back_gym' && next === 'morning_prep') { launch(ctx,next,{walked:true}); return; }
     if (fresh && next === 'market_robber' && before(ctx, next)) return; // beat 5 -> the robbery film -> the street fight (GOTR-0096)
     openMap(CH[1].pin, () => afterBeat(id, { ok: true }));
   }
@@ -716,6 +768,11 @@
   async function launch(ctx, id, o = {}) {
     const s = SF()?.find(id), g = ctx.store.game();
     if (A().blockedByGymShift(g,id) || s && !SF().playable(g,id) && !(o.force && devMode() && !devBlock(g,id))) return;
+    const heading=s&&id!=='dream_arrival'&&!o.chapterShown&&chapterEntry(ctx,s,g);
+    if(heading){
+      if(s.scene&&window.StoryScenes?.sceneIds?.includes(s.scene)){before(ctx,id,{...o,walked:true});return;}
+      titleCard(heading.text,1900,()=>{if(heading.mark())launch(ctx,id,{...o,chapterShown:true});});return;
+    }
     if (s && g) snaps[id] = { done: SF().doneOf(g, s), stars: starsOf(g, id), level: A().level(g) };
     if (s?.boss || BOSS[id]) { bossStart(ctx, id); return; }
     const S = window.StoryScenes, d0 = DEFS[id];
@@ -771,7 +828,13 @@
   // A training step can end with a film (GOTR-0087: the old bag breaks) the first time it is finished; Skip goes straight on.
   function afterRun(id, at) {
     const S = window.StoryScenes, film = DEFS[id]?.after, first = !!film && at?.stars > 0 && !snaps[id]?.done && !!S && (S.sceneIds || []).includes(film);
-    const go = () => { pendingAfter = false; openMap(CH[chapterOfId(id)]?.pin, () => afterBeat(id, at)); };
+    const go = () => {
+      pendingAfter = false;
+      const firstPass = at?.stars > 0 && !snaps[id]?.done;
+      if(firstPass && (id==='fight_prep'||id==='advanced_training') && walkOn()) return;
+      if(firstPass && id==='morning_prep' && before(gameCtx(),'brick',{walked:true})) return;
+      openMap(CH[chapterOfId(id)]?.pin, () => afterBeat(id, at));
+    };
     pendingAfter = true; setTimeout(() => { if (first) { rg()?.close?.(); mark(film); S.play(film, { onDone: go }); } else go(); }, first ? 700 : 1600);
   }
   // AFTER beat: the Coach reacts to the result (fail / 1-2 stars / 3 stars), the step's own line, the stars, level-up, what opened, and Next.
@@ -807,14 +870,14 @@
     return beat({ kicker: `${fill(w.chapter, { n: s.chapter, c: T(SF().titles[s.chapter]) })} — ${s.side ? w.side : stepLabel(id)}`, lines, info, buttons, inGym:at.inGym });
   }
   // Chapter end: the boss's outro scene has played; summary (stars, level), what opens, and Next to the new chapter's first step.
-  function chapterSummary(n) {
+  function chapterSummary(n, withOutro = true) {
     const g = rg()?.store?.game(); if (!g) return; const w = FW(), st = SF().state(g, n), boss = st.boss.id, ctx = gameCtx(), nx = SF().chapters[n + 1];
-    const lines = said(boss, 'outro', SF().firstBrick(g)).slice(0, 2);
+    const lines = withOutro ? said(boss, 'outro', SF().firstBrick(g)).slice(0, 2) : [];
     const info = [{ text: fill(w.summary, { s: st.stars, m: st.maxStars, l: A().level(g) }), cls: 'sf-beat-result' }];
     if (snaps[boss] && A().level(g) > snaps[boss].level) info.push({ text: fill(w.levelUp, { l: A().level(g) }), cls: 'sf-beat-up' });
     if (st.boss.unlock) info.push({ text: fill(w.unlocked, { t: T(st.boss.unlock) }), cls: 'sf-beat-unlock' });
     const buttons = [];
-    if (nx) buttons.push([fill(w.goTo, { c: T(SF().titles[n + 1]) }), () => { selectPin?.(nx.pin); setTimeout(() => titleCard(chapterTitle(n + 1), 1800, () => before(ctx, nx.steps[0].id, { lead: SF().opener[n + 1] })), 500); }, true]);
+    if (nx) buttons.push([fill(w.goTo, { c: T(SF().titles[n + 1]) }), () => { selectPin?.(nx.pin); setTimeout(() => before(ctx, nx.steps[0].id, { lead: SF().opener[n + 1] }), 500); }, true]);
     buttons.push([w.back, () => {}]);
     beat({ kicker: fill(w.chapter, { n, c: T(SF().titles[n]) }), title: fill(w.complete, { n }), lines, info, buttons });
   }
@@ -832,7 +895,7 @@
     // The boss hits a little harder than a regular; each Fighter Level above his entry level softens his hits 3% and slows his reactions 3%.
     foe.power *= cfg.power * edge.damage; foe.tempo *= cfg.tempo / edge.reaction; foe.skill = Math.min(.99, foe.skill + cfg.skill);
     const strip2 = mk('div', 'adv-goal'); strip2.id = 'advGoal'; strip2.dir = document.documentElement.dir || 'ltr';
-    const txt = mk('span', 'adv-goal-text', `${T(b.names)} · ${W().entry} ${b.entry}`), quit = btn('×', () => abort(), 'adv-goal-quit'); quit.title = W().quit; quit.setAttribute('aria-label', W().quit); strip2.append(txt, quit); (window.app?.engine?.stage || document.body).append(strip2); run.ui = { root: strip2, txt };
+    const txt = mk('span', 'adv-goal-text', bossId==='brick'&&A().storyRematchReady(ctx.store.game()) ? T(b.names) : `${T(b.names)} · ${W().entry} ${b.entry}`), quit = btn('×', () => abort(), 'adv-goal-quit'); quit.title = W().quit; quit.setAttribute('aria-label', W().quit); strip2.append(txt, quit); (window.app?.engine?.stage || document.body).append(strip2); run.ui = { root: strip2, txt };
   }
   async function bossDone(view) {
     const r = run; if (!r || r.ended || view !== r.view) return; r.ended = true; r.ui?.root.remove(); restoreCast(r);
@@ -844,13 +907,15 @@
     const chp = BOSS[r.id].chapter, pin = pinOf(chp), S = window.StoryScenes, out = BOSS_SCENE[r.id]?.[1];
     if (won && res.ok) {
       lsSet('gotr.adv.route.' + chp, '1'); // don't re-run the old map's automatic chapter transition
-      const result = () => chapterSummary(chp);
-      const go = () => {
-        if (r.id === 'brick') return brickStreet(r, result, {
+      const result = withOutro => chapterSummary(chp, withOutro);
+      const go = cinematic => {
+        if(cinematic?.replaced)return;
+        const summary=()=>result(!cinematic || !!cinematic.error || !!cinematic.skipped);
+        if (r.id === 'brick') return brickStreet(r, summary, {
           label: () => fill(FW().complete, { n: chp }),
-          open: () => { if (store.current()?.id === r.profileId) openMap(pin, result); }
+          open: () => { if (store.current()?.id === r.profileId) openMap(pin, summary); }
         });
-        pendingAfter = false; openMap(pin, result);
+        pendingAfter = false; openMap(pin, summary);
       };
       setTimeout(() => { if (r.id === 'brick' && !currentBout(r)) return; if (S && out) S.play(out, { onDone: go }); else go(); }, 600);
     } else setTimeout(() => {
@@ -1008,7 +1073,7 @@
       return;
     }
     if (d.brick || d.cast) castBrick(r, d.cast || 'brick');
-    try { ctx.startFight({ preset: 'quick', rounds: d.rounds, roundSeconds: d.roundSeconds, restSeconds: d.restSeconds, ...(d.place ? { place: d.place } : {}) }); } catch (x) { console.warn('adventure', x); } // place 'gym': on the gym floor, Bruno referees (GOTR-0083)
+    try { ctx.startFight({ preset: 'quick', rounds: d.rounds, roundSeconds: d.roundSeconds, restSeconds: d.restSeconds, ...(id === 'first_brick' ? { scriptFirstBrick: true } : {}), ...(d.place ? { place: d.place } : {}) }); } catch (x) { console.warn('adventure', x); } // place 'gym': on the gym floor, Bruno referees (GOTR-0083)
     const view = e.arena?.fightView; if (!view) { restoreCast(run); run = null; toast(W().noStart, 'bad'); return false; }
     run.view = view; view.storyFight = true; const entry = view.careerEntry, foe = view.match.fighters[entry?.species === 'lion' ? 'rabbit' : 'lion'];
     if (entry && d.opponent) entry.opponentName = T(d.opponent);
@@ -1047,14 +1112,50 @@
   }
   // ---- story flow (GOTR-0060): title cards, first open, Continue button, chapter goal, recap ----
   const CH_TITLE = { 1: L('The Dream', 'החלום', 'Мечта'), 2: L('Junior League', 'ליגת הנוער', 'Юниорская лига'), 3: L('The Underground', 'המחתרת', 'Подполье'), 4: L('Rising', 'בדרך למעלה', 'Восхождение'), 5: L('The Championship', 'האליפות', 'Чемпионат') };
-  const chapterTitle = n => `${W().chWord} ${n} · ${T(CH_TITLE[n])}`;
+  function chapterTitle(n) {
+    const title=T(SF()?.titles?.[n]||CH_TITLE[n]);
+    const ordinal=['','ראשון','שני','שלישי','רביעי','חמישי'][n];
+    const lead=lang()==='he'&&ordinal?'פרק '+ordinal:W().chWord+' '+n;
+    return title ? lead+': '+title : lead;
+  }
   const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* optional */ } };
-  // Plain text on the map (no box), tap to skip.
-  function titleCard(text, ms = 2000, done) {
-    document.getElementById('advTitleCard')?.remove();
-    const el = mk('div', 'adv-title-card', text); el.id = 'advTitleCard'; el.dir = document.documentElement.dir || 'ltr'; el.setAttribute('role', 'status');
-    (document.querySelector('dialog[open]') || document.body).append(el);
-    let fin = false; const end = () => { if (fin) return; fin = true; clearTimeout(t); el.remove(); done?.(); }, t = setTimeout(end, ms); el.addEventListener('pointerdown', end);
+  // A chapter title is an overlay of the cinematic itself, not a second
+  // dialog and never an input gate. Artwork/motion run underneath as usual.
+  function mountChapterHeading(parent,text) {
+    if(!text)return null;
+    const veil=mk('div','story-chapter-heading');
+    const title=mk('h2','adv-title-heading',text);title.dir='auto';veil.append(title);
+    veil.hidden=true;parent.append(veil);
+    return elapsed=>{
+      veil.hidden=elapsed<0||elapsed>=2;
+      if(!veil.hidden)veil.style.opacity=String(Math.min(1,(2-elapsed)*3.4));
+    };
+  }
+  // Automatic fallback for a chapter that has no opening movie.
+  function titleCard(text,ms=1900,done) {
+    if(document.getElementById('advTitleCard'))return;
+    const el=mk('dialog','adv-title-card');el.id='advTitleCard';el.lang=lang();
+    const title=mk('h2','adv-title-heading',text);title.id='advChapterHeading';title.dir='auto';
+    el.setAttribute('aria-labelledby',title.id);el.append(title);document.body.append(el);
+    let fin=false;
+    const end=()=>{
+      if(fin)return;
+      fin=true;clearTimeout(timer);el.close?.();el.remove();done?.();
+    };
+    const timer=setTimeout(end,ms);
+    el.addEventListener('cancel',e=>{e.preventDefault();end();});
+    el.addEventListener('close',end,{once:true});
+    try{el.showModal();}catch{el.setAttribute('open','');}
+  }
+  function chapterEntry(ctx,s,g){
+    const n=s.chapter,first=SF()?.chapters?.[n]?.steps?.find(x=>!x.side);
+    if(n<2||first?.id!==s.id||SF().doneOf(g,s))return null;
+    const profile=ctx.store.current(),key=sceneKey(profile,'chapter-card-'+n);
+    if(lsGet(key)==='1')return null;
+    return {text:chapterTitle(n),mark(){
+      if(ctx.store.current()?.id!==profile?.id)return false;
+      lsSet(key,'1');return true;
+    }};
   }
   // First open of Adventure for this profile (GOTR-0078): pictures first. The opening film (beat 0) chains into the gym
   // conversation (beat 1) and the first fight vs Brick (beat 2); each part can be skipped and always advances.
@@ -1083,6 +1184,7 @@
   // Short tile labels (at most 10 characters); the full title is in the detail. Boxing terms stay English.
   const SHORT = {
     clean_gym: L('Delivery', 'משלוח', 'Доставка'), night_shadow: L('Shadow', 'צל', 'Тень'), night_bag: L('Old bag', 'השק הישן', 'Мешок'), bag_drill: L('Bag drill', 'שק כפול', 'Вдвоём'),
+    fair_kai: L('Fair', 'יריד', 'Ярмарка'), fair_back_gym: L('Back to the gym','חזרה למכון','Назад в зал'), morning_prep: L('Warm-up','חימום','Разминка'),
     fight_prep: L('Prep', 'הכנה', 'Подготовка'), advanced_training: L('Advanced', 'מתקדם', 'Мастерство'),
     first_stance: L('Stance', 'עמידה', 'Стойка'), one_two_mitts: L('One-two', 'ימין-שמאל', 'Двойка'), bag_power: L('Power', 'כוח', 'Сила'), roll_under_hook: L('Roll', 'Roll', 'Roll'), rope_rhythm: L('Rope', 'חבל', 'Скакалка'),
     heavy_bag_van: L('New bag', 'שק חדש', 'Мешок'), teach_the_kid: L('Teach kid', 'ללמד', 'Малыш'), morning_sparring: L('Sparring', 'ספארינג', 'Спарринг'), snoring_guard: L('Guard', 'שומר', 'Сторож'),
@@ -1157,5 +1259,5 @@
     rest.push(sofar);
     return { tiles: [], rest, quest, goal: null, primary: null, recap: null };
   }
-  window.AdventureOldTown = { devSkipAction, devSkip, devMode, recordStory, storyFightStart, storyFightDone, playFilm, shop, before, resumeFirstBrickGym, resumeGymAfterFilm, afterBeat, chapterSummary, launch, closeBeat, onOpen, chapterIntro, titleCard, chapterTitle, SHORT, CH, BOSS, toastLog, reward, render, start, startFromStreet, bossStart, goalText, leave, defs: DEFS, get run() { return run; }, copy };
+  window.AdventureOldTown = { resumePreWalkFilm(){const w=FWalk()?.storyWalk?.(); return !!(w && needsWalkFilm(w.step) && walkGate(w.step));}, devSkipAction, devSkip, devMode, recordStory, storyFightStart, storyFightDone, playFilm, shop, before, resumeFirstBrickGym, resumeGymAfterFilm, afterBeat, chapterSummary, launch, closeBeat, onOpen, chapterIntro, titleCard, chapterTitle, mountChapterHeading, SHORT, CH, BOSS, toastLog, reward, render, start, startFromStreet, bossStart, goalText, leave, defs: DEFS, get run() { return run; }, copy };
 })();

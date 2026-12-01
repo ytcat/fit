@@ -6,28 +6,55 @@
  class FightArena {
   recoveryState(actor){
    const m=this.match,f=m.fighters[actor];this.downStarts=this.downStarts||{};
-   if(!f.down){delete this.downStarts[actor];return {tilt:0,down:0,sit:0,kneel:0,stand:0,shake:0};}
+   if(!f.down){delete this.downStarts[actor];return {tilt:0,roll:0,down:0,sit:0,kneel:0,stand:0,shake:0,collapse:0};}
    if(this.downStarts[actor]==null)this.downStarts[actor]=m.time-m.phaseTime;
    const t=Math.max(0,m.time-this.downStarts[actor]),smooth=(a,b)=>{const v=clamp((t-a)/(b-a));return v*v*(3-2*v);};
-   const fall=smooth(0,.65),sit=m.result?0:smooth(1.05,1.80),kneel=m.result?0:smooth(1.80,2.55),stand=m.result?0:smooth(2.55,3.60);
+   const fall=smooth(.14,.78),collapse=smooth(.035,.28)*(1-smooth(.40,.76)),sit=m.result?0:smooth(1.05,1.80),kneel=m.result?0:smooth(1.80,2.55),stand=m.result?0:smooth(2.55,3.60);
    const shock=m.result?0:clamp((t-3.60)/.85),shake=Math.sin(shock*Math.PI*4)*Math.sin(shock*Math.PI)*.075;
-   return {tilt:-1.43*fall*(1-.48*sit)*(1-.85*kneel)*(1-stand),down:fall*(1+.25*kneel)*(1-stand),sit,kneel,stand,shake};
+   const side=m.fighters[actor].reaction?.side===-1?-1:1;
+   const impact=smooth(0,.13)*(1-smooth(.15,.43)),brace=smooth(.19,.52)*(1-smooth(.69,1.16));
+   const rotate=fall*(1-.48*sit)*(1-.85*kneel)*(1-stand);
+   return {tilt:-1.47*rotate-.10*impact,roll:side*(.15*brace+.07*rotate),down:fall*(1+.25*kneel)*(1-stand),sit,kneel,stand,shake,
+    collapse,brace,side,impact,rest:fall*(1-sit),age:t};
   }
   downPose(coach,state){
-   const j=coach.joints,weight=state.down;
-   if(weight>.001){
+   const j=coach.joints,weight=state.down,{collapse,impact,brace,side,rest}=state;
+   // First lose balance at the hips and knees, then the shoulder catches
+   // up. Incoming impact sets the direction; limbs land on separate beats.
+   if(collapse>.001||impact>.001||rest>.001){
+    j.hips.position.y-=.20*collapse;j.hips.position.z-=.065*collapse;
+    j.hips.rotation.z+=side*.09*collapse;
+    j.spine.rotation.x+=.20*collapse-.09*impact;
+    j.chest.rotation.x+=.10*collapse-.05*impact;
+    j.head.rotation.y-=side*.16*impact;j.head.rotation.x-=.15*impact;
+    coach.root.updateMatrixWorld(true);
+   }
+   if(weight>.001||collapse>.001){
     for(const [side,s] of [['L',-1],['R',1]]){
-     const foot=j['foot'+side],current=coach.point(foot),lying=V(s*.19,.105,side==='L'?.04:-.015),kneeling=V(s*.20,.105,side==='L'?.32:-.20);
+     const foot=j['foot'+side],current=coach.point(foot),fold=s===state.side?1:.54,
+       lying=V(s*.19,.105+.13*rest*fold,(side==='L'?.04:-.015)-.085*rest*fold),kneeling=V(s*.20,.105,side==='L'?.32:-.20);
      const target=lying.lerp(kneeling,state.kneel).lerp(current,state.stand);
      current.lerp(target,clamp(weight*1.4));
+     current.y+=.10*collapse*fold;current.z-=.14*collapse*fold;
      coach.solve(j['thigh'+side],j['knee'+side],foot,current,V(s*.10,.05,1));
      const footQ=new THREE.Quaternion().setFromEuler(new THREE.Euler(-.12*weight,0,0));coach.orient(foot,footQ);
      const shin=coach.point(j['knee'+side]).sub(coach.point(foot)).normalize().applyQuaternion(footQ.clone().invert());foot.userData.bootAnkle.quaternion.setFromUnitVectors(V(0,1,0),shin);
     }
    }
-   const brace=state.sit*(1-state.stand);
-   if(brace>.001){
-    const shoulder=coach.point(j.armR),target=coach.point(j.handR).lerp(V(.29,.55,.20),brace),reach=j.elbowR.position.length()+j.handR.position.length()-.002;
+   if(brace>.001||rest>.001){
+    for(const [arm,s] of [['L',-1],['R',1]]){
+     const hip=coach.point(j['arm'+arm]),release=clamp(brace*(s===side?.85:.42)+rest*(s===side?.90:.69));
+     const wrist=coach.point(j['hand'+arm]).lerp(V(s*(s===side?.60:.47),s===side?1.58:1.25,.075+.14*brace),release);
+     const max=j['elbow'+arm].position.length()+j['hand'+arm].position.length()-.003;
+     wrist.copy(hip.clone().add(wrist.sub(hip).clampLength(.05,max)));
+     coach.solve(j['arm'+arm],j['elbow'+arm],j['hand'+arm],wrist,V(s*.55,-.65,.20));
+     const i=arm==='L'?0:1;
+     coach.metrics.gloves[i]=coach.orientGlove(arm,0,V(0,-.48,-1));coach.metrics.hands[i]=coach.point(j['hand'+arm]).toArray();
+    }
+   }
+   const rising=state.sit*(1-state.stand);
+   if(rising>.001){
+    const shoulder=coach.point(j.armR),target=coach.point(j.handR).lerp(V(.29,.55,.20),rising),reach=j.elbowR.position.length()+j.handR.position.length()-.002;
     target.copy(shoulder.clone().add(target.clone().sub(shoulder).clampLength(.05,reach)));
     coach.solve(j.armR,j.elbowR,j.handR,target,V(.4,-.6,.2));
     coach.metrics.gloves[1]=coach.orientGlove('R',0,V(0,-1,0));coach.metrics.hands[1]=coach.point(j.handR).toArray();
@@ -43,10 +70,19 @@
     const sign=side==='L'?-1:1;ell(j['arm'+side],[sign*.17,0,0],[.20,.13,.13]);ell(j['elbow'+side],[sign*.15,0,0],[.18,.075,.08]);
     for(const root of [j['foot'+side],coach.gloveMeshes[side]])root.traverse(part=>{if(!part.isMesh)return;const g=part.geometry;if(!g.boundingBox)g.computeBoundingBox();const b=g.boundingBox;for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z])low=Math.min(low,V(x,y,z).applyMatrix4(part.matrixWorld).y);});
    }
+   // Visible skin can extend beyond the normal ellipsoids on individual
+   // heads/manes. Sweep the skin's real vertices in this sparse state.
+   if(weight>.20&&window.SundayPunch?.skinLowest){
+    low=Math.min(low,window.SundayPunch.skinLowest(coach,5));
+   }
    if(low<.004){coach.root.position.y+=.004-low;coach.syncSkin();}
   }
   constructor(arena,options){
    options={...options,...arena.engine.career?.fightOptions()};
+   // A story finale belongs to this construction, not to a later legacy retry.
+   if(options.scriptFirstBrick&&arena.engine.fightOptions?.scriptFirstBrick){
+    const {scriptFirstBrick,...regular}=arena.engine.fightOptions;arena.engine.fightOptions=regular;
+   }
    this.arena=arena;this.engine=arena.engine;this.match=new BoxingFight(options);this.tick=0;this.previous={};this.compressions={lion:{L:0,R:0},rabbit:{L:0,R:0}};this.contacts=[];this.eventCursor=0;this.pendingSwings=[];this.travelTime=0;this.travelLast=null;this.reach={lion:{shift:0,model:{}},rabbit:{shift:0,model:{}}};
    this.careerEntry=options.careerEntry;
    this.coaches=this.engine.coach.species==='rabbit'?{lion:arena.rabbit,rabbit:this.engine.coach}:{lion:this.engine.coach,rabbit:arena.rabbit};
@@ -88,6 +124,7 @@
    this.corner=window.FightCorner?.create(this);this.pose();
   }
   dispose(){
+   this.restoreFirstBrickCamera();
    this.corner?.dispose();
    for(const coach of Object.values(this.coaches||{})){coach.root.scale.x=-1;if(coach.root.parent===this.cast)this.arena.group.add(coach.root);}this.cast?.parent?.remove(this.cast);
    const materials=new Set();for(const root of [this.referee.root,this.audience.root,this.ring]){
@@ -182,7 +219,107 @@
    }
   }
 
+  firstBrickPose(){
+   const m=this.match,beat=m.storyFinale, t=m.result?beat.length:m.phaseTime,
+     B=beat.striker,L=beat.fallen,b=this.coaches[B],l=this.coaches[L],A=this.arena;
+   const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
+   if(!this.brickShot){
+    const pb=b.root.position.clone().setY(0),pl=l.root.position.clone().setY(0);
+    const direction=pl.clone().sub(pb).normalize();
+    this.brickShot={pb,pl,direction,far:pb.distanceTo(pl)};
+    this.previous={};this.footPlants={};
+   }
+   const c=this.brickShot, axis=c.direction, yaw=Math.atan2(axis.x,axis.z), lyaw=yaw+Math.PI;
+   const poseOpts={stance:1,guardElbowBack:.55,guardWidth:.24,guardHeight:1.72,guardCover:1,simulationTime:m.time};
+   const draw=(coach,clock,move,opts)=>coach.update(clock,move,'one_two',{...poseOpts,...opts});
+   const metrics={};
+   if(!c.fall){
+    l.root.position.copy(c.pl);l.root.quaternion.setFromEuler(new THREE.Euler(0,lyaw,0,'YXZ'));l.ringYaw=lyaw;
+    metrics[L]=draw(l, .35*1.22,'guard',{stance:1-.64*smooth(t/beat.hit),guardCover:1-.86*smooth(t/beat.hit),guardHeight:1.72-.34*smooth(t/beat.hit),guardWidth:.25+.13*smooth(t/beat.hit)});
+    if(t>=beat.hit)c.fall=window.SundayPunch?.startStoryFall?.(this,L);
+   }
+   if(c.fall)metrics[L]=window.SundayPunch.poseFallen(this,L,Math.max(0,t-beat.hit),c.fall);
+   const reach=smooth(t/.57)*(1-.61*smooth((t-.84)/.72)),step=clamp(c.far-1.37,.13,.52)*reach;
+   b.root.position.copy(c.pb).addScaledVector(axis,step);
+   b.root.quaternion.setFromEuler(new THREE.Euler(0,yaw,0,'YXZ'));b.ringYaw=yaw;
+   A.group.updateMatrixWorld(true);
+   // Use the exact head surface at contact, then let the fist recover
+   // toward the guard rather than tracking the falling actor into the mat.
+   if(t<=beat.hit+1/60||!c.aim){
+    const target=l.joints.head.localToWorld(V(0,-.015,.18));
+    c.aim=b.root.worldToLocal(target);
+   }
+   const a=c.aim, phase=t<beat.hit?.465*smooth(t/beat.hit):.465+.535*smooth((t-beat.hit)/.54);
+   metrics[B]=draw(b,phase*1.22,t>1.36?'guard':'cross',{planStraight:true,extendStraight:true,
+     strikeDirection:[0,0,1],knuckleTarget:a.toArray(),strikeHeight:a.y-.035,advance:.07,contactDrive:.035,power:1.15});
+   if(beat.landed&&!c.hit){
+    c.hit=true;
+    const impact=l.joints.head.getWorldPosition(V());
+    try{window.app?.audio?.playSample?.('body-2',.58,.70);this.engine.impactFx?.spray?.(impact.toArray(),[Math.cos(yaw),.40,Math.sin(yaw)],1.25,'head');}catch{}
+   }
+   // Bruno watches the live spar, then calls the stoppage next to the mat.
+   const ref=this.referee, head=l.joints.head.getWorldPosition(V()),w=smooth((t-beat.hit-.75)/.35);
+   ref.update(m.time,null,1,{lookAt:head,waveOff:{t:Math.max(0,t-1.48),w},alert:w});
+   A.group.updateMatrixWorld(true);
+   this.metrics=metrics;this.specs={lion:m.spec('lion'),rabbit:m.spec('rabbit')};
+   return metrics;
+  }
+  firstBrickCamera(){
+   const c=this.brickShot,m=this.match,cam=this.engine.camera;
+   if(!c||!cam||!m.storyFinale)return;
+   const t=m.result?m.storyFinale.length:m.phaseTime;
+   if(!c.savedCamera)c.savedCamera={p:cam.position.clone(),q:cam.quaternion.clone(),fov:cam.fov,zoom:cam.zoom};
+   const b=this.coaches[m.storyFinale.striker],l=this.coaches[m.storyFinale.fallen];
+   const a=b.root.getWorldPosition(V()),d=l.root.getWorldPosition(V()),line=d.clone().sub(a).setY(0).normalize(),side=V(-line.z,0,line.x);
+   const mid=a.clone().lerp(d,.55);
+   if(!c.side){
+    const r=this.referee.root.getWorldPosition(V()).sub(mid);c.side=r.dot(side)>0?-1:1;
+   }
+   const down=clamp((t-m.storyFinale.hit)/1.1),turn=t<1.62?-.13:-.44;
+   const view=side.multiplyScalar(c.side).addScaledVector(line,turn+.10*down).setY(.10+.11*down).normalize();
+   const across=V(0,1,0).cross(view).normalize(), up=view.clone().cross(across).normalize();
+   const points=[];
+   for(const coach of [b,l]){
+    for(const n of ['head','hips','footL','footR','handL','handR']){
+     const p=coach.joints[n].getWorldPosition(V()),r=n==='head'?.32:n.startsWith('foot')?.19:.15;
+     points.push(p.clone().addScaledVector(across,r),p.clone().addScaledVector(across,-r));
+     points.push(p.clone().addScaledVector(up,r),p.clone().addScaledVector(up,-r));
+    }
+   }
+   if(t>1.62)points.push(this.referee.root.localToWorld(V(0,2.1,0)));
+   const scalars=axis=>points.map(p=>p.dot(axis)),xs=scalars(across),ys=scalars(up);
+   const cx=(Math.max(...xs)+Math.min(...xs))*.5,cy=(Math.max(...ys)+Math.min(...ys))*.5;
+   const target=mid.clone().addScaledVector(across,cx-mid.dot(across)).addScaledVector(up,cy-mid.dot(up));
+   const aspect=Math.max(.25,cam.aspect),tv=Math.tan(Math.PI*55/360),th=tv*aspect;
+   const deltas=points.map(p=>p.clone().sub(target));
+   const wanted=Math.max(2.8,...deltas.map(d=>d.dot(view)+
+    Math.max(Math.abs(d.dot(across))/(th*.87),Math.abs(d.dot(up))/(tv*.72))));
+   let limit=9.0;
+   const room=this.gymFight?.set?.group;
+   if(room){
+    // Room dimensions in dream-sets.js. Stay inside each wall and below
+    // the rafters; on tall phones use a wider lens, not a camera outside.
+    const origin=room.worldToLocal(target.clone()),localView=room.worldToLocal(target.clone().add(view)).sub(origin);
+    for(const [key,lo,hi] of [['x',-10.44,10.44],['z',-6.90,10.9],['y',.20,4.35]]){
+     const v=localView[key];if(Math.abs(v)>.00001){const d=((v<0?lo:hi)-origin[key])/v;if(d>=0)limit=Math.min(limit,d);}
+    }
+   }
+   const dist=Math.max(1.8,Math.min(wanted,limit));
+   const lens=Math.max(tv,...deltas.map(d=>Math.max(Math.abs(d.dot(across))/(aspect*.87),Math.abs(d.dot(up))/.72)/Math.max(.15,dist-d.dot(view))));
+   cam.fov=360/Math.PI*Math.atan(lens);cam.zoom=1;
+   cam.position.copy(target).addScaledVector(view,dist);
+   cam.lookAt(target);cam.updateProjectionMatrix();cam.updateMatrixWorld(true);
+   const stage=this.engine.stage;
+   if(stage){stage.classList.add('first-brick-film');stage.classList.toggle('first-brick-film-active',!m.result);window.SuperPunchFilm?.overlay?.(stage,{bars:true,lines:t>=m.storyFinale.hit&&t<m.storyFinale.hit+.09});}
+  }
+  restoreFirstBrickCamera(){
+   const cam=this.engine.camera,c=this.brickShot?.savedCamera;
+   if(c&&cam){cam.position.copy(c.p);cam.quaternion.copy(c.q);cam.fov=c.fov;cam.zoom=c.zoom;cam.updateProjectionMatrix();cam.updateMatrixWorld(true);}
+   const stage=this.engine.stage;
+   if(stage?.classList.contains('first-brick-film')){stage.classList.remove('first-brick-film','first-brick-film-active');window.SuperPunchFilm?.overlay?.(stage,{bars:false});}
+  }
   pose(){
+   if(this.match.storyFinale)return this.firstBrickPose();
    const m=this.match,a=this.arena,ceremony=m.phase==='scoring'||m.phase==='ceremony',reveal=m.phase==='ceremony',raiseAt=reveal&&window.RhinoReferee?.raiseAt?RhinoReferee.raiseAt(m.phaseTime):{raise:reveal?clamp((m.phaseTime-.4)/1.5):0,hold:1},raise=raiseAt.raise;
    if(ceremony&&!this.lineupStart)this.lineupStart=Object.fromEntries(['lion','rabbit'].map(actor=>[actor,{position:this.coaches[actor].root.position.clone(),yaw:this.coaches[actor].ringYaw??this.coaches[actor].root.rotation.y}]));
    const travel=this.ringTravel();
@@ -209,7 +346,7 @@
 
    for(const actor of ['lion','rabbit']){
     const coach=this.coaches[actor],state=this.recoveryState(actor),yaw=coach.ringYaw;
-    coach.root.quaternion.setFromEuler(new THREE.Euler(state.tilt,yaw,0,'YXZ'));coach.root.position.y=0;
+    coach.root.quaternion.setFromEuler(new THREE.Euler(state.tilt,yaw,state.roll||0,'YXZ'));coach.root.position.y=0;
    }
    a.group.updateMatrixWorld(true);
    // Establish boxing range before committing wrist/impact targets. Moving
@@ -538,6 +675,7 @@
   }
   step(){
    const dt=1/60,m=this.match;m.advance(dt);this.pose();this.contacts=[];
+   if(m.storyFinale){this.pendingSwings.length=0;return this.contacts;}
    const goals={lion:{L:0,R:0},rabbit:{L:0,R:0}};
    // Capture both fists before resolving either actor so simultaneous trades are fair.
    const samples=[];for(const actor of ['lion','rabbit']){
@@ -596,6 +734,7 @@
     if(event.type==='announcement')this.engine.onFightEvent?.(event);
     this.eventCursor=event.id;
    }
+   this.firstBrickCamera();
    window.fightUI?.render(this);
    this.engine.career?.onFight(this);
    return this.arena.metrics;

@@ -19,6 +19,51 @@
     lost: L('The view stopped. Close and open the walk again.', 'התצוגה נעצרה. סגרו ופתחו שוב את ההליכה.', 'Изображение остановилось. Закройте и снова откройте прогулку.'),
     help: L('Walk anywhere in town. Missions do not start or change here.', 'אפשר ללכת לכל מקום בעיר. משימות לא מתחילות ולא משתנות כאן.', 'Гуляйте по всему городу. Задания здесь не начинаются и не меняются.'),
     exit: L('Map', 'מפה', 'Карта'),
+    championGallery: L('Kai Roo Exhibition Tent', 'אוהל תצוגה של קאי רו', 'Выставочный шатёр Кая Ру'),
+    kai_tent: L('Kai Roo Exhibition Tent', 'אוהל תצוגה של קאי רו', 'Выставочный шатёр Кая Ру'),
+    championSpeaker: L('Lion', 'האריה', 'Лев'),
+    championLine: L('Kai’s first championship belt. I must’ve watched that fight twenty times.',
+      'החגורה הראשונה של קאי. ראיתי את הקרב הזה איזה עשרים פעם.', 'Первый чемпионский пояс Кая. Я этот бой раз двадцать смотрел.'),
+    fairGateQuestion: L('Continue the story or stay at the fair?', 'להמשיך בסיפור או להישאר ביריד?', 'Продолжить историю или остаться на ярмарке?'),
+    fairGateContinue: L('Continue the story', 'להמשיך בסיפור', 'Продолжить историю'),
+    fairGateStay: L('Stay at the fair', 'להישאר ביריד', 'Остаться на ярмарке'),
+    fairInspect: L('Inspect', 'להסתכל על', 'Осмотреть'),
+    fair_belt: L('First championship belt', 'חגורת האליפות הראשונה', 'Первый чемпионский пояс'),
+    fair_photo: L('First fight photo', 'תמונה מהקרב הראשון', 'Фото с первого боя'),
+    fair_poster: L('Fight poster', 'פוסטר הקרב', 'Афиша боя'),
+    fair_portrait: L('Championship painting', 'ציור האליפות', 'Картина с чемпионским поясом'),
+    fair_gouache: L('Gouache painting', 'ציור גואש', 'Рисунок гуашью'),
+    fair_trophiesA: L('Title trophies', 'גביעי האליפות', 'Чемпионские кубки'),
+    fair_trophiesB: L('Early trophies', 'הגביעים הראשונים', 'Первые кубки'),
+    fair_statueA: L('Victory statue', 'פסל הניצחון', 'Статуэтка победителя'),
+    fair_statueB: L('Boxing statue', 'פסל המתאגרף', 'Статуэтка боксёра'),
+    fair_photoLine: L('This one’s from way back. Before the whole city knew his name.',
+      'זה עוד מההתחלה שלו. לפני שכל העיר הכירה אותו.', 'Это ещё с начала его карьеры. Тогда его ещё не знал весь город.'),
+    fair_posterLine: L('I had this poster in my room, right above my bed.',
+      'היה לי את הפוסטר הזה בחדר. תליתי אותו מעל המיטה.', 'У меня в комнате висел этот плакат. Прямо над кроватью.'),
+    fair_portraitLine: L('That’s him right after he got the belt. Think he’s smiling enough?',
+      'זה ישר אחרי שנתנו לו את החגורה. נראה לכם שהוא חייך מספיק?', 'Это сразу после того, как ему вручили пояс. Улыбку-то видно?'),
+    fair_gouacheLine: L('Wait, I know that move. I tried it in front of the mirror at the gym.',
+      'רגע, אני מכיר את התנועה הזאת. ניסיתי לעשות אותה מול המראה במכון.', 'Стоп, я знаю это движение. Пробовал его перед зеркалом в зале.'),
+    fair_trophiesALine: L('He holds it in one hand in the picture. Doesn’t look that light to me.',
+      'בתמונה הוא מחזיק אותו ביד אחת. לא נראה לי שהגביע הזה כזה קל.', 'На фото он держит его одной рукой. Не похоже, что этот кубок такой уж лёгкий.'),
+    fair_trophiesBLine: L('Those must be from when he was just starting out.',
+      'אלה בטח מהתקופה שהוא רק התחיל.', 'Наверное, эти кубки ещё с тех времён, когда он только начинал.'),
+    fair_statueALine: L('Even the statue keeps its gloves on.',
+      'אפילו בפסל הוא לא מוריד את הכפפות.', 'Даже у статуэтки перчатки на руках.'),
+    fair_statueBLine: L('That’s how he stood right before the bell. Every time.',
+      'ככה הוא היה עומד רגע לפני הפעמון. כל פעם.', 'Вот так он стоял перед гонгом. Каждый раз.'),
+    championClose: L('Close', 'סגירה', 'Закрыть'),
+    streetBruno: L('That’s the door from the old photo of Kai. It hasn’t changed.',
+      'זאת הדלת מהתמונה הישנה של קאי. לא שינו פה כלום.', 'Это та дверь со старого фото Кая. Ничего не изменилось.'),
+    streetBrunoReturn: L('I came here because of Kai. I’m coming back because Bruno tells me the truth.',
+      'באתי לכאן בגלל קאי. אני חוזר כי ברונו אומר לי את האמת.', 'Я пришёл сюда из-за Кая. А возвращаюсь потому, что Бруно говорит мне правду.'),
+    streetMarket: L('Everyone here knows each other. I wonder how long it takes before somebody knows me.',
+      'כולם פה מכירים את כולם. מעניין כמה זמן ייקח עד שמישהו יכיר גם אותי.', 'Здесь все друг друга знают. Интересно, когда кто-нибудь узнает и меня.'),
+    streetOtto: L('They’ve put Kai’s face on everything. At least the gloves look like they’ve been used.',
+      'שמו את הפרצוף של קאי על כל דבר. לפחות הכפפות נראות כאילו מישהו התאמן איתן.', 'Лицо Кая тут на всём. Хорошо хоть перчатки выглядят так, будто в них тренировались.'),
+    streetDocks: L('Up on the billboards he’s all smiles. Down here nobody smiles for free.',
+      'מהשלטים למעלה הוא מחייך לכולם. פה למטה אף אחד לא מחייך בחינם.', 'С плакатов наверху он улыбается всем. Здесь внизу даром никто не улыбается.'),
     exitLabel: L('Back to the town map', 'חזרה למפת העיר', 'Назад к карте города'),
     walkTo: L('Walk to', 'ללכת אל', 'Идти к'),
     none: L('No destination', 'ללא יעד', 'Без цели'),
@@ -48,6 +93,8 @@
     goal_buy_heavy_bag: L('Walk to Otto’s shop for a new bag', 'לכו לחנות של אוטו לקנות שק חדש', 'Иди в лавку Отто за новым мешком'),
     goal_bag_drill: L('Carry the new bag back to Bruno’s gym', 'סחבו את השק החדש בחזרה לחדר הכושר של ברונו', 'Отнеси новый мешок в зал Бруно'),
     goal_docks_fight: L('Walk to the Docks for the underground fight', 'לכו לנמל לקרב המחתרת', 'Иди в доки на подпольный бой'),
+    goal_fair_kai: L('To continue the story, go to Kai Roo’s exhibition tent at the fair.', 'כדי להמשיך בסיפור, לך לאוהל התצוגה של קאי רו ביריד.', 'Чтобы продолжить историю, иди в выставочный шатёр Кая Ру на ярмарке.'),
+    goal_fair_back_gym: L('Walk back to Bruno’s gym for the night.', 'חזור למכון של ברונו לישון.', 'Возвращайся в зал Бруно на ночлег.'),
     goal_advanced_training: L('Walk back to Bruno’s gym', 'חזרו לחדר הכושר של ברונו', 'Возвращайся в зал Бруно'),
     goalPlace: L('Story: {place}', 'סיפור: {place}', 'История: {place}'),
     goalDone: L('Chapter complete: walk anywhere', 'הפרק הושלם: אפשר ללכת לכל מקום', 'Глава пройдена: гуляйте где угодно'),
@@ -68,6 +115,22 @@
     return s;
   }
   const finite = x => typeof x === 'number' && Number.isFinite(x);
+  // Only points the player's actually near. A story threshold inside the
+  // destination ring has priority over an optional street observation.
+  const SPEECH = Object.freeze([
+    ['bruno',8.8,'streetBruno'],['market_stall',8.2,'streetMarket'],
+    ['otto',7.8,'streetOtto'],['docks_quay',9.8,'streetDocks']
+  ]);
+  function voicePoint(s,targets,seen,step){
+    if(!s||!targets)return null;
+    let chosen=null,nearest=Infinity;
+    for(const [id,r,copy] of SPEECH){
+      const p=targets[id];if(!p||seen?.has(id))continue;
+      const d=Math.hypot(s.x-p.x,s.z-p.z);if(d>r||d>=nearest)continue;
+      nearest=d;chosen={id,copy:id==='bruno'&&step&&step!=='dream_arrival'&&step!=='dream_gym_talk'?'streetBrunoReturn':copy};
+    }
+    return chosen;
+  }
 
   /* ---------------------------------------------------------------- the walkable town
    * heights: top surface of everything solid seen from above (buildings, plates, hills, quays; not trees or people),
@@ -247,7 +310,7 @@
   }
   // Chapter 1 steps -> the place where they happen (the same table as the v1.92 roam). A waypoint only.
   const STORY_TARGETS = Object.freeze({ dream_gym_talk: 'bruno', first_brick: 'bruno', clean_gym: 'bruno', night_shadow: 'bruno', night_bag: 'bruno', dream_apology: 'bruno',
-    market_robber: 'market_stall', buy_heavy_bag: 'otto', bag_drill: 'bruno', fight_prep: 'bruno', docks_fight: 'docks_quay', advanced_training: 'bruno', brick: 'bruno' });
+    market_robber: 'market_stall', buy_heavy_bag: 'otto', bag_drill: 'bruno', fight_prep: 'bruno', docks_fight: 'docks_quay', advanced_training: 'bruno', fair_kai:'kai_tent', fair_back_gym:'bruno', morning_prep:'bruno', brick: 'bruno' });
   const storyTarget = step => Object.hasOwn(STORY_TARGETS, step) ? STORY_TARGETS[step] : null;
   // Main-story waypoint only. Input is the active Adventure save, never a player position or an existing route.
   function storyMission(g,A,flow){
@@ -269,7 +332,9 @@
     buy_heavy_bag: Object.freeze({ after: 'market_robber', from: 'market_stall', to: 'otto' }),
     bag_drill: Object.freeze({ after: 'buy_heavy_bag', from: 'otto', to: 'bruno', carry: 'heavybag' }),
     docks_fight: Object.freeze({ after: 'fight_prep', from: 'bruno', to: 'docks_quay' }),
-    advanced_training: Object.freeze({ after: 'docks_fight', from: 'docks_quay', to: 'bruno' })
+    advanced_training: Object.freeze({ after: 'docks_fight', from: 'docks_quay', to: 'bruno' }),
+    fair_kai: Object.freeze({ after: 'advanced_training', from: 'bruno', to: 'kai_tent' }),
+    fair_back_gym: Object.freeze({ after: 'fair_kai', from: 'kai_tent', to: 'bruno' })
   });
   const walkFor = step => Object.hasOwn(STORY_WALKS, step) ? STORY_WALKS[step] : null;
   /** Is the walk to `step` still to be walked? record = the profile's walk record (parseWalk), attempted = the save already
@@ -292,7 +357,7 @@
   /** The light of the town while the story stands at `step` (owner 2026-11-25: no Day/Night buttons, the walk follows the
    *  story): the nights of the old bag and the Docks (and the walk back from them), fight night in the evening, else the
    *  chapter's own grade (GlorylandMap.gradeForChapter). */
-  const STEP_TIME = Object.freeze({ night_shadow: 'night', night_bag: 'night', docks_fight: 'night', advanced_training: 'night', brick: 'evening' });
+  const STEP_TIME = Object.freeze({ night_shadow: 'night', night_bag: 'night', docks_fight: 'night', advanced_training: 'night', fair_kai: 'evening', fair_back_gym:'night', morning_prep:'morning', brick: 'evening' });
   const CHAPTER_TIME = Object.freeze({ 1: 'morning', 2: 'evening', 3: 'night', 4: 'night', 5: 'night' });
   const storyTime = (step, chapter) => (step && Object.hasOwn(STEP_TIME, step) ? STEP_TIME[step] : CHAPTER_TIME[chapter] || 'day');
   /** Where the arrival bus stops in the town: the middle of a street 40-70 m from Bruno's gym (nearest to 52 m), on the kerb
@@ -530,7 +595,7 @@
     }
     return { ...spec, heights, triangle };
   }
-  const api = { COPY, LANGS, text, langOf, walkGrid, blockDiscs, keepConnected, grid, velocity, SAVE_PREFIX, LEGACY_KEY, saveKey, serialize, restore, savedWaypoint, legacyPlace,
+  const api = { COPY, LANGS, text, langOf, voicePoint, walkGrid, blockDiscs, keepConnected, grid, velocity, SAVE_PREFIX, LEGACY_KEY, saveKey, serialize, restore, savedWaypoint, legacyPlace,
     district, STORY_TARGETS, storyTarget, storyMission, ARRIVE, storyWalk, STORY_WALKS, walkFor, walkDue, WALK_PREFIX, walkKey, parseWalk, STEP_TIME, storyTime, busStop, TICKET_KEY, CAR, FLEET, trafficSize, bumperSpacing, laneOffset, roadFits, footprint, carStep, carHits, roadGraph, lanePose, nextEdge, junctionPath, junctionPose, junctionRoom, junctionInsideRoad, overlapsPoint, heightRaster, SPEED: 2.22 };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.FreeWalkCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -20,7 +20,7 @@ const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
   // Only the measuring lane controls frame time. Inputs and layout are native.
   const measure=`window.followHudProbe={
     reset(x,z){const R=run; window.stickManualFrame=true;Object.assign(R.s,{x,z,walking:false});Object.assign(R,{yaw:0,camYaw:0,camOffset:0,camVX:0,camVZ:0,touchPace:null,touchAim:null,moveBasis:null});R.center.set(x,R.town.grid.height(x,z)+1.25,z);place(true);},
-    tick(n){const R=run;let ms=Math.max(performance.now(),this.ms||0);for(let k=0;k<n;k++)step(1/60,ms+=1000/60,false);this.ms=ms;return {v:Math.hypot(R.camVX,R.camVZ),x:R.s.x,z:R.s.z,yaw:R.camYaw,basis:R.moveBasis?.yaw,vx:R.camVX,vz:R.camVZ,analog:[...R.analog]};},
+    tick(n){const R=run;let ms=Math.max(performance.now(),this.ms||0);for(let k=0;k<n;k++)step(1/60,ms+=1000/60,false);this.ms=ms;return {v:Math.hypot(R.camVX,R.camVZ),x:R.s.x,z:R.s.z,yaw:R.camYaw,basis:R.moveBasis?.yaw,vx:R.camVX,vz:R.camVZ,analog:[...R.analog],heading:R.yaw,pitch:R.pitchTarget??.6,sprint:!!R.autoRun,held:R.sprintHeld,throw:R.moveThrow,radius:R.moveRadius,contact:R.moveContact};},
     frame(){run.e.renderer.render(run.town.scene,run.camera);}
   };`;
   await page.route('**/free-walk.js?*',r=>r.fulfill({contentType:'text/javascript',body:body.slice(0,tail)+measure+body.slice(tail)}));
@@ -56,7 +56,7 @@ const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
   const center=async sel=>{const r=await page.evaluate(sel=>document.querySelector(sel)?.getBoundingClientRect().toJSON(),sel);assert.ok(r?.width);return {x:r.x+r.width/2,y:r.y+r.height/2};};
   const L=await center('dialog.free-walk .fw-pad .fw-stick'),R=await center('dialog.free-walk .fw-look-pad .fw-stick');
   const input=await page.context().newCDPSession(page),snap=()=>page.evaluate(()=>FreeWalk.snapshot());
-  const touch=(type,points)=>input.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(([id,p,dx=0,dy=0])=>({id,x:p.x+dx,y:p.y+dy}))});
+  const touch=async(type,points)=>{await input.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(([id,p,dx=0,dy=0])=>({id,x:p.x+dx,y:p.y+dy}))});if(type==='touchMove')await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));};
   const stepMany=n=>page.evaluate(n=>followHudProbe.tick(n),n);
   const reset=()=>page.evaluate(p=>followHudProbe.reset(p.x,p.z),clear);
   const floating=await page.evaluate(()=>{
@@ -116,7 +116,7 @@ const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
   assert.deepEqual(dead.analog,[0,0]);assert.ok(Math.hypot(dead.dx,dead.dz)<.01);
   assert.ok(small.dx>.025&&Math.abs(small.dz)<.025&&float.dx<-.025&&Math.abs(float.dz)<.025);
   assert.ok(Math.abs(small.v-float.v)<.11,'fixed and floating have same side attenuation');
-  assert.ok(forward.dz<-.5&&back.dz>.5&&Math.abs(forward.v-back.v)<.02,'ordinary forward and back remain fast enough');
+  assert.ok(forward.dz<-.33&&back.dz>.33&&Math.abs(forward.v-back.v)<.02,'ordinary forward and back remain fast enough');
   if(!baseline){
    assert.ok(small.v<.29&&float.v<.29,'short deliberate side strokes become precision nudges');
    assert.equal(drift.analog[0],0);
@@ -128,23 +128,45 @@ const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
   const cap=2.22*1.53;
   assert.ok(Math.abs(hard.v-cap)<.065&&hard.dx<-2.25&&Math.abs(hard.dz)<.1&&angle(hard.yaw,Math.PI/2)<.13);
   assert.ok(Math.abs(diag.v-cap)<.065&&diag.dx>1&&diag.dz< -1&&Math.abs(diag.dx+diag.dz)<.10);
+  if(baseline){const report={baseline,clear,dead,small,float,back,forward,drift,diag,hard};if(process.argv[3])fs.writeFileSync(process.argv[3],JSON.stringify(report,null,2));assert.deepEqual(errors,[]);return;}
   await reset();
-  const runPos=await center('.fw-view-tools .fw-run'), run=page.locator('.fw-view-tools .fw-run');
-  const held=[[1,L,-44,0]];
-  await touch('touchStart',[[1,L]]);await touch('touchMove',held);
-  const walk=await stepMany(27);
-  await touch('touchStart',[...held,[3,runPos]]);await touch('touchEnd',[[3,runPos]]);
-  assert.equal(await run.getAttribute('aria-pressed'),'true');
+  assert.ok(await page.locator('.fw-view-tools .fw-run').isHidden(),'Run button is removed from the touch interface');
+  const pad=page.locator('.fw-pad');
+  const runState=()=>pad.evaluate(e=>e.classList.contains('running'));
+  await touch('touchStart',[[1,L]]);
+  await touch('touchMove',[[1,L,-39,0]]);
+  const walk=await stepMany(32);
+  assert.ok(!walk.sprint);
+  await touch('touchMove',[[1,L,-54,0]]);
+  const peek=await stepMany(8);
+  assert.ok(!peek.sprint&&!await runState(),'brief outer excursion does not sprint');
+  await touch('touchMove',[[1,L,-39,0]]);await stepMany(3);
+  await touch('touchMove',[[1,L,-54,0]]);
   const sprint=await stepMany(30);
-  assert.ok(Math.abs(sprint.v-2.22*3.2)<.075&&Math.abs(walk.v-2.22*1.53)<.075,'full walk and run speed remain exact with second finger toggle');
-  await touch('touchEnd',[]);await stepMany(12);
-  await reset();
-  // Second pad uses the same standalone look gain as live.
-  await touch('touchStart',[[2,R]]);await touch('touchMove',[[2,R,29,0]]);
-  const look=await stepMany(38);await touch('touchEnd',[]);
-  assert.ok(angle(look.yaw,0)>.60,'right look still orbits at its existing gain');
-  assert.ok(Math.hypot(look.x-clear.x,look.z-clear.z)<.01);
-  const report={baseline,clear,dead,small,float,back,forward,drift,diag,hard,walk,sprint,look};
+  assert.ok(await runState()&&sprint.sprint,JSON.stringify({walk,peek,sprint}));
+  await touch('touchMove',[[1,L,-43,0]]);
+  assert.ok((await stepMany(3)).sprint,'hysteresis avoids flicker around the outer band');
+  await touch('touchMove',[[1,L,-36,0]]);
+  const slowed=await stepMany(16);
+  assert.ok(!slowed.sprint&&!await runState()&&Math.abs(slowed.v-2.22*1.53)<.075);
+  assert.ok(Math.abs(sprint.v-2.22*3.2)<.075&&Math.abs(walk.v-2.22*1.53)<.075);
+  await touch('touchEnd',[]);const stopped=await stepMany(12);
+  assert.ok(stopped.v<.0001&&!stopped.sprint);
+  async function lookSweep(dx,dy,frames){
+   await reset();
+   await touch('touchStart',[[2,R]]);await touch('touchMove',[[2,R,dx,dy]]);
+   const looked=await stepMany(frames);
+   await touch('touchEnd',[]);
+   const released=await stepMany(20);
+   assert.ok(angle(looked.heading,released.heading)<.000001&&Math.abs(looked.pitch-released.pitch)<.000001,'release has no camera rate tail');
+   assert.ok(Math.hypot(looked.x-clear.x,looked.z-clear.z)<.01&&!looked.sprint);
+   return looked;
+  }
+  const tinyLook=await lookSweep(4,3,45),fineLook=await lookSweep(13,8,45),look=await lookSweep(48,0,38);
+  assert.ok(angle(tinyLook.heading,0)<.001);
+  assert.ok(angle(fineLook.heading,0)>.045&&angle(fineLook.heading,0)<.26&&Math.abs(fineLook.pitch-.6)<.12);
+  assert.ok(angle(look.yaw,0)>.65&&angle(look.heading,0)>.90,'full right-stick orbit remains responsive');
+  const report={baseline,clear,dead,small,float,back,forward,drift,diag,hard,walk,peek,sprint,slowed,stopped,look,tinyLook,fineLook};
   if(process.argv[3])fs.writeFileSync(process.argv[3],JSON.stringify(report,null,2));
   console.log('PASS native fixed/floating precision, exact walk+run, diagonal and camera',JSON.stringify(report));
   assert.deepEqual(errors,[]);

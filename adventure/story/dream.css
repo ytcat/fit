@@ -39,3 +39,6 @@
 .walk-button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
 .walk-hud { right:max(12px,env(safe-area-inset-right)); top:max(72px,calc(env(safe-area-inset-top) + 55px)); color:#effff9; border:1px solid #c0fff18f; background:#111a25df; border-radius:13px; min-width:68px; display:flex; align-items:center; justify-content:center; gap:7px; padding:6px 8px; font:700 14px/1.2 system-ui,sans-serif; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .walk-arrow { color:#81f9e7; display:inline-block; font-size:17px; }
+
+/* The subtitle text follows Hebrew without mirroring any film controls. */
+.dream-scene:lang(he) .dream-name,.dream-scene:lang(he) .dream-text{width:min(620px,100%);text-align:right}

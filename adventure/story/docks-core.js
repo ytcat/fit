@@ -1,13 +1,6 @@
-/* Chapter 1 films 11 and 12 (docs/adventure/FILMS.md, docs/adventure/CHAPTER1_SCRIPT_V2.md beats 10 and 12):
- *   dream_docks        beat 10, before the bare-knuckle fight: night at the Docks. Bruno brings the Fighter (track pants, hand wraps)
- *                      in from the quay; no ring, a crowd in a circle, cash on a drum; he sees it is illegal, Bruno leaves it to him,
- *                      he stays; Rourke (crocodile dock worker) waits in the circle. Hands over to the fight (oldtown.js docks_fight).
- *   dream_docks_after  after the fight: 'win' Rourke pays the purse and the Fighter says it goes to the gym; 'loss' Rourke's jibe.
- *   dream_fight_night  beat 12, before the rematch: evening in Bruno's Gym, the neighbourhood (Mrs. Hazel, Otto, Mack) round the
- *                      ring, Brick waiting in it; variant 'won' when the Fighter won the first fight.
- *   dream_chapter_end  after the rematch is won: in the ring, Bruno's verdict, Brick's respect; then the chapter summary.
- * Lines reuse adventure/story.js where the script already has them. Rourke's rig is 'rourke' (adventure/story/cast-docks.js); while it
- * is missing the scenes are not registered and the steps keep their portrait lines (oldtown.js falls back by itself). */
+/* Chapter 1: Docks entrance and outcomes, return to Bruno's gym, Brick's rematch and the victory-only chapter ending.
+ * Dialogue is shared with the portrait fallback (adventure/story.js). Docks films register only if the Rourke rig is available.
+ * Gym films use the standard Bruno's Gym set (including the Kai Roo wall poster) and their own temporary hand and chair props. */
 (() => {
   const C = typeof module !== 'undefined' ? require('./dream-core.js') : window.DreamCore;
   const Story = typeof module !== 'undefined' ? require('../story.js') : window.AdventureStory;
@@ -76,13 +69,15 @@
 
   /* after the fight: in the circle under the work lamp */
   const after = win => ({
-    set: 'dream_docks', place: 'docks', chapter: 1, tap: true, duration: win ? 17 : 9, outcome: win ? 'win' : 'loss', outfit: { fighter: 'track_wraps' },
+    set: 'dream_docks', place: 'docks', chapter: 1, tap: true, playDialogueGaps: true, duration: win ? 17 : 9, outcome: win ? 'win' : 'loss', outfit: { fighter: 'track_wraps' },
     carry: win ? { pouch: [{ t: 0, on: 'off' }, { t: 3.4, on: 'hook', hand: 'R' }, { t: 6.4, on: 'fighter', hand: 'R' }] } : undefined,
     actors: {
       fighter: { rig: 'fighter', keys: win ? [
         { t: 0, x: -.55, z: -.2, face: [.9, .05], look: 'hook' },
         { t: 6.0, arms: { R: 'low' } }, { t: 7.2, arms: { R: 'fist' } },
-        { t: 9.2, look: 'bruno' }, { t: 9.8, arms: { R: 'fist', L: 'open' } }, { t: 12.2, arms: {} }
+        { t: 8.7, look: [-.2, 1.65, -10], arms: {} },
+        { t: 11.3, face: [-.3, -8], look: [-.3, 1.6, -9] },
+        { t: 15.3, x: -.2, z: -2.5, look: [-.25, 1.6, -9] }
       ] : [
         { t: 0, x: -.55, z: -.2, face: [.9, .05], look: 'hook', lean: .08, arms: { L: 'low', R: 'hang' } },
         { t: 5.0, look: 'bruno' }
@@ -92,11 +87,12 @@
         { t: 2.6, arms: { R: 'low' } },                                                            // picks up the purse
         { t: 3.6, x: 2.35, z: -.05, arms: {} },
         { t: 5.2, x: .75, z: .05, face: 'fighter', look: 'fighter', arms: { R: 'low' } },
-        { t: 7.0, arms: {} }, { t: 13.4, arms: { R: 'thumb' } }, { t: 15.0, arms: {} }
+        { t: 7.0, arms: {} }, { t: 8.7, look: [-.2, 1.65, -10] }, { t: 11.3, face: [-.2, -10] }
       ] : [
         { t: 0, x: .95, z: .1, face: 'fighter', look: 'fighter', arms: { L: 'hips', R: 'hips' } },
         { t: 1.2, arms: { R: 'point' } }, { t: 3.4, arms: { L: 'hips', R: 'hips' } }
       ] },
+      ...(win ? { offscreen: { rig: 'pip', keys: [{ t: 0, x: -.2, z: -10, act: 'off' }] } } : {}),
       bruno: { rig: 'bruno', keys: [
         { t: 0, x: -1.7, z: -1.9, face: 'fighter', look: 'fighter' },
         { t: win ? 9.0 : 4.6, x: -1.15, z: -1.1, face: 'fighter', look: 'fighter', arms: win ? { R: 'thumb' } : { R: 'open' } },
@@ -108,10 +104,10 @@
       { t: 3.8, pos: [.7, 1.72, -1.15], look: [2.4, 1.05, -.05], fov: 36, ease: 'smooth' },
       { t: 3.8, cut: true, pos: [-2.0, 2.15, 1.2], look: [.1, 1.25, -.07], fov: 40 },               // the purse changes hands (from behind the Fighter, high)
       { t: 8.6, pos: [-1.95, 2.1, 1.15], look: [.1, 1.25, -.07], fov: 39, ease: 'linear' },
-      { t: 8.6, cut: true, pos: [.55, 1.62, -.9], look: [-.55, 1.62, -.2], fov: 30 },               // on the Fighter: "this goes to the gym"
-      { t: 13.0, pos: [.52, 1.62, -.85], look: [-.55, 1.62, -.2], fov: 29, ease: 'linear' },
-      { t: 13.0, cut: true, pos: [-.2, 2.2, -2.3], look: [.2, 1.2, .1], fov: 40 },                  // the three of them in the circle
-      { t: 17, pos: [-.25, 2.3, -2.4], look: [.2, 1.2, .1], fov: 40, ease: 'smooth' }
+      { t: 8.6, cut: true, pos: [.62, 1.66, -1.25], look: [-.53, 1.55, -.2], fov: 37 },
+      { t: 11.5, pos: [.61, 1.66, -1.21], look: [-.53, 1.55, -.2], fov: 38, ease: 'linear' },
+      { t: 11.5, cut: true, pos: [-.15, 1.76, 1.10], look: [-.30, 1.45, -4.2], fov: 39 },
+      { t: 17, pos: [-.20, 1.8, .88], look: [-.25, 1.45, -5.0], fov: 39, ease: 'smooth' }
     ] : [
       { t: 0, pos: [.2, 1.6, -2.2], look: [.2, 1.45, 0], fov: 34 },
       { t: 4.4, pos: [.15, 1.6, -2.1], look: [.2, 1.45, 0], fov: 33, ease: 'linear' },
@@ -120,112 +116,145 @@
     ],
     props: {},
     lines: win ? [
-      { t: 4.2, who: 'hook', hold: true, text: P('You hit hard, pup. {prize} coins. Yours.', 'אתה מכה חזק, גור. {prize} מטבעות. שלך.', 'Бьёшь крепко, щенок. {prize} монет. Твои.') },
-      { t: 9.4, ...said('docks_fight', 'outro', 1, 9.4) },                                            // "This money goes to the gym."
-      { t: 13.4, who: 'hook', hold: true, text: L('Come back any night. They will pay to see you.', 'תחזור מתי שתרצה. ישלמו כדי לראות אותך.', 'Приходи в любую ночь. За тебя будут платить.') },
-      { t: 15.2, who: 'bruno', text: L('He won\'t. We have a real fight coming.', 'הוא לא יחזור. יש לנו קרב אמיתי בדרך.', 'Не придёт. У нас впереди настоящий бой.') }
+      { t: 4.2, who: 'hook', hold: true, text: P('Here. Your share: {prize} coins.', 'קח. החלק שלך: {prize} מטבעות.', 'Вот твоя доля: {prize} монет.') },
+      { ...said('docks_fight', 'outro', 1, 8.8), dur: 2.8 }
     ] : [
       said('docks_fight', 'lost', 0, 1.0, 'hook'),                                                   // "The Docks aren't a gym, pup."
       { t: 4.8, who: 'bruno', hold: true, text: L('Get up. We learn and we come back.', 'קום. לומדים וחוזרים.', 'Вставай. Учимся и возвращаемся.') }
     ]
   });
 
-  /* ---------------------------------------------------------------- beat 12: fight night in Bruno's Gym (dream-sets.js: the ring at -4.6, -3.3) */
-  const RX = -4.6, RZ = -3.3, TOP = .92, STEPS = [-3.3, -.2];
-  const night = won => ({
-    set: 'dream_gym', place: 'gym', chapter: 1, tap: true, duration: 21, evening: true, outfit: { fighter: 'kit', pip: 'kit' },
+  /* The coach asks for the one moment that mattered. Rehearse the loss of balance on the gym floor. */
+  const advanced = {
+    set: 'dream_gym', place: 'gym', chapter: 1, duration: 10, tap: true, evening: true, gymBag: 'new',
+    naturalBruno: true, playDialogueGaps: true, playTailAfterDialogue: true, outfit: { fighter: 'kit' },
     actors: {
-      fighter: { rig: 'fighter', keys: [
-        { t: 0, x: 2.6, z: 4.2, face: [RX, RZ], look: [RX, 1.6, RZ] },                                 // in from the locker side
-        { t: 5.6, x: STEPS[0] + .4, z: STEPS[1] + .9, face: [RX, RZ], look: 'bruno' },
-        { t: 8.2, look: 'hazel' }, { t: 9.0, arms: { R: 'wave' } }, { t: 10.2, arms: {} },
-        { t: 11.0, look: [RX, 1.9, RZ], face: [RX, RZ] },
-        { t: 14.6, look: 'bruno', face: 'bruno' }, { t: 17.8, look: [RX, 1.9, RZ], face: [RX, RZ], arms: { L: 'fist', R: 'fist' } }
+      fighter: { rig: 'fighter', ramp: .22, keys: [
+        { t: 0, x: -.6, z: 2.4, face: 'bruno', look: 'bruno' },
+        { t: 1.1, x: -.95, z: 2.4, lean: -.14, drop: .075, arms: { L: 'open', R: 'open' } },
+        { t: 1.7, lean: 0, drop: 0, arms: {} },
+        { t: 4.0, arms: { R: 'coachAsk' } }, { t: 5.1, arms: {} },
+        { t: 7.4, face: 'bruno', act: 'guard' },
+        { t: 9.4, x: -.90, z: 2.28 }
       ] },
       bruno: { rig: 'bruno', keys: [
-        { t: 0, x: -2.25, z: .55, face: 'fighter', look: 'fighter', arms: { L: 'hips', R: 'hips' } },
-        { t: 5.6, x: -2.0, z: .72, face: 'fighter', look: 'fighter', arms: {} },
-        { t: 14.8, arms: { R: 'point' } }, { t: 16.4, arms: { L: 'hips', R: 'hips' } }                 // "The whole neighbourhood's here."
-      ] },
-      brick: { rig: 'brick', keys: [
-        { t: 0, x: RX + .6, y: TOP, z: RZ + .9, face: [STEPS[0], STEPS[1]], look: [STEPS[0], 1.6, STEPS[1]], arms: { L: 'hips', R: 'hips' } },
-        { t: 11.2, arms: { R: 'point' } }, { t: 13.2, arms: { L: 'fist', R: 'fist' } }
-      ] },
-      hazel: { rig: 'hazel', keys: [
-        { t: 0, x: -.6, z: 1.9, face: [RX, RZ], look: [RX, 1.7, RZ] },
-        { t: 7.6, look: 'fighter' }, { t: 8.4, arms: { R: 'wave' } }, { t: 9.8, arms: {} }, { t: 11.2, look: [RX, 1.7, RZ] }
-      ] },
-      otto: { rig: 'otto', keys: [
-        { t: 0, x: .55, z: 1.3, face: [RX, RZ], look: [RX, 1.7, RZ], arms: { L: 'hips', R: 'hips' } },
-        { t: 7.8, look: 'fighter', arms: { R: 'thumb' } }, { t: 9.6, arms: { L: 'hips', R: 'hips' } }, { t: 11.2, look: [RX, 1.7, RZ] }
-      ] },
-      pip: { rig: 'pip', keys: [
-        { t: 0, x: -1.25, z: -.05, face: [RX, RZ], look: [RX, 1.7, RZ] },
-        { t: 6.0, look: 'fighter', face: 'fighter', arms: { R: 'fist' } }, { t: 7.4, arms: {} }, { t: 11.2, look: [RX, 1.7, RZ], face: [RX, RZ] }
+        { t: 0, x: .75, z: 2.52, face: 'fighter', look: 'fighter' },
+        { t: 2.2, arms: { R: 'coachGuide' } }, { t: 3.1, arms: {} },
+        { t: 5.8, arms: { R: 'coachAsk' } }, { t: 7.4, arms: {} }
       ] }
     },
     camera: [
-      { t: 0, pos: [3.4, 2.4, 8.4], look: [-2.2, 1.3, -1.4], fov: 44 },                                // the hall at night: people round the ring
-      { t: 5.4, pos: [2.2, 2.2, 7.0], look: [-2.6, 1.3, -1.6], fov: 42, ease: 'smooth' },
-      { t: 5.4, cut: true, pos: [-3.3, 1.75, 3.1], look: [-.7, 1.4, .9], fov: 38 },                    // the neighbours turn and greet him
-      { t: 11.0, pos: [-3.35, 1.75, 3.2], look: [-.75, 1.4, .9], fov: 37, ease: 'linear' },
-      { t: 11.0, cut: true, pos: [-1.45, 1.4, -1.6], look: [RX + .6, 2.05, RZ + .9], fov: 32 },          // up at Brick, through the ropes
-      { t: 14.6, pos: [-1.4, 1.35, -1.55], look: [RX + .6, 2.1, RZ + .9], fov: 31, ease: 'linear' },
-      { t: 14.6, cut: true, pos: [-2.45, 1.62, 3.1], look: [-2.45, 1.5, .72], fov: 34 },                // Bruno and the Fighter face to face, from the hall
-      { t: 18.0, pos: [-2.45, 1.62, 3.0], look: [-2.45, 1.5, .72], fov: 33, ease: 'linear' },
-      { t: 18.0, cut: true, pos: [-3.52, 2.45, -.77], look: [-2.9, 1.6, .7], fov: 34 },                // on the Fighter, from the ring he faces: "Let's go."
-      { t: 21, pos: [-3.55, 2.5, -.82], look: [-2.9, 1.6, .7], fov: 33, ease: 'linear' }
+      { t: 0, pos: [-.1, 1.80, 6.8], look: [0, 1.10, 2.4], fov: 39 },
+      { t: 1.96, cut: true, pos: [-2.35, 1.62, 4.70], look: [.26, 1.54, 2.52], fov: 39 },
+      { t: 3.65, cut: true, pos: [1.15, 1.70, 4.96], look: [-.68, 1.51, 2.44], fov: 42 },
+      { t: 5.38, cut: true, pos: [-2.35, 1.62, 4.70], look: [.26, 1.54, 2.52], fov: 39 },
+      { t: 7.55, cut: true, pos: [-.17, 2.01, 6.9], look: [-.16, 1.17, 2.47], fov: 39 },
+      { t: 10, pos: [-.32, 1.86, 6.57], look: [-.20, 1.18, 2.42], fov: 39 }
     ],
-    props: {},
-    lines: [
-      { t: 6.2, who: 'pip', hold: true, text: L('Look at this place. Full!', 'תראה את המקום. מלא!', 'Ты глянь. Полный зал!') },
-      { t: 8.6, who: 'hazel', hold: true, text: L('We came for you, dear. Be careful!', 'באנו בשבילך, יקירי. תיזהר!', 'Мы пришли ради тебя, милый. Осторожнее!') },
-      said('brick', won ? 'intro_won' : 'intro', 0, 11.4),                                            // Brick from the ring
-      said('brick', 'intro', 1, 15.0),                                                              // Bruno: "The whole neighbourhood's here. Show them."
-      { t: 18.2, who: 'fighter', text: L("Let's go.", 'קדימה.', 'Поехали.') }
-    ]
-  });
+    lines: [said('advanced_training','intro',0,2.18), said('advanced_training','intro',1,3.89), said('advanced_training','intro',2,5.63)]
+  };
 
-  /* after the rematch is won: the winner in the ring, the neighbours below it */
-  const end = {
-    set: 'dream_gym', place: 'gym', chapter: 1, tap: true, duration: 20, evening: true, outfit: { fighter: 'kit', pip: 'kit' },
+  /* Fight night: cast greetings are visual; the only spoken lines are the two before the bell. */
+  const RX = -4.6, RZ = -3.3, TOP = .92;
+  const night = {
+    set: 'dream_gym', place: 'gym', chapter: 1, tap: true, playDialogueGaps: true, playTailAfterDialogue: true, duration: 12.5, evening: true, gymBag: 'new',
+    finaleStage: 'rematch', outfit: { fighter: 'kit', pip: 'kit' },
     actors: {
-      fighter: { rig: 'fighter', keys: [
-        { t: 0, x: RX - .3, y: TOP, z: RZ + .4, face: [RX + 2.6, RZ + 2.6], look: [-1, 1.4, 1.2], arms: { L: 'fist', R: 'fist' } },
-        { t: 3.0, arms: {} }, { t: 4.2, look: 'bruno', face: [RX + 2.4, RZ + 3.2] },
-        { t: 11.6, look: 'brick', face: 'brick' }, { t: 14.4, arms: { R: 'open' } }, { t: 16.4, arms: {} }
-      ] },
-      brick: { rig: 'brick', keys: [
-        { t: 0, x: RX + 1.1, y: TOP, z: RZ - .5, face: 'fighter', look: 'fighter', lean: .06 },
-        { t: 11.4, x: RX + .6, y: TOP, z: RZ, lean: 0 }, { t: 12.4, arms: { R: 'open' } }, { t: 15.0, arms: {} }
+      fighter: { rig: 'fighter', ramp: .33, keys: [
+        { t: 0, x: RX - 1.65, y: TOP, z: RZ + 1.52, face: 'bruno', look: 'bruno' },
+        { t: 3.7, face: 'brick', look: 'brick' },
+        { t: 5.5, x: RX - .78, y: TOP, z: RZ + .28, face: 'brick', look: 'brick' },
+        { t: 8.6, arms: { R: 'fist' } }, { t: 10.4, act: 'guard' }
       ] },
       bruno: { rig: 'bruno', keys: [
-        { t: 0, x: -2.1, z: .2, face: [RX, RZ], look: 'fighter' },
-        { t: 4.8, arms: { R: 'point' } }, { t: 6.4, arms: { L: 'hips', R: 'hips' } }
+        { t: 0, x: RX - 1.63, y: TOP, z: RZ + 2.38, face: 'fighter', look: 'fighter', arms: { R: 'coachGuide' } },
+        { t: 1.4, arms: {} }, { t: 4.08, look: 'brick', face: 'brick' }
       ] },
-      hazel: { rig: 'hazel', keys: [{ t: 0, x: -.6, z: 1.9, face: [RX, RZ], look: 'fighter', arms: { R: 'wave' } }, { t: 2.4, arms: {} }] },
-      otto: { rig: 'otto', keys: [{ t: 0, x: .55, z: 1.3, face: [RX, RZ], look: 'fighter', arms: { L: 'fist', R: 'fist' } }, { t: 2.6, arms: { R: 'thumb' } }, { t: 4.4, arms: {} }] },
-      pip: { rig: 'pip', keys: [{ t: 0, x: -1.25, z: -.05, face: [RX, RZ], look: 'fighter', arms: { L: 'fist', R: 'fist' } }, { t: 3.2, arms: {} }] }
+      brick: { rig: 'brick', ramp: .29, keys: [
+        { t: 0, x: RX + 1.41, y: TOP, z: RZ -.75, face: 'fighter', look: 'fighter' },
+        { t: 3.3, arms: { L: 'hips', R: 'hips' } },
+        { t: 5.5, x: RX + .80, y: TOP, z: RZ + .20, face: 'fighter', look: 'fighter', arms: {} },
+        { t: 10.4, act: 'guard' }
+      ] },
+      hazel: { rig: 'hazel', keys: [
+        { t: 0, x: RX + .3, z: RZ + 4.0, face: [RX,RZ], look: 'fighter', arms: { R: 'wave' } },
+        { t: 2.6, arms: {} }, { t: 5.0, look: 'brick' }
+      ] },
+      otto: { rig: 'otto', keys: [
+        { t: 0, x: RX + 2.4, z: RZ + 4.0, face: [RX,RZ], look: 'fighter' },
+        { t: 2.3, arms: { R: 'thumb' } }, { t: 3.5, arms: {} }
+      ] },
+      pip: { rig: 'pip', keys: [
+        { t: 0, x: RX + 1.4, z: RZ + 4.0, face: [RX,RZ], look: 'fighter', arms: { R: 'fist' } },
+        { t: 3.1, arms: {} }
+      ] }
     },
     camera: [
-      { t: 0, pos: [-1.3, 1.2, -1.2], look: [RX - .2, 2.2, RZ + .4], fov: 40 },                          // low, through the ropes: the winner
-      { t: 4.4, pos: [-1.35, 1.2, -1.3], look: [RX - .2, 2.25, RZ + .4], fov: 39, ease: 'linear' },
-      { t: 4.4, cut: true, pos: [-2.75, 2.8, -1.1], look: [-2.1, 1.5, .2], fov: 34 },                    // from the ring, over the top rope, down at Bruno: the verdict
-      { t: 11.2, pos: [-2.8, 2.85, -1.15], look: [-2.1, 1.5, .2], fov: 33, ease: 'linear' },
-      { t: 11.2, cut: true, pos: [RX + 2.4, 2.1, RZ + 2.2], look: [RX + .1, 1.95, RZ - .1], fov: 32 },   // Brick and the Fighter
-      { t: 20, pos: [RX + 2.7, 2.2, RZ + 2.6], look: [RX + .1, 1.95, RZ - .1], fov: 34, ease: 'smooth' }
+      { t: 0, pos: [-.72, 2.83, 4.70], look: [-3.75, 1.82, -1.99], fov: 48 },
+      { t: 1.35, cut: true, pos: [RX + .95, 1.9, RZ + 6.15], look: [RX + 1.34, 1.55, RZ + 3.99], fov: 50 },
+      { t: 3.45, cut: true, pos: [RX + 1.6, 2.66, RZ + 1.70], look: [RX - .84, 2.28, RZ + 1.15], fov: 45 },
+      { t: 5.8, cut: true, pos: [RX - .80, 2.49, RZ + 1.62], look: [RX + .81, 2.48, RZ + .21], fov: 38 },
+      { t: 8.18, cut: true, pos: [RX + .98, 2.63, RZ + 1.63], look: [RX -.78, 2.49, RZ + .28], fov: 38 },
+      { t: 10.54, cut: true, pos: [RX + .03, 2.79, RZ + 2.72], look: [RX, 2.10, RZ + .23], fov: 44 }
     ],
-    props: {},
+    lines: [said('brick','intro',0,6.0), {...said('brick','intro',1,8.40), dur:2.10}]
+  };
+
+  // Handshake and glove removal on the canvas; the time cut moves the cast to the (unchanged) Kai wall.
+  const end = {
+    set: 'dream_gym', place: 'gym', chapter: 1, tap: true, duration: 21.5, evening: true, gymBag: 'new',
+    finaleStage: 'outro', playDialogueGaps: true, playTailAfterDialogue: true, naturalBruno: true, outfit: { fighter: 'kit', pip: 'kit' },
+    actors: {
+      fighter: { rig: 'fighter', keys: [
+        { t: 0, x: RX -.73, y: TOP, z: RZ + .20, face: 'brick', look: 'brick' },
+        { t: 1.75, face: 'brick' },
+        { t: 2.71, x: RX -.40, y: TOP, z: RZ -.13, face: Math.PI/2, look: 'brick' },
+        { t: 5.6, x: .02, y: 0, z: -4.42, face: Math.PI/2, look: 'pip', jump: true },
+        { t: 9.35, x: -4.46, y: TOP, z: -5.18, face: [-5.7,-7.5], look: [-5.7,2.55,-7.41], jump: true },
+        { t: 12.2, face:'bruno', look: 'bruno' },
+        { t: 16.91, x: .25, y: 0, z: 1.43, jump: true, face: [.25,.82], look: [.25,.81,.82] },
+        { t: 18.45, lean: .36, drop: .14 }, { t: 19.5, lean: .02, drop: .01 },
+        { t: 21.5, x: 1.23, z: 1.45, face: [1.28,1.45], look: [1.4,1.25,1.45] }
+      ] },
+      brick: { rig: 'brick', keys: [
+        { t: 0, x: RX + .68, y: TOP, z: RZ + .22, face: 'fighter', look: 'fighter', lean: .045 },
+        { t: 1.75, face: 'fighter' },
+        { t: 2.71, x: RX + .41, y: TOP, z: RZ + .66, face: -Math.PI/2, look: 'fighter' },
+        { t: 5.6, act: 'off' }
+      ] },
+      pip: { rig: 'pip', keys: [
+        { t: 0, x: .80, z: -3.86, face: -Math.PI/2, act: 'off' },
+        { t: 5.6, act: 'idle', face: -Math.PI/2, look: 'fighter' },
+        { t: 9.35, act: 'off' }
+      ] },
+      bruno: { rig: 'bruno', keys: [
+        { t: 0, x: -2.86, y: TOP, z: -5.22, face: [-4.46,-5.18], act: 'off' },
+        { t: 9.35, act: 'idle', face: 'fighter', look: 'fighter' },
+        { t: 15.15, arms: { R: 'coachGuide' } },
+        { t: 16.91, x: 2.08, y: 0, z: 1.92, jump: true, arms: {}, look: 'fighter' },
+        { t: 17.75, face: [2.08,1.27], look: [2.08,.9,1.34] },
+        { t: 18.75, lean: .31, drop: .135 }, { t: 20.10, lean: .01, drop: .01 }
+      ] }
+    },
+    camera: [
+      { t: 0, pos: [RX + .12, 2.79, RZ + 2.2], look: [RX + .04, 2.15, RZ + .2], fov: 48 },
+      { t: 2.32, cut: true, pos: [RX - 1.58, 2.62, RZ + 1.90], look: [RX, 2.24, RZ + .28], fov: 48 },
+      { t: 5.6, cut: true, pos: [.51, 1.63, -1.79], look: [.41, 1.39, -4.34], fov: 43 },
+      { t: 9.35, cut: true, pos: [-4.2, 2.68, -3.99], look: [-5.29, 2.54, -7.23], fov: 42 },
+      { t: 11.62, cut: true, pos: [-4.21, 2.66, -6.90], look: [-3.63, 2.37, -5.11], fov: 39 },
+      { t: 16.91, cut: true, pos: [-1.48, 1.96, 4.48], look: [1.04, 1.11, 1.21], fov: 51 },
+      { t: 21.5, pos: [-.94, 1.94, 4.37], look: [1.12, 1.11, 1.25], fov: 51 }
+    ],
     lines: [
-      { t: 1.2, who: 'pip', text: L('Champ! Champ!', 'אלוף! אלוף!', 'Чемпион! Чемпион!') },
-      said('brick', 'outro', 0, 5.0),                                                                 // Bruno: "Now you need real gear and a real league."
-      { t: 8.4, who: 'fighter', hold: true, text: L('A real league? Then I start tomorrow.', 'ליגה אמיתית? אז אני מתחיל מחר.', 'Настоящая лига? Тогда начну завтра.') },
-      said('brick', 'outro', 1, 12.6)                                                                 // Brick: "Good fight, champ. I mean it."
+      { ...said('brick', 'outro', 0, 7.0), dur: 1.95 },
+      said('brick', 'outro', 1, 11.95),
+      said('brick', 'outro', 2, 13.34),
+      {...said('brick', 'outro', 3, 15.01),dur:1.86}
     ]
   };
 
-  const scenes = { dream_docks: docks, dream_docks_after: after(true), dream_fight_night: night(false), dream_chapter_end: end };
-  const variants = { dream_docks_after: { win: after(true), loss: after(false) }, dream_fight_night: { won: night(true), lost: night(false) } };
+  const scenes = { dream_docks: docks, dream_docks_after: after(true), dream_advanced_training: advanced, dream_fight_night: night, dream_chapter_end: end };
+  const variants = { dream_docks_after: { win: after(true), loss: after(false) }, dream_fight_night: { won: night, lost: night } };
   const api = { scenes, variants, ids: Object.keys(scenes), PRIZE, places: { DOOR, STOP_F, STOP_B, ROURKE, RING: [RX, RZ, TOP] } };
   if (typeof module !== 'undefined') module.exports = api;
   else {
@@ -233,7 +262,7 @@
     // The gym films register now; the Docks films need Rourke's rig (cast-docks.js): without it they stay unregistered and the step
     // keeps its portrait lines.
     const pick = ids => [Object.fromEntries(ids.map(k => [k, scenes[k]])), Object.fromEntries(ids.filter(k => variants[k]).map(k => [k, variants[k]]))];
-    window.DreamCore?.register?.(...pick(['dream_fight_night', 'dream_chapter_end']));
+    window.DreamCore?.register?.(...pick(['dream_advanced_training', 'dream_fight_night', 'dream_chapter_end']));
     const docksIn = () => { if (window.StoryCast?.defs?.rourke) window.DreamCore?.register?.(...pick(['dream_docks', 'dream_docks_after'])); };
     if (window.StoryCast?.defs?.rourke) docksIn(); else window.addEventListener('DOMContentLoaded', docksIn);
   }

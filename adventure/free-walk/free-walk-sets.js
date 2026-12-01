@@ -174,6 +174,7 @@
       for (const s of [-1, 1]) { box(B, gx + s * 1.25, 2.25, gz + .14, .06, .06, .3, '#2f3640'); cyl(B, gx + s * 1.25, 1.92, gz + .34, .12, .3, '#fff0c4', P.cyl6); B.add(P.cone6, M(gx + s * 1.25, 2.22, gz + .34, .18, .14, .18), C('#2f3640')); }
       box(B, gx, 2.86, gz + .08, 4.6, 1.02, .1, '#0d1118'); X.OV.add(P.box, M(gx, 2.78, gz + .34, 4.9, .08, .5), C('#8f2f22')); box(B, gx, 3.9, gz + .1, 4.9, .08, .3, '#8f2f22');
       board(c, X.lang, "BRUNO'S GYM", gx + .55, 3.38, gz + .2, 3.3, .82); sign('gym', gx - 1.7, 3.38, gz + .2, 1.1, .82);
+      window.KaiCampaign?.mount(c,'training',gx+3.76,2.90,FZ+.098,1.38,1.035,0,X.lang);
       box(B, gx - 3.4, 3.0, gz + .64, .05, .05, .9, '#2f3640'); box(B, gx - 3.4, 2.3, gz + .96, .06, .62, .7, '#0d1118'); sign('gym', gx - 3.365, 2.6, gz + .96, .66, .46, Math.PI / 2); sign('gym', gx - 3.435, 2.6, gz + .96, .66, .46, -Math.PI / 2);
       for (const side of [-1, 1]) c.displayBay(gx + side * 2.9, .32, gz + .16, 1.7, 1.7, 'gym', .30);
       for (const side of [-1, 1]) c.displayBay(gx + side * 4.75, .32, gz + .16, 1.5, 1.7, 'gym', .30);
@@ -512,6 +513,7 @@
       cyl(B, 2.75, .7, fz + .2, .17, .95, '#2f6fc0', P.cyl12); cyl(B, 2.75, 1.65, fz + .2, .01, .55, '#aab2bc', P.cyl6);
       { const x0 = -3.6, x1 = 3.6, n = 14, zf2 = fz + 1.25, y0 = 2.85, y1 = 2.4; for (let k = 0; k < n; k++) { const a = x0 + (x1 - x0) * k / n, b2 = x0 + (x1 - x0) * (k + 1) / n, col = C(k % 2 ? '#fff4e0' : '#7a2f26'), lo = col.clone().multiplyScalar(.8); X.OV.quad([a, y1, zf2], [b2, y1, zf2], [b2, y0, fz + .1], [a, y0, fz + .1], col, lo); X.OV.add(P.box, M((a + b2) / 2, y1 - .2, zf2, b2 - a, .2, .02), C(k % 2 ? '#fff4e0' : '#7a2f26')); } }
       board(c, X.lang, 'OTTO BOXING SHOP', 0, 3.45, fz + .1, 5.2, .62, 0, '#14202b', '#f4c152');
+      window.KaiCampaign?.mount(c,'gloves',-3.98,1.76,fz+.11,.86,.645,0,X.lang);
       box(B, 3.9, 2.95, fz + .1, .05, .05, .7, '#2f3640'); board(c, X.lang, 'BOXING', 3.9, 2.62, fz + .78, .7, .32, Math.PI / 2, '#7a2f26', '#fff4e0'); board(c, X.lang, 'BOXING', 3.9, 2.62, fz + .78, .7, .32, -Math.PI / 2, '#7a2f26', '#fff4e0');
       bin(4.4, .5); planter(-4.0, .5, 1.3); lamp(-4.9, 1.6);
       X.overhead();

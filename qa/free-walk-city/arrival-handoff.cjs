@@ -28,6 +28,13 @@ const { serve, boot } = require('./serve.cjs');
         } else AdventureOldTown.start({ store: g.store }, 'dream_arrival');
       }, replay);
       await p.waitForFunction(() => DreamScenes.playing === 'dream_opening' && ['play', 'map'].includes(DreamScenes.debug?.phase), null, { timeout: 180000 });
+      if(!replay){
+        await p.evaluate(()=>DreamScenes.seek(10.3));
+        const text=p.locator('dialog.dream-scene .dream-text');
+        await text.waitFor({state:'visible'});
+        await p.waitForFunction(()=>document.querySelector('.dream-text')?.textContent.includes('where’s Bruno’s gym?'));
+        assert.match(await text.innerText(),/Gloryland. Finally/);
+      }
       // Advance to the visible bus exit and let the real film player end naturally.
       await p.evaluate(() => {
         window.arrivalObserver?.disconnect();

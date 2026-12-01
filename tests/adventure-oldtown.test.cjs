@@ -11,13 +11,13 @@ require('../adventure/oldtown.js');
 const OT = window.AdventureOldTown, D = OT.defs;
 
 const town = A.missions.filter(m => m.chapter === 1);
-assert.equal(town.length, 15); // 9 older + 6 measured beats of "The Dream" (GOTR-0078)
+assert.equal(town.length, 16); // 9 older + 6 measured beats of "The Dream" (GOTR-0078)
 const street = A.missions.filter(m => m.chapter === 2);
 for (const m of town) {
   if (D[m.id]) assert.ok(['training', 'help'].includes(m.type) || m.id === 'morning_sparring' || D[m.id].kind === 'scene', m.id + ' type'); // GOTR-0056: funny missions play as story-set scenes
   else assert.ok(m.type === 'funny' || m.id === 'first_stance', m.id + ' is not playable yet');
 }
-assert.deepEqual(Object.keys(D).sort(), ['advanced_training', 'bag_drill', 'bag_power', 'buy_heavy_bag', 'clean_gym', 'clean_hands', 'crowd_circle', 'curb_footwork', 'docks_fight', 'dream_apology', 'dream_arrival', 'dream_gym_talk', 'fight_prep', 'first_brick', 'grandma_groceries', 'heavy_bag_van', 'influencer_challenge', 'kids_skateboard', 'market_robber', 'morning_sparring', 'night_bag', 'night_shadow', 'one_two_mitts', 'roll_under_hook', 'rooftop_balloons', 'rooftop_callout', 'rope_rhythm', 'snoring_guard', 'teach_the_kid', 'whistle_chase']);
+assert.deepEqual(Object.keys(D).sort(), ['advanced_training', 'bag_drill', 'bag_power', 'buy_heavy_bag', 'clean_gym', 'clean_hands', 'crowd_circle', 'curb_footwork', 'docks_fight', 'dream_apology', 'dream_arrival', 'dream_gym_talk', 'fair_back_gym', 'fair_kai', 'fight_prep', 'first_brick', 'grandma_groceries', 'heavy_bag_van', 'influencer_challenge', 'kids_skateboard', 'market_robber', 'morning_prep', 'morning_sparring', 'night_bag', 'night_shadow', 'one_two_mitts', 'roll_under_hook', 'rooftop_balloons', 'rooftop_callout', 'rope_rhythm', 'snoring_guard', 'teach_the_kid', 'whistle_chase']);
 
 const run = id => ({ id, value: 0 });
 const stars = r => A.starsFor(r.id, r.value);
@@ -117,7 +117,7 @@ for (const m of A.missions.filter(x => x.chapter <= 2)) for (const lang of ['en'
 {
   const SF = require('../adventure/story-flow.js');
   const kinds = Object.fromEntries(SF.all(1).map(s => [s.id, s.boss ? 'boss' : D[s.id].kind]));
-  assert.deepEqual(kinds, { dream_arrival: 'film', dream_gym_talk: 'film', first_brick: 'story_fight', clean_gym: 'scene', night_shadow: 'training', night_bag: 'training', dream_apology: 'film', market_robber: 'story_fight', buy_heavy_bag: 'buy', bag_drill: 'scene', fight_prep: 'training', docks_fight: 'story_fight', advanced_training: 'training', brick: 'boss' });
+  assert.deepEqual(kinds, { dream_arrival: 'film', dream_gym_talk: 'film', first_brick: 'story_fight', clean_gym: 'scene', night_shadow: 'training', night_bag: 'training', dream_apology: 'film', market_robber: 'story_fight', buy_heavy_bag: 'buy', bag_drill: 'scene', fight_prep: 'training', docks_fight: 'story_fight', advanced_training: 'training', fair_kai: 'film', fair_back_gym: 'film', morning_prep: 'training', brick: 'boss' });
   assert.equal(D.dream_arrival.scene, 'dream_opening'); assert.equal(D.dream_gym_talk.scene, 'dream_gym_talk'); assert.equal(D.first_brick.after, 'dream_after_brick');
   assert.equal(D.first_brick.any, true, 'a loss vs Brick advances'); assert.ok(!D.market_robber.any && !D.docks_fight.any, 'the street fights must be won');
   // Brick on day one: clearly stronger than any regular partner (power/tempo 0.85-1.15 before the multiplier) and than the rematch boss.
@@ -128,7 +128,7 @@ for (const m of A.missions.filter(x => x.chapter <= 2)) for (const lang of ['en'
   // coach-called combos (owner 2026-11-22): the four trainings run CallCore drills; the heavy bag's power hits confirm a call's last punch
   for (const [id, kind] of [['night_shadow', 'shadow'], ['night_bag', 'bag'], ['fight_prep', 'mitts'], ['advanced_training', 'counter']]) { assert.equal(D[id].calls, kind, id + ' is a called-combo drill'); assert.ok(D[id].duration <= 45, id + ' is short'); assert.ok(!D[id].frame, id + ' no longer counts raw presses'); }
   { let n = 0; const nb = { caller: { power: () => n++ } }; D.night_bag.imp(nb, { actor: 'lion', receiver: 'heavy', impulse: 100, blocked: false }); D.night_bag.imp(nb, { actor: 'lion', receiver: 'heavy', impulse: 30, blocked: false }); D.night_bag.imp(nb, { actor: 'lion', receiver: 'heavy', impulse: 56, blocked: false }); D.night_bag.imp(nb, { actor: 'lion', receiver: 'heavy', impulse: 49, blocked: false }); assert.equal(n, 2, 'a clean jab (0.6) or a cross confirms; a glancing hit does not'); }
-  window.app.lang = 'en'; assert.equal(OT.chapterTitle(1), 'Chapter 1 · The Dream'); assert.equal(OT.chapterTitle(2), 'Chapter 2 · Junior League');
-  window.app.lang = 'he'; assert.ok(/החלום/.test(OT.chapterTitle(1)) && !/אף אחד/.test(OT.chapterTitle(1))); window.app.lang = 'ru'; assert.ok(/Мечта/.test(OT.chapterTitle(1))); window.app.lang = 'en';
+  window.app.lang = 'en'; assert.equal(OT.chapterTitle(1), 'Chapter 1: The Dream'); assert.equal(OT.chapterTitle(2), 'Chapter 2: Junior League');
+  window.app.lang = 'he'; assert.equal(OT.chapterTitle(1), 'פרק ראשון: החלום'); window.app.lang = 'ru'; assert.ok(/Мечта/.test(OT.chapterTitle(1))); window.app.lang = 'en';
 }
 console.log('adventure-oldtown ok');

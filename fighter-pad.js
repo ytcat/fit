@@ -218,7 +218,7 @@
 
   /* Visibility, placement and the portrait safe frame */
   const academy=()=>body.classList.contains('academy-lesson');
-  function visible(){const p=player(),mc=document.getElementById('manualControls');return !!(p?.enabled&&e.coach&&e.targetMode!=='rope'&&!window.sundayPunchUI?.active&&!(e.targetMode==='fight'&&e.arena?.fightView?.match?.result)&&!academy()&&!e.fightIQDemo&&!stage.classList.contains('game-preview-live')&&mc&&!mc.hidden);}
+  function visible(){const p=player(),mc=document.getElementById('manualControls');return !!(p?.enabled&&e.coach&&e.targetMode!=='rope'&&!window.sundayPunchUI?.active&&!(e.targetMode==='fight'&&(e.arena?.fightView?.match?.result||e.arena?.fightView?.match?.phase==='story-finale'))&&!academy()&&!e.fightIQDemo&&!stage.classList.contains('game-preview-live')&&mc&&!mc.hidden);}
   function burstHome(on){const burst=document.getElementById('burstControl');if(!burst)return;if(on&&burst.parentNode!==burstSlot)burstSlot.append(burst);else if(!on&&burst.parentNode===burstSlot)stage.append(burst);}
   // Lens: k >= 1 widens the view around its centre, d moves the picture up by d pixels (no camera move).
   function setFrame(next,H){

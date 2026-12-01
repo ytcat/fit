@@ -53,12 +53,14 @@
     const landed = u >= T.land, after = Math.max(0, u - T.land), bounce = landed ? Math.exp(-after / .10) * Math.sin(after * 30) : 0;
     const limp = smooth((u - .08) / .45), rest = smooth((u - T.land) / (T.settle - T.land));
     // the whole body rotates back about the heels: a little in the air, then like a falling tree (accelerating), flat at landing
-    const tilt = u < T.air ? -.20 * smooth(air) : -.20 - (Math.PI / 2 - .20) * s * s;
+    const tilt = ctx?.story ? -.09 * smooth(air) - (Math.PI / 2 - .09) * smooth(s) :
+      u < T.air ? -.20 * smooth(air) : -.20 - (Math.PI / 2 - .20) * s * s;
+    const buckle = ctx?.story ? smooth((u - .09) / .24) * (1 - smooth((u - .45) / .43)) : 0;
     // the impact jolt: the head is knocked round, away from the glove, for a moment (the face takes it)
     const jolt = snap * (1 - smooth((u - .08) / .5));
     // street endings: he comes to and drags himself away on his elbows (super-punch-film.js crawl)
     const crawl = ctx?.crawls ? Film.crawl(u) : { up: 0, drag: 0, push: 0, cycle: 0 };
-    return { u, snap, air, s, landed, after, bounce, limp, rest, tilt, jolt, crawl };
+    return { u, snap, air, s, landed, after, bounce, limp, rest, tilt, jolt, crawl, buckle };
   }
   // Overlay for the controller (update(..., {poseOverlay})): pelvis, spine, head, legs and both limp arms for this frame.
   function koOverlay(c, st, ctx) {
@@ -66,15 +68,15 @@
     const up = st.crawl?.up || 0, push = st.crawl?.push || 0; // coming to (street endings): up on the elbows, pushing with the heels
     const breathe = landed ? Math.sin(u * 2.1) * .012 * rest * (1 + 2 * up) : 0;
     // pelvis: in the air the hips are carried up and back by the blow; falling, the knees give a little; flat on the back at rest
-    const knee = .10 * limp * (1 - rest) + .05 * rest;
-    j.hips.position.set(0, .935 - knee * .35, -.02 * limp);
+    const knee = .10 * limp * (1 - rest) + .05 * rest, buckle = st.buckle || 0;
+    j.hips.position.set(0, .935 - knee * .35 - .21 * buckle, -.02 * limp -.15 * buckle);
     j.hips.rotation.set(-.06 * snap * (1 - s) + .05 * rest, 0, 0);
     // trunk: thrown back by the uppercut (extension), then lying flat; a slight rebound on landing
     const arch = -.16 * snap * (1 - rest) - .08 * s * (1 - rest);
     const adj = ctx.adj || { spine: 0, neck: 0, hand: { L: 0, R: 0 }, foot: { L: 0, R: 0 } };
     // coming to: the trunk curls up off the canvas (forward flexion lifts the chest of a man on his back), swaying with each push
-    j.spine.rotation.set(arch * .6 - .04 * rest + adj.spine * rest + breathe + .36 * up + .05 * push, .04 * limp * sg, .03 * limp * sg + .05 * up * Math.sin(u * 1.3));
-    j.chest.rotation.set(arch * .5 - .03 * rest - breathe + .20 * up, .03 * limp * sg, .02 * limp * sg);
+    j.spine.rotation.set(arch * .6 - .04 * rest + adj.spine * rest + breathe + .28 * buckle + .36 * up + .05 * push, .04 * limp * sg, .03 * limp * sg + .05 * up * Math.sin(u * 1.3));
+    j.chest.rotation.set(arch * .5 - .03 * rest - breathe + .16 * buckle + .20 * up, .03 * limp * sg, .02 * limp * sg);
     for (const side of ['L', 'R']) { const k = side === 'L' ? -1 : 1, sc = j['scapula' + side]; if (sc) { sc.position.set(k * .17, .17 + .02 * limp * (1 - rest), -.06); sc.rotation.set(0, 0, 0); } }
     // head: snaps back with the chin lifted, lags the fall, bumps the canvas, then rolls to one side (toward the camera)
     const roll = smooth((u - (T.land + .10)) / .55);
@@ -93,6 +95,9 @@
       // coming to: both knees up, the heels planted near the hips and dug in on each push
       const tuck = V(k * .19, .50 - .07 * push * (side === 'L' ? 1 : .7), -.07 + adj.foot[side] * .5);
       const ankle = stand.lerp(lying, smooth((u - .15) / .75)).lerp(tuck, up);
+      // In Brick's film the knees fold at staggered times; the far heel
+      // trails, while the near leg stays bent when the shoulder arrives.
+      if(buckle>0){const leading=side===ctx.bentLeg?1:.56;ankle.y+=.14*buckle*leading;ankle.z-=.20*buckle*leading;}
       const out = k * .55 * rest * (1 - up), toePitch = lerp(lerp(0, side === ctx.bentLeg ? .25 : -.30, rest) + .20 * limp * (1 - rest), 1.35, up); // sole flat on the canvas
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(toePitch, out, 0, 'YXZ'));
       const err = c.solve(j['thigh' + side], j['knee' + side], foot, ankle, V(k * .10, .05, 1).lerp(V(k * .15, -.2, 1), up).normalize()); c.orient(foot, q);
@@ -120,8 +125,8 @@
     return { gloves, handErrors, footTargets };
   }
   // Poses the knocked-out fighter at u: root transform from the timeline, the body by the overlay, then the canvas support.
-  function poseFallen(view, actor, u) {
-    const sp = view.sundayPunch, ctx = sp.fall, coach = view.coaches[actor], st = fallState(u, ctx);
+  function poseFallen(view, actor, u, ctx = view.sundayPunch.fall) {
+    const coach = view.coaches[actor], st = fallState(u, ctx);
     const travel = .16 * smooth(u / T.air) + .24 * smooth((u - T.air) / (T.land - T.air + .2)), twist = ctx.twist * smooth((u - .1) / (T.land - .1));
     const root = coach.root, back = V(-Math.sin(ctx.yaw + twist), 0, -Math.cos(ctx.yaw + twist));
     root.position.copy(ctx.start).addScaledVector(back, travel + Math.min(st.crawl.drag, ctx.maxDrag ?? 0)).add(ctx.shift.clone().multiplyScalar(smooth(u / T.land))); // drag: dragging himself away, head first
@@ -133,7 +138,9 @@
     // the face takes it: the jaw and cheek squash under the glove, rebound and wobble (a skin dent in the bind pose)
     const dent = Film.squash(u); coach.surfaceDent = dent > 1e-4 && ctx.dent ? { point: ctx.dent.point, normal: ctx.dent.normal, depth: dent } : null;
     // support: never below the canvas while falling; flat on it (not hovering) once landed
-    const low = lowest(coach), floor = Math.min(.004, ctx.supportLow ?? .004);
+    // For the short first-Brick scene, sample the posed skin too. The mane
+    // and creature-specific facial contour lie outside the stock proxies.
+    const low = ctx.story ? skinLowest(coach, 3) : lowest(coach), floor = ctx.story ? .002 : Math.min(.004, ctx.supportLow ?? .004);
     if (low < floor) { root.position.y += floor - low; coach.syncSkin(); }
     const su = coach.surfaceUniforms; if (su?.dent) { const d = coach.surfaceDent; su.dent.value.set(d?.point[0] || 0, d?.point[1] || 0, d?.point[2] || 0, d?.depth || 0); if (d) su.dentNormal.value.fromArray(d.normal); }
     face(coach, u, st.crawl.up);
@@ -150,7 +157,10 @@
   // Lowest world y of the deformed skin (sampled) and of the boots and gloves: what really touches the canvas.
   function skinLowest(coach, stride = 3) {
     coach.root.updateMatrixWorld(true); let low = Infinity; const p = coach.skin?.geometry?.attributes?.position;
-    if (p && coach.skinPoint) for (let i = 0; i < p.count; i += stride) low = Math.min(low, coach.root.localToWorld(coach.skinPoint(coach.skin, i)).y);
+    if (p && coach.skinPoint) {
+      const point=V(),mat=coach.root.matrixWorld;
+      for (let i = 0; i < p.count; i += stride) low = Math.min(low, coach.skinPoint(coach.skin, i, point).applyMatrix4(mat).y);
+    }
     return Math.min(low, lowest(coach));
   }
   // Gaps of the parts that should rest on the canvas (ellipsoid / mesh-box lows), for the settle.
@@ -164,9 +174,9 @@
   }
   // The settle: from this rig's own final lying pose, bring the pelvis, the back of the head, both gloves and both heels onto the
   // canvas plane of the back (a few passes), then take the rest height at which the lowest point of the skin touches the canvas.
-  function calibrate(view, actor) {
-    const sp = view.sundayPunch, coach = view.coaches[actor], root = coach.root, keep = { p: root.position.clone(), q: root.quaternion.clone() };
-    const ctx = sp.fall, end = T.settle + .6, st = fallState(end, ctx), t = view.match.time;
+  function calibrate(view, actor, ctx = view.sundayPunch.fall) {
+    const coach = view.coaches[actor], root = coach.root, keep = { p: root.position.clone(), q: root.quaternion.clone() };
+    const end = T.settle + .6, st = fallState(end, ctx), t = view.match.time;
     ctx.restY = 0; ctx.adj = { spine: 0, neck: 0, hand: { L: 0, R: 0 }, foot: { L: 0, R: 0 } };
     const posed = () => { root.position.set(0, 0, 0); root.quaternion.setFromEuler(new THREE.Euler(st.tilt, 0, 0, 'YXZ')); coach.update(t, 'guard', 'one_two', { simulationTime: t, poseOverlay: rig => koOverlay(rig, st, ctx) }); return gaps(coach); };
     for (let pass = 0; pass < 4; pass++) {
@@ -177,6 +187,18 @@
     }
     posed(); ctx.restY = .002 - skinLowest(coach, 2); ctx.supportLow = lowest(coach) + ctx.restY; // the ellipsoid low that means "touching"
     root.position.copy(keep.p); root.quaternion.copy(keep.q); root.updateMatrixWorld(true);
+  }
+
+  // Reuse the contact-tested joint layering without invoking a Super Punch,
+  // its rewards, slow-motion clock, finishing move or post-KO celebration.
+  function startStoryFall(view, actor) {
+    const c=view.coaches[actor],yaw=c.ringYaw??c.root.rotation.y;
+    const face=actor==='lion'?1:-1;
+    const ctx={story:true,yaw,start:c.root.position.clone().setY(0),twist:.31*face,shift:V(),
+      guard:Object.fromEntries(['L','R'].map(side=>[side,c.point(c.joints['hand'+side]).toArray()])),
+      flop:face>0?'R':'L',bentLeg:face>0?'L':'R',face,hit:-face};
+    calibrate(view,actor,ctx);
+    return ctx;
   }
 
   /* ---------- the bout under the finisher ---------- */
@@ -558,7 +580,7 @@
     if (m.result?.finisher) return true;
     return ['lion', 'rabbit'].some(a => m.fighters[a].action?.finisher && !m.fighters[a].action.recorded);
   }
-  const api = { install, timeScale, fallState, koOverlay, poseFallen, lowest, skinLowest, presenting, filmFor, T, SLOW, SEEN, END, film: Film };
+  const api = { install, timeScale, fallState, koOverlay, poseFallen, startStoryFall, lowest, skinLowest, presenting, filmFor, T, SLOW, SEEN, END, film: Film };
   if (typeof module !== 'undefined') module.exports = api;
   if (typeof window !== 'undefined') { window.SundayPunch = api; if (window.FightArena) install(window.FightArena); }
 

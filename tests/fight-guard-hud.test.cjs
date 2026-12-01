@@ -16,7 +16,7 @@ for (const l of ['en', 'he', 'ru']) {
 const guardContext = new Function(pad.slice(pad.indexOf('const guardContext='), pad.indexOf('const CHEVRON=')) + ';return guardContext;')();
 assert.deepEqual(['fight', 'rabbit', 'pads', 'heavy', 'none', 'speed', 'dummy'].map(guardContext), ['fight', 'rabbit', 'pads', 'solo', 'solo', 'solo', 'solo']);
 assert.ok(/hit\.receiver===view\.match\.playerActor&&hit\.blocked/.test(pad), 'fight: Blocked feedback only for punches the player blocked');
-assert.ok(/e\.targetMode==='fight'&&e\.arena\?\.fightView\?\.match\?\.result/.test(pad), 'the pad is put away once the bout has a result');
+assert.ok(/e\.targetMode==='fight'&&\(e\.arena\?\.fightView\?\.match\?\.result\|\|e\.arena\?\.fightView\?\.match\?\.phase==='story-finale'/.test(pad), 'the pad is put away once the bout has a result');
 console.log('PASS Guard hint per place in EN/HE/RU and Blocked feedback wiring');
 
 /* A held Guard (an ordered guard of the player, id > 0) closes both gloves to the blocking cover, eased so repeats never flicker. */

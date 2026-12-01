@@ -26,7 +26,7 @@
   const scenes = {
     /* Beat 5. Morning, Bruno's Gym: the old bag on the floor. The Fighter owns up; Bruno grumbles, then sends him to the market. */
     dream_apology: {
-      set: 'dream_gym', place: 'gym', duration: 34.5, chapter: 1, tap: true, naturalBruno: true, gymBag: 'broken', outfit: { fighter: 'street' },
+      set: 'dream_gym', place: 'gym', duration: 34.5, chapter: 1, tap: true, playTailAfterDialogue: true, naturalBruno: true, gymBag: 'broken', outfit: { fighter: 'street' },
       camera: [
         { t: 0, pos: [-1.4, 1.95, 4.8], look: [2.4, .8, -2.2] },                               // the hall in the morning: him and the bag
         { t: 3.2, pos: [-.9, 1.75, 4.1], look: [2.5, .85, -2.2], ease: 'smooth' },
@@ -77,14 +77,11 @@
       },
       props: {},
       lines: [
-        { t: 5.8, who: 'bruno', hold: true, text: L('What happened to my bag?', 'מה קרה לשק שלי?', 'Что с моим мешком?') },
-        { t: 9.4, who: 'fighter', hold: true, text: L("That was me. Last night. I'm sorry, Bruno.", 'זה הייתי אני. אתמול בלילה. סליחה, ברונו.', 'Это я. Вчера ночью. Простите, Бруно.') },
-        { t: 13.0, who: 'bruno', hold: true, text: L('Forty years that bag hung there. Forty.', 'ארבעים שנה השק הזה היה תלוי שם. ארבעים.', 'Сорок лет он там висел. Сорок.') },
-        { t: 16.6, who: 'fighter', hold: true, text: L("I'll pay it back. Every coin. I'll work.", 'אני אחזיר הכול. עד השקל האחרון. אעבוד.', 'Я всё верну. До копейки. Отработаю.') },
-        { t: 20.2, who: 'bruno', hold: true, text: L('Snapped the chain, huh? Hm.', 'קרעת את השרשרת, אה? הממ.', 'Цепь порвал, значит? Хм.') },
-        { t: 23.8, who: 'bruno', hold: true, text: L('Market Row. Tape, chalk, a new mop. Go.', 'לשוק. טייפ, גיר, מגב חדש. לך.', 'На рынок. Тейп, мел, новую швабру. Бегом.') },
-        { t: 27.4, who: 'fighter', hold: true, text: L('On my way, Coach!', 'כבר רץ, המאמן!', 'Уже бегу, тренер!') },
-        { t: 31.6, who: 'bruno', text: L('…Forty years.', '…ארבעים שנה.', '…Сорок лет.') }
+        { t: 9.4, who: 'fighter', hold: true, text: L('I stayed to train last night. The bag fell halfway through.', 'נשארתי להתאמן אתמול. באמצע האימון השק נפל.', 'Я вчера остался потренироваться. Посреди тренировки мешок упал.') },
+        { t: 13.0, who: 'bruno', hold: true, text: L('That chain was already worn out. I should have replaced it ages ago.', 'היא כבר הייתה גמורה. הייתי צריך להחליף אותה מזמן.', 'Цепь давно износилась. Надо было давно её заменить.') },
+        { t: 16.6, who: 'fighter', hold: true, text: L('Where can we get a new bag?', 'איפה משיגים שק חדש?', 'Где можно взять новый мешок?') },
+        { t: 20.2, who: 'bruno', hold: true, text: L('Go to Otto by the market. Tell him I sent you and ask what a new bag costs.', 'לך לאוטו ליד השוק. תגיד לו ששלחתי אותך ותברר כמה עולה שק חדש.', 'Сходи к Отто у рынка. Скажи, что я тебя послал, и узнай, сколько стоит новый мешок.') },
+        { t: 23.8, who: 'bruno', hold: true, dur: 3.6, text: L('Business has been slow lately. Let’s see if I can afford it.', 'היה פה קצת חלש לאחרונה. נראה אם אני יכול להרשות לעצמי.', 'Дела в последнее время идут неважно. Посмотрим, по карману ли мне.') }
       ]
     },
 
@@ -114,8 +111,8 @@
           { t: 0, x: -10.5, z: .85, arms: {} },
           { t: 6.2, x: -4.3, z: .75 },
           { t: 6.4, look: [2.0, 1.6, -1.6], face: [0, -1] },                                     // "Stop him!"
-          { t: 7.0, x: -4.3, z: .75 },
-          { t: 7.9, x: -3.05, z: -.2, face: 'fang', look: 'fang' },                             // steps into his way
+          { t: 6.55, x: -4.3, z: .75 },
+          { t: 8.25, x: -3.05, z: -.2, face: 'fang', look: 'fang' },                             // steps into his way
           { t: 9.6, arms: { L: 'open' } },                                                       // "Going somewhere?"
           { t: 11.4, arms: {} },
           { t: 13.5, arms: { R: 'low' } },                                                       // "Give the lady her bag back."
@@ -147,19 +144,17 @@
       props: {},
       lines: [
         { t: 1.2, who: 'hazel', dur: 2.6, text: L('Pears! Sweet pears! Best on Market Row!', 'אגסים! אגסים מתוקים! הכי טובים בשוק!', 'Груши! Сладкие груши! Лучшие на рынке!') },
-        { t: 4.6, who: 'fang', dur: 1.5, text: L('Nice bag, lady.', 'תיק יפה, גברת.', 'Симпатичная сумочка, дамочка.') },
         { t: 6.3, who: 'hazel', dur: 2.6, text: L('Hey! My bag! Stop him!', 'היי! התיק שלי! תעצרו אותו!', 'Эй! Моя сумка! Держите его!') },
-        { t: 9.5, who: 'fighter', dur: 1.7, text: L('Whoa. Going somewhere?', 'וואו. לאן אתה ממהר?', 'Опа. Далеко собрался?') },
-        { t: 11.3, who: 'fang', dur: 2.0, text: L('Move, kid. Or I move you.', 'זוז, ילד. או שאני אזיז אותך.', 'С дороги, малой. Или я тебя подвину.') },
-        { t: 13.5, who: 'fighter', dur: 2.6, text: L('Give the lady her bag back.', 'תחזיר לגברת את התיק.', 'Верни даме сумку.') },
-        { t: 16.6, who: 'fang', text: L('You asked for it.', 'ביקשת את זה.', 'Сам напросился.') }
+        { t: 9.5, who: 'fighter', dur: 1.7, text: L('You can go. The bag stays.', 'אתה יכול ללכת. התיק נשאר.', 'Можешь идти. Сумка остаётся.') },
+        { t: 11.3, who: 'fang', dur: 2.0, text: L('You don’t know who you’re getting in the way of.', 'אין לך מושג למי אתה מפריע.', 'Ты не знаешь, у кого встал на пути.') },
+        { t: 13.5, who: 'fighter', dur: 2.6, text: L('I know whose bag it is. Give it back.', 'אני יודע של מי התיק. תחזיר אותו.', 'Зато я знаю, чья это сумка. Верни.') }
       ]
     },
 
     /* Beat 6, after a won street fight: Mrs. Hazel gets her bag back; she, Otto and the stall owners hand over the reward
      * (exactly the heavy bag's price, game-domain.js storyRewards.market_robber). */
     dream_market_reward: {
-      set: 'dream_market', place: 'street', duration: 26, chapter: 1, tap: true, outfit: { fighter: 'street' },
+      set: 'dream_market', place: 'street', duration: 26, chapter: 1, tap: true, playDialogueGaps: true, playTailAfterDialogue: true, outfit: { fighter: 'street' },
       carry: {
         handbag: [{ t: 0, on: 'fighter', hand: 'R' }, { t: 2.3, on: 'hazel', hand: 'L' }], // ch1-motion: his right hand to her left (the hands on the same side meet)
         pouch: [{ t: 0, on: 'off' }, { t: 12.0, on: 'hazel', hand: 'R' }, { t: 14.1, on: 'fighter', hand: 'L' }] // her right hand to his left (ch1-motion)
@@ -167,8 +162,8 @@
       camera: [
         { t: 0, pos: [-.2, 1.7, 4.6], look: [-.1, 1.3, -.2] },                                // two-shot: the bag goes back
         { t: 4.2, pos: [-.15, 1.65, 4.2], look: [-.1, 1.3, -.2], ease: 'linear' },
-        { t: 4.2, cut: true, pos: [1.9, 1.7, 1.95], look: [-.85, 1.6, .55], fov: 30 },        // over Mrs. Hazel, on the Fighter
-        { t: 8.2, pos: [1.85, 1.7, 1.9], look: [-.85, 1.6, .55], fov: 29, ease: 'linear' },
+        { t: 4.2, cut: true, pos: [1.9, 1.7, 1.95], look: [-.32, 1.55, .18], fov: 38 },        // Hazel checks the bag
+        { t: 8.2, pos: [1.85, 1.7, 1.9], look: [-.25, 1.56, .18], fov: 38, ease: 'linear' },
         { t: 8.2, cut: true, pos: [-1.2, 1.55, 4.9], look: [1.3, 1.3, -.4] },                 // Otto comes over from his corner
         { t: 12.2, pos: [-1.0, 1.55, 4.5], look: [1.0, 1.3, -.3], ease: 'smooth' },
         { t: 12.2, cut: true, pos: [-1.65, 1.6, 3.4], look: [-.1, 1.3, -.05], fov: 34 },     // past the Fighter, on Mrs. Hazel: the reward (ch1-motion: she stands closer to him now)
@@ -210,12 +205,12 @@
       },
       props: {},
       lines: [
-        { t: .9, who: 'hazel', hold: true, text: L('My bag! Oh, thank you, dear. Are you hurt?', 'התיק שלי! תודה, יקירי. אתה בסדר?', 'Моя сумка! Спасибо, милый. Не ранен?') },
-        { t: 4.4, who: 'fighter', hold: true, text: L("I'm fine. He won't be back.", 'אני בסדר. הוא לא יחזור.', 'Я в порядке. Он сюда не вернётся.') },
-        { t: 9.0, who: 'otto', hold: true, text: L('Saw it all from my door. Bravo!', 'ראיתי הכול מהדלת שלי. בראבו!', 'Всё видел со своего порога. Браво!') },
+        { t: .9, who: 'fighter', hold: true, text: L('Did he hurt you?', 'הוא פגע בך?', 'Он вас не тронул?') },
+        { t: 4.4, who: 'hazel', hold: true, text: L('No. It’s all here.', 'לא. הכול פה.', 'Нет. Всё на месте.') },
         { t: 12.4, who: 'hazel', hold: true, text: L('The whole row chipped in. {price} coins. Take it.', 'כל השוק אסף בשבילך. {price} מטבעות. קח.', 'Весь ряд скинулся. {price} монет. Бери.') },
-        { t: 16.4, who: 'fighter', hold: true, text: L("{price}? That's exactly a new heavy bag!", '{price}? זה בדיוק שק כבד חדש!', '{price}? Ровно на новый тяжёлый мешок!') },
-        { t: 20.4, who: 'otto', hold: true, text: L("Then come to Otto's Corner. I've got one.", 'אז בוא לפינה של אוטו. יש לי אחד.', 'Тогда загляни в лавку Отто. Есть такой.') }
+        { t: 15.5, who: 'fighter', hold: true, text: L('I didn’t do it for money.', 'לא עשיתי את זה בשביל כסף.', 'Я не ради денег это сделал.') },
+        { t: 17.6, who: 'hazel', hold: true, text: L('I know. That’s why I’m giving it to you.', 'יודעת. בגלל זה אני נותנת לך.', 'Знаю. Потому и даю.') },
+        { t: 20.4, who: 'otto', hold: true, dur: 2.7, text: L('If you’re around, drop by my shop.', 'אם אתה בסביבה, תעבור אצלי בחנות.', 'Будешь рядом — загляни ко мне в лавку.') }
       ]
     },
 
@@ -224,7 +219,7 @@
      * the display (the bag front-right of him), reaches out to the side of it, bends his knees ("Lift with your legs!"), lifts it
      * off the hook onto his right shoulder with his hand on the leather all the way (market-sets.js CARRY), turns and walks out. */
     dream_otto_shop: {
-      set: 'dream_shop', place: 'shop', duration: 39.1, chapter: 1, tap: true, outfit: { fighter: 'street' }, buy: { t: 21.8 },
+      set: 'dream_shop', place: 'shop', duration: 39.1, chapter: 1, tap: true, playTailAfterDialogue: true, playDialogueGaps: true, outfit: { fighter: 'street' }, buy: { t: 21.8 },
       carry: { heavybag: [{ t: 0, on: 'display', yaw: Math.PI / 2 }, { t: 24.95, on: 'reach' }, { t: 26.9, on: 'lift' }, { t: 27.9, on: 'shoulder' }] }, // yaw: the bag's +x = his right side at the pickup
       camera: [
         { t: 0, pos: [-5.6, 1.45, 3.4], look: [-.6, 2.0, -4.2] },                              // the street: Otto's Corner
@@ -281,7 +276,7 @@
           { t: 16.2, x: SHOP - .25, z: -2.05 },
           { t: 17.6, x: SHOP - .1, z: -.5, face: 'fighter', look: 'fighter', arms: { L: 'open' } },
           { t: 18.0, arms: { R: 'open' } },                                                      // "Double-stitched."
-          { t: 21.0, arms: { L: 'hips', R: 'open' } },
+          { t: 20.65, arms: {} },
           { t: 23.8, x: SHOP - .1, z: -.5 },
           { t: 24.8, x: SHOP + .6, z: .1 },                                                      // steps out of his way, watches
           { t: 26.0, arms: { L: 'hips', R: 'point' } },                                          // "Lift with your legs!"
@@ -291,14 +286,12 @@
       },
       props: {},
       lines: [
-        { t: 7.8, who: 'otto', hold: true, text: L("Welcome to Otto's Corner! Mind the step.", 'ברוך הבא לפינה של אוטו! זהירות, מדרגה.', 'Добро пожаловать в лавку Отто! Тут ступенька.') },
-        { t: 11.2, who: 'fighter', hold: true, text: L('Mrs. Hazel sent me. I need a heavy bag.', 'גברת הייזל שלחה אותי. אני צריך שק כבד.', 'Меня прислала миссис Хейзел. Нужен тяжёлый мешок.') },
-        { t: 14.4, who: 'otto', hold: true, text: L('The hero of Market Row! Right this way.', 'הגיבור של השוק! בוא, מכאן.', 'Герой рынка! Прошу сюда.') },
-        { t: 18.0, who: 'otto', hold: true, text: L("Double-stitched. She'll outlast us both.", 'תפר כפול. הוא עוד ישרוד את שנינו.', 'Двойная строчка. Нас обоих переживёт.') },
-        { t: 21.0, who: 'otto', text: L("{price} coins, and she's yours.", '{price} מטבעות, והוא שלך.', '{price} монет — и он твой.') },
-        { t: 22.5, who: 'fighter', hold: true, text: L('Deal! Here you go.', 'סגרנו! הנה.', 'По рукам! Держите.') },
-        { t: 26.0, who: 'otto', hold: true, text: L('Lift with your legs, champ!', 'תרים עם הרגליים, אלוף!', 'Поднимай ногами, чемпион!') },
-        { t: 34.6, who: 'fighter', text: L("Bruno's going to love this.", 'ברונו הולך לאהוב את זה.', 'Бруно это понравится.') }
+        { t: 7.35, who: 'fighter', hold: true, text: L('Bruno sent me to ask how much a new bag costs.', 'ברונו שלח אותי לברר כמה עולה שק חדש.', 'Бруно послал меня узнать, сколько стоит новый мешок.') },
+        { t: 8.8, who: 'otto', hold: true, text: L('The old bear’s finally replacing it? That bag was done for last time I saw it. So, how much have you got?', 'הדוב הזקן סוף סוף מחליף את השק? הוא כבר היה גמור בפעם האחרונה שהייתי אצלו. נו, כמה יש לך?', 'Старый медведь наконец-то меняет мешок? В прошлый раз он уже разваливался. Ну, сколько у тебя есть?') },
+        { t: 11.2, who: 'fighter', hold: true, dur: 3, text: L('{spokenPriceUpper} coins. Hazel gave them to me at the market. That’s all I’ve got.', '{spokenPriceUpper} מטבעות. הייזל נתנה לי אותם בשוק. זה כל מה שיש לי.', '{spokenPriceUpper} монет. Хейзел дала мне их на рынке. Больше у меня нет.') },
+        { t: 18.0, who: 'otto', hold: true, text: L('I usually ask more for this. But Hazel’s a good friend. I saw what you did for her. It’s yours for {spokenPrice}.', 'בשביל השק הזה אני בדרך כלל מבקש יותר. אבל הייזל חברה טובה שלי. ראיתי מה עשית בשבילה. ב{spokenPrice} הוא שלך.', 'Обычно он стоит дороже. Но Хейзел — моя хорошая подруга. Я видел, как ты ей помог. За {spokenPrice} он твой.') },
+        { t: 22.5, who: 'fighter', hold: true, text: L('Really? Thanks, Otto. I thought I was going back without a bag.', 'באמת? תודה, אוטו. כבר חשבתי שאני חוזר בלי שק.', 'Правда? Спасибо, Отто. Я уже думал, что вернусь без мешка.') },
+        { t: 24.1, who: 'otto', hold: true, dur: 3, text: L('Just tell that old bear he’s lucky he found you.', 'רק תגיד לדוב הזקן שהיה לו מזל שמצא אותך.', 'Передай старому медведю, что ему повезло тебя найти.') }
       ]
     }
   };
@@ -311,7 +304,19 @@
   scenes.dream_market_reward.actors.hazel.keys.splice(1, 0, { t: .4, x: .55, z: -.25 }, { t: 1.5, x: .02, z: .05 });
   scenes.dream_market_robbery.actors.fang.ramp = scenes.dream_market_reward.actors.otto.ramp = .2; // Fang runs off with the bag, Otto hurries over (2.1 m/s): a short speed-up keeps them under a jog
   // The reward line names the price; filled when the scene plays (the price lives in game-domain.js).
-  const fill = (scene, price) => price == null ? scene : { ...scene, lines: scene.lines.map(l => ({ ...l, text: Object.fromEntries(Object.entries(l.text).map(([k, v]) => [k, String(v).replace(/\{price\}/g, String(price))])) })) };
+  const spokenNinety = { en:'ninety', he:'תשעים', ru:'девяносто' };
+  const wordJoiner=L('', 'ב', ''), numberJoiner=L('', 'ב־', '');
+  const fill = (scene, price, listPrice = price + 15) => {
+    if (price == null) return scene;
+    const format = (lang, value) => {
+      const spoken = price===90 ? spokenNinety[lang] || 'ninety' : String(price);
+      const upper = spoken.slice(0,1).toUpperCase()+spoken.slice(1);
+      return String(value).replace(/\{price\}/g, String(price)).replace(/\{listPrice\}/g, String(listPrice))
+        .replace(/ב\{spokenPrice\}/g, (price===90 ? wordJoiner : numberJoiner)[lang] + spoken)
+        .replace(/\{spokenPrice\}/g, spoken).replace(/\{spokenPriceUpper\}/g, upper);
+    };
+    return { ...scene, lines: scene.lines.map(l => ({ ...l, text: Object.fromEntries(Object.entries(l.text).map(([lang,value])=>[lang,format(lang,value)])) })) };
+  };
   const api = { scenes, ids: Object.keys(scenes), fill, JACKET_T, places: { BAG_FLOOR, HZ, SHOP } };
   if (typeof module !== 'undefined') module.exports = api;
   else { window.MarketCore = api; window.DreamCore?.register?.(scenes); }

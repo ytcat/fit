@@ -48,6 +48,8 @@
     for (const [key,bucket] of byLook) {
       const rig = rigFor(key,staticMat,low?0:1);
       bucket.geo = own(rig.geometry);
+      bucket.geo.computeBoundingBox();
+      const adultRigHeight=bucket.geo.boundingBox.max.y-bucket.geo.boundingBox.min.y;
       rig.skeleton.dispose?.();
       const {entries} = bucket, crowd = new T.InstancedMesh(bucket.geo, staticMat, entries.length);
       bucket.crowd = own(solidOff(crowd)); crowd.name = 'Static vendor ' + key;
@@ -55,6 +57,8 @@
       crowd.frustumCulled = false; group.add(crowd);
       entries.forEach((e,index)=>{
         e.index=index;e.bucket=bucket;
+        if(e.adultHeight)e.scale=e.adultHeight/adultRigHeight;
+        e.worldHeight=e.scale*adultRigHeight;
         q.setFromEuler(E.set(0,e.yaw ?? 0,0));
         scale.set(e.scale*(.92+(e.h%13)*.014),e.scale,e.scale);
         e.transform=new T.Matrix4().compose(e.position,q,scale);
@@ -132,7 +136,7 @@
     const stats=()=>({placed:all.length,rendered,animated,animationCap:nearCap,staticBatches:byLook.size,rigPool:moving.length,
       species:[...byLook.keys()].map(k=>profiles[k].species), ids:all.map(e=>e.id)});
     function dispose(){group.parent?.remove(group); moving.forEach(s=>s.rig?.skeleton.dispose?.()); owned.forEach(x=>x.dispose?.());}
-    group.userData.stats=stats;group.userData.update=update;group.userData.anchors=all.map(({id,x,y,z,yaw,key})=>({id,x,y,z,yaw,key}));
+    group.userData.stats=stats;group.userData.update=update;group.userData.anchors=all.map(({id,x,y,z,yaw,key,worldHeight})=>({id,x,y,z,yaw,key,worldHeight}));
     return {group,update,stats,dispose};
   }
   const fairProfiles=Object.freeze({
@@ -154,7 +158,7 @@
       const safe=s.present?.find(([u,v])=>[[0,0],[.21,0],[-.21,0],[0,.21],[0,-.21]].every(([a,b])=>grid.allowed(u*scale+a,v*scale+b)));
       const [u,v]=safe||[s.x+dx,s.z+dz], x=u*scale,z=v*scale;
       const y=grid.height(x,z);
-      return {...s,x,z,y,profile:fairProfiles[s.theme]||(s.kind==='attraction'?'ride':'game')};
+      return {...s,x,z,y,adultHeight:2.03+(hash(s.id)%12)*.010,profile:fairProfiles[s.theme]||(s.kind==='attraction'?'ride':'game')};
     });
     const service=mount(parent,entries,{tier});
     if(service)service.group.name=staffed?'Fair attendants':'Fair maze daytime attendant';

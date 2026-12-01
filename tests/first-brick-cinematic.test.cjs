@@ -1,0 +1,45 @@
+'use strict';
+const assert=require('node:assert/strict');
+global.window={};
+require('../boxing-fight.js');
+const {BoxingFight}=window;
+const live=(m)=>{for(let i=0;i<200&&m.phase==='intro';i++)m.advance(1/60);assert.equal(m.phase,'round');m.setPlayer(m.firstBrickFighter||'lion');};
+for(const actor of ['lion','rabbit']){
+ const m=new BoxingFight({preset:'quick',roundSeconds:60,rounds:1,careerActor:actor,scriptFirstBrick:true});
+ const other=actor==='lion'?'rabbit':'lion';
+ live(m);
+ assert.equal(m.requestPlayerMove({move:'jab'}),true);
+ m.roundTime=8;
+ m.fighters[other].condition=0;
+ m.advance(1/60);
+ assert.equal(m.phase,'round');
+ assert.equal(m.result,null);
+ m.roundTime=51.99;
+ m.advance(1/60);
+ assert.equal(m.phase,'story-finale');
+ assert.equal(m.result,null);
+ assert.equal(m.requestPlayerMove({move:'jab'}),false);
+ assert.equal(m.events.some(e=>e.type==='final-bell'),false);
+ for(let i=0;i<50;i++)m.advance(1/60);
+ assert.equal(m.fighters[actor].down,1);
+ assert.equal(m.fighters[actor].condition,0);
+ assert.equal(m.result,null);
+ m.finish(actor,'KO'); // no other caller may short-circuit the sequence
+ assert.equal(m.result,null);
+ for(let i=0;i<180;i++)m.advance(1/60);
+ assert.equal(m.result.winner,other);
+ assert.equal(m.result.method,'KO');
+ assert.equal(m.result.finisher,undefined);
+ assert.equal(m.events.filter(e=>e.type==='story-finale-hit').length,1);
+ const bell=m.events.filter(e=>e.type==='final-bell');
+ assert.equal(bell.length,1);
+ assert.ok(bell[0].time>m.events.find(e=>e.type==='story-finale-hit').time);
+ assert.ok(m.roundTime<60);
+}
+const normal=new BoxingFight({preset:'quick',careerActor:'lion'});
+live(normal);
+normal.fighters.rabbit.condition=0;
+normal.advance(1/60);
+assert.equal(normal.result.winner,'lion');
+assert.equal(normal.storyFinale,undefined);
+console.log('PASS first Brick script scopes both playable species, preserves normal bouts, and emits one KO only after the filmed hit.');
