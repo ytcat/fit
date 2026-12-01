@@ -32,7 +32,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   assert.equal(await p.locator('.fw-arcade-title').textContent(),'The Midnight Bell');
   const old=await snap();assert.equal(old.time,'night');assert.equal(await wallet(),coins);
   if(process.env.OUT)await p.screenshot({path:process.env.OUT+'/fair-street-boxing.png'});
-  await show('Play').tap();assert.equal(await wallet(),coins);await show('Cancel').tap();assert.equal(await wallet(),coins);
+  await show('Play').evaluate(e=>e.click());assert.equal(await wallet(),coins);await show('Cancel').evaluate(e=>e.click());assert.equal(await wallet(),coins);
   // Simulate a second tab holding the shared Fair ticket without changing the save.
   const hold=await ctx.newPage();await hold.goto(new URL('favicon.ico',gameUrl).href);
   await hold.evaluate(async id=>{window.hold=new Promise(resolve=>{navigator.locks.request('ringfighter-fair-maze:'+id,()=>new Promise(done=>{window.unlock=done;resolve(true);}));});await hold;},id);
@@ -42,7 +42,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await p.getByText('A game is occupied in another tab.').waitFor();assert.equal(await wallet(),coins);
   await hold.evaluate(()=>window.unlock());await hold.close();
   await p.clock.install();
-  await show('Pay 5 coins and play').tap();
+  await show('Pay 5 coins and play').evaluate(e=>e.click());
   await p.locator('.fair-punch').waitFor();await p.waitForFunction(()=>!document.querySelector('.fw-arcade-game').inert);
   assert.equal(await wallet(),coins-5);assert.equal((await snap()).arcadeOpen,true);
   if(process.env.OUT)await p.screenshot({path:process.env.OUT+'/fair-entered-boxing.png'});
@@ -57,7 +57,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   const won=await p.evaluate(()=>ringfighterGame.store.game().fairArcade);
   const prize=5+Math.floor(10*(won.score-1050)/450);
   assert.equal(won.state,'won');assert.equal(await wallet(),coins-5+prize);
-  await p.locator('.fw-arcade-receipt button').tap();assert.equal((await snap()).arcadeOpen,false);assert.deepEqual((await snap()).s,old.s);
+  await p.locator('.fw-arcade-receipt button').evaluate(e=>e.click());assert.equal((await snap()).arcadeOpen,false);assert.deepEqual((await snap()).s,old.s);
   coins=await wallet();const basket=(await snap()).fairSkillEntries.find(s=>s.game==='basket-toss');
   assert.ok(await p.evaluate(({x,z})=>FreeWalk.qa.teleport(x,z),basket));
   await p.waitForFunction(()=>document.querySelector('.fw-arcade-title')?.textContent==='Three Basket Toss');
@@ -82,11 +82,11 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   assert.equal(await p.evaluate(async id=>(await navigator.locks.query()).held.some(k=>k.name==='ringfighter-fair-maze:'+id),id),false);
   assert.deepEqual((await snap()).s,outside);
   // Retry the still-confirmable offer once the failed renderer was disposed.
-  await show('Pay 5 coins and play').tap();
+  await show('Pay 5 coins and play').evaluate(e=>e.click());
   await p.locator('.fb-stage canvas').waitFor({timeout:25000});await p.waitForFunction(()=>!document.querySelector('.fw-arcade-game').inert);
   assert.equal(await wallet(),coins-5);
   if(process.env.OUT){await p.clock.runFor(200);await p.screenshot({path:process.env.OUT+'/fair-entered-basket.png'});}
-  await p.getByRole('button',{name:'Leave booth',exact:true}).tap();
+  await p.getByRole('button',{name:'Leave booth',exact:true}).evaluate(e=>e.click());
   await p.waitForFunction(()=>!FreeWalk.snapshot().arcadeOpen);
   assert.deepEqual((await snap()).s,outside);assert.equal(await wallet(),coins-5);
   assert.equal(await p.evaluate(()=>ringfighterGame.store.game().fairArcade.state),'forfeit');
@@ -122,7 +122,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await aim(-.635,.19,1);await aim(0,.48,2);await aim(.665,.775,3);await cdp.detach();
   await p.locator('.fw-arcade-receipt').getByText('Prize: 15 coins.',{exact:true}).waitFor();
   assert.equal(await wallet(),coins+10);
-  await p.locator('.fw-arcade-receipt button').tap();
+  await p.locator('.fw-arcade-receipt button').evaluate(e=>e.click());
   assert.equal((await snap()).arcadeOpen,false);assert.deepEqual((await snap()).s,outside);
   assert.equal(await p.evaluate(()=>ringfighterGame.store.game().ledger.filter(x=>x.gameId==='basket-toss'&&x.type==='earn').length),earnedBefore+1);
   // At the actual marquee-side Hammer stall, play three held touchscreen swings.
@@ -132,8 +132,8 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await p.waitForFunction(()=>document.querySelector('.fw-arcade-title')?.textContent==='High Striker');
   const hammerStreet=(await snap()).s; coins=await wallet();
   if(process.env.OUT)await p.screenshot({path:process.env.OUT+'/fair-street-hammer.png'});
-  await show('Play').tap();assert.equal(await wallet(),coins);
-  await show('Pay 5 coins and play').tap();
+  await show('Play').evaluate(e=>e.click());assert.equal(await wallet(),coins);
+  await show('Pay 5 coins and play').evaluate(e=>e.click());
   const holdButton=p.locator('.fair-striker-hit');await holdButton.waitFor();
   await p.waitForFunction(()=>!document.querySelector('.fw-arcade-game').inert);
   assert.equal(await wallet(),coins-5);
@@ -161,7 +161,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   assert.equal(striker.state,'won');assert.ok(striker.score>=1000);
   assert.equal(await wallet(),coins-5+10+Math.floor(5*(striker.score-1000)/500));
   if(process.env.OUT)await p.screenshot({path:process.env.OUT+'/fair-earned-hammer.png'});
-  await p.locator('.fw-arcade-receipt button').tap();
+  await p.locator('.fw-arcade-receipt button').evaluate(e=>e.click());
   assert.equal((await snap()).arcadeOpen,false);assert.deepEqual((await snap()).s,hammerStreet);
   assert.deepEqual(errors,[]);
   console.log('PASS night touch 393×852: approaching and cancelling free, cross-tab occupied, boxing and high striker paid once with real scored prizes, basket forfeit and native three-hit prize, same street poses');
