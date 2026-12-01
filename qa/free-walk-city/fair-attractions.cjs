@@ -112,8 +112,8 @@ const dir=process.argv[2],mode=process.argv[3]||'day';
   assert.ok(stats.checkpoint&&stats.curved);assert.equal(stats.bypass,0);
   assert.deepEqual(stats.sideDoors,[false,true,false,false,true,false]);assert.ok(stats.outerEntrances.every(x=>!x));
   assert.ok(stats.gates.outsideIn&&stats.gates.insideOut);assert.ok(stats.width.every(x=>x>=1.32&&x<=2.82));assert.ok(stats.wallY>3.2);
-  assert.equal(stats.routes.length,10);assert.equal(stats.attendantSpots.length,19);
-  assert.equal(stats.attendantPlacements.filter(a=>a.kind==='stall').length,9);
+  assert.equal(stats.routes.length,10);assert.equal(stats.attendantSpots.length,15);
+  assert.equal(stats.attendantPlacements.filter(a=>a.kind==='stall').length,5);
   assert.ok(stats.localized&&stats.operating.activities==='night'&&stats.operating.attendants==='night');
   assert.ok(stats.routes.every(a=>a.steps>1&&a.clear),'physical routes must reach each entrance');
   assert.ok(stats.attendantSpots.every(a=>a[1]),'all attendant positions stand on real ground outside the wall collision');
@@ -181,12 +181,13 @@ const dir=process.argv[2],mode=process.argv[3]||'day';
    assert.equal(aerial.attendants.filter(a=>nonGame.has(a.id)).length,5);
    assert.equal(aerial.routeTracking.filter(a=>nonGame.has(a.id)).length,5);
    const mapStations=aerial.attendants.filter(a=>!nonGame.has(a.id));
+   const retired=new Set(['fair-booth-6','fair-booth-7','fair-booth-8','fair-booth-9']);
    // The original map preserves its authored art. The street swaps the two
    // stall sites while keeping identities, and exposes separate walk-only service shoulders.
    const sites=new Map(mapStations.map(a=>[a.id,{x:a.x,z:a.z,yaw:a.yaw}]));
    const swapped={'fair-booth-2':'fair-booth-4','fair-booth-4':'fair-booth-2'};
    assert.deepEqual(stats.attendantPlacements.map(({present,...a})=>a),
-     mapStations.map(a=>({...a,...sites.get(swapped[a.id]||a.id)})));
+     mapStations.filter(a=>!retired.has(a.id)).map(a=>({...a,...sites.get(swapped[a.id]||a.id)})));
    assert.deepEqual(aerial.routeTracking.filter(a=>!nonGame.has(a.id)),stats.approaches);
    assert.equal(aerial.time,mode==='night'?'night':'morning');
    await p.locator('.adv-stage').screenshot({path:path.join(dir,mode+'-actual-Adventure-map.png')});

@@ -41,7 +41,7 @@ const A=require(root+'/adventure-progress.js'),C=require(root+'/adventure/free-w
   console.log(hour+': town ready');
   const view=await p.evaluate(()=>{const t=FreeWalk.qa.town,f=FreeWalk.snapshot();return {time:f.time,position:f.s,walk:f.walk,active:t.hasFairAttendant('fair-maze'),attendants:t.snapshot().fairAttendants.ids};});
   assert.equal(view.time,hour);assert.equal(view.walk,null);assert.equal(view.active,true);
-  assert.equal(view.attendants.length,hour==='night'?19:1);
+  assert.equal(view.attendants.length,hour==='night'?15:1);
   const ring=()=>p.evaluate(()=>{
    const t=FreeWalk.qa.town,m=t.scene.getObjectByName('Fair maze ticket ground ring');
    return {visible:m.visible,colours:m.children.map(c=>c.material.color.clone().convertLinearToSRGB().toArray().map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('')),pos:m.position.toArray(),
