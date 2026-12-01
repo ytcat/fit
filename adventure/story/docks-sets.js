@@ -55,7 +55,7 @@
       const people = CROWD && window.ArenaSets?.people?.({...CROWD, g:0, skip:(x,z)=>z<-3.8 || (z>3.2 && x>.00 && x<2.9),
         lights:[{ x:0,y:4.3,z:0,c:[1,.88,.69],power:1.5,r:7,wrap:.4 }]});
       if(people){ people.group.position.set(-4.6,0,-3.3); part.add(people.group); }
-      return { frame:t=>people?.sway(t),dispose(){part.removeFromParent(); people?.dispose();} };
+      return { frame:t=>people?.sway(t),dispose(){part.parent?.remove(part); people?.dispose();} };
     }
     const rigsMade = {};
     const fur = { brick:'#dcb38d', pip:'#939ba7', fighter:'#b98143' };
@@ -108,7 +108,10 @@
       box(.35,.027,.026,steel,g,0,.315,-.07);
       return g;
     }
-    const lifted=chair(.25,.84,Math.PI); chair(-.33,.84,Math.PI+.12);
+    const chairs={
+      fighter:{prop:chair(.25,.84,Math.PI),x:.25,z:.84,delay:0},
+      bruno:{prop:chair(2.08,1.27,Math.PI+.12),x:2.08,z:1.27,delay:.55}
+    };
     const wrist=(rig,s)=>rig.joints['hand'+s].getWorldPosition(V());
     const loc=(rig,world)=>rig.root.worldToLocal(world.clone()).toArray();
     function reach(k,t) {
@@ -121,15 +124,16 @@
       if ((k==='brick'||k==='fighter') && t>=2.28 && t<5.45) {
         const w=smooth(2.28,3.08,t)*(1-smooth(4.22,5.15,t));
         const raised=.023*Math.sin((t-3.08)*12)*w, elbow=k==='brick'?1:-1;
-        return { R:{at:loc(rig,V(-4.6+.044*elbow,2.12+raised,-2.99)),w,paw:'grip',palm:[-1,0,0],turn:.55,rest:true} };
+        return { R:{at:loc(rig,V(-4.6+.044*elbow,2.28+raised,-3.04)),w,paw:'grip',palm:[-1,0,0],turn:.55,rest:true} };
       }
       if ((k==='pip'||k==='fighter') && t>=5.6 && t<9.32) {
         const w=smooth(5.68,6.46,t)*(1-smooth(k==='pip'?7.34:8.45,k==='pip'?8.04:9.15,t));
         return {R:{at:loc(rig,V(.42+(k==='pip'?.035:-.035),1.17,-4.13)),w,paw:'grip',rest:true}};
       }
-      if(k==='fighter'&&t>=17.5){
-        const w=smooth(17.5,18.60,t);
-        const atop=V(.25,.91,.94), to=V(rig.root.position.x,.98+.05*Math.sin(t*4),rig.root.position.z-.34).lerp(atop,1-smooth(18.6,19.75,t));
+      const ctl=chairs[k], u=t-(ctl?.delay||0);
+      if(ctl&&u>=17.5){
+        const w=smooth(17.5,18.60,u);
+        const atop=V(ctl.x,.91,ctl.z+.13), to=V(rig.root.position.x,.98+.05*Math.sin(t*4),rig.root.position.z-.34).lerp(atop,1-smooth(18.6,19.75,u));
         return {R:{at:loc(rig,to.clone().add(V(-.13,0,0))),w,paw:'grip',rest:true},L:{at:loc(rig,to.clone().add(V(.13,0,0))),w,paw:'grip',rest:true}};
       }
       return null;
@@ -144,17 +148,20 @@
       if(glove.visible){const j=rigs.brick.joints.handL; glove.position.copy(j.getWorldPosition(V())); glove.quaternion.copy(j.getWorldQuaternion(new T.Quaternion())); glove.translateY(-.09);}
       wraps.visible=t>=5.60&&t<9.35;
       if(wraps.visible){const k=t<7.58?'pip':'fighter'; wraps.position.copy(wrist(rigs[k],'R')).add(V(0,.054,.025));}
-      if(t>=18.6){
-        const f=smooth(18.6,19.75,t), h=wrist(rigs.fighter,'R').add(wrist(rigs.fighter,'L')).multiplyScalar(.5);
-        lifted.position.copy(V(.25,0,.84).lerp(V(h.x,h.y-.88,h.z-.115),f)); lifted.rotation.x=-.16*f;
-      }else{lifted.position.set(.25,0,.84);lifted.rotation.x=0;}
+      for(const [k,ctl] of Object.entries(chairs)){
+        const u=t-ctl.delay;
+        if(u>=18.6){
+          const f=smooth(18.6,19.75,u), h=wrist(rigs[k],'R').add(wrist(rigs[k],'L')).multiplyScalar(.5);
+          ctl.prop.position.copy(V(ctl.x,0,ctl.z).lerp(V(h.x,h.y-.88,h.z-.115),f)); ctl.prop.rotation.x=-.16*f;
+        }else{ctl.prop.position.set(ctl.x,0,ctl.z);ctl.prop.rotation.x=0;}
+      }
     }
     function cleanup(){
       for(const {glove,flags,added} of Object.values(rigsMade)){
         for(const side of ['L','R'])for(const o of glove[side])o.visible=flags[o.uuid];
-        for(const o of added)o.removeFromParent();
+        for(const o of added)o.parent?.remove(o);
       }
-      part.removeFromParent();for(const o of new Set(dispose))o.dispose();
+      part.parent?.remove(part);for(const o of new Set(dispose))o.dispose();
     }
     return { reach,before,frame,dispose:cleanup };
   }

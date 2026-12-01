@@ -168,7 +168,7 @@
     }
     frame(0,0);
     return { frame, dispose() {
-      O.removeFromParent();
+      O.parent?.remove(O);
       O.traverse(o => o.geometry?.dispose());
       for(const m of materials.values()) m.dispose();
     } };

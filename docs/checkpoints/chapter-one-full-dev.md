@@ -13,3 +13,5 @@ Owner's release request: finish all agreed scenes and transitions, validate, the
 2. Pre-publish status in chat; only merge the approved exact passing PR head and only to DEV. Verify Pages version and public run on a disposable profile; document real omissions/limits.
 3. For a rollback involving new Chapter One progression, do **not** deploy a raw revert of 2.19.0. Use the 2.19 gameplay tree with the compatible `adventure-progress.js` from the tested 2.20 tree, matching its offline manifest and bumping its visible version/cache keys. `tests/chapter-one-rollback.test.cjs` runs the exact previous save sources against a disposable 2.20 save, then rehearses the bridge preserving bytes, ledger and boss win. It is a save test, not a deployed rollback.
 4. Don't count 2.20 as shipped until public verification; keep version and results in the release ledger and issue #49.
+
+Draft candidate: [PR #86](https://github.com/ytcat/fit/pull/86). The staged commit must match the final reviewed tree prior to merge. Focused Chapter One order, progression, scenes, storage rollback and script checks passed; full exact candidate CI and route proof remain release gates.

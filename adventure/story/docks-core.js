@@ -207,8 +207,9 @@
     actors: {
       fighter: { rig: 'fighter', keys: [
         { t: 0, x: RX -.73, y: TOP, z: RZ + .20, face: 'brick', look: 'brick' },
-        { t: 2.52, x: RX -.58, y: TOP, z: RZ + .20, face: 'brick', look: 'brick' },
-        { t: 5.6, x: .02, y: 0, z: -4.35, face: 'pip', look: 'pip', jump: true },
+        { t: 1.75, face: 'brick' },
+        { t: 2.71, x: RX -.40, y: TOP, z: RZ -.13, face: Math.PI/2, look: 'brick' },
+        { t: 5.6, x: .02, y: 0, z: -4.42, face: Math.PI/2, look: 'pip', jump: true },
         { t: 9.35, x: -4.46, y: TOP, z: -5.18, face: [-5.7,-7.5], look: [-5.7,2.55,-7.41], jump: true },
         { t: 12.2, face:'bruno', look: 'bruno' },
         { t: 16.91, x: .25, y: 0, z: 1.43, jump: true, face: [.25,.82], look: [.25,.81,.82] },
@@ -217,19 +218,22 @@
       ] },
       brick: { rig: 'brick', keys: [
         { t: 0, x: RX + .68, y: TOP, z: RZ + .22, face: 'fighter', look: 'fighter', lean: .045 },
-        { t: 2.52, x: RX + .58, y: TOP, z: RZ + .22, face: 'fighter', look: 'fighter' },
+        { t: 1.75, face: 'fighter' },
+        { t: 2.71, x: RX + .41, y: TOP, z: RZ + .66, face: -Math.PI/2, look: 'fighter' },
         { t: 5.6, act: 'off' }
       ] },
       pip: { rig: 'pip', keys: [
-        { t: 0, x: .80, z: -4.35, face: [0,-4.35], act: 'off' },
-        { t: 5.6, act: 'idle', face: 'fighter', look: 'fighter' },
+        { t: 0, x: .80, z: -3.86, face: -Math.PI/2, act: 'off' },
+        { t: 5.6, act: 'idle', face: -Math.PI/2, look: 'fighter' },
         { t: 9.35, act: 'off' }
       ] },
       bruno: { rig: 'bruno', keys: [
         { t: 0, x: -2.86, y: TOP, z: -5.22, face: [-4.46,-5.18], act: 'off' },
         { t: 9.35, act: 'idle', face: 'fighter', look: 'fighter' },
         { t: 15.15, arms: { R: 'coachGuide' } },
-        { t: 16.91, x: 2.08, y: 0, z: 1.92, jump: true, arms: {}, look: 'fighter' }
+        { t: 16.91, x: 2.08, y: 0, z: 1.92, jump: true, arms: {}, look: 'fighter' },
+        { t: 17.75, face: [2.08,1.27], look: [2.08,.9,1.34] },
+        { t: 18.75, lean: .31, drop: .135 }, { t: 20.10, lean: .01, drop: .01 }
       ] }
     },
     camera: [
@@ -238,8 +242,8 @@
       { t: 5.6, cut: true, pos: [.51, 1.63, -1.79], look: [.41, 1.39, -4.34], fov: 43 },
       { t: 9.35, cut: true, pos: [-4.2, 2.68, -3.99], look: [-5.29, 2.54, -7.23], fov: 42 },
       { t: 11.62, cut: true, pos: [-4.21, 2.66, -6.90], look: [-3.63, 2.37, -5.11], fov: 39 },
-      { t: 16.91, cut: true, pos: [-1.48, 1.96, 4.48], look: [.70, 1.11, 1.12], fov: 47 },
-      { t: 21.5, pos: [-.94, 1.94, 4.37], look: [.95, 1.11, 1.25], fov: 47 }
+      { t: 16.91, cut: true, pos: [-1.48, 1.96, 4.48], look: [1.04, 1.11, 1.21], fov: 51 },
+      { t: 21.5, pos: [-.94, 1.94, 4.37], look: [1.12, 1.11, 1.25], fov: 51 }
     ],
     lines: [
       { ...said('brick', 'outro', 0, 7.0), dur: 1.95 },

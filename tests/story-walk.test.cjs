@@ -170,6 +170,37 @@ const src = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
     assert.equal(plays.length, filmCount + 1);
     assert.equal(plays.at(-1)[0], 'dream_gym_talk');
     assert.equal(OT.before(ctx, 'clean_gym', { force: true }), false, 'force still respects the stockroom prerequisite');
+    // g. Fair invitation may be skipped, but cannot stand in for the tent visit.
+    const storage = new Map();
+    global.localStorage = { getItem: k => storage.get(k), setItem: (k,v) => storage.set(k,v) };
+    g.adventure.story = { firstBrick:'lost',done:A.dreamSteps.slice(0,A.dreamSteps.indexOf('fair_kai')) };
+    window.StoryScenes.sceneIds.push('dream_fair_invite','dream_fair_departure','dream_morning_rematch');
+    window.FreeWalk.storyWalk=()=>{
+      const step=SF.state(g,1).current?.id;
+      if (!['fair_kai','fair_back_gym'].includes(step)) return null;
+      return {step,...C.walkFor(step)};
+    };
+    const writes=recorded, pre=opens.length;
+    assert.equal(OT.resumePreWalkFilm(),true);
+    assert.equal(plays.at(-1)[0],'dream_fair_invite');
+    assert.equal(opens.length,pre,'the outdoor walk does not open underneath the invitation');
+    finishFilm({skipped:true});
+    assert.equal(opens.at(-1),'fair_kai');
+    assert.equal(recorded,writes,'invite/skip do not complete the exhibition');
+    assert.equal(OT.resumePreWalkFilm(),false,'an invitation completed during this profile does not repeat');
+    let allowed=false;
+    window.FreeWalk.tickets=()=>({still:()=>allowed});
+    const fairTicket={step:'fair_kai',target:'kai_tent'};
+    assert.equal(OT.startFromStreet(fairTicket),false,'a missing or stale walk ticket cannot launch the departure film');
+    allowed=true;
+    assert.equal(OT.startFromStreet(fairTicket),true);
+    assert.equal(plays.at(-1)[0],'dream_fair_departure');
+    assert.equal(recorded,writes,'departure needs to finish or be explicitly skipped');
+    finishFilm({skipped:false});
+    await new Promise(r=>setTimeout(r,15));
+    assert.equal(recorded,writes+1);
+    assert.equal(opens.at(-1),'fair_back_gym','finishing the departure starts the physical walk back');
+    assert.equal(SF.state(g,1).current.id,'fair_back_gym','does not fast-forward to the rematch');
     console.log('story-walk: ok');
   })().catch(e => { console.error(e); process.exit(1); });
 }
