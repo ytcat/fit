@@ -8,8 +8,9 @@ v1.0 is the build found on 2026-11-10 before this series (`180ecef`). Times are 
 
 | Version | Published | Commit | What changed |
 |---|---|---|---|
+| v2.16.3 | DEV candidate | | Continuous Fair exits and cleared short bollards; heavyweight Brick with the shipped face, separated fight HUD overlays, and longer planted run steps at unchanged speed. |
 | v2.16.2 | DEV candidate | [PR #76](https://github.com/ytcat/fit/pull/76) | Bounded same-tab map and story recovery, direct Hazel/Fang and Pip/Bruno handoffs, readable 3D route previews and end markers, calmer sideways joystick. Existing saves, the overhead city, Fair and scoring untouched. |
-| v2.16.1 | DEV candidate | [PR #75](https://github.com/ytcat/fit/pull/75) | Recognizable boxing and High Striker machines at separate Fair booths; the hammer prize threshold is visibly below the bell. No change to rules, fees, city map, or booth access. |
+| v2.16.1 | 2026-12-01 06:11 UTC (verified) | [PR #75](https://github.com/ytcat/fit/pull/75) `760395bf` | Recognizable boxing and High Striker machines at separate Fair booths; the hammer prize threshold is visibly below the bell. No change to rules, fees, city map, or booth access. |
 | v2.16.0 | 2026-12-01 01:04 UTC (verified) | [PR #74](https://github.com/ytcat/fit/pull/74) `4710b59f` | An active penguin fishes on the public beach: casts, waits, reels in a fish and places it in his bucket. Walking-only, no change to the overhead map, story, waves or Fair. |
 | v2.15.0 | 2026-12-01 00:43 UTC | [PR #73](https://github.com/ytcat/fit/pull/73) `295f2451` | Adds shoreward translucent blue wave crests and moving foam on the beach in Free Walk. Original overhead and walkable ground unchanged; no new weather, sound or shoreline NPCs. |
 | v2.14.0 | 2026-12-01 00:24 UTC | [PR #72](https://github.com/ytcat/fit/pull/72) `ccf47aad` | Adds fifth real Fair activity, Duck Targets at the existing booth, with mobile touch and keyboard in EN/HE/RU. No change to opening hours, other booths or the original overhead map. |

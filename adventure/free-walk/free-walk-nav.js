@@ -51,34 +51,45 @@
         distance:points.slice(1).reduce((sum,p,i)=>sum+len(points[i],p),0)});
       if(seed===end)return finish([key(start.x,start.z),key(target.x,target.z)]);
       if(!cost){cost=new Float32Array(count);prev=new Int32Array(count);tag=new Uint32Array(count);}
-      if(++generation===0xffffffff){tag.fill(0);generation=1;}
-      const ii=end%nx,jj=(end/nx)|0, ids=[],rank=[];
-      function push(k,f){let i=ids.length;ids.push(k);rank.push(f);
-        while(i>0){const p=(i-1)>>1;if(rank[p]<=f)break;ids[i]=ids[p];rank[i]=rank[p];i=p;}ids[i]=k;rank[i]=f;}
-      function pop(){
-        const id=ids[0],f=rank[0],k=ids.pop(),r=rank.pop(),n=ids.length;
-        if(n){let i=0;for(;;){let c=i*2+1;if(c>=n)break;if(c+1<n&&rank[c+1]<rank[c])c++;if(rank[c]>=r)break;ids[i]=ids[c];rank[i]=rank[c];i=c;}ids[i]=k;rank[i]=r;}
-        return [id,f];
-      }
-      const h=(i,j)=>{const a=Math.abs(ii-i),b=Math.abs(jj-j);return 1.085*(Math.max(a,b)+.41421356*Math.min(a,b));};
-      tag[seed]=generation;cost[seed]=0;prev[seed]=-1;push(seed,h(seed%nx,(seed/nx)|0));
-      let found=false,expanded=0;
-      while(ids.length&&expanded<Math.min(count,265000)){
-        const [k,f]=pop(),i=k%nx,j=(k/nx)|0;
-        if(f>cost[k]+h(i,j)+.0002)continue;
-        if(k===end){found=true;break;}expanded++;
-        for(const [a,b] of D){
-          const u=i+a,v=j+b,n=v*nx+u;
-          if(u<0||v<0||u>=nx||v>=nz||!walk[n]||(a&&b&&(!walk[j*nx+u]||!walk[v*nx+i])))continue;
-          const close=u<=0||u>=nx-1||v<=0||v>=nz-1||!walk[n-1]||!walk[n+1]||!walk[n-nx]||!walk[n+nx];
-          const toll=(street(x0+(u+.5)*cell,z0+(v+.5)*cell)?0:.13)+(close?.27:0);
-          const d=cost[k]+(a&&b?Math.SQRT2:1)+toll;
-          if(tag[n]===generation&&d>=cost[n]-.0001)continue;
-          tag[n]=generation;cost[n]=d;prev[n]=k;push(n,cost[n]+h(u,v));
+      // Close trips retain exactly the previous path costs and search. For
+      // city-spanning trips, reserve some work for a more goal-directed search
+      // if the first budget runs out. A failure with an empty frontier really
+      // is disconnected (retrying that same grid cannot help).
+      function search(weight,budget) {
+        if(++generation===0xffffffff){tag.fill(0);generation=1;}
+        const ii=end%nx,jj=(end/nx)|0, ids=[],rank=[];
+        function push(k,f){let i=ids.length;ids.push(k);rank.push(f);
+          while(i>0){const p=(i-1)>>1;if(rank[p]<=f)break;ids[i]=ids[p];rank[i]=rank[p];i=p;}ids[i]=k;rank[i]=f;}
+        function pop(){
+          const id=ids[0],f=rank[0],k=ids.pop(),r=rank.pop(),n=ids.length;
+          if(n){let i=0;for(;;){let c=i*2+1;if(c>=n)break;if(c+1<n&&rank[c+1]<rank[c])c++;if(rank[c]>=r)break;ids[i]=ids[c];rank[i]=rank[c];i=c;}ids[i]=k;rank[i]=r;}
+          return [id,f];
         }
+        const h=(i,j)=>{const a=Math.abs(ii-i),b=Math.abs(jj-j);return weight*(Math.max(a,b)+.41421356*Math.min(a,b));};
+        tag[seed]=generation;cost[seed]=0;prev[seed]=-1;push(seed,h(seed%nx,(seed/nx)|0));
+        let found=false,expanded=0;
+        while(ids.length&&expanded<budget){
+          const [k,f]=pop(),i=k%nx,j=(k/nx)|0;
+          if(f>cost[k]+h(i,j)+.0002)continue;
+          if(k===end){found=true;break;}expanded++;
+          for(const [a,b] of D){
+            const u=i+a,v=j+b,n=v*nx+u;
+            if(u<0||v<0||u>=nx||v>=nz||!walk[n]||(a&&b&&(!walk[j*nx+u]||!walk[v*nx+i])))continue;
+            const close=u<=0||u>=nx-1||v<=0||v>=nz-1||!walk[n-1]||!walk[n+1]||!walk[n-nx]||!walk[n+nx];
+            const toll=(street(x0+(u+.5)*cell,z0+(v+.5)*cell)?0:.13)+(close?.27:0);
+            const d=cost[k]+(a&&b?Math.SQRT2:1)+toll;
+            if(tag[n]===generation&&d>=cost[n]-.0001)continue;
+            tag[n]=generation;cost[n]=d;prev[n]=k;push(n,cost[n]+h(u,v));
+          }
+        }
+        if(!found)return {path:null,exhausted:ids.length>0&&expanded>=budget};
+        const path=[];for(let k=end;k>=0;k=prev[k])path.push(center(k));path.reverse();
+        return {path,exhausted:false};
       }
-      if(!found)return null;
-      const path=[];for(let k=end;k>=0;k=prev[k])path.push(center(k));path.reverse();
+      const distant=len(start,target)>=180;
+      const first=search(1.085,Math.min(count,distant?90000:265000));
+      const path=first.path||(distant&&first.exhausted?search(1.35,Math.min(count,175000)).path:null);
+      if(!path)return null;
       path.unshift(key(start.x,start.z));path.push(key(target.x,target.z));
       // Bound shortcuts to 3.5 m so the marked route retains the street bends
       // and can't cut through terrain or slash across the next intersection.

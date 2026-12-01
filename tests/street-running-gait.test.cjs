@@ -1,0 +1,16 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {run}=require('../qa/walk-gait/gait-sim.cjs');
+const {gait}=require('../qa/walk-gait/gait-metrics.cjs');
+const steady=(rows)=>gait(rows,{from:2.5,to:6.8});
+const sprint=run('sprint').rows, turn=run('sprintTurn').rows;
+const a=steady(sprint),b=gait(turn,{});
+assert.equal(a.speed,7.1);
+assert.ok(a.strideM>=3.65&&a.strideM<4.05,'actual shoe touchdowns form a long running stride: '+a.strideM);
+assert.ok(a.stepsPerMin>=190&&a.stepsPerMin<=235,'steps do not shuffle rapidly: '+a.stepsPerMin);
+assert.ok(a.slideMeanMm<1.5&&a.slideMaxCm<2.5,'world-space loaded support foot: '+JSON.stringify(a));
+assert.ok(b.slideMeanMm<2.4&&b.slideMaxCm<7.0,'world-space support across starts, turns, slowing and stopping: '+JSON.stringify(b));
+const mins=[...sprint,...turn].flatMap(r=>r.feet.flatMap(f=>[f.heel[1],f.ball[1]]));
+assert.ok(mins.every(y=>Number.isFinite(y)&&y>=-.0075),'neither shoe passes through the ground');
+assert.ok(b.bobCm<27,'turn and stop keep plausible pelvis excursion');
+console.log('PASS actual rig sprint contact',JSON.stringify({steady:a,transition:b}));
