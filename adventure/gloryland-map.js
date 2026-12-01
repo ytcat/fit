@@ -3514,7 +3514,7 @@ function fairLandscaping(W,y){
   }
   // Grounded amber path bollards and the appropriate entrance side, not a runway down the center.
   for(const [x,z] of (W.walk
-    ? [[88.64,.19],[90.84,-9.2],[95.78,-6.83],[97.36,-9.02],[87.40,-14.1],[82.8,-15.45],[78.37,-21.25],[79.36,-2.31],[93.16,-21.95],[96.95,-23.2],[90.55,-24.72],[81.88,-3.50]]
+    ? [[88.64,.19],[90.84,-9.2],[95.78,-6.83],[97.36,-9.02],[87.40,-14.1],[82.8,-15.45],[78.37,-21.25],[79.36,-2.31],[96.95,-23.2],[90.55,-24.72],[81.88,-3.50]]
     : [[88.63,-4.32],[88.64,.19],[91.05,-7.50],[95.78,-7.32],[98.08,-8.94],
     [87.55,-14.31],[83.04,-15.77],[79.0,-21.25],[79.36,-2.31],[93.54,-21.88],[98.76,-22.89],[90.38,-24.39],[82.24,-4.60]])){
     const latePath=[...FAIR_PAVER_RUNS,...fairPaverRuns(FAIR_ATTRACTIONS.map(a=>a.path),.65)];
@@ -4163,27 +4163,33 @@ function fairground(W) {
   ];
   // Put the real boxing game inside the Fair instead of at the marquee.
   if(W.walk) [rows[1],rows[3]]=[rows[3],rows[1]];
-  const booths = rows.map(([x,z])=>[x,z]);
+  const activeRows = W.walk ? rows.slice(0,5) : rows;
+  const booths = activeRows.map(([x,z])=>[x,z]);
   for (let k = 0; k < 9; k++) {
     // Retain RNG consumption; move the booths outside the authored boarding platform.
     pick(PAL.awning);
     const [x,z,yaw] = rows[k];
+    if (W.walk && k >= 5) continue; // no duplicate, non-playable attraction stands
     fairKiosk(W, x, y, z, k, yaw);
     if (W.walk) {
       const [ksx,ksy,ksz]=fairKioskScale(W,k);
-      // Low stall hardware only; the invisible proxy shares the new scaled base, not the old footprint.
-      kioskCollision.add(P.box, M(x, y, z, 1.50 * ksx, .95 * ksy, 1.10 * ksz, yaw), C('#ffffff'));
+      // Standalone games only block their steel deck, not the former booth width.
+      const power = k === 3 || k === 4, [cx,cz]=power?frame(x,z,yaw).p(0,.075*ksz):[x,z];
+      kioskCollision.add(P.box, M(cx, y, cz, (power?(k===3?.80:.88):1.50) * ksx,
+        (power?1.80:.95) * ksy, (power?.96:1.10) * ksz, yaw), C('#ffffff'));
     }
   }
   // Only game-themed booths remain in the walking scene; no standalone sellers.
   const trades=fairTradesIn(W);
   trades.forEach(o=>fairTradeKiosk(W,y,o));
   const theme=['ring-toss','duck-targets','ball-toss','boxing','high-striker'];
-  W.fairAttendants=rows.map(([x,z,yaw],i)=>({id:'fair-booth-'+(i+1),kind:'stall',theme:theme[[0,1,2,3,4,0,2,1,4][i]],
+  W.fairAttendants=activeRows.map(([x,z,yaw],i)=>({id:'fair-booth-'+(i+1),kind:'stall',theme:theme[[0,1,2,3,4,0,2,1,4][i]],
     x:x-.59*Math.sin(yaw)+.41*Math.cos(yaw),z:z-.59*Math.cos(yaw)-.41*Math.sin(yaw),yaw,
     // Keep original entry-reference anchors (the payment rings use them).
     // At street height the attendant stands on the counter's shoulder instead of behind its rear wall.
-    ...(W.walk?{present:[.68,.79,.93].flatMap(v=>[.48,-.48,.57,-.57].map(u=>frame(x,z,yaw).p(u,v)))}:{})}));
+    ...(W.walk?{present:(i===3||i===4)
+      ? [[.61,.13],[-.61,.13],[.71,.35],[-.71,.35],[.71,.58],[-.71,.58]].map(([u,v])=>frame(x,z,yaw).p(u,v))
+      : [.68,.79,.93].flatMap(v=>[.48,-.48,.57,-.57].map(u=>frame(x,z,yaw).p(u,v)))}:{})}));
   for(const o of trades)W.fairAttendants.push({id:o.id,kind:'stall',theme:o.theme,x:o.attend?.[0]??o.x-.58*Math.sin(o.yaw),z:o.attend?.[1]??o.z-.58*Math.cos(o.yaw),yaw:o.yaw});
   for(const {id,theme,attend:[x,z,yaw]} of FAIR_ATTRACTIONS)W.fairAttendants.push({id,kind:'attraction',theme,x,z,yaw});
   W.fairAttractions=FAIR_ATTRACTIONS.map(({attend,...a})=>({...a,path:fairPath(W,a).map(p=>p.slice())})).concat(
@@ -4191,7 +4197,7 @@ function fairground(W) {
   if (W.walk) {
     const geometry = kioskCollision.geometry(), material = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
     const proxy = new THREE.Mesh(geometry, material); proxy.name = 'Fair kiosks collision';
-    proxy.userData.fwSolid = true; proxy.userData.booths = booths; proxy.userData.rows = rows; W.group.add(proxy); W.disposables.push(geometry, material);
+    proxy.userData.fwSolid = true; proxy.userData.booths = booths; proxy.userData.rows = activeRows; W.group.add(proxy); W.disposables.push(geometry, material);
   }
   const originalStrands = [[[74, 2.4], [83, -4]], [[89, 2.4], [96, -6]], [[80, -14], [92, -21]], [[76, -29], [94, -31]]];
   // Walking fixtures stay in the verge/planting margins, not at the Ferris
@@ -4322,7 +4328,9 @@ function fairKiosk(W, x, y, z, k, yaw) {
   ][kind].map(C);
   const brass=C('#b88a4d'), dark=C('#352a2a'), ivory=C('#f5dcb2'), R=W.overhead;
   const [sx,sy,sz]=fairKioskScale(W,k), fr=frame(x,z,yaw), rotation=new THREE.Matrix4().makeRotationY(yaw);
-  const shift=v=>v+Math.max(0,v-.95)*.19;
+  const arcadeFront = W.walk && (kind===3 || kind===4);
+  // The machine sits directly on the paving, where its old stage used to be.
+  const shift=v=>v+Math.max(0,v-.95)*.19-(arcadeFront?.12:0);
   const at=(u,h,v)=>{const [a,b]=fr.p(u*sx,v*sz); return [a,y+shift(h)*sy,b];};
   const put=(geo,u,h,v,w,t,d,col,rx=0,ry=0)=>{
     const m=M(u,shift(h),v,w,shift(h+t)-shift(h),d,ry,rx),e=m.elements;
@@ -4330,59 +4338,70 @@ function fairKiosk(W, x, y, z, k, yaw) {
     m.premultiply(rotation); e[12]+=x;e[13]+=y;e[14]+=z;R.add(geo,m,col);
   };
   const box=(...p)=>put(P.box,...p), orb=(...p)=>put(P.sph,...p), cyl=(...p)=>put(P.cyl12,...p);
-  box(0,0,0,1.50,.12,1.10,wood);
-  box(0,.12,-.49,1.36,1.88,.07,shade(cloth,.56));
-  const arcadeFront = W.walk && (kind===3 || kind===4);
-  for(const u of arcadeFront?[-.605,.605]:[0])box(u,.12,.38,arcadeFront?.28:1.36,.74,.15,wood);
-  for(const u of [-.69,.69])for(const v of [-.50,.50]){
-    box(u,.12,v,.10,1.94,.10,wood);box(u,.12,v,.15,.09,.14,dark);
-    for(const h of [.27,.82,1.96])box(u,h,v,.113,.032,.111,brass);
-  }
-  for(let i=0;i<7;i++){
-    if(arcadeFront && i>=1 && i<=5)continue; // cabinet replaces the center of the counter
-    const u=(i-3)*.185;
-    box(u,.21,.477,.176,.57,.034,i%2?cloth:shade(cloth,.78));
-    box(u,.245,.499,.013,.500,.014,shade(wood,.8));
-    orb(u,.756,.505,.016,.015,.014,brass);
-  }
-  for(const u of arcadeFront?[-.605,.605]:[0]){
-    const w=arcadeFront?.35:1.56;
-    for(const h of [.182,.792])box(u,h,.50,arcadeFront?.29:1.38,.047,.043,brass);
-    box(u,.86,.32,w,.09,.56,wood);box(u,.9505,.32,w+.03,.012,.58,shade(linen,.91));
-    box(u,.868,.61,w+.01,.052,.024,brass);
-  }
-  for(const u of [-.69,.69])box(u,1.99,0,.088,.085,1.07,wood);
-  const panel=(u,t,v)=>at(u,t,v);
-  for(let i=0;i<7;i++){
-    const a=-.84+i*.24,b=a+.24,tint=(i+k)%2?cloth:linen;
-    for(const d of [-1,1]){
-      const e=d*.647;
-      R.quadF(panel(a,2.08,e),panel(b,2.08,e),panel(b,2.35,0),panel(a,2.35,0),tint,shade(tint,.82),[0,1,0]);
-      R.quadF(panel(a,2.08,e),panel(b,2.08,e),panel(b,1.92,e),panel(a,1.92,e),tint,shade(tint,.76),[Math.sin(yaw)*d,0,Math.cos(yaw)*d]);
-      beam(R,panel(a,2.085,e),panel(a,2.355,0),.009,shade(linen,.92));
+  if (!arcadeFront) {
+    box(0,0,0,1.50,.12,1.10,wood);
+    box(0,.12,-.49,1.36,1.88,.07,shade(cloth,.56));
+    box(0,.12,.38,1.36,.74,.15,wood);
+    for(const u of [-.69,.69])for(const v of [-.50,.50]){
+      box(u,.12,v,.10,1.94,.10,wood);box(u,.12,v,.15,.09,.14,dark);
+      for(const h of [.27,.82,1.96])box(u,h,v,.113,.032,.111,brass);
     }
-  }
-  beam(R,panel(-.845,2.351,0),panel(.845,2.351,0),.025,brass);
-  if(W.walk){
-    // A full-width enamel fascia, positioned below the ridge and in front of the canvas.
-    // Keep the area of the plaque fixed across languages and leave room for the brass border.
-    box(0,1.755,.653,1.67,.51,.12,dark);
-    box(0,1.775,.757,1.60,.462,.036,brass);
-    box(0,1.80,.784,1.54,.412,.027,shade(cloth,.48));
-    const [a,b,c]=at(0,2.222,.815);
-    sign(W,{text:FAIR_GAMES[kind],x:a,y:b,z:c,ry:yaw,h:.186,maxWidth:1.45*sx,style:'letters',
-      fg:'#fff2cc',glow:'#ffe1a2',outline:'rgba(33,22,22,.96)'});
-    for(const u of [-.762,.762])for(const h of [1.837,2.177])orb(u,h,.816,.024,.024,.024,ivory);
-  }else{
-    const [sx0,by,sz0]=at(0,2.02,.7311);
-    box(0,1.79,.656,1.35,.245,.067,dark);
-    box(0,1.79,.698,1.38,.026,.03,brass);
-    sign(W,{text:FAIR_GAMES[kind],x:sx0,y:by-.022,z:sz0,ry:yaw,h:.084,style:'letters',fg:'#ffe6b5',glow:'#ffd195',outline:'rgba(37,19,23,.9)'});
-  }
-  for(const u of [-.60,-.40,.40,.60]){
-    const q=at(u,1.83,.701);
-    orb(u,1.83,.701,.026,.026,.026,ivory);
-    if(W.NIGHT)glow(W,q[0]+Math.sin(yaw)*.006,q[1],q[2]+Math.cos(yaw)*.006,'#ffbf73',.22,.24);
+    for(let i=0;i<7;i++){
+      const u=(i-3)*.185;
+      box(u,.21,.477,.176,.57,.034,i%2?cloth:shade(cloth,.78));
+      box(u,.245,.499,.013,.500,.014,shade(wood,.8));
+      orb(u,.756,.505,.016,.015,.014,brass);
+    }
+    for(const h of [.182,.792])box(0,h,.50,1.38,.047,.043,brass);
+    box(0,.86,.32,1.56,.09,.56,wood);box(0,.9505,.32,1.59,.012,.58,shade(linen,.91));
+    box(0,.868,.61,1.57,.052,.024,brass);
+    for(const u of [-.69,.69])box(u,1.99,0,.088,.085,1.07,wood);
+    const panel=(u,t,v)=>at(u,t,v);
+    for(let i=0;i<7;i++){
+      const a=-.84+i*.24,b=a+.24,tint=(i+k)%2?cloth:linen;
+      for(const d of [-1,1]){
+        const e=d*.647;
+        R.quadF(panel(a,2.08,e),panel(b,2.08,e),panel(b,2.35,0),panel(a,2.35,0),tint,shade(tint,.82),[0,1,0]);
+        R.quadF(panel(a,2.08,e),panel(b,2.08,e),panel(b,1.92,e),panel(a,1.92,e),tint,shade(tint,.76),[Math.sin(yaw)*d,0,Math.cos(yaw)*d]);
+        beam(R,panel(a,2.085,e),panel(a,2.355,0),.009,shade(linen,.92));
+      }
+    }
+    beam(R,panel(-.845,2.351,0),panel(.845,2.351,0),.025,brass);
+    if(W.walk){
+      // A full-width enamel fascia, positioned below the ridge and in front of the canvas.
+      // Keep the area of the plaque fixed across languages and leave room for the brass border.
+      box(0,1.755,.653,1.67,.51,.12,dark);
+      box(0,1.775,.757,1.60,.462,.036,brass);
+      box(0,1.80,.784,1.54,.412,.027,shade(cloth,.48));
+      const [a,b,c]=at(0,2.222,.815);
+      sign(W,{text:FAIR_GAMES[kind],x:a,y:b,z:c,ry:yaw,h:.186,maxWidth:1.45*sx,style:'letters',
+        fg:'#fff2cc',glow:'#ffe1a2',outline:'rgba(33,22,22,.96)'});
+      for(const u of [-.762,.762])for(const h of [1.837,2.177])orb(u,h,.816,.024,.024,.024,ivory);
+    }else{
+      const [sx0,by,sz0]=at(0,2.02,.7311);
+      box(0,1.79,.656,1.35,.245,.067,dark);
+      box(0,1.79,.698,1.38,.026,.03,brass);
+      sign(W,{text:FAIR_GAMES[kind],x:sx0,y:by-.022,z:sz0,ry:yaw,h:.084,style:'letters',fg:'#ffe6b5',glow:'#ffd195',outline:'rgba(37,19,23,.9)'});
+    }
+    for(const u of [-.60,-.40,.40,.60]){
+      const q=at(u,1.83,.701);
+      orb(u,1.83,.701,.026,.026,.026,ivory);
+      if(W.NIGHT)glow(W,q[0]+Math.sin(yaw)*.006,q[1],q[2]+Math.cos(yaw)*.006,'#ffbf73',.22,.24);
+    }
+  } else {
+    // Two small enameled machine headers, bolted to each machine, with clear
+    // air above and open sides. No surrounding frame, shelter or serving desk.
+    const punch = kind===3, h=punch?1.78:1.91, face=punch?.51:-.16;
+    const edge=C(punch?'#64cfe0':'#f4bd58'), backing=C(punch?'#672035':'#203a5f');
+    for(const u of (punch?[-.24,.24]:[-.12,.12]))
+      box(u,punch?1.60:1.67,punch?.52:-.16,.072,punch?.36:.34,.16,backing);
+    box(0,h,face,.99,.27,.10,dark);
+    box(0,h+.021,face+.055,.95,.228,.035,edge);
+    box(0,h+.036,face+.080,.904,.202,.035,backing);
+    const [a,b,c]=at(0,h+.209,face+.105);
+    sign(W,{text:FAIR_GAMES[kind],x:a,y:b,z:c,ry:yaw,h:.143,maxWidth:.82*sx,style:'letters',
+      fg:'#fff1c8',glow:'#ffdc98',outline:'rgba(25,19,29,.95)'});
+    for(const u of [-.445,.445])for(const t of [.062,.212])orb(u,h+t,face+.101,.017,.018,.019,ivory);
   }
   const prize=(u,h,col)=>{
     orb(u,h,-.395,.079,.095,.054,col);
