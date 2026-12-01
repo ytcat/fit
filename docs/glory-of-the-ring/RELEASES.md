@@ -8,7 +8,8 @@ v1.0 is the build found on 2026-11-10 before this series (`180ecef`). Times are 
 
 | Version | Published | Commit | What changed |
 |---|---|---|---|
-| v2.15.0 | DEV candidate | | Adds shoreward translucent blue wave crests and moving foam on the beach in Free Walk. Original overhead and walkable ground unchanged; no new weather, sound or shoreline NPCs. |
+| v2.16.0 | DEV candidate | | An active penguin fishes on the public beach: casts, waits, reels in a fish and places it in his bucket. Walking-only, no change to the overhead map, story, waves or Fair. |
+| v2.15.0 | 2026-12-01 00:43 UTC | [PR #73](https://github.com/ytcat/fit/pull/73) `295f2451` | Adds shoreward translucent blue wave crests and moving foam on the beach in Free Walk. Original overhead and walkable ground unchanged; no new weather, sound or shoreline NPCs. |
 | v2.14.0 | 2026-12-01 00:24 UTC | [PR #72](https://github.com/ytcat/fit/pull/72) `ccf47aad` | Adds fifth real Fair activity, Duck Targets at the existing booth, with mobile touch and keyboard in EN/HE/RU. No change to opening hours, other booths or the original overhead map. |
 | v2.13.1 | 2026-11-30 23:40 UTC | [PR #71](https://github.com/ytcat/fit/pull/71) `deed9faf` | Maintenance: approved referee recordings can recover after reconnect. No substitute sounds, new cues or timing changes. |
 | v2.13.0 | 2026-11-30 23:06 UTC | [PR #70](https://github.com/ytcat/fit/pull/70) `348c83b0` | Expanded Fair: larger staffed booths, relocated Boxing, playable High Striker, four open entrances, attached night lighting, animal families and a roofed animated bumper pavilion. Original overhead map, story time and earned-coin entry stay unchanged. Bumper cars are scenery. |

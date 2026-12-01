@@ -1,5 +1,5 @@
 {
-  "version": "v2150-20261201CoastSurf1",
+  "version": "v2160-20261201ShoreAngler1",
   "urls": [
     "./index.html",
     "./fight-iq-content.json",
@@ -56,7 +56,7 @@
     "./occlusion-guard.js?v=2026111302",
     "./club-world.js?v=20261123lang",
     "./club-interface.css?v=20261124lang",
-    "./version.js?v=2026120102150",
+    "./version.js?v=2026120102160",
     "./club-interface.js?v=20261124lang",
     "./ringfighter-controls.css?v=2026111012",
     "./ringfighter-controls.js?v=2026111112",
@@ -156,7 +156,8 @@
     "./adventure/free-walk/free-walk-sets.js?v=20261130StreetPass212",
     "./adventure/free-walk/free-walk-bus.js?v=20261129bus1",
     "./adventure/free-walk/street-bins.js?v=20261130StreetPass212",
-    "./adventure/free-walk/free-walk-town.js?v=20261130FairExpansion2130",
+    "./adventure/free-walk/shore-angler.js?v=20261201ShoreAngler1",
+    "./adventure/free-walk/free-walk-town.js?v=20261201ShoreAngler1",
     "./adventure/free-walk/free-walk-nav.js?v=20261130oneMap207",
     "./adventure/free-walk/fair-maze.js?v=20261130cityArt209",
     "./adventure/free-walk/fair-boxing-game.js?v=20261130FairSkill2",

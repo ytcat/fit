@@ -1,0 +1,30 @@
+name: Shore angler motion and phone rendering
+on:
+  pull_request:
+    paths:
+      - 'adventure/free-walk/shore-angler.js'
+      - 'qa/free-walk-city/shore-angler*.cjs'
+      - '.github/workflows/shore-angler-review.yml'
+permissions:
+  contents: read
+jobs:
+  angler:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Verify motion, rig joints, culling and routes
+        run: node qa/free-walk-city/shore-angler.cjs
+      - run: |
+          tools="$RUNNER_TEMP/fit-playwright"
+          npm install --prefix "$tools" --no-save playwright@1.56.1
+          "$tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$tools/node_modules" >> "$GITHUB_ENV"
+      - name: Render the production walking scene on a phone viewport
+        run: node qa/free-walk-city/shore-angler-browser.cjs "$RUNNER_TEMP/shore-angler"
