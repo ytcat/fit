@@ -95,7 +95,10 @@ const HE = /[֐-׿]/, RU = /[Ѐ-ӿ]/;
   assert.match(fw, /defer: true \}\);/); assert.match(fw, /await pending\.ready\?\.\(f => say\(\.4 \+ f \* \.6\), \(\) => !R\.closed && !R\.lost && !contextLost\(e\.renderer\)\)/);
   assert.match(fw, /if \(ready === false \|\| R\.closed \|\| R\.lost \|\| contextLost\(e\.renderer\)\) \{ discard\(\); return false; \}/, 'a failed candidate cannot become the active city');
   assert.match(fw, /\(pending\.destroy \|\| pending\.dispose\)\.call\(pending\)/, 'a failed allocation is destroyed rather than being parked for the next open');
-  assert.match(fw, /notice\.textContent = t\('loading'\) \+ ' ' \+ Math\.round\(f \* 100\) \+ '%'/, 'the cover shows how far the loading got (digits: every language)');
+  assert.match(fw, /noticeTitle\.textContent = t\(kind\)/, 'the loader title is localized');
+  assert.match(fw, /progress\.setAttribute\('aria-label', t\(kind\)\)/, 'the same localized loading title labels the meter');
+  assert.match(fw, /Math\.round\(value \* 100\)/);
+  assert.match(fw, /progress\.value = pct;\s*percent\.textContent = pct \+ '%'/, 'real progress drives both the meter and readable digits');
   assert.match(fw, /e\.fightIQDemo = R\.hold = \{ frame\(\) \{\} \}/); assert.match(fw, /R\.hold && e\.fightIQDemo === R\.hold\)\) e\.fightIQDemo = null/, 'the arena is not drawn behind the cover, and the engine gets its frame back on close'); assert.ok(!/SL\.walker\(/.test(t.slice(t.indexOf('function spawnWalker'), t.indexOf('function updateWalkers'))), 'no walker is made while walking');
   // the chase camera keeps out of market umbrellas and the sets' awnings / stall roofs (story-walk note): they are in the crown map
   assert.match(t, /lay\.inst\.umbrellas/); assert.match(t, /o\.name !== 'overhead'/); assert.match(t, /ROOF_NEAR = 3/);

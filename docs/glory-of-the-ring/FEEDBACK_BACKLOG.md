@@ -1466,6 +1466,7 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Owner follow-up:** Make the separate High Striker tall with a vertical track and bell as in the latest reference. The prize starts near the top, not at the bell. Show these as separate targets in EN/HE/RU.
 
 ### GOTR-0161 — Story transitions at Hazel's market and Bruno's gym
+- **Owner follow-up (2026-12-01):** After the first Bruno film there is a Training flash before Brick, and after fighting the player is sent to the street even though the next task is in the gym. [First-bout continuity checkpoint](../checkpoints/first-brick-gym-continuity.md).
 - **Status:** Candidate; not released.
 - **Owner feedback (2026-12-01):** The market destination opened the map and skipped the robbery film, and leaving the Fang fight returned to Home. The new-bag film with Pip also returned to Home. After the two-sided drill the game walked out of Bruno's gym although the next training remains there.
 - **Acceptance:** Arrival at Hazel → robbery film → Fang; once the bout/reward screen ends, remain on Adventure at the market, with Otto next on a win. After the new-bag film, enter the live drill. Continue from the drill into Fight Preparation without opening City or Home; a failed or skipped drill keeps Repeat available.

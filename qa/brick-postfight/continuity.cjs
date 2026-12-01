@@ -75,14 +75,33 @@ async function seed(rematch){
     await p.locator('.sf-primary').tap();
    }else{
     await wait(()=>StoryScenes.playing==='dream_gym_talk');
+    // Force time for browser paints during the actual save; a slow phone
+    // must have the opaque transition rather than bare Training.
+    await p.evaluate(()=>{
+      const store=ringfighterGame.store,action=store.actionAsync.bind(store);
+      let release;const gate=new Promise(resolve=>{release=resolve;});
+      window.qaGymSaveRelease=release;
+      store.actionAsync=(a,...rest)=>a.step==='dream_gym_talk'?gate.then(()=>action(a,...rest)):action(a,...rest);
+    });
     await p.locator('dialog.dream-scene .dream-skip').tap();
    }
+   if(!rematch&&process.env.GOTR_LEGACY!=='1'){
+    await wait(()=>!!document.querySelector('.sf-gym-transition[open]'));
+    const cover=await p.evaluate(()=>{
+      const d=document.querySelector('.sf-gym-transition[open]'),r=d.getBoundingClientRect();
+      return {modal:d.matches(':modal'),background:getComputedStyle(d).backgroundColor,rect:[r.x,r.y,r.width,r.height],viewport:[innerWidth,innerHeight]};
+    });
+    assert.ok(cover.modal&&cover.background==='rgb(20, 29, 36)'&&cover.rect[0]<=1&&cover.rect[1]<=1&&cover.rect[2]>=cover.viewport[0]-1&&cover.rect[3]>=cover.viewport[1]-1,JSON.stringify(cover));
+    log(kase,'opaque loading cover during held save',cover);
+   }
+   if(!rematch)await p.evaluate(()=>window.qaGymSaveRelease());
    if(rematch){await wait(()=>StoryScenes.playing==='dream_fight_night');await p.locator('dialog.dream-scene .dream-skip').tap();}
    await wait(id=>AdventureOldTown.run?.id===id&&!!app.engine.arena?.fightView?.gymFight,step);
    const pre=await p.evaluate(()=>({mode:app.engine.targetMode,group:app.engine.arena.fightView.gymFight.ring,profile:ringfighterGame.store.current().id,history:ringfighterGame.store.game().history.length}));
    assert.equal(pre.group,rematch);
+   await p.locator('.sf-gym-transition').waitFor({state:'detached'});
    log(kase,'native bout in gym',pre);
-   if(reload)await p.evaluate(()=>{
+   if(reload&&rematch)await p.evaluate(()=>{
     const open=FreeWalk.open;FreeWalk.open=(o={})=>{
       if(!o.fromGymFight)return open(o);
       window.qaBrickStreetHandoff=true;return new Promise(()=>{});
@@ -112,7 +131,7 @@ async function seed(rematch){
     log(kase,'film resolved',scene);
    }
    if(reload){
-    await wait(()=>window.qaBrickStreetHandoff&&JSON.parse(sessionStorage.getItem('gotr.adventure.handoff'))?.kind==='brick');
+    await wait(()=>JSON.parse(sessionStorage.getItem('gotr.adventure.handoff'))?.kind==='brick');
     await p.reload({waitUntil:'domcontentloaded',timeout:75000});
    }
    if(process.env.GOTR_LEGACY==='1'){
@@ -120,6 +139,25 @@ async function seed(rematch){
     const old=await p.evaluate(()=>({titleMenu:!!document.querySelector('.first-menu[open]'),oldMap:ringfighterGame.modalTab,beat:document.querySelector('#sfBeat')?.textContent,street:FreeWalk.playing}));
     assert.equal(old.titleMenu,false);assert.equal(old.oldMap,'adventure');assert.equal(old.street,false);
     fs.writeFileSync(path.join(out,'legacy.json'),JSON.stringify(old,null,2));log(kase,'baseline legacy Adventure-home',old);await p.close();continue;
+   }
+   if(!rematch){
+    await wait(()=>!!document.querySelector('.sf-gym-result[open] #sfBeat .sf-beat-main'));
+    const state=await p.evaluate(()=>{
+     const g=ringfighterGame.store.game();
+     return {title:!!document.querySelector('.first-menu[open]'),street:FreeWalk.playing,map:ringfighterGame.modalTab,
+       next:StoryFlow.nextAfter(g,'first_brick'),first:g.adventure.story.firstBrick,dones:g.adventure.story.done.filter(x=>x==='first_brick').length,
+       wage:g.ledger.filter(x=>x.rule==='job-pay-v1').length,profile:ringfighterGame.store.current().id};
+    });
+    assert.deepEqual(state,{title:false,street:false,map:null,next:'clean_gym',first:won?'won':'lost',dones:1,wage:0,profile:pre.profile});
+    if(mode!=='logic')await p.screenshot({path:path.join(out,kase+'-gym-next.png')});
+    await p.locator('.sf-gym-result .sf-beat-acts .adv-alt').tap();
+    await p.locator('.game-player-options [data-option=resume]').tap();
+    assert.equal(await p.locator('.sf-gym-result[open]').count(),1);
+    await p.locator('#sfBeat .sf-beat-main').tap();
+    assert.equal(await p.locator('.sf-gym-result').count(),0);
+    await wait(()=>!!document.querySelector('dialog[open].gym-delivery'));
+    assert.equal(await p.evaluate(()=>ringfighterGame.store.game().adventure.missions.clean_gym??null),null);
+    assert.deepEqual(errors,[]);results.push({kase,...state});log(kase,'stayed in gym; next opened real delivery');await p.close();continue;
    }
    if(fallback){
     await wait(()=>!!document.querySelector('#sfBeat .sf-beat-main'));
