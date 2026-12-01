@@ -451,7 +451,7 @@
       const info = PLACES[p.id]; if (!info) return;
       fly(p.focus);
       card.replaceChildren(); card.classList.remove('open');
-      { const n = +Object.keys(CHAPTER_PIN).find(k => CHAPTER_PIN[k] === p.id) || 0; if (!userPin && n && n < 5 && P().bossWon(game(), P().chapters[n - 1].boss) && !reduced) { const first = !flag(n); setTimeout(() => { if (alive && !userPinPreview) playRoute(n, first); }, 700); } }
+      { const n = +Object.keys(CHAPTER_PIN).find(k => CHAPTER_PIN[k] === p.id) || 0; if (!ctx.devMissions && !userPin && n && n < 5 && P().bossWon(game(), P().chapters[n - 1].boss) && !reduced) { const first = !flag(n); setTimeout(() => { if (alive && !userPinPreview) playRoute(n, first); }, 700); } }
       const A = P(), g = game(), chap = p.chapter || info.chapterOf || 0, zone = A.sideZones.find(z => z.id === p.id), cinfo = A.chapters[chap - 1];
       const handle = button('', () => card.classList.toggle('open'), 'adv-handle'); handle.setAttribute('aria-label', w.more); handle.setAttribute('aria-expanded', 'false'); handle.append(el('span'));
       card.append(handle);
@@ -590,7 +590,7 @@
         // GOTR-0118: a story walk that walked into its place's ring (a one-time ticket, re-checked live) opens that step through the quest action
         story: ticket => alive && !window.StoryScenes?.playing && !window.app?.engine?.fightIQDemo && !!window.FreeWalk?.tickets?.().still(ticket) && !!window.AdventureOldTown?.start && (window.AdventureOldTown.start(ctx, ticket.step), true) }); // never on top of a film or another mode
       raf = requestAnimationFrame(frame);
-      if(!navigation){
+      if(!navigation&&!ctx.devMissions){
         setTimeout(() => { if (alive) checkRoute(); }, 900);
         setTimeout(() => { if (alive) window.AdventureOldTown?.onOpen?.(ctx); }, 400);
       }

@@ -328,7 +328,16 @@
     };
     const options = el('button','fw-options');options.innerHTML=icon('<path d="M5 6h14M5 12h14M5 18h14"/>'); options.type='button';options.setAttribute('aria-haspopup','dialog');
     options.setAttribute('aria-label',window.GameMainMenu?.optionLabel() || 'Options');
-    options.onclick=()=>{if(R.arcade?.active||R.arcade?.busy)return;R.keys.clear();release(null,true);window.GameMainMenu?.options({walk:true});};
+    options.onclick=()=>{
+      if(R.arcade?.active||R.arcade?.busy)return;
+      R.keys.clear();release(null,true);
+      const openDevMissions=!R.busy&&!R.lost&&!R.maze?.active&&!R.maze?.pending&&!R.opts.arrivalReplay&&window.AdventureOldTown?.devMode?.()?()=>{
+        if(run!==R||R.busy||R.lost||R.maze?.active||R.maze?.pending||R.opts.arrivalReplay||!window.AdventureOldTown?.devMode?.())return;
+        close('quiet');
+        if(run!==R)game()?.home?.({story:true,devMissions:true});
+      }:null;
+      window.GameMainMenu?.options({walk:true,openDevMissions});
+    };
     const topTools = el('div', 'fw-view-top'); topTools.append(zoomBox, exit, options);
     const actionTools = el('div', 'fw-view-actions'); actionTools.append(runButton);
     const viewTools = el('div', 'fw-view-tools'); viewTools.append(topTools, actionTools);
