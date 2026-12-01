@@ -72,6 +72,10 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
     }
     await p.clock.runFor(1270);
   }
+  // The first RAF establishes the game's time origin (zero delta); advance
+  // past the final frame boundary before waiting for the settlement receipt.
+  await p.clock.runFor(120);
+  assert.equal(await host().getAttribute('data-pass'),'10');
   await p.locator('.fw-arcade-receipt').getByText('Prize: 15 coins.',{exact:true}).waitFor();
   const first=await p.evaluate(()=>ringfighterGame.store.game().fairDuck);
   assert.equal(first.score,7);assert.equal(first.state,'won');assert.equal(await wallet(),coins+10);
