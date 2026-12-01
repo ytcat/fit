@@ -166,7 +166,17 @@
    if(typeof raw!=='string'||raw.length>8e6)throw Error('Backup is too large.');const incoming=unpack(raw);
    if(this.data.profiles.length+incoming.profiles.length>30)throw Error('Import would exceed 30 players.');
    const wasLocked=this.locked;this.locked=false;
-   try{return this.transaction(()=>{const added=[];for(const source of incoming.profiles){const p=clone(source);p.id=id();p.name=(p.name+' · imported').slice(0,32);p.guest=false;if(!p.game)p.game=domain.fresh(p);this.data.profiles.push(p);added.push(p);}if(added.length)this.data.active=added[0].id;return added.length;});}catch(e){this.locked=wasLocked;throw e;}
+   try{return this.transaction(()=>{
+    const remap=new Map(incoming.profiles.map(p=>[p.id,id()]));
+    const originals=new Set(incoming.profiles.filter(p=>!p.qaSource).map(p=>p.id));
+    const added=incoming.profiles.map(source=>{
+     const p=clone(source);p.id=remap.get(source.id);
+     // A DEV copy may only return to its corresponding original from this import, never to an existing local save.
+     if(originals.has(p.qaSource))p.qaSource=remap.get(p.qaSource);else delete p.qaSource;
+     p.name=(p.name+' · imported').slice(0,32);p.guest=false;if(!p.game)p.game=domain.fresh(p);return p;
+    });
+    this.data.profiles.push(...added);if(added.length)this.data.active=added[0].id;return added.length;
+   });}catch(e){this.locked=wasLocked;throw e;}
   }
  }
  // The automatic guest name ('Guest', 'Guest 2', ...) is shown in the player's language; typed names are shown as typed.

@@ -22,4 +22,21 @@ assert.ok(db.select(old.id));assert.equal(snapshot(),beforeFork);
 assert.equal(db.devMissionProfile(old.id,'Test only',true).id,qa.id);assert.equal(db.data.profiles.length,2);
 const reopened=new CareerStore(db.storage);assert.equal(reopened.current().qaSource,old.id);
 assert.equal(JSON.stringify(reopened.data.profiles.find(p=>p.id===old.id)),beforeFork);
+// An export/import assigns new profile IDs. A QA copy can never link out of its imported pair.
+const backup=reopened.export();
+const freshDisk=new Map(),fresh=new CareerStore({getItem:k=>freshDisk.get(k)??null,setItem:(k,v)=>freshDisk.set(k,v)});
+for(const target of [fresh,reopened]){
+ const flags=new Set(target.data.profiles.map(p=>p.id));
+ assert.equal(target.import(backup),2);
+ const pair=target.data.profiles.filter(p=>!flags.has(p.id)),original=pair.find(p=>!p.qaSource),copy=pair.find(p=>!!p.qaSource);
+ assert.notEqual(original.id,old.id);assert.notEqual(copy.id,qa.id);assert.equal(copy.qaSource,original.id);
+ assert.deepEqual(original.game,JSON.parse(beforeFork).game);
+ assert.equal(copy.game.adventure.missions.night_shadow.stars,1);
+ assert.ok(target.select(copy.id));assert.ok(target.select(target.current().qaSource));assert.equal(target.current().id,original.id);
+ assert.equal(target.devMissionProfile(original.id,'Unused',true).id,copy.id,'reopen the imported pair, not a third copy');
+}
+const orphan=JSON.parse(backup).data;
+orphan.profiles=orphan.profiles.filter(p=>p.id===qa.id);orphan.active=qa.id;
+assert.equal(reopened.import(JSON.stringify(orphan)),1);
+assert.equal(reopened.current().qaSource,undefined,'a backup missing the original must not link to an existing local original');
 console.log('PASS confirmed DEV-only minimum completion, no synthetic coins, safe independent QA save and return');

@@ -1,5 +1,5 @@
 {
-  "version": "v2170-20261201DevMissionTools2",
+  "version": "v2170-20261201DevMissionTools3",
   "urls": [
     "./index.html",
     "./fight-iq-content.json",
@@ -44,7 +44,7 @@
     "./adventure/fair-maze-domain.js?v=20261130TinDuck2140",
     "./adventure/fair-arcade-domain.js?v=20261130TinDuck2140",
     "./game-domain.js?v=20261201DevMissionTools1",
-    "./career-progress.js?v=20261201DevMissionTools1",
+    "./career-progress.js?v=20261201DevMissionTools3",
     "./game-presentation.js?v=20261130rd205",
     "./approved-fight-audio.js?v=20261130Referee2131",
     "./fight-ui.js?v=20261130Referee2131",
