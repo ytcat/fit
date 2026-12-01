@@ -81,7 +81,10 @@
         const look=lookFor(SL,r,i),m=SL.civilianWalker(look);
         if (walkerMaterial) { m.material.dispose(); m.material=walkerMaterial; }
         else walkerMaterial=m.material;
-        m.scale.setScalar(roleScale[i]);m.castShadow=false; // no extra dynamic shadow pass
+        m.geometry.computeBoundingBox();
+        const oldHeight=m.geometry.boundingBox.max.y-m.geometry.boundingBox.min.y;
+        // Adults share operator scale; children retain their own stature.
+        m.scale.setScalar(i===1?roleScale[i]:(i===0?2.03:1.98)/oldHeight);m.castShadow=false; // no extra dynamic shadow pass
         m.userData.fairFamily={route:r.id,role:i===1?'child':'parent',species:r.species};
         if(i===1)m.userData.bones.head.scale.setScalar(1.12);
         group.add(m);return {m,i,look,x:0,z:0,yaw:null};
@@ -156,11 +159,11 @@
           a.yaw=a.yaw===null?p.ry:a.yaw+diff*Math.min(1,dt*13);
           const y=grid.height(a.x,a.z);
           a.m.position.set(a.x,y,a.z);a.m.rotation.y=a.yaw;
-          const shape=roleScale[i];
+          const shape=a.m.scale.y;
           contactSize.set(shape,1,shape);contactAt.set(a.x,y+.014,a.z);
           contactMatrix.compose(contactAt,contactTurn,contactSize);contacts.setMatrixAt(contactCount++,contactMatrix);
           // Continuous stride phase independent of oval wrap.
-          a.walk=(a.walk||i*.24)+f.speed*dt/(SL.WALK_STRIDE*roleScale[i]);
+          a.walk=(a.walk||i*.24)+f.speed*dt/(SL.WALK_STRIDE*shape);
           SL.walkPose(a.m,a.walk,Math.min(1,f.speed/.8));
           if(i!==1)continue;
           const {armR,foreR}=a.m.userData.bones;

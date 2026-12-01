@@ -23,6 +23,27 @@ assert.strictEqual(D.scenes.dream_docks.actors.hook.rig, 'rourke');
 const prize = +read('game-domain.js').match(/docks_fight:(\d+)/)[1];
 assert.ok(D.scenes.dream_docks_after.lines[0].text.en.includes(String(prize)), 'purse line must name ' + prize);
 
+// The interruption is off-camera and doesn't name Kai or Fang; losing doesn't play it.
+const docksWin=D.variants.dream_docks_after.win, docksLoss=D.variants.dream_docks_after.loss;
+assert.equal(docksWin.lines.at(-1).text.he, 'היית אמור לסגור את זה מהר.');
+assert.equal(docksWin.lines.at(-1).who, 'offscreen');
+assert.equal(C.sample(docksWin,9.1).actors.offscreen.act, 'off');
+assert.ok(!docksLoss.lines.some(l=>l.who==='offscreen'));
+assert.ok(docksWin.lines.every(l=>l.who!=='fighter'));
+assert.deepEqual(D.scenes.dream_advanced_training.lines.map(l=>l.text.he),[
+  'יפה. עכשיו תעשה את זה שוב לאט.', 'את החלק שניצחתי בו?', 'את החלק שכמעט הפסדת בו.'
+]);
+for(const rematch of Object.values(D.variants.dream_fight_night)){
+  assert.deepEqual(rematch.lines.map(l=>l.text.he),['אתה מוכן?','נולדתי מוכן.']);
+  assert.ok(rematch.actors.hazel && rematch.actors.pip && rematch.actors.bruno);
+  assert.equal(C.sample(rematch,11).actors.fighter.act,'guard');
+}
+assert.deepEqual(D.scenes.dream_chapter_end.lines.map(l=>l.text.he),[
+  'זה בשבילך. ויקס מחכה לך בשוק.', 'עדיין מסתכל עליו?',
+  'כן. אם יהיה לי קרב מולו יום אחד, אתה בפינה שלי?', 'תשאל אותי כשיהיה לך קרב. עכשיו תעזור לי לסגור.'
+]);
+assert.equal(D.scenes.dream_chapter_end.finaleStage,'outro');
+
 // Docks cameras stay inside the crowd ring (arena-sets.js docks crowd: inner radius 3.1, jitter 0.16), except the entrance shots
 for (const s of [D.scenes.dream_docks, D.variants.dream_docks_after.win, D.variants.dream_docks_after.loss])
   for (const k of s.camera) assert.ok(Math.hypot(k.pos[0], k.pos[2]) < 2.75, `camera at ${k.t}s stands in the crowd (${k.pos})`);

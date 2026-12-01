@@ -24,7 +24,16 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   // per frame. Native input, collision, camera and wallet still run unchanged.
   if(process.env.GOTR_MAZE_STEP_CLOCK){
    const fs=require('node:fs'),body=fs.readFileSync(require('node:path').resolve(__dirname,'../../adventure/free-walk/free-walk.js'),'utf8');
-   const probe=`window.mazeCameraQA={stepped:false,tick(n){let ms=this.ms||performance.now();for(let k=0;k<n;k++)step(1/60,ms+=1000/60,false);this.ms=ms;},render(){run.e.renderer.render(run.town.scene,run.camera);}};`;
+   const probe=`window.mazeCameraQA={stepped:false,tick(n){let ms=this.ms||performance.now();for(let k=0;k<n;k++)step(1/60,ms+=1000/60,false);this.ms=ms;},hiddenLionHint(){
+       const R=run,{x,z}=R.s,ground=R.groundY,T=R.town,b=T.map.layout.fairMaze.bounds,S=T.S;
+       let found=null;
+       for(let z=b.z0*S+.45;z<b.z1*S-.4&&!found;z+=.96)for(let x=b.x0*S+.45;x<b.x1*S-.4&&!found;x+=.96){
+        if(!T.grid.allowed(x,z))continue;
+        Object.assign(R.s,{x,z});R.groundY=T.grid.height(x,z);R.mazeSight=null;place(true);
+        if(R.mazeSight?.hit)found={x,z,visible:!R.mazeLocator.hidden,heading:R.camYaw};
+       }
+       Object.assign(R.s,{x,z});R.groundY=ground;R.mazeSight=null;place(true);return found;
+      },render(){run.e.renderer.render(run.town.scene,run.camera);}};`;
    const changed=body.replace('function frame(delta) {','function frame(delta) { if(window.mazeCameraQA?.stepped)return;');
    const i=changed.lastIndexOf('})();');
    await p.route('**/free-walk.js?*',route=>route.fulfill({contentType:'text/javascript',body:changed.slice(0,i)+probe+changed.slice(i)}));
@@ -68,7 +77,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await p.locator('.fw-maze-active').waitFor({timeout:25000});
   console.log('Paid attempt started');assert.equal(await wallet(),coins-5);
   assert.ok(await p.evaluate(()=>FreeWalk.qa.town.scene.getObjectByName('Maze local path fill')?.isPointLight));
-  let first=await snap(); near(first.yaw,-Math.PI/2);near(first.camPitch,1.23);near(first.camDist,9.7);assert.ok(await plus.isVisible());assert.equal(await p.locator(look).isVisible(),false);
+  let first=await snap(); near(first.yaw,-Math.PI/2);near(first.camPitch,1.12);near(first.camDist,9.7);assert.ok(await plus.isVisible());assert.equal(await p.locator(look).isVisible(),false);
   // Corridor entry, running straight toward the first hedge. Let steady frames establish real displacement.
   const [x,y]=await center(pad);
   await drag(x,y,0,-33,1400);
@@ -76,7 +85,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await drag(x,y,0,-33,1600);
   const atWall=await snap(),wall=await p.evaluate(s=>{const g=FreeWalk.qa.town.grid;return [.16,.30,.46,.64,.82,1,1.24].some(dx=>!g.allowed(s.x+dx,s.z));},atWall.s);
   assert.ok(wall,'player actually approached a blocked east hedge, x='+atWall.s.x);
-  near(atWall.camDist,9.7);near(atWall.camPitch,1.23);near(atWall.yaw,first.yaw);
+  near(atWall.camDist,9.7);near(atWall.camPitch,1.12);near(atWall.yaw,first.yaw);
   await drag(310,280,57,81);
   await touch('touchStart',[{id:1,x:272,y:245},{id:2,x:329,y:325}]);await touch('touchMove',[{id:1,x:269,y:206},{id:2,x:370,y:389}]);await touch('touchEnd',[]);
   await p.keyboard.down('q');await p.waitForTimeout(300);await p.keyboard.up('q');await p.keyboard.press('Equal');await p.mouse.wheel(0,-300);
@@ -85,6 +94,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   for(let n=0;n<4&&!(await plus.isDisabled());n++)await plus.tap();
   await frames();await p.waitForFunction(()=>FreeWalk.snapshot().camDist<7.46);assert.ok(await plus.isDisabled());
   near((await snap()).yaw,first.yaw);
+  if(stepped){const hint=await p.evaluate(()=>mazeCameraQA.hiddenLionHint());assert.ok(hint?.visible,JSON.stringify(hint));console.log('At real hedge',hint);}
   for(let n=0;n<6&&!(await minus.isDisabled());n++)await minus.tap();
   await frames();await p.waitForFunction(()=>FreeWalk.snapshot().camDist>11.44);assert.ok(await minus.isDisabled());
   if(process.env.OUT){if(stepped)await p.evaluate(()=>mazeCameraQA.render());await p.screenshot({path:process.env.OUT+'/maze-camera-portrait.png'});}
@@ -92,6 +102,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await p.locator('.fw-maze-active').waitFor({state:'hidden'});
   const returned=await snap();near(returned.zoom,prior.zoom);near(returned.headingTarget,prior.headingTarget);near(returned.cameraPitchTarget,prior.cameraPitchTarget);
   assert.equal(await p.evaluate(()=>!!FreeWalk.qa.town.scene.getObjectByName('Maze local path fill')),false);
+  assert.ok(!(await p.locator('.fw-maze-locator').isVisible()),'the obstacle hint never persists outside');
   assert.equal(await p.locator(look).isVisible(),lookWasVisible);assert.equal(await wallet(),coins-5);
   await plus.tap();await frames();await p.waitForFunction(()=>Math.abs(FreeWalk.snapshot().zoom-1)<.03);
   assert.deepEqual(errors,[]);console.log('PASS paid maze: native phone movement to hedge; fixed camera, touch/pinch/keys/wheel ignored; bounded zoom buttons; town zoom restored.');

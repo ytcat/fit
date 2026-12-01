@@ -8,6 +8,9 @@ on:
       - 'qa/free-walk-city/park-sidewalk-transitions.cjs'
       - 'qa/free-walk-city/waterfront-district-crossings.cjs'
       - 'qa/free-walk-city/fair-waypoint-clearance.cjs'
+      - 'qa/free-walk-city/fair-tent-scale.cjs'
+      - 'qa/free-walk-city/fair-tent-camera.cjs'
+      - 'qa/free-walk-city/fair-maze-oblique.cjs'
       - 'qa/free-walk-city/overhead-city-art-unchanged.cjs'
       - '.github/workflows/city-walk-graphics-review.yml'
 permissions:
@@ -31,6 +34,9 @@ jobs:
           - node qa/free-walk-city/park-sidewalk-transitions.cjs
           - node qa/free-walk-city/waterfront-district-crossings.cjs
           - node qa/free-walk-city/fair-waypoint-clearance.cjs
+          - node qa/free-walk-city/fair-tent-scale.cjs
+          - node qa/free-walk-city/fair-tent-camera.cjs
+          - node qa/free-walk-city/fair-maze-oblique.cjs
           - node qa/free-walk-city/overhead-city-art-unchanged.cjs
     steps:
       - uses: actions/checkout@v6

@@ -314,6 +314,8 @@
     // The overview pin still identifies the Ferris wheel landmark. Its
     // street destination is the walkable clear landing just outside the main gate,
     // not the raised ride platform beneath the marker.
+    const exhibit=lay.fairTentEntrance;
+    if(exhibit)targets.kai_tent=near(exhibit.x*S,exhibit.frontZ*S+1.12);
     const fairEntry=lay.fairCirculation?.gates?.find(g=>g.id==='main')?.path[1];
     if(fairEntry){
       const [x,z]=fairEntry.map(n=>n*S);

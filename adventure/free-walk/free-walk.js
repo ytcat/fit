@@ -23,16 +23,32 @@
  * World: metres, x east, z south, y up. */
 (() => {
   'use strict';
-  const MAP_SRC = './adventure/gloryland-map.js?v=20261201CityTouch1';
+  const MAP_SRC = './adventure/gloryland-map.js?v=20261201KaiCampaign';
   const Core = () => window.FreeWalkCore;
-  const STORY_IDS = ['bruno', 'market_stall', 'otto', 'docks_quay'];
+  const STORY_IDS = ['bruno', 'market_stall', 'otto', 'docks_quay', 'kai_tent'];
   const PLACE_IDS = ['oldtown', 'market', 'docks', 'downtown', 'neon', 'dome', 'hill', 'tech', 'fair', 'cove', 'fort'];
   // GOTR-0122 (owner: "It has to be zoom out"): a wide chase view, behind and above the Fighter, showing the street round him
   const PITCH = .6, DIST = 11.5, FOV = 50, YAW0 = .24, ZOOM_MIN = .55, ZOOM_MAX = 1.45;
   const PITCH_UP = -.22, PITCH_DOWN = 1.02, PITCH_ORBIT_MIN = .018;
-  // Maze corridors are ~3 m apart. A high, short local view stays above
-  // the hedges without exposing an overhead plan of the whole enclosure.
-  const MAZE_VIEW = { yaw: -Math.PI / 2, pitch: 1.23, distance: 9.7, min: 7.4, max: 11.5, step: 1.05 };
+  // Enterable venues share one oblique, non-orbiting camera. Per-venue
+  // zoom limits frame the room or nearby corridors, never an entire maze.
+  const VENUE_VIEW = Object.freeze({yaw:-Math.PI/2,pitch:1.12});
+  const MAZE_VIEW = {...VENUE_VIEW,distance:9.7,min:7.4,max:11.5,step:1.05};
+  const PAVILION_VIEW = {...VENUE_VIEW,distance:8.8,min:6.4,max:11.2,step:.8};
+  const lockedView = R => (R.maze?.active && R.mazeView) ? R.mazeView : R.pavilionView;
+  const EXHIBITS=[
+    ['belt','championLine',-.55,.40,-1.30],['poster','fair_posterLine',.02,.71,-1.45],
+    ['photo','fair_photoLine',.90,.71,-1.01],['gouache','fair_gouacheLine',1.36,.71,-.27],
+    ['portrait','fair_portraitLine',1.22,.71,.62],['trophiesA','fair_trophiesALine',-1.27,.51,-.38],
+    ['trophiesB','fair_trophiesBLine',-1.12,.51,.62],['statueA','fair_statueALine',.51,.91,-.87],
+    ['statueB','fair_statueBLine',.98,.72,.92]
+  ];
+  const fairStory = R => R.plan.step==='fair_kai'&&!R.opts.arrivalReplay;
+  function inExhibit(R,x,z,margin=0){
+    const T=R.town,a=T?.map?.layout?.fairTentEntrance;if(!a)return false;
+    const S=T.S;
+    return z<a.frontZ*S+margin && Math.hypot(x-a.x*S,z-a.z*S)<a.radius*S+margin;
+  }
   let run = null, loader = null;
 
   const app = () => window.app, engine = () => window.app?.engine, game = () => window.ringfighterGame;
@@ -107,7 +123,7 @@
 
   // Small cardinal correction removes thumb jitter without quantizing intended diagonals.
   function touchInput(dx, dy, radius, walking = false) {
-    const len = Math.hypot(dx, dy), dead = radius * .13;
+    const len = Math.hypot(dx, dy), dead = radius * (walking ? .16 : .18);
     if (len <= dead) return [0, 0];
     const a = Math.atan2(dx, -dy), axis = Math.round(a / (Math.PI / 2)) * (Math.PI / 2);
     // Give forward/back drags more protection against accidental horizontal
@@ -120,9 +136,10 @@
   function walkingStickGain(h, v) {
     const g = Math.hypot(h, v);
     if (!g) return [0, 0];
-    // Keep the steering angle; only ease the amount of drive. Straight
-    // ahead/back stays linear, while short sideways drags gain precision.
-    const side = (h / g) ** 2, k = 1 - .76 * (1 - g) * side;
+    // Keep the steering angle; only ease the amount of drive. Short forward and
+    // backward drags gain precision too; diagonals and side drags get extra easing.
+    const side = (h / g) ** 2;
+    const soft = g ** 1.22, k = (soft / g) * (1 - .84 * (1 - g) * side);
     return [h * k, v * k];
   }
   // Remember the wall offset for deliberate two-thumb orbit. Walking uses a
@@ -132,6 +149,23 @@
     if (!Math.hypot(...analog)) { R.touchAim = null; if (!R.moveContact || R.maze?.active) { if (!R.moveBasis?.keys) R.moveBasis = null; } }
     else if (!R.touchAim) R.touchAim = { offset: angleDelta(R.camYaw ?? R.yaw, R.yaw) };
   }
+  // The camera stick controls angular *speed*. Use a straight directional
+  // vector (no cardinal snapping) and a progressive response near neutral.
+  function cameraStick(dx, dy, radius){
+    const len=Math.hypot(dx,dy),dead=.19*radius;
+    if(len<=dead)return [0,0];
+    const g=Math.min(1,(len-dead)/(radius-dead)), rate=g**1.86;
+    return [dx*rate/len,-dy*rate/len];
+  }
+  function stepLookStick(R,dt){
+    const target=R.lookStick;
+    if(!target||!Math.hypot(...target)){R.lookRate=null;return;}
+    const rate=R.lookRate??=[0,0];
+    const k=1-Math.exp(-dt*13);
+    rate[0]+=(target[0]-rate[0])*k;rate[1]+=(target[1]-rate[1])*k;
+    R.yaw-=rate[0]*1.88*dt;
+    tiltLook(R,-rate[1]*1.24*dt);
+  }
   function tiltLook(R, amount) {
     R.pitchTarget = Math.max(PITCH_UP, Math.min(PITCH_DOWN, (R.pitchTarget ?? PITCH) + amount));
   }
@@ -139,24 +173,29 @@
     let move = null, orbit = null, look = null;
     const capture = (surface, id) => { try { surface.setPointerCapture?.(id); } catch { /* contact already ended */ } };
     const uncapture = (surface, id) => { try { if (surface.hasPointerCapture?.(id)) surface.releasePointerCapture(id); } catch { /* already released */ } };
-    function release(ev, stop = false) {
+    function releaseLook(ev) {
       if (orbit && (!ev || ev.pointerId === orbit.id)) { const o = orbit; orbit = null; R.manualOrbit = false; uncapture(host, o.id); }
       if (look && (!ev || ev.pointerId === look.id)) {
-        const o = look; look = null; R.lookStick = null; uncapture(lookPad, o.id);
+        const o = look; look = null; R.lookStick = R.lookRate = null; uncapture(lookPad, o.id);
         lookThumb.style.transform = ''; lookPad.classList.remove('active');
       }
+    }
+    R.releaseLook = () => releaseLook(null);
+    function release(ev, stop = false) {
+      releaseLook(ev);
       if (ev && (!move || ev.pointerId !== move.id)) return;
       if (move) { const m = move; move = null; uncapture(m.surface, m.id); }
-      R.moveContact = false; aimTouch(R, [0, 0]); R.blockedTouch = 0;
+      R.moveContact = false; R.moveThrow=0; R.sprintHeld=0; R.autoRun=false;
+      aimTouch(R, [0, 0]); R.blockedTouch = 0;
       if (stop) { R.pace = null; R.touchPace = null; R.moveBasis = null; }
       thumb.style.transform = 'translate(-50%,-50%)'; glow.style.opacity = '0';
-      stick.style.left = stick.style.top = ''; pad.classList.remove('active'); pad.classList.remove('blocked');
+      stick.style.left = stick.style.top = ''; pad.classList.remove('active'); pad.classList.remove('blocked'); pad.classList.remove('running');
     }
     function point(ev) {
       if (look?.id === ev.pointerId) {
         ev.preventDefault();
         const dx = ev.clientX - look.x, dy = ev.clientY - look.y, l = Math.max(1, Math.hypot(dx, dy) / look.r);
-        R.lookStick = touchInput(dx, dy, look.r);
+        R.lookStick = cameraStick(dx, dy, look.r);
         lookThumb.style.transform = `translate(calc(-50% + ${dx / l}px),calc(-50% + ${dy / l}px))`;
         return;
       }
@@ -168,10 +207,14 @@
       if (move?.id !== ev.pointerId) return;
       ev.preventDefault();
       const dx = ev.clientX - move.x, dy = ev.clientY - move.y;
+      R.moveThrow=Math.hypot(dx,dy)/move.r;
+      // The thumb's visible throw grows with intent, not with the softened
+      // speed curve. The tinted ring then confirms when the sprint engages.
       const [h, v] = touchInput(dx, dy, move.r, true);
       aimTouch(R, walkingStickGain(h, v));
       if (move.surface !== pad) return;
-      thumb.style.transform = `translate(calc(-50% + ${h * move.r}px),calc(-50% - ${v * move.r}px))`;
+      const display=Math.min(1.29,R.moveThrow)/Math.max(.0001,R.moveThrow);
+      thumb.style.transform = `translate(calc(-50% + ${dx * display}px),calc(-50% + ${dy * display}px))`;
       glow.style.opacity = String(Math.hypot(...R.analog)); glow.style.transform = `rotate(${Math.atan2(h, v)}rad)`;
     }
     function down(ev, surface) {
@@ -179,17 +222,17 @@
       if (!R.town || R.busy || R.closed || (ev.button !== undefined && ev.button !== 0)
           || ev.target?.closest?.('button,a,input,select,textarea,[role="button"],[data-fw-no-drag]')) return;
       if (surface === lookPad) {
-        if (R.maze?.active || look || orbit) return;
+        if (lockedView(R) || look || orbit) return;
         ev.preventDefault();
         const b = lookPad.getBoundingClientRect();
-        look = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, r: Math.max(22, b.width * .29) };
+        look = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, r: Math.max(28, b.width * .34) };
         R.lookStick = [0, 0];
         lookPad.classList.add('active'); capture(lookPad, ev.pointerId); return;
       }
       const finger = ev.pointerType === 'touch' || ev.pointerType === 'pen';
       const view = surface === host ? host.getBoundingClientRect() : null;
       if (view && (!finger || ev.clientX >= view.left + view.width * .67)) {
-        if (R.maze?.active || orbit || look) return;
+        if (lockedView(R) || orbit || look) return;
         if (finger) ev.preventDefault();
         orbit = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, finger }; R.manualOrbit = true;
         capture(host, ev.pointerId); return;
@@ -223,10 +266,22 @@
     }
     return release;
   }
+  function stepTouchSprint(R,dt,locked){
+    // Full normal walk is available before the outer band. Extra throw plus
+    // dwell distinguishes sprint from a quick turn or tap; hysteresis avoids
+    // rapid toggling around the edge.
+    if(locked||!R.moveContact||!(R.moveThrow>=(R.autoRun?1.16:1.40))){
+      R.sprintHeld=0;R.autoRun=false;
+    }else if(!R.autoRun){
+      R.sprintHeld=(R.sprintHeld||0)+dt;
+      R.autoRun=R.sprintHeld>=.18;
+    }
+    R.pad?.classList.toggle('running',!!R.autoRun);
+  }
   function movementIntent(R) {
     const K = R.keys, lr = (K.has('ArrowRight') || K.has('KeyD') ? 1 : 0) - (K.has('ArrowLeft') || K.has('KeyA') ? 1 : 0), ud = (K.has('ArrowUp') || K.has('KeyW') ? 1 : 0) - (K.has('ArrowDown') || K.has('KeyS') ? 1 : 0);
     const keys = !!(lr || ud), h = keys ? lr : R.analog[0], v = keys ? ud : R.analog[1];
-    const brisk = R.runOn || K.has('ShiftLeft') || K.has('ShiftRight');
+    const brisk = (!keys&&R.autoRun) || R.runOn || K.has('ShiftLeft') || K.has('ShiftRight');
     return { h, v, keys, speed: Core().SPEED * (brisk ? 3.2 : 1.53) };
   }
 
@@ -255,12 +310,12 @@
       const desired = Math.atan2(vx, vz);
       const prior = s.v > .0001 && smooth ? Math.atan2(s.x, s.z) : desired;
       const bend = angleDelta(desired, prior);
-      const rate = 1.55 + 7.45 * drive ** 1.2;
-      const amount = Math.min(rate * dt, Math.abs(bend) * (1 - Math.exp(-20 * dt)));
+      const rate = .76 + 8.24 * drive ** 1.31;
+      const amount = Math.min(rate * dt, Math.abs(bend) * (1 - Math.exp(-(11+9*drive) * dt)));
       const heading = prior + Math.sign(bend) * amount;
       s.x = Math.sin(heading); s.z = Math.cos(heading);
     }
-    s.v += Math.max(-26 * dt, Math.min(14 * dt, want - s.v));
+    s.v += Math.max(-(active?26:54) * dt, Math.min(14 * dt, want - s.v));
     if (s.v <= 1e-4) { if (!active) R.touchPace = null; return [0, 0]; }
     return [s.x * s.v, s.z * s.v];
   }
@@ -292,14 +347,16 @@
     const R = run = { closed: false, opts, e, plan, walk, profile: id, time: plan.time, zoom: 1, zoomTarget: 1, yaw: YAW0, keys: new Set(), analog: [0, 0], poseT: 0, last: { save: 0, hud: -1, guide: -1 }, perf: { n: 0, sum: 0, max: 0, calls: 0, tris: 0 }, destination: walk ? walk.to : plan.target, story: walk ? walk.to : plan.target, arrived: false };
     R.wasPlaying = e.isPlaying; e.isPlaying = false;
     // ---- overlay (left-to-right in every language; each text line dir="auto")
-    const d = el('dialog', 'story-scene free-walk'); d.lang = lang(); d.dataset.kind = 'walk'; d.dataset.story = walk ? 'walk' : plan.target ? 'target' : 'none';
+    const d = el('dialog', 'story-scene free-walk'); d.lang = lang(); d.dataset.kind = 'walk'; if(fairStory(R))d.dataset.fairStory='on'; d.dataset.story = walk ? 'walk' : plan.target ? 'target' : 'none';
     const host = el('div', 'story-host');
+    const mazeLocator=R.mazeLocator=el('span','fw-maze-locator');mazeLocator.hidden=true;
+    mazeLocator.setAttribute('aria-hidden','true');host.append(mazeLocator);
     const icon = paths => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+paths+'</svg>';
     const exit = el('button', 'fw-exit'), mapWord=el('span','fw-tool-word',t('exit'));
     exit.innerHTML=icon('<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5m6-11V20"/>');exit.append(mapWord);
     exit.type = 'button'; exit.setAttribute('aria-label', t('exitLabel')); exit.onclick = () => { if (!R.town || R.busy || R.lost) return; if (window.FreeWalkNav) openCityMap(); else close('map'); };
     // the objective: set by the game from the story (owner 2026-11-25: "The game should select for me")
-    const goalOf = () => (opts.fromGymFight && window.StoryFlow?.find(plan.step)?.title?.[lang()]) || (walk ? t('goal_' + walk.step) : plan.target ? t('goalPlace', { place: targetName(plan.target) }) : plan.done ? t('goalDone') : ''), goalText = goalOf();
+    const goalOf = () => (opts.fromGymFight && window.StoryFlow?.find(plan.step)?.title?.[lang()]) || (fairStory(R) ? t('goal_fair_kai') : walk ? t('goal_' + walk.step) : plan.target ? t('goalPlace', { place: targetName(plan.target) }) : plan.done ? t('goalDone') : ''), goalText = goalOf();
     const nav = el('section', 'fw-nav'), goal = el('strong', 'fw-goal', goalText), status = el('div', 'fw-nav-status'), arrow = el('span', 'fw-arrow'), dist = el('strong', 'fw-dist', ''), help = el('span', 'fw-help', t(plan.target ? 'walkHelp' : 'help'));
     arrow.innerHTML='<svg viewBox="0 0 26 26" focusable="false" aria-hidden="true"><path d="M2 10h12V4l10 9-10 9v-6H2z"/></svg>';
     arrow.setAttribute('aria-hidden', 'true'); arrow.hidden = true; status.append(arrow, dist); nav.append(goal, status, help); nav.hidden = !goalText;
@@ -315,30 +372,10 @@
     const zoomBox = el('aside', 'fw-zoom'), plus = el('button', '', '+'), minus = el('button', '', '−'); plus.type = minus.type = 'button'; plus.setAttribute('aria-label', t('zoomIn')); minus.setAttribute('aria-label', t('zoomOut')); zoomBox.append(plus, minus);
     const runButton = el('button', 'fw-run'), runWord=el('span','fw-tool-word',t('runButton'));
     runButton.innerHTML=icon('<path d="m4 7 5 5-5 5m7-10 5 5-5 5"/>');runButton.append(runWord);
-    runButton.type = 'button'; runButton.setAttribute('aria-pressed', 'false');
+    runButton.type = 'button'; runButton.hidden=touch; runButton.setAttribute('aria-pressed', 'false');
     const setRun = on => { R.runOn = on; runButton.setAttribute('aria-pressed', String(on)); };
     const toggleRun = () => { if (!R.busy && !R.closed && !R.lost) setRun(!R.runOn); };
-    let runTouch = null, lastRunTouch = null;
-    // Secondary fingers do not reliably generate a click while the first holds the stick.
-    runButton.onpointerdown = ev => {
-      if (ev.pointerType === 'touch' && !ev.isPrimary && runTouch === null) runTouch = ev.pointerId;
-    };
-    runButton.onpointercancel = ev => { if (runTouch === ev.pointerId) runTouch = null; };
-    runButton.onpointerup = ev => {
-      if (runTouch !== ev.pointerId) return;
-      runTouch = null;
-      const b = runButton.getBoundingClientRect();
-      if (ev.clientX < b.left || ev.clientX > b.right || ev.clientY < b.top || ev.clientY > b.bottom) return;
-      lastRunTouch = { x: ev.clientX, y: ev.clientY, at: performance.now() };
-      toggleRun();
-    };
-    runButton.onclick = ev => {
-      if (lastRunTouch && ev.detail && performance.now() - lastRunTouch.at < 400
-          && Math.hypot(ev.clientX - lastRunTouch.x, ev.clientY - lastRunTouch.y) < 4) {
-        lastRunTouch = null; return;
-      }
-      toggleRun();
-    };
+    runButton.onclick=toggleRun;
     const options = el('button','fw-options');options.innerHTML=icon('<path d="M5 6h14M5 12h14M5 18h14"/>'); options.type='button';options.setAttribute('aria-haspopup','dialog');
     options.setAttribute('aria-label',window.GameMainMenu?.optionLabel() || 'Options');
     options.onclick=()=>{
@@ -375,57 +412,34 @@
     const storyActionLabel = () => opts.summary?.label() || (opts.fromGymFight ? window.StoryFlow?.copy?.[lang()]?.cont : '') || t('storyReturn');
     const back = el('button', 'fw-story', storyActionLabel()); back.type = 'button'; back.hidden = true;
     back.onclick = () => {
-      if (R.busy || R.lost) return;
+      if (R.busy || R.lost || fairStory(R)) return;
       if (opts.summary) { close('quiet'); if (run !== R) opts.summary.open(); return; }
       if (opts.fromGymFight && R.arrived && R.ticket && launchTicket(R, 'at-gym')) return;
       close('story');
     };
     const notice = el('div', 'fw-notice');
-    const noticeTitle = el('p', 'fw-notice-title'); noticeTitle.setAttribute('role', 'status');
-    const meter = el('div', 'fw-town-meter');
-    const progress = el('progress', 'fw-town-progress'); progress.max = 100;
-    const percent = el('span', 'fw-town-percent'); percent.setAttribute('aria-hidden', 'true');
+    const noticeTitle = el('p', 'fw-notice-title gotr-loading-title'); noticeTitle.setAttribute('role', 'status');
+    const meter = el('div', 'fw-town-meter gotr-loading-meter');
+    const progress = el('progress', 'fw-town-progress gotr-loading-progress'); progress.max = 100;
+    const percent = el('span', 'fw-town-percent gotr-loading-percent'); percent.setAttribute('aria-hidden', 'true');
     meter.append(progress, percent);
-    // Inline vector art paints before the town or its assets exist. Each glove
-    // has separate front/back and side planes to retain volume in profile.
-    const loader = el('div', 'fw-town-loader'); loader.setAttribute('aria-hidden', 'true');
-    const spin = el('div', 'fw-town-spin');
-    const glove = (color, dark, highlight) => {
-      const pair = el('span', 'fw-town-glove');
-      const face = name => {
-        const panel = el('span', 'fw-glove-plane ' + name);
-        const artwork = `<svg viewBox="0 0 56 68" focusable="false">
-          <path fill="${dark}" d="M14 24C10 19 4 24 3 31c-2 10 4 18 9 18 2 13 11 18 25 16 14-2 19-12 17-25-1-8-5-14-9-20H15z"/>
-          <path fill="${color}" d="M17 21C12 33 10 44 14 54c4 9 19 13 28 6 8-6 9-15 6-24-2-6-6-11-8-15z"/>
-          <path fill="${color}" d="M14 25c-8-3-11 4-10 11 1 7 3 10 8 10l3-8z"/>
-          <path fill="none" stroke="${highlight}" stroke-width="2.8" stroke-linecap="round" d="M22 28C17 36 17 46 21 51m17-14c5 4 7 9 5 14M7 31c-1 4 0 9 2 10"/>
-          <path fill="none" stroke="${dark}" stroke-opacity=".7" stroke-width="1.3" stroke-linecap="round" d="M15 35c-1 4-2 8-1 11m4 12c9 7 20 5 27-2"/>
-          <rect x="13" y="4" width="31" height="20" rx="4" fill="#bda88f"/>
-          <rect x="13" y="4" width="30" height="17" rx="4" fill="#e5d5bd"/>
-          <path fill="${dark}" d="M13 17h31v4H13z"/>
-          <path fill="none" stroke="#90765c" stroke-opacity=".6" stroke-width=".8" stroke-dasharray="1.3 1" d="M17 14h23m-23-7h23"/>
-          <path fill="${color}" d="m28 8 3.2 3.2-3.2 3.2-3.2-3.2z"/>
-          </svg>`;
-        panel.innerHTML = artwork; // vector art only; status text uses the localized text nodes below
-        return panel;
-      };
-      pair.append(face('front'), face('side'), face('back'));
-      return pair;
-    };
-    const cord = el('span', 'fw-town-cord');
-    const laces = el('span', 'fw-town-laces');
-    spin.append(laces, glove('#b52d37','#641521','#e36b67'), glove('#d43e42','#801d28','#f18776'));
-    loader.append(cord, spin);
-    notice.append(loader, noticeTitle, meter);
+    R.waitArt=window.GOTRLoadingGloves?.mount(notice);
+    notice.append(noticeTitle, meter);
+    const loadingTitle=()=>window.GOTRLoadingGloves?.title()||t('loading');
+    const noticeText=kind=>kind==='loading'?loadingTitle():t(kind);
+    function hideNotice(){notice.hidden=true;R.waitArt?.setActive(false);}
     let noticeKind, noticePct = null;
     function paintNotice(kind, value = null) {
       if (noticeKind !== kind) {
         noticeKind = kind; noticePct = null;
         notice.dataset.phase = kind; notice.hidden = false;
-        noticeTitle.textContent = t(kind);
+        noticeTitle.textContent = noticeText(kind);
+        notice.classList.toggle('gotr-loading-card',kind==='loading');
+        if(kind!=='loading')R.waitArt?.setActive(false);
       }
       if (kind !== 'loading') return;
-      progress.setAttribute('aria-label', t(kind));
+      R.waitArt?.setActive(true);
+      progress.setAttribute('aria-label', loadingTitle());
       const pct = value === null ? 0 : Math.min(100, Math.max(0, Math.round(value * 100)));
       if (pct === noticePct) return;
       noticePct = pct;
@@ -444,24 +458,110 @@
       R.routeHelpTimer=setTimeout(()=>{routeHelp.hidden=true;},5700);
     }
     R.routeHelp=routeHelp;
-    d.append(host, viewTools, nav, routeHelp, pad, keysHint, lookPad, shop, back, fade, notice); document.body.append(d);
+    const thought=R.thought=el('section','fw-exhibit');
+    const thoughtTitle=el('strong','fw-exhibit-title','');
+    const thoughtCopy=el('div','fw-exhibit-copy');
+    const thoughtSpeech=el('p','','');
+    const thoughtSpeaker=el('span','fw-exhibit-speaker','');
+    const thoughtClose=el('button','fw-exhibit-close','×');thoughtClose.type='button';
+    thoughtCopy.setAttribute('aria-live','polite');
+    thoughtCopy.append(thoughtSpeaker,thoughtSpeech);thought.append(thoughtTitle,thoughtClose,thoughtCopy);thought.hidden=true;
+    function labelThought(){
+      if(!R.thoughtBeat)return;
+      const {id,copy}=R.thoughtBeat;
+      const label=id.startsWith('fair_')?t(id):targetName(id);
+      thoughtTitle.textContent=label;thought.setAttribute('aria-label',label);
+      thoughtSpeaker.textContent=t('championSpeaker');thoughtSpeech.textContent=t(copy);
+      thoughtClose.setAttribute('aria-label',t('championClose'));
+    }
+    R.showThought=(id,copy)=>{
+      R.thoughtBeat={id,copy};labelThought();thought.hidden=false;
+      d.dataset.thought=id;
+    };
+    R.hideThought=()=>{thought.hidden=true;R.thoughtBeat=null;delete d.dataset.thought;};
+    thoughtClose.onclick=R.hideThought;
+    const exhibitList=el('section','fw-exhibit-list');exhibitList.hidden=true;
+    const exhibitTitle=el('strong','fw-exhibit-list-title',t('championGallery'));
+    const exhibitItems=el('div','fw-exhibit-items');
+    const chooseExhibit=(item)=>{
+      if(!R.pavilionView||R.fairChoiceOpen)return;
+      const [id,copy]=item;R.showThought('fair_'+id,copy);
+      for(const b of exhibitItems.children)b.setAttribute('aria-pressed',String(b.dataset.exhibit===id));
+    };
+    for(const item of EXHIBITS){
+      const b=el('button','',t('fair_'+item[0]));b.type='button';b.dataset.exhibit=item[0];b.setAttribute('aria-pressed','false');
+      b.onclick=()=>chooseExhibit(item);exhibitItems.append(b);
+    }
+    exhibitList.append(exhibitTitle,exhibitItems);
+    R.setExhibits=on=>{
+      exhibitList.hidden=!on;
+      if(!on){for(const b of exhibitItems.children)b.setAttribute('aria-pressed','false');}
+    };
+    // Direct taps on display pieces select the same accessible exhibit controls.
+    let exhibitTap=null;
+    host.addEventListener('pointerdown',ev=>{exhibitTap=R.pavilionView?[ev.pointerId,ev.clientX,ev.clientY]:null;});
+    host.addEventListener('pointerup',ev=>{
+      if(!exhibitTap||exhibitTap[0]!==ev.pointerId||Math.hypot(ev.clientX-exhibitTap[1],ev.clientY-exhibitTap[2])>10||!R.pavilionView)return;
+      const T=R.town,a=T.map.layout.fairTentEntrance,S=T.S,box=host.getBoundingClientRect();
+      R.camera.updateMatrixWorld();
+      const point=new THREE.Vector3(),y=T.grid.height(a.x*S,a.z*S);
+      let best=null,dist=33;
+      for(const item of EXHIBITS){
+        const [,,dx,dy,dz]=item;
+        point.set((a.x+dx)*S,y+dy*S,(a.z+dz)*S).project(R.camera);
+        if(point.z< -1||point.z>1)continue;
+        const d=Math.hypot(ev.clientX-box.left-(point.x*.5+.5)*box.width,ev.clientY-box.top-(.5-point.y*.5)*box.height);
+        if(d<dist){best=item;dist=d;}
+      }
+      if(best)chooseExhibit(best);
+    });
+    const fairGate=el('section','fw-fair-choice');fairGate.hidden=true;fairGate.setAttribute('role','dialog');fairGate.setAttribute('aria-modal','true');
+    const gateTitle=el('p','',''),gateContinue=el('button','',''),gateStay=el('button','','');
+    gateContinue.type=gateStay.type='button';fairGate.append(gateTitle,gateContinue,gateStay);
+    function gateLabels(){
+      gateTitle.textContent=t('fairGateQuestion');fairGate.setAttribute('aria-label',gateTitle.textContent);
+      gateContinue.textContent=t('fairGateContinue');gateStay.textContent=t('fairGateStay');
+      exhibitTitle.textContent=t('championGallery');
+      for(const b of exhibitItems.children)b.textContent=t('fair_'+b.dataset.exhibit);
+    }
+    const gateParts=[host,viewTools,nav,routeHelp,pad,keysHint,lookPad,shop,back,thought,exhibitList];
+    R.offerFairChoice=()=>{
+      if(R.fairChoiceOpen||R.fairAccepted||R.busy||R.lost||R.cityMap||R.shopOpen||R.arcade?.active||R.arcade?.busy||R.maze?.active||R.maze?.pending)return;
+      clear();release(null,true);setRun(false);R.s.walking=false;R.camVX=R.camVZ=0;
+      R.hideThought();R.fairChoiceOpen=true;fairGate.hidden=false;gateLabels();for(const part of gateParts)part.inert=true;
+      gateContinue.focus({preventScroll:true});
+    };
+    function answerFairChoice(accept){
+      if(!R.fairChoiceOpen)return;
+      R.fairChoiceOpen=false;R.fairAccepted=accept;R.fairChoiceSeen=true;fairGate.hidden=true;
+      for(const part of gateParts)part.inert=false;
+      d.focus({preventScroll:true});
+    }
+    gateContinue.onclick=()=>answerFairChoice(true);gateStay.onclick=()=>answerFairChoice(false);
+    fairGate.addEventListener('keydown',ev=>{
+      if(ev.key==='Escape'){ev.preventDefault();answerFairChoice(false);}
+      if(ev.key==='Tab'){ev.preventDefault();(document.activeElement===gateContinue?gateStay:gateContinue).focus();}
+    });
+    gateLabels();
+    R.heard=new Set();
+    d.append(host, viewTools, nav, routeHelp, pad, keysHint, lookPad, shop, back, thought, exhibitList, fairGate, fade, notice); document.body.append(d);
     d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.focus({ preventScroll: true });
-    d.addEventListener('cancel', ev => { ev.preventDefault(); if(R.cityMap)hideCityMap(true);else close('map'); });
+    d.addEventListener('cancel', ev => { ev.preventDefault(); if(R.fairChoiceOpen)answerFairChoice(false);else if(R.cityMap)hideCityMap(true);else close('map'); });
     Object.assign(R, { d, host, goal, nav, arrow, dist, back, notice, fade, stick, thumb, glow, pad });
     // the player's language can change while walking (or be applied after a resumed walk opened at boot): every line follows it
     R.relabel = () => {
       d.lang = lang(); options.setAttribute('aria-label',window.GameMainMenu?.optionLabel()||'Options'); runWord.textContent = t('runButton'); mapWord.textContent = t('exit'); exit.setAttribute('aria-label', t('exitLabel'));
       goal.textContent = goalOf(); help.textContent = t(plan.target ? 'walkHelp' : 'help'); keysHint.textContent = t('keysHint'); lookPad.setAttribute('aria-label', t('lookStick')); back.textContent = storyActionLabel(); shop.textContent=t('ottoEnter');
       stick.setAttribute('aria-label', t('stick')); plus.setAttribute('aria-label', t('zoomIn')); minus.setAttribute('aria-label', t('zoomOut'));
-      updateGoal();paintRouteHelp();R.cityMap?.paint();
+      updateGoal();paintRouteHelp();labelThought();gateLabels();R.cityMap?.paint();
       if (!notice.hidden) {
-        noticeTitle.textContent = t(noticeKind);
-        progress.setAttribute('aria-label', t('loading'));
+        noticeTitle.textContent = noticeText(noticeKind);
+        progress.setAttribute('aria-label', loadingTitle());
       } R.zone = ''; R.last.hud = -1; R.last.guide = -1;
     };
     function updateGoal() {
       const navLang=lang(), nav=window.FreeWalkNav;
-      goal.textContent=R.manualFinished?'':R.userNav&&nav?nav.text(navLang,'walk')+' '+nav.title(R.userNav.id,navLang,targetName):goalOf();
+      goal.textContent=fairStory(R)?goalOf():R.manualFinished?'':R.userNav&&nav?nav.text(navLang,'walk')+' '+nav.title(R.userNav.id,navLang,targetName):goalOf();
       R.nav.hidden=!goal.textContent;
     }
     function resetRoute() {
@@ -488,7 +588,7 @@
       if(restored)R.userNav={...restored,id:saved.id,story:false,requested:target};
     }
     function openCityMap(preset=null) {
-      if(R.maze?.active||R.maze?.pending||R.arcade?.active||R.arcade?.busy||R.cityMap||!R.s||!R.town)return;
+      if(R.fairChoiceOpen||R.fairAccepted&&R.pavilionView||R.maze?.active||R.maze?.pending||R.arcade?.active||R.arcade?.busy||R.cityMap||!R.s||!R.town)return;
       const T=R.town;
       // Persist the exact street position before the heavier 3D overview starts.
       save();window.gotrBoot?.checkpoint?.('map');
@@ -507,7 +607,7 @@
       const goDirect=selected=>{
         if(run!==R||R.closed||R.busy||R.lost||R.launched||!R.cityMap||profileId()!==R.profile)return;
         const next=nextMission(), grid=T.grid;
-        if(!next||selected?.id!==next.id||selected?.step!==next.step
+        if(!next||['fair_kai','fair_back_gym'].includes(next.step)||selected?.id!==next.id||selected?.step!==next.step
           ||!grid.allowed(next.x,next.z)||T.blocked(next.x,next.z))return;
         const current=storyNow(); // honor current playable ticket, never mark a mission done
         if(R.ticket&&!R.ticket.mem)tickets().cancel(R.ticket.nonce);
@@ -529,7 +629,7 @@
         target:id=>T.targets[id]||T.places.find(p=>p.id===id)?.spawn,
         preview:point=>R.cityPlan.find(R.s,point),
         height:(x,z)=>T.grid.top(x,z),
-        metres:n=>t('metres',{n}),label:targetName,nextMission,direct:goDirect,
+        metres:n=>t('metres',{n}),label:targetName,nextMission,direct:['fair_kai','fair_back_gym'].includes(plan.step)?null:goDirect,
         go:route=>{
           if(route.story){const next=nextMission();if(!next||route.id!==next.id||route.step!==next.step)return;}
           R.userNav=route;R.manualFinished=false;R.prevD=null;
@@ -550,17 +650,17 @@
     if (!opts.arrivalReplay && live && !live.boss && live.target === R.destination) { R.ticket = tickets().arm(live.target) || (walk || opts.fromGymFight ? { ...live, nonce: null, mem: true } : null); R.prevD = null; }
     // input
     const down = ev => {
-      if(R.cityMap||R.shopOpen||R.arcade?.active)return;
+      if(R.cityMap||R.shopOpen||R.arcade?.active||R.fairChoiceOpen)return;
       if (R.closed) return;
       const k = ev.code;
       if(k==='KeyF'&&atOtto()){ev.preventDefault();if(!ev.repeat)enterOtto();return;}
       if (['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'KeyD', 'KeyA', 'KeyW', 'KeyS', 'ShiftLeft', 'ShiftRight'].includes(k)) { ev.preventDefault(); R.keys.add(k); }
-      else if (k === 'KeyQ' || k === 'KeyE') { ev.preventDefault(); if(!R.maze?.active) R.keys.add(k); }
-      else if (k === 'Equal' || k === 'Minus' || k === 'NumpadAdd' || k === 'NumpadSubtract') { ev.preventDefault(); if (!ev.repeat) zoomBy(k === 'Equal' || k === 'NumpadAdd' ? -.15 : .15); }
+      else if (k === 'KeyQ' || k === 'KeyE') { ev.preventDefault(); if(!lockedView(R)) R.keys.add(k); }
+      else if (k === 'Equal' || k === 'Minus' || k === 'NumpadAdd' || k === 'NumpadSubtract') { ev.preventDefault(); if (!ev.repeat) zoomBy(k === 'Equal' || k === 'NumpadAdd' ? -.15 : .15,!!R.pavilionView); }
     };
     const up = ev => R.keys.delete(ev.code);
     const release = bindMovement(R, host, pad, stick, thumb, glow, lookPad, lookThumb);
-    const blur = () => { R.keys.clear(); release(null, true); runTouch = lastRunTouch = null; setRun(false); };
+    const blur = () => { R.keys.clear(); release(null, true); setRun(false); };
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', blur);
     const pause = () => { blur(); save(); };
     const pagehide=()=>{pause();R.maze?.pagehide();R.arcade?.pagehide();};
@@ -577,14 +677,22 @@
       for (const type of ['pointerup', 'pointercancel']) window.removeEventListener(type, pointerFinished, true); };
     host.addEventListener('wheel', ev => { ev.preventDefault(); zoomBy(ev.deltaY > 0 ? .1 : -.1); }, { passive: false });
     function zoomButtons() {
-      const at=R.mazeView?.target ?? R.zoomTarget;
-      plus.disabled=at<=(R.mazeView?MAZE_VIEW.min:ZOOM_MIN);
-      minus.disabled=at>=(R.mazeView?MAZE_VIEW.max:ZOOM_MAX);
+      const view=lockedView(R), spec=view?.spec||MAZE_VIEW;
+      const at=view?.target ?? R.zoomTarget;
+      plus.disabled=at<=(view?spec.min:ZOOM_MIN);
+      minus.disabled=at>=(view?spec.max:ZOOM_MAX);
     }
+    R.onPavilionView = active => {
+      lookPad.style.visibility=active?'hidden':'';
+      if(active){lookPad.setAttribute('aria-disabled','true');d.dataset.pavilion='inside';}
+      else {lookPad.removeAttribute('aria-disabled');delete d.dataset.pavilion;}
+      zoomButtons();
+    };
     function zoomBy(a,button=false) {
-      if (R.maze?.active) {
-        if(!button || !R.mazeView)return;
-        R.mazeView.target=Math.max(MAZE_VIEW.min,Math.min(MAZE_VIEW.max,R.mazeView.target+Math.sign(a)*MAZE_VIEW.step));
+      const view=lockedView(R), spec=view?.spec||MAZE_VIEW;
+      if (view) {
+        if(!button)return;
+        view.target=Math.max(spec.min,Math.min(spec.max,view.target+Math.sign(a)*spec.step));
       } else R.zoomTarget=Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,Math.round((R.zoomTarget+a)*100)/100));
       zoomButtons();
     }
@@ -597,7 +705,7 @@
     if (!e.fightIQDemo) e.fightIQDemo = R.hold = { frame() {} }; // walk-town-look: the arena is not drawn behind the loading cover
     R.camera = new THREE.PerspectiveCamera(FOV, 1, .1, 520);
     R.onLost = ev => { ev.preventDefault?.(); blur(); save(); paintNotice('lost'); R.lost = true; };
-    R.onRestored = () => { if (R.closed || !R.lost) return; R.lost = false; notice.hidden = true; e.lastPoseStamp = null; e.lastRenderStamp = null; window.dispatchEvent(new Event('resize')); };
+    R.onRestored = () => { if (R.closed || !R.lost) return; R.lost = false; hideNotice(); e.lastPoseStamp = null; e.lastRenderStamp = null; window.dispatchEvent(new Event('resize')); };
     e.renderer.domElement.addEventListener('webglcontextlost', R.onLost);
     e.renderer.domElement.addEventListener('webglcontextrestored', R.onRestored);
     window.dispatchEvent(new Event('resize'));
@@ -621,7 +729,7 @@
       R.busy = true; fade.classList.add('active'); notice.hidden = false; paintNotice('loading'); clear();
       await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
       if (R.closed) return false;
-      const prev = R.town; R.arcade?.dispose();R.arcade=null;R.town = null;
+      const prev = R.town; leavePavilion(R); R.arcade?.dispose();R.arcade=null;R.town = null;
       let pending = null;
       const discard = () => { if (pending) try { (pending.destroy || pending.dispose).call(pending); } catch (error) { console.warn('walk startup cleanup', error); } };
       try {
@@ -648,7 +756,7 @@
       R.maze = window.FairMaze?.mount({
         host:d, store:game()?.store, layout:town.map.layout?.fairMaze, S:town.S, lang, position:()=>R.s,
         entryRing:town.scene.getObjectByName('Fair maze ticket ground ring'),
-        accessible:p=>!R.busy&&!R.lost&&!R.cityMap&&!R.walk&&!opts.arrivalReplay&&town.hasFairAttendant('fair-maze')&&town.grid.allowed(p.x,p.z),
+        accessible:p=>!R.busy&&!R.lost&&!R.cityMap&&!R.fairChoiceOpen&&!R.pavilionView&&(!R.walk||fairStory(R))&&!opts.arrivalReplay&&town.hasFairAttendant('fair-maze')&&town.grid.allowed(p.x,p.z),
         relocate(p, ry) {
           if (!town.grid.allowed(p.x,p.z)) return false;
           R.keys.clear(); release(null,true); R.manualLook=false;
@@ -677,14 +785,15 @@
       if(firstBuild){restoreWaypoint();updateGoal();}
       R.arcade = window.FairArcadeEntry?.mount({
         host:d,town,store:game()?.store,lang,position:()=>R.s,
-        available:()=>!R.busy&&!R.closed&&!R.lost&&!R.cityMap&&!R.shopOpen&&!R.maze?.active&&!R.maze?.pending&&!opts.arrivalReplay,
-        onStoryRoute:()=>!!R.walk,
+        available:()=>!R.busy&&!R.closed&&!R.lost&&!R.cityMap&&!R.shopOpen&&!R.maze?.active&&!R.maze?.pending&&!R.fairChoiceOpen&&!R.pavilionView&&!opts.arrivalReplay,
+        onStoryRoute:()=>!!R.walk&&!fairStory(R),
         freeze(on) {
           for(const part of [host,viewTools,nav,routeHelp,pad,keysHint,lookPad,shop,back])part.inert=on;
           if(on){clear();setRun(false);R.s.walking=false;R.camVX=R.camVZ=0;save();}
           else if(!R.closed&&R.center){R.last.guide=-1;place(true);}
         }
       });
+      if(fairStory(R)&&!R.fairAccepted&&inExhibit(R,R.s.x,R.s.z)&&town.targets.kai_tent)Object.assign(R.s,town.targets.kai_tent);
       if (R.maze?.contains(R.s)) Object.assign(R.s,R.maze.lobby);
       town.scene.add(c.root, R.blob);
       c.root.visible = true; c.root.rotation.set(0, R.s.ry, 0); c.root.scale.set(-1, 1, 1); c.maneInitialized = false;
@@ -705,7 +814,7 @@
       takeCarry(town);
       R.center = new THREE.Vector3(R.s.x, R.groundY + .9, R.s.z); place(true);
       ring();
-      notice.hidden = true; fade.classList.remove('active'); R.busy = false; R.last.hud = -1; R.last.guide = -1; R.route = null;
+      hideNotice(); fade.classList.remove('active'); R.busy = false; R.last.hud = -1; R.last.guide = -1; R.route = null;
       return true;
     }
     function clear() { R.keys.clear(); release(); }
@@ -742,7 +851,7 @@
       if (rec && rec.phase === 'walk' && Number.isFinite(rec.x) && town.grid.allowed(rec.x, rec.z)) { R.faceRoute = true; return { x: rec.x, z: rec.z, ry: rec.ry || 0, dist: 0, walking: false, restored: true }; }
       const at = town.targets[R.walk.from];
       if (at) { // out of the doorway he came from: a few steps on toward where he goes
-        const ry = routeHeading(town, at, town.targets[R.walk.to]), step = R.walk.from === 'bus_stop' ? 0 : 4, x = at.x + Math.sin(ry) * step, z = at.z + Math.cos(ry) * step, ok = town.grid.allowed(x, z);
+        const ry = routeHeading(town, at, town.targets[R.walk.to]), step = ['bus_stop','kai_tent'].includes(R.walk.from) ? 0 : 4, x = at.x + Math.sin(ry) * step, z = at.z + Math.cos(ry) * step, ok = town.grid.allowed(x, z);
         R.faceRoute = true; return { x: ok ? x : at.x, z: ok ? z : at.z, ry, dist: 0, walking: false };
       }
     }
@@ -867,21 +976,105 @@
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: R.userNav?0x76d5ff:0x5ce6d8, transparent: true, opacity: .94, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
     m.position.set(at.x,ground+.103,at.z); m.name='Free Walk destination ring'; m.userData.destination=R.userNav?R.userNav.id:R.destination; m.renderOrder = 3; R.ringMesh = m; R.town.scene.add(m);
   }
+  function roofVisible(R,roof,visible) {
+    if(roof.visible===visible)return;
+    roof.visible=visible;
+    if(R.e?.renderer?.shadowMap)R.e.renderer.shadowMap.needsUpdate=true;
+  }
+  function leavePavilion(R) {
+    const inside=R.pavilionView;
+    if(!inside)return;
+    roofVisible(R,inside.roof,true);R.pavilionView=null;
+    if(R.thoughtBeat?.id.startsWith('fair_'))R.hideThought?.();
+    R.setExhibits?.(false);
+    Object.assign(R,inside.prior);R.highCamera=0;R.camCandidateTime=0;
+    if(!R.maze?.active)R.onPavilionView?.(false);
+  }
+  function updatePavilion(R) {
+    const T=R.town,a=T?.map?.layout?.fairTentEntrance;
+    if (R.maze?.active || !a || !R.s) { leavePavilion(R); return; }
+    const S=T.S, existing=R.pavilionView, delta=existing ? .10 : -.10;
+    const d=Math.hypot(R.s.x-a.x*S,R.s.z-a.z*S);
+    const inside=d<a.radius*S+delta && R.s.z<a.frontZ*S+delta;
+    if(fairStory(R)&&!R.fairAccepted){
+      const atDoor=Math.abs(R.s.x-a.x*S)<a.clearW*S*.52 && R.s.z>=a.frontZ*S-.22 && R.s.z<a.frontZ*S+2.4;
+      if(!atDoor){R.fairChoiceSeen=false;return;}
+      if(!R.fairChoiceSeen)R.offerFairChoice?.();
+      return;
+    }
+    if(!inside){
+      leavePavilion(R);
+      if(fairStory(R)&&existing&&R.fairVisited&&R.s.z>=a.frontZ*S){
+        const current=storyNow();
+        if(current?.step==='fair_kai'){
+          if(!R.ticket||!tickets().still(R.ticket))R.ticket=tickets().arm('kai_tent')||{...current,nonce:null,mem:true};
+          R.destination='kai_tent';R.userNav=null;R.fairExit=true;
+          launchTicket(R);
+        }
+      }
+      return;
+    }
+    if(R.s.z<(a.z+.70)*S)R.fairVisited=true;
+    R.setExhibits?.(R.fairVisited&&!R.opts.arrivalReplay);
+    if(existing)return;
+    const roof=T.map.group.getObjectByName('Crimson Big Top cutaway roof');
+    if(!roof)return;
+    const prior={yaw:R.yaw,camYaw:R.camYaw,camD:R.camD,camP:R.camP,camOffset:R.camOffset};
+    R.pavilionView={spec:PAVILION_VIEW,roof,prior,distance:PAVILION_VIEW.distance,target:PAVILION_VIEW.distance};
+    R.releaseLook?.();R.keys.delete('KeyQ');R.keys.delete('KeyE');
+    roofVisible(R,roof,false);R.onPavilionView?.(true);
+  }
+  // Do not lower or make hedges transparent: if one covers the avatar,
+  // show only a small marker at his projected position, not the hidden path.
+  function mazeHidesActor(hedge,ray,eye,x,y,z,delta=new THREE.Vector3()) {
+    if(!hedge)return false;
+    delta.set(x,y,z).sub(eye);
+    const span=delta.length();if(span<.30)return false;
+    ray.set(eye,delta.multiplyScalar(1/span));
+    ray.near=.10;ray.far=span-.12;
+    return ray.intersectObject(hedge,false).length>0;
+  }
+  function syncMazeLocator(R) {
+    const mark=R.mazeLocator;
+    if(!mark)return;
+    if(!R.maze?.active){mark.hidden=true;R.mazeSight=null;return;}
+    const c=R.camera,{x,z}=R.s,y=R.groundY+1.60;
+    if(!R.mazeSight){
+      const hedge=R.town.scene.getObjectByName('Midnight Fair living hedges');
+      hedge?.updateWorldMatrix(true,false);
+      R.mazeSight={at:-Infinity,hedge,ray:new THREE.Raycaster(),delta:new THREE.Vector3()};
+    }
+    const scan=R.mazeSight;
+    // Sample the actual foliage at 8 Hz. This avoids false signals beside
+    // the coarse walk raster and adds no render pass during the maze.
+    if(R.poseT-scan.at>=.125){
+      scan.at=R.poseT;scan.hit=mazeHidesActor(scan.hedge,scan.ray,c.position,x,y,z,scan.delta);
+    }
+    if(!scan.hit){mark.hidden=true;return;}
+    c.updateMatrixWorld();
+    const p=(R.mazeMarkPoint??=new THREE.Vector3()).set(x,y,z).project(c);
+    if(p.z>1||Math.abs(p.x)>.99||Math.abs(p.y)>.99){mark.hidden=true;return;}
+    mark.style.left=(50+50*p.x).toFixed(2)+'%';
+    mark.style.top=(50-50*p.y).toFixed(2)+'%';mark.hidden=false;
+  }
   function place(snap, dt = 1 / 60, resumeYaw) {
-    const R = run, maze = R.maze?.active && R.mazeView, d = DIST * R.zoom;
-    const dolly = maze ? 0 : R.town.wheelDolly?.(R.s.x, R.s.z) || 0;
+    const R = run; updatePavilion(R);
+    const view=lockedView(R),spec=view?.spec||MAZE_VIEW,d=DIST*R.zoom;
+    const dolly = view ? 0 : R.town.wheelDolly?.(R.s.x, R.s.z) || 0;
     const goal = new THREE.Vector3(R.s.x, R.groundY + 1.25 + dolly, R.s.z);
     if (snap) R.center.copy(goal); else R.center.lerp(goal, 1 - Math.exp(-dt * 12));
     const x = R.center.x, y = R.center.y, z = R.center.z;
-    if (maze) {
-      const yaw=R.yaw=R.camYaw=MAZE_VIEW.yaw,pitch=R.camP=MAZE_VIEW.pitch;
-      maze.distance=snap?maze.target:maze.distance+(maze.target-maze.distance)*(1-Math.exp(-10*dt));
-      const D=R.camD=maze.distance, cp=Math.cos(pitch);
+    if (view) {
+      const yaw=R.yaw=R.camYaw=spec.yaw,pitch=R.camP=spec.pitch;
+      view.distance=snap?view.target:view.distance+(view.target-view.distance)*(1-Math.exp(-10*dt));
+      const D=R.camD=view.distance, cp=Math.cos(pitch);
       R.camera.position.set(x+Math.sin(yaw)*cp*D,y+Math.sin(pitch)*D,z+Math.cos(yaw)*cp*D);
       R.camera.lookAt(x,y,z);
-      maze.light?.position.set(x,y+3.5,z);
-      return; // The town occlusion solver must never squeeze or turn this camera.
+      view.light?.position.set(x,y+3.5,z);
+      syncMazeLocator(R);
+      return; // Fixed overhead modes bypass the street occlusion solver.
     }
+    if(R.mazeLocator){R.mazeLocator.hidden=true;R.mazeSight=null;}
     const target = Math.min(R.pitchTarget ?? PITCH, PITCH_DOWN);
     // Once the orbit reaches eye level, tilt the lens toward the sky instead of lowering the
     // camera through the street. Leave some foreground and the Fighter visible for orientation.
@@ -1043,7 +1236,7 @@
   // Only a real arrival or the explicit gym-door story action can consume this ticket.
   function launchTicket(R, how = 'quest') {
     const offer = R.ticket;
-    if ((R.userNav&&!R.userNav.story) || !offer || R.launched || offer.target !== R.destination || !tickets().still(offer)) return false;
+    if ((offer?.step==='fair_kai'&&!R.fairExit) || (R.userNav&&!R.userNav.story) || !offer || R.launched || offer.target !== R.destination || !tickets().still(offer)) return false;
     const tk = offer.mem ? offer : tickets().consume(R.ticket.nonce);
     if (!tk) return false;
     R.ticket = null;
@@ -1069,6 +1262,7 @@
       if(!P.story){
         // A completed personal waypoint stays complete if the player walks
         // away again. Don't silently bring back the previous mission arrow.
+        if(fairStory(R)){R.userNav=null;resetRoute();save();return;}
         R.userNav=null;R.manualFinished=true;R.dist.textContent='';R.goal.textContent='';R.nav.hidden=true;
         R.back.hidden=!R.opts.summary;ring();save();return;
       }
@@ -1076,7 +1270,7 @@
       // walking there; a pin/arbitrary destination must never play a story.
       if(P.story&&P.id===R.destination){
         if(R.ticket&&R.ticket.target===P.id&&launchTicket(R, P.direct&&R.opts.fromGymFight&&P.id==='bruno'?'at-gym':'quest'))return;
-        R.back.hidden=!!R.ticket||!!R.launched;
+        R.back.hidden=fairStory(R)||!!R.ticket||!!R.launched;
       }
       return;
     }
@@ -1099,6 +1293,22 @@
     R.arrow.style.transform='rotate('+Math.atan2(A.y-B.y,(B.x-A.x)*R.camera.aspect)+'rad)';
     R.arrow.hidden=false;
   }
+  function updateStreetThought(R,ms){
+    if(!R.showThought||R.pavilionView||R.opts.arrivalReplay||R.busy||R.cityMap||R.shopOpen||R.maze?.pending||R.arcade?.active)return;
+    if(R.thoughtBeat){
+      if(R.thoughtBeat.id!=='exhibit'&&ms>R.thoughtUntil)R.hideThought();
+      return;
+    }
+    const next=Core().voicePoint(R.s,R.town.targets,R.heard,R.plan.step);
+    if(!next)return;
+    const p=R.town.targets[next.id];
+    // Don't announce the venue from a different floor or at the
+    // story ring where the main conversation is about to start.
+    if((R.ticket?.target===next.id&&Math.hypot(R.s.x-p.x,R.s.z-p.z)<=Core().ARRIVE+.2)
+        ||Math.abs(R.town.grid.height(p.x,p.z)-R.town.grid.height(R.s.x,R.s.z))>.50)return;
+    R.heard.add(next.id);R.thoughtUntil=ms+6600;
+    R.showThought(next.id,next.copy);
+  }
   function guide(ms) {
     run?.updateOtto?.();
     const R = run, town = R.town, at = R.destination && town.targets[R.destination], C = Core();
@@ -1106,8 +1316,8 @@
     if(R.manualFinished)return;
     if (!at) { R.dist.textContent = ''; R.arrow.hidden = true; R.back.hidden = !R.opts.summary; R.arrived = false; return; }
     const straight = Math.hypot(at.x - R.s.x, at.z - R.s.z);
-    R.arrived = straight <= C.ARRIVE;
-    if (R.ticket && R.ticket.target === R.destination) {
+    R.arrived = straight <= (fairStory(R) ? 1.22 : C.ARRIVE);
+    if (!fairStory(R) && R.ticket && R.ticket.target === R.destination) {
       // a story walk that starts (or resumes) inside the ring has arrived; an ordinary walk needs a real entry
       const entered = R.walk && R.prevD == null ? straight <= C.ARRIVE : tickets().entered(R.prevD, straight); R.prevD = straight;
       if (entered) {
@@ -1116,7 +1326,7 @@
         R.ticket = null;
       }
     }
-    R.back.hidden = !R.opts.summary && !(R.arrived && (!R.ticket || R.opts.fromGymFight) && !R.launched && R.story && R.destination === R.story);
+    R.back.hidden = fairStory(R) || !R.opts.summary && !(R.arrived && (!R.ticket || R.opts.fromGymFight) && !R.launched && R.story && R.destination === R.story);
     if (R.arrived) { R.dist.textContent = t('arrived'); R.arrow.hidden = true; return; }
     // the streets' route (the map's own street router, the same one that draws the Adventure route dots)
     const S = town.S;
@@ -1148,15 +1358,13 @@
   /** One step of the walk (input, movement, traffic, people, the Fighter's pose, the camera, the HUD). QA calls it without a render. */
   function step(dt, ms, pose) {
     const R = run, C = Core(), town = R.town;
-    if(R.cityMap||R.shopOpen||R.arcade?.active)return;
+    if(R.cityMap||R.shopOpen||R.arcade?.active||R.fairChoiceOpen)return;
     {
-      const K = R.keys, mazeAtFrameStart=!!R.maze?.active;
-      if (!mazeAtFrameStart && R.lookStick) {
-        const [h, v] = R.lookStick;
-        R.yaw -= h * 2.25 * dt; tiltLook(R, -v * 1.45 * dt);
-      }
-      if (!mazeAtFrameStart) { if (K.has('KeyQ')) R.yaw += dt * 1.6; if (K.has('KeyE')) R.yaw -= dt * 1.6; }
+      const K = R.keys, fixedAtFrameStart=!!lockedView(R);
+      if (!fixedAtFrameStart) stepLookStick(R,dt);
+      if (!fixedAtFrameStart) { if (K.has('KeyQ')) R.yaw += dt * 1.6; if (K.has('KeyE')) R.yaw -= dt * 1.6; }
       const manual = R.manualLook = !!(R.lookStick || R.manualOrbit || K.has('KeyQ') || K.has('KeyE'));
+      stepTouchSprint(R,dt,fixedAtFrameStart);
       const I = movementIntent(R), touchHeld = !!R.touchAim && !I.keys;
       let [vx, vz] = C.velocity(I.h, I.v, movementBasis(R, I, manual), I.speed);
       // A cardinal drag must not slide in a visibly different direction when a solid rejects one world component.
@@ -1164,7 +1372,7 @@
       let steer = '';
       if (!I.keys && (touchHeld || R.touchPace)) {
         R.pace = null;
-        [vx, vz] = fingerPace(R, vx, vz, touchHeld, dt, Math.min(1, Math.hypot(I.h, I.v)), !mazeAtFrameStart && !manual);
+        [vx, vz] = fingerPace(R, vx, vz, touchHeld, dt, Math.min(1, Math.hypot(I.h, I.v)), !manual);
         if (touchHeld && R.touchPace) R.touchPace.steer = I.h === 0 ? 'straight' : I.v === 0 ? 'lateral' : 'edge';
         if (R.touchPace) steer = R.touchPace.steer;
       } else {
@@ -1172,14 +1380,18 @@
         if (window.DreamPose?.pace) [vx, vz] = window.DreamPose.pace(R.pace || (R.pace = {}), vx, vz, R.turn, dt);
       }
       const oldX = R.s.x, oldZ = R.s.z;
-      town.grid.move(R.s, vx, vz, dt, town.blocked, steer, R.maze?.allowed);
+      const gateBlocked=fairStory(R)&&!R.fairAccepted;
+      town.grid.move(R.s, vx, vz, dt, gateBlocked?(x,z)=>town.blocked(x,z)||inExhibit(R,x,z):town.blocked, steer, R.maze?.allowed);
       R.maze?.tick();R.arcade?.tick();
       R.camVX = (R.s.x - oldX) / dt; R.camVZ = (R.s.z - oldZ) / dt;
       // Track real travel, not the avatar's intended yaw against a wall.
       // When stationary keep the last framing and the manual pitch setting.
-      if (!mazeAtFrameStart && !R.maze?.active && R.moveBasis && !manual && Math.hypot(R.camVX,R.camVZ) > .30) {
+      if (!fixedAtFrameStart && !R.maze?.active && R.moveBasis && !manual && Math.hypot(R.camVX,R.camVZ) > .30) {
         const heading=Math.atan2(-R.camVX,-R.camVZ);
-        R.yaw += angleDelta(heading,R.yaw);
+        const bend=angleDelta(heading,R.yaw), drive=Math.hypot(I.h,I.v);
+        const blend=!I.keys&&R.moveContact?Math.min(1,Math.max(0,(drive-.19)/.68)):1;
+        R.yaw += bend*(1-Math.exp(-(1.6+37.4*blend**1.3)*dt));
+        if(Math.abs(angleDelta(heading,R.yaw))<.001)R.yaw=heading;
       }
       const speed = Math.hypot(vx, vz);
       const obstructed = touchHeld && speed > .4 && Math.hypot(R.camVX, R.camVZ) < .12 * speed;
@@ -1195,12 +1407,12 @@
       R.walkAmt = (R.walkAmt || 0) + ((R.s.walking ? 1 : 0) - (R.walkAmt || 0)) * (1 - Math.exp(-dt * 8));
       // The street duffel is supported by its skinned crossbody strap; both arms use the normal gait.
       // Otto's heavy bag still uses its explicit grip target and cinematics retain authored hand poses.
-      if (pose) { c.root.updateMatrixWorld(true); window.DreamPose?.civil?.(c, { t: R.poseT, dt, plant: true, dist: R.s.dist, walk: R.s.walking ? 1 : 0, streetRunning: R.runOn || K.has('ShiftLeft') || K.has('ShiftRight'), ground: (x, z) => town.grid.height(x, z), reach: R.props?.reach?.('fighter', 100) || undefined, look: { yaw: 0, pitch: 0 } }); R.props?.frame(100, dt); }
+      if (pose) { c.root.updateMatrixWorld(true); window.DreamPose?.civil?.(c, { t: R.poseT, dt, plant: true, dist: R.s.dist, walk: R.s.walking ? 1 : 0, streetRunning: R.autoRun || R.runOn || K.has('ShiftLeft') || K.has('ShiftRight'), ground: (x, z) => town.grid.height(x, z), reach: R.props?.reach?.('fighter', 100) || undefined, look: { yaw: 0, pitch: 0 } }); R.props?.frame(100, dt); }
       R.blob.position.set(R.s.x, R.groundY + .03, R.s.z);
       if (R.ringMesh) { const k = .5 + .5 * Math.sin(R.poseT * 4); R.ringMesh.material.opacity = .55 + .4 * k; R.ringMesh.scale.setScalar(1 + .08 * k); }
       place(false, dt);
       if (ms - R.last.hud > 400) { R.last.hud = ms; const p = C.district(R.s.x, R.s.z, town.places); const name = p ? placeName(p.id) : t('outskirts'); R.zone = name; R.district = p?.id || null; }
-      if (!R.maze?.active && ms - R.last.guide > 200) { R.last.guide = ms; guide(ms); }
+      if (!R.maze?.active && ms - R.last.guide > 200) { R.last.guide = ms; updateStreetThought(R,ms);guide(ms); }
       else if (!R.maze?.active && R.arrowPoint && R.arrow && !R.arrow.hidden) paintArrow(R);
       if (ms - R.last.save > 1000) { R.last.save = ms; save(); }
     }
@@ -1217,7 +1429,7 @@
     if(R.arcade&&!R.arcade.leave())return;
     if(R.maze&&!R.maze.leave())return;
     if(R.shopOpen){game()?.close?.();R.shopOpen=false;}
-    R.closed = true; save(); run = null;
+    leavePavilion(R); R.waitArt?.dispose(); R.closed = true; save(); run = null;
     const e = R.e, c = R.rig;
     try {
       if (e.fightIQDemo === R || (R.hold && e.fightIQDemo === R.hold)) e.fightIQDemo = null;
@@ -1244,7 +1456,7 @@
     if (R.ticket && !R.ticket.mem) tickets().cancel(R.ticket.nonce);
     paintEntry();
     if (how === 'quiet') return;
-    if ((how === 'at-gym' || (how === 'quest' && ['market_robber','bag_drill'].includes(ticket?.step))) && ticket) {
+    if ((how === 'at-gym' || (how === 'quest' && ['market_robber','bag_drill','fair_kai','fair_back_gym'].includes(ticket?.step))) && ticket) {
       // Already at the physical venue; do not allocate a second map or let
       // its automatic story callbacks bypass the arriving player's prelude.
       if(window.AdventureOldTown?.startFromStreet?.(ticket))return;

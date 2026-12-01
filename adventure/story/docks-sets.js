@@ -34,4 +34,129 @@
   }
   if (window.StorySets) register(); else window.addEventListener('DOMContentLoaded', register);
   window.DocksSets = { register };
+
+  /* Props follow solved world contacts. All source boxing gloves keep their original geometry and visibility after the film. */
+  function createFinale({ scene, rigs, kind }) {
+    const T = THREE, V = (x=0,y=0,z=0) => new T.Vector3(x,y,z);
+    const dispose = [], part = new T.Group();
+    scene.add(part);
+    function material(color, roughness = .65, metalness = 0) {
+      const m = new T.MeshStandardMaterial({ color, roughness, metalness }); dispose.push(m); return m;
+    }
+    function mesh(geometry, m, g, x, y, z) {
+      const o = new T.Mesh(geometry,m); o.position.set(x,y,z); g.add(o); dispose.push(geometry);
+      o.castShadow=o.receiveShadow=true; return o;
+    }
+    function box(w,h,d,m,g,x,y,z) { return mesh(new T.BoxGeometry(w,h,d),m,g,x,y,z); }
+    const smooth=(a,b,t)=>{ const u=Math.max(0,Math.min(1,(t-a)/(b-a))); return u*u*(3-2*u); };
+    if(kind==='rematch') {
+      // The authored close spectators occupy the front row. Fill the sides and far rows with the game's mobile-budget venue crowd.
+      const CROWD = window.StoryGymFight?.CROWD;
+      const people = CROWD && window.ArenaSets?.people?.({...CROWD, g:0, skip:(x,z)=>z<-3.8 || (z>3.2 && x>.00 && x<2.9),
+        lights:[{ x:0,y:4.3,z:0,c:[1,.88,.69],power:1.5,r:7,wrap:.4 }]});
+      if(people){ people.group.position.set(-4.6,0,-3.3); part.add(people.group); }
+      return { frame:t=>people?.sway(t),dispose(){part.removeFromParent(); people?.dispose();} };
+    }
+    const rigsMade = {};
+    const fur = { brick:'#dcb38d', pip:'#939ba7', fighter:'#b98143' };
+    for(const k of ['brick','fighter','pip']) {
+      const rig=rigs[k]; if(!rig || !window.Paws?.attach) continue;
+      const glove={}, flags={}, added=[];
+      for(const side of ['L','R']) {
+        const j=rig.joints['hand'+side]; glove[side]=j.children.filter(o=>!o.isBone);
+        for(const o of glove[side]) flags[o.uuid]=o.visible;
+      }
+      const wrap = k==='fighter';
+      const sets = window.Paws.attach(rig,{fallback:fur[k],wraps:wrap,name:'Finale hand'});
+      for(const o of sets)o.visible=false;
+      for(const side of ['L','R']) {
+        const j=rig.joints['hand'+side]; for(const o of j.children) if(!o.isBone&&!glove[side].includes(o)) added.push(o);
+      }
+      rigsMade[k]={rig,glove,flags,paws:Object.fromEntries(sets.map(o=>[o.userData.paw.side,o])),added};
+    }
+    function gear(k, mode) {
+      const made=rigsMade[k]; if(!made)return;
+      for(const side of ['L','R']){
+        const bare=mode==='both'||mode===side;
+        for(const o of made.glove[side]) o.visible=!bare&&made.flags[o.uuid];
+        if(made.paws[side]) made.paws[side].visible=bare;
+      }
+    }
+    const dark=material(0x20252d,.57), steel=material(0x676360,.36,.42), wood=material(0x684936,.75), rubber=material(0x242527,.9), tape=material(0xe1d7c1,.88);
+    const glove=new T.Group(); glove.visible=false; part.add(glove);
+    for(const [x,y,z,a,b,c] of [[0,-.075,.024,.089,.105,.075],[-.061,-.049,.092,.047,.069,.043],[0,.029,.016,.091,.044,.074]]) {
+      mesh(new T.SphereGeometry(1,16,10),dark,glove,x,y,z).scale.set(a,b,c);
+    }
+    box(.154,.023,.139,steel,glove,0,.031,.018);
+    const wraps=new T.Group(); wraps.visible=false; part.add(wraps);
+    const rolls=new T.CylinderGeometry(.046,.046,.059,18);
+    for(const x of [-.036,.031]) {
+      const o=mesh(rolls,tape,wraps,x,0,0); o.rotation.z=Math.PI*.5;
+      mesh(new T.TorusGeometry(.026,.004,5,14),wood,wraps,x+.031,0,0).rotation.y=Math.PI*.5;
+    }
+    function chair(x,z,yaw) {
+      const g=new T.Group(); g.position.set(x,0,z); g.rotation.y=yaw; part.add(g);
+      box(.44,.036,.405,wood,g,0,.458,0);
+      for(const xx of [-.168,.168]){
+        for(const zz of [-.136,.148]){
+          const o=box(.021,.49,.021,steel,g,xx,.247,zz); o.rotation.x=zz>0 ? .26 : -.23;
+          box(.028,.022,.027,rubber,g,xx,.012,zz+(zz>0?.06:-.05));
+        }
+        box(.025,.433,.025,steel,g,xx,.66,-.165);
+      }
+      box(.39,.20,.031,wood,g,0,.852,-.165);
+      box(.35,.027,.026,steel,g,0,.315,-.07);
+      return g;
+    }
+    const lifted=chair(.25,.84,Math.PI); chair(-.33,.84,Math.PI+.12);
+    const wrist=(rig,s)=>rig.joints['hand'+s].getWorldPosition(V());
+    const loc=(rig,world)=>rig.root.worldToLocal(world.clone()).toArray();
+    function reach(k,t) {
+      const rig=rigs[k]; if(!rig)return null;
+      if (k==='brick' && t>=.25 && t<1.92) {
+        const w=smooth(.25,.66,t)*(1-smooth(1.56,1.92,t));
+        const grip=loc(rig,wrist(rig,'R'));
+        return { L:{at:[grip[0],grip[1]-.02,grip[2]+.045], w, paw:'grip',rest:true} };
+      }
+      if ((k==='brick'||k==='fighter') && t>=2.28 && t<5.45) {
+        const w=smooth(2.28,3.08,t)*(1-smooth(4.22,5.15,t));
+        const raised=.023*Math.sin((t-3.08)*12)*w, elbow=k==='brick'?1:-1;
+        return { R:{at:loc(rig,V(-4.6+.044*elbow,2.12+raised,-2.99)),w,paw:'grip',palm:[-1,0,0],turn:.55,rest:true} };
+      }
+      if ((k==='pip'||k==='fighter') && t>=5.6 && t<9.32) {
+        const w=smooth(5.68,6.46,t)*(1-smooth(k==='pip'?7.34:8.45,k==='pip'?8.04:9.15,t));
+        return {R:{at:loc(rig,V(.42+(k==='pip'?.035:-.035),1.17,-4.13)),w,paw:'grip',rest:true}};
+      }
+      if(k==='fighter'&&t>=17.5){
+        const w=smooth(17.5,18.60,t);
+        const atop=V(.25,.91,.94), to=V(rig.root.position.x,.98+.05*Math.sin(t*4),rig.root.position.z-.34).lerp(atop,1-smooth(18.6,19.75,t));
+        return {R:{at:loc(rig,to.clone().add(V(-.13,0,0))),w,paw:'grip',rest:true},L:{at:loc(rig,to.clone().add(V(.13,0,0))),w,paw:'grip',rest:true}};
+      }
+      return null;
+    }
+    function before(t) {
+      gear('brick', t>=1.32?'R':'kit');
+      gear('fighter',t>=2.22?'both':'kit');
+      gear('pip', t>=5.60?'both':'kit');
+    }
+    function frame(t) {
+      glove.visible=t>=1.32&&t<5.6;
+      if(glove.visible){const j=rigs.brick.joints.handL; glove.position.copy(j.getWorldPosition(V())); glove.quaternion.copy(j.getWorldQuaternion(new T.Quaternion())); glove.translateY(-.09);}
+      wraps.visible=t>=5.60&&t<9.35;
+      if(wraps.visible){const k=t<7.58?'pip':'fighter'; wraps.position.copy(wrist(rigs[k],'R')).add(V(0,.054,.025));}
+      if(t>=18.6){
+        const f=smooth(18.6,19.75,t), h=wrist(rigs.fighter,'R').add(wrist(rigs.fighter,'L')).multiplyScalar(.5);
+        lifted.position.copy(V(.25,0,.84).lerp(V(h.x,h.y-.88,h.z-.115),f)); lifted.rotation.x=-.16*f;
+      }else{lifted.position.set(.25,0,.84);lifted.rotation.x=0;}
+    }
+    function cleanup(){
+      for(const {glove,flags,added} of Object.values(rigsMade)){
+        for(const side of ['L','R'])for(const o of glove[side])o.visible=flags[o.uuid];
+        for(const o of added)o.removeFromParent();
+      }
+      part.removeFromParent();for(const o of new Set(dispose))o.dispose();
+    }
+    return { reach,before,frame,dispose:cleanup };
+  }
+  window.ChapterFinaleStage = { create:createFinale };
 })();

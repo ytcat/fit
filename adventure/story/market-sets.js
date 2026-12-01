@@ -188,6 +188,7 @@
       box(A, (X0 + X1) / 2, H, (Z0 + Z1) / 2, X1 - X0 + .4, .15, Z1 - Z0 + .4, '#d8ceb8');
       if(!shopOnly){ c.reflectivePane('Otto interior decorative window', 39.2, 1.85, Z1 - .022, 2.4, 1.5, -1); box(A, 39.2, 1.04, Z1 - .06, 2.6, .08, .12, '#3a2b24'); box(A, 39.2, 1.1, Z1 - .04, .05, 1.5, .03, '#3a2b24');  } // front window
       const arch = c.movable(A, 'shop room'); arch.castShadow = false;
+      window.KaiCampaign?.mount(c,'gloves',37.77,2.18,Z0+.025,1.66,1.245);
       // counter with a glass case of wraps and mouthguards, a till
       // Blender pieces (tools/blender/market-props.py) where the model is ready, else the generated ones (c.prop: never both)
       if (!c.prop('Shop_counter', 41.3, 0, -1.45)) { box(S, 41.3, 0, -1.45, 2.6, .95, .62, '#6b4630', 0, { ao: .25 }); box(S, 41.3, .95, -1.45, 2.7, .05, .7, '#8a6446'); box(S, 41.3, .1, -1.13, 2.4, .7, .02, '#4a3026'); }
@@ -217,7 +218,7 @@
       const D = { x: 38.85, y: 1.54, z: .45 }; objects.display = D; c.shade(D.x, D.z, .8, .8);
       if(!shopOnly){
       cyl(S, D.x, D.y + .93, D.z, .012, H - D.y - .93, '#aab2bc', P.cyl6); box(S, D.x, H - .04, D.z, .14, .04, .14, '#3b4350'); // its chain and ceiling plate stay
-      const price = window.GameDomain?.gear?.find(x => x.id === 'heavy_bag')?.price ?? 90;
+      const price = window.GameDomain?.gear?.find(x => x.id === 'heavy_bag')?.listPrice ?? 105;
       if (!c.prop('Display_stand', D.x + .55, 0, D.z + .25)) box(S, D.x + .55, 0, D.z + .25, .04, 1.1, .04, '#3b4350'); board(c, `${price} ◈`, D.x + .55, 1.22, D.z + .27, .42, .26, 0, ['#fff4e0', '#7a2f26']);
       }
       // shelves on the left wall by the window: shoe boxes, tape, skipping ropes; a bench
@@ -468,7 +469,7 @@
   window.OttoShopRoom = { mount(scene,renderer){
     const sets=window.StorySets;
     if(!sets?.ids?.().includes('dream_shop') || !window.GlorylandMap?.kit)return null;
-    const room=sets.build('dream_shop',scene,{ottoOutlet:true,renderer,shadows:false,city:window.CityAssets?.cached?.(['marketProps'])});
+    const room=sets.build('dream_shop',scene,{ottoOutlet:true,renderer,shadows:false,lang:window.app?.lang,city:window.CityAssets?.cached?.(['marketProps'])});
     room.group.name='Otto Boxing Shop interior';room.group.position.set(-40.50,0,0.15);
     for(const node of [...room.group.children])if(node.isLight || node===room.sun?.target)room.group.remove(node);
     return room;

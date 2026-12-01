@@ -3,7 +3,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
 const Core = require('../adventure/story/dream-core.js'), Bag = require('../adventure/story/bag-break-core.js');
 const Film = require('../adventure/story/gym-return-core.js'), Flow = require('../adventure/story-flow.js');
 const ROOT = path.resolve(__dirname, '..');
-const sceneIds = { bag_drill: 'dream_new_bag', fight_prep: 'dream_offer' };
+const sceneIds = { bag_drill: 'dream_new_bag', fight_prep: 'dream_mitts_intro' };
 for (const [step, id] of Object.entries(sceneIds)) {
   assert.equal(Flow.find(step).scene, id, 'existing story mission attaches film');
   const s = Film.scenes[id];
@@ -17,17 +17,45 @@ for (const [step, id] of Object.entries(sceneIds)) {
   }
   assert.equal(Core.sample(s, s.duration).done, true);
 }
+{
+  const s=Film.scenes.dream_new_bag, [intro,explains,asksMack,warn,why,refusal,test]=s.lines;
+  assert.deepEqual(s.lines.map(l=>l.who),['bruno','fighter','bruno','pip','fighter','pip','bruno']);
+  assert.match(intro.text.en,/only sent you to ask the price/);
+  assert.match(explains.text.en,/Otto.*good deal/);
+  assert.match(asksMack.text.he,/מאק.*לתלות/);
+  assert.equal(why.text.he,'למה?');
+  assert.match(warn.text.en,/stay.*wolf/);
+  assert.match(refusal.text.en,/don’t want to get mixed up/);
+  assert.ok(Core.sample(s,refusal.t+.6).line===refusal&&Core.sample(s,refusal.t+.75).line===null);
+  assert.ok(Core.sample(s,refusal.t+.8).actors.fighter.look.pitch<0);
+  assert.ok(Film.strikes[0].t>(test.t+test.dur+1));
+  assert.ok(s.lines.every(l=>Object.values(l.text).every(t=>!/(Kai|קאי|Кай)/.test(t))));
+  assert.equal(s.playDialogueGaps,true,'the physical installation plays between lines');
+  const mount=Bag.PLACE;
+  for(const t of [0,5.1,7.45,8.7]){
+    const actors=Core.sample(s,t).actors, pose=Film.hanging(t,actors.fighter);
+    const held=Object.values(pose);
+    assert.ok(held.every(Number.isFinite));
+    assert.ok(Film.handTargets(t,'fighter',actors).length);
+    assert.equal(Film.handTargets(t,'bruno',actors).length,0,'Bruno does not lift the bag');
+    if(t>=7.45) assert.ok(Film.handTargets(t,'pip',actors).length);
+    if(t===8.7) assert.deepEqual(pose,{x:mount.x,y:1.54,z:mount.z,lay:0},'the carry mesh ends at its permanent mount');
+  }
+  assert.deepEqual(Core.validate(Film.scenes.dream_offer),[]);
+  assert.deepEqual(Film.scenes.dream_offer.lines.map(l=>l.text.he),['יש קרב בנמל. מול רורק. אתה רוצה אותו?','אני בפנים.']);
+}
 assert.deepEqual(Film.strikes.map(s => s.who), ['fighter','pip','fighter','pip']);
 assert.ok(Film.strikes.slice(1).every((s,i) => s.t > Film.strikes[i].t + Film.strikes[i].dur));
 for (const s of Film.strikes) assert.equal(Film.punch(s.who,s.t+.1).move,s.move);
 assert.equal(Film.angle(0),0);
-assert.ok(Film.angle(7.4) > 0 && Film.angle(8.6) < 0);
-const rest = Bag.sample(0), copy = JSON.stringify(rest), sample = Film.bagPose(rest,7.5);
+assert.ok(Film.angle(Film.strikes[0].t+.4) > 0 && Film.angle(Film.strikes[1].t+.4) < 0);
+const rest = Bag.sample(0), copy = JSON.stringify(rest), sample = Film.bagPose(rest,Film.strikes[0].t+.5);
 assert.equal(sample.links.length,rest.links.length); assert.equal(JSON.stringify(rest),copy);
 assert.ok(sample.links.flatMap(l => [...l.p,...l.d]).every(Number.isFinite));
 for (const file of ['index.html', 'offline-manifest.json']) assert.ok(fs.readFileSync(path.join(ROOT,file),'utf8').includes('adventure/story/gym-return-core.js?v='));
 console.log('PASS gym return scripts: both timelines, alternate strikes, bag response, localization and story wiring');
 
+if(process.env.GOTR_GYM_SCRIPT_ONLY==='1')process.exit(0);
 let chromium;
 try { ({ chromium } = require('playwright')); }
 catch {
@@ -48,7 +76,7 @@ const server = http.createServer((req,res) => {
   await new Promise(r => server.listen(0,'127.0.0.1',r));
   let browser;
   try {
-    browser = await chromium.launch({args:['--no-sandbox','--enable-unsafe-swiftshader']});
+    browser = await chromium.launch({executablePath:process.env.GOTR_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--enable-unsafe-swiftshader']});
     for (const [step,id] of Object.entries(sceneIds)) {
       const page = await browser.newPage({viewport:{width:402,height:690},hasTouch:true,isMobile:true});
       const wait = (f,x) => page.waitForFunction(f,x,{timeout:60000});
@@ -120,9 +148,9 @@ const server = http.createServer((req,res) => {
             else frame(delta);
           };
           window.__gymResumeFrame = () => { run.frame = frame; };
-        },step === 'bag_drill' ? 7.18 : 7.25);
+        },step === 'bag_drill' ? Film.strikes[0].t+.18 : 3.95);
       }
-      for (let line = 0; line < 2; line++) {
+      for (let line = 0; line < Film.scenes[id].lines.length; line++) {
         try {
           await page.waitForFunction(line => DreamScenes.debug?.lineIndex === line && DreamScenes.debug?.waiting,line,{timeout:100000});
         } catch (failure) {
@@ -131,7 +159,7 @@ const server = http.createServer((req,res) => {
           throw failure;
         }
         console.log('Ready for real touch at dialogue ' + line + ': ' + id);
-        if (line === 1) await page.evaluate(() => { window.__gymPlayback.timeScale = 4; });
+        if (line === Film.scenes[id].lines.length-1) await page.evaluate(() => { window.__gymPlayback.timeScale = 4; });
         await tapAt('dialog.dream-scene');
       }
       if (process.env.GOTR_GYM_ARTIFACTS) {
@@ -141,9 +169,9 @@ const server = http.createServer((req,res) => {
         finally { await page.evaluate(() => window.__gymResumeFrame()); }
       }
       if (step === 'bag_drill') {
-        await wait(() => DreamScenes.debug?.t >= 8.4 && window.__gymMotion.positive && window.__gymMotion.negative);
+        await wait(() => DreamScenes.debug?.t >= 18.45 && window.__gymMotion.positive && window.__gymMotion.negative);
       } else {
-        await wait(() => DreamScenes.debug?.t >= 7.1 && DreamScenes.debug?.rigs.fighter.root.position.z < 2.75);
+        await wait(() => DreamScenes.debug?.t >= 3.6 && DreamScenes.debug?.rigs.fighter.root.position.z > -2.4);
       }
       assert.equal(await page.evaluate(() => window.__gymTraining.length),0,'the drill starts only after the tail');
       console.log('PASS witnessed real touch-through and post-dialogue motion: ' + id);

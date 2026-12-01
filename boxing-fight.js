@@ -1,6 +1,7 @@
 /* Local autonomous bout. Random decisions; only observed contacts earn points. */
 (() => {
  const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),actors=['lion','rabbit'];
+ const brickFinale=Object.freeze({stopAt:52,holdUntil:28,hit:.72,length:2.9});
  const other=a=>a==='lion'?'rabbit':'lion';
  const moves=['jab','cross','hook','rear_hook','uppercut','rear_uppercut'];
  // Short tactical phrases permit defensive reads between strikes. Targets are
@@ -26,10 +27,10 @@
  const finishers={sunday_punch:{id:'sunday_punch',move:'rear_uppercut',target:'head',hurt:50,duration:1.32,hold:5.3,stamina:.10,read:.30,opening:.75}};
  const presets={three:{rounds:3,roundSeconds:20,restSeconds:20},club:{rounds:2,roundSeconds:20,restSeconds:20},six:{rounds:1,roundSeconds:40,restSeconds:10},title:{rounds:1,roundSeconds:60,restSeconds:10},exhibition:{rounds:2,roundSeconds:20,restSeconds:20},quick:{rounds:1,roundSeconds:20,restSeconds:0}};
  class BoxingFight {
-  constructor({seed=1,preset='club',rounds,roundSeconds,restSeconds,careerStats,careerActor,adventureEdge,finishers:owned}={}){
+  constructor({seed=1,preset='club',rounds,roundSeconds,restSeconds,careerStats,careerActor,adventureEdge,scriptFirstBrick=false,finishers:owned}={}){
    this.seed=seed>>>0;this.state=this.seed;this.preset=preset;Object.assign(this,presets[preset]||presets.club);
    if(rounds!=null)this.rounds=rounds;if(roundSeconds!=null)this.roundSeconds=roundSeconds;if(restSeconds!=null)this.restSeconds=restSeconds;
-   this.knockdownSeconds=5.6;
+   this.knockdownSeconds=5.6;this.firstBrickFighter=scriptFirstBrick&&actors.includes(careerActor)?careerActor:null;
    this.time=0;this.phase='intro';this.phaseTime=0;this.round=1;this.roundTime=0;this.eventId=0;this.actionId=0;this.events=[];this.history=[];this.roundStats={lion:empty(),rabbit:empty()};this.totals={lion:empty(),rabbit:empty()};this.seen=new Set();this.result=null;
    this.cards=[{name:'Judge 1',weights:[1,.08,.18,.003],rounds:[]},{name:'Judge 2',weights:[1.04,.16,.09,.002],rounds:[]},{name:'Judge 3',weights:[.98,.05,.25,.005],rounds:[]}];
    this.fighters={};for(const actor of actors)this.fighters[actor]={actor,condition:100,stamina:1,stun:0,down:0,action:null,next:0,plan:[],tactic:actor==='lion'?'pressure':'outside',skill:.78+this.random()*.18,power:.85+this.random()*.3,tempo:.85+this.random()*.3,reaction:null,damage:{left:0,right:0,body:0}};
@@ -159,6 +160,14 @@
     else f.action={id:++this.actionId,actor,move:next.move,start:this.time,duration:.45+this.random()*.28,attack:false,defend:next.move!=='step',defenceSide:this.random()<.5?-1:1,stepDirection:this.random()<.5?-1:1,stepAdvance:f.tactic==='outside'?-.35:.25};
    }
   }
+  firstBrickFinale(){
+   const fallen=this.firstBrickFighter,striker=other(fallen);
+   this.storyFinale={fallen,striker,hit:brickFinale.hit,length:brickFinale.length,started:this.time};
+   this.phase='story-finale';this.phaseTime=0;this.finisherKO=null;this.downActor=null;
+   for(const a of actors){const f=this.fighters[a];f.action=null;f.plan=[];f.pendingDown=false;f.down=0;this.stopBurst(a);}
+   this.playerQueue=[];this.playerCombo=null;this.pendingPlayerCombo=null;
+   this.emit('story-finale-start',{actor:striker,receiver:fallen});
+  }
   advance(dt){
    if(!(dt>0))return;this.time+=dt;if(!this.finisherHold())this.phaseTime+=dt;
    if(this.phase!=='round'){this.playerQueue=[];this.playerCombo=null;this.pendingPlayerCombo=null;}
@@ -167,10 +176,30 @@
    if(this.phase==='rest'){if(this.phaseTime>=this.restSeconds){this.round++;this.roundTime=0;this.roundStats={lion:empty(),rabbit:empty()};for(const a of actors){this.fighters[a].action=null;this.fighters[a].plan=[];this.fighters[a].next=this.time+.15+this.random()*.2;this.fighters[a].condition=Math.min(100,this.fighters[a].condition+4);}this.phase='round';this.phaseTime=0;this.bellStart();}return;}
    if(this.phase==='scoring'){if(this.phaseTime>=10){this.phase='ceremony';this.phaseTime=0;this.emit('announcement',{result:this.result});}return;}
    if(this.phase==='ceremony')return;
+   if(this.phase==='story-finale'){
+    const f=this.storyFinale;
+    if(this.phaseTime>=f.hit&&!f.landed){
+     f.landed=true;this.fighters[f.fallen].down=1;this.fighters[f.fallen].condition=0;
+     this.emit('story-finale-hit',{actor:f.striker,receiver:f.fallen});
+    }
+    if(this.phaseTime>=f.length)this.finish(f.striker,'KO');
+    return;
+   }
+   if(this.firstBrickFighter){
+    // Even if either health meter reaches zero early, the first spar stays
+    // playable. The turn is authored; don't award a win or fire the bell
+    // until the filmed hit and fall have completed.
+    const tired=actors.some(a=>this.fighters[a].condition<=0);
+    const trigger=Math.min(brickFinale.stopAt,this.roundSeconds-3);
+    const min=Math.min(brickFinale.holdUntil,trigger);
+    if(this.phase==='round'&&(this.roundTime+dt>=trigger||tired&&this.roundTime+dt>=min)){this.firstBrickFinale();return;}
+    for(const a of actors)this.fighters[a].condition=Math.max(1,this.fighters[a].condition);
+   }
+
    if(this.phase==='count'){
     this.roundTime+=dt;
     if(this.phaseTime>=this.knockdownSeconds){const f=this.fighters[this.downActor];f.down=0;f.stun=0;f.action=null;f.next=this.time+.25;this.fighters[other(this.downActor)].next=this.time+.45;
-     if(f.condition<8)this.finish(other(this.downActor),'TKO');else {this.phase='round';this.phaseTime=0;if(this.roundTime>=this.roundSeconds)this.endRound();}}
+     if(f.condition<8&&!this.firstBrickFighter)this.finish(other(this.downActor),'TKO');else {this.phase='round';this.phaseTime=0;if(this.roundTime>=this.roundSeconds)this.endRound();}}
     return;
    }
    const stopped=actors.filter(a=>this.fighters[a].condition<=0);if(stopped.length){for(const actor of stopped)this.fighters[actor].down=1;this.finish(stopped.length===1?other(stopped[0]):null,'KO');return;}
@@ -227,7 +256,13 @@
   endRound(){this.scoreRound();if(this.round<this.rounds)this.emit('bell',{kind:'end'});for(const a of actors){this.fighters[a].action=null;this.stopBurst(a);}
    if(this.round>=this.rounds){if(this.preset==='quick'){const delta=this.fighters.lion.condition-this.fighters.rabbit.condition;this.finish(Math.abs(delta)<=2?null:delta>0?'lion':'rabbit','health',false);}else this.finish(null,'points',false);}else {this.phase='rest';this.phaseTime=0;}}
   finish(winner,method='points',scorePartial=true){
-   if(this.result)return;if(scorePartial&&this.roundStats.lion.thrown+this.roundStats.rabbit.thrown>0)this.scoreRound();
+   if(this.result)return;
+   if(this.firstBrickFighter&&this.phase!=='story-finale'){this.firstBrickFinale();return;}
+   if(this.firstBrickFighter){
+    if(this.phaseTime<this.storyFinale.length)return;
+    winner=this.storyFinale.striker;method='KO';
+   }
+   if(scorePartial&&this.roundStats.lion.thrown+this.roundStats.rabbit.thrown>0)this.scoreRound();
    const cards=this.cards.map(c=>({name:c.name,totals:c.rounds.reduce((t,r)=>[t[0]+r.scores[0],t[1]+r.scores[1]],[0,0]),rounds:c.rounds}));
    const votes=cards.map(c=>c.totals[0]===c.totals[1]?null:c.totals[0]>c.totals[1]?'lion':'rabbit');
    if(method==='points'){const l=votes.filter(v=>v==='lion').length,r=votes.filter(v=>v==='rabbit').length;winner=l>=2?'lion':r>=2?'rabbit':null;}

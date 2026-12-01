@@ -50,6 +50,7 @@
       if (a.rig === 'fighter') { if (fit && fit !== 'kit') who.push({ who: e?.coach?.species === 'rabbit' ? 'rabbit' : 'lion', wraps: fit === 'track_wraps' }); }
       else if (BARE.includes(a.rig)) who.push(a.rig);
     }
+    if (scene0.finaleStage === 'outro') who.push('bulldog', 'rabbit', { who: e?.coach?.species === 'rabbit' ? 'rabbit' : 'lion', wraps: true });
     try { P.prefetch(who, { prio }); } catch (x) { /* paws are optional */ }
   }
   const MARKET_MODELS = ['hazelStall', 'tree', 'props', 'marketProps'], FILM_PIXELS = 1920 * 1080 * 1.2;
@@ -99,27 +100,31 @@
     // GOTR-0122 story walks: opts.until ends the film early (the arrival film ends once the Fighter has stepped off the bus and
     // sets off; the player walks on to the gym in the town). Replaces the ?walkPrototype=1 in-film walk (street-walk.js).
     const cut = opts.until > 0 && opts.until < scene0.duration; if (cut) scene0 = { ...scene0, duration: opts.until };
-    const price = opts.price ?? window.GameDomain?.gear?.find(x => x.id === 'heavy_bag')?.price ?? 90; if (window.MarketCore) scene0 = window.MarketCore.fill(scene0, price); // GOTR-0096: the reward and the shop name the price
+    const bagItem=window.GameDomain?.gear?.find(x=>x.id==='heavy_bag'),price=opts.price??bagItem?.price??90;
+    if(window.MarketCore)scene0=window.MarketCore.fill(scene0,price,bagItem?.listPrice);
     if (!e?.renderer || !e.coach?.update || !window.StorySets || !Cast() || !Pose()) return fail('engine not ready');
     if (current) current.finish({ skipped: true, replaced: true });
     if (window.StoryScenes?.playing && window.StoryScenes.playing !== id) window.StoryScenes.stop();
     if (e.fightIQDemo) return fail('busy');
-    window.DreamSets?.register(); window.MarketSets?.register();
+    window.DreamSets?.register(); window.MarketSets?.register(); window.OvernightSets?.register();
     pawsFor(scene0, e, 1); // GOTR-0100 follow-up: the film's paws first in the worker queue, while its set and city models load
     const reduced = opts.reducedMotion ?? !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, w = W[lang()];
     // ---- overlay: bars, subtitle in the bottom bar, Skip
-    const d = el('dialog', 'story-scene dream-scene'); d.dir = 'ltr'; d.dataset.kind = 'dream'; d.dataset.tap = String(!!scene0.tap);
+    const d = el('dialog', 'story-scene dream-scene'); d.dir = 'ltr'; d.lang=lang(); d.dataset.kind = 'dream'; d.dataset.tap = String(!!scene0.tap);
     const host = el('div', 'story-host'), busy = el('div', 'story-busy', '…'), fade = el('div', 'dream-fade'), sub = el('div', 'dream-sub'), name = el('strong', 'dream-name'), text = el('p', 'dream-text'), more = el('span', 'dream-more', '▸'), skip = el('button', 'dream-skip', w.skip + ' ▸▸');
+    name.dir=text.dir='auto';
     sub.setAttribute('role', 'status'); sub.setAttribute('aria-live', 'polite'); skip.type = 'button'; more.setAttribute('aria-label', w.next); sub.append(name, text, more);
     // GOTR-0096: the purchase in Otto's Corner is confirmed in the scene: a gold button in the bottom bar, under the line
     const buyBtn = el('button', 'dream-buy', w.buy.replace('{p}', price)); buyBtn.type = 'button'; buyBtn.hidden = true;
     Object.assign(buyBtn.style, { position: 'absolute', insetInlineStart: '50%', transform: 'translateX(-50%)', bottom: 'max(10px, env(safe-area-inset-bottom))', minHeight: '44px', padding: '0 22px', border: '0', borderRadius: '22px', background: 'var(--gr-gold,#f4c152)', color: '#16120a', font: 'inherit', fontSize: '16px', fontWeight: '800', letterSpacing: '.02em', cursor: 'pointer', zIndex: '2', touchAction: 'manipulation' });
     d.append(host, el('div', 'story-vignette'), el('div', 'dream-bar dream-bar-top'), el('div', 'dream-bar dream-bar-bottom'), fade, busy, sub, skip, buyBtn); document.body.append(d);
+    const paintChapter=window.AdventureOldTown?.mountChapterHeading(d,opts.chapterHeading);
 d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.focus({ preventScroll: true });
     const run = { id, closed: false, t: 0, clock: 0, ack: -1, waiting: false, shot: 0, lineIndex: -1, phase: 'load', mapT: 0, bought: !!opts.owned, buying: false };
     current = run;
     let life = null, proxies = [], castWas = [], shadowWas = null, hi = false, perf = { n: 0, dts: [] }, rlook = null, lookPerf = { n: 0, dts: [] }, sunDir = null;
-    let set = null, scene = null, camera = null, borrowed = [], rigs = {}, stageMove = null, oldFit = null, blobs = [], floorBag = null, map = null, mapScene = null, mapCam = null, lineKey = '', lineAt = 0, ended = false, props = null, gymBagBase = null;
+    let overnightStage = null;
+    let finale = null, set = null, scene = null, camera = null, borrowed = [], rigs = {}, stageMove = null, oldFit = null, blobs = [], floorBag = null, map = null, mapScene = null, mapCam = null, lineKey = '', lineAt = 0, ended = false, props = null, gymBagBase = null;
     let ottoVisual = null, ottoWasDrawn = false, ratioWas = null;
     function releaseOtto() {
       try { ottoVisual?.detach(); } catch (x) { console.warn('otto art cleanup', x); }
@@ -141,6 +146,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
     function cleanup() {
       if (e.fightIQDemo === run) e.fightIQDemo = null;
       releaseOtto();
+      finale?.dispose?.(); finale = null;
       props?.dispose(); props = null;
       try { life?.dispose(); } catch { /* gone */ } life = null; for (const p of proxies) p.userData.dispose(); proxies = []; for (const [o, v, r] of castWas) { o.castShadow = v; o.receiveShadow = r; } castWas = [];
       if (shadowWas) { Object.assign(e.renderer.shadowMap, shadowWas); shadowWas = null; }
@@ -150,6 +156,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       if (floorBag) { scene?.remove(floorBag); floorBag.geometry.dispose(); floorBag = null; }
       try { map?.dispose(); } catch { /* already gone */ } map = null; mapScene = null;
       try { rlook?.dispose(); } catch (x) { console.warn('render look', x); } rlook = null;
+      overnightStage?.dispose(); overnightStage = null;
       set?.dispose(); set = null;
       if (ratioWas) { e.renderer.setPixelRatio(ratioWas); ratioWas = null; }
       if (stageMove) { stageMove.placeholder.replaceWith(stageMove.stage); stageMove.stage.classList.remove('game-preview-live', 'story-live'); stageMove.stage.style.pointerEvents = stageMove.pe; stageMove = null; window.dispatchEvent(new Event('resize')); }
@@ -165,7 +172,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       run.ack = i; run.waiting = false;
       const next = scene0.lines[i + 1];
       // Gym films stage action after the closing subtitle. Other conversation films retain their existing tap-to-close behavior.
-      if (next || !scene0.playTailAfterDialogue) run.t = Math.max(run.t, next ? next.t : scene0.duration);
+      if (!scene0.playDialogueGaps && (next || !scene0.playTailAfterDialogue)) run.t = Math.max(run.t, next ? next.t : scene0.duration);
     };
     const onKey = ev => { if (ev.key === 'Escape') { ev.preventDefault(); if(!run.buying)finish({ skipped: true }); } else if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); advance(); } };
     window.addEventListener('keydown', onKey);
@@ -206,6 +213,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       if (set.objects.city?.bus && C.withCity) scene0 = C.withCity(scene0);
       if (scene0.gymStrikes && set.objects.oldBag?.state === 'new') gymBagBase = set.objects.oldBag.sample;
       if (scene0.set === 'dream_gym') tuneInterior(scene0.evening); else if (set.objects.tune) set.objects.tune(scene, set); else if (scene.fog) { scene.fog.near = 34; scene.fog.far = 210; } // the towers down the street stay readable through the haze
+      overnightStage = window.OvernightSets?.mount(scene0, set);
       for (const [key, a] of Object.entries(scene0.actors)) {
         const c = a.rig === 'fighter' ? e.coach : Cast().rig(a.rig, e); if (!c) throw Error('rig ' + a.rig);
         borrowed.push(borrow(c)); scene.add(c.root); c.root.visible = true; c.root.rotation.set(0, 0, 0); c.root.scale.set(-1, 1, 1); c.maneInitialized = false; rigs[key] = c; // always the mirrored root (GOTR-0074): a rig taken out of a bout has scale 1 inside the mirrored ring cast and would tear (GOTR-0085) Pose().reset(c);
@@ -217,6 +225,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
         try { ottoVisual = window.OttoCivilian?.attach(id, 'otto', rigs.otto); }
         catch (x) { console.warn('otto art unavailable; keeping stock rig', x); }
       }
+      if (scene0.finaleStage) finale = window.ChapterFinaleStage?.create({scene, rigs, kind:scene0.finaleStage});
       if (scene0.carry && window.MarketProps) props = window.MarketProps.create({ scene, set, rigs, carry: scene0.carry });
       if (street && window.StreetLife) { // GOTR-0097: a living street; the characters cast their sun shadow through a light stand-in
         // (fuller than the body, so the body does not receive shadows while it is used: it would shade itself)
@@ -304,6 +313,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
     function frame(delta) {
       if (run.closed) return;
       const realtime = Math.min(Math.max(delta || 0, 0), .05), dt = realtime * (opts.timeScale || 1); run.clock += dt;
+      paintChapter?.(run.skipping||run.t>2?-1:run.clock);
       if (run.phase === 'map') return mapFrame(dt);
       if (run.fadeIn > 0) { run.fadeIn -= dt; fade.style.opacity = String(clamp(run.fadeIn / .7)); }
       // the timeline: runs on, except that a conversation waits at each line for a tap
@@ -315,19 +325,29 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       if (scene0.tap && run.t >= limit && limit < scene0.duration && !atBuy) run.waiting = true;
       buyBtn.hidden = !(atBuy && run.t >= limit && !run.closed); sub.style.paddingBottom = buyBtn.hidden ? '' : '52px'; // the line sits above the Buy button
       const s = C.sample(scene0, run.t);
+      overnightStage?.frame(s.props.lighting?.[0] ?? 0, s.t);
+      if (overnightStage && rigs.fighter) {
+        const fit = s.t >= scene0.overnightKitAt ? 'kit' : 'street';
+        if (overnightStage.fighterFit !== fit) { Cast().outfit(rigs.fighter, fit); overnightStage.fighterFit = fit; }
+      }
       run.shot = s.camera.shot; run.lineIndex = s.lineIndex;
       // lines
       const l = s.line, key = l ? s.lineIndex + '|' + lang() : '';
-      if (key !== lineKey) { lineKey = key; lineAt = run.clock; sub.dataset.who = l ? l.who : ''; name.textContent = l ? speaker(l.who, e) : ''; text.textContent = l ? l.text[lang()] || l.text.en : ''; sub.classList.remove('in'); if (l) { void sub.offsetWidth; sub.classList.add('in'); } }
+      if (key !== lineKey) { d.lang=lang(); lineKey = key; lineAt = run.clock; sub.dataset.who = l ? l.who : ''; name.textContent = l ? speaker(l.who, e) : ''; text.textContent = l ? l.text[lang()] || l.text.en : ''; sub.classList.remove('in'); if (l) { void sub.offsetWidth; sub.classList.add('in'); } }
       sub.dataset.wait = String(run.waiting);
       const talking = l && run.clock - lineAt < Math.min(3, .6 + (l.text[lang()] || l.text.en).length * .055) ? l.who : null;
       // actors
       let ottoState = null;
+      finale?.before?.(run.t);
       for (const [k, a] of Object.entries(s.actors)) {
         const c = rigs[k]; if (!c) continue; c.root.visible = a.act !== 'off'; if (!c.root.visible) continue;
         // turn in place: the body comes round over a few steps of time instead of snapping to the new direction
         let ry = a.ry; const prev = turn.get(c); if (prev != null && dt > 0) { let d = a.ry - prev; d = Math.atan2(Math.sin(d), Math.cos(d)); ry = prev + d * (1 - Math.exp(-dt * (a.walking ? 9 : 5))); } turn.set(c, ry);
         c.root.position.set(a.x, a.y || 0, a.z); c.root.rotation.set(0, ry, 0); c.root.updateMatrixWorld(true);
+        const fitHands = scene0.gymHanging && window.GymReturnCore?.handTargets(run.t, k, s.actors);
+        const fitReach = fitHands?.length ? Object.fromEntries(fitHands.map(({side,at,w}) =>
+          [side, { at: rig => rig.root.worldToLocal(new THREE.Vector3(...at)).toArray(), w,
+            pole: [side === 'L' ? -.82 : .82,-.47,-.12], palm: [side === 'L' ? 1 : -1,.12,0], turn: .62, paw:'grip' }])) : null;
         const gymPunch = scene0.gymStrikes && window.GymReturnCore?.punch(k, run.t);
         if (gymPunch) {
           c.update(gymPunch.phase * 1.22, gymPunch.move, 'one_two', { simulationTime: run.clock, keepFaceClear: true, guardCover: 1, power: 1.15, recoil: 0, advance: 0, contactDrive: 0 });
@@ -338,13 +358,14 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
           Pose().reset(c);
         } else if (a.act !== 'jacketoff' && c.castFight && jacketAt[k] != null && Cast().market) { // before / after Fang's jacket beat, whatever the playback jumped over
           const J = window.MarketCore?.JACKET_T || 2.2; if (run.t >= jacketAt[k] + J) { if (c.castWear !== 'fight' || !c.castJacketGround?.visible) Cast().market.jacketOff(c, 1); } else if (run.t < jacketAt[k] && c.castWear !== 'jacket') Cast().market.wear(c, 'jacket');
-          Pose().civil(c, { t: run.clock, dt, plant: !!scene0.plant, dist: a.dist, walk: a.walking ? 1 : 0, arms: a.arms || {}, reach: props?.reach(k, run.t), look: lookFor(a, k, s), lean: a.lean || 0, drop: a.drop || 0, talk: talking === k ? 1 : 0, listen: talking && talking !== k ? 1 : 0, nod: 0 });
+          Pose().civil(c, { t: run.clock, dt, plant: !!scene0.plant, dist: a.dist, walk: a.walking ? 1 : 0, arms: a.arms || {}, reach: finale?.reach?.(k,run.t) ?? props?.reach(k, run.t), look: lookFor(a, k, s), lean: a.lean || 0, drop: a.drop || 0, talk: talking === k ? 1 : 0, listen: talking && talking !== k ? 1 : 0, nod: 0 });
         } else if (a.act === 'jacketoff' && Cast().market?.jacketOff) {
           const u = clamp(a.actT / (window.MarketCore?.JACKET_T || 2.2)), p = Cast().market.jacketOff(c, u) || {}; // Fang, before the street fight
           Pose().civil(c, { t: run.clock, dt, plant: !!scene0.plant, dist: a.dist, walk: 0, arms: p.arms || {}, look: p.look || lookFor(a, k, s), lean: p.lean || 0, talk: talking === k ? 1 : 0, listen: talking && talking !== k ? 1 : 0, nod: 0 });
         } else {
           const tired = a.act === 'tired';
-          const state = { t: run.clock, dt, plant: !!scene0.plant, dist: a.dist, ground: scene0.ground ? (gx, gz) => C.groundAt(scene0, gx, gz, run.t) : null, walk: a.walking ? 1 : 0, arms: a.arms || {}, reach: props?.reach(k, run.t), look: lookFor(a, k, s), lean: (a.lean || 0) + (tired ? .03 * Math.sin(run.clock * 3.4) : 0), drop: a.drop || 0, talk: talking === k ? 1 : 0, listen: talking && talking !== k ? 1 : 0, nod: 0 };
+          const state = { t: run.clock, dt, plant: !!scene0.plant, dist: a.dist, ground: scene0.ground ? (gx, gz) => C.groundAt(scene0, gx, gz, run.t) : null, walk: a.walking ? 1 : 0, arms: a.arms || {}, reach: finale?.reach?.(k,run.t) ?? props?.reach(k, run.t), look: lookFor(a, k, s), lean: (a.lean || 0) + (tired ? .03 * Math.sin(run.clock * 3.4) : 0), drop: a.drop || 0, talk: talking === k ? 1 : 0, listen: talking && talking !== k ? 1 : 0, nod: 0 };
+          if (fitReach) state.reach = fitReach;
           if (k === 'bruno' && scene0.naturalBruno && !a.walking) {
             // On the floor marks, shift a little weight under his ribs, not a rigid mirrored pose.
             // A held line is still alive (clock), without restarting the speech gesture or moving the feet.
@@ -357,8 +378,20 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       }
       // props, bag
       props?.frame(run.t, dt);
+      finale?.frame?.(run.t,dt);
       const o = set.objects;
-      if (gymBagBase) o.oldBag.pose(window.GymReturnCore.bagPose(gymBagBase, run.t));
+      if (gymBagBase) {
+        const staged = scene0.gymHanging && run.t < 8.7;
+        if (staged) {
+          const p = window.GymReturnCore.hanging(run.t, s.actors.fighter), base = gymBagBase.bag;
+          const g = o.oldBag.bag.group;
+          o.oldBag.pose({ ...gymBagBase, bag: { ...base, y:p.y, th:0, s:0, w:0 } });
+          g.position.set(p.x,p.y,p.z);
+          g.rotateX(Math.PI*.5*p.lay);
+        } else {
+          o.oldBag.pose(window.GymReturnCore.bagPose(gymBagBase, run.t));
+        }
+      }
       if (o.bus && s.props.bus) o.bus.position.x = s.props.bus[0];
       if (o.doors && s.props.doors) for (const m of o.doors) m.position.x = m.userData.shut + (m.userData.open - m.userData.shut) * smooth(s.props.doors[0]);
       if (s.bag && rigs.fighter) { Cast().bag(rigs.fighter, s.bag.on === 'shoulder' && rigs.fighter.root.visible ? 'shoulder' : 'off'); if (floorBag) { floorBag.visible = s.bag.on === 'floor'; if (floorBag.visible) { floorBag.position.set(s.bag.at[0], .135, s.bag.at[1]); floorBag.rotation.y = s.bag.at[2] || 0; } } }

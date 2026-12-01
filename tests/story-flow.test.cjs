@@ -9,13 +9,13 @@ const F = require('../adventure/story-flow.js');
 const g0 = () => ({ adventure: A.fresh() });
 const rec = (g, id, value) => A.recordMission(g, id, value, true);
 const ev = (g, step, outcome) => A.recordStory(g, step, outcome);
-const DREAM = ['dream_arrival', 'dream_gym_talk', 'first_brick', 'clean_gym', 'night_shadow', 'night_bag', 'dream_apology', 'market_robber', 'buy_heavy_bag', 'bag_drill', 'fight_prep', 'docks_fight', 'advanced_training', 'brick'];
+const DREAM = ['dream_arrival', 'dream_gym_talk', 'first_brick', 'clean_gym', 'night_shadow', 'night_bag', 'dream_apology', 'market_robber', 'buy_heavy_bag', 'bag_drill', 'fight_prep', 'docks_fight', 'advanced_training', 'fair_kai', 'fair_back_gym', 'morning_prep', 'brick'];
 
 // Ordering: chapter 1 is the script's 13 numbered beats (0-12) plus the required gym shift after the first Brick fight; ids match the save list.
 {
   const st = F.state(g0(), 1);
   assert.deepEqual(st.main.map(s => s.id), DREAM); assert.deepEqual(A.dreamSteps, DREAM.filter(id => id !== 'clean_gym'), 'historical save mapping retains its exact indices');
-  assert.deepEqual(st.main.map(s => s.beat), [0, 1, 2, 'A', 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  assert.deepEqual(st.main.map(s => s.beat), [0, 1, 2, 'A', 3, 4, 5, 6, 7, 8, 9, 10, 11, undefined, undefined, undefined, 12]);
   assert.equal(F.find('clean_gym').side, undefined, 'the first shift is a main step');
   assert.equal(st.boss.id, 'brick'); assert.equal(F.chapters[1].coach, 'bruno');
   assert.deepEqual(F.state(g0(), 2).main.map(s => s.id), ['curb_footwork', 'clean_hands', 'kids_skateboard', 'rooftop_balloons', 'whistle_chase', 'grandma_groceries', 'crowd_circle', 'king_hyena']);
@@ -27,7 +27,7 @@ const DREAM = ['dream_arrival', 'dream_gym_talk', 'first_brick', 'clean_gym', 'n
 // A fresh profile: beat 0 is the only current step; nothing later can start; the events must be played in order.
 {
   const g = g0(), st = F.state(g, 1);
-  assert.equal(st.current.id, 'dream_arrival'); assert.equal(st.total, 14); assert.ok(st.main.slice(1).every(s => s.status === 'locked'));
+  assert.equal(st.current.id, 'dream_arrival'); assert.equal(st.total, 17); assert.ok(st.main.slice(1).every(s => s.status === 'locked'));
   assert.ok(st.side.every(s => s.status === 'hidden'));
   assert.equal(F.playable(g, 'first_brick'), false); assert.equal(F.chapterOpen(g, 2), false);
   assert.throws(() => ev(g, 'dream_gym_talk'), /before this one/, 'the talk needs the arrival first');
@@ -55,8 +55,8 @@ const DREAM = ['dream_arrival', 'dream_gym_talk', 'first_brick', 'clean_gym', 'n
   ev(g, 'first_brick', 'won'); assert.equal(F.firstBrick(g), 'lost', 'a replay keeps the first result');
   assert.ok(/Lost to Brick/.test(F.journal(g).find(j => j.id === 'first_brick').text));
   // Bruno's later lines follow the first fight.
-  assert.ok(/put me down/.test(S.pick('night_shadow', 'intro', 'lost')[0].text.en)); assert.ok(/lucky win/.test(S.pick('night_shadow', 'intro', 'won')[0].text.en));
-  assert.ok(/Brick put you down/.test(S.pick('bag_drill', 'outro', 'lost')[0].text.en)); assert.ok(/You beat Brick/.test(S.pick('bag_drill', 'outro', 'won')[0].text.en));
+  assert.ok(/Move first/.test(S.pick('night_shadow', 'intro', 'lost')[0].text.en)); assert.ok(/lucky win/.test(S.pick('night_shadow', 'intro', 'won')[0].text.en));
+  assert.ok(/mitts/.test(S.pick('fight_prep', 'intro', 'lost')[0].text.en));
   const w = g0(); ev(w, 'dream_arrival'); ev(w, 'dream_gym_talk'); ev(w, 'first_brick', 'won');
   assert.equal(F.firstBrick(w), 'won'); assert.equal(F.nextAfter(w,'first_brick'),'clean_gym'); assert.ok(/Beat Brick on the first day/.test(F.journal(w).find(j => j.id === 'first_brick').text));
 }
@@ -142,11 +142,22 @@ const DREAM = ['dream_arrival', 'dream_gym_talk', 'first_brick', 'clean_gym', 'n
 // Boss gate at the rematch: below Brick's entry level the advice names the level, the missing stars and the steps to replay.
 {
   const g = g0();
-  for (const s of F.state(g, 1).main.filter(s => !s.boss)) s.event ? ev(g, s.id, s.id === 'first_brick' ? 'lost' : 'won') : rec(g, s.id, A.missions.find(m => m.id === s.id).thresholds[0]);
-  const st = F.state(g, 1); assert.equal(st.current.id, 'brick'); assert.equal(st.maxStars, 18, 'five measured beats + side job A, 3 stars each');
-  const gt = F.gate(g, 1); assert.equal(A.level(g), 2, "6 stars = Level 2"); assert.equal(gt.need, 5); assert.equal(gt.stars, F.starsToLevel(g, 5)); assert.equal(gt.ready, true);
-  assert.equal(gt.steps.length, 2); assert.ok(gt.steps.every(id => F.playable(g, id) && !F.find(id).event), 'advice names measured steps');
-  A.recordBoss(g, 'brick', true, true);
+  for (const s of F.state(g, 1).main.filter(s => !s.boss && !['fair_kai','fair_back_gym','morning_prep'].includes(s.id))) s.event ? ev(g, s.id, s.id === 'first_brick' ? 'lost' : 'won') : rec(g, s.id, A.missions.find(m => m.id === s.id).thresholds[0]);
+  const phase = () => F.state(g, 1).current.id;
+  assert.equal(phase(), 'fair_kai');
+  assert.equal(F.playable(g,'brick'),false);
+  assert.throws(()=>ev(g,'fair_back_gym'),/before this one/);
+  ev(g,'fair_kai'); assert.equal(phase(),'fair_back_gym');
+  ev(g,'fair_back_gym'); assert.equal(phase(),'morning_prep');
+  assert.equal(A.canChallenge(g,'brick',false),false);
+  rec(g,'morning_prep',5); assert.equal(phase(),'morning_prep');
+  rec(g,'morning_prep',6); assert.equal(phase(),'brick');
+  assert.equal(F.state(g,1).maxStars,21);
+  assert.ok(A.level(g)<5);
+  assert.equal(F.gate(g,1),null,'the finished morning session qualifies for the scripted rematch');
+  A.recordBoss(g,'brick',false,false);
+  assert.equal(phase(),'brick','an actual rematch loss does not finish the chapter');
+  A.recordBoss(g, 'brick', true, false); A.validate(g.adventure);
   assert.equal(F.state(g, 1).complete, true); assert.equal(F.chapterOpen(g, 2), true); assert.equal(F.nextAfter(g, 'brick'), 'curb_footwork');
   assert.ok(/whole neighbourhood/.test(F.journal(g).pop().text));
 }
@@ -156,16 +167,16 @@ for (const n of [1, 2]) for (const s of F.all(n)) for (const k of ['title', 'why
   if (!s[k]) { assert.notEqual(k, 'title'); continue; }
   for (const lang of ['en', 'he', 'ru']) { const t = s[k][lang]; assert.ok(t && t.length < 240, s.id + ' ' + k + ' ' + lang); if (lang !== 'en') assert.ok(!latin(t), s.id + ' ' + k + ' ' + lang + ': ' + t); }
   if (k === 'why') assert.ok(s.why.en.split(/[.!?]["”]?\s/).length <= (n === 1 ? 2 : 3), s.id + ' why is short');
-  if (n === 1 && k === 'why') assert.ok(s.why.en.length <= 70, s.id + ' one short line: ' + s.why.en.length);
+  if (n === 1 && k === 'why') assert.ok(s.why.en.length <= 88, s.id + ' one short line: ' + s.why.en.length);
 }
 for (const s of F.all(1)) assert.ok(S.who[s.who], s.id + ' has a face for the quest panel');
 // Dialogue for beats 0-12 + side job A: EN/HE/RU, 1-2 sentences, known speakers; "nobody" never names the Fighter or the chapter.
 for (const s of F.all(1)) {
-  const l = S.lines[s.id]; assert.ok(l?.intro?.length && l?.outro?.length, s.id + ' has intro and outro lines');
+  const l = S.lines[s.id]; assert.ok(l?.intro?.length && Array.isArray(l?.outro), s.id + ' has intro and outro lines');
   for (const [kind, list] of Object.entries(l)) for (const line of list) {
-    assert.ok(S.who[line.who], s.id + ' speaker ' + line.who); assert.ok(list.length <= 2, s.id + ' ' + kind);
-    for (const lang of ['en', 'he', 'ru']) { const t = line.text[lang]; assert.ok(t && t.length <= 90, s.id + ' ' + kind + ' ' + lang + ': ' + t); if (lang !== 'en') assert.ok(!latin(t), s.id + ' ' + lang + ': ' + t); }
-    assert.ok(line.text.en.split(/[.!?]\s/).length <= 3, s.id + ' ' + kind + ' is short: ' + line.text.en);
+    assert.ok(S.who[line.who], s.id + ' speaker ' + line.who); assert.ok(list.length <= (s.id==='bag_drill'&&kind==='intro'?7:s.id==='brick'&&kind==='outro'?5:3), s.id + ' ' + kind);
+    for (const lang of ['en', 'he', 'ru']) { const t = line.text[lang]; assert.ok(t && t.length <= 195, s.id + ' ' + kind + ' ' + lang + ': ' + t); if (lang !== 'en') assert.ok(!latin(t), s.id + ' ' + lang + ': ' + t); }
+    assert.ok(line.text.en.split(/[.!?]\s/).length <= 4, s.id + ' ' + kind + ' is short: ' + line.text.en);
   }
 }
 const all1 = JSON.stringify([F.all(1), F.titles, F.opener, ...F.all(1).map(s => S.lines[s.id])]);

@@ -85,9 +85,15 @@
 .adv-goal-line{margin:0;font-size:12px;line-height:1.2;color:var(--gr-text-muted,#9aa7bb)}
 .adv-recap{margin:0;font-size:12px;line-height:1.25;color:var(--gr-text,#f3f6fb);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .adv-primary{min-height:40px;font-size:14px;width:100%}
-.adv-title-card{position:fixed;inset-inline:0;top:34%;z-index:80;text-align:center;font-size:26px;font-weight:800;letter-spacing:.02em;color:#fff;text-shadow:0 2px 6px #000,0 0 18px #000;animation:adv-title 2s ease-in-out forwards;cursor:pointer;padding:0 16px}
-@keyframes adv-title{0%{opacity:0;transform:translateY(8px)}15%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0}}
-@media (prefers-reduced-motion:reduce){.adv-title-card{animation:none}}
+/* Chapter intertitle stays over the map while the film is waiting to start. */
+dialog.adv-title-card[open]{position:fixed;inset:0;margin:0;border:0;width:100vw;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;display:grid;align-content:center;justify-items:center;gap:24px;text-align:center;padding:24px;background:radial-gradient(ellipse at center,#252534,#11121c 69%,#0c0e17);color:#fff0d5}
+.story-chapter-heading{position:absolute;inset:0;z-index:8;pointer-events:none;display:grid;place-items:center;padding:24px;text-align:center;box-sizing:border-box;color:#fff0d5;background:radial-gradient(ellipse at center,#151421dc,#10121aca 68%,#10121acc)}
+.story-chapter-heading[hidden]{display:none}
+.adv-title-card::backdrop{background:#0d0f17}
+.adv-title-heading{font-size:clamp(32px,7vw,60px);font-weight:800;line-height:1.2;text-wrap:balance;letter-spacing:.012em;margin:0;text-shadow:0 3px 18px #0d0f37;animation:adv-title-in .28s ease-out}
+.adv-title-heading::after{content:'';display:block;width:64px;height:2px;margin:20px auto 0;background:#d9a557}
+@keyframes adv-title-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.adv-title-heading{animation:none}}
 .adv-card:not(.open){overflow:hidden;overflow:clip}
 .adv-fact .adv-bust.sp-portrait.adv-fact-face{--sp:26px;width:var(--sp);height:var(--sp);padding:1.5px}
 /* Owner 2026-11-22 (iPhone screenshot): the place card is collapsed by default and must not cover most of the screen; the

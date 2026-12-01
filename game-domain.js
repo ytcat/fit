@@ -39,7 +39,7 @@
  // GOTR-0078 Chapter 1 "The Dream": gym equipment bought in the story (Otto's Corner) and the story's fixed cash rewards. The
  // market reward (beat 6) is defined AS the heavy bag's price, so the reward always buys exactly the bag of beat 7.
  const L3=(en,he,ru)=>({en,he,ru});
- const gear=Object.freeze([Object.freeze({id:'heavy_bag',kind:'gym',price:90,step:'buy_heavy_bag',names:Object.freeze(L3('Heavy bag (Otto\'s Corner)','שק כבד (הפינה של אוטו)','Тяжёлый мешок (лавка Отто)'))})]);
+ const gear=Object.freeze([Object.freeze({id:'heavy_bag',kind:'gym',price:90,listPrice:105,step:'buy_heavy_bag',names:Object.freeze(L3('Heavy bag (Otto\'s Corner)','שק כבד (הפינה של אוטו)','Тяжёлый мешок (лавка Отто)'))})]);
  const gearPurchase=id=>'purchase:gear:'+id,storyRewardId=step=>'story:'+step;
  const storyRewards=Object.freeze({market_robber:gear.find(x=>x.id==='heavy_bag').price,docks_fight:120});
  const ownsGear=(g,id)=>!!g?.ledger?.some(t=>t.id===gearPurchase(id));

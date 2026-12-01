@@ -8,8 +8,8 @@ const win = { FreeWalkCore: Core };
 const context = { window: win, THREE: Three, performance, document: { readyState:'loading', addEventListener() {} } };
 vm.runInNewContext(fs.readFileSync(path.join(base,'adventure/story/dream-pose.js'), 'utf8'), context);
 const f = fs.readFileSync(path.join(root,'adventure/free-walk/free-walk.js'), 'utf8'), tail = f.lastIndexOf('})();');
-vm.runInNewContext(f.slice(0, tail) + 'window.touchTest={touchInput,bindMovement,movementIntent,step,setRun(r){run=r}};' + f.slice(tail), context);
-const {touchInput, bindMovement, movementIntent, step, setRun} = win.touchTest;
+vm.runInNewContext(f.slice(0, tail) + 'window.touchTest={touchInput,cameraStick,bindMovement,movementIntent,stepTouchSprint,stepLookStick,step,setRun(r){run=r}};' + f.slice(tail), context);
+const {touchInput, cameraStick, bindMovement, movementIntent, stepTouchSprint, stepLookStick, step, setRun} = win.touchTest;
 const near = (a, b, eps = .00001) => assert.ok(Math.abs(a-b) < eps, `${a} ~= ${b}`);
 const vec = (a, x, y) => { near(a[0],x); near(a[1],y); };
 vec(touchInput(2, -3, 40), 0, 0);
@@ -100,7 +100,7 @@ function harness(wall = false) {
   pad.event('pointerdown',230,300);
   pad.event('pointermove',230,240);
   for(let i=0;i<74;i++)step(.05,2000+i*50,false);
-  assert.ok(r.s.z > -1.75 && r.s.z < -1.60, 'brisk gait does not cross blocked grid row');
+  assert.ok(r.s.z >= -1.750001 && r.s.z < -1.60, 'brisk gait does not cross blocked grid row');
   near(r.s.x,0);
   assert.ok(pad.classList.contains('blocked'), 'held movement against a blocker gives visible feedback');
   pad.event('pointermove',175,300);
@@ -129,10 +129,10 @@ console.log('Free Walk touch input: center drag, joystick, cardinal/diagonal, wa
 // a parked-car blocker at max speed; normal stick and keyboard pace were checked above.
 {
   const {r,host}=harness();
-  host.event('pointerdown',240,300); host.event('pointermove',240,248);
+  host.event('pointerdown',240,300); host.event('pointermove',240,258);
   for(let i=0;i<80;i++)step(.017,2000+i*17,false);
   near(r.touchPace.v,3.3966); // full deflection is still a walk
-  r.runOn=true;
+  host.event('pointermove',240,246);
   for(let i=0;i<40;i++)step(.017,3360+i*17,false);
   near(r.touchPace.v,7.104);
   assert.ok(r.s.dist>5.2);
@@ -166,12 +166,12 @@ for(const direction of [-1,1]){
   let ms=8000;
   const tick=n=>{ for(let i=0;i<n;i++)step(1/60,ms+=17,false); };
   pad.event('pointerdown',68,540);
-  pad.event('pointermove',68+direction*50,540);
+  pad.event('pointermove',68+direction*44,540);
   tick(86);
   assert.ok(r.s.x*direction>4&&Math.abs(r.s.z)<1e-6,'no steering feedback loop on a held side input');
   near(r.yaw,-direction*Math.PI/2);
   assert.ok(Math.abs(r.camYaw-r.yaw)<.025,'rendered angle catches up smoothly with actual motion');
-  pad.event('pointerup',68+direction*50,540);
+  pad.event('pointerup',68+direction*44,540);
   tick(20);
   const rest={...r.s},heading=r.yaw;
   tick(30);
@@ -181,7 +181,7 @@ for(const direction of [-1,1]){
   tick(24);
   assert.ok((r.s.x-rest.x)*direction>.65&&Math.abs(r.s.z-rest.z)<.05);
   // Right-angle deflection on the same press rebases to the newly turned view, not noise.
-  pad.event('pointermove',68+direction*50,540,2);
+  pad.event('pointermove',68+direction*44,540,2);
   const turn={...r.s};
   tick(40);
   assert.ok(r.s.z-turn.z>1&&Math.abs(r.s.x-turn.x)<.95,'deliberate second turn bends promptly to the current screen');
@@ -219,3 +219,44 @@ for (const passesThroughCenter of [false,true]) {
   pad.event('pointerup',59,532);
   assert.equal(r.moveBasis,null,'lift disarms the original gesture axes');
 }
+
+{
+  const R={keys:new Set(),pitchTarget:.6};
+  vec(cameraStick(4,4,35),0,0);
+  const tiny=cameraStick(9,0,35)[0];
+  assert.ok(tiny>.004&&tiny<.02);
+  vec(cameraStick(60,0,35),1,0);
+  const diagonal=cameraStick(12,-11,35);
+  assert.ok(diagonal[0]>0&&diagonal[1]>0);
+  near(diagonal[0]/diagonal[1],12/11);
+  R.yaw=0;R.lookStick=cameraStick(60,0,35);
+  stepLookStick(R,1/60);
+  assert.ok(R.yaw>-.008&&R.yaw<-.004,'full deflection accelerates into its turn, rather than jerking');
+  for(let i=0;i<59;i++)stepLookStick(R,1/60);
+  assert.ok(R.yaw>-1.9&&R.yaw<-1.65,'full camera throw remains responsive');
+  const rest=R.yaw;
+  R.lookStick=[0,0];stepLookStick(R,1/60);near(rest,R.yaw);
+  assert.equal(R.lookRate,null);
+}
+{
+  const R={keys:new Set(),analog:[0,1],moveContact:true,moveThrow:1.04};
+  for(let i=0;i<120;i++)stepTouchSprint(R,1/60,false);
+  assert.equal(R.autoRun,false,'full ordinary walk never runs');
+  R.moveThrow=1.42;
+  for(let i=0;i<8;i++)stepTouchSprint(R,1/60,false);
+  assert.equal(R.autoRun,false,'quick outer gesture does not run');
+  R.moveThrow=1.3;stepTouchSprint(R,1/60,false);
+  assert.equal(R.sprintHeld,0,'retreat before dwell resets the timer');
+  R.moveThrow=1.42;
+  for(let i=0;i<11;i++)stepTouchSprint(R,1/60,false);
+  assert.equal(R.autoRun,true);
+  near(movementIntent(R).speed,7.104);
+  R.moveThrow=1.24;stepTouchSprint(R,1/60,false);assert.equal(R.autoRun,true,'outer hysteresis');
+  R.moveThrow=1.05;stepTouchSprint(R,1/60,false);assert.equal(R.autoRun,false);
+  near(movementIntent(R).speed,3.3966);
+  R.moveThrow=1.6;
+  for(let i=0;i<30;i++)stepTouchSprint(R,1/60,true);
+  assert.equal(R.autoRun,false,'venue locks also keep touch at walking pace');
+  R.keys=new Set(['KeyW','ShiftLeft']);near(movementIntent(R).speed,7.104);
+}
+console.log('PASS progressive camera gain, zero coast after neutral, touch sprint timing/hysteresis, venue locks and Shift.');

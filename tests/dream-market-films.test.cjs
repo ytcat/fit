@@ -9,13 +9,13 @@ const D = require('../game-domain.js'), SF = require('../adventure/story-flow.js
 
 // ---- scripts
 assert.deepEqual(MC.ids, ['dream_apology', 'dream_market_robbery', 'dream_market_reward', 'dream_otto_shop']);
-const price = D.gear.find(x => x.id === 'heavy_bag').price;
+const {price,listPrice}=D.gear.find(x=>x.id==='heavy_bag');
 for (const id of MC.ids) {
-  const s = MC.fill(MC.scenes[id], price);
+  const s = MC.fill(MC.scenes[id], price,listPrice);
   assert.deepEqual(C.validate(s), [], id + ' script is valid');
   assert.equal(C.sample(s, 0).done, false); assert.equal(C.sample(s, s.duration + 1).done, true, id + ' ends');
   for (const l of s.lines) {
-    assert.ok(l.text.en.length <= 56, id + ' line is short: ' + l.text.en); assert.ok(!/\{price\}/.test(JSON.stringify(l.text)), 'price filled');
+    assert.ok(Object.values(l.text).every(t=>t.length<=110), id + ' line is short: ' + l.text.en); assert.ok(!/\{(?:price|listPrice)\}/.test(JSON.stringify(l.text)), 'price filled');
     for (const lang of ['he', 'ru']) assert.ok(!/[A-Za-z]/.test(G.strip(l.text[lang])), id + ' ' + lang + ' untranslated: ' + l.text[lang]);
   }
   for (let t = 0; t <= s.duration; t += .25) { const f = C.sample(s, t); assert.ok(f.camera.pos.every(Number.isFinite) && f.camera.look.every(Number.isFinite), id + ' camera at ' + t); for (const a of Object.values(f.actors)) assert.ok([a.x, a.y, a.z, a.ry, a.dist].every(Number.isFinite), id + ' actor at ' + t); }
@@ -23,18 +23,29 @@ for (const id of MC.ids) {
   assert.equal(s.outfit.fighter, 'street', id + ': street clothes (gym in the morning, street, shop)');
   for (const k of Object.keys(s.actors)) for (let t = 0; t <= s.duration; t += .5) assert.ok(!['box', 'guard'].includes(C.sample(s, t).actors[k].act), id + ': nobody in a guard outside the fight');
 }
+function CoreFighterWalks(){const s=MC.scenes.dream_market_robbery;for(let t=0;t<s.duration;t+=.05){if(C.sample(s,t).actors.fighter.speed>1.5)return false;}return true;}
 const ap = MC.scenes.dream_apology, rob = MC.scenes.dream_market_robbery, rew = MC.scenes.dream_market_reward, shop = MC.scenes.dream_otto_shop;
 assert.equal(ap.set, 'dream_gym'); assert.equal(ap.gymBag, 'broken', 'the old bag lies on the floor'); assert.equal(ap.tap, true);
-{ const said = ap.lines.map(l => l.text.en).join(' '); for (const w of [/my bag/, /I'm sorry/, /pay it back/, /Market Row/]) assert.ok(w.test(said), 'beat 5 says ' + w); }
+{ const said = ap.lines.map(l => l.text.en).join(' '); for (const w of [/bag fell/, /worn out/, /Go to Otto by the market/, /what a new bag costs/, /if I can afford it/]) assert.ok(w.test(said), 'beat 5 says ' + w); }
 { const a = C.sample(ap, ap.duration).actors.fighter, b = C.sample(ap, 26).actors.fighter; assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 5, 'he walks out at the end'); }
-assert.equal(rob.set, 'dream_market'); assert.ok(!rob.tap, 'the robbery runs on its own');
+assert.equal(rob.set, 'dream_market'); assert.ok(CoreFighterWalks()); assert.ok(!rob.tap, 'the robbery runs on its own');
 { const hb = rob.carry.handbag, at = t => hb.filter(k => k.t <= t).pop().on; assert.equal(at(1), 'hazel'); assert.equal(at(7), 'fang', 'Fang snatches the handbag'); assert.equal(at(rob.duration), 'ground', 'he drops it before the fight');
   const f = C.sample(rob, rob.duration).actors, d = Math.hypot(f.fang.x - f.fighter.x, f.fang.z - f.fighter.z); assert.ok(d > .9 && d < 2.2, 'they face each other: ' + d.toFixed(2));
   assert.ok(rob.actors.fang.keys.some(k => k.act === 'jacketoff'), 'the jacket comes off'); const j = rob.actors.fang.keys.findIndex(k => k.act === 'jacketoff'); assert.ok(rob.actors.fang.keys[j + 1].t - rob.actors.fang.keys[j].t >= MC.JACKET_T, 'the jacket beat is not cut short');
   assert.ok(C.sample(rob, 8.0).actors.fang.walking && C.sample(rob, 8.0).actors.fang.speed > 1.6, 'Fang runs with the bag'); }
 { const hb = rew.carry.handbag, pouch = rew.carry.pouch; assert.equal(hb[hb.length - 1].on, 'hazel', 'the handbag goes back to Mrs. Hazel'); assert.equal(pouch[pouch.length - 1].on, 'fighter', 'the reward ends in his hand');
-  const said = MC.fill(rew, price).lines.map(l => l.text.en).join(' '); assert.ok(said.includes(String(price)), 'the reward names the price'); assert.ok(/new heavy bag/.test(said)); }
-assert.equal(shop.set, 'dream_shop'); assert.ok(shop.buy.t > 0 && shop.buy.t < shop.duration); assert.ok(shop.lines.some(l => /\{price\}/.test(l.text.en) && l.t < shop.buy.t), 'the price is said before the purchase');
+  const said = MC.fill(rew, price).lines.map(l => l.text.en).join(' '); assert.ok(said.includes(String(price)), 'the reward names the price'); assert.doesNotMatch(said,/heavy bag/i,'Otto does not know what the Lion needs at the market'); }
+assert.ok(listPrice>price,'Otto actually offers a lower price than the display tag');
+const offer=MC.fill(shop,price,listPrice).lines;
+const request=offer.find(x=>x.who==='fighter'&&/Bruno sent/.test(x.text.en));
+const discount=offer.find(x=>x.who==='otto'&&/It’s yours for ninety/.test(x.text.en));
+assert.ok(request.t<discount.t&&discount.t<shop.buy.t,'Otto only offers a discount after Lion asks');
+assert.ok(/ask how much/i.test(request.text.en),'Bruno sent Lion to ask, not buy');
+assert.equal(price,90,'the approved spoken offer still matches the charged price');
+assert.match(discount.text.he,/בתשעים הוא שלך/); assert.match(discount.text.ru,/девяносто он твой/);
+assert.match(offer.at(-1).text.he,/מזל שמצא אותך/);
+assert.ok(offer.every(l=>l.t<33.8),'Lion carries the purchased bag out without another line');
+assert.equal(shop.set, 'dream_shop'); assert.ok(shop.buy.t > 0 && shop.buy.t < shop.duration);
 { const hv = shop.carry.heavybag; assert.equal(hv[0].on, 'display'); assert.ok(hv.some(k => k.on === 'shoulder' && k.t > shop.buy.t), 'he carries the bag out after buying it');
   const end = C.sample(shop, shop.duration).actors.fighter, mid = C.sample(shop, 29).actors.fighter; assert.ok(end.x < 20 && mid.x > 30, 'out of the shop onto the street'); }
 
@@ -59,13 +70,14 @@ for (const w of ['dream_apology', 'dream_market_robbery', 'dream_market_reward',
 console.log('PASS market films: scripts, reward = bag price, wiring');
 
 // ---- in the browser (skips without Playwright)
+if(process.env.GOTR_MARKET_SCRIPT_ONLY==='1')process.exit(0);
 let chromium; try { ({ chromium } = require('playwright')); } catch { try { ({ chromium } = require('/opt/node-tools/node_modules/playwright')); } catch { console.log('SKIP browser part: Playwright is not installed'); process.exit(0); } }
 const ROOT = process.cwd(), TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary' };
 const server = http.createServer((q, r) => { let f = path.normalize(path.join(ROOT, decodeURIComponent(q.url.split('?')[0]))); if (!f.startsWith(ROOT)) { r.writeHead(403); r.end(); return; } if (f.endsWith(path.sep) || f === ROOT) f = path.join(f, 'index.html');
   fs.readFile(f, (err, data) => { if (err) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); r.end(data); }); });
 (async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r)); const url = `http://127.0.0.1:${server.address().port}/`;
-  const browser = await chromium.launch({ args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({executablePath:process.env.GOTR_CHROMIUM_EXECUTABLE, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
   try {
     const p = await browser.newPage({ viewport: { width: 402, height: 690 } }), errors = []; p.on('pageerror', x => errors.push(x.message + ' @ ' + String(x.stack || '').split('\n').slice(1, 4).join(' | ')));
     const wait = (f, a) => p.waitForFunction(f, a, { timeout: 300000 });

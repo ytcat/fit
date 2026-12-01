@@ -8,24 +8,42 @@ for (const f of ['boxing-routines.js', 'boxing-footwear.js', 'boxing-coach-v2.js
 const near = (a, b, e, m) => assert.ok(Math.abs(a - b) <= e, `${m}: ${a} != ${b}`);
 
 // ---- scene scripts
-assert.deepEqual(C.ids, ['dream_opening', 'dream_gym_talk', 'dream_after_brick'], 'the three hook ids');
+assert.deepEqual(C.ids, ['dream_opening', 'dream_night_training', 'dream_gym_talk', 'dream_after_brick'], 'opening, training, and first bout film ids');
 const all = [...C.ids.map(id => [id, C.scenes[id]]), ['dream_after_brick win', C.variant('dream_after_brick', 'win')]];
 for (const [id, s] of all) {
   assert.deepEqual(C.validate(s), [], id + ' script is valid');
   assert.equal(C.sample(s, 0).done, false); assert.equal(C.sample(s, s.duration + 5).done, true, id + ' ends');
-  for (const l of s.lines) { assert.ok(l.text.en.length <= 56, id + ' line is short: ' + l.text.en); for (const lang of ['he', 'ru']) assert.ok(!/[A-Za-z]/.test(G.strip(l.text[lang])), id + ' ' + lang + ' untranslated: ' + l.text[lang]); }
+  for (const l of s.lines) { assert.ok(Object.values(l.text).every(t=>t.length<=122), id + ' line fits a short subtitle: ' + l.text.en); for (const lang of ['he', 'ru']) assert.ok(!/[A-Za-z]/.test(G.strip(l.text[lang])), id + ' ' + lang + ' untranslated: ' + l.text[lang]); }
   for (let t = 0; t <= s.duration; t += .25) { const f = C.sample(s, t); assert.ok(f.camera.pos.every(Number.isFinite) && f.camera.look.every(Number.isFinite), id + ' camera at ' + t); for (const a of Object.values(f.actors)) assert.ok([a.x, a.y, a.z, a.ry, a.dist].every(Number.isFinite), id + ' actor at ' + t); }
 }
 assert.equal(C.variant('dream_after_brick').outcome, 'loss', 'the loss is the default story'); assert.equal(C.variant('dream_after_brick', 'win').outcome, 'win');
-{ const loss = C.variant('dream_after_brick', 'loss').lines.map(l => l.text.en).join(' '), win = C.variant('dream_after_brick', 'win').lines; // GOTR-0084 wording
-  assert.ok(/kept getting up/.test(loss) && /You clean, run errands/.test(loss) && /Deal! When do we start/.test(loss) && /Mop's over there/.test(loss), 'the job offer after a loss');
-  assert.ok(win[0].who === 'brick' && /rematch/.test(win[0].text.en) && win.some(l => /You clean, run errands/.test(l.text.en)), 'the same deal after a win; Brick wants a rematch'); }
+{
+  const loss=C.variant('dream_after_brick','loss').lines, win=C.variant('dream_after_brick','win').lines;
+  const expected=[
+    ['bruno',/lost.*spark/i], ['fighter',/train me/i], ['bruno',/give it a few days/i],
+    ['fighter',/got here today.*place to stay/i], ['bruno',/bed.*help me.*stay here/i],
+    ['fighter',/deal/i], ['bruno',/delivery boxes/i]
+  ];
+  assert.equal(loss.length,expected.length);
+  loss.forEach((l,i)=>{
+    assert.equal(l.who,expected[i][0]);assert.match(l.text.en,expected[i][1]);
+    assert.ok(l.hold && l.t+C.SETTLE<C.variant('dream_after_brick','loss').duration);
+  });
+  assert.ok(win[0].who==='brick'&&/rematch/.test(win[0].text.en),'legacy win keeps its recap');
+}
 const talk = C.scenes.dream_gym_talk, said = talk.lines.map(l => l.text.en).join(' ');
-for (const w of [/Are you Bruno/, /off the bus/, /become a champion/, /money for training/, /whatever it takes/, /The best started here/, /Talk is free/, /glove up/, /won't last a minute/]) assert.ok(w.test(said), 'beat 1 says ' + w); // GOTR-0084
+for (const w of [/looking for a coach/, /old Kai Roo fight/, /first fight/, /changed coaches/, /taking my calls/, /want to be like him/, /Don’t get your hopes up/, /Ever since I started training/, /getting in the ring with Kai/, /whatever it takes/, /see what you can do/, /one round/i]) assert.ok(w.test(said), 'beat 1 says ' + w);
+assert.doesNotMatch(said,/money|coin|pay for/i,'Bruno tests commitment instead of asking for money');
 assert.equal(talk.tap, true); assert.ok(talk.lines.filter(l => l.hold).length >= 8, 'tap to advance');
 assert.equal(C.sample(talk, 43).actors.brick.walking, false); assert.ok(Math.hypot(C.sample(talk, 43).actors.brick.x - C.sample(talk, 43).actors.fighter.x, 0) < 3.5, 'Brick has stepped forward');
 // opening film: the bus arrives and stops, the doors open, he steps down, walks, ends at the gym door; cuts are counted
-const film = C.scenes.dream_opening; assert.equal(film.set, 'dream_street'); assert.equal(film.intro, 'map'); assert.equal(film.outfit.fighter, 'street'); assert.equal(film.lines.length, 0, 'no text in the film');
+const film = C.scenes.dream_opening; assert.equal(film.set, 'dream_street'); assert.equal(film.intro, 'map'); assert.equal(film.outfit.fighter, 'street'); assert.equal(film.lines.length, 1, 'one curbside thought');
+for(const scene of [film,C.withCity(film)]){
+ const l=scene.lines[0];
+ assert.ok(l.t>9.5&&l.t+l.dur<15.6,'complete line before the normal open-world handoff');
+ assert.equal(C.sample(scene,l.t+.2).line.who,'fighter');
+ assert.equal(C.sample(scene,l.t+.2).actors.fighter.y,0,'speaks after stepping onto the curb');
+}
 assert.ok(C.sample(film, 0).props.bus[0] < -50 && Math.abs(C.sample(film, 8).props.bus[0] + 1) < 1e-6 && C.sample(film, 16).props.bus[0] > 60, 'the bus pulls in, stops, leaves');
 assert.equal(C.sample(film, 6).props.doors[0], 0); assert.equal(C.sample(film, 8).props.doors[0], 1);
 assert.equal(C.sample(film, 5).actors.fighter.act, 'off'); near(C.sample(film, 7.5).actors.fighter.y, .26, 1e-9, 'on the bus floor'); near(C.sample(film, 9).actors.fighter.y, 0, 1e-9, 'on the pavement');

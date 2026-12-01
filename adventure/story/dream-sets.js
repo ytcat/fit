@@ -185,7 +185,8 @@
       c.prop('Kettlebells', -X + .5, 0, 10.75, Math.PI / 2); c.prop('Skipping_ropes', -X, 0, 2.9, Math.PI / 2); // model only: kettlebells by the rack, ropes on hooks
       // ---- back wall between the windows: old fight posters, the champion's photo and belt, clock, bell
       const poster = (x, y, w, h, bg, bar) => { box(S, x, y, ZB + .01, w + .08, h + .08, .03, '#3a2b24'); box(S, x, y + .04, ZB + .03, w, h, .02, bg); box(S, x, y + h * .62, ZB + .045, w * .8, h * .16, .01, bar); box(S, x, y + h * .2, ZB + .045, w * .6, h * .08, .01, '#2a2f38'); S.add(P.sph, M(x, y + h * .46, ZB + .05, w * .16, h * .12, .01), C('#2a2f38')); };
-      poster(-5.7, 1.75, .8, 1.15, '#f3ead8', '#d9473b'); poster(-1.9, 1.75, .8, 1.15, '#f4c152', '#1f3559'); poster(1.9, 2.75, .7, 1.0, '#e9e2cc', '#2f6fc0'); poster(5.7, 1.75, .8, 1.15, '#f3ead8', '#3c5c45');
+      if(!window.KaiCampaign?.mount(c,'training',-5.7,2.80,ZB+.09,1.53,1.1475))
+        poster(-5.7, 1.75, .8, 1.15, '#f3ead8', '#d9473b'); poster(-1.9, 1.75, .8, 1.15, '#f4c152', '#1f3559'); poster(1.9, 2.75, .7, 1.0, '#e9e2cc', '#2f6fc0'); poster(5.7, 1.75, .8, 1.15, '#f3ead8', '#3c5c45');
       box(S, 0, 2.0, ZB + .01, 1.5, 1.1, .04, '#5b3a2a'); box(S, 0, 2.06, ZB + .035, 1.36, .98, .02, '#d6cbb4'); S.add(P.sph, M(0, 2.62, ZB + .05, .2, .22, .02), C('#6f4a31')); box(S, 0, 2.1, ZB + .05, .5, .36, .02, '#6f4a31'); // the champion, years ago
       box(S, 0, 1.52, ZB + .06, 1.3, .2, .06, '#8f2f22'); S.add(P.cyl12, M(0, 1.62, ZB + .12, .2, .05, .2, 0, Math.PI / 2), C('#f4c152')); for (const s of [-1, 1]) S.add(P.cyl8, M(s * .42, 1.62, ZB + .11, .1, .04, .1, 0, Math.PI / 2), C('#e0b84d')); // his belt
       if (!c.prop('Wall_clock', -9.4, 3.3, ZB)) { S.add(P.cyl12, M(-9.4, 3.3, ZB + .04, .34, .06, .34, 0, Math.PI / 2), C('#f7f0dc')); box(S, -9.4, 3.3, ZB + .08, .03, .26, .02, '#1d1f24'); box(S, -9.3, 3.3, ZB + .08, .2, .03, .02, '#1d1f24'); }

@@ -62,11 +62,11 @@ const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
    const rest=await snap(),forward=[[1,L,0,-29]];
    await touch('touchStart',[[1,L]]);await touch('touchMove',forward);
    await touch('touchStart',[...forward,[2,R]]);
-   await touch('touchMove',[...forward,[2,R,28,0]]);
+   await touch('touchMove',[...forward,[2,R,43,0]]);
    await stepMany(28);
    const afterManual=await snap();
    assert.ok(angle(afterManual.yaw,rest.yaw)>.42,'right stick overrides follow while walking');
-   await touch('touchEnd',[[2,R,28,0]]);
+   await touch('touchEnd',[[2,R,43,0]]);
    const follow=await snap();
    await stepMany(58);
    const end=await snap(),mx=end.s.x-follow.s.x,mz=end.s.z-follow.s.z,heading=Math.atan2(-mx,-mz);
@@ -75,23 +75,22 @@ const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
    console.log('PASS native 393x852: one-stick left straight, manual override during move, release resumes walking view');
   }
   await page.evaluate(({x,z})=>followHudProbe.reset(x,z),clear);
-  const runButton=page.locator('.fw-view-tools .fw-run'),runPos=await center('.fw-view-tools .fw-run');
+  assert.ok(await page.locator('.fw-view-tools .fw-run').isHidden());
+  const pad=page.locator('.fw-pad'), running=()=>pad.evaluate(e=>e.classList.contains('running'));
   const steps=n=>page.evaluate(n=>followHudProbe.tick(n),n);
-  const held=[[1,L,0,-44]], tapRun=async()=>{
-   await touch('touchStart',[...held,[2,runPos]]);await touch('touchEnd',[[2,runPos]]);
-  };
-  await touch('touchStart',[[1,L]]);await touch('touchMove',held);
-  const walk=await steps(28);await tapRun();const faster=await steps(30);
-  console.log('Actual held travel speeds',JSON.stringify({walk:walk.v,run:faster.v}));
-  assert.equal(await runButton.getAttribute('aria-pressed'),'true');
+  await touch('touchStart',[[1,L]]);
+  await touch('touchMove',[[1,L,0,-40]]);
+  const walk=await steps(28);assert.equal(await running(),false);
+  await touch('touchMove',[[1,L,0,-54]]);
+  await steps(8);assert.equal(await running(),false);
+  const faster=await steps(27);
+  assert.equal(await running(),true);
   assert.ok(walk.v>3.25&&faster.v>6.9&&faster.v/walk.v>2,JSON.stringify({walk,faster}));
-  const activeColor=await runButton.evaluate(b=>getComputedStyle(b).backgroundImage);
   await page.evaluate(()=>followHudProbe.frame());
   if(process.env.GOTR_HUD_FRAME)await page.screenshot({path:process.env.GOTR_HUD_FRAME});
-  await tapRun();const slow=await steps(13);
-  assert.equal(await runButton.getAttribute('aria-pressed'),'false');
+  await touch('touchMove',[[1,L,0,-37]]);const slow=await steps(16);
+  assert.equal(await running(),false);
   assert.ok(slow.v<3.5);
-  assert.notEqual(await runButton.evaluate(b=>getComputedStyle(b).backgroundImage),activeColor);
   await touch('touchEnd',[]);
   for(const [lang,width,height,text] of [['he',320,568,'מפה'],['ru',852,393,'Карта'],['en',393,852,'Map']]){
    await page.setViewportSize({width,height});await page.evaluate(l=>app.setLanguage(l),lang);
@@ -102,7 +101,7 @@ const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
    }
    assert.ok(await page.locator('.fw-view-tools .fw-options').getAttribute('aria-label'));
   }
-  console.log('PASS native two-finger Run and 44px localized HUD',JSON.stringify({walk:walk.v,run:faster.v,after:slow.v}));
+  console.log('PASS native outer-throw sprint and 44px localized HUD',JSON.stringify({walk:walk.v,run:faster.v,after:slow.v}));
   if(process.env.GOTR_FOLLOW_FRAME)await page.screenshot({path:process.env.GOTR_FOLLOW_FRAME});
   assert.deepEqual(errors,[]);
  }finally{await browser.close();server.close();}

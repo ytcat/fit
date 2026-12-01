@@ -44,6 +44,7 @@
   M('bag_drill',1,'home_gym','training','stamina','landed',[15,25,35],'Two-sided bag drill','תרגיל שק משני הצדדים','Мешок с двух сторон'),
   M('fight_prep',1,'home_gym','training','speed','combos',[10,18,26],'Fight preparation','הכנה לקרב','Подготовка к бою'),
   M('advanced_training',1,'home_gym','training','power','combos',[8,14,20],'Advanced training','אימון מתקדם','Продвинутая тренировка'),
+  M('morning_prep',1,'home_gym','training','speed','combos',[6,11,17],'Morning warm-up','חימום בוקר','Утренняя разминка'),
   M('curb_footwork',2,'street_fight','training','speed','marks',[5,8,12],'Curb footwork','עבודת רגליים על המדרכה','Работа ног у бордюра'),
   M('rooftop_balloons',2,'street_fight','funny',null,'dodges',[6,9,12],'Rooftop water balloons','בלוני מים מהגג','Водяные шарики с крыши'),
   M('whistle_chase',2,'street_fight','funny',null,'secondsToFinish',[40,30,20],"The coach's whistle",'משרוקית המאמן','Свисток тренера'),
@@ -60,8 +61,10 @@
  // GOTR-0078 chapter 1 "The Dream": the 13 main beats in order (beat 0 = index 0 ... beat 12 = the boss rematch). Side job A is the
  // mission 'clean_gym'; it is now a required transition after first_brick but is not inserted into this historical index. Beats backed by a mission are done with >=1 star, the boss beat by a boss win; the others (films, talks,
  // the first Brick fight, the street and Docks fights, the purchase) are written to adventure.story.done by the 'story' action.
- const dreamSteps=Object.freeze(['dream_arrival','dream_gym_talk','first_brick','night_shadow','night_bag','dream_apology','market_robber','buy_heavy_bag','bag_drill','fight_prep','docks_fight','advanced_training','brick']);
- const storyEvents=Object.freeze(['dream_arrival','dream_gym_talk','first_brick','dream_apology','market_robber','buy_heavy_bag','docks_fight']);
+ const legacyDreamSteps=Object.freeze(['dream_arrival','dream_gym_talk','first_brick','night_shadow','night_bag','dream_apology','market_robber','buy_heavy_bag','bag_drill','fight_prep','docks_fight','advanced_training','brick']);
+ const fairSequence=Object.freeze(['fair_kai','fair_back_gym','morning_prep']);
+ const dreamSteps=Object.freeze([...legacyDreamSteps.slice(0,-1),...fairSequence,'brick']);
+ const storyEvents=Object.freeze(['dream_arrival','dream_gym_talk','first_brick','dream_apology','market_robber','buy_heavy_bag','docks_fight','fair_kai','fair_back_gym']);
  // Old chapter-1 step (GOTR-0069 list) -> the new beat it is equivalent to. A save that finished an old step keeps every new beat up
  // to and including that one (the old list was played in order too). Old side step rope_rhythm and the unplayable first_stance map to nothing.
  const legacyBeat=Object.freeze({one_two_mitts:1,heavy_bag_van:2,bag_power:4,snoring_guard:5,teach_the_kid:8,roll_under_hook:9,morning_sparring:10,brick:12});
@@ -70,7 +73,7 @@
  function migrate(a){
   if(!a||typeof a!=='object'||a.story!==undefined)return a;
   let k=-1;for(const [id,beat] of Object.entries(legacyBeat))if(id==='brick'?(a.bosses?.brick?.wins||0)>0:(a.missions?.[id]?.stars||0)>0)k=Math.max(k,beat);
-  a.story={done:dreamSteps.slice(0,k+1).filter(id=>id!=='brick')};
+  a.story={done:legacyDreamSteps.slice(0,k+1).filter(id=>id!=='brick')};
   if(k>=2)a.story.firstBrick=(a.bosses?.brick?.wins||0)>0?'won':'lost';
   return a;
  }
@@ -98,7 +101,9 @@
  // Boss gate. Development build: everything open (levels and stars still compute).
  const bossWon=(g,id)=>(adv(g)?.bosses?.[id]?.wins||0)>0;
  const chapterOpen=(g,n,free=freeMode())=>!!chapterOf(n)&&(free||n===1||bossWon(g,chapterOf(n-1).boss));
- function canChallenge(g,bossId,free=freeMode()){const b=bossOf(bossId);return !!b&&(free||level(g)>=b.entry);}
+ const storyRematchReady=g=>(adv(g)?.missions?.morning_prep?.stars||0)>0&&['fair_kai','fair_back_gym'].every(id=>adv(g)?.story?.done?.includes(id))&&dreamDone(g,'advanced_training');
+ const bossEntryMet=(g,b)=>level(g)>=b.entry||(b.id==='brick'&&storyRematchReady(g));
+ function canChallenge(g,bossId,free=freeMode()){const b=bossOf(bossId);return !!b&&(free||bossEntryMet(g,b));}
  // Estimated win chance (%) against an opponent level: 50 at equal level, +7 per level above (max +5 levels = 85), -5 per level below (floor 5).
  function chanceVs(fighterLevel,opponentLevel){const d=fighterLevel-opponentLevel;const pct=d>=0?50+7*Math.min(d,rules.maxEdgeLevels):50+5*Math.max(d,-9);return Math.round(Math.max(5,Math.min(85,pct)));}
  const chance=(g,bossId)=>{const b=bossOf(bossId);return b?chanceVs(level(g),b.entry):null;};
@@ -144,11 +149,11 @@
   if(typeof won!=='boolean')fail('Invalid boss result.');
   if(!canChallenge(g,bossId,free))fail('Reach Level '+b.entry+' to challenge this boss.');if(!chapterOpen(g,b.chapter,free))fail('This chapter is not open yet.');
   const r=g.adventure.bosses[bossId]||(g.adventure.bosses[bossId]={wins:0,losses:0,free:false});
-  if(won){r.wins=Math.min(1e6,r.wins+1);if(free&&(level(g)<b.entry||!chapterOpen(g,b.chapter,false)))r.free=true;}else r.losses=Math.min(1e6,r.losses+1); // losing costs nothing
+  if(won){r.wins=Math.min(1e6,r.wins+1);if(free&&(!bossEntryMet(g,b)||!chapterOpen(g,b.chapter,false)))r.free=true;}else r.losses=Math.min(1e6,r.losses+1); // losing costs nothing
   return {bossId,won,wins:r.wins,losses:r.losses,nextChapterOpen:b.chapter<5&&bossWon(g,bossId)};
  }
  // Is a Dream beat finished? (story.done for events and migrated beats, stars for mission beats, a win for the boss beat)
- function dreamDone(g,id){const a=adv(g);if(!a)return false;if(a.story?.done?.includes(id))return true;if(id==='brick')return bossWon(g,id);if(id==='first_brick')return !!a.story?.firstBrick;return (a.missions?.[id]?.stars||0)>0;}
+ function dreamDone(g,id){const a=adv(g);if(!a)return false;if(a.story?.done?.includes(id))return true;if(id==='brick')return bossWon(g,id);if(fairSequence.includes(id)&&bossWon(g,'brick'))return true;if(id==='first_brick')return !!a.story?.firstBrick;return (a.missions?.[id]?.stars||0)>0;}
  // Existing saves with real recorded progress beyond Brick keep their place without receiving a synthetic cleaning star or wage.
  const firstBout=dreamSteps.indexOf('first_brick'), stepsAfterGym=dreamSteps.slice(firstBout+1);
  const gymShiftGrandfathered=g=>stepsAfterGym.some(id=>dreamDone(g,id));
@@ -179,7 +184,7 @@
   const g={adventure:a};
   for(const [id,r] of Object.entries(a.bosses)){const b=bossOf(id);
    if(!object(r,['wins','losses','free'])||![r.wins,r.losses].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1e6)||typeof r.free!=='boolean'||r.free&&r.wins===0)fail('Invalid boss record.');
-   if(r.wins>0&&!r.free){if(level(g)<b.entry)fail('Boss result does not match the Fighter Level.');if(b.chapter>1&&!a.bosses[bosses[b.chapter-2].id]?.wins)fail('Boss result skips an earlier chapter.');}}
+   if(r.wins>0&&!r.free){if(!bossEntryMet(g,b))fail('Boss result does not match the Fighter Level.');if(b.chapter>1&&!a.bosses[bosses[b.chapter-2].id]?.wins)fail('Boss result skips an earlier chapter.');}}
   return a;
  }
  // Save action used by game-domain.js: {type:'adventure',adventure:'mission',missionId,measured} | {type:'adventure',adventure:'boss',bossId,won}.
@@ -189,6 +194,6 @@
   if(a.adventure==='story')return recordStory(g,a.step,a.outcome,free); // development build: any order (owner's dev skip)
   fail('Unknown adventure action.');
  }
- const api={sideZones,rules,stats,metrics,chapters,bosses,missions,opponentBase,fresh,validate,action,starsFor,stars,statPoints,level,chapterOpen,canChallenge,chance,chanceVs,bossEdge,fightEdge,opponent,levelFromScore,fighterScore,compare,summary,recordMission,recordBoss,bossWon,freeMode,dreamSteps,storyEvents,legacyBeat,migrate,dreamDone,gymShiftGrandfathered,gymShiftPending,blockedByGymShift,storyReady,recordStory};
+ const api={sideZones,rules,stats,metrics,chapters,bosses,missions,opponentBase,fresh,validate,action,starsFor,stars,statPoints,level,chapterOpen,canChallenge,storyRematchReady,chance,chanceVs,bossEdge,fightEdge,opponent,levelFromScore,fighterScore,compare,summary,recordMission,recordBoss,bossWon,freeMode,dreamSteps,storyEvents,legacyBeat,migrate,dreamDone,gymShiftGrandfathered,gymShiftPending,blockedByGymShift,storyReady,recordStory};
  if(typeof module!=='undefined')module.exports=api;else window.AdventureProgress=api;
 })();

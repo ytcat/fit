@@ -199,9 +199,31 @@
         bus: [{ t: 0, v: [-62] }, { t: 2.2, v: [-40] }, { t: 6.7, v: [-1], ease: 'out' }, { t: 10.6, v: [-1] }, { t: 15.4, v: [70], ease: 'in' }],
         doors: [{ t: 0, v: [0] }, { t: 6.8, v: [0] }, { t: 7.4, v: [1] }, { t: 9.9, v: [1] }, { t: 10.5, v: [0] }]
       },
-      lines: [],
+      lines: [{ t: 9.65, dur: 4.3, who: 'fighter', text: L(
+        'Gloryland. Finally. Okay, where’s Bruno’s gym?',
+        'סוף סוף גלורילנד. טוב, איפה המכון של ברונו?',
+        'Наконец-то Глориленд. Так, где тут зал Бруно?') }],
       ground: [{ x: [-70, 110], z: [-3.56, 3.45], y: -.15 }, { x: [-6.4, 4.4], z: [.65, 3.2], y: .26, until: 10.7 }], // road; the generated bus floor (GOTR-0097)
       city: CITY_OPENING
+    },
+
+    // Leaves the busy delivery shift behind; the same gym is now empty and lit for night.
+    dream_night_training: {
+      set:'dream_gym', place:'gym', duration:7.8, chapter:1, evening:true, plant:true,
+      outfit:{fighter:'kit'},
+      camera:[
+        {t:0,pos:[-2.5,2.05,6.2],look:[-.65,1.25,.95],fov:46},
+        {t:2.8,pos:[-1.9,1.85,5.25],look:[-.65,1.3,.85],fov:43},
+        {t:3.05,cut:true,pos:[.88,1.65,2.85],look:[-.65,1.44,.62],fov:37},
+        {t:7.8,pos:[.47,1.58,2.99],look:[-.62,1.31,.61],fov:40}
+      ],
+      actors:{fighter:{rig:'fighter',ramp:.33,keys:[
+        {t:0,x:-1.68,z:1.85,face:2.48,act:'idle',look:[-.45,1.48,-1.8]},
+        {t:.6,x:-1.68,z:1.85},{t:2.55,x:-.72,z:.63,face:.8},
+        {t:3.0,face:.8,act:'guard',look:[.88,1.45,2.85]},
+        {t:5.9,act:'box'},{t:7.3,act:'guard'}
+      ]}},
+      lines:[{t:3.12,dur:2.72,who:'fighter',text:L('Wait. Move first. Then hit back.','רגע. קודם לזוז. אחר כך להחזיר.','Стоп. Сначала уйти. Потом ответить.')}]
     },
 
     /* Beat 1. The gym hall. He has no money, one bag and a dream. "Words are cheap. Show me." Brick steps forward. */
@@ -249,8 +271,8 @@
           { t: 2.6, look: { yaw: -1, pitch: 0 } },
           { t: 3.4, face: 'fighter', look: 'fighter' },                                          // notices the new arrival
           { t: 4.06, arms: { R: 'coachAsk' } }, { t: 4.94, arms: {} },                           // one quiet palm, then listen
-          { t: 12.05, arms: { L: 'coachAsk' } }, { t: 13.05, arms: {} },                         // "Training costs money."
-          { t: 20.05, arms: { R: 'coachAsk' } }, { t: 21.2, arms: {} },                          // "What's yours?"
+          { t: 12.05, arms: { L: 'coachAsk' } }, { t: 13.05, arms: {} },                         // remembers Kai
+          { t: 20.05, arms: { R: 'coachAsk' } }, { t: 21.2, arms: {} },                          // temper expectations
           { t: 32.05, arms: { R: 'coachGuide' } }, { t: 33.12, arms: {} },                       // invite him to prove it
           { t: 36, arms: { R: 'thumb' }, look: { yaw: .9, pitch: 0 } },                         // brief cue to Brick
           { t: 36.84, arms: {} }, { t: 38.5, look: 'fighter' }
@@ -265,17 +287,18 @@
       },
       props: {},
       lines: [
-        // GOTR-0084: spoken as people talk (owner). Same voices as adventure/story.js dream_gym_talk / first_brick.
-        { t: 4.4, who: 'bruno', hold: true, text: L("Gym's closed, kid. Looking for someone?", 'סגור, ילד. מחפש מישהו?', 'Закрыто, парень. Ищешь кого-то?') },
-        { t: 8.2, who: 'fighter', hold: true, text: L('Are you Bruno? I just got off the bus!', 'אתה ברונו? הרגע ירדתי מהאוטובוס!', 'Вы Бруно? Я только с автобуса!') },
-        { t: 12.2, who: 'bruno', hold: true, text: L("That's me. What do you want?", 'זה אני. מה אתה רוצה?', 'Ну, я. Чего хотел?') },
-        { t: 16.2, who: 'fighter', hold: true, text: L('I came here to become a champion!', 'באתי לפה להיות אלוף!', 'Я приехал стать чемпионом!') },
-        { t: 20.2, who: 'bruno', hold: true, text: L('You and half the city. Got money for training?', 'אתה וחצי עיר. יש לך כסף לאימונים?', 'Ты и полгорода. Деньги на тренировки есть?') },
-        { t: 24.2, who: 'fighter', hold: true, text: L("No. Not a coin. But I'll do whatever it takes.", 'לא. אפילו לא שקל. אבל אעשה כל מה שצריך.', 'Нет. Ни копейки. Но я сделаю всё что угодно.') },
-        { t: 28.2, who: 'fighter', hold: true, text: L('Sweep, carry, anything. The best started here!', 'לטאטא, לסחוב, הכול. הכי טובים התחילו פה!', 'Подмету, потаскаю, что скажете. Лучшие начинали здесь!') },
-        { t: 32.2, who: 'bruno', hold: true, text: L('They did. The rest quit in a week. Talk is free.', 'נכון. השאר נשברו אחרי שבוע. דיבורים זה בחינם.', 'Начинали. Остальные сдувались за неделю. Болтать — дело нехитрое.') },
-        { t: 36.2, who: 'bruno', hold: true, text: L("Brick, glove up. Let's see what he's made of.", 'בריק, תעלה כפפות. בוא נראה ממה הוא עשוי.', 'Брик, перчатки. Посмотрим, из чего он сделан.') },
-        { t: 40.2, who: 'brick', hold: true, text: L("This one? He won't last a minute.", 'זה? הוא לא יחזיק דקה.', 'Этот? Да он и минуты не продержится.') }
+        { t: 4.4, who: 'bruno', hold: true, text: L('We’re closed. Can I help you?', 'סגור. אתה צריך משהו?', 'Закрыто. Тебе чего?') },
+        { t: 8.2, who: 'fighter', hold: true, text: L('I’m looking for a coach. I saw an old Kai Roo fight. You were in his corner.', 'אני מחפש מאמן. ראיתי קרב ישן של קאי רוּ. היית בפינה שלו.', 'Я ищу тренера. Видел старый бой Кая Ру. Вы были в его углу.') },
+        { t: 12.2, who: 'bruno', hold: true, text: L('I wrapped his hands for his first fight.', 'אני חבשתי לו את הידיים לפני הקרב הראשון.', 'Я бинтовал ему руки перед первым боем.') },
+        { t: 14.0, who: 'bruno', hold: true, text: L('The cameras came. He changed coaches. Then he stopped taking my calls.', 'ואז באו המצלמות. הוא החליף מאמן, ואחר כך הפסיק לענות לי.', 'Появились камеры. Он сменил тренера. А потом перестал брать трубку.') },
+        { t: 16.2, who: 'fighter', hold: true, text: L('I didn’t know that.', 'לא ידעתי.', 'Я не знал.') },
+        { t: 18.0, who: 'fighter', hold: true, text: L('I came all this way because of Kai. I want to be like him.', 'באתי עד לפה במיוחד בגללו. אני רוצה להיות כמוהו.', 'Я ради Кая сюда приехал. Хочу быть таким, как он.') },
+        { t: 20.2, who: 'bruno', hold: true, text: L('Don’t get your hopes up. I haven’t even seen you box yet.', 'אל תפתח ציפיות. עוד לא ראיתי אותך מתאגרף.', 'Не надейся раньше времени. Я ещё не видел, как ты боксируешь.') },
+        { t: 24.2, who: 'fighter', hold: true, text: L('Ever since I started training, I’ve dreamed of getting in the ring with Kai.', 'מאז שהתחלתי להתאמן, אני חולם לעלות לזירה מול קאי.', 'С тех пор как начал тренироваться, мечтаю выйти в ринг против Кая.') },
+        { t: 28.2, who: 'fighter', hold: true, text: L('I’ll do whatever it takes. Just give me one round.', 'אני מוכן לעשות הכול בשביל זה. רק תן לי סיבוב אחד.', 'Я готов на всё ради этого. Дайте мне всего один раунд.') },
+        { t: 32.2, who: 'bruno', hold: true, text: L('All right. Let’s see what you can do.', 'בסדר. בוא נראה מה אתה יודע לעשות.', 'Ладно. Посмотрим, на что ты способен.') },
+        { t: 36.2, who: 'bruno', hold: true, text: L('Brick. Gloves on. One round.', 'בריק. כפפות. סיבוב אחד.', 'Брик. Перчатки. Один раунд.') },
+        { t: 40.2, who: 'brick', hold: true, text: L('One round? Tell him where to put his bag. He won’t have time to unpack.', 'סיבוב שלם? תגיד לו איפה להניח את התיק. הוא לא יספיק לפרוק.', 'Целый раунд? Покажи, куда сумку поставить. Распаковаться он всё равно не успеет.') }
       ]
     }
   };
@@ -283,7 +306,7 @@
   /* Beat 2, after the fight. Bruno's job offer; the loss is the expected story, a win is remembered. */
   function afterBrick(win) {
     return {
-      set: 'dream_gym', place: 'gym', duration: 24, chapter: 1, tap: true, naturalBruno: true, outcome: win ? 'win' : 'loss', outfit: { fighter: 'kit' },
+      set: 'dream_gym', place: 'gym', duration: win ? 24 : 26.2, chapter: 1, tap: true, naturalBruno: true, outcome: win ? 'win' : 'loss', outfit: { fighter: 'kit' },
       camera: [
         { t: 0, pos: [-1.0, 1.25, 4.3], look: [-.55, 1.2, .8] },
         { t: 4, pos: [0, 1.5, 4.5], look: [0, 1.3, .8], ease: 'smooth' },
@@ -292,7 +315,12 @@
         { t: 8, cut: true, pos: [1.75, 1.72, 2.25], look: [-.9, 1.6, .7], fov: 30 },
         { t: 12, pos: [1.7, 1.72, 2.2], look: [-.9, 1.62, .7], fov: 29, ease: 'linear' },
         { t: 12, cut: true, pos: [-1.6, 1.68, 2.4], look: [.9, 1.66, .7], fov: 29 },
-        { t: 20, pos: [-1.5, 1.68, 2.3], look: [.9, 1.66, .7], fov: 28, ease: 'linear' },
+        ...(!win ? [
+          { t: 16, cut: true, pos: [1.7, 1.72, 2.2], look: [-.9, 1.62, .7], fov: 30 },
+          { t: 20, pos: [1.65, 1.72, 2.25], look: [-.9, 1.62, .7], fov: 29, ease: 'linear' }
+        ] : [
+          { t: 20, pos: [-1.5, 1.68, 2.3], look: [.9, 1.66, .7], fov: 28, ease: 'linear' }
+        ]),
         { t: 20, cut: true, pos: [0, 1.5, 4.6], look: [0, 1.3, .8] },
         { t: 24, pos: [0, 1.5, 4.9], look: [0, 1.3, .8], ease: 'linear' }
       ],
@@ -310,7 +338,7 @@
           { t: 2.8, x: B[0], z: B[1], face: 'fighter' },                                        // keep the loose arm swing through the stop
           { t: 4, arms: { R: 'coachAsk' } }, { t: 4.83, arms: {} },
           { t: 12, arms: { L: 'coachAsk' } }, { t: 12.86, arms: {} },                            // spell out the deal, one hand at a time
-          { t: 16, arms: { R: 'thumb' } }, { t: 16.80, arms: {} }
+          { t: win ? 16 : 20, arms: { R: 'thumb' } }, { t: win ? 16.80 : 20.80, arms: {} }
         ] },
         brick: { rig: 'brick', keys: [{ t: 0, x: 3.9, z: -1.2, face: 'fighter', look: 'fighter', arms: win ? {} : { L: 'pound', R: 'pound' }, lean: win ? .1 : 0 }] }
       },
@@ -321,16 +349,17 @@
         { t: 4.2, who: 'bruno', hold: true, text: L('You beat Brick. On day one. Huh.', 'ניצחת את בריק. ביום הראשון. מעניין.', 'Побил Брика. В первый же день. Ну надо же.') },
         { t: 8.2, who: 'fighter', hold: true, text: L('I told you. Whatever it takes!', 'אמרתי לך. כל מה שצריך!', 'Я же говорил. Всё что угодно!') },
         { t: 12.2, who: 'bruno', hold: true, text: L("Then here's the deal. No pay.", 'אז הנה העסקה. בלי משכורת.', 'Тогда уговор такой. Без зарплаты.') },
-        { t: 16.2, who: 'bruno', hold: true, text: L('You clean, run errands, sleep in the back. I train you.', 'אתה מנקה, עושה סידורים, ישן מאחור. אני מאמן אותך.', 'Ты убираешь, бегаешь по делам, спишь в подсобке. Я тренирую.') },
+        { t: 16.2, who: 'bruno', hold: true, text: L('There’s a bed in the back. I need a hand at the gym. If you stay, I’ll train you.', 'יש מיטה מאחורה. אני צריך יד במכון. אם אתה נשאר, אני מאמן אותך.', 'В подсобке есть койка. Нужна помощь по залу. Останешься — буду тебя тренировать.') },
         { t: 20.2, who: 'fighter', hold: true, text: L('Deal! When do we start?', 'סגרנו! מתי מתחילים?', 'Договорились! Когда начинаем?') },
-        { t: 22.4, who: 'bruno', hold: true, text: L("You already did. Mop's over there.", 'כבר התחלת. המגב שם.', 'Уже начали. Швабра вон там.') }
+        { t: 22.4, who: 'bruno', hold: true, text: L("You just did. First job: the delivery boxes.", 'כבר התחלת. דבר ראשון, הקרטונים של המשלוח.', 'Уже начали. Первое дело — коробки с поставкой.') }
       ] : [
-        { t: 4.2, who: 'bruno', hold: true, text: L('You lost. But you kept getting up.', 'הפסדת. אבל קמת כל פעם מחדש.', 'Проиграл. Но каждый раз вставал.') },
-        { t: 8.2, who: 'fighter', hold: true, text: L('Let me go again. I can do better!', 'תן לי עוד סיבוב. אני יכול יותר טוב!', 'Дайте ещё раунд. Я могу лучше!') },
-        { t: 12.2, who: 'bruno', hold: true, text: L("That I can work with. Here's the deal.", 'עם זה אני יכול לעבוד. הנה העסקה.', 'С этим можно работать. Уговор такой.') },
-        { t: 16.2, who: 'bruno', hold: true, text: L('You clean, run errands, sleep in the back. I train you.', 'אתה מנקה, עושה סידורים, ישן מאחור. אני מאמן אותך.', 'Ты убираешь, бегаешь по делам, спишь в подсобке. Я тренирую.') },
-        { t: 20.2, who: 'fighter', hold: true, text: L('Deal! When do we start?', 'סגרנו! מתי מתחילים?', 'Договорились! Когда начинаем?') },
-        { t: 22.4, who: 'bruno', hold: true, text: L("You already did. Mop's over there.", 'כבר התחלת. המגב שם.', 'Уже начали. Швабра вон там.') }
+        { t: 4.2, who: 'bruno', hold: true, text: L('You lost, but I saw a spark in there.', 'הפסדת, אבל ראיתי בך ניצוץ.', 'Ты проиграл, но я увидел в тебе искру.') },
+        { t: 8.2, who: 'fighter', hold: true, text: L('Does that mean you’ll train me?', 'אז תסכים לאמן אותי?', 'Значит, будете меня тренировать?') },
+        { t: 12.2, who: 'bruno', hold: true, text: L('Let’s give it a few days and see.', 'ניתן לזה כמה ימים ונראה.', 'Давай попробуем несколько дней, а там посмотрим.') },
+        { t: 16.2, who: 'fighter', hold: true, text: L('I only got here today. I still need to find a place to stay.', 'רק הגעתי היום. אני עוד צריך למצוא איפה לישון.', 'Я только сегодня приехал. Мне ещё надо найти, где остановиться.') },
+        { t: 20.2, who: 'bruno', hold: true, text: L('There’s a bed in the back. Help me around the gym and you can stay here.', 'יש מיטה מאחורה. תעזור לי במכון, ותוכל לישון פה.', 'В подсобке есть койка. Помогай мне по залу, и можешь здесь жить.') },
+        { t: 22.4, who: 'fighter', hold: true, text: L('Deal. What do you need me to do first?', 'סגור. במה מתחילים?', 'Договорились. С чего начнём?') },
+        { t: 24.6, who: 'bruno', hold: true, text: L('Start with the delivery boxes.', 'תתחיל מהקרטונים של המשלוח.', 'Начни с коробок с поставкой.') }
       ]
     };
   }

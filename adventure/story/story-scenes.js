@@ -450,7 +450,7 @@
     // restores the document. Checkpoint the handoff, not the film or its rewards.
     const onDone=opts.onDone;
     if(typeof onDone==='function' && !games[id])opts={...opts,onDone(result){
-      if(result?.replaced!==true)window.gotrBoot?.checkpoint?.(id==='dream_opening'?'arrival':id==='dream_after_brick'?'brick':id==='dream_market_reward'?'market':id==='dream_new_bag'?'bag':id==='dream_offer'?'prep':'film');
+      if(result?.replaced!==true)window.gotrBoot?.checkpoint?.(id==='dream_opening'?'arrival':id==='dream_after_brick'?'brick':id==='dream_market_reward'?'market':id==='dream_new_bag'?'bag':id==='dream_mitts_intro'?'prep':'film');
       return onDone(result);
     }};
     if (window.DreamScenes?.has(id)) return window.DreamScenes.play(id, opts); // Chapter 1 "The Dream" (GOTR-0078): dream-scenes.js
@@ -465,6 +465,7 @@
     if (e.fightIQDemo) return fail('busy');
     const reduced = opts.reducedMotion ?? reducedMotion(), L = lang(), gw = game ? game.words[L] || game.words.en : null;
     const ui = overlay(game ? 'game' : 'scene');
+    const paintChapter=window.AdventureOldTown?.mountChapterHeading(ui.d,!game&&opts.chapterHeading);
     const run = { id, closed: false, t: 0, ui, host: ui.host, edge: 0 }; if (game) ui.d.dataset.game = id;
     current = run;
     let set = null, scene = null, camera = null, borrowed = [], mitts = [], rigs = {}, sim = null, stageMove = null, oldFit = null, finished = false, blobs = [];
@@ -555,6 +556,7 @@
     function frame(delta) {
       if (run.closed) return;
       const dt = Math.min(Math.max(delta || 0, 0), .05) * (opts.timeScale || 1); run.t += dt;
+      paintChapter?.(run.t);
       fitLens(camera, e);
       const edge = game ? gameFrame(dt) : sceneFrame();
       for (const b of blobs) { b.mesh.visible = b.c.root.visible; b.mesh.position.set(b.c.root.position.x - .1, .012, b.c.root.position.z - .12); b.mesh.rotation.y = b.c.root.rotation.y; }

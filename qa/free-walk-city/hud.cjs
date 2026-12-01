@@ -30,7 +30,7 @@ const {chromium}=require('playwright'),{serve,boot}=require('./serve.cjs');
   const hud=p.locator('.free-walk[open]');const run=hud.locator('.fw-run');
   assert.equal(await hud.locator('.fw-skip').count(),0,'story walks cannot be skipped from the HUD');
   assert.equal(await hud.locator('.fw-hud,.fw-title').count(),0);
-  assert.ok((await hud.locator('.fw-zoom').boundingBox()).y<(await run.boundingBox()).y);
+  assert.ok(await run.isHidden(),'touch HUD has no Run button');
   const out=process.argv[2];if(out) fs.mkdirSync(out,{recursive:true});
   for(const width of [375,393]) {
    await p.setViewportSize({width,height:852});
@@ -54,31 +54,27 @@ const {chromium}=require('playwright'),{serve,boot}=require('./serve.cjs');
     FreeWalk.qa.yaw=q.ry; if(!FreeWalk.qa.teleport(q.x,q.z))throw Error('QA segment is not walkable');
     return {x:q.x,z:q.z};
   });
-  // Hold full joystick deflection past the old auto-run threshold. Toggle using
-  // the other finger; no DOM click or QA movement helper substitutes for thumb input.
+  // The outer throw is deliberate; full ordinary walk never sprints.
   const client=await p.context().newCDPSession(p);
   const dispatch=(type,touchPoints)=>client.send('Input.dispatchTouchEvent',{type,touchPoints});
-  const stick=await hud.locator('.fw-pad .fw-stick').boundingBox(), rb=await run.boundingBox();
+  const stick=await hud.locator('.fw-pad .fw-stick').boundingBox();
   const move={id:1,x:Math.round(stick.x+stick.width/2),y:Math.round(stick.y+stick.height/2)};
-  const second={id:2,x:Math.round(rb.x+rb.width/2),y:Math.round(rb.y+rb.height/2)};
   await dispatch('touchStart',[move]);
-  move.y-=48; await dispatch('touchMove',[move]);
-  await p.waitForTimeout(1200);
+  move.y-=40; await dispatch('touchMove',[move]);
+  await p.waitForTimeout(1000);
   const read=()=>p.evaluate(()=>{const x=FreeWalk.snapshot();return {s:x.s,f:x.perf.frames,ms:x.perf.meanMs}});
-  const speed=async()=>{const a=await read(); await p.waitForTimeout(800); const b=await read();
+  const speed=async()=>{const a=await read(); await p.waitForTimeout(650); const b=await read();
     const time=(b.f*b.ms-a.f*a.ms)/1000;
-    return Math.hypot(b.s.x-a.s.x,b.s.z-a.s.z)/time;
-  };
-  const toggle=async(on)=>{await dispatch('touchStart',[move,second]); await dispatch('touchEnd',[second]);
-    assert.equal(await run.getAttribute('aria-pressed'),String(on));
-    assert.equal(await hud.locator('.fw-pad').evaluate(e=>e.classList.contains('active')),true);
-    await p.waitForTimeout(300);
-  };
-  const a=await speed(); await toggle(true); const c=await speed(); await toggle(false); const d=await speed();
+    return Math.hypot(b.s.x-a.s.x,b.s.z-a.s.z)/time;};
+  const running=()=>hud.locator('.fw-pad').evaluate(e=>e.classList.contains('running'));
+  const a=await speed();assert.equal(await running(),false);
+  move.y-=14;await dispatch('touchMove',[move]);
+  await p.waitForTimeout(350);
+  assert.equal(await running(),true);const c=await speed();
+  move.y+=16;await dispatch('touchMove',[move]);await p.waitForTimeout(300);
+  assert.equal(await running(),false);const d=await speed();
   await dispatch('touchEnd',[]);
   assert.ok(a>1.8&&c>a*1.30&&d>1.8&&d<c/1.3,JSON.stringify({ordinary:a,run:c,walkAgain:d,controlled}));
-  await run.tap(); assert.equal(await run.getAttribute('aria-pressed'),'true');
-  await run.tap(); assert.equal(await run.getAttribute('aria-pressed'),'false');
   // Deliver the same destination coordinates to the real walking guide;
   // both stale and live cases go through the arrival ring, never a HUD button.
   const enterRing=()=>p.evaluate(()=>{

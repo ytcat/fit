@@ -5,6 +5,9 @@ on:
       - 'adventure/oldtown.js'
       - 'adventure/free-walk/free-walk.js'
       - 'game-shell.js'
+      - 'loading-gloves.js'
+      - 'loading-gloves.css'
+      - 'assets/brand/town-loader-*'
       - 'qa/free-walk-city/arrival-main-menu.cjs'
       - 'qa/free-walk-city/town-loader.cjs'
       - 'qa/brick-postfight/continuity.cjs'
@@ -19,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [normal, transient, continue, reload-map, reload-film, reload-brick, market, bag, town-loader, town-loader-reduced]
+        mode: [normal, transient, continue, reload-map, reload-film, reload-brick, market, bag, town-loader, town-loader-reduced, town-loader-fallback]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -45,3 +48,5 @@ jobs:
         run: node qa/free-walk-city/town-loader.cjs "$RUNNER_TEMP/town-loader"
       - if: matrix.mode == 'town-loader-reduced'
         run: node qa/free-walk-city/town-loader.cjs "$RUNNER_TEMP/town-loader" --reduced
+      - if: matrix.mode == 'town-loader-fallback'
+        run: node qa/free-walk-city/town-loader.cjs "$RUNNER_TEMP/town-loader" --fallback

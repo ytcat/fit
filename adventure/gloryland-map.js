@@ -603,6 +603,29 @@ function build(scene, opts = {}) {
   const solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
   add(new THREE.Mesh(W.solid.geometry(), solidMat)).name = 'solid';
   if (W.overhead.tris) add(new THREE.Mesh(W.overhead.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 }))).name = 'overhead'; // own material: add() decorates each material once // free walk: things people walk under (left out of the ground read from above)
+  if(W.fairTentRoof?.tris){
+    const roof=add(new THREE.Mesh(W.fairTentRoof.geometry(),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82})));
+    roof.name='Crimson Big Top cutaway roof';roof.userData.fwSolid=false;
+  }
+  if(W.kaiCampaign?.tris&&window.KaiCampaign){
+    const mat=window.KaiCampaign.material(THREE,W.lang,W.NIGHT);
+    const m=add(new THREE.Mesh(W.kaiCampaign.geometry(),mat),false,false);
+    m.name='Kai campaign: city print atlas';m.userData.fwSolid=false;
+    m.userData.locations=W.kaiLocations;disposables.push(mat.map);
+  }
+  if(W.championArt?.tris){
+    const mat=new THREE.MeshBasicMaterial({color:0x281d23,side:THREE.DoubleSide,toneMapped:false});
+    const art=add(new THREE.Mesh(W.championArt.geometry(),mat),false,false);
+    art.name='Champion gallery: four originals';art.userData.fwSolid=false;
+    // Geometry-only fixtures do not have an image DOM. On a slow or offline
+    // connection the velvet backing, first belt and statuary still render.
+    if(typeof document.createElementNS==='function'){
+      const tex=new THREE.TextureLoader().load('./assets/adventure/champion-gallery.webp?v=20261201ChampionGallery1',texture=>{
+        mat.color.set(0xffffff);mat.map=texture;mat.needsUpdate=true;
+      });
+      tex.encoding=THREE.sRGBEncoding;tex.anisotropy=aniso;disposables.push(tex);
+    }
+  }
   if(W.parkTrim.tris){
     const trim=add(new THREE.Mesh(W.parkTrim.geometry(),new THREE.MeshStandardMaterial({
       vertexColors:true,roughness:.94,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
@@ -756,7 +779,7 @@ function build(scene, opts = {}) {
     // instanced props (trees, lamps, ...: { mesh, list }), the coast and the named landmarks. Map units, y up.
     layout: { blocks: W.blocks, roads: W.roads, streets: W.streets, land: LAND, landY: LAND_Y, blockY: BLOCK_Y, scale: SCALE,
       marina: W.marina && { boats: W.marina.boats, sailboats: W.marina.sailboats },
-      sidewalkCrossings: W.sidewalkCrossings || [], inst: W.instMeshes || {}, marketFrame: W.marketFrame, fairCirculation: W.fairCirculation, fairMaze: W.fairMaze, fairAttractions: W.fairAttractions, fairAttendants: W.fairAttendants, fairOperatingHours: W.fairOperatingHours, landmarks: { homeGym: W.homeGym, marketHall: W.marketHall, hangar: W.hangar, boxingClub: W.boxingClub, dome: W.dome, arena: W.arena, fort: W.fort, cove: W.cove, tech: W.tech, fair: W.fair, neonSign: W.neonSign } },
+      sidewalkCrossings: W.sidewalkCrossings || [], inst: W.instMeshes || {}, marketFrame: W.marketFrame, fairCirculation: W.fairCirculation, fairTentEntrance: W.fairTentEntrance, fairMaze: W.fairMaze, fairAttractions: W.fairAttractions, fairAttendants: W.fairAttendants, fairOperatingHours: W.fairOperatingHours, landmarks: { homeGym: W.homeGym, marketHall: W.marketHall, hangar: W.hangar, boxingClub: W.boxingClub, dome: W.dome, arena: W.arena, fort: W.fort, cove: W.cove, tech: W.tech, fair: W.fair, neonSign: W.neonSign } },
     meshes: Object.fromEntries(group.children.filter(o => o.name).map(o => [o.name, o])),
     animate: step => W.animated.push(step),
     dispose() { scene.remove(group); for (const d of disposables) d && d.dispose && d.dispose(); }
@@ -1645,6 +1668,7 @@ const SIGN_WORDS = {
   'BALL TOSS': ['קליעת כדורים', 'БРОСОК МЯЧА'], 'HIGH STRIKER': ['מבחן כוח', 'СИЛОМЕР'],
   'FERRIS WHEEL': ['גלגל ענק', 'КОЛЕСО ОБОЗРЕНИЯ'], 'CAROUSEL': ['קרוסלה', 'КАРУСЕЛЬ'], 'DROP TOWER': ['מגדל נפילה', 'БАШНЯ ПАДЕНИЯ'],
   'BUMPER CARS': ['מכוניות מתנגשות', 'АВТОДРОМ'], 'VIOLET BIG TOP': ['האוהל הסגול', 'ЛИЛОВЫЙ ШАТЁР'],
+  'KAI ROO EXHIBITION TENT': ['אוהל תצוגה של קאי רו', 'ВЫСТАВОЧНЫЙ ШАТЁР КАЯ РУ'],
   'CRIMSON BIG TOP': ['האוהל האדום', 'АЛЫЙ ШАТЁР'], 'TEAL BIG TOP': ['האוהל הירוק', 'БИРЮЗОВЫЙ ШАТЁР'],
   'SPICED CIDER': ['סיידר חם', 'ПРЯНЫЙ СИДР'], 'FAIR SWEETS': ['ממתקי היריד', 'СЛАДОСТИ'], 'PRIZE EXCHANGE': ['דלפק פרסים', 'ПРИЗЫ'],
   'FAIR PHOTOS': ['תמונות מהיריד', 'ФОТО'], 'RIDE TICKETS': ['כרטיסים למתקנים', 'БИЛЕТЫ'],
@@ -2535,6 +2559,7 @@ function docks(W) {
   const fz = hz + hl / 2 + .02;
   if (!W.walk) litQuad(W, [hx - 2.6, LAND_Y, fz], [hx + 2.6, LAND_Y, fz], [hx + 2.6, LAND_Y + 3.2, fz], [hx - 2.6, LAND_Y + 3.2, fz], [0, 0, 1], '#ffb35c', '#1c2028');
   for (const sx of [-1, 1]) W.solid.add(P.box, M(hx + sx * 3.6, LAND_Y, fz + .12, 2.2, 3.4, .14), C('#c8452f'));
+  kaiOutdoor(W,'drink','docks',hx-3.77,LAND_Y+1.19,fz+.205,1.53,1.15);
   sign(W, { text: 'DOCKSIDE HANGAR', x: hx, y: LAND_Y + 4.75, z: fz + .05, ry: 0, h: .75, style: 'board', bg: '#1d2430', fg: '#f4c152', glow: '#ff4fa0', board: .1 });
   if (!W.walk) pool(W, hx, fz + 2.8, 5.2, '#ffb066', .75, LAND_Y + .01, 1.2);
   glow(W, hx, LAND_Y + 1.8, fz + .3, '#ffb35c', 7, .5);
@@ -2637,6 +2662,8 @@ function downtownLandmarks(W) {
     vault(W.solid, fr, 0, 0, w + .45, .8, .3, top + (d / 2) * .45 - .06, C('#e11d2e'), C('#c81a29'), C('#e11d2e'), 6);
     const g = frame(sh.x, sh.z, fr.ry), q = g.p(w / 2 + .32, 0);
     sign(W, { text: 'CITY SPORTS HALL', x: q[0], y: top - .1, z: q[1], ry: side, h: .6, style: 'board', bg: '#1d4f91', fg: '#ffffff', glow: '#7cc4ff' });
+    const [ax,az]=g.p(w/2+.184,Math.min(2.7,d*.29));
+    kaiOutdoor(W,'training','sports-hall',ax,top-1.01,az,1.58,1.18,fr.ry+Math.PI/2);
     W.sportsHall = { x: sh.x, z: sh.z, top: top + d / 2 * .45 };
   }
   const fl = W.downtown.find(b => b.kind === 'field');
@@ -3039,60 +3066,226 @@ function techPier(W) {
 
 // Stitched pavilion canvas: tension between poles, lapped seams, a
 // hanging scalloped valance and a clearly closed double entry flap.
-function fairCanvas(W,x,z,r,wall,roof,y,a,b,n) {
+function fairCanvas(W,x,z,r,wall,roof,y,a,b,n,walkInside=false) {
   const B=W.solid, top=W.walk?W.overhead:B, bands= W.low?3:6;
   const cream=C('#f3daba'), cord=C('#59412b'), rust=C('#884b38');
+  const open=W.walk&&walkInside, doorH=open?1.02:.72;
+  const canopy=open?(W.fairTentRoof??=new Batch()):top;
+  if(open)B.add(P.cyl20,M(x,y+.009,z,r*.985,.023,r*.985),C('#8e6047'));
   const p=(q,rad,h)=>[x+Math.cos(q)*rad,y+h,z+Math.sin(q)*rad];
   const skirt=(q,rad,h,angle)=>p(q,rad,h-.043*Math.sin(Math.PI*angle));
   const crown=(q,f,angle)=>{
     const height=wall+roof*Math.pow(1-f,.88)-Math.sin(Math.PI*f)*.065*Math.sin(Math.PI*angle);
     return p(q,.11+(r*1.05-.11)*f,height);
   };
-  const seam=(p,q,d=.029)=>beam(top,p,q,d,cream);
+  const seam=(p,q,d=.029)=>beam(canopy,p,q,d,cream);
   const onset=Math.PI/2-Math.PI/n;
   for(let k=0;k<n;k++){
     const q=onset+k*TAU/n, end=q+TAU/n, mid=(q+end)/2, hue=C(k%2?a:b);
+    // Trim the upper fabric nearest the fixed oblique camera when the roof is cut.
+    // A solid knee wall stays in the movement raster and marks the boundary.
+    const cut=open&&Math.cos(mid)<.22 ? .28 : wall;
     for(let c=0;c<4;c++){
       const u=c/4,v=(c+1)/4, Q=lerp(q,end,u),E=lerp(q,end,v);
       const scale=f=>r*(1-.027*Math.sin(Math.PI*f));
       const col=shade(hue,.83+.16*Math.sin(Math.PI*(u+v)/2));
-      B.quadF(p(Q,scale(u),0),p(E,scale(v),0),p(E,scale(v),wall),p(Q,scale(u),wall),col,shade(col,.77),[Math.cos(mid),0,Math.sin(mid)]);
-      top.quadF(skirt(Q,r*1.049,wall-.21,u),skirt(E,r*1.049,wall-.21,v),p(E,r*1.049,wall),p(Q,r*1.049,wall),col,shade(col,.82),[Math.cos(mid),0,Math.sin(mid)]);
+      const doorStrip=open&&(k===0||(k===1&&c===0)||(k===n-1&&c===3));
+      const low=doorStrip?doorH:0;
+      const face=(batch,bottom,upper,inner)=>{
+        if(upper<=bottom+.001)return;
+        const rad=inner?.996:1,u0=p(Q,scale(u)*rad,bottom),v0=p(E,scale(v)*rad,bottom),
+          u1=p(Q,scale(u)*rad,upper),v1=p(E,scale(v)*rad,upper);
+        const n=[Math.cos(mid),0,Math.sin(mid)];
+        if(inner)batch.quadF(v0,u0,u1,v1,shade(col,.64),shade(col,.56),n.map(v=>-v));
+        else batch.quadF(u0,v0,v1,u1,col,shade(col,.77),n);
+      };
+      const lowerBatch=doorStrip?top:B;
+      face(lowerBatch,low,cut,false);
+      if(open)face(top,Math.max(low,.018),cut,true);
+      if(cut<wall){
+        face(canopy,Math.max(low,cut),wall,false);face(canopy,Math.max(low,cut),wall,true);
+      }
+      canopy.quadF(skirt(Q,r*1.049,wall-.21,u),skirt(E,r*1.049,wall-.21,v),p(E,r*1.049,wall),p(Q,r*1.049,wall),col,shade(col,.82),[Math.cos(mid),0,Math.sin(mid)]);
       for(let j=0;j<bands;j++){
         const f=j/bands,g=(j+1)/bands;
-        top.quadF(crown(Q,f,u),crown(E,f,v),crown(E,g,v),crown(Q,g,u),shade(hue,1.05-g*.13),shade(col,.95),[Math.cos(mid),.7,Math.sin(mid)]);
+        canopy.quadF(crown(Q,f,u),crown(E,f,v),crown(E,g,v),crown(Q,g,u),shade(hue,1.05-g*.13),shade(col,.95),[Math.cos(mid),.7,Math.sin(mid)]);
+        if(open)canopy.quadF(crown(Q,g,u),crown(E,g,v),crown(E,f,v),crown(Q,f,u),shade(hue,.64),shade(col,.60),[-Math.cos(mid),-.7,-Math.sin(mid)]);
       }
       seam(skirt(Q,r*1.052,wall-.21,u),skirt(E,r*1.052,wall-.21,v),.017);
-      beam(top,p(Q,r*1.051,wall),p(E,r*1.051,wall),.025,cord);
-      beam(B,p(Q,scale(u)*1.003,.09),p(E,scale(v)*1.003,.09),.022,cord);
+      beam(canopy,p(Q,r*1.051,wall),p(E,r*1.051,wall),.025,cord);
+      if(!doorStrip)beam(B,p(Q,scale(u)*1.003,.09),p(E,scale(v)*1.003,.09),.022,cord);
     }
     for(let j=0;j<bands;j++)seam(crown(q,j/bands,0),crown(q,(j+1)/bands,0),.022);
-    beam(B,p(q,r*1.008,.06),p(q,r*1.008,wall-.015),.014,cream);
-    rod(B,p(q,r*.99,0),p(q,r*.99,wall),.044,cord);
-    if(k%2===0){
+    if(!open||(k!==0&&k!==1)){
+      const h=open&&Math.cos(q)<.22?.28:wall;
+      beam(B,p(q,r*1.008,.06),p(q,r*1.008,h-.015),.014,cream);
+      rod(B,p(q,r*.99,0),p(q,r*.99,h),.044,cord);
+      if(h<wall){
+        beam(canopy,p(q,r*1.008,h-.015),p(q,r*1.008,wall-.015),.014,cream);
+        rod(canopy,p(q,r*.99,h),p(q,r*.99,wall),.044,cord);
+      }
+    }
+    if(k%2===0&&(!open||k!==0)){
       const anchor=p(q,r*1.112,.035);
       const tie = p(q,r*1.023,wall*.88);
-      rod(B,tie,anchor,.019,cord);
-      rod(B,p(q,r*1.019,wall*.84),p(q,r*1.019,wall*.925),.035,rust);
+      const ropes=open&&Math.cos(q)<.22?canopy:B;
+      rod(ropes,tie,anchor,.019,cord);
+      rod(ropes,p(q,r*1.019,wall*.84),p(q,r*1.019,wall*.925),.035,rust);
       rod(B,[anchor[0],y+.028,anchor[2]],[anchor[0],y+.102,anchor[2]],.03,cord);
       B.add(P.box,M(anchor[0],anchor[1],anchor[2],.12,.07,.12,-q),rust);
     }
   }
-  // Give each tent a person-sized closed entrance, independent of its roof panel count.
-  const door=(q,h)=>p(q,r*1.021,h), F=Math.PI/2;
-  const half=Math.asin(.24/(r*1.021)),L=F-half,R=F+half,doorH=.72;
-  for(const edge of [L,R])rod(B,door(edge,.025),door(edge,doorH),.032,cream);
-  rod(B,door(L,doorH),door(R,doorH),.044,rust);
-  for(const [q,e,col] of [[L,F,C('#46283b')],[F,R,C('#553344')]])
-    B.quadF(door(q,.035),door(e,.035),door(e,doorH-.02),door(q,doorH-.02),col,shade(col,.68),[0,0,1]);
-  rod(B,door(F,.08),door(F,doorH-.026),.022,cord);
-  for(const q of [L+(F-L)*.39,F+(R-F)*.61]){
-    const pin=door(q,.40);B.add(P.sph,M(pin[0],pin[1],pin[2]+.015,.028,.028,.026),cream);
+  if(open){
+    const F=Math.PI/2,half=1.5*Math.PI/n,L=F-half,R=F+half;
+    const trim=(q,h)=>p(q,r*1.018,h);
+    // Rolled red curtains and posts mark a genuinely open doorway.
+    for(const [q,side] of [[L,-1],[R,1]]){
+      rod(B,trim(q,.025),trim(q,doorH+.09),.045,cream);
+      const inner=q+side*.040;
+      top.quadF(trim(q,.028),trim(inner,.17),trim(inner,.94),trim(q,doorH),C(a),shade(C(a),.66),[0,0,1]);
+      rod(top,trim(q,.49),trim(inner,.49),.024,cream);
+    }
+    rod(top,trim(L,doorH),trim(R,doorH),.041,rust);
+    W.fairTentEntrance={x,z,radius:r,frontZ:z+r*Math.cos(half),clearW:2*r*Math.sin(half)-.14,clearH:doorH-.04};
+  } else {
+    // Give each tent a person-sized closed entrance, independent of its roof panel count.
+    const door=(q,h)=>p(q,r*1.021,h), F=Math.PI/2;
+    const half=Math.asin(.24/(r*1.021)),L=F-half,R=F+half;
+    for(const edge of [L,R])rod(B,door(edge,.025),door(edge,doorH),.032,cream);
+    rod(B,door(L,doorH),door(R,doorH),.044,rust);
+    for(const [q,e,col] of [[L,F,C('#46283b')],[F,R,C('#553344')]])
+      B.quadF(door(q,.035),door(e,.035),door(e,doorH-.02),door(q,doorH-.02),col,shade(col,.68),[0,0,1]);
+    rod(B,door(F,.08),door(F,doorH-.026),.022,cord);
+    for(const q of [L+(F-L)*.39,F+(R-F)*.61]){
+      const pin=door(q,.40);B.add(P.sph,M(pin[0],pin[1],pin[2]+.015,.028,.028,.026),cream);
+    }
   }
-  top.add(P.cyl12,M(x,y+wall+roof-.045,z,.115,.081,.115),cord);
-  rod(top,p(0,0,wall+roof-.12),p(0,0,wall+roof+.63),.052,cord);
+  canopy.add(P.cyl12,M(x,y+wall+roof-.045,z,.115,.081,.115),cord);
+  rod(canopy,p(0,0,wall+roof-.12),p(0,0,wall+roof+.63),.052,cord);
   const flag=[p(0,0,wall+roof+.60),p(0,.61,wall+roof+.48),p(0,0,wall+roof+.28)];
-  top.tri(...flag,cream);top.tri(flag[0],flag[2],flag[1],cream);
+  canopy.tri(...flag,cream);canopy.tri(flag[0],flag[2],flag[1],cream);
+}
+
+// A walk-only gallery: the overview still uses the original closed tent.
+// All cases have visible solid bases; art is one atlas and one draw.
+function kaiOutdoor(W,kind,id,x,y,z,w,h,ry=0){
+  if(!W.walk||!window.KaiCampaign)return;
+  const A=W.kaiCampaign??=new Batch({uv:true}),F=frame(x,z,ry), n=[Math.sin(ry),0,Math.cos(ry)];
+  const v=(u,y,d)=>{const [x,z]=F.p(u,d);return [x,y,z];};
+  // Thin mounted enamel frame; never adds obstacles to the walking raster.
+  W.overhead.add(P.box,M(...v(0,y-h/2-.024,-.024),w+.047,h+.048,.049,ry),C('#3c2b30'));
+  A.quadF(v(-w/2,y-h/2,.004),v(w/2,y-h/2,.004),v(w/2,y+h/2,.004),v(-w/2,y+h/2,.004),
+    C('#ffffff'),null,n,window.KaiCampaign.uv(kind));
+  (W.kaiLocations??=[]).push({id,kind,x,y,z,w,h,ry});
+}
+function fairChampionGallery(W,{x,z},y) {
+  const B=W.solid, A=W.championArt=new Batch({uv:true}), rug=W.parkTrim;
+  const wine=C('#6a2238'), ink=C('#231922'), oak=C('#533631'), gold=C('#d7a15a'),
+    brass=C('#a76d3e'), ivory=C('#ecd5ab'), dark=C('#39232a');
+  const place=(a,h,b)=>[x+a,y+h,z+b];
+  const box=(batch,a,h,b,w,t,d,c,q=0)=>batch.add(P.box,M(...place(a,h,b),w,t,d,q),c);
+  const cyl=(a,h,b,r,t,c)=>B.add(P.cyl12,M(...place(a,h,b),r,t,r),c);
+  const oval=(a,h,b,w,t,d,c,rx=0,rz=0)=>B.add(P.sph,M(...place(a,h,b),w,t,d,0,rx,rz),c);
+  const line=(a,b,d,c)=>rod(B,place(...a),place(...b),d,c);
+  // Narrow floorboard seams on the interior deck (outside the gallery runner).
+  for(let j=-7;j<=7;j++){
+    const a=j*.225, d=Math.sqrt(1.805**2-a*a);
+    box(rug,a,.033,d*.006,.007,.001,d*1.98,C('#7b4b3c'));
+    for(let k=-2;k<=2;k++){
+      const b=k*.62+((j+8)%3)*.17-.16;
+      if(Math.abs(b)<d-.125)box(rug,a+.108,.033,b,.207,.001,.006,C('#80523e'));
+    }
+  }
+  // Brass-inlaid runner: flush with the fabric floor and wide enough to invite walking.
+  for(const [w,d,h,c] of [[1.38,2.78,.036,ink],[1.32,2.72,.037,brass],[1.27,2.67,.038,wine]]){
+    box(rug,0,h,.12,w,.001,d,c);
+  }
+  for(const a of [-.53,.53])box(rug,a,.039,.12,.017,.001,2.48,brass);
+  for(const b of [.94,-.55])for(const a of [-.53,.53])box(rug,a,.040,b,.047,.001,.047,ivory,Math.PI/4);
+
+  // View the pictures from above without laying them flat: slanted display
+  // easels, well inside the cutaway edge and away from the central aisle.
+  for(const [i,a,b,q,w,h] of [
+    [0,.02,-1.45,0,.92,.64],[1,.90,-1.01,-.94,.65,.48],
+    [2,1.36,-.27,-1.55,.70,.52],[3,1.22,.62,-1.96,.66,.49]
+  ]) {
+    const s=Math.sin(q),c=Math.cos(q),slant=.81,co=Math.cos(slant),si=Math.sin(slant);
+    box(B,a,.032,b,w*.79,.101,.24,ink,q);
+    box(B,a,.132,b,w*.72,.031,.20,brass,q);
+    for(const u of [-.30,.30]){
+      const d=u*w;
+      line([a+c*d,.15,b-s*d],[a+c*d-s*.10,.75,b-s*d-c*.10],.034,oak);
+    }
+    const center=[a,.71,b];
+    const uvPoint=(u,v,l=0)=>place(center[0]+c*u-s*(si*v-co*l),center[1]+co*v+si*l,center[2]-s*u-c*(si*v-co*l));
+    const face=(batch,w,h,level,col,uv=null)=>{
+      const e=w/2,f=h/2, n=[s*co,si,c*co];
+      const p=[uvPoint(-e,-f,level),uvPoint(e,-f,level),uvPoint(e,f,level),uvPoint(-e,f,level)];
+      batch.quadF(...p,col,col,n,uv);
+    };
+    face(B,w+.084,h+.075,.005,oak);
+    face(B,w+.048,h+.043,.009,gold);
+    face(B,w+.020,h+.018,.012,ink);
+    const u=(i%2)*.5,v=i<2?.5:0,k=.009;
+    face(A,w,h,.016,ivory,[u+k,v+k,u+.5-k,v+k,u+.5-k,v+.5-k,u+k,v+.5-k]);
+  }
+  // Low cases next to the west boundary keep the fixed camera's sightline open.
+  const trophy=(a,b,base,s,t)=> {
+    const metal=t?ivory:gold;
+    cyl(a,base,b,.046*s,.030*s,ink);
+    cyl(a,base+.030*s,b,.019*s,.064*s,metal);
+    oval(a,base+.120*s,b,.050*s,.041*s,.050*s,metal);
+    cyl(a,base+.129*s,b,.054*s,.014*s,metal);
+    for(const side of [-1,1]) {
+      line([a+side*.036*s,base+.143*s,b],[a+side*.073*s,base+.145*s,b],.009*s,metal);
+      line([a+side*.073*s,base+.145*s,b],[a+side*.066*s,base+.109*s,b],.009*s,metal);
+      line([a+side*.066*s,base+.109*s,b],[a+side*.041*s,base+.101*s,b],.009*s,metal);
+    }
+  };
+  for(const [a,b,w,d,q] of [[-1.27,-.38,.46,.69,0],[-1.12,.62,.47,.62,0],[-.55,-1.30,.38,.30,.16]]){
+    box(B,a,.033,b,w,.250,d,dark,q);
+    box(B,a,.095,b,w+.028,.044,d+.027,oak,q);
+    box(B,a,.281,b,w+.036,.033,d+.040,brass,q);
+    box(B,a,.309,b,w-.016,.010,d-.015,wine,q);
+    if(q){
+      // His first championship belt, stretched open on a velvet cushion.
+      box(B,a,.320,b,.32,.025,.19,wine);
+      box(B,a,.346,b,.306,.026,.090,ink);
+      box(B,a,.371,b,.129,.014,.124,brass);
+      oval(a,.387,b,.061,.013,.055,gold);
+      for(const u of [-.098,.098])oval(a+u,.378,b,.028,.011,.028,ivory);
+      for(const u of [-.037,.037])oval(a+u,.395,b,.008,.010,.008,ivory);
+    }else {
+      for(const u of [-.135,.135])trophy(a+u,b+.095,.32,.85,1);
+      trophy(a,b-.12,.32,1.35,0);
+    }
+  }
+  // Two deliberately sculptural metal miniatures, distinct poses of the
+  // same kangaroo: squared guard and arms raised after a championship.
+  const statue=(a,b,s,win)=>{
+    const base=.224,metal=win?gold:brass,deep=win?brass:shade(brass,.70);
+    const O=(u,h,v,w,t,d,col=metal,rx=0,rz=0)=>oval(a+u*s,base+h*s,b+v*s,w*s,t*s,d*s,col,rx,rz);
+    const L=(u,h,v,X,H,V,d,col=metal)=>line([a+u*s,base+h*s,b+v*s],[a+X*s,base+H*s,b+V*s],d*s,col);
+    box(B,a,.032,b,.37,.065,.37,ink,Math.PI/4);
+    cyl(a,.096,b,.181,.112,oak);cyl(a,.203,b,.190,.026,gold);
+    O(0,.27,0,.123,.184,.085);O(0,.13,0,.119,.076,.087,deep);
+    O(0,.455,.014,.079,.077,.065);O(0,.435,.071,.061,.042,.070);
+    for(const side of [-1,1]){
+      const u=side*.065;
+      O(u,.545,.002,.025,.104,.024,metal,-.19,-side*.18);
+      O(u,.082,.028,.067,.057,.066);
+      O(u,.025,.064,.044,.025,.076,deep);
+      const elbow=side*(win?.18:.16), d=win?.49:.28;
+      L(side*.087,.355,.008,elbow,d,.045,.070);
+      L(elbow,d,.045,side*(win?.18:.123),win?.603:.41,.096,.055);
+      O(side*(win?.18:.123),win?.62:.418,.105,.062,.069,.053,deep);
+    }
+    L(0,.146,-.057,.015,.054,-.159,.060);
+    L(.015,.054,-.159,.077,.041,-.246,.043);
+    L(.077,.041,-.246,.129,.036,-.284,.024);
+  };
+  statue(.51,-.87,1.17,true);
+  statue(.98,.92,.89,false);
 }
 
 function fairCarousel(W,x,z,y) {
@@ -3940,7 +4133,7 @@ function fairAttractionPlaques(W,y){
     ['DROP TOWER',100.0,-9.64,1.24,.99,0],
     ['BUMPER CARS',78.50,1.115,2.29,1.81,0],
     ['VIOLET BIG TOP',81.1,-4.38,.811,.90,0],
-    ['CRIMSON BIG TOP',76.5,-20.59,.785,1.0,0],
+    [W.walk?'KAI ROO EXHIBITION TENT':'CRIMSON BIG TOP',76.5,-20.59,W.walk?1.23:.785,W.walk?1.78:1.0,0],
     ['TEAL BIG TOP',89.5,-24.29,.790,.82,0],
   ];
   for(const [label,x,z,h,w,yaw] of plaques){
@@ -3949,7 +4142,7 @@ function fairAttractionPlaques(W,y){
     R.add(P.box,M(x,y+h-v-.025,z,w,v+.052,.086,yaw),shade);
     R.add(P.box,M(x,y+h+.014,z,w+.035,.030,.107,yaw),brass);
     R.add(P.box,M(x,y+h-v-.029,z,w+.035,.024,.106,yaw),brass);
-    fairSign(W,{text:label,x:tx,y:y+h,z:tz,ry:yaw,h:v,style:'letters',fg:'#fff0c5',glow:'#ffc57d',outline:'rgba(21,17,20,.95)'});
+    fairSign(W,{text:label,x:tx,y:y+h,z:tz,ry:yaw,h:v,maxWidth:label==='KAI ROO EXHIBITION TENT'?w-.08:undefined,style:'letters',fg:'#fff0c5',glow:'#ffc57d',outline:'rgba(21,17,20,.95)'});
   }
 }
 
@@ -4190,7 +4383,19 @@ function fairground(W) {
   // World metres are three times map units: 15.3 / 11.1 / 9.9 m canvas diameters,
   // with approximately 2.6 m side walls and 4–5 m peaks instead of 10–18 m roofs.
   fairCanvas(W,81.1,-7,2.55,.90,.91,y,'#603780','#fab24a',16);
-  fairCanvas(W,76.5,-22.5,1.85,.86,.81,y,'#a93246','#f6dfc1',14);
+  fairCanvas(W,76.5,-22.5,1.85,W.walk?1.27:.86,W.walk?1.02:.81,y,'#a93246','#f6dfc1',14,true);
+  if(W.fairTentEntrance){
+    const a=W.fairTentEntrance,q=.91,r=a.radius*1.039;
+    kaiOutdoor(W,'exhibit','crimson-tent',a.x+Math.cos(q)*r,y+.677,a.z+Math.sin(q)*r,.88,.66,Math.PI/2-q);
+    if(window.KaiCampaign){
+      const f=frame(a.x+Math.cos(q)*r,a.z+Math.sin(q)*r,Math.PI/2-q);
+      for(const u of [-.29,.29]){
+        const [x,z]=f.p(u,-.106);
+        W.overhead.add(P.box,M(x,y+.594,z,.058,.18,.192,f.ry),C('#674236'));
+      }
+    }
+    fairChampionGallery(W,a,y);
+  }
   fairCanvas(W,89.5,-26,1.65,.84,.76,y,'#1b7778','#dceddb',12);
   fairCarousel(W,84,-20,y);
   fairHauntedHouse(W,y);
@@ -4624,6 +4829,11 @@ function hotelNeon(W) {
   });
   const mid = hotels[Math.floor(hotels.length / 2)];
   if (mid) { const x = mid.hotelX, z = mid.hotelZ, top = mid.hotelTop; for (const s of [-2.4, 2.4]) beam(W.solid, [x + s, top, z], [x + s, top + 1.4, z], .14, C('#3a3f48')); sign(W, { text: 'NEON STRIP', x, y: top + 3.1, z: z + .1, ry: 0, h: 1.7, style: 'board', bg: '#ff3fa4', fg: '#ffffff', glow: '#ff3fa4', board: .2, boardColor: '#1b1f2a' }); W.neonSign = { x, z, top: top + 3.1 }; }
+  if(W.walk&&window.KaiCampaign&&hotels.length>1){
+    const b=hotels.at(-1),x=b.hotelX,z=b.hotelZ+b.hotelD/2-.55,y=b.hotelTop;
+    kaiOutdoor(W,'drink','neon-billboard',x,y+1.29,z,2.48,1.86);
+    for(const dx of [-.87,.87])W.overhead.add(P.box,M(x+dx,y-.075,z-.08,.096,1.65,.1),C('#344354'));
+  }
   // searchlights over the strip at night
 }
 
@@ -5690,7 +5900,12 @@ function buildInstances(W, add) {
   // movers get their own mesh per kind: they cast no shadow (the shadow map only refreshes when the view changes)
   for (const [k, def] of Object.entries(kinds)) for (const moving of [false, true]) {
     const seedList = (W.inst[k] || []).filter(o => !!o.mv === moving); if (!seedList.length) continue;
-    const retire=o=>W.walk&&W.fairCirculation&&['trees','pines','bushes'].includes(k)&&fairPaverField(o.x,o.z)>-.26;
+    const retire=o=>{
+      if(!W.walk||!W.fairCirculation||!['trees','pines','bushes','palms'].includes(k))return false;
+      const tent=W.fairTentEntrance;
+      const tentClear=tent && Math.hypot(o.x-tent.x,o.z-tent.z)<tent.radius+.33;
+      return tentClear||(k!=='palms'&&fairPaverField(o.x,o.z)>-.26);
+    };
     const list=seedList.filter(o=>!o.retiredFairPerson&&!o.retiredParkTree&&!retire(o));
     if(!list.length){for(const o of seedList){if(o.ry==null)rnd(0,TAU);if((o.retiredParkTree||retire(o))&&def.colors)pick(def.colors);}continue;}
     const geo = def.geo(W.walk), mat = def.basic ? new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ vertexColors: !def.map, roughness: k === 'cars' ? .45 : .85, map: def.map ? ribTexture() : null });
@@ -6137,5 +6352,5 @@ function spokeLights(wh) {
 
 root.GlorylandMap = { GRADES, SIGN_TEXT, gradeForChapter: n => ({ 1: 'morning', 2: 'evening', 3: 'night', 4: 'night', 5: 'night' })[n] || 'day', build, LAND_Y, BLOCK_Y, PAL, marketRoadClear,
   // Building pieces for small street-scale story sets (adventure/story/story-sets.js). W = { solid: Batch, facade: { style: Batch({ uv, tint }) } }.
-  kit: { Batch, M, P, initProtos, groundLightFalloff, FACADE, paintFacades, facadeMaterial, building, awnings, frame, C, seed: s => { R = mulberry(s); } } };
+  kit: { Batch, M, P, initProtos, groundLightFalloff, FACADE, paintFacades, facadeMaterial, building, awnings, frame, fairCanvas, fairChampionGallery, C, seed: s => { R = mulberry(s); } } };
 })(typeof window !== 'undefined' ? window : globalThis);

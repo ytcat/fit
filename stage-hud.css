@@ -376,3 +376,9 @@ body:has(dialog.game-player-options[open]) #storyFightHud .story-fight-guide{
 }
 
 #stageContainer .bout-announcement[hidden]{display:none!important}
+
+/* Once the first spar hands off to its camera, clear the mat without
+   changing any other fight layout. An actual pause remains available. */
+#stageContainer.first-brick-film-active :is(#storyFightHud,#fightHealth,#manualControls,.bout-announcement){
+  visibility:hidden!important;
+}

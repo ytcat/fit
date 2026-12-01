@@ -3,7 +3,7 @@
  * buttons that open the matching existing activity. The map script is loaded and built only when the
  * tab opens, and everything (renderer, GPU memory, listeners) is released when the dialog closes. */
 (() => {
-  const MAP_SRC = './adventure/gloryland-map.js?v=20261201CityTouch1';
+  const MAP_SRC = './adventure/gloryland-map.js?v=20261201KaiCampaign';
   const L = (en, he, ru) => ({ en, he, ru });
   const copy = {
     en: { loading: 'Building Gloryland…', failed: 'The map could not start on this device.', chapter: 'Chapter', side: 'Side zone', place: 'Chapter 4 place', coach: 'Coach', boss: 'Boss', entry: 'entry level', soon: 'Missions are coming next. For now everything is open: train or fight here freely.', sideSoon: 'Side missions come later. You can still fight a free bout.', train: 'Train', fight: 'Fight', day: 'Day', night: 'Night', all: 'Whole city', hint: 'Tap a place to travel there.', close: 'Back to map', more: 'Details', sq: 'Side quest', sqNote: 'Optional bonus zone' },
@@ -361,7 +361,7 @@
       fly({ x: (a.anchor.x + b.anchor.x) / 2, z: (a.anchor.z + b.anchor.z) / 2, dist: Math.min(300, 90 + a.anchor.distanceTo(b.anchor) * 1.1) });
       const step = reduced ? 0 : 42;
       routeMarks.forEach((d, i) => routeTimers.push(setTimeout(() => { if (!alive) return; d.m.visible = true; d.t0 = performance.now(); if (reduced) d.t0 = -1e9; dirty = true; }, reduced ? 0 : 500 + i * step)));
-      routeTimers.push(setTimeout(() => { if (!alive) return; pins.find(q => q.p === b)?.el.classList.add('adv-nextpin'); modal.dataset.route = String(n); modal.dataset.routeDots = String(routeMarks.length); if (story && window.AdventureOldTown) setTimeout(() => { if (!alive) return; AdventureOldTown.titleCard(AdventureOldTown.chapterTitle(n + 1), 2000, () => { if (alive) select(b); }); }, 700); }, reduced ? 0 : 500 + routeMarks.length * step + 150));
+      routeTimers.push(setTimeout(() => { if (!alive) return; pins.find(q => q.p === b)?.el.classList.add('adv-nextpin'); modal.dataset.route = String(n); modal.dataset.routeDots = String(routeMarks.length); if (story) routeTimers.push(setTimeout(() => { if (alive) select(b); }, 700)); }, reduced ? 0 : 500 + routeMarks.length * step + 150));
       flag(n, true); dirty = true; return true;
     }
     function animateRoute(now) {

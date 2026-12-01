@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {chromium}=require('playwright'),{serve}=require('../free-walk-city/serve.cjs');
 const {CareerStore}=require('../../career-progress.js'),A=require('../../adventure-progress.js');
 const out=process.argv[2]||'/tmp/gotr-brick-postfight',mode=process.env.GOTR_BRICK_RENDER||'logic';
-const cases=(process.argv[3]||'first-loss,first-win,rematch-win,rematch-loss').split(',');
+const cases=(process.argv[3]||'first-loss,first-forced-win,rematch-win,rematch-loss').split(',');
 fs.mkdirSync(out,{recursive:true});
 const log=(c,s,v)=>console.log(c,s,v===undefined?'':JSON.stringify(v));
 async function seed(rematch){
@@ -148,7 +148,7 @@ async function seed(rematch){
        next:StoryFlow.nextAfter(g,'first_brick'),first:g.adventure.story.firstBrick,dones:g.adventure.story.done.filter(x=>x==='first_brick').length,
        wage:g.ledger.filter(x=>x.rule==='job-pay-v1').length,profile:ringfighterGame.store.current().id};
     });
-    assert.deepEqual(state,{title:false,street:false,map:null,next:'clean_gym',first:won?'won':'lost',dones:1,wage:0,profile:pre.profile});
+    assert.deepEqual(state,{title:false,street:false,map:null,next:'clean_gym',first:'lost',dones:1,wage:0,profile:pre.profile});
     if(mode!=='logic')await p.screenshot({path:path.join(out,kase+'-gym-next.png')});
     await p.locator('.sf-gym-result .sf-beat-acts .adv-alt').tap();
     await p.locator('.game-player-options [data-option=resume]').tap();
@@ -176,7 +176,7 @@ async function seed(rematch){
    log(kase,'returned to city',ret);
    assert.equal(ret.profile,pre.profile);assert.equal(ret.titleMenu,false);assert.equal(ret.modal,null);assert.ok(ret.at<.05);assert.equal(ret.dones,1);
    assert.equal(ret.next,rematch?(won?'curb_footwork':'brick'):'clean_gym');
-   assert.equal(ret.first,rematch?'lost':won?'won':'lost');
+   assert.equal(ret.first,'lost');
    assert.equal(ret.target,rematch&&won?'market':'bruno');assert.equal(ret.chapter,rematch&&won?2:1);assert.equal(ret.wage,+rematch);
    assert.deepEqual(ret.post,rematch?{wins:+won,losses:+!won,free:ret.post.free}:null);
    if(!rematch)assert.equal(ret.ticket,'clean_gym');

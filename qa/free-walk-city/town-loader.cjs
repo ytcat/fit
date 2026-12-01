@@ -1,97 +1,105 @@
 'use strict';
-const assert=require('node:assert/strict'), fs=require('node:fs'), path=require('node:path');
-const {chromium}=require('playwright'), {serve}=require('./serve.cjs'), {CareerStore}=require('../../career-progress.js');
-const out=process.argv[2], reduced=process.argv.includes('--reduced');
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {chromium}=require('playwright'),{serve}=require('./serve.cjs'),{CareerStore}=require('../../career-progress.js');
+const out=process.argv[2],fallback=process.argv.includes('--fallback'),quiet=process.argv.includes('--reduced');
 (async()=>{
- const server=await serve();
+ const server=await serve(),port=server.address().port;
  const browser=await chromium.launch({executablePath:process.env.GOTR_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
  try{
-  const p=await browser.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,serviceWorkers:'block',reducedMotion:reduced?'reduce':'no-preference'});
-  const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error('page:',e.message);});
-  const db=new Map(), store=new CareerStore({getItem:k=>db.get(k)??null,setItem:(k,v)=>db.set(k,String(v)),removeItem:k=>db.delete(k)});
-  await store.withWrite(()=>store.create('Town Loader QA'));
+  const p=await browser.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,serviceWorkers:'block',reducedMotion:quiet?'reduce':'no-preference'});
+  const errors=[];p.on('pageerror',e=>errors.push(e.message));
+  const db=new Map(),store=new CareerStore({getItem:k=>db.get(k)??null,setItem:(k,v)=>db.set(k,String(v)),removeItem:k=>db.delete(k)});
+  await store.withWrite(()=>store.create('Unified Loader QA'));
   assert.ok((await store.actionAsync({type:'adventure',adventure:'story',step:'dream_arrival'})).ok);
   await p.addInitScript(({key,value})=>{
    if(!localStorage.getItem(key))localStorage.setItem(key,value);
-   localStorage.setItem('shadowbox-language','en');
+   localStorage.setItem('shadowbox-language','he');
    Object.defineProperty(Navigator.prototype,'deviceMemory',{get:()=>2,configurable:true});
   },{key:store.key,value:db.get(store.key)});
-  await p.goto('http://127.0.0.1:'+server.address().port+'/?townLoaderQA=1',{waitUntil:'domcontentloaded',timeout:120000});
+  if(fallback) await p.route(/town-loader-scarlet-hook\.webp(?:\?|$)/,r=>r.abort());
+  let head;
+  await p.route(/\/three\.min\.js(?:\?|$)/,async r=>{await new Promise(resolve=>{head=resolve;});await r.continue();},{times:1});
+  const origin='http://127.0.0.1:'+port;
+  await p.goto(origin+'/',{waitUntil:'commit',timeout:120000});
+  console.log('Committed document');
+  const bootCard=p.locator('#gotr-boot-cover .gotr-loading-card');
+  const art=card=>card.locator('.gotr-loading-render');
+  const getPose=card=>art(card).getAttribute('data-pose');
+  const prove=async card=>{
+   await card.waitFor({state:'visible',timeout:15000});
+   console.log('Visible',await card.evaluate(e=>e.parentElement.id||e.className));
+   const px=await card.boundingBox(); assert.ok(px.width>240&&px.width<300);
+   await card.locator('.gotr-loading-art').waitFor({state:'visible'});
+   if(fallback){assert.match(await art(card).evaluate(e=>getComputedStyle(e).backgroundImage), /scarlet-first/);assert.equal(await getPose(card),'0');}
+   else{
+    await card.locator('[data-atlas=ready] img').waitFor({state:'attached',timeout:15000});
+    assert.equal(await art(card).locator('img').evaluate(async img=>{await img.decode();return img.naturalWidth;}),1536);
+    const a=await getPose(card);
+    console.log('Atlas decoded',a);
+    if(quiet){await p.waitForTimeout(450);assert.equal(await getPose(card),'0');}
+    else {await p.waitForFunction(({a,root})=>document.querySelector(root+' .gotr-loading-render')?.dataset.pose!==a,{a,root:await card.evaluate(e=>e.closest('#gotr-boot-cover')?'#gotr-boot-cover':'.fw-notice')},{polling:100,timeout:16000});}
+   }
+   return px;
+  };
+  const save=async name=>{if(out){fs.mkdirSync(out,{recursive:true});await p.screenshot({path:path.join(out,name+'.png'),timeout:25000});}};
+  const bootBox=await prove(bootCard);
+  assert.equal(await bootCard.locator('.gotr-loading-title').textContent(),'טוען…');
+  assert.equal(await p.evaluate(()=>!!window.THREE),false,'visible before vendor load');
+  console.log('Cold boot uses approved art before vendor loads');
+  assert.equal(typeof head,'function');head();await p.waitForLoadState('domcontentloaded',{timeout:120000});
   await p.waitForFunction(()=>window.FreeWalkTown&&window.ringfighterGame?.store?.current()&&app.engine.coach?.anatomy,null,{timeout:120000});
-  // Hold the real town constructor at predictable progress while inspecting
-  // the loader, then restore and run through to the actual street.
-  await p.evaluate(()=>{
-   const api=FreeWalkTown, prepare=api.prepare, build=api.build;
+  await p.locator('#gotr-boot-cover').waitFor({state:'detached'});
+  console.log('Game ready; boot cover removed');
+  // Stall only the existing warm-up callback long enough to inspect the UI;
+  // the original constructor and GPU warm-up are then executed unchanged.
+  const hold=()=>p.evaluate(()=>{
+   const api=FreeWalkTown,prepare=api.prepare;
    api.prepare=async(timeout,progress)=>{
-    // FreeWalk opportunistically prefetches without a progress callback.
     if(!progress)return prepare?.(timeout);
-    api.prepare=prepare;
-    await prepare?.(timeout,progress);
-    progress(1); window.loaderQA={release:null};
-    await new Promise(resolve=>{window.loaderQA.release=resolve;});
-   };
-   api.build=(...args)=>{
-    api.build=build;
-    const town=build(...args), ready=town.ready;
-    town.ready=async(progress,valid)=>{
-     const ok=await ready?.(progress,valid);
-     // The real GPU warmup reported .4…1 through its own callback.
-     window.loaderQA.warmup=typeof ready==='function';return ok;
-    };
-    return town;
+    api.prepare=prepare;await prepare?.(timeout,progress);progress(1);
+    await new Promise(resolve=>{window.qaReleaseTown=resolve;});
    };
   });
-  try{if(!await p.locator('.first-menu [data-adventure-action=continue]').count())await p.locator('.first-menu [data-entry=adventure]').tap({timeout:35000});}
-  catch(error){console.error(await p.evaluate(()=>({dialogs:[...document.querySelectorAll('dialog')].map(x=>[x.className,x.open]), menu:!!window.GameMainMenu,modes:!!window.GameModes,boot:document.documentElement.dataset.boot,store:ringfighterGame.store.current()?.name})));throw error;}
-  await p.locator('.first-menu [data-adventure-action=continue]').tap({timeout:80000});
-  console.log('Entered Adventure via mobile launch UI');
-  await p.waitForFunction(()=>window.loaderQA?.release&&document.querySelector('.fw-town-progress')?.value===30,null,{timeout:120000});
-  assert.equal(await p.locator('.fw-town-glove').count(),2);
-  assert.equal(await p.locator('.fw-town-cord').count(),1);
-  assert.ok(await p.locator(".fw-town-spin").isVisible());
-  assert.equal(await p.locator(".fw-town-render").count(),0,"rejected art is not mounted");
-  console.log('Actual loader paused at 30 percent');
-  for(const [l,title] of [['en','Building the town…'],['he','בונים את העיר…'],['ru','Строим город…'],['en','Building the town…']]){
-   await p.evaluate(l=>app.setLanguage(l),l);
-   assert.equal(await p.locator('.fw-notice-title').textContent(),title);
-   assert.equal(await p.locator('.fw-town-progress').getAttribute('aria-label'),title);
-   assert.equal(await p.locator('.fw-town-percent').textContent(),'30%');
-  }
-  const frames=await p.locator('.fw-town-spin').evaluate((el,reduced)=>{
-   const [anim]=el.getAnimations();
-   if(reduced)return {count:el.getAnimations().length,transform:getComputedStyle(el).transform};
-   anim.pause();
-   const n=anim.effect.getTiming().duration, keys=anim.effect.getKeyframes().map(k=>k.transform);
-   const transforms=[0,.25,.5,.75].map(q=>{anim.currentTime=q*n;return new DOMMatrix(getComputedStyle(el).transform);});
-   anim.currentTime=0;
-   return {keys,n,yaw:transforms.map(m=>m.m13),vertical:transforms.map(m=>[m.m12,m.m22,m.m32])};
-  }, reduced);
-  if(reduced){assert.equal(frames.count,0);assert.notEqual(frames.transform,'none');}
-  else{
-   assert.deepEqual(frames.keys,['rotateY(-18deg)','rotateY(342deg)']);
-   assert.ok(frames.yaw.some(y=>y>.80)&&frames.yaw.some(y=>y<-.80));
-   assert.deepEqual(frames.vertical,Array(4).fill([0,1,0]),'no rotation on either horizontal axis');
-  }
-  if(out){
-   fs.mkdirSync(out,{recursive:true});
-   const save=name=>p.screenshot({path:path.join(out,name+'.png')});
-   await save(reduced?'reduced':'front');
-   if(!reduced){
-    for(const [t,name] of [[1000,'profile'],[1700,'back'],[2450,'opposite-profile']]){
-     await p.locator('.fw-town-spin').evaluate((el,t)=>{el.getAnimations()[0].currentTime=t;},t);
-     await save(name);
+  await hold();
+  async function activate(s){
+    const button=p.locator(s);
+    await button.waitFor({state:'visible',timeout:90000});
+    try{await button.tap({timeout:12000});return 'touch';}
+    catch(error){
+     // A touch may already have completed even if SwiftShader is too busy
+     // to return the action result. Never fire the handler twice.
+     if(!(await button.count()))return 'touch (menu advanced)';
+     await button.evaluate(e=>e.click(),undefined,{timeout:5000});return 'DOM';
     }
-   }
   }
-  await p.evaluate(()=>window.loaderQA.release());
-  await p.waitForFunction(()=>window.loaderQA.warmup&&FreeWalk.qa.town&&!FreeWalk.snapshot().busy,null,{timeout:240000});
-  assert.ok(!(await p.locator('.fw-notice').isVisible()),'loader is dismissed when the actual town is ready');
+  const entry=await activate('.first-menu[open] [data-entry=adventure]');
+  const next=await activate('.first-menu[open] [data-adventure-action=continue]');
+  const town=p.locator('.fw-notice[data-phase=loading]');
+  await p.waitForFunction(()=>window.qaReleaseTown&&document.querySelector('.fw-town-progress')?.value===30,null,{timeout:120000});
+  const townBox=await prove(town);
+  assert.ok(Math.abs(townBox.y-bootBox.y)<=1,JSON.stringify({townBox,bootBox}));
+  assert.ok(Math.abs(townBox.width-bootBox.width)<=1);
+  for(const [l,title] of [['he','טוען…'],['ru','Загрузка…'],['en','Loading…']]){
+   await p.evaluate(l=>app.setLanguage(l),l);
+   assert.equal(await town.locator('.gotr-loading-title').textContent(),title);
+   assert.equal(await town.locator('progress').getAttribute('aria-label'),title);
+   assert.equal(await town.locator('.fw-town-percent').textContent(),'30%');
+  }
+  await p.evaluate(()=>app.setLanguage('he'));
+  await save('city-load');
+  await p.evaluate(()=>{const f=window.qaReleaseTown;delete window.qaReleaseTown;f();});
+  await p.waitForFunction(()=>window.FreeWalk?.playing&&!document.querySelector('.fw-notice')?.checkVisibility(),null,{timeout:120000});
+  // Warm repeat: cached models and image, no test hold or forced timer.
+  const warm=await p.evaluate(async()=>{FreeWalk.close('quiet');const t=performance.now();
+    const ok=await FreeWalk.open({arrivalStart:true,quality:'low'});
+    return {ok,ms:Math.round(performance.now()-t),covered:!!document.querySelector('.fw-notice')?.checkVisibility()};});
+  assert.ok(warm.ok&&!warm.covered,JSON.stringify(warm));
   await p.evaluate(()=>app.engine.renderer.domElement.dispatchEvent(new Event('webglcontextlost',{cancelable:true})));
   assert.equal(await p.locator('.fw-notice').getAttribute('data-phase'),'lost');
-  assert.ok(!(await p.locator('.fw-town-loader').isVisible()),'context loss is a message, not progress');
+  assert.ok(!(await p.locator('.fw-notice .gotr-loading-art').isVisible()),'renderer loss shows only a message');
   await p.evaluate(()=>app.engine.renderer.domElement.dispatchEvent(new Event('webglcontextrestored')));
-  assert.ok(!(await p.locator('.fw-notice').isVisible()),'the existing renderer recovery hides the notice');
+  assert.ok(!(await p.locator('.fw-notice').isVisible()),'existing renderer recovery dismisses the notice');
   assert.deepEqual(errors,[]);
-  console.log('PASS native town loader',JSON.stringify({frames,reduced,locale:['en','he','ru'],view:[393,852]}));
- }finally{await browser.close();server.close();}
-})().catch(error=>{console.error(error);process.exitCode=1;});
+  console.log(JSON.stringify({input:[entry,next],cold:bootBox,town:townBox,warm,fallback,reduced:quiet}));
+ }finally{await browser.close();server.closeAllConnections();server.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
