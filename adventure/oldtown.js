@@ -557,12 +557,12 @@
     if (d?.kind === 'film') { launch(ctx, id); return true; }
     if (d?.kind === 'buy') { shop(ctx, id); return true; }
     const S=window.StoryScenes, marketPrelude=id==='market_robber'&&!SF().doneOf(g,s);
-    const sc=!o.missingFilm&&s.scene&&S&&(marketPrelude||!seen(s.scene))&&(S.sceneIds||[]).includes(s.scene)?s.scene:null;
+    const sc=!o.missingFilm&&s.scene&&S&&(marketPrelude||!seen(s.scene))&&(S.sceneIds || []).includes(s.scene)?s.scene:null;
     const go=async()=>{
       if(d?.kind==='talk'){const r=await recordStory(ctx,id);afterBeat(id,{ok:r.ok});return;}
       if(!sc){launch(ctx,id);return;}
       if(!marketPrelude)mark(sc);
-      S.play(sc,{outcome:SF().firstBrick(g)||undefined,onDone:result=>{
+      S.play(sc,{outcome: SF().firstBrick(g) || undefined,onDone:result=>{
         if(result?.replaced)return;
         if(marketPrelude&&result?.error){
           // If the cinematic renderer cannot start, show the story lines
