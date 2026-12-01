@@ -60,12 +60,14 @@ assert.ok(route,'route exists');
 const interp=z=>route.points.slice(1).flatMap((b,i)=>{const a=route.points[i],dz=b.z-a.z,k=(z-a.z)/dz;return dz&&k>=0&&k<=1?[a.x+k*(b.x-a.x)]:[]});
 const refuge=interp(26*S);
 assert.ok(refuge.some(x=>Math.abs(x-X)<.75*S),'dotted route uses the actual paved refuge');
-const lanes=[];
+const lanes=[], refugePause=1, crossingSpeed=1.7, vehicleSpeed=4.8;
 for(const e of G.edges)for(const dir of [1,-1]) {
  const a=C.lanePose(G,e.id,dir,0),b=C.lanePose(G,e.id,dir,e.len);
  if(Math.abs(a.z-b.z)>.2 || a.z<26.3*S||a.z>30.8*S)continue;
  const s=(X-a.x)/(b.x-a.x)*e.len;
- if(s>17&&s<e.len-14)lanes.push({s,e:e.id,dir,z:a.z});
+ // Time the arrival to the pedestrian’s approach, not the old lane inset.
+ const approach=vehicleSpeed*(refugePause+(a.z-26*S-1.2)/crossingSpeed);
+ if(s>approach+2&&s<e.len-14)lanes.push({s,e:e.id,dir,z:a.z,approach});
 }
 assert.ok(lanes.length,'real lane through first leg');
 const l=lanes[0],p={...start,dist:0};
@@ -83,9 +85,9 @@ function advance(to,how=2.1) {
 Q.seed([]);
 const before=advance(26*S),refugePos={...p};
 assert.ok(Math.abs(refugePos.z-26*S)<.04 && !t.blocked(p.x,p.z),'wait on the clear paved refuge');
-Q.seed([{kind:"compact",e:l.e,dir:l.dir,s:l.s-10,speed:4.8,cruise:4.8}]);
-for(let i=0;i<25;i++)Q.step(dt,p);
-const during=advance(l.z+.9,1.7), after=advance(target.z);const car=Q.cars()[0];
+Q.seed([{kind:"compact",e:l.e,dir:l.dir,s:l.s-l.approach,speed:vehicleSpeed,cruise:vehicleSpeed}]);
+for(let i=0;i<Math.round(refugePause/dt);i++)Q.step(dt,p);
+const during=advance(l.z+.9,crossingSpeed), after=advance(target.z);const car=Q.cars()[0];
 console.log(JSON.stringify({routeDistance:route.distance,refugeMapX:refuge.map(x=>x/S),before,during,after,refugePos,final:p,car:{wait:car.waiting,s:car.s,e:car.e},leg:l}));
 assert.ok(during.stopped>0,'approaching car yielded during the crossing');
 assert.ok(!car.waiting&&car.s>l.s,"car continues when player clears");
