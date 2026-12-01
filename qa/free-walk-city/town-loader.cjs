@@ -7,7 +7,7 @@ const out=process.argv[2], reduced=process.argv.includes('--reduced');
  const browser=await chromium.launch({executablePath:process.env.GOTR_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
  try{
   const p=await browser.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,serviceWorkers:'block',reducedMotion:reduced?'reduce':'no-preference'});
-  const errors=[];p.on('pageerror',e=>errors.push(e.message));
+  const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error('page:',e.message);});
   const db=new Map(), store=new CareerStore({getItem:k=>db.get(k)??null,setItem:(k,v)=>db.set(k,String(v)),removeItem:k=>db.delete(k)});
   await store.withWrite(()=>store.create('Town Loader QA'));
   assert.ok((await store.actionAsync({type:'adventure',adventure:'story',step:'dream_arrival'})).ok);
@@ -16,7 +16,7 @@ const out=process.argv[2], reduced=process.argv.includes('--reduced');
    localStorage.setItem('shadowbox-language','en');
    Object.defineProperty(Navigator.prototype,'deviceMemory',{get:()=>2,configurable:true});
   },{key:store.key,value:db.get(store.key)});
-  await p.goto('http://127.0.0.1:'+server.address().port+'/',{waitUntil:'domcontentloaded',timeout:120000});
+  await p.goto('http://127.0.0.1:'+server.address().port+'/?townLoaderQA=1',{waitUntil:'domcontentloaded',timeout:120000});
   await p.waitForFunction(()=>window.FreeWalkTown&&window.ringfighterGame?.store?.current()&&app.engine.coach?.anatomy,null,{timeout:120000});
   // Hold the real town constructor at predictable progress while inspecting
   // the loader, then restore and run through to the actual street.
@@ -41,7 +41,8 @@ const out=process.argv[2], reduced=process.argv.includes('--reduced');
     return town;
    };
   });
-  await p.locator('.first-menu [data-entry=adventure]').tap({timeout:80000});
+  try{if(!await p.locator('.first-menu [data-adventure-action=continue]').count())await p.locator('.first-menu [data-entry=adventure]').tap({timeout:35000});}
+  catch(error){console.error(await p.evaluate(()=>({dialogs:[...document.querySelectorAll('dialog')].map(x=>[x.className,x.open]), menu:!!window.GameMainMenu,modes:!!window.GameModes,boot:document.documentElement.dataset.boot,store:ringfighterGame.store.current()?.name})));throw error;}
   await p.locator('.first-menu [data-adventure-action=continue]').tap({timeout:80000});
   console.log('Entered Adventure via mobile launch UI');
   await p.waitForFunction(()=>window.loaderQA?.release&&document.querySelector('.fw-town-progress')?.value===30,null,{timeout:120000});
@@ -79,6 +80,13 @@ const out=process.argv[2], reduced=process.argv.includes('--reduced');
      await save(name);
     }
    }
+  }
+  if(!reduced){
+   await p.emulateMedia({reducedMotion:'reduce'});
+   assert.equal(await p.locator('.fw-town-spin').evaluate(el=>el.getAnimations().length),0,'reduced motion stops the rotation');
+   assert.ok(await p.locator('.fw-town-glove').first().isVisible(),'the stationary gloves stay visible');
+   if(out)await p.screenshot({path:path.join(out,'reduced.png')});
+   await p.emulateMedia({reducedMotion:'no-preference'});
   }
   await p.evaluate(()=>window.loaderQA.release());
   await p.waitForFunction(()=>window.loaderQA.warmup&&FreeWalk.qa.town&&!FreeWalk.snapshot().busy,null,{timeout:240000});
