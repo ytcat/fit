@@ -42,14 +42,21 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await show('Play').tap();await show('Pay 5 coins and play').tap();
   await p.getByText('A game is occupied in another tab.',{exact:true}).waitFor();assert.equal(await wallet(),coins);
   await other.evaluate(()=>window.releaseFair());await other.close();await show('Cancel').tap();
-  await p.clock.install({time:new Date()});
+  // Freeze before paying: the first paid overlay frame must not run on a
+  // real-time clock, even if actionability or the runner stalls after payment.
+  const clockStart=Date.now();
+  await p.clock.install({time:clockStart});
+  await p.clock.pauseAt(clockStart+10000);
   const ticket=async()=>{
     await show('Play').tap();await show('Pay 5 coins and play').tap();
     await host().waitFor();
-    await p.waitForFunction(()=>!document.querySelector('.fw-arcade-game').inert);
+    await p.locator('.fw-arcade-game:not([inert])').waitFor();
+    const fakeDelay=Number(process.env.GOTR_DUCK_QA_AFTER_PAY_LATENCY_MS||0);
+    if(fakeDelay>0)await new Promise(done=>setTimeout(done,fakeDelay)); // Node wall time, deliberately not the page clock.
+    assert.equal(await host().getAttribute('data-pass'),'0','unplayed round is frozen at pass zero after payment');
+    assert.equal(await host().getAttribute('data-score'),'0');
   };
   await ticket(); assert.equal(await wallet(),coins-5);
-  await p.clock.pauseAt(await p.evaluate(()=>new Date(Date.now()+20)));
   for(let pass=0;pass<10;pass++){
     await p.clock.runFor(510);
     assert.equal(Number(await host().getAttribute('data-pass')),pass);
