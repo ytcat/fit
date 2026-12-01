@@ -82,7 +82,7 @@ const base='http://127.0.0.1:9950/', root=path.resolve(__dirname,'../..');
   const file=new URL(r.request().url()).pathname.slice(1);
   if(!file)return r.fulfill({contentType:'text/html; charset=utf-8',body:files.map(f=>'<script src="/'+f+'"></script>').join('')});
   if(!files.includes(file))return r.fulfill({status:404});
-  const body=require('node:child_process').execFileSync('git',['show','03b5dd2e:'+file],{cwd:root,encoding:'utf8'});
+  const body=require('node:child_process').execFileSync('git',['show',(process.env.GOTR_STRIKER_BASE||'03b5dd2e')+':'+file],{cwd:root,encoding:'utf8'});
   return r.fulfill({contentType:'text/javascript; charset=utf-8',body});
  });
  const rollback=await old.newPage();await rollback.goto(oldOrigin);

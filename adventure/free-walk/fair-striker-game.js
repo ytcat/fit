@@ -3,8 +3,9 @@
  const api=factory(); if(typeof module==='object'&&module.exports)module.exports=api;else root.FairStrikerGame=api;
 })(typeof window==='undefined'?globalThis:window,function(){
  'use strict';
- const tower=score=>score<=1000?(score/1000)*164:164+(score-1000)/500*98;
  const ID='high-striker', MAX=1500, WIN=1000, TRIES=3, PEAK=1050, FADE=1100;
+ const PRIZE_HEIGHT=196, BELL_HEIGHT=262;
+ const tower=score=>score<=WIN?(score/WIN)*PRIZE_HEIGHT:PRIZE_HEIGHT+(score-WIN)/(MAX-WIN)*(BELL_HEIGHT-PRIZE_HEIGHT);
  const clamp=x=>Math.max(0,Math.min(1,x));
  const strength=ms=>clamp(ms<=PEAK?ms/PEAK:1-(ms-PEAK)/FADE);
  const score=ms=>{const p=strength(ms);return p>=.95?MAX:Math.round(MAX*Math.pow(p,1.44));};
@@ -17,9 +18,9 @@
   },result(){return tries===TRIES?{id:ID,score:best,tries,won:best>=WIN}:null;}};
  }
  const words={
-  en:{name:'High Striker',eyebrow:'FAIR • HAMMER CHALLENGE',back:'Back to fair',hit:'Hold, then release',charge:'Release to swing',help:'Hold to build power. Release when the meter is near full.',best:'Best',attempt:(a,b)=>'Swing '+a+' / '+b,ready:'Ready',miss:'Below the prize line',good:'Above the prize line!',bell:'You rang the bell!',result:'Round complete',power:'Swing power'},
-  he:{name:'מבחן הפטיש',eyebrow:'יריד • אתגר הפטיש',back:'חזרה ליריד',hit:'החזיקו ושחררו',charge:'שחררו כדי להכות',help:'החזיקו כדי לצבור כוח. שחררו כשהמד כמעט מלא.',best:'שיא',attempt:(a,b)=>'מכה '+a+' מתוך '+b,ready:'מוכנים',miss:'לא הגעתם לקו הפרס',good:'עברתם את קו הפרס!',bell:'צלצלתם בפעמון!',result:'הסיבוב הסתיים',power:'עוצמת המכה'},
-  ru:{name:'Силомер с молотом',eyebrow:'ЯРМАРКА • УДАР МОЛОТОМ',back:'На ярмарку',hit:'Удерживайте, затем отпустите',charge:'Отпустите для удара',help:'Удерживайте, чтобы набрать силу. Отпустите, когда шкала почти заполнится.',best:'Рекорд',attempt:(a,b)=>'Удар '+a+' / '+b,ready:'Готово',miss:'Ниже призовой отметки',good:'Призовая отметка пройдена!',bell:'Колокол зазвонил!',result:'Раунд завершён',power:'Сила удара'}
+  en:{name:'High Striker',eyebrow:'FAIR • HAMMER CHALLENGE',back:'Back to fair',hit:'Hold, then release',charge:'Release to swing',help:'Hold to build power, then release. 1,000 wins; the bell is a bonus.',best:'Best',attempt:(a,b)=>'Swing '+a+' / '+b,ready:'Ready',miss:'Below the prize line',good:'Above the prize line!',bell:'You rang the bell!',result:'Round complete',power:'Swing power'},
+  he:{name:'מבחן הפטיש',eyebrow:'יריד • אתגר הפטיש',back:'חזרה ליריד',hit:'החזיקו ושחררו',charge:'שחררו כדי להכות',help:'החזיקו כדי לצבור כוח ושחררו. מ־1,000 נקודות זוכים; הפעמון הוא בונוס.',best:'שיא',attempt:(a,b)=>'מכה '+a+' מתוך '+b,ready:'מוכנים',miss:'לא הגעתם לקו הפרס',good:'עברתם את קו הפרס!',bell:'צלצלתם בפעמון!',result:'הסיבוב הסתיים',power:'עוצמת המכה'},
+  ru:{name:'Силомер с молотом',eyebrow:'ЯРМАРКА • УДАР МОЛОТОМ',back:'На ярмарку',hit:'Удерживайте, затем отпустите',charge:'Отпустите для удара',help:'Удерживайте для силы, затем отпустите. Приз с 1 000 очков; колокол — бонус.',best:'Рекорд',attempt:(a,b)=>'Удар '+a+' / '+b,ready:'Готово',miss:'Ниже призовой отметки',good:'Призовая отметка пройдена!',bell:'Колокол зазвонил!',result:'Раунд завершён',power:'Сила удара'}
  };
  const ART=`<svg viewBox="0 0 560 450" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
  <defs>
@@ -38,10 +39,10 @@
  <path d="M206 113h78v259h-78z" fill="#192924" stroke="#e0a76b" stroke-width="3"/>
  <path d="M219 129v218m35-218v218" stroke="#997444" stroke-width="3"/>
  <path d="M222 355V129h8v226z" fill="#111c21"/>
- <path d="M284 126v64h-30v-64z" fill="#d39c51" opacity=".30"/>
- <path d="M250 187h53" stroke="#fed98b" stroke-width="2" stroke-dasharray="5 3"/>
+ <path d="M283 111v44h-29v-44z" fill="#d39c51" opacity=".42"/>
+ <path d="M250 155h53" stroke="#ffe69c" stroke-width="3" stroke-dasharray="5 3"/>
  <g stroke="#d4a870"><path d="M265 128h16m-16 16h12m-12 17h12m-12 17h12m-12 18h16m-16 18h12m-12 18h12m-12 18h12m-12 18h16m-16 18h12m-12 18h12m-12 18h12m-12 19h16"/></g>
- <g fill="#f2d4aa" font-family="system-ui" font-size="16" font-weight="700"><text x="315" y="132">1,500</text><text x="315" y="192">1,000</text><text x="316" y="347">0</text></g>
+ <g fill="#f2d4aa" font-family="system-ui" font-size="16" font-weight="700"><text x="315" y="100">1,500</text><text x="315" y="160" fill="#ffe69c">1,000</text><text x="316" y="347">0</text></g>
  <g data-strike-bell><path d="M213 89q8-5 10-22t21-23q19 5 21 23t10 22z" fill="url(#strike-gold)" stroke="#e4b67b" stroke-width="3"/><ellipse cx="244" cy="89" rx="31" ry="6.5" fill="#a16c3f"/><circle cx="244" cy="95" r="6" fill="#deaa65"/></g>
  <g data-strike-puck><rect x="214" y="345" width="36" height="13" rx="5" fill="url(#strike-iron)" stroke="#b0c8bd" stroke-width="2"/><path d="M215 351h34" stroke="#324443"/></g>
  <path d="M162 375h156l19 29-8 11H156l-8-11z" fill="#403a36" stroke="#a27c58" stroke-width="3"/>
@@ -81,7 +82,7 @@
     const p=strength(t-charging);displayPower(p);
     hammer.setAttribute('transform',`rotate(${reduced?0:-49*p} 361 398)`);
    }else if(strike){
-    const d=t-strike.at, target=strike.ring?262:tower(strike.score),
+    const d=t-strike.at, target=strike.ring?BELL_HEIGHT:tower(strike.score),
       peak=reduced?target:target*Math.sin(Math.min(d/470,1)*Math.PI/2)*Math.exp(-Math.max(0,d-680)/390);
     puck.setAttribute('transform',`translate(0 ${-peak})`);
     hammer.setAttribute('transform',`rotate(${reduced?0:24*Math.sin(Math.min(d,390)/390*Math.PI)} 361 398)`);
@@ -131,5 +132,5 @@
   back.onclick=exit;W.addEventListener('blur',cancel);
   return {dispose,exit,snapshot:()=>({charging:charging!==null,points:latest?.score??null,busy:!!strike,finished,result:model.result()})};
  }
- return {ID,MAX,WIN,TRIES,PEAK,strength,score,match,open};
+ return {ID,MAX,WIN,TRIES,PEAK,strength,score,tower,match,open};
 });

@@ -9,7 +9,7 @@
 .fair-striker-hint{color:#f4dec3}
 .fair-striker-feedback{min-height:1.4em;color:#ffe2a2}
 .fair-striker-meter{position:relative;height:13px;border-radius:10px;background:#354647;overflow:hidden;border:1px solid #96a39a}
-.fair-striker-meter::after{content:"";position:absolute;inset:0 0 0 75%;background:#ffe2a038;border-left:2px solid #ffd179;pointer-events:none}
+.fair-striker-meter::after{content:"";position:absolute;inset:0 0 0 75.5%;background:#ffe2a038;border-left:2px solid #ffd179;pointer-events:none}
 .fair-striker-charge{height:100%;background:linear-gradient(90deg,#3ca990,#a7e0ad 71%,#f8c575);transform:scaleX(0);transform-origin:left}
 .fair-striker-actions{display:grid;grid-template-columns:minmax(96px,.8fr) minmax(0,1.35fr);gap:7px}
 .fair-striker-actions button{min-height:46px;padding:5px 8px;text-wrap:balance;line-height:1.16;touch-action:none}

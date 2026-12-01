@@ -1442,3 +1442,11 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Status:** In progress separately, [GitHub #58](https://github.com/ytcat/fit/issues/58). Not deployed.
 - **Owner feedback (2026-11-30):** Enter Otto's physical storefront, use the actual shop catalogue, wallet, and inventory, and make purchased/equipped kit visible in Adventure bouts. Add a clear boxing shop marker to the map. Start normal Adventure at street level and keep the map for location and routes; the full story itinerary must be optional rather than pinned beneath the map.
 - **Acceptance:** Walk ↔ map preserves position; route and Next Mission follow Go, not teleportation; optional Story remains discoverable; front door to shop and back preserves position, single wallet and save, equipment verified in an actual Adventure bout. Later street clothing and multiple storefront types are out of first scope.
+
+### GOTR-0156 — Make the Fair boxing arcade machine unmistakable
+- **Status:** Candidate; not released.
+- **Owner feedback (2026-12-01):** Could not find it because it did not look like a boxing machine. Reference: upright cabinet, curved projecting top, red hanging bag, digital score and low metal standing platform. Do not store private reference images in the repository.
+- **Acceptance:** Recognizable from the Fair aisle on a phone even without the booth sign; red suspended bag clear of the cabinet and counter, visible inverted-L silhouette and numerical score panel. Preserve the same playable booth, entrance rules, wallet and original overhead map.
+- **Evidence:** [Checkpoint](../checkpoints/fair-boxing-cabinet.md).
+
+- **Owner follow-up:** Make the separate High Striker tall with a vertical track and bell as in the latest reference. The prize starts near the top, not at the bell. Show these as separate targets in EN/HE/RU.
