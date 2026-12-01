@@ -93,6 +93,15 @@ const {serve}=require('./serve.cjs');
     await page.waitForTimeout(600);
     assert.equal(await page.locator('.fw-arrow').isHidden(),true,'walking away cannot re-arm the completed guidance');
     assert.equal(await page.evaluate(()=>FreeWalk.storyNow()?.step),manual.step,'map guidance cannot change a story step');
+    await page.evaluate(()=>{FreeWalk.close('quiet');ringfighterGame.open('adventure');});
+    const storyMap=page.locator('dialog.game-home[open]');
+    await storyMap.locator('.adv-pin[data-place=oldtown]').tap({timeout:85000});
+    await page.waitForFunction(()=>{
+      const d=document.querySelector('dialog.game-home .adv-stage')?.dataset;
+      return +d?.routeDots>=2&&d.routeRevealed===d.routeDots;
+    },null,{timeout:35000});
+    assert.ok(await storyMap.locator('.adv-card').isVisible(),'chapter details stay available alongside the route preview');
+    assert.equal(await page.evaluate(()=>FreeWalk.playing),false,'pin preview never switches mode or commits movement');
     assert.deepEqual(errors,[]);
     console.log('PASS shared 3D map / localized route / Go preserves exact walking position',language);
   } finally {await browser.close();server.close();}

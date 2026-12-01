@@ -103,13 +103,24 @@
   const available = () => { const e = engine(); return !!(e?.renderer && e.coach?.root && window.FreeWalkTown && Core() && profileId()); };
 
   // Small cardinal correction removes thumb jitter without quantizing intended diagonals.
-  function touchInput(dx, dy, radius) {
+  function touchInput(dx, dy, radius, walking = false) {
     const len = Math.hypot(dx, dy), dead = radius * .13;
     if (len <= dead) return [0, 0];
     const a = Math.atan2(dx, -dy), axis = Math.round(a / (Math.PI / 2)) * (Math.PI / 2);
-    const off = a - axis, u = Math.min(1, Math.max(0, (Math.abs(off) - .22) / .22));
+    // Give forward/back drags more protection against accidental horizontal
+    // roll. Deliberate diagonals and the right camera stick keep their angle.
+    const forward = walking && Math.abs(Math.sin(axis)) < 1e-8;
+    const off = a - axis, u = Math.min(1, Math.max(0, (Math.abs(off) - (forward ? .32 : .22)) / (forward ? .18 : .22)));
     const b = axis + off * u * u * (3 - 2 * u), gain = Math.min(1, (len - dead) / (radius - dead));
     return [Math.abs(Math.sin(b)) < 1e-8 ? 0 : gain * Math.sin(b), Math.abs(Math.cos(b)) < 1e-8 ? 0 : gain * Math.cos(b)];
+  }
+  function walkingStickGain(h, v) {
+    const g = Math.hypot(h, v);
+    if (!g) return [0, 0];
+    // Keep the steering angle; only ease the amount of drive. Straight
+    // ahead/back stays linear, while short sideways drags gain precision.
+    const side = (h / g) ** 2, k = 1 - .76 * (1 - g) * side;
+    return [h * k, v * k];
   }
   // Remember the wall offset for deliberate two-thumb orbit. Walking uses a
   // separate world basis so the default following camera cannot steer itself.
@@ -154,11 +165,11 @@
       if (move?.id !== ev.pointerId) return;
       ev.preventDefault();
       const dx = ev.clientX - move.x, dy = ev.clientY - move.y;
-      aimTouch(R, touchInput(dx, dy, move.r));
+      const [h, v] = touchInput(dx, dy, move.r, true);
+      aimTouch(R, walkingStickGain(h, v));
       if (move.surface !== pad) return;
-      const [h, v] = R.analog;
       thumb.style.transform = `translate(calc(-50% + ${h * move.r}px),calc(-50% - ${v * move.r}px))`;
-      glow.style.opacity = String(Math.hypot(h, v)); glow.style.transform = `rotate(${Math.atan2(h, v)}rad)`;
+      glow.style.opacity = String(Math.hypot(...R.analog)); glow.style.transform = `rotate(${Math.atan2(h, v)}rad)`;
     }
     function down(ev, surface) {
       // The gameplay regions are siblings of HUD buttons, but also guard future embedded controls.

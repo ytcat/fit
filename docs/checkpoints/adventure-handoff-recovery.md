@@ -7,3 +7,5 @@ Validation: focused checkpoint policy tests plus two hosted cases exercising the
 ## Map waypoint completion (GOTR-0158)
 
 Personal Go destinations now use a blue ground band sampled against the actual floor and tall enough to stay above the decorative Fair paving. The waypoint, ground marker, direction arrow and distance retire once the player reaches the location. Walking away does not restart it. Choosing a new route still works. This does not advance the Adventure, consume a ticket or change the original overhead map.
+
+Pin preview: tapping a destination in the walking map draws cyan dots through its pedestrian route before Go, framing the whole line. Tapping a landmark in the story overview (where the player may otherwise only see the camera and card change) previews its connected authored street route from the last saved position, without switching modes or writing a route. The exact current walking-grid route is still confirmed in Walk's original 3D map. No straight-line fallback through buildings.
