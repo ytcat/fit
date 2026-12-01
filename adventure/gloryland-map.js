@@ -394,7 +394,50 @@ function groundMaterial(tex, k = 1) {
   mat.customProgramCacheKey = () => 'gl-ground';
   return mat;
 }
-function waterMaterial(distTex, rect, night, scale = 1) {
+const coastShader = `
+float coastDistance(vec2 field) { return (field.x / max(field.y, 0.00392)) * 14.0 - 2.0; }
+vec3 coastWave(vec2 pos, vec2 field, float t) {
+  float d = coastDistance(field);
+  float sway = .065 * sin(pos.x * .47 + pos.y * .23) + .026 * sin(pos.x * 1.39 - pos.y * .93);
+  // Increased time reduces the signed distance of the same phase.
+  float q = fract(d * .37 + t * .27 + sway);
+  float front = smoothstep(.36, .62, q) * (1.0 - smoothstep(.66, .93, q));
+  float lip = smoothstep(.57, .65, q) * (1.0 - smoothstep(.68, .77, q));
+  float grain = .76 + .24 * sin(pos.x * 8.2 + pos.y * 5.8 + 1.2 * sin(pos.y * 4.7 - t * .9));
+  return vec3(front, lip * grain, d);
+}`;
+function withCoastWash(mat, u) {
+  const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (sh, renderer) => {
+    prev(sh, renderer);
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSurf; uniform float wScale;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = (modelMatrix * vec4(transformed, 1.0)).xyz / wScale;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vSurf; uniform sampler2D wDist; uniform vec4 wRect; uniform float wTime; uniform vec3 wShallow, wFoam;
+${coastShader}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+float surfWet = 0.0;
+// The only candidates are the bottom of the real beach slopes within the existing field.
+if(vSurf.y >= -.005 && vSurf.y <= .147) {
+  vec2 uv = (vSurf.xz - wRect.xy) / wRect.zw;
+  if(all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0)))) {
+    vec2 field = texture2D(wDist, vec2(uv.x, 1.0 - uv.y)).ba;
+    if(field.y > .01) {
+      vec3 wave = coastWave(vSurf.xz, field, wTime);
+      float edge = smoothstep(-1.22, -.27, wave.z) * (1.0 - smoothstep(.10, .68, wave.z));
+      edge *= (1.0 - smoothstep(.067, .147, vSurf.y)) * field.y;
+      surfWet = edge * wave.x;
+      // Optical coverage, not draw-order alpha: preserve sand colour through the blue film.
+      diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - edge * .12), wShallow, surfWet * .58);
+      diffuseColor.rgb = mix(diffuseColor.rgb, wFoam, wave.y * edge * .95);
+    }
+  }
+}`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .38, surfWet);');
+  };
+  mat.customProgramCacheKey = () => key + '|gl-walk-coast-wash';
+}
+function waterMaterial(distTex, rect, night, scale = 1, surf = false) {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: night ? 0.32 : 0.38, metalness: 0.0 });
   const u = {
     wDist: { value: distTex }, wRect: { value: new THREE.Vector4(...rect) }, wTime: { value: 0 }, wScale: { value: scale },
@@ -410,6 +453,7 @@ function waterMaterial(distTex, rect, night, scale = 1) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec2 vWW; uniform sampler2D wDist; uniform vec4 wRect; uniform float wTime;
 uniform vec3 wShallow, wMid, wDeep, wAbyss, wFoam;
+${surf ? coastShader : ''}
 float wHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float wNoise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.0-2.0*f);
   return mix(mix(wHash(i), wHash(i+vec2(1,0)), u.x), mix(wHash(i+vec2(0,1)), wHash(i+vec2(1,1)), u.x), u.y); }`)
@@ -428,7 +472,22 @@ wc = mix(wc, wShallow, 1.0 - smoothstep(0.3, 5.0, dNat + (n1 - 0.5) * 1.4));
 wc *= 0.95 + 0.1 * n2;
 float band = sin(dNat * 2.4 - wTime * 1.6 + n1 * 5.0);
 float foam = smoothstep(0.62, 0.0, dist) * mix(0.45, 0.9, 1.0 - smoothstep(0.0, 2.0, dNat)) + smoothstep(0.82, 0.98, band) * (1.0 - smoothstep(0.4, 3.4, dNat)) * 0.55;
-diffuseColor.rgb = mix(wc, wFoam, clamp(foam, 0.0, 1.0));`)
+diffuseColor.rgb = mix(wc, wFoam, clamp(foam, 0.0, 1.0));
+${surf ? `if (inside > .5 && dTex.a > .01 && dist < 16.0) {
+  vec3 wave = coastWave(vWW, dTex.ba, wTime);
+  float d = max(0.0, wave.z);
+  float coverage = dTex.a * (1.0 - smoothstep(6.5, 10.3, d));
+  float roller = wave.x * coverage;
+  // In the true beach band, the rollers replace the old crossed caustic lines.
+  // The darker water shows through the cyan face; open sea keeps its old grade.
+  vec3 base = mix(wShallow * .67, wMid, .48 * smoothstep(.2, 8.0, d));
+  base *= .90 + .18 * n1 + .10 * n2;
+  vec3 sea = mix(base, wShallow * 1.33, roller * .72);
+  float sheet = (1.0 - smoothstep(0.0, 1.2, d)) * .19;
+  sea = mix(sea, wShallow, sheet);
+  float crest = wave.y * mix(.99, .45, smoothstep(1.2, 8.5, d));
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(sea, wFoam, crest), coverage);
+}` : ''}`)
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
 { vec2 q = vWW; float t = wTime;
   vec3 wn = vec3(0.0, 1.0, 0.0);
@@ -436,7 +495,7 @@ diffuseColor.rgb = mix(wc, wFoam, clamp(foam, 0.0, 1.0));`)
   wn.z += 0.05 * sin(q.y * 0.29 - q.x * 0.17 + t * 0.9) + 0.03 * sin(q.y * 0.79 + q.x * 0.27 - t * 1.3);
   normal = normalize((viewMatrix * vec4(normalize(wn), 0.0)).xyz); }`);
   };
-  mat.customProgramCacheKey = () => 'gl-water' + (night ? 'n' : 'd');
+  mat.customProgramCacheKey = () => 'gl-water' + (night ? 'n' : 'd') + (surf ? '|walk-coast' : '');
   return mat;
 }
 function glowMaterial() {
@@ -582,6 +641,7 @@ function build(scene, opts = {}) {
   if (W.glowSolid.tris) add(new THREE.Mesh(W.glowSolid.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })), false, false).name = 'lit';
   if (W.ao.tris) { const m = add(new THREE.Mesh(W.ao.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.MultiplyBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })), false, false); m.name = 'contact shadows'; m.renderOrder = 2; }
   buildWater(W, add, disposables);
+  if (W.walk) withCoastWash(solidMat, W.waterMat.userData.u);
   buildInstances(W, add);
   buildSigns(W, add, disposables);
   if (NIGHT) buildNightFx(W, add, disposables);
@@ -794,6 +854,7 @@ function beachRibbon(W, pts, closed, sc = 1) {
     rows.push(prof.map(([o, y]) => [pts[i][0] + nx * o * (1 + 0.12 * Math.sin(i * 1.7)), y, pts[i][1] + nz * o * (1 + 0.12 * Math.sin(i * 1.7))]));
   }
   const segs = closed ? n : n - 1;
+  if (W.walk) (W.surfRibbons ||= []).push({closed, points: rows.map(r => r[3])});
   for (let i = 0; i < segs; i++) {
     const A = rows[i], B = rows[(i + 1) % n];
     for (let k = 0; k < prof.length - 1; k++) W.solid.quadF(A[k + 1], B[k + 1], B[k], A[k], cols[k], cols[k + 1], [0, 1, 0]);
@@ -801,6 +862,39 @@ function beachRibbon(W, pts, closed, sc = 1) {
 }
 
 /* ------------------------------------------------------------------ water and distance field */
+// For walking only: write signed distance from the *mesh* wet line (not the
+// broader natural-shore mask). Encode premultiplied distance plus coverage in
+// spare B/A of the existing water texture, keeping bilinear edge samples valid.
+function paintCoastField(data, width, height, rect, res, ribbons) {
+  const best = new Float32Array(width * height).fill(Infinity);
+  for (const {closed, points} of ribbons) {
+    const count = points.length - (closed ? 0 : 1), lengths = [], lengthsBefore = [];
+    let total = 0;
+    for (let i=0; i<count; i++) {
+      const a=points[i], b=points[(i+1)%points.length];
+      lengthsBefore.push(total); lengths.push(Math.hypot(b[0]-a[0],b[2]-a[2])); total+=lengths[i];
+    }
+    for (let i=0; i<count; i++) {
+      const a=points[i], b=points[(i+1)%points.length], len=lengths[i];
+      if(len<1e-3) continue;
+      const ux=(b[0]-a[0])/len, uz=(b[2]-a[2])/len;
+      const pos=(v,origin,lim)=>clamp(Math.floor((v-origin)/res),0,lim-1);
+      const x0=pos(Math.min(a[0],b[0])-12,rect[0],width), x1=pos(Math.max(a[0],b[0])+12,rect[0],width);
+      const z0=pos(Math.min(a[2],b[2])-12,rect[1],height), z1=pos(Math.max(a[2],b[2])+12,rect[1],height);
+      for(let z=z0;z<=z1;z++) for(let x=x0;x<=x1;x++){
+        const dx=rect[0]+(x+.5)*res-a[0], dz=rect[1]+(z+.5)*res-a[2];
+        const offset=dx*ux+dz*uz, t=clamp(offset,0,len), along=lengthsBefore[i]+t;
+        const d=dz*ux-dx*uz, dist=Math.hypot(d,offset-t), j=z*width+x;
+        const tip=closed?1:sstep(.4,4.5,Math.min(along,total-along));
+        const coverage=tip*sstep(-1.9,-1.08,d)*(1-sstep(9.3,11.6,dist));
+        if(d<-2 || d>12 || coverage<.005 || dist>=best[j])continue;
+        best[j]=dist; const mask=Math.round(coverage*255);
+        data[j*4+2]=Math.round((d+2)/14*mask);
+        data[j*4+3]=mask;
+      }
+    }
+  }
+}
 function buildWater(W, add, disposables) {
   // rasterise everything above water, then an exact Euclidean distance transform (Felzenszwalb)
   const rect = [-150, -130, 330, 240], RES = 0.6;
@@ -826,13 +920,14 @@ function buildWater(W, add, disposables) {
   for (let i = 0; i < w * h; i++) { f[i] = img[i * 4] > 127 ? 0 : INF; g[i] = imn[i * 4] > 127 ? 0 : INF; }
   edt(f, w, h); edt(g, w, h);
   const data = new Uint8Array(w * h * 4);
-  for (let i = 0; i < w * h; i++) { data[i * 4] = Math.min(255, Math.round(Math.sqrt(f[i]) * RES / 40 * 255)); data[i * 4 + 1] = Math.min(255, Math.round(Math.sqrt(g[i]) * RES / 40 * 255)); data[i * 4 + 2] = 0; data[i * 4 + 3] = 255; }
+  for (let i = 0; i < w * h; i++) { data[i * 4] = Math.min(255, Math.round(Math.sqrt(f[i]) * RES / 40 * 255)); data[i * 4 + 1] = Math.min(255, Math.round(Math.sqrt(g[i]) * RES / 40 * 255)); data[i * 4 + 2] = 0; data[i * 4 + 3] = W.walk ? 0 : 255; }
+  if (W.walk) paintCoastField(data, w, h, rect, RES, W.surfRibbons || []);
   // DataTexture rows: row 0 = first row of data = z = rect.z0; shader samples (u, 1 - v) so flip here
   const flipped = new Uint8Array(w * h * 4);
   for (let y = 0; y < h; y++) flipped.set(data.subarray(y * w * 4, (y + 1) * w * 4), (h - 1 - y) * w * 4);
   const tex = new THREE.DataTexture(flipped, w, h, THREE.RGBAFormat);
   tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true; disposables.push(tex);
-  const mat = waterMaterial(tex, rect, W.NIGHT, W.scale); W.waterMat = mat;
+  const mat = waterMaterial(tex, rect, W.NIGHT, W.scale, W.walk); W.waterMat = mat;
   const geo = new THREE.PlaneGeometry(1400, 1400, 1, 1).rotateX(-Math.PI / 2);
   const mesh = add(new THREE.Mesh(geo, mat), false, true); mesh.name = 'sea';
 }
