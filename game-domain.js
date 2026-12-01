@@ -143,6 +143,21 @@
   if(a.type==='iq'){if(!iqRules||!p||!species.includes(a.species))fail('Learning is unavailable.');if(g.ledger.length>=20015)fail('History is full. Export a backup.');if(!g.learning)g.learning=iqRules.fresh();const result=iqRules.apply(g.learning,{...a,type:a.iqAction,usernameProfileId:p.id});if(result.transaction){g.ledger.push({...result.transaction,species:a.species});p.boxers[a.species].xp+=result.earnedXP;}return result;}
   if(a.type==='venue'){if(!venueIds.includes(a.venueId))fail('Unknown arena style.');g.venue=a.venueId;return {venueId:g.venue};}
   if(a.type==='accessory'){if(!accessories)fail('Accessories unavailable.');return accessories.action(g,{...a,free:freeMode()});}
+  if(a.type==='adventure-dev-complete'){
+   if(!freeMode()||!adventureRules||!p||a.profile!==p.id||a.confirmed!==true)fail('Development completion is unavailable.');
+   const id=a.id,m=adventureRules.missions.find(x=>x.id===id),b=adventureRules.bosses.find(x=>x.id===id);
+   if(adventureRules.blockedByGymShift(g,id))fail('Finish the stockroom shift first.');
+   if(id==='clean_gym'&&!adventureRules.dreamDone(g,'first_brick'))fail('Complete the first bout first.');
+   if(adventureRules.dreamDone(g,id)||adventureRules.bossWon(g,id))return {id,already:true};
+   if(b)return {id,...adventureRules.recordBoss(g,id,true,true)};
+   if(m&&!adventureRules.storyEvents.includes(id))return {id,...adventureRules.recordMission(g,id,{[m.metric]:m.thresholds[0]},true)};
+   if(adventureRules.storyEvents.includes(id)){
+    const outcome=id==='first_brick'?'lost':id==='market_robber'||id==='docks_fight'?'won':undefined;
+    // The item must exist when the next mission starts, but never synthesize wages or fight rewards.
+    return {id,...(id==='buy_heavy_bag'?storyAction(g,{step:id,outcome}):adventureRules.recordStory(g,id,outcome,true))};
+   }
+   fail('Unknown development mission.');
+  }
   if(a.type==='adventure'&&a.adventure==='gym-delivery'){
    if(!adventureRules?.dreamDone?.(g,'first_brick'))fail('Complete the first bout first.');
    if(a.pairs!==delivery.COUNT||!Number.isInteger(a.play)||a.play<1||a.play>1e6)fail('Finish matching all delivery pairs first.');

@@ -107,6 +107,24 @@
     p.game=domain.fresh(p);this.data.profiles.push(p);this.data.active=p.id;return p;
    });
   }
+  // Isolated scratch career for DEV-only blocked mission tests. No inventory,
+  // wallet, or progress is copied from the original; switching back is explicit.
+  devMissionProfile(owner,label,needsDelivery){
+   if(!domain.freeMode()||this.current()?.id!==owner||typeof needsDelivery!=='boolean')throw Error('Development profile unavailable.');
+   const origin=this.current(),source=origin.qaSource||owner;
+   const name=domain.cleanName(label).slice(0,32).trim();if(!name)throw Error('Invalid development profile name.');
+   return this.transaction(()=>{
+    let p=this.data.profiles.find(p=>p.qaSource===source);
+    if(!p){
+     if(this.data.profiles.length>=30)throw Error('This device already has 30 players.');
+     p={id:id(),name,species:this.species(origin),scopedStory:true,qaSource:source,boxers:{lion:blank(),rabbit:blank()}};
+     p.game=domain.fresh(p);this.data.profiles.push(p);
+    }
+    const act=id=>domain.action(p.game,{type:'adventure-dev-complete',id,profile:p.id,confirmed:true},p);
+    act('first_brick');if(needsDelivery)act('clean_gym');
+    this.data.active=p.id;return p;
+   });
+  }
   rename(name){
    const active=this.current();if(!active)throw Error('Choose a player first.');
    name=domain.cleanName(name).slice(0,32).trim();if(!name)throw Error('Enter a player name.');

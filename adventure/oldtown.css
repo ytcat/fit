@@ -134,3 +134,15 @@
 /* GOTR-0086: the goal line wraps (at most two lines) instead of "…"; its place is chosen by oldtown.js placeStrip. */
 #stageContainer > .adv-goal{max-width:calc(100% - 16px)!important}
 #stageContainer > .adv-goal .adv-goal-text{white-space:normal!important;overflow:visible;text-overflow:clip;text-align:center;line-height:1.25}
+
+/* Explicit DEV-only controls; the normal timeline stays read-only for locked rows. */
+.sf-dev-tools { margin:.6rem 0; padding:.55rem .65rem; border:1px solid #b68b62; border-radius:10px; background:#302c29; color:#f4e2ca; font-size:.83rem }
+.sf-dev-tools summary { cursor:pointer; min-height:32px; font-weight:800; color:#ffdaa1 }
+.sf-dev-tools label { display:grid; gap:.22rem }
+.sf-dev-tools select { width:100%; min-width:0; min-height:44px; color:#f4e2ca; background:#242728; border:1px solid #816b56; border-radius:8px; padding:.4rem }
+.sf-dev-actions,.sf-dev-confirm { display:flex; flex-wrap:wrap; gap:.35rem; margin-top:.4rem }
+.sf-dev-tools .game-button { min-height:44px; max-width:100%; white-space:normal }
+.sf-dev-tools .game-button:disabled { opacity:.52 }
+.sf-dev-tools [hidden], .sf-dev-status:empty { display:none }
+/* Let the DEV entry be discoverable even before expanding the map's peek sheet. */
+.adv-card:not(.open) .sf-quest > details.sf-dev-tools { display:block }
