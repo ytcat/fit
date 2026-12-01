@@ -1088,6 +1088,8 @@ User tested the published build. Wording below is the user's request, lightly cl
 - **Status:** OPEN — owner paused development 2026-11-25 ("stop the development for now ... I will continue in few days"); investigate first, a report is not proof of root cause.
 - **Points:** the stick sticks (touch end/cancel not releasing, or the floating stick re-anchoring); input direction vs camera yaw mismatch (up moves right). Reproduce with real touch events on a phone-size page.
 - **Check against v1.99 first:** ChatGPT's v1.99 (PR #47) added dual touch controls, a faster sprint, safer traffic and a pedestrian-only Market Row, and may already cover part of this. Test on the live build before working on it.
+- **2026-12-01 follow-up (DEV 2.16):** Owner reports sideways input is too sensitive. Private candidate keeps full deliberate lateral/diagonal travel, eases short sideways strokes, and protects forward/back from accidental thumb drift. See [sideways joystick precision](../checkpoints/walk-side-precision.md). Not published.
+
 
 ### GOTR-0132 — Free walk: cars drive through the market; cars are still boxes
 - **Reported:** 2026-11-25 (owner manual QA on v1.97/v1.98, iPhone: "you shouldnt have cars driving the market. Cars are stil just squares").
@@ -1443,6 +1445,18 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Owner feedback (2026-11-30):** Enter Otto's physical storefront, use the actual shop catalogue, wallet, and inventory, and make purchased/equipped kit visible in Adventure bouts. Add a clear boxing shop marker to the map. Start normal Adventure at street level and keep the map for location and routes; the full story itinerary must be optional rather than pinned beneath the map.
 - **Acceptance:** Walk ↔ map preserves position; route and Next Mission follow Go, not teleportation; optional Story remains discoverable; front door to shop and back preserves position, single wallet and save, equipment verified in an actual Adventure bout. Later street clothing and multiple storefront types are out of first scope.
 
+### GOTR-0157 — Return from the map or a film stays in Adventure
+- **Status:** Recovery patch under verification.
+- **Owner feedback (2026-12-01):** Opening the map or leaving a film sometimes returns to the main menu for no reason.
+- **Acceptance:** Preserve the current player, location and next objective. Recover a graphics restart or a same-tab reload during a handoff without misleading Home navigation. Cold Safari entry and explicit Main Menu are unchanged.
+- **Evidence:** [Checkpoint](../checkpoints/adventure-handoff-recovery.md).
+
+### GOTR-0158 — Destination ring visible; guidance ends on arrival
+- **Status:** Candidate; not released.
+- **Owner feedback (2026-12-01):** After walking to a selected place such as the Fair, guidance should stop. The goal circle is missing from the ground.
+- **Acceptance:** Blue ring shows on the actual pedestrian surface, not under pavers; arrow and distance terminate when inside the selected destination, stay off when the player walks away, and never resolve a story step on their own.
+
+- **Owner follow-up:** Tapping a destination icon should show the dotted route from the player's position immediately, even if the original map also adjusts the camera. It must not require pressing Go just to see the route.
 ### GOTR-0156 — Make the Fair boxing arcade machine unmistakable
 - **Status:** Candidate; not released.
 - **Owner feedback (2026-12-01):** Could not find it because it did not look like a boxing machine. Reference: upright cabinet, curved projecting top, red hanging bag, digital score and low metal standing platform. Do not store private reference images in the repository.
@@ -1450,3 +1464,8 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Evidence:** [Checkpoint](../checkpoints/fair-boxing-cabinet.md).
 
 - **Owner follow-up:** Make the separate High Striker tall with a vertical track and bell as in the latest reference. The prize starts near the top, not at the bell. Show these as separate targets in EN/HE/RU.
+
+### GOTR-0161 — Story transitions at Hazel's market and Bruno's gym
+- **Status:** Candidate; not released.
+- **Owner feedback (2026-12-01):** The market destination opened the map and skipped the robbery film, and leaving the Fang fight returned to Home. The new-bag film with Pip also returned to Home. After the two-sided drill the game walked out of Bruno's gym although the next training remains there.
+- **Acceptance:** Arrival at Hazel → robbery film → Fang; once the bout/reward screen ends, remain on Adventure at the market, with Otto next on a win. After the new-bag film, enter the live drill. Continue from the drill into Fight Preparation without opening City or Home; a failed or skipped drill keeps Repeat available.

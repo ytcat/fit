@@ -103,13 +103,24 @@
   const available = () => { const e = engine(); return !!(e?.renderer && e.coach?.root && window.FreeWalkTown && Core() && profileId()); };
 
   // Small cardinal correction removes thumb jitter without quantizing intended diagonals.
-  function touchInput(dx, dy, radius) {
+  function touchInput(dx, dy, radius, walking = false) {
     const len = Math.hypot(dx, dy), dead = radius * .13;
     if (len <= dead) return [0, 0];
     const a = Math.atan2(dx, -dy), axis = Math.round(a / (Math.PI / 2)) * (Math.PI / 2);
-    const off = a - axis, u = Math.min(1, Math.max(0, (Math.abs(off) - .22) / .22));
+    // Give forward/back drags more protection against accidental horizontal
+    // roll. Deliberate diagonals and the right camera stick keep their angle.
+    const forward = walking && Math.abs(Math.sin(axis)) < 1e-8;
+    const off = a - axis, u = Math.min(1, Math.max(0, (Math.abs(off) - (forward ? .32 : .22)) / (forward ? .18 : .22)));
     const b = axis + off * u * u * (3 - 2 * u), gain = Math.min(1, (len - dead) / (radius - dead));
     return [Math.abs(Math.sin(b)) < 1e-8 ? 0 : gain * Math.sin(b), Math.abs(Math.cos(b)) < 1e-8 ? 0 : gain * Math.cos(b)];
+  }
+  function walkingStickGain(h, v) {
+    const g = Math.hypot(h, v);
+    if (!g) return [0, 0];
+    // Keep the steering angle; only ease the amount of drive. Straight
+    // ahead/back stays linear, while short sideways drags gain precision.
+    const side = (h / g) ** 2, k = 1 - .76 * (1 - g) * side;
+    return [h * k, v * k];
   }
   // Remember the wall offset for deliberate two-thumb orbit. Walking uses a
   // separate world basis so the default following camera cannot steer itself.
@@ -154,11 +165,11 @@
       if (move?.id !== ev.pointerId) return;
       ev.preventDefault();
       const dx = ev.clientX - move.x, dy = ev.clientY - move.y;
-      aimTouch(R, touchInput(dx, dy, move.r));
+      const [h, v] = touchInput(dx, dy, move.r, true);
+      aimTouch(R, walkingStickGain(h, v));
       if (move.surface !== pad) return;
-      const [h, v] = R.analog;
       thumb.style.transform = `translate(calc(-50% + ${h * move.r}px),calc(-50% - ${v * move.r}px))`;
-      glow.style.opacity = String(Math.hypot(h, v)); glow.style.transform = `rotate(${Math.atan2(h, v)}rad)`;
+      glow.style.opacity = String(Math.hypot(...R.analog)); glow.style.transform = `rotate(${Math.atan2(h, v)}rad)`;
     }
     function down(ev, surface) {
       // The gameplay regions are siblings of HUD buttons, but also guard future embedded controls.
@@ -270,7 +281,7 @@
     const icon = paths => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+paths+'</svg>';
     const exit = el('button', 'fw-exit'), mapWord=el('span','fw-tool-word',t('exit'));
     exit.innerHTML=icon('<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5m6-11V20"/>');exit.append(mapWord);
-    exit.type = 'button'; exit.setAttribute('aria-label', t('exitLabel')); exit.onclick = () => { if (R.town && !R.busy && !R.lost && window.FreeWalkNav) openCityMap(); else close('map'); };
+    exit.type = 'button'; exit.setAttribute('aria-label', t('exitLabel')); exit.onclick = () => { if (!R.town || R.busy || R.lost) return; if (window.FreeWalkNav) openCityMap(); else close('map'); };
     // the objective: set by the game from the story (owner 2026-11-25: "The game should select for me")
     const goalOf = () => (opts.fromGymFight && window.StoryFlow?.find(plan.step)?.title?.[lang()]) || (walk ? t('goal_' + walk.step) : plan.target ? t('goalPlace', { place: targetName(plan.target) }) : plan.done ? t('goalDone') : ''), goalText = goalOf();
     const nav = el('section', 'fw-nav'), goal = el('strong', 'fw-goal', goalText), status = el('div', 'fw-nav-status'), arrow = el('span', 'fw-arrow'), dist = el('strong', 'fw-dist', ''), help = el('span', 'fw-help', t(plan.target ? 'walkHelp' : 'help'));
@@ -370,7 +381,7 @@
     };
     function updateGoal() {
       const navLang=lang(), nav=window.FreeWalkNav;
-      goal.textContent=R.userNav&&nav?nav.text(navLang,'walk')+' '+nav.title(R.userNav.id,navLang,targetName):goalOf();
+      goal.textContent=R.manualFinished?'':R.userNav&&nav?nav.text(navLang,'walk')+' '+nav.title(R.userNav.id,navLang,targetName):goalOf();
       R.nav.hidden=!goal.textContent;
     }
     function resetRoute() {
@@ -380,7 +391,7 @@
     }
     function hideCityMap(focus) {
       if(!R.cityMap)return;
-      R.cityMap.close();R.cityMap=null;delete d.dataset.map;
+      R.cityMap.close();R.cityMap=null;delete d.dataset.map;window.gotrBoot?.checkpoint?.(null);
       if(focus)exit.focus({preventScroll:true});
     }
     const cityPlanner=()=>R.cityPlan||=(window.FreeWalkNav.planner(
@@ -398,6 +409,8 @@
     function openCityMap(preset=null) {
       if(R.maze?.active||R.maze?.pending||R.arcade?.active||R.arcade?.busy||R.cityMap||!R.s||!R.town)return;
       const T=R.town;
+      // Persist the exact street position before the heavier 3D overview starts.
+      save();window.gotrBoot?.checkpoint?.('map');
       cityPlanner();
       if(R.userNav){
         const fresh=R.cityPlan.find(R.s,R.userNav.target,{snap:0});
@@ -418,13 +431,13 @@
         metres:n=>t('metres',{n}),label:targetName,nextMission,
         go:route=>{
           if(route.story){const next=nextMission();if(!next||route.id!==next.id||route.step!==next.step)return;}
-          R.userNav=route;R.prevD=null;
+          R.userNav=route;R.manualFinished=false;R.prevD=null;
           hideCityMap(true);resetRoute();save();if(!R.arrived)showRouteHelp();
         },
         close:()=>hideCityMap(true),
         story:()=>{close('quiet');game()?.home?.({story:true});}
       }});
-      if(!city)return;
+      if(!city){window.gotrBoot?.checkpoint?.(null);return;}
       R.cityMap=city;d.dataset.map='on';d.append(city.box);city.paint();city.focus();
       const at=preset?.story?nextMission():preset?.id?T.targets[preset.id]:preset;
       if(at&&Number.isFinite(at.x)&&Number.isFinite(at.z))city.select(at,preset.id||at.id||null,preset.story?at.step:null);
@@ -471,8 +484,10 @@
     R.oldFit = e.fitCameraToModel; e.fitCameraToModel = () => {};
     if (!e.fightIQDemo) e.fightIQDemo = R.hold = { frame() {} }; // walk-town-look: the arena is not drawn behind the loading cover
     R.camera = new THREE.PerspectiveCamera(FOV, 1, .1, 520);
-    R.onLost = ev => { ev.preventDefault?.(); notice.textContent = t('lost'); notice.hidden = false; R.lost = true; };
+    R.onLost = ev => { ev.preventDefault?.(); blur(); save(); notice.textContent = t('lost'); notice.hidden = false; R.lost = true; };
+    R.onRestored = () => { if (R.closed || !R.lost) return; R.lost = false; notice.hidden = true; e.lastPoseStamp = null; e.lastRenderStamp = null; window.dispatchEvent(new Event('resize')); };
     e.renderer.domElement.addEventListener('webglcontextlost', R.onLost);
+    e.renderer.domElement.addEventListener('webglcontextrestored', R.onRestored);
     window.dispatchEvent(new Event('resize'));
     // the Fighter: the player's own rig in the street outfit, mirrored root as in every film (GOTR-0074)
     const c = e.coach; R.rig = c; R.borrow = { parent: c.root.parent, pos: c.root.position.clone(), q: c.root.quaternion.clone(), scale: c.root.scale.clone(), visible: c.root.visible, outfit: window.StoryCast?.outfitOf?.(c) };
@@ -484,7 +499,7 @@
     const ok = await buildTown();
     if (!ok || R.lost || contextLost(e.renderer)) return fail();
     R.frame = frame; e.fightIQDemo = R;
-    if(opts.navigation)openCityMap(opts.navigation);
+    if(opts.navigation)openCityMap(opts.navigation);else window.gotrBoot?.checkpoint?.(null);
     if (walk) walkWrite({ step: walk.step, phase: 'walk', open: true, x: R.s.x, z: R.s.z, ry: R.s.ry });
     return true;
 
@@ -711,9 +726,15 @@
   function ring() {
     const R = run; if (!R?.town) return;
     if (R.ringMesh) { R.town.scene.remove(R.ringMesh); R.ringMesh.geometry.dispose(); R.ringMesh.material.dispose(); R.ringMesh = null; }
-    const at = R.userNav?.target || (R.destination && R.town.targets[R.destination]); if (!at) return;
-    const m = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.85, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: R.userNav?0x76d5ff:0x5ce6d8, transparent: true, opacity: .9, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
-    m.position.set(at.x, R.town.grid.height(at.x, at.z) + .04, at.z); m.name='Free Walk destination ring'; m.userData.destination=R.userNav?R.userNav.id:R.destination; m.renderOrder = 3; R.ringMesh = m; R.town.scene.add(m);
+    const at = R.userNav?.target || (!R.manualFinished && R.destination && R.town.targets[R.destination]); if (!at) return;
+    const grid=R.town.grid, ground=grid.height(at.x,at.z);
+    // Conform the band to the actual curb/ramp elevations and clear the
+    // separate stone/paver skin (about 6 cm above the physical street).
+    const geo=new THREE.RingGeometry(1.30,1.85,48).rotateX(-Math.PI/2), v=geo.attributes.position;
+    for(let i=0;i<v.count;i++)v.setY(i,grid.height(at.x+v.getX(i),at.z+v.getZ(i))-ground);
+    v.needsUpdate=true;geo.computeBoundingSphere();
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: R.userNav?0x76d5ff:0x5ce6d8, transparent: true, opacity: .94, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+    m.position.set(at.x,ground+.103,at.z); m.name='Free Walk destination ring'; m.userData.destination=R.userNav?R.userNav.id:R.destination; m.renderOrder = 3; R.ringMesh = m; R.town.scene.add(m);
   }
   function place(snap, dt = 1 / 60) {
     const R = run, d = R.maze?.active ? 3.65 : DIST * R.zoom;
@@ -876,7 +897,13 @@
     R.arrived=!!g?.arrived;
     if(R.arrived){
       if(R.routeHelp)R.routeHelp.hidden=true;
-      R.arrow.hidden=true;R.dist.textContent=t('arrived');
+      arrowTo(R,null);R.dist.textContent=t('arrived');
+      if(!P.story){
+        // A completed personal waypoint stays complete if the player walks
+        // away again. Don't silently bring back the previous mission arrow.
+        R.userNav=null;R.manualFinished=true;R.dist.textContent='';R.goal.textContent='';R.nav.hidden=true;
+        R.back.hidden=!R.opts.summary;ring();save();return;
+      }
       // A next-mission route may complete the original live story ticket by
       // walking there; a pin/arbitrary destination must never play a story.
       if(P.story&&P.id===R.destination){
@@ -908,6 +935,7 @@
     run?.updateOtto?.();
     const R = run, town = R.town, at = R.destination && town.targets[R.destination], C = Core();
     if(R.userNav){manualGuide(R,ms);return;}
+    if(R.manualFinished)return;
     if (!at) { R.dist.textContent = ''; R.arrow.hidden = true; R.back.hidden = !R.opts.summary; R.arrived = false; return; }
     const straight = Math.hypot(at.x - R.s.x, at.z - R.s.z);
     R.arrived = straight <= C.ARRIVE;
@@ -1027,6 +1055,7 @@
       if (e.fightIQDemo === R || (R.hold && e.fightIQDemo === R.hold)) e.fightIQDemo = null;
       clearTimeout(R.routeHelpTimer);R.cityMap?.close();R.cityMap=null;
       R.unlisten?.(); e.renderer.domElement.removeEventListener('webglcontextlost', R.onLost);
+      e.renderer.domElement.removeEventListener('webglcontextrestored', R.onRestored);
       dropCarry(R);
       if (c) {
         for (const [cloth, receive] of R.borrow?.clothReceivers || []) cloth.receiveShadow = receive;
@@ -1047,12 +1076,14 @@
     if (R.ticket && !R.ticket.mem) tickets().cancel(R.ticket.nonce);
     paintEntry();
     if (how === 'quiet') return;
-    if (how === 'at-gym' && ticket) { // already here: the same ticket and quest confirmation, without opening the map
-      window.AdventureOldTown?.startFromStreet?.(ticket);
-      return;
+    if ((how === 'at-gym' || (how === 'quest' && ['market_robber','bag_drill'].includes(ticket?.step))) && ticket) {
+      // Already at the physical venue; do not allocate a second map or let
+      // its automatic story callbacks bypass the arriving player's prelude.
+      if(window.AdventureOldTown?.startFromStreet?.(ticket))return;
+      game()?.home?.({resumePosition:true});return;
     }
-    if (how === 'quest' && ticket) { // the quest card's own action for that step (its confirmations, films and rewards)
-      game()?.open?.('adventure', { onReady: h => { h.select?.('oldtown'); setTimeout(() => h.story?.(ticket), 350); } });
+    if (how==='quest'&&ticket){
+      game()?.open?.('adventure',{onReady:h=>{h.select?.('oldtown');setTimeout(()=>h.story?.(ticket),350);}});
       return;
     }
     if (how === 'story') { try { history.replaceState(history.state, '', location.pathname + location.search + '#chapter1-story'); } catch { /* history unavailable */ } }

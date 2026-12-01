@@ -26,7 +26,7 @@ async function seed(rematch){
  try{
   const base=process.env.GOTR_BRICK_URL||'http://127.0.0.1:'+server.address().port,results=[];
   for(const kase of cases){
-   const rematch=kase.startsWith('rematch'),won=kase.endsWith('win'),cancel=kase.endsWith('cancel'),fallback=kase.endsWith('fallback'),step=rematch?'brick':'first_brick';
+   const rematch=kase.startsWith('rematch'),won=kase.endsWith('win'),cancel=kase.endsWith('cancel'),fallback=kase.endsWith('fallback'),reload=kase.endsWith('reload'),step=rematch?'brick':'first_brick';
    const scene=rematch?'dream_chapter_end':'dream_after_brick',p=await b.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,serviceWorkers:'block',deviceScaleFactor:1}),errors=[];
    const lang=process.env.GOTR_BRICK_LANG||'en';p.setDefaultTimeout(35000);
    p.on('pageerror',e=>{errors.push(e.message);log(kase,'pageerror',e.stack);});
@@ -82,6 +82,12 @@ async function seed(rematch){
    const pre=await p.evaluate(()=>({mode:app.engine.targetMode,group:app.engine.arena.fightView.gymFight.ring,profile:ringfighterGame.store.current().id,history:ringfighterGame.store.game().history.length}));
    assert.equal(pre.group,rematch);
    log(kase,'native bout in gym',pre);
+   if(reload)await p.evaluate(()=>{
+    const open=FreeWalk.open;FreeWalk.open=(o={})=>{
+      if(!o.fromGymFight)return open(o);
+      window.qaBrickStreetHandoff=true;return new Promise(()=>{});
+    };
+   });
    if(fallback)await p.evaluate(()=>{const open=FreeWalk.open;FreeWalk.open=(o={})=>o.fromGymFight?Promise.resolve(false):open(o);});
    await p.evaluate(w=>{const v=app.engine.arena.fightView,m=v.match,s=v.careerEntry.species;m.finish(w?s:s==='lion'?'rabbit':'lion','KO',true);},won);
    if(cancel){
@@ -104,6 +110,10 @@ async function seed(rematch){
      }
     }else await p.locator('dialog.dream-scene .dream-skip').tap();
     log(kase,'film resolved',scene);
+   }
+   if(reload){
+    await wait(()=>window.qaBrickStreetHandoff&&JSON.parse(sessionStorage.getItem('gotr.adventure.handoff'))?.kind==='brick');
+    await p.reload({waitUntil:'domcontentloaded',timeout:75000});
    }
    if(process.env.GOTR_LEGACY==='1'){
     await wait(()=>!!document.querySelector('dialog.game-home[open] #sfBeat'));

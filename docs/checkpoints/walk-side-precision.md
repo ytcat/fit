@@ -1,0 +1,4 @@
+# Walking joystick left/right precision
+Private development slice from released DEV 2.16.0 (4710b59). Owner clarified the problem is sideways steering being too sensitive. The old walking and camera input shared the same linear gain and symmetric angular band. Small lateral touches produced relatively large travel, and a slightly rolled forward/back drag could leak sideways heading into both the walk and follow camera.
+
+Walking only: attenuate the strength of side-biased partial travel without retiming motion or changing its bearing. Widen only the forward/back alignment band, with a continuous transition to intended diagonal travel. Center deadzone, straight longitudinal gain, full side/diagonal walk and Run, fixed/floating controls, right look and chase camera are maintained. No release or deployment changes in this branch.
