@@ -83,7 +83,13 @@ const out=process.argv[2], reduced=process.argv.includes('--reduced');
   }
   if(!reduced){
    await p.emulateMedia({reducedMotion:'reduce'});
-   assert.equal(await p.locator('.fw-town-spin').evaluate(el=>el.getAnimations().length),0,'reduced motion stops the rotation');
+   await p.waitForFunction(()=>{
+    const rotor=document.querySelector('.fw-town-spin');
+    // Emulation propagates on the next rendering update. Read the resolved
+    // style first to drop a paused inspection animation from getAnimations.
+    return matchMedia('(prefers-reduced-motion: reduce)').matches &&
+      getComputedStyle(rotor).animationName==='none' && !rotor.getAnimations().length;
+   },null,{timeout:10000});
    assert.ok(await p.locator('.fw-town-glove').first().isVisible(),'the stationary gloves stay visible');
    if(out)await p.screenshot({path:path.join(out,'reduced.png')});
    await p.emulateMedia({reducedMotion:'no-preference'});
