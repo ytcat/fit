@@ -1,0 +1,36 @@
+name: Phone visual proof for Fair boxing cabinet
+on:
+  pull_request:
+    paths:
+      - 'qa/free-walk-city/fair-booth-presence-render.cjs'
+      - '.github/workflows/fair-cabinet-visual-review.yml'
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: |
+          tools="$RUNNER_TEMP/fit-playwright"
+          npm install --prefix "$tools" --no-save playwright@1.56.1
+          "$tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$tools/node_modules" >> "$GITHUB_ENV"
+      - run: |
+          mkdir -p "$RUNNER_TEMP/fair-cabinet"
+          BASE="${{ github.event.pull_request.base.sha }}"
+          git fetch --no-tags --depth=1 origin "$BASE"
+          node qa/free-walk-city/fair-booth-presence-render.cjs "$RUNNER_TEMP/fair-cabinet" "$BASE"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: fair-cabinet-phone
+          path: ${{ runner.temp }}/fair-cabinet/

@@ -4234,15 +4234,20 @@ function fairKiosk(W, x, y, z, k, yaw) {
     box(u,.12,v,.10,1.94,.10,wood);box(u,.12,v,.15,.09,.14,dark);
     for(const h of [.27,.82,1.96])box(u,h,v,.113,.032,.111,brass);
   }
+  const arcadeFront = W.walk && kind===3;
   for(let i=0;i<7;i++){
+    if(arcadeFront && i>=1 && i<=5)continue; // cabinet replaces the center of the counter
     const u=(i-3)*.185;
     box(u,.21,.477,.176,.57,.034,i%2?cloth:shade(cloth,.78));
     box(u,.245,.499,.013,.500,.014,shade(wood,.8));
     orb(u,.756,.505,.016,.015,.014,brass);
   }
-  for(const h of [.182,.792])box(0,h,.50,1.38,.047,.043,brass);
-  box(0,.86,.32,1.56,.09,.56,wood);box(0,.9505,.32,1.59,.012,.58,shade(linen,.91));
-  box(0,.868,.61,1.57,.052,.024,brass);
+  for(const u of arcadeFront?[-.605,.605]:[0]){
+    const w=arcadeFront?.35:1.56;
+    for(const h of [.182,.792])box(u,h,.50,arcadeFront?.29:1.38,.047,.043,brass);
+    box(u,.86,.32,w,.09,.56,wood);box(u,.9505,.32,w+.03,.012,.58,shade(linen,.91));
+    box(u,.868,.61,w+.01,.052,.024,brass);
+  }
   for(const u of [-.69,.69])box(u,1.99,0,.088,.085,1.07,wood);
   const panel=(u,t,v)=>at(u,t,v);
   for(let i=0;i<7;i++){
@@ -4313,7 +4318,49 @@ function fairKiosk(W, x, y, z, k, yaw) {
     }
     box(-.43,.952,.36,.35,.035,.25,wood);
     for(const [u,v] of [[-.53,.34],[-.42,.31],[-.32,.41]])orb(u,.991,v,.046,.044,.042,C('#c85d63'));
-  }else if(kind===3){ // Arcade boxing machine: upholstered speed bag and inset numeric display.
+  }else if(arcadeFront){
+    // Upright arcade cabinet, not a tabletop prop: score tower, cantilevered
+    // rounded hood, exposed teardrop target and a rubber-edged standing deck.
+    const ink=C('#1b202a'), edge=C('#363d4b'), wine=C('#80283f'), scarlet=C('#dc3c48');
+    const steel=C('#98a5a9'), ice=C('#7ce6f6'), digits=C('#ff806c');
+    box(0,.12,.075,.78,.067,.92,ink);
+    box(0,.187,.076,.73,.026,.86,steel);
+    for(let i=-3;i<=3;i++)for(let j=0;j<4;j++){
+      box(i*.078,.213,.25+j*.075,.039,.004,.013,shade(steel,.85),0,(i+j)%2?.58:-.58);
+    }
+    box(0,.21,-.29,.64,.32,.32,wine);
+    box(0,.51,-.30,.66,1.18,.33,ink);
+    box(0,.50,-.124,.49,.50,.025,wine);
+    box(0,1.001,-.124,.49,.475,.032,edge);
+    box(0,1.041,-.102,.43,.335,.024,ink);
+    for(const u of [-.247,.247])box(u,.56,-.096,.018,.865,.019,ice);
+    for(const h of [1.043,1.356])box(0,h,-.075,.432,.012,.01,ice);
+    // Own seven-segment zeroes: stand-by score, no decoration masquerading as buttons.
+    for(const u of [-.123,0,.123]){
+      for(const h of [1.115,1.281])box(u,h,-.071,.068,.016,.010,digits);
+      for(const j of [-1,1])for(const h of [1.132,1.208])box(u+j*.034,h,-.071,.014,.066,.01,digits);
+    }
+    box(0,.68,-.101,.143,.079,.025,steel);
+    box(0,.699,-.082,.094,.023,.018,ink);
+    box(0,1.495,.055,.70,.228,.70,ink);
+    cyl(0,1.495,.385,.35,.228,.29,ink);
+    box(0,1.536,.046,.71,.026,.70,ice);
+    cyl(0,1.535,.385,.355,.026,.30,ice);
+    box(0,1.563,.05,.718,.083,.70,wine);
+    cyl(0,1.563,.385,.359,.083,.308,wine);
+    cyl(0,1.465,.400,.145,.038,.1325,edge);
+    rod(R,at(0,1.480,.411),at(0,1.366,.411),.034,steel);
+    cyl(0,1.306,.411,.0445,.078,.042,ink);
+    // Weld the bag as a single tapered surface instead of stacking two balls.
+    const rings=[[1.065,.017],[1.089,.070],[1.136,.129],[1.205,.147],[1.261,.104],[1.321,.062]];
+    const rim=(i,j)=>{const [h,r]=rings[i],a=j*TAU/16;return at(r*Math.cos(a),h,.411+r*.78*Math.sin(a));};
+    for(let i=0;i<rings.length-1;i++)for(let j=0;j<16;j++){
+      const a=(j+.5)*TAU/16, r=fr.p(Math.cos(a),Math.sin(a));
+      const color=(j<2||j>=14||j>=6&&j<10)?wine:scarlet;
+      R.quadF(rim(i,j),rim(i,j+1),rim(i+1,j+1),rim(i+1,j),color,shade(color,.88),[r[0]-x,0,r[1]-z]);
+    }
+    orb(0,1.055,.411,.032,.021,.028,wine);
+  }else if(kind===3){ // Preserve the original overhead map asset.
     box(0,1.00,-.30,.77,.58,.29,shade(cloth,.69));box(0,1.53,-.16,.53,.19,.047,dark);
     for(const u of [-.15,0,.15])box(u,1.568,-.130,.062,.084,.010,accent);
     box(0,1.38,-.13,.31,.063,.27,brass);rod(R,at(0,1.39,.04),at(0,1.324,.04),.018,brass);

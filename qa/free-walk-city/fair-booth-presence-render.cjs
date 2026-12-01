@@ -27,6 +27,10 @@ const read=(path,old)=>old?cp.execFileSync('git',['show',baseline+':'+path],{enc
     for(const [name,i] of [['boxing',3],['hammer',4],['baskets',2]]){
       const [x,z,a]=rows[i],fx=Math.sin(a),fz=Math.cos(a),sx=fz,sz=-fx;
       take(name,x+fx*3.25+sx*.36,z+fz*3.25+sz*.36,x+sx*.12,z+sz*.12,1.55);
+      if(name==='boxing'){
+        take('cabinet-front',x+fx*1.28,z+fz*1.28,x,z,1.16);
+        take('cabinet-quarter',x+fx*1.35+sx*.50,z+fz*1.35+sz*.50,x,z,1.16);
+      }
       const a1=t.scene.getObjectByName('Fair night attendants')?.userData.anchors.find(a=>a.id==='fair-booth-'+(i+1));
       if(a1&&name==='boxing'){
         const ax=a1.x/S,az=a1.z/S;
@@ -55,6 +59,8 @@ const read=(path,old)=>old?cp.execFileSync('git',['show',baseline+':'+path],{enc
   }
   const a=JSON.parse(fs.readFileSync(out+'/before-night-en.json')),d=JSON.parse(fs.readFileSync(out+'/after-night-en.json'));
   assert.deepEqual(a.aerial,d.aerial,'original 3D map buffers unchanged');assert.equal(a.operators.placed,d.operators.placed);
+  assert.deepEqual(a.entries,d.entries,'all playable approach markers and metadata unchanged');
+  assert.deepEqual(a.rows,d.rows,'the booth collision layout is unchanged');
   console.log('PASS real WebGL 393×852 matched proof: day/night, English/Hebrew/Russian, natural gate lane; original 3D map buffers match');
  }finally{await b.close();s.closeAllConnections();s.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
