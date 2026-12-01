@@ -83,17 +83,18 @@ const out=process.argv[2], reduced=process.argv.includes('--reduced'), fallback=
    await p.locator('.fw-town-render-ready .fw-town-render').waitFor({timeout:12000});
    assert.ok(!(await p.locator('.fw-town-spin').isVisible()));
    frames=await art.evaluate((el,reduced)=>{
-    const animations=el.getAnimations();
+    const row=el.querySelector('.fw-town-render-row'),column=el.querySelector('.fw-town-render-column');
+    const animations=el.getAnimations({subtree:true}),w=el.getBoundingClientRect().width;
     const positions=()=>{
-     const s=getComputedStyle(el);
-     return [parseFloat(s.backgroundPositionX),parseFloat(s.backgroundPositionY)];
+     const x=new DOMMatrix(getComputedStyle(column).transform),y=new DOMMatrix(getComputedStyle(row).transform);
+     return [-x.m41/w,-y.m42/w].map(n=>Math.round(n) || 0);
     };
     if(reduced)return {count:animations.length,posed:positions()};
     animations.forEach(a=>a.pause());
     const p=[];
     for(let k=0;k<48;k++){
      animations.forEach(a=>a.currentTime=75*k+37.5);
-     const [x,y]=positions();p.push(Math.round(y/20)*8+Math.round(x*7/100));
+     const [x,y]=positions();p.push(y*8+x);
     }
     return {count:animations.length,poses:p};
    },reduced);
@@ -102,7 +103,7 @@ const out=process.argv[2], reduced=process.argv.includes('--reduced'), fallback=
     assert.equal(frames.count,2);
     assert.deepEqual(frames.poses,Array.from({length:48},(_,i)=>i),'each pose is shown exactly once per full turn');
     for(const [frame,name] of [[0,'front'],[12,'profile'],[24,'back'],[36,'opposite-profile']]){
-     await art.evaluate((el,k)=>el.getAnimations().forEach(a=>{a.currentTime=75*k+37.5;}),frame);
+     await art.evaluate((el,k)=>el.getAnimations({subtree:true}).forEach(a=>{a.currentTime=75*k+37.5;}),frame);
      await save(name);
     }
    }

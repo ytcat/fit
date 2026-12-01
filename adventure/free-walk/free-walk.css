@@ -46,14 +46,18 @@
 .fw-glove-plane.back{transform:rotateY(180deg) translateZ(3px);filter:brightness(.76)}
 .fw-glove-plane.side{transform:rotateY(90deg) scaleX(.68);filter:brightness(.86)}
 
-/* Blender turntable: 48 poses, 8 columns × 6 rows. Two independent stepped
-   axes advance one atlas cell per pose. No WebGL or game-renderer dependency. */
-.fw-town-render{display:none;position:absolute;top:0;left:50%;width:140px;aspect-ratio:1;transform:translateX(-50%);background-size:800% 600%;background-repeat:no-repeat;z-index:1}
-.fw-town-render-ready .fw-town-render{display:block;animation:fw-town-render-column .6s steps(8,end) infinite,fw-town-render-row 3.6s steps(6,end) infinite}
+/* Blender turntable: 48 poses, 8 columns × 6 rows. Separate transform
+   tracks keep atlas stepping off the town's paint/layout path. */
+.fw-town-render{display:none;position:absolute;top:0;left:50%;width:140px;aspect-ratio:1;transform:translateX(-50%);overflow:hidden;z-index:1}
+.fw-town-render-row,.fw-town-render-column{position:absolute;inset:0}
+.fw-town-render img{position:absolute;top:0;left:0;width:800%;height:600%;max-width:none;max-height:none}
+.fw-town-render-ready .fw-town-render{display:block}
+.fw-town-render-ready .fw-town-render-column{animation:fw-town-render-column .6s steps(8,end) infinite}
+.fw-town-render-ready .fw-town-render-row{animation:fw-town-render-row 3.6s steps(6,end) infinite}
 .fw-town-render-ready::before,.fw-town-render-ready .fw-town-cord,.fw-town-render-ready .fw-town-spin{display:none}
-@keyframes fw-town-render-column{from{background-position-x:0}to{background-position-x:114.285714286%}}
-@keyframes fw-town-render-row{from{background-position-y:0}to{background-position-y:120%}}
-@media (prefers-reduced-motion:reduce){.fw-town-render-ready .fw-town-render{animation:none;background-position:0 0}}
+@keyframes fw-town-render-column{from{transform:translateX(0)}to{transform:translateX(-800%)}}
+@keyframes fw-town-render-row{from{transform:translateY(0)}to{transform:translateY(-600%)}}
+@media (prefers-reduced-motion:reduce){.fw-town-render-ready .fw-town-render-column,.fw-town-render-ready .fw-town-render-row{animation:none}}
 
 .fw-notice[data-phase=loading] .fw-town-meter{display:grid}
 .fw-town-meter{display:none;grid-template-columns:minmax(0,1fr) 38px;align-items:center;gap:10px;direction:ltr;margin-top:9px}
