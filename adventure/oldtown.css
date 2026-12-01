@@ -146,3 +146,12 @@
 .sf-dev-tools [hidden], .sf-dev-status:empty { display:none }
 /* Let the DEV entry be discoverable even before expanding the map's peek sheet. */
 .adv-card:not(.open) .sf-quest > details.sf-dev-tools { display:block }
+
+/* Cover the shared Training canvas while the first gym bout is taking over. */
+body dialog.sf-gym-transition{box-sizing:border-box;padding:0;position:fixed;inset:0;margin:0;border:0;width:100%;height:100%;max-width:none;max-height:none;border-radius:0;background:#141d24;color:#f1e9d9}
+.sf-gym-transition[open]{display:grid;place-items:center}
+.sf-gym-transition p{margin:1rem;font-weight:650;text-align:center}
+body dialog.sf-gym-result{box-sizing:border-box;padding:0;position:fixed;inset:0;margin:0;border:0;width:100%;height:100%;max-width:none;max-height:none;border-radius:0;background:transparent;color:#fff}
+body dialog.sf-gym-transition::backdrop{background:#141d24;backdrop-filter:none}
+body dialog.sf-gym-result::backdrop{backdrop-filter:none;background:linear-gradient(#101823b0,#10182335 45%,#101823d9)}
+.sf-gym-result .sf-beat{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}

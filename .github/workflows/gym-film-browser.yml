@@ -4,6 +4,9 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'adventure/oldtown.js'
+      - 'adventure/oldtown.css'
+      - 'qa/brick-postfight/continuity.cjs'
       - 'adventure/story/gym-return-core.js'
       - 'adventure/story/dream-core.js'
       - 'adventure/story/dream-scenes.js'
@@ -37,6 +40,8 @@ jobs:
           /tmp/gotr-gym-qa/node_modules/.bin/playwright install --with-deps chromium
       - name: Verify the gym films and drill handoffs
         run: node tests/dream-gym-return.test.cjs
+      - name: Verify the first Brick bout stays in Bruno’s gym
+        run: node qa/brick-postfight/continuity.cjs /tmp/gotr-gym-continuity first-loss,first-win,first-reload,rematch-loss
       - uses: actions/upload-artifact@v4
         if: always()
         with:
