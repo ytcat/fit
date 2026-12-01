@@ -32,7 +32,7 @@ fs.mkdirSync(out,{recursive:true});
       const G=town.grid,S=town.S,C=FreeWalkCore,layout=town.map.layout;
       const desired={
         downtown:[-29.62,17.16],oldtown:[62.4,-50.6],market:[28.2,-18.9],
-        neon:[91.5,19.09],park:[35.5,1.9],
+        neon:[91.5,19.09],park:[35.5,1.9],seafront:[68.55,26],
       };
       const districts={},fails=[],paths={};
       const boxes=[];

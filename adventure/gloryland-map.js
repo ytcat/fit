@@ -1773,6 +1773,9 @@ function coastZ(x) { // beach polyline (south coast) z at x, and the seaward nor
   return { z: 37, nx: 0, nz: 1 };
 }
 function beachY(o) { const prof = [[0, LAND_Y], [3.2, .33], [6.2, .16], [7.6, 0]]; for (let i = 0; i < prof.length - 1; i++) if (o <= prof[i + 1][0]) return lerp(prof[i][1], prof[i + 1][1], (o - prof[i][0]) / (prof[i + 1][0] - prof[i][0])); return 0; }
+// Street view only: access points from the hotel strip to the seafront.
+// The islands are deliberately split at these same x coordinates.
+const COAST_PEDESTRIAN_X = Object.freeze([42.4,68.55,98]);
 function waterfront(W) {
   // downtown quay promenade
   const prom = [qpt(.6, .35), qpt(QL - .6, .35), qpt(QL - .6, 3.9), qpt(.6, 3.9)];
@@ -1788,8 +1791,26 @@ function waterfront(W) {
   for (let u = 5.8; u < QL - 2; u += 10.4) { const [x, z] = qpt(u, .9); lamp(W, x, BLOCK_Y, z); }
   // beach boulevard: asphalt, palm median, promenade
   W.roads.push({ pts: [[26, 26], [130, 26]], w: 9.6, lanes: [-2.4, 2.4] });
-  const med = []; for (let x = 24; x <= 118; x += 4) med.push([x, 25.15]); for (let x = 118; x >= 24; x -= 4) med.push([x, 26.85]);
-  plate(W, med, LAND_Y, LAND_Y + .18); W.paint.push((c, X, Y, S, path) => { path(med); c.fillStyle = PAL.park; c.fill(); });
+  if(W.walk){
+    const cuts=COAST_PEDESTRIAN_X.flatMap(x=>[x-.86,x+.86]);
+    const edges=[24,...cuts,118], islands=[];
+    for(let i=0;i<edges.length;i+=2){
+      const a=edges[i],b=edges[i+1],med=[[a,25.15],[b,25.15],[b,26.85],[a,26.85]];
+      plate(W,med,LAND_Y,LAND_Y+.18);islands.push(med);
+    }
+    W.paint.push((c,X,Y,S,path,line,pavement)=>{
+      for(const med of islands){path(med);c.fillStyle=pavement.lawn;c.fill();}
+      for(const x of COAST_PEDESTRIAN_X){
+        path([[x-.855,25.15],[x+.855,25.15],[x+.855,26.85],[x-.855,26.85]]);
+        c.fillStyle=pavement.coastwalk;c.fill();
+        for(const s of [-1,1])line([[x+s*.71,25.17],[x+s*.71,26.83]],.075,'#a4947e');
+      }
+    });
+  }else{
+    const med = []; for (let x = 24; x <= 118; x += 4) med.push([x, 25.15]); for (let x = 118; x >= 24; x -= 4) med.push([x, 26.85]);
+    plate(W,med,LAND_Y,LAND_Y+.18);
+    W.paint.push((c,X,Y,S,path)=>{path(med);c.fillStyle=PAL.park;c.fill();});
+  }
   for (let x = 26; x < 118; x += 4.6) addInst(W, 'palms', { x, y: LAND_Y + .18, z: 26, s: rnd(1.05, 1.25) });
   const promo = []; for (let x = 31; x <= 116; x += 3) promo.push([x, 31.1]); for (let x = 116; x >= 31; x -= 3) promo.push([x, coastZ(x).z - .35]);
   plate(W, promo); occupy(W, 'poly', promo);
@@ -4888,8 +4909,11 @@ function buildVegetation(W) {
     if (busy(px, pz) || (W.low && (Math.round(x * 10) + Math.round(z * 10)) % 2)) continue;
     const d = fbm(px * .06 + 11, pz * .06 - 4), p = d > .54 ? .9 : d > .45 ? .45 : .08;
     if (!chance(p)) continue;
-    addInst(W, chance(d > .56 ? .45 : .2) ? 'pines' : 'trees', { x: px, y: LAND_Y, z: pz, s: rnd(.8, 1.25) });
-    if (chance(.06)) addInst(W, 'bushes', { x: px + 1, y: LAND_Y, z: pz + .6, s: rnd(.6, 1) });
+    // Filler plants must not block either lane or landing of the new
+    // promenade crossings. Route through the sink to preserve RNG order.
+    const offRoute=(x,z)=>W.walk&&z>=19.84&&z<=31.65&&COAST_PEDESTRIAN_X.some(k=>Math.abs(k-x)<.78)?sinkOf(W):W;
+    addInst(offRoute(px,pz), chance(d > .56 ? .45 : .2) ? 'pines' : 'trees', { x: px, y: LAND_Y, z: pz, s: rnd(.8, 1.25) });
+    if (chance(.06)) addInst(offRoute(px+1,pz+.6), 'bushes', { x: px + 1, y: LAND_Y, z: pz + .6, s: rnd(.6, 1) });
   }
 }
 
@@ -5017,6 +5041,50 @@ function parkDistrictCrossings(W) {
     }
   }
 }
+// Use two marked legs of the actual boulevard; the clear paved refuge
+// between them does not require stepping over the planted median curb.
+function coastDistrictCrossings(W) {
+  if(!W.walk)return;
+  for(const x of COAST_PEDESTRIAN_X){
+    const at=(z,w=0)=>[x+w,z];
+    const hotel=W.hotels.find(b=>[x-.55,x,x+.55].every(u=>inPoly(u,20.10,b.walkPts)));
+    if(!hotel)continue;
+    const near=hotel.z+hotel.d/2+.17,far=31.1,h=.38;
+    buildSidewalkCrossing(W,{ux:1,uz:0,lo:21.22,hi:30.78},at,[
+      {sign:-1,toe:near+.48,edges:[near,near,near],half:h,b:hotel},
+      {sign:1,toe:far-.48,edges:[far,far,far],half:h,b:{district:'seafront'}}
+    ],23,(30.78-21.22)/22);
+    const c=W.sidewalkCrossings.at(-1);
+    c.coastLink=x;
+    c.bars=c.bars.filter(b=>Math.abs(b.z-26)>1.01);
+  }
+}
+function marketOldTownCrossing(W) {
+  if(!W.walk)return;
+  // Between the backs of the two buildings, the outer sidewalks already
+  // face one another. Keep the diagonal market alley and its stalls intact.
+  const x=51.10, at=(z,w=0)=>[x+w,z], half=.38;
+  const from=W.oldtown.find(b=>b.j===2&&inPoly(x,-40.0,b.walkPts));
+  const to=W.market.find(b=>b.j===0&&inPoly(x,-33.7,b.walkPts));
+  if(!from||!to)return;
+  const level=(block,w,inside,outside)=>{
+    const has=z=>inPoly(...at(z,w),block.walkPts);
+    if(!has(inside)||has(outside))return null;
+    for(let i=0;i<12;i++){const m=(inside+outside)*.5;if(has(m))inside=m;else outside=m;}
+    return (inside+outside)*.5;
+  };
+  const a=[-half,0,half].map(w=>level(from,w,-40,-38.6));
+  const b=[-half,0,half].map(w=>level(to,w,-33.7,-34.6));
+  if([...a,...b].includes(null))return;
+  const lo=Math.max(...a)+.60, hi=Math.min(...b)-.60;
+  if(hi-lo<2||hi-lo>4.7||!marketRoadClear(W.marketFrame,at(lo),at(hi),.40))return;
+  const n=Math.floor((hi-lo)/.45)+1;
+  buildSidewalkCrossing(W,{ux:1,uz:0,lo,hi},at,[
+    {sign:-1,toe:lo-.13,edges:a,half,b:from},
+    {sign:1,toe:hi+.13,edges:b,half,b:to},
+  ],n,(hi-lo)/(n-1));
+  W.sidewalkCrossings.at(-1).oldTownMarketLink=true;
+}
 function buildTraffic(W) {
   const lc = C(PAL.line), y0 = LAND_Y + .012;
   const stripe = (cx, cz, dx, dz, len, wd, col = lc, y = y0) => {
@@ -5067,6 +5135,8 @@ function buildTraffic(W) {
   // elsewhere, where a walkable shoulder is not always built as a plate.
   const pavement = (x, z) => W.blocks.some(b => Math.abs(x - b.x) < b.w + b.d && Math.abs(z - b.z) < b.w + b.d && inPoly(x, z, b.pts));
   parkDistrictCrossings(W);
+  coastDistrictCrossings(W);
+  marketOldTownCrossing(W);
   for (const d of joined) {
     const n = Math.round((d.hi - d.lo) / .45) + 1, step = n > 1 ? (d.hi - d.lo) / (n - 1) : 0, sh = d.along / d.count;
     if(n<2)continue;

@@ -6,6 +6,7 @@ on:
       - 'adventure/free-walk/**'
       - 'adventure/story/city-trees.js'
       - 'qa/free-walk-city/park-sidewalk-transitions.cjs'
+      - 'qa/free-walk-city/waterfront-district-crossings.cjs'
       - '.github/workflows/city-walk-graphics-review.yml'
 permissions:
   contents: read
@@ -26,6 +27,7 @@ jobs:
           - node qa/free-walk-city/park-tree-render.cjs "$RUNNER_TEMP/park-normal.png" normal
           - node qa/free-walk-city/park-tree-render.cjs "$RUNNER_TEMP/park-low.png" low
           - node qa/free-walk-city/park-sidewalk-transitions.cjs
+          - node qa/free-walk-city/waterfront-district-crossings.cjs
     steps:
       - uses: actions/checkout@v6
         with:
