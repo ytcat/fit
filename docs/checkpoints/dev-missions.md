@@ -1,0 +1,12 @@
+# Adventure DEV mission tools
+Base `4710b59f1e272d22223e013d9750a2cfd06126b7` (2.16.0). No merged or deployed changes.
+
+Old Town and Market Row's Adventure sheets have a collapsed DEV panel. It includes every authored main and side step in that chapter, including hidden or locked ones, separately labeled. Playing selected starts the normal actual step outside story order and keeps actual outcomes on the selected save. Ordinary timeline locks and all production paths remain enforced. The feature's UI, action guard, temporary test-profile builder and force bypass require the app's explicit DEV channel.
+
+For steps with a real prerequisite (the first Brick bout or pending stockroom shift), ordinary play/completion explain why they are disabled. A clearly labeled separate test save starts the blocked mission after priming only necessary prerequisites, without touching the original profile's progress, gear or coins. There is a Return to original save button. One scratch profile per original is reused, counts against the existing device profile limit, and stays selectable after reload.
+
+Mark complete asks for a second explicit confirmation, names both mission and current save, checks current ownership again in the atomic transaction, and records a minimum pass only. It does not fabricate earnings/wages, and repeated confirmation does not increase the play count. The bag purchase milestone still unlocks the actual required gear as a zero-price DEV grant. Existing lower-level `devSkipAction` remains for older tests but is not called by the new UI. EN, HE and RU.
+
+Run `node --test tests/{dev-mission-confirm,story-dev-tools,story-flow,game-domain,gym-delivery-pay}.test.cjs`. For browser verification, `qa/free-walk-city/dev-missions.cjs` uses a 393×852 touch page with real game code; current test path and limitations are reported separately. Release integrator must update script/style cache tokens and manifest as part of existing version packaging.
+
+Portrait Chromium verification passed at 393×852 with touch, real Adventure UI and software WebGL. Locked stockroom opened via its normal mission beat on the scratch profile, returning restored the byte-identical original; cancellation preserved it; intentional completion unlocked later steps without adding coins; the Shadow training engine actually started. A second isolated origin running identical assets but `channel:'live'` neither rendered tools nor accepted DEV completion. This is not physical iOS/Safari verification.
