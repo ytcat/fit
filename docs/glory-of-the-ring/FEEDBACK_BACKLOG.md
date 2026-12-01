@@ -1469,3 +1469,28 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Status:** Candidate; not released.
 - **Owner feedback (2026-12-01):** The market destination opened the map and skipped the robbery film, and leaving the Fang fight returned to Home. The new-bag film with Pip also returned to Home. After the two-sided drill the game walked out of Bruno's gym although the next training remains there.
 - **Acceptance:** Arrival at Hazel → robbery film → Fang; once the bout/reward screen ends, remain on Adventure at the market, with Otto next on a win. After the new-bag film, enter the live drill. Continue from the drill into Fight Preparation without opening City or Home; a failed or skipped drill keeps Repeat available.
+
+### GOTR-0160 — Fair exits, sidewalk seams and bollards in walking paths
+- **Status:** Candidate, not released. [Checkpoint and reproducible checks](../checkpoints/fair-exits.md).
+- **Owner feedback (2026-12-01):** Uneven or interrupted pavers, an exit facing grass and a tree, and short lamps obstructing the middle of Fair paths.
+- **Acceptance:** Four walking-side connections to marked crossings without paving over traffic, continuous paver surface, and no obstacle in the walk-through.
+
+### GOTR-0162 — Restore Brick's heavyweight body and match its neck to the existing head
+- **Status:** Candidate, not released. [Checkpoint](../checkpoints/brick-body-216.md).
+- **Owner feedback (2026-12-01):** The released head was improved; the torso still had the old body and unnatural neck/shoulder join.
+- **Acceptance:** Fuller believable build and coat matching the existing head, natural join from side and behind in guard and movement, no changes to head asset or combat.
+
+### GOTR-0163 — Separate fight objective from transient Guard and round text
+- **Status:** Candidate, not released. [Checkpoint](../checkpoints/brick-fight-hud-lanes.md).
+- **Owner feedback (2026-12-01):** Tutorial text paints directly over the objective in Brick's fight. The timer and controls also need clear space.
+- **Acceptance:** Objective, guide/countdown, timer and controls do not intersect at minimum portrait size in EN, HE or RU; keep Pause and Options behavior.
+
+### GOTR-0164 — Longer, planted steps in the lion's running mode
+- **Status:** Candidate, not released. [Checkpoint](../checkpoints/city-run-foot-plant.md).
+- **Owner feedback (2026-12-01):** Running currently looks like tiny rapid steps. Extend the stride and keep the shoe planted while it bears weight.
+- **Acceptance:** Larger natural stride at unchanged speed, reduced stance slide on straight runs and turns, unchanged walking, cutscenes and input.
+
+### GOTR-0165 — Direct long story route to the Docks fight
+- **Status:** Candidate, not released.
+- **Owner feedback (2026-12-01):** Next mission from the Fair/Neon coast reports no walkable route even though the next fight is on the docks.
+- **Acceptance:** Produce a complete walkable path from the owner-region sample to the exact mission point; remain within the established expansion budget, retain short-route behavior and avoid any shortcut through buildings or water.

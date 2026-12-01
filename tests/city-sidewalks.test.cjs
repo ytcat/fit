@@ -12,12 +12,28 @@ const layout=map.layout,ramp=map.meshes['Sidewalk crossing ramps'],trim=map.mesh
 assert.ok(ramp?.userData.fwSolid,'physical ramps are part of the collision bake');
 assert.equal(trim?.userData.fwSolid,false,'joints and tactile studs do not block walking');
 const position=m=>m.geometry.attributes.position.array;
-assert.equal(position(ramp).length/9,layout.sidewalkCrossings.length*16);
+// The global crossing batch also carries three small Fair curb wings (two
+// triangles each). Validate those exact authored feet separately, not a loose
+// city-wide triangle budget.
+const wings=[[85.33,86.67,8.12,8.54],[79.36,80.64,-38.73,-38.33],[66.02,66.41,-28.54,-27.26]];
+const bucket=wings.map(()=>0), vertices=position(ramp);
+for(let i=0;i<vertices.length;i+=9){
+  const j=wings.findIndex(([ax,bx,az,bz])=>[0,3,6].every(k=>{
+    const x=vertices[i+k],z=vertices[i+k+2];
+    return x>=ax-.002&&x<=bx+.002&&z>=az-.002&&z<=bz+.002;
+  }));
+  if(j!==-1)bucket[j]++;
+}
+assert.deepEqual(bucket,[2,2,2],'three authored Fair curb wings have two real ramp triangles each');
+assert.equal(vertices.length/9-bucket.reduce((sum,n)=>sum+n,0),layout.sidewalkCrossings.length*16);
 assert.ok(position(trim).length/9<20000,'one shared street finishing batch; no individual paver meshes or textures');
 assert.equal(layout.blocks.length,56);
+const pedestrianSpur=layout.roads.filter(r=>r.pedestrianSpur);
+assert.deepEqual(pedestrianSpur,[{pts:[[86,5.5],[86,2]],w:2.6,pedestrianSpur:true}],
+  'only the existing Fair entrance spur opts out of asphalt in the walking view');
 const stablePlan=createHash('sha256').update(JSON.stringify({
   blocks:layout.blocks.map(({district,x,z,w,d,kind,pts})=>({district,x,z,w,d,kind,pts})),
-  streets:layout.streets, roads:layout.roads, anchors:map.places.map(({id,anchor})=>({id,anchor})),
+  streets:layout.streets, roads:layout.roads.map(({pedestrianSpur,...r})=>r), anchors:map.places.map(({id,anchor})=>({id,anchor})),
 })).digest('hex');
 const terrain=[...position(map.meshes.ground),...position(ramp)];
 const at=(p,t,q)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];

@@ -78,6 +78,18 @@
       toe: lerp(G.toe + .08 * qp, .95, r), lift: lerp(G.lift + .012 * qp, .05, r), kick: .26 * r, swingKnee: r,
       Y: lerp(WALK_Y - .04 * qp, .925, r), bob: lerp(BOB * (1 + .35 * qp), .024, r) };
   }
+  // Only active city Run requests this longer cycle. At top sprint pace a
+  // brief stance balances a long airborne stride against actual leg reach.
+  function streetRunParams(base, amount, speed, yawRate) {
+    if (!(amount > 0)) return base;
+    const turn = smooth((Math.abs(yawRate || 0) - .45) / 2.25);
+    const goal = clamp(2.55 + .365 * (Number.isFinite(speed) ? speed - 3.3966 : 0), 2.55, 3.90) * (1 - .22 * turn);
+    return { ...base, street: amount, S: lerp(base.S, goal, amount),
+      D: lerp(base.D, .263, amount), a: lerp(base.a, .136, amount),
+      hs: lerp(base.hs, .07, amount), flat: lerp(base.flat, .16, amount), heelOff: lerp(base.heelOff, .48, amount),
+      toe: lerp(base.toe, .75, amount), lift: lerp(base.lift, .072, amount),
+      kick: lerp(base.kick, .28, amount), Y: lerp(base.Y, .889, amount), bob: lerp(base.bob, .028, amount) };
+  }
   const P0 = params(NaN);
   const rot = (oy, oz, th) => [oy * Math.cos(th) - oz * Math.sin(th), oy * Math.sin(th) + oz * Math.cos(th)]; // (y, z) of a foot point at pitch th (+ = toes down)
   const herm = (a, b, ma, mb, w) => { const w2 = w * w, w3 = w2 * w; return (2 * w3 - 3 * w2 + 1) * a + (w3 - 2 * w2 + w) * ma + (-2 * w3 + 3 * w2) * b + (w3 - w2) * mb; };
@@ -189,7 +201,7 @@
     for (const p of plans) {
       const d = R.localToWorld(V(p.x, 0, p.z)); d.y = 0; want[p.side] = { d, yaw: worldYaw(p.yaw) };
       const F = m.plant[p.side];
-      if (!F || Math.hypot(F.A.x - d.x, F.A.z - d.z) > .8) m.plant[p.side] = { A: d.clone(), yaw: want[p.side].yaw, swing: null, gp: false, O: V(), Oy: 0 };
+      if (!F || Math.hypot(F.A.x - d.x, F.A.z - d.z) > lerp(.8,1.55,GP.street || 0)) m.plant[p.side] = { A: d.clone(), yaw: want[p.side].yaw, swing: null, gp: false, O: V(), Oy: 0 };
     }
     const contactOff = (ly, th, ball) => R.localToWorld(V(0, -G.sole, ball ? BALL : -G.heel).applyQuaternion(footQ(ly, th))).sub(o); // ankle -> heel / ball, world
     const offAt = A => { if (!gnd) return 0; const l = R.worldToLocal(V(A.x, o.y, A.z)); return gnd(l.x, l.z - G.heel - .01, l.z + BALL); };
@@ -203,7 +215,7 @@
       if (F.swing?.kind === 'gait' && !gait) F.swing = standStep(Math.hypot(F.A.x - d.x, F.A.z - d.z), Math.abs(wrapA(F.yaw - dy))); // he stopped in mid-swing: the foot finishes as a step
       if (!F.swing) {
         if (gait && !p.planted && (!other.swing || (other.swing.kind === 'gait' && (jog || (other.swing.kk ?? 0) >= .999)))) F.swing = { kind: 'gait', A0: F.A.clone(), yaw0: F.yaw, O0: F.A.clone().sub(d), Y0: wrapA(F.yaw - dy), u0: Math.min(p.u || 0, .95), g0: offAt(F.A) + R.position.y };
-        else if (gait && (!other.swing || Math.hypot(F.A.x - d.x, F.A.z - d.z) > .6) && Math.hypot(F.A.x - d.x, F.A.z - d.z) > .3) F.swing = standStep(Math.hypot(F.A.x - d.x, F.A.z - d.z), Math.abs(wrapA(F.yaw - dy))); // it missed its swing (the other foot was stepping): a catch-up step
+        else if (gait && (!(GP.street > .2) || !p.planted) && (!other.swing || Math.hypot(F.A.x - d.x, F.A.z - d.z) > .6) && Math.hypot(F.A.x - d.x, F.A.z - d.z) > .3) F.swing = standStep(Math.hypot(F.A.x - d.x, F.A.z - d.z), Math.abs(wrapA(F.yaw - dy))); // it missed its swing (the other foot was stepping): a catch-up step
         else if (!gait && !((st.walk || 0) > 0) && !other.swing && !(F.settle && Math.abs(F.sp) > .06)) { const off = Math.hypot(F.A.x - d.x, F.A.z - d.z), oy = Math.abs(wrapA(F.yaw - dy)); if (off > P_TOL || oy > P_YTOL) F.swing = standStep(off, oy); }
       }
       let lift = 0, pitch = null;
@@ -212,17 +224,44 @@
         if (S.kind === 'gait') { S.tt = (S.tt || 0) + dt; k = Math.min(p.planted ? 1 : clamp(((p.u || 0) - S.u0) / Math.max(.05, 1 - S.u0)), S.u0 > .4 ? S.tt / .2 : 1); if (p.planted && (S.kk ?? 0) < .7) k = Math.min(k, (S.kk ?? 0) + dt / .1); } // walk-gait: a swing joined late (the other foot was stepping) still takes ~0.2 s, it does not jump to its spot
         else { S.k += dt / S.dur; k = clamp(S.k); lift = S.h * Math.sin(Math.PI * k) ** .7; pitch = .22 * Math.sin(2 * Math.PI * k); support = -p.s * .03 * Math.sin(Math.PI * k); }
         S.kk = k; const was = F.A.clone(); if (S.kind === 'stand') { const e = smooth((k - .15) / .7); F.A.copy(S.A0).lerp(d, e); F.yaw = S.yaw0 + wrapA(dy - S.yaw0) * e; } // from where it stood to where it is wanted now
-        else if (S.hold) F.A.copy(S.hold); else if (k < .12) { S.O0.copy(S.A0).sub(d); S.Y0 = wrapA(S.yaw0 - dy); F.A.copy(S.A0); F.yaw = S.yaw0; } // toe-off: the ball stays on its spot (the body may be turning)
+        else if (S.hold) F.A.copy(S.hold);
+        else if (k < .12) {
+          F.yaw = S.yaw0;
+          // The first swing frame may already have a bigger toe angle while
+          // the sole still touches. Roll over the last loaded point before lifting.
+          if (GP.street > .5 && F.gp && F.ball && F.C) {
+            S.A0.copy(F.C).sub(contactOff(localYaw(F.yaw), p.pitch, true));
+          }
+          S.O0.copy(S.A0).sub(d); S.Y0 = wrapA(S.yaw0 - dy); F.A.copy(S.A0);
+        }
         else { // walk-gait: in the last third of the swing the spot it comes down on moves with the body but no longer turns with it (a sharp turn swung it round the body: the foot swept sideways as it touched down)
           let dd = d; if (k > .66) { const ry = worldYaw(0); if (S.fy == null) S.fy = ry; const da = wrapA(ry - S.fy) * smooth((k - .66) / .34); if (Math.abs(da) > 1e-4) { const ox = d.x - o.x, oz = d.z - o.z, cs = Math.cos(-da), sn = Math.sin(-da); dd = V(o.x + ox * cs + oz * sn, d.y, o.z - ox * sn + oz * cs); } }
           const e = 1 - smooth((k - .12) / .88); F.A.copy(dd).addScaledVector(S.O0, e); F.yaw = dy + S.Y0 * e; }
+        if (S.kind === 'gait' && GP.street > .55 && k > .66) {
+          // Pick a world-space landing point once, while the shoe is still
+          // airborne. Settle into that mark rather than chasing the moving
+          // rig through the last frames over the pavement.
+          if (!S.land) {
+            const remain = (1 - (p.u || 0)) * (1 - GP.D) * GP.S;
+            const target = step(0, p.s, GP);
+            S.land = R.localToWorld(V(p.x, 0, target.z + remain));
+            S.land.y = 0;
+          }
+          F.A.lerp(S.land, smooth((k - .66) / .25));
+        }
         if (dt > 0 && k > .8 && !S.hold && (S.kind !== 'gait' || Math.abs(m.om || 0) > .4 || ((m.acc || 0) < -1.2 && (m.vq || 0) < 1.2))) { const cap = .006 + .25 * (1 - smooth((k - .8) / .2)) + (S.kind === 'gait' ? .03 * (1 - clamp(Math.max((Math.abs(m.om) - .4) / 1.2, (Math.abs(m.acc || 0) - 1.2) / 2))) : 0), mv = Math.hypot(F.A.x - was.x, F.A.z - was.z); if (mv > cap) { F.A.x = was.x + (F.A.x - was.x) * cap / mv; F.A.z = was.z + (F.A.z - was.z) * cap / mv; } }
         if (S.kind === 'gait' && k >= 1 && !S.hold) S.hold = F.A.clone(); // walk-gait: it slows over its spot as it touches down (a quicker step in a turn, or the body still moving as he stops, would sweep it along the ground) // then the gait's own swing, with what is left of the difference fading out // over its spot, still coming down: it stays over that spot
         if (k >= 1 && (S.kc == null || S.q >= 1)) { F.swing = null; F.gp = false; F.settle = false; F.C = null; F.sp = 0; } // landed: nothing of the last stance carries over // a step down lands when it has come down
       } else if (gait) { // planted in the walk: the point it rolls over (heel, then ball) stays on its spot; the ankle goes round it
         if (!p.planted) p.pitch = clamp(p.pitch, 0, .5); // held on its toes or flat (below)
         const ball = p.pitch > .02, off = contactOff(localYaw(F.yaw), p.pitch, ball);
-        if (!F.gp || F.ball !== ball) { F.C = F.A.clone().add(!F.gp && F.pp != null && !ball ? contactOff(localYaw(F.yaw), F.pp, false) : off); F.gp = true; F.ball = ball; } // walk-gait: the heel that just landed is where it touched (the pitch of that frame, not this one)
+        if (!F.gp || F.ball !== ball) {
+          // At the run's quicker heel-to-toe roll, take the new pivot from
+          // the previously rendered shoe, not from the new rotated offset.
+          const previous = F.pp != null && ((!F.gp && !ball) || (GP.street > .32 && F.gp && F.ball !== ball));
+          F.C = F.A.clone().add(previous ? contactOff(localYaw(F.yaw), F.pp, ball) : off);
+          F.gp = true; F.ball = ball;
+        }
         F.A.copy(F.C).sub(off); F.settle = ball; F.sp = p.pitch;
       } else { // planted, standing: it stays where it is, flat; a foot stopped on its toes lowers its heel round the ball
         F.gp = false;
@@ -238,6 +277,13 @@
         if (S.kc != null) S.qt += dt;
         const q = S.kc != null ? smooth(S.qt / .3) : S.down ? 0 : g1 > g0 ? smooth(k / .55) : smooth((k - .3) / .7), ow = Math.max(lerp(g0, g1, q), edge); S.q = q;
         p.y = p.y - p.off + ow + .02 * smooth(k / .2) * (1 - smooth((k - .82) / .18)); p.off = ow; p.hoff = S.down ? lerp(g0, g1, smooth(Math.max(S.kc != null ? k : 0, q))) : lerp(g0, g1, smooth(k)); if (S.down && q > 0) p.pitch = Math.max(p.pitch, .38 * Math.sin(Math.PI * Math.min(1, q * 1.15)));
+      }
+      // Keep the rendered sole clear while a sprint swing is still moving.
+      // Dampen this above the contact point on the descent, not in stance.
+      if (F.swing?.kind === 'gait' && GP.street > .5) {
+        const k = F.swing.kk || 0, heel = rot(-G.sole,-G.heel,p.pitch)[0], ball = rot(-G.sole,BALL,p.pitch)[0];
+        const liftOver = .045 * GP.street * smooth(k / .22) * (1 - smooth((k - .88) / .12));
+        p.y = Math.max(p.y, p.off - Math.min(heel,ball) + liftOver);
       }
       p.x = loc.x; p.z = loc.z; p.yaw = localYaw(F.yaw); p.planted = !F.swing; p.k = F.swing ? F.swing.kk : undefined; F.pp = p.pitch;
     }
@@ -273,7 +319,11 @@
     if (dt > 0 && m.pd != null) { const raw = Number.isFinite(st.speed) ? st.speed : Math.max(0, d - m.pd) / dt, v0 = m.v ?? raw; m.v = v0 + (raw - v0) * (1 - Math.exp(-dt * 6)); m.vq = (m.vq ?? raw) + (raw - (m.vq ?? raw)) * (1 - Math.exp(-dt * 15)); m.acc = (m.acc || 0) + (((m.v - v0) / dt) - (m.acc || 0)) * (1 - Math.exp(-dt * 5)); }
     else if (Number.isFinite(st.speed)) m.v = st.speed;
     const vg = m.v != null ? lerp(Math.min(m.v, m.vq ?? m.v), m.v, smooth((m.v - 1.8) / .8)) : null; // slowing down, the steps shorten at once (the last step into a stop is not a long one)
-    const P = params(vg != null && walking ? Math.max(vg, .3) : vg != null && vg > .3 ? vg : NaN); m.P = P;
+    const speed = vg != null && walking ? Math.max(vg, .3) : vg != null && vg > .3 ? vg : NaN;
+    const sprint = st.streetRunning && st.plant && walking && Number.isFinite(speed) ? smooth((speed - 3.3966) / 2.25) : 0;
+    m.streetRun = dt > 0 ? lerp(m.streetRun || 0, sprint, 1 - Math.exp(-dt * 10)) : sprint;
+    if (m.streetRun < .001) m.streetRun = 0;
+    const P = streetRunParams(params(speed), m.streetRun, speed, m.om); m.P = P;
     // the step phase: integrated (stride changes with speed). plant (ch1-motion): never slower than CAD_MIN cycles a second
     // while he walks, so a walk that speeds up from standing or slows into a stop takes short steps at a near-normal rhythm
     // instead of one long step in slow motion (a foot that hung in the air); the planted foot holds its own spot (plant)
@@ -283,9 +333,9 @@
     }
     m.going = st.plant && walking;
     if (m.pd == null || (seek && !st.plant)) { m.ph = d / P.S; m.legs = null; }
-    else if (dt > 0) { const dd = Math.max(0, d - m.pd); m.ph += (st.plant ? Math.max(dd / P.S, walking && (dd > 1e-6 || m.plant?.L?.swing?.kind === 'gait' || m.plant?.R?.swing?.kind === 'gait') ? dt * CAD_MIN : 0) : dd / P.S) + (walking && dd > 1e-6 ? dt * clamp(Math.abs(m.om || 0) * .3, 0, .9) : 0); } // walk-gait: a turn is taken in quicker, shorter steps (the feet keep up with the body coming round)
+    else if (dt > 0) { const dd = Math.max(0, d - m.pd); m.ph += (st.plant ? Math.max(dd / P.S, walking && (dd > 1e-6 || m.plant?.L?.swing?.kind === 'gait' || m.plant?.R?.swing?.kind === 'gait') ? dt * CAD_MIN : 0) : dd / P.S) + (walking && dd > 1e-6 ? dt * clamp(Math.abs(m.om || 0) * .3, 0, .9) * (1 - .12 * (P.street || 0)) : 0); } // walk-gait: a turn is taken in quicker, shorter steps (the feet keep up with the body coming round)
     if (st.plant && dt > 0 && walking && m.plant?.L && m.plant?.R) { // walk-gait: a planted foot left too far behind (setting off, speeding up) brings the next step sooner instead of dragging the body down
-      R.updateMatrixWorld(true); let far = 0; for (const k of ['L', 'R']) { const F = m.plant[k]; if (!F.swing) far = Math.max(far, -R.worldToLocal(F.A.clone().setY(R.position.y)).z - .5); }
+      R.updateMatrixWorld(true); let far = 0; for (const k of ['L', 'R']) { const F = m.plant[k]; if (!F.swing) far = Math.max(far, -R.worldToLocal(F.A.clone().setY(R.position.y)).z - lerp(.50,.63,P.street || 0)); }
       if (far > 0 && !m.plant.L.swing?.down && !m.plant.R.swing?.down) m.ph += dt * clamp(far * 9, 0, 1.4); // (not while a foot steps down a kerb or a bus step: that step comes down in its own time)
     }
     m.pd = d; const phase = ((m.ph % 1) + 1) % 1;
@@ -348,7 +398,7 @@
     if (st.plant) { const def = y0 - y; m.def = m.def != null && dt > 0 && def < m.def ? m.def + (def - m.def) * (1 - Math.exp(-dt * 10)) : m.def != null && dt > 0 ? Math.min(def, m.def + .75 * dt) : def; y = y0 - m.def; } // plant: what the legs' reach took off comes back smoothly (the gait's own bob is not damped); walk-gait: and it is taken in at most ~0.75 m/s (no sudden hip drop when a step lands far ahead)
     if (st.plant && dt > 0 && m.yw != null) y = clamp(y, m.yw - 1.2 * dt - R.position.y, m.yw + .6 * dt - R.position.y + Math.max(0, R.position.y - (m.ry ?? R.position.y))); m.ry = R.position.y; // walk-gait: the body never falls faster than ~1.2 m/s (a step down off the bus: it sinks, it does not drop) nor rises faster than 0.6 m/s over its feet (the first step out of a stand)
     if (st.plant) m.yw = y + R.position.y;
-    hips.position.y = y; if (DreamPose.debug) c.gaitDebug = { ho, drop: m.drop, hoffs: plans.map(p => [p.off, p.hoff, p.down]), om: m.om, bank, y0, y, phase, P, plans: plans.map(p => ({ x: p.x, y: p.y, z: p.z, planted: p.planted, u: p.u })), pl: ['L', 'R'].map(k => { const F = m.plant?.[k]; return F && { A: F.A.toArray().map(v => +v.toFixed(3)), k: F.swing?.kk, kind: F.swing?.kind }; }) };
+    hips.position.y = y; if (DreamPose.debug) c.gaitDebug = { ho, drop: m.drop, hoffs: plans.map(p => [p.off, p.hoff, p.down]), om: m.om, bank, y0, y, phase, P, plans: plans.map(p => ({ x: p.x, y: p.y, z: p.z, planted: p.planted, u: p.u, pitch:p.pitch, k:p.k })), pl: ['L', 'R'].map(k => { const F = m.plant?.[k]; return F && { A: F.A.toArray().map(v => +v.toFixed(3)), k: F.swing?.kk, kind: F.swing?.kind }; }) };
     // the heavy chest and shoulders ride the pelvis on a soft spring: they settle a little after each heel strike, lift after
     const hv = dt > 0 && m.hy != null ? (y - m.hy) / dt : 0, ha = dt > 0 && m.hv != null ? clamp((hv - m.hv) / dt, -30, 30) : 0; m.hy = y; m.hv = hv;
     const jig = m.jig || (m.jig = { x: 0, v: 0 }); if (dt > 0) spring(jig, 0, dt, 3.4, .32, -ha * w); else { jig.x = 0; jig.v = 0; } const jy = clamp(jig.x, -.012, .012);

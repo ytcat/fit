@@ -432,15 +432,99 @@
     };
     mat.customProgramCacheKey = () => 'bruno-cap-mouse-grey-1';
   }
-  // The archived bust has a dark baked cut below the nape. Blend only this
-  // under-side into the game's fawn/cream collar colours, retaining its grain.
-  function brickNeckTint(mat) {
+  // Continue the bust's posterior underside into the existing upper back.
+  // The head, UVs and rig are unchanged: only the low, rearward vertices
+  // get a local warp and a smoothly increasing weight toward the neck bone.
+  const brickNapes = new WeakMap();
+  function brickNapeWeight(p) {
+    return (1 - smooth((p.z + .188) / .078)) * (1 - smooth((p.y - .037) / .105))
+      * smooth((p.y + .083) / .078) * (1 - .5 * smooth((Math.abs(p.x) - .165) / .10));
+  }
+  function brickNapePoint(p) {
+    const w = brickNapeWeight(p);
+    p.x *= 1 - .10 * w;
+    p.y -= .135 * w;
+    p.z -= .033 * w;
+    return p;
+  }
+  function fittedBrickNape(source) {
+    if (brickNapes.has(source)) return brickNapes.get(source);
+    const g = new THREE.BufferGeometry(), P = source.attributes.position, N = source.attributes.normal;
+    const pos = P.clone(), nor = N.clone(), blend = new Float32Array(P.count), p = V(), q = V(), n = V(), x = V(), y = V(), z = V(), b = V(), h = .00016;
+    for (let i = 0; i < P.count; i++) {
+      p.fromBufferAttribute(P, i); const w = brickNapeWeight(p);
+      if (w <= .00001) continue;
+      q.copy(p); brickNapePoint(q); pos.setXYZ(i, q.x, q.y, q.z);
+      blend[i] = smooth((w - .11) / .80);
+      // Analytic surface transported by the local Jacobian; UV seams share
+      // the same warp and normal even when their index vertices are split.
+      const axis = (k, out) => {
+        brickNapePoint(out.copy(p).setComponent(k, p.getComponent(k) + h));
+        brickNapePoint(b.copy(p).setComponent(k, p.getComponent(k) - h));
+        out.sub(b).multiplyScalar(.5 / h);
+      };
+      axis(0,x); axis(1,y); axis(2,z);
+      n.fromBufferAttribute(N,i);
+      q.crossVectors(y,z).multiplyScalar(n.x).addScaledVector(b.crossVectors(z,x),n.y)
+        .addScaledVector(b.crossVectors(x,y),n.z).normalize();
+      nor.setXYZ(i,q.x,q.y,q.z);
+    }
+    for (const [key, attr] of Object.entries(source.attributes)) g.setAttribute(key, key === 'position' ? pos : key === 'normal' ? nor : attr);
+    g.setIndex(source.index); g.morphAttributes = source.morphAttributes; g.morphTargetsRelative = source.morphTargetsRelative;
+    for (const q of source.groups) g.addGroup(q.start,q.count,q.materialIndex);
+    g.setAttribute('brickNeckWeight', new THREE.BufferAttribute(blend,1));
+    g.computeBoundingBox(); g.computeBoundingSphere();
+    brickNapes.set(source,g); return g;
+  }
+  function brickNapeShader(sh, joint) {
+    sh.uniforms.brickNeck = { value: joint };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 brickNeck;\nattribute float brickNeckWeight;')
+      .replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\ntransformed = mix(transformed, (brickNeck * vec4(transformed, 1.0)).xyz, brickNeckWeight);')
+      .replace('#include <morphnormal_vertex>', '#include <morphnormal_vertex>\nobjectNormal = normalize(mix(objectNormal, mat3(brickNeck) * objectNormal, brickNeckWeight));');
+  }
+  function brickNapeOn(rig, group) {
+    const neck = rig.joints.neck, head = rig.joints.head, inv = rig.skeleton.boneInverses;
+    const neckToHead = new THREE.Matrix4().multiplyMatrices(inv[rig.bones.indexOf(neck)], inv[rig.bones.indexOf(head)].clone().invert());
+    const pieces = group.userData.nape = [];
+    group.traverse(o => {
+      if (!o.isMesh) return;
+      o.updateMatrix(); const local = o.matrix.clone();
+      for (let n = o.parent; n && n !== group; n = n.parent) { n.updateMatrix(); local.premultiply(n.matrix); }
+      const rest = neckToHead.clone().multiply(local), joint = new THREE.Matrix4();
+      o.geometry = fittedBrickNape(o.geometry);
+      const material = o.material.clone();
+      brickNeckTint(material, joint);
+      o.material = material;
+      const shadow = (Shadow, opts) => {
+        const m = new Shadow({ ...opts, morphTargets: true });
+        m.onBeforeCompile = sh => brickNapeShader(sh,joint);
+        m.customProgramCacheKey = () => 'brick-nape-shadow-v216';
+        return m;
+      };
+      o.customDepthMaterial = shadow(THREE.MeshDepthMaterial, { depthPacking: THREE.RGBADepthPacking });
+      o.customDistanceMaterial = shadow(THREE.MeshDistanceMaterial, {});
+      pieces.push({o,rest,joint});
+    });
+  }
+  function followBrickNape(rig) {
+    const g = rig.castHead.group, neck = rig.joints.neck;
+    if (!g?.userData.nape || !g.parent) return;
+    neck.updateWorldMatrix(true,false);
+    for (const {o,rest,joint} of g.userData.nape) {
+      o.updateWorldMatrix(true,false);
+      joint.copy(o.matrixWorld).invert().multiply(neck.matrixWorld).multiply(rest);
+    }
+  }
+  // Keep the approved texture on the face, and shade only the joined nape
+  // toward the same fawn palette as the shoulders beneath it.
+  function brickNeckTint(mat, joint) {
     if (mat.userData.brickNeckTint) return;
     mat.userData.brickNeckTint = true;
     mat.onBeforeCompile = sh => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 brickNeckPos;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nbrickNeckPos = position;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 brickNeckPos;')
+      brickNapeShader(sh,joint);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 brickNeckPos;\nvarying float brickNeckBlend;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nbrickNeckPos = position; brickNeckBlend = brickNeckWeight;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 brickNeckPos;\nvarying float brickNeckBlend;')
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec3 p = brickNeckPos;
           float back = (1.0 - smoothstep(-.050, .095, p.z));
@@ -449,9 +533,14 @@
           vec3 fawn = mix(vec3(.405,.262,.147), vec3(.638,.529,.383), middle);
           float grain = (dot(diffuseColor.rgb, vec3(.2126,.7152,.0722)) - .21) * .19;
           diffuseColor.rgb = mix(diffuseColor.rgb, fawn+vec3(grain), low*.76);
+          float join = smoothstep(.025, .73, brickNeckBlend);
+          vec3 coat = vec3(.348, .192, .110);
+          // Rescale, rather than paint over, the short grain in the baked hair.
+          coat *= 1.0 + clamp((dot(diffuseColor.rgb,vec3(.2126,.7152,.0722)) - .247) * 1.9, -.29, .23);
+          diffuseColor.rgb = mix(diffuseColor.rgb, coat, join * .85);
         `);
     };
-    mat.customProgramCacheKey = () => 'brick-fawn-neck-fit-1';
+    mat.customProgramCacheKey = () => 'brick-fawn-neck-fit-216';
   }
   const headFiles = {};
   const fileOf = id => headFiles[id] || (headFiles[id] = { id, state: 'idle', promise: null, scene: null, rigs: new Set() });
@@ -495,7 +584,7 @@
         m.traverse(o => { const mt = o.isMesh && o.material; if (!mt || !/fur cards/.test(mt.name) || mt.userData.edgeFade) return; mt.userData.edgeFade = true;
           mt.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a *= 1.0 - smoothstep(.3, .72, abs(dot(normalize(vNormal), normalize(vViewPosition))));\n#include <alphatest_fragment>'); };
           mt.customProgramCacheKey = () => 'bruno-fur-cards-edge'; });
-        if (h.id === 'brick') m.traverse(o => { if (o.isMesh) brickNeckTint(o.material); });
+        if (h.id === 'brick') brickNapeOn(rig,g);
         if (h.id === 'bruno') m.traverse(o => { if (o.isMesh && o.userData.part === 'brunoHead') brunoCap(o.material); });
         g.traverse(o => { o.userData.storyPart = true; o.userData.mane = true; if (o.isMesh) { o.name = name; o.castShadow = true; o.receiveShadow = true; } });
         return g;
@@ -503,7 +592,7 @@
       const off = o => { if (o.isMesh || o.isLine || o.isPoints || o.isSprite) { h.hidden.push([o, o.layers.mask]); o.layers.disableAll(); } };
       h.hidden = []; for (const c of head.children) if (c !== group) c.traverse(off);
       if (cfg.hide.length) rig.root.traverse(o => { if (cfg.hide.includes(o.name)) off(o); });
-      skinHead(rig, true); if (h.id === 'brick') brickCollar(rig, true); head.add(group); h.on = true; if (cfg.gestures) rig.gestureAt = cfg.gestures; if (h.id === 'bruno') towelOn(rig, true); if (cfg.bodyFur) bodyTint(rig, cfg.bodyFur, true);
+      skinHead(rig, true); if (h.id === 'brick') brickCollar(rig, true); head.add(group); h.on = true; if (h.id === 'brick') followBrickNape(rig); if (cfg.gestures) rig.gestureAt = cfg.gestures; if (h.id === 'bruno') towelOn(rig, true); if (cfg.bodyFur) bodyTint(rig, cfg.bodyFur, true);
     } else {
       h.group?.parent?.remove(h.group); for (const [o, mask] of h.hidden) o.layers.mask = mask; h.hidden = []; skinHead(rig, false); if (h.id === 'brick') brickCollar(rig, false); h.on = false; if (rig.gestureAt === cfg.gestures) rig.gestureAt = null; if (h.id === 'bruno') towelOn(rig, false); if (cfg.bodyFur) bodyTint(rig, cfg.bodyFur, false);
     }
@@ -592,7 +681,7 @@
     if (rig.bodyFur) { h.coatVisible = rig.bodyFur.visible; rig.bodyFur.visible = false; }
     const pos = rig.skin.geometry.attributes.position, original = h.skin?.saved?.get(pos), map = new Map();
     if (original) for (const [i, vertex] of h.skin.idx.entries()) map.set(vertex, i * 3);
-    const match = new THREE.Color('#b8875f').convertSRGBToLinear(), save = h.collar = [];
+    const match = new THREE.Color('#a67857').convertSRGBToLinear(), save = h.collar = [];
     for (let i = 0; i < colors.count; i++) {
       const a = map.get(i), x = a == null ? pos.getX(i) : original[a], y = a == null ? pos.getY(i) : original[a+1], z = a == null ? pos.getZ(i) : original[a+2];
       if (y < 1.688 || y > 1.86) continue;
@@ -635,7 +724,21 @@
       const a = A.array;
       if (on) {
         if (s.saved.has(A)) continue; const keep = new Float32Array(s.idx.length * 3);
-        for (let n = 0; n < s.idx.length; n++) { const o = s.idx[n] * 3, f = 1 - s.k[n]; keep[n * 3] = a[o]; keep[n * 3 + 1] = a[o + 1]; keep[n * 3 + 2] = a[o + 2]; a[o] *= f; if (FOLD.ceiling && a[o + 1] > FOLD.ceiling) a[o + 1] = FOLD.ceiling + (a[o + 1] - FOLD.ceiling) * .03; a[o + 2] = s.zc + (a[o + 2] - s.zc) * f; }
+        for (let n = 0; n < s.idx.length; n++) {
+          const j = n * 3, o = s.idx[n] * 3, f = 1 - s.k[n], x = a[o], y = a[o + 1], z = a[o + 2];
+          keep[j] = x; keep[j + 1] = y; keep[j + 2] = z;
+          a[o] *= f; if (FOLD.ceiling && y > FOLD.ceiling) a[o + 1] = FOLD.ceiling + (y - FOLD.ceiling) * .03;
+          a[o + 2] = s.zc + (z - s.zc) * f;
+          if (h.id === 'brick' && a[o + 2] < s.zc) {
+            // The squeezed cap of the old skin can otherwise form a raised
+            // rear lip in guard. Tuck it below the new continuous nape, not
+            // the actual deltoids or scapula below it.
+            const rim = smooth((y - 1.748) / .075) * smooth((-z - .114) / .095)
+              * (1 - smooth((Math.abs(x) - .149) / .132));
+            a[o + 2] = lerp(a[o + 2], s.zc, rim * .49);
+            a[o + 1] -= rim * .017 * f;
+          }
+        }
         s.saved.set(A, keep);
       } else {
         const keep = s.saved.get(A); if (!keep) continue;
@@ -1222,7 +1325,7 @@
     BRICK.finish = function (rig) {
       finish.call(this, rig);
       const base = rig.updateMane.bind(rig);
-      rig.updateMane = time => { base(time); if (rig.castHead) headFace(rig, time); };
+      rig.updateMane = time => { base(time); if (rig.castHead) { headFace(rig, time); if (rig.castHead.on) followBrickNape(rig); } };
       authoredHead(rig);
       rig.ownFaceEnvelope = HEADS.brick.clearance;
     };

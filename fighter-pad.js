@@ -305,7 +305,13 @@
      band of the stage under the round bar / training cue, never over the fighters. */
   const tip=make('p','fp-guard-tip');tip.hidden=true;tip.setAttribute('role','status');tip.setAttribute('aria-live','polite');stage.append(tip);
   let tipUntil=0;const LS='gotr.guardTip.',seen=k=>{try{return +(localStorage.getItem(LS+k)||0);}catch{return 9;}},count=k=>{try{localStorage.setItem(LS+k,String(seen(k)+1));}catch{/* optional */}};
-  function say(textValue,kind,ms){if(document.querySelector('.gm-round:not([hidden])')&&kind==='tip')return false;text(tip,textValue);tip.dataset.kind=kind;tip.dir='auto';tip.hidden=false;tipUntil=performance.now()+ms;return true;}
+  function placeGuardTip(){
+   const host=e.targetMode==='fight'&&stage.querySelector('#storyFightHud .story-fight-guide')||stage;
+   if(tip.parentElement===host)return;
+   if(host===stage)tip.hidden=true;
+   host.append(tip);
+  }
+  function say(textValue,kind,ms){if(document.querySelector('.gm-round:not([hidden])')&&kind==='tip')return false;placeGuardTip();text(tip,textValue);tip.dataset.kind=kind;tip.dir='auto';tip.hidden=false;tipUntil=performance.now()+ms;return true;}
   function guardTip(force){const ctx=guardContext(e.targetMode),t=w(),words=GUARD_TIPS[app.lang]||GUARD_TIPS.en;if(!force&&seen(ctx)>=3)return;if(say(words[ctx].replace('{g}',t.guard).replace('{r}',t.roll),'tip',ctx==='fight'?5200:4800))count(ctx);}
   const pressGuard=act;act=(control,source)=>{const ok=pressGuard(control,source);if(control==='guard'&&source!=='hold')guardTip(false);return ok;};
   const previousImpact=e.onImpact;e.onImpact=hit=>{previousImpact?.(hit);try{
@@ -317,7 +323,7 @@
   setInterval(()=>{if(!tip.hidden&&(performance.now()>tipUntil||!shown))tip.hidden=true;
    const m=e.targetMode==='fight'&&shown?e.arena?.fightView?.match:null;if(m&&m.phase==='round'&&fightTipFor!==m){fightTipFor=m;if(seen('fightIntro')<2){count('fightIntro');guardTip(true);}}},150);
   setInterval(()=>paint(),100);paint(true);
-  window.fighterPad={paint,press:(c,s)=>act(c,s),pressFinisher:s=>pressFinisher(s),finisherButton:finisher,guardTip,chip,log,hands,slips,get facing(){return facing;},get shown(){return shown;},get frame(){return {...frame};},rules:api};
+  window.fighterPad={paint,press:(c,s)=>act(c,s),pressFinisher:s=>pressFinisher(s),finisherButton:finisher,guardTip,placeGuardTip,chip,log,hands,slips,get facing(){return facing;},get shown(){return shown;},get frame(){return {...frame};},rules:api};
  }
  if(document.readyState==='loading'||!window.app)document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();
