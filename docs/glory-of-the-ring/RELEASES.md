@@ -8,6 +8,7 @@ v1.0 is the build found on 2026-11-10 before this series (`180ecef`). Times are 
 
 | Version | Published | Commit | What changed |
 |---|---|---|---|
+| v2.16.5 | DEV candidate | | One physical Fair game per type at walking level, and separate standalone High Striker and Boxing stations. |
 | v2.16.4 | DEV candidate | | Redesigned East Quay craft, water-only sail routes in both views, quay concrete and neutral night lights, port-scale freight with clear aisles, and red pressed feedback for the Adventure submenu. Original map layout and mission state unchanged. |
 | v2.16.3 | DEV candidate | [PR #77](https://github.com/ytcat/fit/pull/77) | Continuous Fair exits and cleared short bollards; heavyweight Brick with the shipped face, separated fight HUD overlays, and longer planted run steps at unchanged speed, and long Docks routes from the Fair/Neon district. |
 | v2.16.2 | 2026-12-01 06:41 UTC (verified) | [PR #76](https://github.com/ytcat/fit/pull/76) `86f114ac` | Bounded same-tab map and story recovery, direct Hazel/Fang and Pip/Bruno handoffs, readable 3D route previews and end markers, calmer sideways joystick. Existing saves, the overhead city, Fair and scoring untouched. |

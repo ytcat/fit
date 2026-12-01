@@ -41,7 +41,7 @@ const folder=process.argv[2], look=process.argv[3]||'day', selected=process.env.
    const down=(x,z,h)=>new T.Raycaster(from(x,z,h),new T.Vector3(0,-1,0)).intersectObject(overhead,false)[0]?.point.y-1.2;
    const proxy=t.scene.getObjectByName('Fair kiosks collision'), rows=proxy.userData.rows;
    const nudge=([x,z,yaw],d)=>[x+d*Math.sin(yaw),z+d*Math.cos(yaw)];
-   const [kx,kz]=nudge(rows[3],.12);
+   const [kx,kz]=nudge(rows[1],.23);
    const kioskCounter=down(kx,kz,2.75),kioskRoof=down(kx,kz,5);
    const allowed=(x,z)=>t.grid.allowed(x*scale,z*scale);
    const service=rows.map(row=>({base:!allowed(...row),front:allowed(...nudge(row,1.24)),path:allowed(...nudge(row,1.83))}));
@@ -80,8 +80,8 @@ const folder=process.argv[2], look=process.argv[3]||'day', selected=process.env.
   assert.deepEqual(out.viewport,[393,852]);assert.ok(out.touch);
   assert.ok(out.kioskCounter>1.02&&out.kioskCounter<1.18,'real worktop at waist height');
   assert.ok(out.kioskRoof>2.40&&out.kioskRoof<3.10,'real kiosk roof at visitor scale');
-  assert.equal(out.clearBooths,9,'all booth roofs clear the Ferris wheel foundation');
-  assert.ok(out.service.every(s=>s.base&&s.front&&s.path),'all nine rotated booths have a solid base and open service side');
+  assert.equal(out.clearBooths,5,'all booth roofs clear the Ferris wheel foundation');
+  assert.ok(out.service.every(s=>s.base&&s.front&&s.path),'all five canonical stands have a solid base and open service side');
   assert.ok(out.carouselRoof.every(y=>y>8&&y<11),'carousel canvas visible from below all the way around');
   assert.equal(out.spurClear,63,'paving leads continuously around the visible platform');
   assert.ok(out.platformSolid&&out.sealedWheel===25&&out.openWheel>=3,'actual wheel foundation is solid but usable edges remain');

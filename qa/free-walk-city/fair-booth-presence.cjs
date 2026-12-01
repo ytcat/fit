@@ -16,6 +16,11 @@ require('../../adventure/free-walk/fair-arcade-entry.js');
 for(const time of ['morning','night']){
  const t=run(time),{grid:g, S, map}=t,b=FairArcadeEntry.points(t);
  const rows=t.scene.getObjectByName('Fair kiosks collision').userData.rows;
+ assert.equal(rows.length,5,'one physical attraction per theme, not nine stands');
+ const stalls=map.layout.fairAttendants.filter(a=>a.kind==='stall');
+ assert.deepEqual(stalls.map(a=>a.theme),['ring-toss','duck-targets','ball-toss','boxing','high-striker']);
+ const titles=map.group.getObjectByName('signs');
+ assert.ok(titles,'the production scene has the authored signage atlas');
  const box=b.find(s=>s.game==='boxing-machine');
  assert.ok(box.x>276&&box.z<-59 && rows[3][1]<-19,'actual Boxing relocated past the paved junction');
  assert.ok(rows[4][1]>-.5,'High Striker is still beside the entrance lane');

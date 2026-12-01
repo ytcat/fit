@@ -58,9 +58,9 @@ const read=(path,old)=>old?cp.execFileSync('git',['show',baseline+':'+path],{enc
    delete info.images;fs.writeFileSync(out+'/'+[version,time,lang].join('-')+'.json',JSON.stringify(info,null,2));await p.close();
   }
   const a=JSON.parse(fs.readFileSync(out+'/before-night-en.json')),d=JSON.parse(fs.readFileSync(out+'/after-night-en.json'));
-  assert.deepEqual(a.aerial,d.aerial,'original 3D map buffers unchanged');assert.equal(a.operators.placed,d.operators.placed);
+  assert.deepEqual(a.aerial,d.aerial,'original 3D map buffers unchanged');assert.equal(a.operators.placed-d.operators.placed,4);
   assert.deepEqual(a.entries,d.entries,'all playable approach markers and metadata unchanged');
-  assert.deepEqual(a.rows,d.rows,'the booth collision layout is unchanged');
+  assert.deepEqual(a.rows.slice(0,5),d.rows,'canonical station centres unchanged; four duplicate physical stands removed');
   console.log('PASS real WebGL 393×852 matched proof: day/night, English/Hebrew/Russian, natural gate lane; original 3D map buffers match');
  }finally{await b.close();s.closeAllConnections();s.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
