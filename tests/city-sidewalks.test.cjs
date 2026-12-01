@@ -65,7 +65,7 @@ for(const {center,ends} of layout.sidewalkCrossings){
       `toe, rising surface, flush heel: ${e.district} ${[y0,y1,y2].join('/')} ${JSON.stringify(e)}`);
   }
 }
-assert.deepEqual([...tested.keys()].sort(),['downtown','market','neon','oldtown','park']);
+assert.deepEqual([...tested.keys()].sort(),['downtown','market','neon','oldtown','park','seafront']);
 assert.equal(stablePlan,'4a5469330b233bcc5601d5d9a032ff49f8b0ab01c1299228bcb47ae7f1da6d1e','road widths, blocks, story paths and landmarks stay on original plan');
 console.log('city sidewalks:',layout.sidewalkCrossings.length,'paired crossings,',Object.fromEntries(tested),'plan',stablePlan);
 

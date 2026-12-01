@@ -245,7 +245,25 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     await p.waitForTimeout(400); assert.equal((await state()).marks, 0, 'tap/cancel cannot clean');
     await mop(5);
     const dirty = await state(); assert.ok(dirty.marks >= 5); assert.equal(dirty.coins, before.coins);
-    const body = await p.evaluate(() => StoryScenes.debug.memo.qa); assert.ok(body.both && body.low < .015 && body.top < .015, 'both hands on the handle: ' + JSON.stringify(body));
+    // Wait on the animated rig, not just the paint grid. At the end of a real stroke the floor
+    // counter leads the lion's body/feet and the grip solver can still be catching up.
+    // Check a continuous settled interval at the same real touch endpoint (no pose or sim override).
+    const body = await p.evaluate(() => new Promise((resolve, reject) => {
+      const limit = performance.now() + 20000; let settledAt = 0, previous = null;
+      const check = now => {
+        const q = StoryScenes.debug?.memo?.qa;
+        const holds = q?.phase === 'mop' && q.both && q.low < .015 && q.top < .015
+          && q.feet.every(f => f.planted) && q.stretch === 0;
+        if (!holds || (previous && q.head.some((v, i) => Math.abs(v - previous[i]) > .01))) settledAt = 0;
+        else settledAt ||= now;
+        previous = q?.head ?? null;
+        if (settledAt && now - settledAt >= 240) return resolve(q);
+        if (now >= limit) return reject(Error('both hands must stay on the handle after the body settles: ' + JSON.stringify(q)));
+        requestAnimationFrame(check);
+      };
+      requestAnimationFrame(check);
+    }));
+    assert.ok(body.both && body.low < .015 && body.top < .015);
     await shot('02-mid-shift');
     await p.locator('dialog[data-game=clean_gym] .story-retry').tap(); await wait(() => StoryScenes.debug.sim.marks === 0);
     await p.locator('dialog[data-game=clean_gym] .story-quit:not(.story-retry)').tap(); await wait(() => !StoryScenes.playing);

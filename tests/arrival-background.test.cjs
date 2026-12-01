@@ -90,7 +90,10 @@ const parse = f => new Promise((ok, err) => { const b = fs.readFileSync(f); new 
   assert.match(story, /const tree = \(x, z, h = 4\.6, form = 'broad'\) => \{\n\s+if \(window\.CityTrees\) CityTrees\.add\(S, treeLeaves, form, \{ x, z, h \}\);\n\s+else \{/, 'one tree or the other, never both');
   // the map keeps its own tree kinds and placements (palms on the waterfront, pines on the hills, broadleaf in Old Town)
   const map = read('adventure/gloryland-map.js');
-  for (const k of ['function treeGeo()', 'function pineGeo()', 'function palmGeo()', "addInst(W, 'palms'", "addInst(W, chance(.55) ? 'pines' : 'trees'"]) assert.ok(map.includes(k), 'map unchanged: ' + k);
+  for (const name of ['treeGeo','pineGeo','palmGeo']) assert.match(map, new RegExp('function '+name+'[(]street[)]'), 'overview keeps its own tree recipe alongside the street variant');
+  for (const k of ["addInst(W, 'palms'", "addInst(W, chance(.55) ? 'pines' : 'trees'"]) assert.ok(map.includes(k), 'overview retains original tree placement: ' + k);
+  // Exact overhead geometry, paint and markers are independently compared by
+  // qa/free-walk-city/overhead-city-art-unchanged.cjs in the city-art gate.
   // the page loads the tree recipe before the sets use it, and the offline pack carries it
   const html = read('index.html'), manifest = JSON.parse(read('offline-manifest.json'));
   assert.ok(html.indexOf('adventure/story/city-trees.js?v=') > 0 && html.indexOf('adventure/story/city-trees.js?v=') < html.indexOf('adventure/story/dream-sets.js?v='));
