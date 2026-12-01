@@ -566,7 +566,7 @@
             R.yaw=R.camYaw=MAZE_VIEW.yaw;
             lookPad.setAttribute('aria-disabled','true');lookPad.style.visibility='hidden';
           } else if (!R.maze?.active && R.mazeView) {
-            R.mazeView.light?.removeFromParent();
+            if (R.mazeView.light) town.scene.remove(R.mazeView.light);
             Object.assign(R,R.mazeView.prior);R.mazeView=null;
             R.camYaw=R.yaw;R.camOffset=0;R.camCandidateTime=0;R.highCamera=0;
             lookPad.removeAttribute('aria-disabled');lookPad.style.visibility='';
