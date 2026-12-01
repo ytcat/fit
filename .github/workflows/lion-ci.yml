@@ -164,7 +164,8 @@ jobs:
           node qa/lion-menu/options-touch.cjs
           node qa/first-menu/always-home.cjs
           node qa/free-walk-city/otto-shop-ui-stub.cjs
-      - name: Run four browser story and shop tests (no skips)
+          node qa/free-walk-city/fair-story-handoff-fixture.cjs
+      - name: Run browser story, cinematics and shop regressions (no skips)
         if: ${{ !cancelled() && matrix.lane == 'scenes' && steps.chromium-ready.outcome == 'success' }}
         shell: bash
         run: |
@@ -188,6 +189,7 @@ jobs:
           tests/dream-bag-break.test.cjs|PASS browser: plays once
           tests/shop-preview-body.test.cjs|measurements, body drawn in every one
           tests/dream-street-life.test.cjs|PASS street film quality switch
+          qa/free-walk-city/overnight-cinematics.cjs|PASS actual portrait film and natural close: dream_morning_rematch
           TESTS
           exit "$result"
   validate:

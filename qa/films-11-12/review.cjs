@@ -14,7 +14,9 @@ try{
  await page.evaluate(()=>app.engine.career.editPlayerName('Finale QA'));
  await page.waitForFunction(()=>app.engine.coach?.anatomy&&DreamScenes.has('dream_docks_after'),null,{timeout:180000,polling:120});
  console.log('boot');
+ const focus=process.env.GOTR_FINALE_SCENE;
  for(const [id,times] of Object.entries({dream_fight_night:[1.9,6.9,9.31],dream_chapter_end:[1.76,3.7,7.9,10.4,13.98,20.18],dream_advanced_training:[1.2,2.8,4.5],dream_docks_after:[10.1,13.7]})){
+  if(focus&&focus!==id)continue;
   const loaded=await page.evaluate(id=>{
     app.lang='he'; StoryScenes.stop(); DreamScenes.quality('low'); window.qaFinaleDone=null;
     return StoryScenes.play(id,{timeScale:.0001,onDone:r=>{window.qaFinaleDone=r;if(r.error) console.warn('dream QA',r.error);}});
@@ -26,6 +28,7 @@ try{
   await page.evaluate(()=>{const d=DreamScenes.debug;window.qaFinalePaint=d.frame;d.frame=()=>{};});
   for(const t of times){
    await page.evaluate(t=>{DreamScenes.seek(t);qaFinalePaint(.04);},t);
+   await page.waitForTimeout(260); // the live subtitle fades in before capture
    await page.screenshot({path:out+'/'+id+'-'+t+'.jpg',type:'jpeg',quality:85,timeout:30000});
    values.push(await page.evaluate(()=>({t:DreamScenes.debug?.t,sub:document.querySelector('.dream-sub')?.textContent,actors:Object.fromEntries(Object.entries(DreamScenes.debug?.rigs||{}).map(([k,r])=>[k,{visible:r.root.visible,R:r.joints.handR.getWorldPosition(new THREE.Vector3()).toArray(),L:r.joints.handL.getWorldPosition(new THREE.Vector3()).toArray()}])),tris:DreamScenes.stats()?.triangles})));
   }
