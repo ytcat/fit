@@ -3,7 +3,7 @@
  * buttons that open the matching existing activity. The map script is loaded and built only when the
  * tab opens, and everything (renderer, GPU memory, listeners) is released when the dialog closes. */
 (() => {
-  const MAP_SRC = './adventure/gloryland-map.js?v=20261201CityGround1';
+  const MAP_SRC = './adventure/gloryland-map.js?v=20261201CityTouch1';
   const L = (en, he, ru) => ({ en, he, ru });
   const copy = {
     en: { loading: 'Building Gloryland…', failed: 'The map could not start on this device.', chapter: 'Chapter', side: 'Side zone', place: 'Chapter 4 place', coach: 'Coach', boss: 'Boss', entry: 'entry level', soon: 'Missions are coming next. For now everything is open: train or fight here freely.', sideSoon: 'Side missions come later. You can still fight a free bout.', train: 'Train', fight: 'Fight', day: 'Day', night: 'Night', all: 'Whole city', hint: 'Tap a place to travel there.', close: 'Back to map', more: 'Details', sq: 'Side quest', sqNote: 'Optional bonus zone' },
@@ -85,7 +85,7 @@
     // not by the presence of a Chromium-only hint. Keep the exact same model.
     const handheld = !!navigation && !!window.matchMedia?.('(pointer: coarse)').matches;
     modal.classList.add('adv-dialog');
-    let routing=!!navigation, startingWalk=false, previewRoute=null, previewError=false, userPinPreview=false;
+    let routing=!!navigation, startingWalk=false, previewRoute=null, selectedMission=null, previewError=false, userPinPreview=false;
     const stage = el('div', 'adv-stage'), status = el('p', 'adv-status', w.loading), pinsEl = el('div', 'adv-pins'), card = el('section', 'adv-card');
     card.hidden = true; card.setAttribute('aria-live', 'polite');
     const tools = el('div', 'adv-tools'), seg = el('div', 'adv-seg'), dayB = button(w.day, () => setTime('day'), 'adv-seg-b'), nightB = button(w.night, () => setTime('night'), 'adv-seg-b'), allB = button(w.all, () => { card.hidden = true; setRouting(!!window.FreeWalkNav); fly(home()); }, 'adv-chip');
@@ -129,6 +129,7 @@
     const navTools=el('div','adv-live-nav'),caption=el('p','adv-live-caption');
     const go=navButton(navigation?label('go'):'',()=>previewRoute&&navigation?.go(previewRoute),'adv-chip adv-live-go');
     const next=navButton(navigation?label('next'):'',()=>{const p=navigation?.nextMission();if(p)routeFrom({story:true});},'adv-chip adv-live-next');
+    const direct=navButton(navigation?label('direct'):'',()=>{if(selectedMission)navigation?.direct?.(selectedMission);},'adv-chip adv-live-direct');
     const back=navButton(navigation?label('close'):'',()=>navigation?.close(),'adv-chip adv-live-back');
     const zoom=(factor,sign,key)=>{
       const b=navButton(sign,()=>{if(!camera||lost)return;goal=null;cam.dist*=factor;clamp();apply();},'adv-chip adv-map-zoom');
@@ -137,10 +138,10 @@
     const actions=el('div','adv-live-actions');
     if(navigation){
       stage.dataset.routing='on';
-      caption.setAttribute('role','status');go.disabled=true;go.hidden=true;
+      caption.setAttribute('role','status');go.disabled=go.hidden=direct.disabled=direct.hidden=true;
       next.hidden=!navigation.nextMission();
       tools.append(zoom(.80,'+','more'),zoom(1.25,'−','less'));
-      actions.append(back,next,go);navTools.append(caption,actions);
+      actions.append(back,next,go,direct);navTools.append(caption,actions);
     }
     stage.append(status,pinsEl,marker,routeHint,tools);
     function setRouting(on){
@@ -152,7 +153,7 @@
       if(navigation){
         const point=p.story?navigation.nextMission():p.id?navigation.target(p.id):p;
         if(p.id&&!p.story&&!previewRoute?.story&&previewRoute?.id===p.id){
-          previewRoute=null;previewError=false;repaintNavigation();drawPreview(false);return;
+          previewRoute=null;selectedMission=null;previewError=false;repaintNavigation();drawPreview(false);return;
         }
         pickRoute(point,p.id||point?.id||null,p.story?point?.step:null);return;
       }
@@ -248,15 +249,15 @@
         shader.vertexShader='uniform float navigationCssHeight;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
           #include <begin_vertex>
           #ifdef USE_INSTANCING
-            // Keep the disc on the street, but protect its short axis on
-            // far-away parts of a route from collapsing to one CSS pixel.
+            // Keep them on the street. A roughly 9 CSS-pixel fill before
+            // foreshortening remains visible against pale paving on phones.
             float depth=max(1.,-(modelViewMatrix*instanceMatrix[3]).z);
-            float gain=clamp(6.30*depth/(.330*max(1.,navigationCssHeight)*projectionMatrix[1][1]),1.,2.4);
+            float gain=clamp(18.0*depth/(.50*max(1.,navigationCssHeight)*projectionMatrix[1][1]),1.,3.8);
             transformed.xz*=gain;
           #endif
         `);
       };
-      material.customProgramCacheKey=()=> 'navigation-ground-dot-viewport-v1';
+      material.customProgramCacheKey=()=> 'navigation-ground-dot-viewport-v2';
       return material;
     }
     // Route markers are real 3D discs on the road (depth-tested: buildings hide them), blue with a dark rim, appearing one by one.
@@ -276,13 +277,17 @@
       routeGroup=null;routeMarks=[];
     }
     function pickRoute(point,id,step) {
+      selectedMission=point&&step?{id,step}:null;
       const found=point&&navigation?.preview(point);
       previewRoute=found?{...found,id,story:!!step,step,requested:{x:point.x,z:point.z}}:null;
       previewError=!previewRoute;repaintNavigation();drawPreview(true);
     }
     function repaintNavigation(){
       if(!navigation)return;
-      next.hidden=!navigation.nextMission();next.setAttribute('aria-pressed',String(!!previewRoute?.story));
+      const mission=navigation.nextMission();
+      const current=!!mission&&selectedMission?.id===mission.id&&selectedMission?.step===mission.step;
+      next.hidden=!mission;next.setAttribute('aria-pressed',String(current));
+      direct.hidden=direct.disabled=!navigation.direct||!current;
       const name=previewRoute?N.title(previewRoute.id,lang,navigation.label):'';
       caption.textContent=previewError?label('no'):previewRoute?name+' · '+navigation.metres(Math.round(previewRoute.distance))+(previewRoute.snapped?' · '+label('closeBy'):''):label('tap');
       go.hidden=go.disabled=!previewRoute;go.dataset.dots=String(previewRoute?.points?.length||0);
@@ -302,10 +307,10 @@
       routeTimers.forEach(clearTimeout);routeTimers=[];clearRoute3d();
       delete stage.dataset.routeDots;delete stage.dataset.routeRevealed;
       if(!pts?.length)return;
-      const positions=N.mapDots(pts.map(q=>[q.x,q.z]),pts.length>1 && Math.hypot(pts[0].x-pts.at(-1).x,pts[0].z-pts.at(-1).z)>110?3.18:2.28).dots;
+      const positions=N.mapDots(pts.map(q=>[q.x,q.z]),pts.length>1 && Math.hypot(pts[0].x-pts.at(-1).x,pts[0].z-pts.at(-1).z)>110?3.68:2.65).dots;
       const end=pts[pts.length-1];positions.push([end.x,end.z]);
-      const rim=readableGroundDots(new THREE.MeshBasicMaterial({color:0x17354c})),blue=readableGroundDots(new THREE.MeshBasicMaterial({color:0x87e0ff}));
-      const edge=new THREE.CircleGeometry(.24,8).rotateX(-Math.PI/2),fill=new THREE.CircleGeometry(.165,8).rotateX(-Math.PI/2);
+      const rim=readableGroundDots(new THREE.MeshBasicMaterial({color:0x102d49})),blue=readableGroundDots(new THREE.MeshBasicMaterial({color:0x6ce2ff}));
+      const edge=new THREE.CircleGeometry(.34,12).rotateX(-Math.PI/2),fill=new THREE.CircleGeometry(.25,12).rotateX(-Math.PI/2);
       routeGroup=new THREE.Group();routeGroup.name='Navigation dots';
       const rims=new THREE.InstancedMesh(edge,rim,positions.length), fills=new THREE.InstancedMesh(fill,blue,positions.length), matrix=new THREE.Matrix4();
       rims.frustumCulled=fills.frustumCulled=false;routeGroup.add(rims,fills);
@@ -595,7 +600,11 @@
         setTimeout(() => { if (alive) window.AdventureOldTown?.onOpen?.(ctx); }, 400);
       }
     }).catch(() => { if(alive)status.textContent=w.failed; });
-    if(navigation){previewRoute=navigation.active||null;repaintNavigation();}
+    if(navigation){
+      previewRoute=navigation.active||null;
+      if(previewRoute?.story)selectedMission={id:previewRoute.id,step:previewRoute.step};
+      repaintNavigation();
+    }
     return { select:pickRoute, paint:repaintNavigation, focus:()=>back.focus({preventScroll:true}), close:cleanup };
   }
   // Navigation uses the very same authored 3D scene, camera, input and controls

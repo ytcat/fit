@@ -40,6 +40,7 @@ body dialog.first-menu::backdrop { background: var(--menu-bg); }
   border-radius: 9px;
   background: #151515;
 }
+.first-menu-art:focus { outline: none; }
 .first-menu-art {
   width: min(100%, 430px);
   aspect-ratio: 393 / 436;

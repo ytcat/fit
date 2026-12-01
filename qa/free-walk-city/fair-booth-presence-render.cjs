@@ -31,7 +31,7 @@ const read=(path,old)=>old?cp.execFileSync('git',['show',baseline+':'+path],{enc
         take(name+'-front',x+fx*1.28,z+fz*1.28,x,z,1.16);
         take(name+'-quarter',x+fx*1.35+sx*.50,z+fz*1.35+sz*.50,x,z,1.16);
       }
-      const a1=t.scene.getObjectByName('Fair night attendants')?.userData.anchors.find(a=>a.id==='fair-booth-'+(i+1));
+      const a1=(t.scene.getObjectByName('Fair attendants')||t.scene.getObjectByName('Fair night attendants'))?.userData.anchors.find(a=>a.id==='fair-booth-'+(i+1));
       if(a1&&name==='boxing'){
         const ax=a1.x/S,az=a1.z/S;
         take('operator-front',ax+fx*1.65,az+fz*1.65,ax,az,1.34);

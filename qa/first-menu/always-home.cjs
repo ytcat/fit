@@ -29,6 +29,10 @@ const args={viewport:{width:393,height:852},isMobile:true,hasTouch:true,deviceSc
    assert.equal(await p.evaluate(()=>window._firstShown),'first-menu');
    assert.equal(await p.evaluate(()=>!!window._pickerAppeared),false);
    assert.equal(await p.locator('dialog.career-welcome').count(),0);
+   assert.equal(await p.evaluate(()=>document.activeElement.classList.contains('first-menu-art')),true,'no action is highlighted on open');
+   await p.keyboard.press('Tab');
+   assert.equal(await p.evaluate(()=>document.activeElement.dataset.entry),'adventure','the first keyboard Tab still reaches Adventure');
+   assert.notEqual(await p.locator('[data-entry=adventure]').evaluate(el=>getComputedStyle(el).outlineStyle),'none','keyboard focus is still visible');
    if(mode==='fresh'){
     await p.waitForFunction(()=>!!ringfighterGame.store.current()?.guest,null,{timeout:12000});
     const fresh=await p.evaluate(()=>({id:ringfighterGame.store.current().id,count:ringfighterGame.store.data.profiles.length}));

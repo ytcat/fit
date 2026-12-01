@@ -23,7 +23,7 @@
  * World: metres, x east, z south, y up. */
 (() => {
   'use strict';
-  const MAP_SRC = './adventure/gloryland-map.js?v=20261201CityGround1';
+  const MAP_SRC = './adventure/gloryland-map.js?v=20261201CityTouch1';
   const Core = () => window.FreeWalkCore;
   const STORY_IDS = ['bruno', 'market_stall', 'otto', 'docks_quay'];
   const PLACE_IDS = ['oldtown', 'market', 'docks', 'downtown', 'neon', 'dome', 'hill', 'tech', 'fair', 'cove', 'fort'];
@@ -129,7 +129,7 @@
   // separate world basis so the default following camera cannot steer itself.
   function aimTouch(R, analog) {
     R.analog = analog;
-    if (!Math.hypot(...analog)) { R.touchAim = null; if (!R.moveBasis?.keys) R.moveBasis = null; }
+    if (!Math.hypot(...analog)) { R.touchAim = null; if (!R.moveContact || R.maze?.active) { if (!R.moveBasis?.keys) R.moveBasis = null; } }
     else if (!R.touchAim) R.touchAim = { offset: angleDelta(R.camYaw ?? R.yaw, R.yaw) };
   }
   function tiltLook(R, amount) {
@@ -147,7 +147,7 @@
       }
       if (ev && (!move || ev.pointerId !== move.id)) return;
       if (move) { const m = move; move = null; uncapture(m.surface, m.id); }
-      aimTouch(R, [0, 0]); R.blockedTouch = 0;
+      R.moveContact = false; aimTouch(R, [0, 0]); R.blockedTouch = 0;
       if (stop) { R.pace = null; R.touchPace = null; R.moveBasis = null; }
       thumb.style.transform = 'translate(-50%,-50%)'; glow.style.opacity = '0';
       stick.style.left = stick.style.top = ''; pad.classList.remove('active'); pad.classList.remove('blocked');
@@ -197,6 +197,7 @@
       if (move) return;
       ev.preventDefault();
       const b = stick.getBoundingClientRect();
+      R.moveContact = true;
       move = { id: ev.pointerId, surface, x: ev.clientX, y: ev.clientY, r: b.width > 0 ? Math.min(38, Math.max(30, b.width * .28)) : 34 };
       if (surface === pad) {
         const cx = b.left + b.width / 2, cy = b.top + b.height / 2;
@@ -229,24 +230,36 @@
     return { h, v, keys, speed: Core().SPEED * (brisk ? 3.2 : 1.53) };
   }
 
-  // Latch a heading per deliberate thumb direction. Recomputing from the
-  // already-turning camera on every frame would turn a held left stick into a circle.
+  // Keep a light street drag's axes stable even as its camera follows.
+  // Only a decisive, almost full turn re-aims from the current picture.
   function movementBasis(R, I, manual) {
     const view = R.camYaw ?? R.yaw;
-    if (Math.hypot(I.h, I.v) < .0001) { R.moveBasis = null; return view; }
-    const bearing = Math.atan2(I.h, I.v), previous = R.moveBasis;
-    if (manual || !previous || previous.keys !== I.keys || Math.abs(angleDelta(bearing, previous.bearing)) >= .45) {
+    const fixedAxes = R.moveContact && !I.keys && !R.maze?.active, previous = R.moveBasis;
+    const drive = Math.hypot(I.h, I.v);
+    if (drive < .0001) { if (!fixedAxes || previous?.keys) R.moveBasis = null; return view; }
+    const bearing = Math.atan2(I.h, I.v);
+    const shift = previous ? Math.abs(angleDelta(bearing, previous.bearing)) : 0;
+    const deliberate = fixedAxes ? drive >= .86 && shift >= 1.05 : shift >= .45;
+    if (manual || !previous || previous.keys !== I.keys || deliberate) {
       R.moveBasis = { bearing, yaw: view, keys: I.keys };
     }
     return R.moveBasis.yaw;
   }
 
-  // Finger steering responds immediately; only speed eases. The visual body still turns smoothly and
-  // the distance-driven gait plants against real movement, including partial steps at curb/wall contact.
-  function fingerPace(R, vx, vz, active, dt) {
+  // A light thumb drag must turn physical travel gradually as well as the
+  // visual body. Full deliberate strokes retain a much faster steering rate.
+  function fingerPace(R, vx, vz, active, dt, drive, smooth) {
     const s = R.touchPace || (R.touchPace = { v: 0, x: 0, z: 0, steer: '' });
     const want = active ? Math.hypot(vx, vz) : 0;
-    if (want > 1e-4) { s.x = vx / want; s.z = vz / want; }
+    if (want > 1e-4) {
+      const desired = Math.atan2(vx, vz);
+      const prior = s.v > .0001 && smooth ? Math.atan2(s.x, s.z) : desired;
+      const bend = angleDelta(desired, prior);
+      const rate = 1.55 + 7.45 * drive ** 1.2;
+      const amount = Math.min(rate * dt, Math.abs(bend) * (1 - Math.exp(-20 * dt)));
+      const heading = prior + Math.sign(bend) * amount;
+      s.x = Math.sin(heading); s.z = Math.cos(heading);
+    }
     s.v += Math.max(-26 * dt, Math.min(14 * dt, want - s.v));
     if (s.v <= 1e-4) { if (!active) R.touchPace = null; return [0, 0]; }
     return [s.x * s.v, s.z * s.v];
@@ -402,7 +415,22 @@
     const cord = el('span', 'fw-town-cord');
     const laces = el('span', 'fw-town-laces');
     spin.append(laces, glove('#b52d37','#641521','#e36b67'), glove('#d43e42','#801d28','#f18776'));
-    loader.append(cord, spin);
+    const render = el('span', 'fw-town-render'), row = el('span', 'fw-town-render-row'), column = el('span', 'fw-town-render-column');
+    row.append(column); render.append(row);
+    loader.append(cord, spin, render);
+    // Decode the optional Blender atlas off the critical path; the vector
+    // turntable appears instantly and remains usable offline or on failure.
+    const atlas = new Image();
+    atlas.alt = '';
+    atlas.draggable = false;
+    atlas.decoding = 'async';
+    atlas.onload = async () => {
+      try { await atlas.decode?.(); } catch { return; }
+      if (R.closed) return;
+      column.append(atlas);
+      loader.classList.add('fw-town-render-ready');
+    };
+    atlas.src = './assets/brand/town-loader-gloves.webp';
     notice.append(loader, noticeTitle, meter);
     let noticeKind, noticePct = null;
     function paintNotice(kind, value = null) {
@@ -469,9 +497,10 @@
       if(opts.arrivalStart||opts.arrivalReplay||opts.fromGymFight||!window.FreeWalkNav)return;
       const saved=C.savedWaypoint(read(C.saveKey(id)));
       if(!saved)return;
-      if(Math.hypot(R.s.x-saved.target.x,R.s.z-saved.target.z)<=1.65&&window.FreeWalkNav.visible(R.town.grid,R.s,saved.target))return;
-      const restored=cityPlanner().find(R.s,saved.target,{snap:0});
-      if(restored)R.userNav={...restored,id:saved.id,story:false,requested:saved.target};
+      const target=saved.id==='fair' ? R.town.targets.fair || saved.target : saved.target;
+      if(Math.hypot(R.s.x-target.x,R.s.z-target.z)<=1.65&&window.FreeWalkNav.visible(R.town.grid,R.s,target))return;
+      const restored=cityPlanner().find(R.s,target,{snap:0});
+      if(restored)R.userNav={...restored,id:saved.id,story:false,requested:target};
     }
     function openCityMap(preset=null) {
       if(R.maze?.active||R.maze?.pending||R.arcade?.active||R.arcade?.busy||R.cityMap||!R.s||!R.town)return;
@@ -490,12 +519,32 @@
         const plan=storyPlan(), id=plan.target, point=id&&T.targets[id];
         return point&&plan.step?{...point,id,step:plan.step}:null;
       };
+      const goDirect=selected=>{
+        if(run!==R||R.closed||R.busy||R.lost||R.launched||!R.cityMap||profileId()!==R.profile)return;
+        const next=nextMission(), grid=T.grid;
+        if(!next||selected?.id!==next.id||selected?.step!==next.step
+          ||!grid.allowed(next.x,next.z)||T.blocked(next.x,next.z))return;
+        const current=storyNow(); // honor current playable ticket, never mark a mission done
+        if(R.ticket&&!R.ticket.mem)tickets().cancel(R.ticket.nonce);
+        R.ticket=null;R.destination=R.story=next.id;
+        if(current&&!current.boss&&current.step===next.step&&current.target===next.id)
+          R.ticket=tickets().arm(next.id)||{...current,nonce:null,mem:true};
+        const from={x:R.s.x,z:R.s.z},target={x:next.x,z:next.z};
+        const heading=Math.atan2(target.x-from.x,target.z-from.z);
+        Object.assign(R.s,{...target,ry:heading,walking:false});
+        R.turn=heading;R.camVX=R.camVZ=0;R.groundY=grid.height(target.x,target.z);
+        R.yaw=R.camYaw=openYaw(T,R.s,heading+Math.PI);
+        R.userNav={...selected,target,requested:target,points:[target],distance:0,story:true,direct:true};
+        R.manualFinished=false;R.prevD=null;
+        if(R.routeHelp)R.routeHelp.hidden=true;
+        hideCityMap(false);place(true);resetRoute();save();
+      };
       const city=window.AdventureUI?.mountNavigation?.({store:game()?.store,app:app(),navigation:{
         player:R.s,scale:T.S,active:R.userNav,
         target:id=>T.targets[id]||T.places.find(p=>p.id===id)?.spawn,
         preview:point=>R.cityPlan.find(R.s,point),
         height:(x,z)=>T.grid.top(x,z),
-        metres:n=>t('metres',{n}),label:targetName,nextMission,
+        metres:n=>t('metres',{n}),label:targetName,nextMission,direct:goDirect,
         go:route=>{
           if(route.story){const next=nextMission();if(!next||route.id!==next.id||route.step!==next.step)return;}
           R.userNav=route;R.manualFinished=false;R.prevD=null;
@@ -1041,7 +1090,7 @@
       // A next-mission route may complete the original live story ticket by
       // walking there; a pin/arbitrary destination must never play a story.
       if(P.story&&P.id===R.destination){
-        if(R.ticket&&R.ticket.target===P.id&&launchTicket(R))return;
+        if(R.ticket&&R.ticket.target===P.id&&launchTicket(R, P.direct&&R.opts.fromGymFight&&P.id==='bruno'?'at-gym':'quest'))return;
         R.back.hidden=!!R.ticket||!!R.launched;
       }
       return;
@@ -1130,7 +1179,7 @@
       let steer = '';
       if (!I.keys && (touchHeld || R.touchPace)) {
         R.pace = null;
-        [vx, vz] = fingerPace(R, vx, vz, touchHeld, dt);
+        [vx, vz] = fingerPace(R, vx, vz, touchHeld, dt, Math.min(1, Math.hypot(I.h, I.v)), !mazeAtFrameStart && !manual);
         if (touchHeld && R.touchPace) R.touchPace.steer = I.h === 0 ? 'straight' : I.v === 0 ? 'lateral' : 'edge';
         if (R.touchPace) steer = R.touchPace.steer;
       } else {

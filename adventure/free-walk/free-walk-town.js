@@ -311,6 +311,14 @@
     const mc = mat2(22, 0), otto = mat2(44, 4.4), gym = L.homeGym ? [L.homeGym.x * S, L.homeGym.z * S] : [places[0].x, places[0].z], quay = L.hangar ? [L.hangar.x * S, (L.hangar.z + 4) * S] : [places[2].x, places[2].z];
     const targets = { bruno: near(gym[0], gym[1]), market_stall: near(mc[0], mc[1]), otto: near(otto[0], otto[1]), docks_quay: near(quay[0], quay[1]) };
     for (const p of places) targets[p.id] = p.door; // walking to a district leads to its landmark; opening there starts on a street nearby (spawn)
+    // The overview pin still identifies the Ferris wheel landmark. Its
+    // street destination is the walkable inner landing at the main gate,
+    // not the raised ride platform beneath the marker.
+    const fairEntry=lay.fairCirculation?.gates?.find(g=>g.id==='main')?.path.at(-1);
+    if(fairEntry){
+      const [x,z]=fairEntry.map(n=>n*S);
+      if(grid.allowed(x,z))targets.fair={x,z};
+    }
     { // the story places of the films' street: in front of Bruno's door, at Hazel's counter, at Otto's door
       const F = places3d?.frames, at = (f, lx, lz) => { const c = Math.cos(f.ry), s = Math.sin(f.ry), x = f.x + lx * c + lz * s, z = f.z - lx * s + lz * c; return grid.allowed(x, z) ? { x, z } : near(x, z); };
       if (F?.gym) targets.bruno = at(F.gym, -.35, 11.4);

@@ -7,6 +7,7 @@ on:
       - 'adventure/story/city-trees.js'
       - 'qa/free-walk-city/park-sidewalk-transitions.cjs'
       - 'qa/free-walk-city/waterfront-district-crossings.cjs'
+      - 'qa/free-walk-city/fair-waypoint-clearance.cjs'
       - 'qa/free-walk-city/overhead-city-art-unchanged.cjs'
       - '.github/workflows/city-walk-graphics-review.yml'
 permissions:
@@ -29,6 +30,7 @@ jobs:
           - node qa/free-walk-city/park-tree-render.cjs "$RUNNER_TEMP/park-low.png" low
           - node qa/free-walk-city/park-sidewalk-transitions.cjs
           - node qa/free-walk-city/waterfront-district-crossings.cjs
+          - node qa/free-walk-city/fair-waypoint-clearance.cjs
           - node qa/free-walk-city/overhead-city-art-unchanged.cjs
     steps:
       - uses: actions/checkout@v6

@@ -184,6 +184,38 @@ for(const direction of [-1,1]){
   pad.event('pointermove',68+direction*50,540,2);
   const turn={...r.s};
   tick(40);
-  assert.ok(r.s.z-turn.z>1&&Math.abs(r.s.x-turn.x)<.08,'deliberate second turn uses the current screen');
+  assert.ok(r.s.z-turn.z>1&&Math.abs(r.s.x-turn.x)<.95,'deliberate second turn bends promptly to the current screen');
+  const settled={...r.s};
+  tick(12);
+  assert.ok(r.s.z-settled.z>.55&&Math.abs(r.s.x-settled.x)<.025,'the deliberate second turn settles on the correct axis');
 }
 console.log('PASS left-only camera follow, straight held direction, stationary framing and deliberate re-steer.');
+
+// After the follow camera has moved by ~90 degrees, a slight continuing
+// thumb stroke must still use its original axes. Near-center jitter cannot
+// turn that into a backwards or sharply diagonal jump.
+for (const passesThroughCenter of [false,true]) {
+  const {r,pad}=harness();
+  let ms=11000;
+  const tick=()=>step(1/60,ms+=17,false);
+  pad.event('pointerdown',68,540);
+  pad.event('pointermove',23,540);
+  for(let i=0;i<66;i++)tick();
+  assert.ok(r.camYaw>1.40);
+  if(passesThroughCenter) {
+    pad.event('pointermove',68,540);
+    for(let i=0;i<12;i++)tick();
+  }
+  pad.event('pointermove',59,532);
+  let last={...r.s}, previous=-Math.PI/2;
+  for(let i=0;i<43;i++){
+    tick();
+    const bearing=Math.atan2(r.s.x-last.x,-(r.s.z-last.z));
+    if(!passesThroughCenter || i>0) assert.ok(Math.abs(bearing-previous)<.08,'small drag cannot snap the world heading in one tick');
+    previous=bearing;last={...r.s};
+  }
+  assert.ok(previous>-.97&&previous<-.60,'settles into the intended diagonal in original screen axes');
+  assert.ok(Math.abs(r.moveBasis.yaw)<1e-6,'camera follow cannot rebase the continuing slight gesture');
+  pad.event('pointerup',59,532);
+  assert.equal(r.moveBasis,null,'lift disarms the original gesture axes');
+}

@@ -48,12 +48,14 @@ try{
   night.map.update(1/60,near);assert.ok(s.visible&&k.visible);
   console.log('bumper movement:',travel.map(v=>Math.round(v)), 'minimum separation',Math.round(3*spacing*100)/100,'m');
 }finally{night.destroy();}
-const day=GlorylandMap.build(new THREE.Scene(),{walk:true,curb:.05,scale:3,time:'day',quality:'low'});
+for(const time of ['morning','day','evening']){
+const day=GlorylandMap.build(new THREE.Scene(),{walk:true,curb:.05,scale:3,time,quality:'low'});
 try{
   const m=day.group.getObjectByName(shell),before=matrices(m);
   for(let i=0;i<200;i++)day.update(1/60,near);
-  assert.deepEqual(matrices(m),before,'display cars are parked outside opening hours');
+  assert.notDeepEqual(matrices(m),before,'display cars animate during '+time);
 }finally{day.dispose();}
+}
 const over=GlorylandMap.build(new THREE.Scene(),{time:'night',quality:'low'});
 const A=over.meshes.solid.geometry.attributes.position.array;
 assert.ok(!over.group.getObjectByName(shell));

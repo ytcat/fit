@@ -4154,7 +4154,7 @@ function fairBumperCars(W,bx,deck,bz){
     a.instanceMatrix.needsUpdate=b.instanceMatrix.needsUpdate=true;
   }
   draw();
-  // The show operates after dark. Daytime scenery parks the same cars on the deck.
+  // Respect Fair opening hours: moving scenery, not a playable driving session.
   // Fixed simulation steps, two draw calls, and no update across town.
   let sim=0,acc=0;
   W.animated.push((t,dt,camera)=>{
@@ -4163,7 +4163,7 @@ function fairBumperCars(W,bx,deck,bz){
       a.visible=b.visible=Math.hypot(p.x-bx*s,p.z-bz*s)<86;
       if(!a.visible)return;
     }
-    if(!W.NIGHT)return;
+    if(!W.NIGHT&&W.fairOperatingHours?.activities!=='always')return;
     const h=1/60;
     acc+=Math.min(Math.max(dt,0),.08);
     while(acc>=h){acc-=h;sim+=h;advance(h,sim);}
@@ -4343,7 +4343,7 @@ function fairground(W) {
   }
   if(W.walk)fairBumperPavilion(W,bx,y,bz);
   fairAttractionPlaques(W,y);
-  W.fairOperatingHours={activities:'night', attendants:'night', publicPaths:'always', maze:'always'};
+  W.fairOperatingHours={activities:'always', attendants:'always', publicPaths:'always', maze:'always'};
   W.fair = { x: 88, z: -14, top: 20 };
 }
 // Free Walk scale: 2.8 m counter width, 1.8 m base depth and 1.09 m worktop.

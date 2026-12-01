@@ -18,13 +18,16 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{ser
    const s={x:9,z:12,ry:.5},bruno={x:31,z:6,id:'bruno',step:'dream_gym_talk'},otto={x:47,z:12,id:'otto'},fair={x:13,z:17,id:'fair'},market={x:42,z:3,id:'market'};
    const planner=N.planner(grid,{nodes:[],edges:[]});
    window.GlorylandMap={build:()=>({bounds:{x0:0,x1:64,z0:0,z1:64},layout:{scale:1,blockY:.45},places:[{id:'oldtown',kind:'chapter',anchor:new THREE.Vector3(31,.5,6)},...([fair,market].map(q=>({...q,kind:'place',anchor:new THREE.Vector3(q.x,.5,q.z)})))],focusShadows(){},update(){},dispose(){}})};
+   window.directEvents=[];
    const view=AdventureUI.mountNavigation({store:{game:()=>({})},app:{lang},navigation:{
     player:s,scale:1,target:id=>({otto,bruno,fair,market})[id],preview:p=>planner.find(s,p),height:()=>0,
-    metres:n=>C.text(lang,'metres',{n}),label:id=>C.text(lang,id)!==id?C.text(lang,id):null,nextMission:()=>bruno,go:x=>{window.chosen=x;},close(){},story(){}
+    metres:n=>C.text(lang,'metres',{n}),label:id=>C.text(lang,id)!==id?C.text(lang,id):null,nextMission:()=>bruno,go:x=>{window.chosen=x;},direct:x=>window.directEvents.push(x),close(){},story(){}
    }});
    document.body.append(view.box);window.mapReview=view;
   },lang);
   const next=p.getByRole('button',{name:mission,exact:true}),go=p.locator('.adv-live-go');
+  const direct=p.getByRole('button',{name:({en:'Go directly',he:'הגעה ישירה',ru:'Сразу туда'})[lang],exact:true});
+  assert.ok(await direct.isHidden());
   assert.ok(await go.isHidden());await p.locator('.adv-stage .adv-canvas').waitFor();
   assert.equal(await p.locator('.adv-live-map .adv-pin .adv-tag').count(),0,'named labels never float over the map');
   assert.equal(await p.locator('.adv-live-map .adv-pin svg').count(),4);
@@ -97,6 +100,9 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{ser
   await go.evaluate((b,at)=>b.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1,clientX:at.x+at.width/2,clientY:at.y+at.height/2})),pre);
   assert.equal(await p.evaluate(()=>window.chosen),null,'the Next touch compatibility click cannot activate newly visible Go');
   await go.focus();await p.keyboard.press('Enter');assert.equal(await p.evaluate(()=>window.chosen?.id),'bruno','real keyboard Go still commits');
+  assert.ok(await direct.isVisible());
+  await direct.tap();
+  assert.deepEqual(await p.evaluate(()=>window.directEvents),[{id:'bruno',step:'dream_gym_talk'}],'one touch requests direct arrival exactly once');
   console.log('PASS touch map labels, next mission preview and Go in '+lang+' '+w+'x'+h);await p.close();
  }
  }finally{await browser.close();server.close();}
