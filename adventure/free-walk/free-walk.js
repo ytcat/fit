@@ -30,6 +30,9 @@
   // GOTR-0122 (owner: "It has to be zoom out"): a wide chase view, behind and above the Fighter, showing the street round him
   const PITCH = .6, DIST = 11.5, FOV = 50, YAW0 = .24, ZOOM_MIN = .55, ZOOM_MAX = 1.45;
   const PITCH_UP = -.22, PITCH_DOWN = 1.02, PITCH_ORBIT_MIN = .018;
+  // Maze corridors are ~3 m apart. A high, short local view stays above
+  // the hedges without exposing an overhead plan of the whole enclosure.
+  const MAZE_VIEW = { yaw: -Math.PI / 2, pitch: 1.23, distance: 9.7, min: 7.4, max: 11.5, step: 1.05 };
   let run = null, loader = null;
 
   const app = () => window.app, engine = () => window.app?.engine, game = () => window.ringfighterGame;
@@ -130,7 +133,7 @@
     else if (!R.touchAim) R.touchAim = { offset: angleDelta(R.camYaw ?? R.yaw, R.yaw) };
   }
   function tiltLook(R, amount) {
-    R.pitchTarget = Math.max(PITCH_UP, Math.min(R.maze?.active ? .30 : PITCH_DOWN, (R.pitchTarget ?? PITCH) + amount));
+    R.pitchTarget = Math.max(PITCH_UP, Math.min(PITCH_DOWN, (R.pitchTarget ?? PITCH) + amount));
   }
   function bindMovement(R, host, pad, stick, thumb, glow, lookPad, lookThumb) {
     let move = null, orbit = null, look = null;
@@ -176,7 +179,7 @@
       if (!R.town || R.busy || R.closed || (ev.button !== undefined && ev.button !== 0)
           || ev.target?.closest?.('button,a,input,select,textarea,[role="button"],[data-fw-no-drag]')) return;
       if (surface === lookPad) {
-        if (look || orbit) return;
+        if (R.maze?.active || look || orbit) return;
         ev.preventDefault();
         const b = lookPad.getBoundingClientRect();
         look = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, r: Math.max(22, b.width * .29) };
@@ -186,7 +189,7 @@
       const finger = ev.pointerType === 'touch' || ev.pointerType === 'pen';
       const view = surface === host ? host.getBoundingClientRect() : null;
       if (view && (!finger || ev.clientX >= view.left + view.width * .67)) {
-        if (orbit || look) return;
+        if (R.maze?.active || orbit || look) return;
         if (finger) ev.preventDefault();
         orbit = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, finger }; R.manualOrbit = true;
         capture(host, ev.pointerId); return;
@@ -454,7 +457,7 @@
       const k = ev.code;
       if(k==='KeyF'&&atOtto()){ev.preventDefault();if(!ev.repeat)enterOtto();return;}
       if (['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'KeyD', 'KeyA', 'KeyW', 'KeyS', 'ShiftLeft', 'ShiftRight'].includes(k)) { ev.preventDefault(); R.keys.add(k); }
-      else if (k === 'KeyQ' || k === 'KeyE') { ev.preventDefault(); R.keys.add(k); }
+      else if (k === 'KeyQ' || k === 'KeyE') { ev.preventDefault(); if(!R.maze?.active) R.keys.add(k); }
       else if (k === 'Equal' || k === 'Minus' || k === 'NumpadAdd' || k === 'NumpadSubtract') { ev.preventDefault(); if (!ev.repeat) zoomBy(k === 'Equal' || k === 'NumpadAdd' ? -.15 : .15); }
     };
     const up = ev => R.keys.delete(ev.code);
@@ -475,8 +478,19 @@
       for (const type of ['touchend', 'touchcancel']) window.removeEventListener(type, touchFinished);
       for (const type of ['pointerup', 'pointercancel']) window.removeEventListener(type, pointerFinished, true); };
     host.addEventListener('wheel', ev => { ev.preventDefault(); zoomBy(ev.deltaY > 0 ? .1 : -.1); }, { passive: false });
-    function zoomBy(a) { if (R.maze?.active) return; R.zoomTarget = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round((R.zoomTarget + a) * 100) / 100)); plus.disabled = R.zoomTarget <= ZOOM_MIN; minus.disabled = R.zoomTarget >= ZOOM_MAX; }
-    plus.onclick = () => zoomBy(-.15); minus.onclick = () => zoomBy(.15);
+    function zoomButtons() {
+      const at=R.mazeView?.target ?? R.zoomTarget;
+      plus.disabled=at<=(R.mazeView?MAZE_VIEW.min:ZOOM_MIN);
+      minus.disabled=at>=(R.mazeView?MAZE_VIEW.max:ZOOM_MAX);
+    }
+    function zoomBy(a,button=false) {
+      if (R.maze?.active) {
+        if(!button || !R.mazeView)return;
+        R.mazeView.target=Math.max(MAZE_VIEW.min,Math.min(MAZE_VIEW.max,R.mazeView.target+Math.sign(a)*MAZE_VIEW.step));
+      } else R.zoomTarget=Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,Math.round((R.zoomTarget+a)*100)/100));
+      zoomButtons();
+    }
+    plus.onclick = () => zoomBy(-.15,true); minus.onclick = () => zoomBy(.15,true);
 
     // ---- the stage: the game's canvas moves into the overlay (as in the films)
     const stage = e.stage || document.getElementById('stageContainer');
@@ -539,12 +553,25 @@
         accessible:p=>!R.busy&&!R.lost&&!R.cityMap&&!R.walk&&!opts.arrivalReplay&&town.hasFairAttendant('fair-maze')&&town.grid.allowed(p.x,p.z),
         relocate(p, ry) {
           if (!town.grid.allowed(p.x,p.z)) return false;
-          clear();
+          R.keys.clear(); release(null,true); R.manualLook=false;
           R.s.x=p.x; R.s.z=p.z; R.s.ry=R.turn=ry; R.s.walking=false;
           R.groundY=town.grid.height(p.x,p.z); R.pace=R.touchPace=null; R.camVX=R.camVZ=0;
-          if (R.maze?.active) { R.mazeReturnPitch=R.pitchTarget; R.pitchTarget=.18; }
-          else R.pitchTarget=R.mazeReturnPitch ?? PITCH;
-          R.yaw=R.camYaw=ry+Math.PI; if (R.center) place(true); return true;
+          if (R.maze?.active && !R.mazeView) {
+            const prior={yaw:R.yaw,pitchTarget:R.pitchTarget,zoom:R.zoom,zoomTarget:R.zoomTarget};
+            // A short-range, shadowless night fill reveals the paths underneath
+            // the local view, not the whole maze or the surrounding Fair.
+            const light=town.night ? new THREE.PointLight(0xffe4bc,.85,8,1) : null;
+            if(light){light.name='Maze local path fill';town.scene.add(light);}
+            R.mazeView={prior,light,distance:MAZE_VIEW.distance,target:MAZE_VIEW.distance};
+            R.yaw=R.camYaw=MAZE_VIEW.yaw;
+            lookPad.setAttribute('aria-disabled','true');lookPad.style.visibility='hidden';
+          } else if (!R.maze?.active && R.mazeView) {
+            R.mazeView.light?.removeFromParent();
+            Object.assign(R,R.mazeView.prior);R.mazeView=null;
+            R.camYaw=R.yaw;R.camOffset=0;R.camCandidateTime=0;R.highCamera=0;
+            lookPad.removeAttribute('aria-disabled');lookPad.style.visibility='';
+          }
+          zoomButtons(); if (R.center) place(true); return true;
         }
       });
       if(firstBuild){restoreWaypoint();updateGoal();}
@@ -737,12 +764,21 @@
     m.position.set(at.x,ground+.103,at.z); m.name='Free Walk destination ring'; m.userData.destination=R.userNav?R.userNav.id:R.destination; m.renderOrder = 3; R.ringMesh = m; R.town.scene.add(m);
   }
   function place(snap, dt = 1 / 60) {
-    const R = run, d = R.maze?.active ? 3.65 : DIST * R.zoom;
-    const dolly = R.maze?.active ? 0 : R.town.wheelDolly?.(R.s.x, R.s.z) || 0;
+    const R = run, maze = R.maze?.active && R.mazeView, d = DIST * R.zoom;
+    const dolly = maze ? 0 : R.town.wheelDolly?.(R.s.x, R.s.z) || 0;
     const goal = new THREE.Vector3(R.s.x, R.groundY + 1.25 + dolly, R.s.z);
     if (snap) R.center.copy(goal); else R.center.lerp(goal, 1 - Math.exp(-dt * 12));
     const x = R.center.x, y = R.center.y, z = R.center.z;
-    const target = Math.min(R.pitchTarget ?? PITCH, R.maze?.active ? .30 : PITCH_DOWN);
+    if (maze) {
+      const yaw=R.yaw=R.camYaw=MAZE_VIEW.yaw,pitch=R.camP=MAZE_VIEW.pitch;
+      maze.distance=snap?maze.target:maze.distance+(maze.target-maze.distance)*(1-Math.exp(-10*dt));
+      const D=R.camD=maze.distance, cp=Math.cos(pitch);
+      R.camera.position.set(x+Math.sin(yaw)*cp*D,y+Math.sin(pitch)*D,z+Math.cos(yaw)*cp*D);
+      R.camera.lookAt(x,y,z);
+      maze.light?.position.set(x,y+3.5,z);
+      return; // The town occlusion solver must never squeeze or turn this camera.
+    }
+    const target = Math.min(R.pitchTarget ?? PITCH, PITCH_DOWN);
     // Once the orbit reaches eye level, tilt the lens toward the sky instead of lowering the
     // camera through the street. Leave some foreground and the Fighter visible for orientation.
     const orbitPitch = Math.max(PITCH_ORBIT_MIN, target);
@@ -982,12 +1018,12 @@
     const R = run, C = Core(), town = R.town;
     if(R.cityMap||R.shopOpen||R.arcade?.active)return;
     {
-      const K = R.keys;
-      if (R.lookStick) {
+      const K = R.keys, mazeAtFrameStart=!!R.maze?.active;
+      if (!mazeAtFrameStart && R.lookStick) {
         const [h, v] = R.lookStick;
         R.yaw -= h * 2.25 * dt; tiltLook(R, -v * 1.45 * dt);
       }
-      if (K.has('KeyQ')) R.yaw += dt * 1.6; if (K.has('KeyE')) R.yaw -= dt * 1.6;
+      if (!mazeAtFrameStart) { if (K.has('KeyQ')) R.yaw += dt * 1.6; if (K.has('KeyE')) R.yaw -= dt * 1.6; }
       const manual = R.manualLook = !!(R.lookStick || R.manualOrbit || K.has('KeyQ') || K.has('KeyE'));
       const I = movementIntent(R), touchHeld = !!R.touchAim && !I.keys;
       let [vx, vz] = C.velocity(I.h, I.v, movementBasis(R, I, manual), I.speed);
@@ -1009,7 +1045,7 @@
       R.camVX = (R.s.x - oldX) / dt; R.camVZ = (R.s.z - oldZ) / dt;
       // Track real travel, not the avatar's intended yaw against a wall.
       // When stationary keep the last framing and the manual pitch setting.
-      if (R.moveBasis && !manual && Math.hypot(R.camVX,R.camVZ) > .30) {
+      if (!mazeAtFrameStart && !R.maze?.active && R.moveBasis && !manual && Math.hypot(R.camVX,R.camVZ) > .30) {
         const heading=Math.atan2(-R.camVX,-R.camVZ);
         R.yaw += angleDelta(heading,R.yaw);
       }
