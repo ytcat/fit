@@ -367,7 +367,58 @@
       if (opts.fromGymFight && R.arrived && R.ticket && launchTicket(R, 'at-gym')) return;
       close('story');
     };
-    const notice = el('p', 'fw-notice', t('loading')); notice.setAttribute('role', 'status');
+    const notice = el('div', 'fw-notice');
+    const noticeTitle = el('p', 'fw-notice-title'); noticeTitle.setAttribute('role', 'status');
+    const meter = el('div', 'fw-town-meter');
+    const progress = el('progress', 'fw-town-progress'); progress.max = 100;
+    const percent = el('span', 'fw-town-percent'); percent.setAttribute('aria-hidden', 'true');
+    meter.append(progress, percent);
+    // Inline vector art paints before the town or its assets exist. Each glove
+    // has separate front/back and side planes to retain volume in profile.
+    const loader = el('div', 'fw-town-loader'); loader.setAttribute('aria-hidden', 'true');
+    const spin = el('div', 'fw-town-spin');
+    const glove = (color, dark, highlight) => {
+      const pair = el('span', 'fw-town-glove');
+      const face = name => {
+        const panel = el('span', 'fw-glove-plane ' + name);
+        panel.innerHTML = `<svg viewBox="0 0 56 68" focusable="false">
+          <path fill="${dark}" d="M14 24C10 19 4 24 3 31c-2 10 4 18 9 18 2 13 11 18 25 16 14-2 19-12 17-25-1-8-5-14-9-20H15z"/>
+          <path fill="${color}" d="M17 21C12 33 10 44 14 54c4 9 19 13 28 6 8-6 9-15 6-24-2-6-6-11-8-15z"/>
+          <path fill="${color}" d="M14 25c-8-3-11 4-10 11 1 7 3 10 8 10l3-8z"/>
+          <path fill="none" stroke="${highlight}" stroke-width="2.8" stroke-linecap="round" d="M22 28C17 36 17 46 21 51m17-14c5 4 7 9 5 14M7 31c-1 4 0 9 2 10"/>
+          <path fill="none" stroke="${dark}" stroke-opacity=".7" stroke-width="1.3" stroke-linecap="round" d="M15 35c-1 4-2 8-1 11m4 12c9 7 20 5 27-2"/>
+          <rect x="13" y="4" width="31" height="20" rx="4" fill="#bda88f"/>
+          <rect x="13" y="4" width="30" height="17" rx="4" fill="#e5d5bd"/>
+          <path fill="${dark}" d="M13 17h31v4H13z"/>
+          <path fill="none" stroke="#90765c" stroke-opacity=".6" stroke-width=".8" stroke-dasharray="1.3 1" d="M17 14h23m-23-7h23"/>
+          <path fill="${color}" d="m28 8 3.2 3.2-3.2 3.2-3.2-3.2z"/>
+          </svg>`;
+        return panel;
+      };
+      pair.append(face('front'), face('side'), face('back'));
+      return pair;
+    };
+    const cord = el('span', 'fw-town-cord');
+    const laces = el('span', 'fw-town-laces');
+    spin.append(laces, glove('#b52d37','#641521','#e36b67'), glove('#d43e42','#801d28','#f18776'));
+    loader.append(cord, spin);
+    notice.append(loader, noticeTitle, meter);
+    let noticeKind, noticePct = null;
+    function paintNotice(kind, value = null) {
+      if (noticeKind !== kind) {
+        noticeKind = kind; noticePct = null;
+        notice.dataset.phase = kind; notice.hidden = false;
+        noticeTitle.textContent = t(kind);
+      }
+      if (kind !== 'loading') return;
+      progress.setAttribute('aria-label', t(kind));
+      const pct = value === null ? 0 : Math.min(100, Math.max(0, Math.round(value * 100)));
+      if (pct === noticePct) return;
+      noticePct = pct;
+      progress.value = pct;
+      percent.textContent = pct + '%';
+    }
+    paintNotice('loading');
     const fade = el('div', 'fw-fade active');
     const routeHelp=el('p','fw-route-help','');routeHelp.hidden=true;routeHelp.setAttribute('role','status');
     function paintRouteHelp(){
@@ -389,7 +440,10 @@
       goal.textContent = goalOf(); help.textContent = t(plan.target ? 'walkHelp' : 'help'); keysHint.textContent = t('keysHint'); lookPad.setAttribute('aria-label', t('lookStick')); back.textContent = storyActionLabel(); shop.textContent=t('ottoEnter');
       stick.setAttribute('aria-label', t('stick')); plus.setAttribute('aria-label', t('zoomIn')); minus.setAttribute('aria-label', t('zoomOut'));
       updateGoal();paintRouteHelp();R.cityMap?.paint();
-      if (!notice.hidden) notice.textContent = t(R.lost ? 'lost' : 'loading'); R.zone = ''; R.last.hud = -1; R.last.guide = -1;
+      if (!notice.hidden) {
+        noticeTitle.textContent = t(noticeKind);
+        progress.setAttribute('aria-label', t('loading'));
+      } R.zone = ''; R.last.hud = -1; R.last.guide = -1;
     };
     function updateGoal() {
       const navLang=lang(), nav=window.FreeWalkNav;
@@ -507,7 +561,7 @@
     R.oldFit = e.fitCameraToModel; e.fitCameraToModel = () => {};
     if (!e.fightIQDemo) e.fightIQDemo = R.hold = { frame() {} }; // walk-town-look: the arena is not drawn behind the loading cover
     R.camera = new THREE.PerspectiveCamera(FOV, 1, .1, 520);
-    R.onLost = ev => { ev.preventDefault?.(); blur(); save(); notice.textContent = t('lost'); notice.hidden = false; R.lost = true; };
+    R.onLost = ev => { ev.preventDefault?.(); blur(); save(); paintNotice('lost'); R.lost = true; };
     R.onRestored = () => { if (R.closed || !R.lost) return; R.lost = false; notice.hidden = true; e.lastPoseStamp = null; e.lastRenderStamp = null; window.dispatchEvent(new Event('resize')); };
     e.renderer.domElement.addEventListener('webglcontextlost', R.onLost);
     e.renderer.domElement.addEventListener('webglcontextrestored', R.onRestored);
@@ -527,9 +581,9 @@
     return true;
 
     // A story walk that cannot start leaves nothing open: the story goes on without it (the caller's direct transition).
-    function fail() { if (R.closed) return false; if (opts.walk || walk || opts.arrivalStart || opts.arrivalReplay || opts.fromGymFight) { close('quiet'); return false; } notice.textContent = t('failed'); notice.hidden = false; fade.classList.remove('active'); return false; }
+    function fail() { if (R.closed) return false; if (opts.walk || walk || opts.arrivalStart || opts.arrivalReplay || opts.fromGymFight) { close('quiet'); return false; } paintNotice('failed'); fade.classList.remove('active'); return false; }
     async function buildTown() {
-      R.busy = true; fade.classList.add('active'); notice.textContent = t('loading'); notice.hidden = false; clear();
+      R.busy = true; fade.classList.add('active'); notice.hidden = false; paintNotice('loading'); clear();
       await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
       if (R.closed) return false;
       const prev = R.town; R.arcade?.dispose();R.arcade=null;R.town = null;
@@ -540,7 +594,7 @@
         const t0 = performance.now();
         // walk-town-look: the films' street kit and models (never longer than 4 s from the open: a later open has them cached), the build, then the GPU warm-up in slices;
         // the cover shows how far it got
-        const say = f => { notice.textContent = t('loading') + ' ' + Math.round(f * 100) + '%'; };
+        const say = f => { if (!R.closed && !R.lost) paintNotice('loading', f); };
         await window.FreeWalkTown.prepare?.(4000, f => say(f * .3));
         if (R.closed) return false;
         say(.3); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
