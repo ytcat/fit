@@ -1,4 +1,4 @@
-name: Phone visual proof for Fair boxing cabinet
+name: Phone visual proof for Fair arcade machines
 on:
   pull_request:
     paths:
@@ -29,6 +29,8 @@ jobs:
           BASE="${{ github.event.pull_request.base.sha }}"
           git fetch --no-tags --depth=1 origin "$BASE"
           node qa/free-walk-city/fair-booth-presence-render.cjs "$RUNNER_TEMP/fair-cabinet" "$BASE"
+      - run: |
+          GOTR_STRIKER_BASE="${{ github.event.pull_request.base.sha }}" GOTR_STRIKER_SCREENSHOT="$RUNNER_TEMP/fair-cabinet/hammer-round.png" node qa/free-walk-city/high-striker-phone.cjs
       - uses: actions/upload-artifact@v6
         if: always()
         with:

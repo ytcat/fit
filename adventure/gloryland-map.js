@@ -4234,7 +4234,7 @@ function fairKiosk(W, x, y, z, k, yaw) {
     box(u,.12,v,.10,1.94,.10,wood);box(u,.12,v,.15,.09,.14,dark);
     for(const h of [.27,.82,1.96])box(u,h,v,.113,.032,.111,brass);
   }
-  const arcadeFront = W.walk && kind===3;
+  const arcadeFront = W.walk && (kind===3 || kind===4);
   for(let i=0;i<7;i++){
     if(arcadeFront && i>=1 && i<=5)continue; // cabinet replaces the center of the counter
     const u=(i-3)*.185;
@@ -4342,12 +4342,22 @@ function fairKiosk(W, x, y, z, k, yaw) {
     }
     box(0,.68,-.101,.143,.079,.025,steel);
     box(0,.699,-.082,.094,.023,.018,ink);
-    box(0,1.495,.055,.70,.228,.70,ink);
-    cyl(0,1.495,.385,.35,.228,.29,ink);
-    box(0,1.536,.046,.71,.026,.70,ice);
-    cyl(0,1.535,.385,.355,.026,.30,ice);
-    box(0,1.563,.05,.718,.083,.70,wine);
-    cyl(0,1.563,.385,.359,.083,.308,wine);
+    const hood=(h,t,r,depth,color)=>{
+      const points=[[-r,-.295],[r,-.295]];
+      for(let j=0;j<=12;j++)points.push([r*Math.cos(j*Math.PI/12),.385+depth*Math.sin(j*Math.PI/12)]);
+      const center=(level)=>at(0,level,.05);
+      for(let j=0;j<points.length;j++){
+        const [u,v]=points[j], [a,b]=points[(j+1)%points.length];
+        const lo=at(u,h,v),ln=at(a,h,b),hi=at(u,h+t,v),hn=at(a,h+t,b);
+        const dir=fr.p(b-v,u-a);
+        R.quadF(lo,ln,hn,hi,color,shade(color,.84),[dir[0]-x,0,dir[1]-z]);
+        R.tri(center(h),lo,ln,shade(color,.84));
+        R.tri(center(h+t),hn,hi,color);
+      }
+    };
+    hood(1.495,.040,.35,.29,ink);
+    hood(1.535,.028,.355,.30,ice);
+    hood(1.563,.160,.359,.308,wine);
     cyl(0,1.465,.400,.145,.038,.1325,edge);
     rod(R,at(0,1.480,.411),at(0,1.366,.411),.034,steel);
     cyl(0,1.306,.411,.0445,.078,.042,ink);
@@ -4366,7 +4376,36 @@ function fairKiosk(W, x, y, z, k, yaw) {
     box(0,1.38,-.13,.31,.063,.27,brass);rod(R,at(0,1.39,.04),at(0,1.324,.04),.018,brass);
     orb(0,1.15,.04,.12,.16,.12,C('#aa4240'));orb(0,1.303,.04,.059,.054,.061,wood);
     box(0,.96,.10,.58,.059,.22,dark);
-  }else{ // High-striker game model: bell, track, marker, mallet and impact pad.
+  }else if(arcadeFront){ // Floor-standing High Striker, separate from the boxing cabinet.
+    const ink=C('#202e46'), blue=C('#29649e'), red=C('#bf454f'), sun=C('#f4bd58'), chrome=C('#a9b9c6');
+    box(0,.12,.035,.64,.095,.94,ink);
+    box(0,.216,.035,.54,.033,.87,blue);
+    box(0,.25,-.245,.39,1.58,.26,ink);
+    box(0,.31,-.102,.31,1.53,.031,blue);
+    for(const u of [-.153,.153])box(u,.31,-.08,.028,1.53,.035,sun);
+    box(0,.38,-.063,.084,1.44,.032,ink); // vertical channel for the rising striker
+    for(let i=0;i<=9;i++){
+      const h=.43+i*.147, major=i%3===0;
+      for(const u of [-.106,.106])box(u,h,-.074,major?.093:.055,major?.027:.012,.020,major?sun:chrome);
+    }
+    // Independent prize band at three-quarters of the usable track, below the bell.
+    for(const u of [-.124,.124])box(u,1.334,-.033,.117,.047,.059,sun);
+    box(0,.406,-.008,.139,.06,.054,red);
+    cyl(0,1.641,-.032,.167,.07,.167,ink,Math.PI/2);
+    cyl(0,1.641,.039,.147,.035,.147,sun,Math.PI/2);
+    orb(0,1.527,.073,.101,.21,.05,sun);
+    orb(0,1.613,.112,.033,.057,.020,ivory);
+    box(0,.247,.226,.415,.104,.34,red);
+    box(0,.351,.226,.32,.039,.238,ink); // impact pad, not a spare tabletop item
+    for(const j of [-1,1]){
+      box(j*.277,.22,-.17,.048,.32,.047,red);
+      box(j*.277,.508,-.18,.048,.042,.32,red);
+      rod(R,at(j*.277,.235,.0),at(j*.277,.515,-.315),.020,red);
+    }
+    rod(R,at(-.403,.29,.31),at(-.32,.915,-.19),.023,sun);
+    box(-.32,.88,-.19,.215,.112,.118,red,0,-.12);
+  }else{ // Original High Striker prop stays in the overhead map.
+
     box(0,1.00,-.33,.53,.72,.15,wood);box(0,1.07,-.233,.11,.57,.026,dark);
     for(let j=0;j<7;j++)box(.15,1.086+j*.082,-.223,.106,.017,.022,brass);
     cyl(0,1.685,-.22,.117,.056,.114,brass);

@@ -3,6 +3,8 @@ const assert=require('node:assert/strict'),H=require('../adventure/free-walk/fai
 assert.equal(H.score(H.PEAK),1500);
 assert.ok(H.score(H.PEAK*.75)>=990&&H.score(H.PEAK*.75)<=1000);
 assert.equal(H.score(2500),0);assert.ok(H.score(1300)<H.score(H.PEAK));
+assert.ok(Math.abs(H.tower(H.WIN)/H.tower(H.MAX)-.75)<.01,'prize shown three-quarters up the tower');
+const near=H.match();const nearBell=near.strike(850);assert.ok(nearBell.score>=H.WIN);assert.equal(nearBell.ring,false);near.strike(0);near.strike(0);assert.ok(near.result().won,'near-top swing earns a prize without ringing the bell');
 const m=H.match();assert.equal(m.strike(-1),null);assert.equal(m.result(),null);
 assert.equal(m.strike(700).ring,false);assert.ok(m.strike(H.PEAK).ring);assert.ok(m.strike(0).done);
 assert.deepEqual(m.result(),{id:'high-striker',score:1500,tries:3,won:true});assert.equal(m.strike(800),null);

@@ -1448,3 +1448,5 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Owner feedback (2026-12-01):** Could not find it because it did not look like a boxing machine. Reference: upright cabinet, curved projecting top, red hanging bag, digital score and low metal standing platform. Do not store private reference images in the repository.
 - **Acceptance:** Recognizable from the Fair aisle on a phone even without the booth sign; red suspended bag clear of the cabinet and counter, visible inverted-L silhouette and numerical score panel. Preserve the same playable booth, entrance rules, wallet and original overhead map.
 - **Evidence:** [Checkpoint](../checkpoints/fair-boxing-cabinet.md).
+
+- **Owner follow-up:** Make the separate High Striker tall with a vertical track and bell as in the latest reference. The prize starts near the top, not at the bell. Show these as separate targets in EN/HE/RU.

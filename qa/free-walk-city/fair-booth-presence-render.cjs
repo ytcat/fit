@@ -27,9 +27,9 @@ const read=(path,old)=>old?cp.execFileSync('git',['show',baseline+':'+path],{enc
     for(const [name,i] of [['boxing',3],['hammer',4],['baskets',2]]){
       const [x,z,a]=rows[i],fx=Math.sin(a),fz=Math.cos(a),sx=fz,sz=-fx;
       take(name,x+fx*3.25+sx*.36,z+fz*3.25+sz*.36,x+sx*.12,z+sz*.12,1.55);
-      if(name==='boxing'){
-        take('cabinet-front',x+fx*1.28,z+fz*1.28,x,z,1.16);
-        take('cabinet-quarter',x+fx*1.35+sx*.50,z+fz*1.35+sz*.50,x,z,1.16);
+      if(name==='boxing'||name==='hammer'){
+        take(name+'-front',x+fx*1.28,z+fz*1.28,x,z,1.16);
+        take(name+'-quarter',x+fx*1.35+sx*.50,z+fz*1.35+sz*.50,x,z,1.16);
       }
       const a1=t.scene.getObjectByName('Fair night attendants')?.userData.anchors.find(a=>a.id==='fair-booth-'+(i+1));
       if(a1&&name==='boxing'){
