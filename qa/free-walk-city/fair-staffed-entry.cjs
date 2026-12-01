@@ -88,8 +88,9 @@ const A=require(root+'/adventure-progress.js'),C=require(root+'/adventure/free-w
   }
   await p.waitForTimeout(400);await confirm().tap();
   await p.locator('dialog.fw-maze-active').waitFor({timeout:30000});
-  const paid=await p.evaluate(()=>({balance:ringfighterGame.store.wallet().coins,distance:FreeWalk.snapshot().camDist,maze:FreeWalk.snapshot().maze}));
-  assert.equal(paid.balance,coins-5);assert.equal((await ring()).visible,false);assert.ok(paid.distance<=3.651);
+  const paid=await p.evaluate(()=>{const walk=FreeWalk.snapshot();return {balance:ringfighterGame.store.wallet().coins,distance:walk.camDist,pitch:walk.camPitch,maze:walk.maze};});
+  assert.equal(paid.balance,coins-5);assert.equal((await ring()).visible,false);
+  assert.ok(Math.abs(paid.distance-9.7)<.05&&Math.abs(paid.pitch-1.23)<.02,'entry uses the new fixed wide overhead view: '+JSON.stringify(paid));
   if(!process.env.GOTR_FAIR_INPUT_ONLY)await p.screenshot({path:(process.env.OUT||require('node:os').tmpdir())+'/'+hour+'-inside.jpg',timeout:35000});
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({hour,view,paid,pass:true}));
