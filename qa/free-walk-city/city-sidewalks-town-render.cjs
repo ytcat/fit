@@ -67,7 +67,7 @@ fs.mkdirSync(out,{recursive:true});
     assert.ok(report.totalMarked>=60,`not enough verified pedestrian crossings (${report.totalMarked})`);
     assert.ok(Object.values(report.targets).every(Boolean),'existing city targets stay walkable');
     assert.deepEqual(report.fails,[],'every painted crossing transfers by the actual straight-stick movement, including its curb rise');
-    for(const name of ['downtown','oldtown','market','neon','park','quay','seafront']){
+    for(const name of ['downtown','oldtown','market','neon','park','quay','seafront','homes']){
       const stats=await p.evaluate(({name,info})=>{
         const T=THREE,town=window.SidewalkTown,cam=new T.PerspectiveCamera(51,innerWidth/innerHeight,.12,240);
         const x=info?.center?.[0],z=info?.center?.[1],a=info?.axis;
@@ -78,6 +78,10 @@ fs.mkdirSync(out,{recursive:true});
           const top=g.height(dx,dz);
           cam.position.set(dx,top+2.07,dz);
           cam.lookAt(x+a[0]*2.9,1.42,z+a[1]*2.9);
+        }else if(name==='homes'){
+          const h=town.map.layout.blocks.find(b=>b.frontPaths?.some(p=>p.side>0)).frontPaths.find(p=>p.side>0);
+          const u=h.a[0]*town.S,z=h.a[1]*town.S;
+          cam.position.set(u+1.28,3.35,z+3.4);cam.lookAt(h.b[0]*town.S,1.95,h.b[1]*town.S-.25);
         }else if(name==='seafront'){cam.position.set(244,3.2,96.0);cam.lookAt(268,1.65,100.0);}
         else {cam.position.set(-30,3.0,154.5);cam.lookAt(8,1.45,154.5);}
         town.viewRender.render(town.scene,cam);

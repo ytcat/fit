@@ -11,6 +11,21 @@ require('../../adventure/gloryland-map.js');require('../../adventure/free-walk/f
 for(const time of ['morning','night']){
  const t=FreeWalkTown.build({renderer:{domElement:{height:852},capabilities:{getMaxAnisotropy:()=>1}},time,quality:'low',defer:true,continuousTraffic:false});
  const {grid:g,map,S}=t,{blockY,landY,sidewalkCrossings}=map.layout;
+ const houses=map.layout.blocks.filter(b=>b.district==='suburb').flatMap(b=>b.frontPaths||[]);
+ let housePaths=0;
+ assert.ok(houses.length>=10,'the inhabited northern residential blocks should have authored front approaches');
+ for(const {a,b} of houses){
+   const len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+   assert.ok(len>.18&&len<1.5,'paving links a real front to the sidewalk without crossing a lawn');
+   // Stop one clearance cell before the closed facade just as the avatar
+   // would, rather than asking collision to enter a non-interactive house.
+   const last=Math.max(0,1-.52/len);
+   const pts=Array.from({length:7},(_,i)=>a.map((v,k)=>(v+(b[k]-v)*last*i/6)*S));
+   const clear=pts.every(([x,z])=>g.allowed(x,z)&&Math.abs(g.height(x,z)-blockY*S)<.05);
+   if(clear)housePaths++;
+ }
+ assert.equal(housePaths,houses.length,`front routes must stay level and passable up to wall clearance; ${time}`);
+ console.log(`${time}: ${housePaths}/${houses.length} house approaches`);
  const links=sidewalkCrossings.filter(c=>c.coastLink||c.oldTownMarketLink);
  assert.deepEqual(links.map(c=>c.ends.map(e=>e.district)),[...Array.from({length:3},()=>['neon','seafront']),['oldtown','market']]);
  for(const c of links){
