@@ -381,7 +381,7 @@
       const pair = el('span', 'fw-town-glove');
       const face = name => {
         const panel = el('span', 'fw-glove-plane ' + name);
-        panel.innerHTML = `<svg viewBox="0 0 56 68" focusable="false">
+        const artwork = `<svg viewBox="0 0 56 68" focusable="false">
           <path fill="${dark}" d="M14 24C10 19 4 24 3 31c-2 10 4 18 9 18 2 13 11 18 25 16 14-2 19-12 17-25-1-8-5-14-9-20H15z"/>
           <path fill="${color}" d="M17 21C12 33 10 44 14 54c4 9 19 13 28 6 8-6 9-15 6-24-2-6-6-11-8-15z"/>
           <path fill="${color}" d="M14 25c-8-3-11 4-10 11 1 7 3 10 8 10l3-8z"/>
@@ -393,6 +393,7 @@
           <path fill="none" stroke="#90765c" stroke-opacity=".6" stroke-width=".8" stroke-dasharray="1.3 1" d="M17 14h23m-23-7h23"/>
           <path fill="${color}" d="m28 8 3.2 3.2-3.2 3.2-3.2-3.2z"/>
           </svg>`;
+        panel.innerHTML = artwork; // vector art only; status text uses the localized text nodes below
         return panel;
       };
       pair.append(face('front'), face('side'), face('back'));
