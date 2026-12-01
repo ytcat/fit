@@ -9,7 +9,7 @@ global.FreeWalkCore=require('../../adventure/free-walk/free-walk-core.js');
 global.ArenaSets=require('../../arena-sets.js');
 const fs=require('node:fs'),cp=require('node:child_process'),vm=require('node:vm'),crypto=require('node:crypto');
 const file='adventure/gloryland-map.js',source=fs.readFileSync(file,'utf8');
-const older=cp.execFileSync('git',['show',(process.env.GOTR_EXIT_BASE||'4710b59f')+':'+file],{encoding:'utf8'});
+const older=cp.execFileSync('git',['show',(process.env.GOTR_EXIT_BASE||'0cb6dbe0b36cd91d187de2358c7eeae2831ab009')+':'+file],{encoding:'utf8'});
 const renderer={domElement:{height:852},capabilities:{getMaxAnisotropy:()=>1}}, sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 function fingerprints(time){
  const map=GlorylandMap.build(new THREE.Scene(),{quality:'low',time,renderer,environment:false});

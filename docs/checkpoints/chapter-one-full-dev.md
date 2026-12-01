@@ -15,3 +15,6 @@ Owner's release request: finish all agreed scenes and transitions, validate, the
 4. Don't count 2.20 as shipped until public verification; keep version and results in the release ledger and issue #49.
 
 Draft candidate: [PR #86](https://github.com/ytcat/fit/pull/86). The staged commit must match the final reviewed tree prior to merge. Focused Chapter One order, progression, scenes, storage rollback and script checks passed; full exact candidate CI and route proof remain release gates.
+
+## Gate repair (22:43 UTC)
+The first full PR check caught an actual held-subtitle deadlock (Mack's refusal expired before the tap clock), a collision boom collapse at Bruno's right façade, and sprint activating during a normal full diagonal. Fixed those in production code. Added exact hold-time coverage, narrowed the façade corner guard without blocking the door/pavement/alley, and checked native gesture dwell and ordinary diagonal speed. Aligned old fixtures with the approved new first-bout and mitts flow, the common loader, and the verified 2.19 overhead reference. Re-run all exact-head gates; branch is still a draft and is not deployed.

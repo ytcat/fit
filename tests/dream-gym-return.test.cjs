@@ -26,7 +26,7 @@ for (const [step, id] of Object.entries(sceneIds)) {
   assert.equal(why.text.he,'למה?');
   assert.match(warn.text.en,/stay.*wolf/);
   assert.match(refusal.text.en,/don’t want to get mixed up/);
-  assert.ok(Core.sample(s,refusal.t+.6).line===refusal&&Core.sample(s,refusal.t+.75).line===null);
+  assert.ok(Core.sample(s,refusal.t+.6).line===refusal&&Core.sample(s,refusal.t+1.02).line===null);
   assert.ok(Core.sample(s,refusal.t+.8).actors.fighter.look.pitch<0);
   assert.ok(Film.strikes[0].t>(test.t+test.dur+1));
   assert.ok(s.lines.every(l=>Object.values(l.text).every(t=>!/(Kai|קאי|Кай)/.test(t))));
@@ -53,6 +53,12 @@ const rest = Bag.sample(0), copy = JSON.stringify(rest), sample = Film.bagPose(r
 assert.equal(sample.links.length,rest.links.length); assert.equal(JSON.stringify(rest),copy);
 assert.ok(sample.links.flatMap(l => [...l.p,...l.d]).every(Number.isFinite));
 for (const file of ['index.html', 'offline-manifest.json']) assert.ok(fs.readFileSync(path.join(ROOT,file),'utf8').includes('adventure/story/gym-return-core.js?v='));
+// A line may be short as authored, but it must still be on screen (and tappable)
+ // at the exact stop clock. An invisible held line otherwise traps the film.
+for(const id of ['dream_new_bag','dream_mitts_intro','dream_offer']){
+ const film=Film.scenes[id];for(const line of film.lines.filter(l=>l.hold))
+  assert.equal(Core.sample(film,line.t+Core.SETTLE).line,line,id+' has an on-screen line at its dialogue gate');
+}
 console.log('PASS gym return scripts: both timelines, alternate strikes, bag response, localization and story wiring');
 
 if(process.env.GOTR_GYM_SCRIPT_ONLY==='1')process.exit(0);

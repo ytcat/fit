@@ -91,7 +91,7 @@ function read(probe){
    await p.waitForFunction(()=>app.engine.arena.fightView.match.phase==='round'&&document.querySelector('.fp-guard-tip')?.checkVisibility({checkVisibilityCSS:true}),null,{timeout:18000,polling:200});
    const start=await p.evaluate(read,{lang:'en'});
    assert.match(start.data.guide?.text||'',/Hold Guard/,JSON.stringify(start));
-   assert.match(start.data.objective?.text||'',/Win or lose/);
+   assert.match(start.data.objective?.text||'',/Box one round with Brick/);
    const shot=async (name,guide=true)=>{
      if(guide)await p.evaluate(()=>{clearInterval(window.__hudTipCapture);fighterPad.guardTip(true);window.__hudTipCapture=setInterval(()=>fighterPad.guardTip(true),1100);});
      await p.screenshot({path:path.join(out,name+'.jpg'),type:'jpeg',quality:90,timeout:25000});

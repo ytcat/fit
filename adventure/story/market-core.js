@@ -305,13 +305,14 @@
   scenes.dream_market_robbery.actors.fang.ramp = scenes.dream_market_reward.actors.otto.ramp = .2; // Fang runs off with the bag, Otto hurries over (2.1 m/s): a short speed-up keeps them under a jog
   // The reward line names the price; filled when the scene plays (the price lives in game-domain.js).
   const spokenNinety = { en:'ninety', he:'תשעים', ru:'девяносто' };
+  const wordJoiner=L('', 'ב', ''), numberJoiner=L('', 'ב־', '');
   const fill = (scene, price, listPrice = price + 15) => {
     if (price == null) return scene;
     const format = (lang, value) => {
       const spoken = price===90 ? spokenNinety[lang] || 'ninety' : String(price);
       const upper = spoken.slice(0,1).toUpperCase()+spoken.slice(1);
       return String(value).replace(/\{price\}/g, String(price)).replace(/\{listPrice\}/g, String(listPrice))
-        .replace(/ב\{spokenPrice\}/g, (price===90 ? 'ב' : 'ב־') + spoken)
+        .replace(/ב\{spokenPrice\}/g, (price===90 ? wordJoiner : numberJoiner)[lang] + spoken)
         .replace(/\{spokenPrice\}/g, spoken).replace(/\{spokenPriceUpper\}/g, upper);
     };
     return { ...scene, lines: scene.lines.map(l => ({ ...l, text: Object.fromEntries(Object.entries(l.text).map(([lang,value])=>[lang,format(lang,value)])) })) };

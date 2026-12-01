@@ -23,7 +23,7 @@
  * World: metres, x east, z south, y up. */
 (() => {
   'use strict';
-  const MAP_SRC = './adventure/gloryland-map.js?v=20261201KaiCampaign';
+  const MAP_SRC = './adventure/gloryland-map.js?v=20261201CH1Film';
   const Core = () => window.FreeWalkCore;
   const STORY_IDS = ['bruno', 'market_stall', 'otto', 'docks_quay', 'kai_tent'];
   const PLACE_IDS = ['oldtown', 'market', 'docks', 'downtown', 'neon', 'dome', 'hill', 'tech', 'fair', 'cove', 'fort'];
@@ -43,7 +43,7 @@
     ['trophiesB','fair_trophiesBLine',-1.12,.51,.62],['statueA','fair_statueALine',.51,.91,-.87],
     ['statueB','fair_statueBLine',.98,.72,.92]
   ];
-  const fairStory = R => R.plan.step==='fair_kai'&&!R.opts.arrivalReplay;
+  const fairStory = R => R.plan?.step==='fair_kai'&&!R.opts?.arrivalReplay;
   function inExhibit(R,x,z,margin=0){
     const T=R.town,a=T?.map?.layout?.fairTentEntrance;if(!a)return false;
     const S=T.S;
@@ -185,7 +185,7 @@
       releaseLook(ev);
       if (ev && (!move || ev.pointerId !== move.id)) return;
       if (move) { const m = move; move = null; uncapture(m.surface, m.id); }
-      R.moveContact = false; R.moveThrow=0; R.sprintHeld=0; R.autoRun=false;
+      R.moveContact = false; R.moveThrow=0; R.moveRadius=0; R.sprintHeld=0; R.autoRun=false;
       aimTouch(R, [0, 0]); R.blockedTouch = 0;
       if (stop) { R.pace = null; R.touchPace = null; R.moveBasis = null; }
       thumb.style.transform = 'translate(-50%,-50%)'; glow.style.opacity = '0';
@@ -242,6 +242,7 @@
       const b = stick.getBoundingClientRect();
       R.moveContact = true;
       move = { id: ev.pointerId, surface, x: ev.clientX, y: ev.clientY, r: b.width > 0 ? Math.min(38, Math.max(30, b.width * .28)) : 34 };
+      R.moveRadius=move.r;
       if (surface === pad) {
         const cx = b.left + b.width / 2, cy = b.top + b.height / 2;
         if (Math.hypot(ev.clientX - cx, ev.clientY - cy) > b.width / 2) {
@@ -270,7 +271,10 @@
     // Full normal walk is available before the outer band. Extra throw plus
     // dwell distinguishes sprint from a quick turn or tap; hysteresis avoids
     // rapid toggling around the edge.
-    if(locked||!R.moveContact||!(R.moveThrow>=(R.autoRun?1.16:1.40))){
+    // Keep a normal fully extended diagonal in the walking band even on
+    // narrow phones; sprint needs a little extra physical thumb travel.
+    const minThrow=Math.max(R.autoRun?1.16:1.40,R.moveRadius?(R.autoRun?38.5:53.2)/R.moveRadius:0);
+    if(locked||!R.moveContact||!(R.moveThrow>=minThrow)){
       R.sprintHeld=0;R.autoRun=false;
     }else if(!R.autoRun){
       R.sprintHeld=(R.sprintHeld||0)+dt;
@@ -1390,7 +1394,12 @@
         const heading=Math.atan2(-R.camVX,-R.camVZ);
         const bend=angleDelta(heading,R.yaw), drive=Math.hypot(I.h,I.v);
         const blend=!I.keys&&R.moveContact?Math.min(1,Math.max(0,(drive-.19)/.68)):1;
-        R.yaw += bend*(1-Math.exp(-(1.6+37.4*blend**1.3)*dt));
+        // If a full-input walk is sliding against a solid edge, follow the
+        // actual direction immediately as a target. The displayed camera
+        // still uses the bounded orbit sweep, and the held stick's axes
+        // stay latched independently of both.
+        const constrained=drive>.85&&Math.hypot(R.camVX,R.camVZ)<.9*Math.hypot(vx,vz);
+        R.yaw += constrained ? bend : bend*(1-Math.exp(-(1.6+37.4*blend**1.3)*dt));
         if(Math.abs(angleDelta(heading,R.yaw))<.001)R.yaw=heading;
       }
       const speed = Math.hypot(vx, vz);

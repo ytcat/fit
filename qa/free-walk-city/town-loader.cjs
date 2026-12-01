@@ -64,13 +64,10 @@ const out=process.argv[2],fallback=process.argv.includes('--fallback'),quiet=pro
   async function activate(s){
     const button=p.locator(s);
     await button.waitFor({state:'visible',timeout:90000});
-    try{await button.tap({timeout:12000});return 'touch';}
-    catch(error){
-     // A touch may already have completed even if SwiftShader is too busy
-     // to return the action result. Never fire the handler twice.
-     if(!(await button.count()))return 'touch (menu advanced)';
-     await button.evaluate(e=>e.click(),undefined,{timeout:5000});return 'DOM';
-    }
+    // This case is about identical boot/city loading UI, not input physics.
+    // Invoke the actual menu action without waiting on a software GPU to settle.
+    await button.evaluate(e=>e.click());
+    return 'DOM';
   }
   const entry=await activate('.first-menu[open] [data-entry=adventure]');
   const next=await activate('.first-menu[open] [data-adventure-action=continue]');

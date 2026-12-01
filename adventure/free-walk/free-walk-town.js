@@ -93,8 +93,14 @@
     if(!wall)return undefined;
     const a=gym.localToWorld(new THREE.Vector3(wall.a,0,wall.z)), b=gym.localToWorld(new THREE.Vector3(wall.b,0,wall.z));
     const dx=b.x-a.x,dz=b.z-a.z,len2=dx*dx+dz*dz;
-    const radius=.31,r2=radius*radius;
+    const len=Math.sqrt(len2),radius=.31,r2=radius*radius;
     return (x,z)=>{
+      // The right-hand return of the rendered frontage is thicker than
+      // the front plane. Keep the actor's shoulder off this short corner;
+      // the pavement and the neighbouring outer alley remain open.
+      const px=x-a.x,pz=z-a.z;
+      const along=(px*dx+pz*dz)/len, outward=(pz*dx-px*dz)/len;
+      if(along>=len-.79&&along<=len+.19&&Math.abs(outward)<.64)return true;
       if(x<Math.min(a.x,b.x)-radius||x>Math.max(a.x,b.x)+radius||z<Math.min(a.z,b.z)-radius||z>Math.max(a.z,b.z)+radius)return false;
       const t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/len2));
       return (x-a.x-dx*t)**2+(z-a.z-dz*t)**2<r2;

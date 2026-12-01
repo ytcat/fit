@@ -36,7 +36,9 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   // Simulate a second tab holding the shared Fair ticket without changing the save.
   const hold=await ctx.newPage();await hold.goto(new URL('favicon.ico',gameUrl).href);
   await hold.evaluate(async id=>{window.hold=new Promise(resolve=>{navigator.locks.request('ringfighter-fair-maze:'+id,()=>new Promise(done=>{window.unlock=done;resolve(true);}));});await hold;},id);
-  await show('Play').tap();await show('Pay 5 coins and play').tap();
+  // The game itself must receive native touch; the ticket button need
+  // not wait for a new compositing frame while the controlled clock is paused.
+  await show('Play').evaluate(e=>e.click());await show('Pay 5 coins and play').evaluate(e=>e.click());
   await p.getByText('A game is occupied in another tab.').waitFor();assert.equal(await wallet(),coins);
   await hold.evaluate(()=>window.unlock());await hold.close();
   await p.clock.install();
@@ -72,7 +74,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
     return renderer;
    }});
   });
-  await show('Play').tap();await show('Pay 5 coins and play').tap();
+  await show('Play').evaluate(e=>e.click());await show('Pay 5 coins and play').evaluate(e=>e.click());
   await p.getByText('The booth could not open. No coins were charged.',{exact:true}).waitFor();
   assert.equal(await p.evaluate(()=>basketFirstDrawAttempted),true);
   assert.equal(await p.evaluate(()=>JSON.stringify(ringfighterGame.store.game())),beforeFailed);
@@ -91,7 +93,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   // Replay the paid basket game and win on native touch.
   coins=await wallet();
   const earnedBefore=await p.evaluate(()=>ringfighterGame.store.game().ledger.filter(x=>x.gameId==='basket-toss'&&x.type==='earn').length);
-  await show('Play').tap();await show('Pay 5 coins and play').tap();
+  await show('Play').evaluate(e=>e.click());await show('Pay 5 coins and play').evaluate(e=>e.click());
   const stage=p.locator('.fb-stage');await stage.locator('canvas').waitFor();
   await p.waitForFunction(()=>!document.querySelector('.fw-arcade-game').inert);
   await stage.scrollIntoViewIfNeeded();

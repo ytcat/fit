@@ -21,7 +21,7 @@ assert.ok(lion>2.15&&lion<2.40);
 const src=fs.readFileSync('adventure/free-walk/free-walk.js','utf8');
 const start=src.indexOf('  const CAMERA_BODY'),end=src.indexOf('  // Only a real arrival',start);
 const config=src.slice(src.indexOf('  const VENUE_VIEW'),src.indexOf('  const lockedView')+0)+src.match(/  const lockedView =[^;]+;/)[0];
-const place=new Function('THREE','obj','let run=obj;const DIST=11.5,PITCH=.6,PITCH_DOWN=1.02,PITCH_ORBIT_MIN=.018;'+config+src.slice(start,end)+';return place;');
+const place=new Function('THREE','obj','let run=obj;const DIST=11.5,PITCH=.6,PITCH_DOWN=1.02,PITCH_ORBIT_MIN=.018;'+src.match(/  const fairStory =[^;]+;/)[0]+config+src.slice(start,end)+';return place;');
 for(const hour of ['day','night']){
 const town=run(hour);
 try{
@@ -44,7 +44,13 @@ try{
  };
  let cases=0;
  const edges=[]; for(const r of [1.3,1.53])for(let k=0;k<12;k++){const a=k*Math.PI/6,dx=r*Math.cos(a),dz=r*Math.sin(a);if(town.grid.allowed((x+dx)*S,(z+dz)*S))edges.push([dx,dz]);}
- for(const a of [[0,0],[-1.10,0],[1.10,0],[0,1.12],[0,-1.25],[.18,frontZ-z-.14],[-.18,frontZ-z-.14],...edges]){
+ const required=[[0,0],[.18,frontZ-z-.14],[-.18,frontZ-z-.14]], open=(dx,dz)=>town.grid.allowed((x+dx)*S,(z+dz)*S);
+ assert.ok(required.every(a=>open(...a)),'central aisle and both sides of the entrance remain walkable');
+ const aisles=[];
+ for(const dx of [-.50,-.25,0,.25,.50])for(const dz of [-1,-.75,-.50,-.25,0,.25,.50,.75,1])aisles.push([dx,dz]);
+ const candidates=[[-1.10,0],[1.10,0],[0,1.12],[0,-1.25],...edges,...aisles].filter(a=>open(...a));
+ assert.ok(candidates.length>=10,'substantial surrounding exhibit floor remains accessible');
+ for(const a of [...required,...candidates]){
    Object.assign(s,{x:(x+a[0])*S,z:(z+a[1])*S});assert.ok(town.grid.allowed(s.x,s.z),JSON.stringify(s));
    inspect();
    for(const D of [6.4,8.8,11.2]){R.pavilionView.target=D;inspect();assert.equal(R.camD,D);cases++;}

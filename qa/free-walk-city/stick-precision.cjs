@@ -20,7 +20,7 @@ const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
   // Only the measuring lane controls frame time. Inputs and layout are native.
   const measure=`window.followHudProbe={
     reset(x,z){const R=run; window.stickManualFrame=true;Object.assign(R.s,{x,z,walking:false});Object.assign(R,{yaw:0,camYaw:0,camOffset:0,camVX:0,camVZ:0,touchPace:null,touchAim:null,moveBasis:null});R.center.set(x,R.town.grid.height(x,z)+1.25,z);place(true);},
-    tick(n){const R=run;let ms=Math.max(performance.now(),this.ms||0);for(let k=0;k<n;k++)step(1/60,ms+=1000/60,false);this.ms=ms;return {v:Math.hypot(R.camVX,R.camVZ),x:R.s.x,z:R.s.z,yaw:R.camYaw,basis:R.moveBasis?.yaw,vx:R.camVX,vz:R.camVZ,analog:[...R.analog],heading:R.yaw,pitch:R.pitchTarget??.6,sprint:!!R.autoRun};},
+    tick(n){const R=run;let ms=Math.max(performance.now(),this.ms||0);for(let k=0;k<n;k++)step(1/60,ms+=1000/60,false);this.ms=ms;return {v:Math.hypot(R.camVX,R.camVZ),x:R.s.x,z:R.s.z,yaw:R.camYaw,basis:R.moveBasis?.yaw,vx:R.camVX,vz:R.camVZ,analog:[...R.analog],heading:R.yaw,pitch:R.pitchTarget??.6,sprint:!!R.autoRun,held:R.sprintHeld,throw:R.moveThrow,radius:R.moveRadius,contact:R.moveContact};},
     frame(){run.e.renderer.render(run.town.scene,run.camera);}
   };`;
   await page.route('**/free-walk.js?*',r=>r.fulfill({contentType:'text/javascript',body:body.slice(0,tail)+measure+body.slice(tail)}));
@@ -56,7 +56,7 @@ const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
   const center=async sel=>{const r=await page.evaluate(sel=>document.querySelector(sel)?.getBoundingClientRect().toJSON(),sel);assert.ok(r?.width);return {x:r.x+r.width/2,y:r.y+r.height/2};};
   const L=await center('dialog.free-walk .fw-pad .fw-stick'),R=await center('dialog.free-walk .fw-look-pad .fw-stick');
   const input=await page.context().newCDPSession(page),snap=()=>page.evaluate(()=>FreeWalk.snapshot());
-  const touch=(type,points)=>input.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(([id,p,dx=0,dy=0])=>({id,x:p.x+dx,y:p.y+dy}))});
+  const touch=async(type,points)=>{await input.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(([id,p,dx=0,dy=0])=>({id,x:p.x+dx,y:p.y+dy}))});if(type==='touchMove')await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));};
   const stepMany=n=>page.evaluate(n=>followHudProbe.tick(n),n);
   const reset=()=>page.evaluate(p=>followHudProbe.reset(p.x,p.z),clear);
   const floating=await page.evaluate(()=>{
@@ -143,7 +143,7 @@ const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
   await touch('touchMove',[[1,L,-39,0]]);await stepMany(3);
   await touch('touchMove',[[1,L,-54,0]]);
   const sprint=await stepMany(30);
-  assert.ok(await runState()&&sprint.sprint);
+  assert.ok(await runState()&&sprint.sprint,JSON.stringify({walk,peek,sprint}));
   await touch('touchMove',[[1,L,-43,0]]);
   assert.ok((await stepMany(3)).sprint,'hysteresis avoids flicker around the outer band');
   await touch('touchMove',[[1,L,-36,0]]);

@@ -57,7 +57,7 @@
     if (b && !b.jump && tw > a.t) { const u = clamp((tw - a.t) / Math.max(1e-6, b.t - a.t)), d = Math.hypot(b.x - a.x, b.z - a.z); px = lerp(a.x, b.x, u); pz = lerp(a.z, b.z, u); py = lerp(a.y, b.y, EASE.smooth(u)); if (d > 1e-3) { walking = true; dist += d * u; dir = Math.atan2(b.x - a.x, b.z - a.z); speed = d / Math.max(1e-6, b.t - a.t) * rate; } }
     return { x: px, y: py, z: pz, walking, dist, dir, speed, easing, ...held, actT: t - keys[i0].t }; // easing: speeding up or slowing down (ramp)
   }
-  const visible = (lines, t) => { let n = -1; for (let i = 0; i < (lines || []).length; i++) if (lines[i].t <= t && t < (lines[i].t + (lines[i].dur ?? 1e9)) && (i + 1 >= lines.length || t < lines[i + 1].t)) n = i; return n; };
+  const visible = (lines, t) => { let n = -1; for (let i = 0; i < (lines || []).length; i++) if (lines[i].t <= t && t < (lines[i].t + Math.max(lines[i].dur ?? 1e9, lines[i].hold ? SETTLE+.035 : 0)) && (i + 1 >= lines.length || t < lines[i + 1].t)) n = i; return n; };
   function sample(scene, t) {
     t = clamp(t, 0, scene.duration); const actors = {}, props = {};
     for (const [id, a] of Object.entries(scene.actors || {})) actors[id] = actor(a.keys, t, a.ramp ?? scene.ramp ?? 0);

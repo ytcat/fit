@@ -49,7 +49,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
       // Exercise the rendered drill's own finish callback using a disposable passing result.
       StoryScenes.debug.finish({skipped:false,mission:result});
     });
-    await wait(()=>DreamScenes.playing==='dream_offer',95000);
+    await wait(()=>DreamScenes.playing==='dream_mitts_intro',95000);
     assert.equal(await p.evaluate(()=>FreeWalk.playing||!!document.querySelector('.first-menu[open],dialog.game-home[open]')),false);
     assert.deepEqual(errors,[]);console.log('PASS Pip/new bag -> interrupted live drill -> same gym and fight-prep film, no city or Home');return;
   }
