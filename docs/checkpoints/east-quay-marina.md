@@ -1,0 +1,14 @@
+# East Quay marina and sailing lane
+Base: production `760395bf68cd7f942e13d9e98295ce71c05a0b2e` (2.16.1). Private staged work; no release.
+
+At walking scale the original east quay displayed seven identical box-cabin motorboats, five planar sailboats and a plain beam. Keep the exact berth count, seeded transforms and original fixed pier in place. The visual overlay adds sculpted waterline/chines, curved sheer, recessed decks, enclosed leisure boats, working wheelhouses, open runabouts, varied furled/hoisted sails, inset paint, dark glazing, rails, fenders, deck boards, anchored cleats and slightly sagging painted ropes. One frustum-culled indexed mesh; no separate materials per boat, textures, moving walk collision or extra asset downloads.
+
+The sidewalk sail is a separate bug in the original high-tier offshore orbit, not an authored mooring. At 186.4328 s the sailboat anchored at (-30, 58) reached (-8.7956, 52.2650), with geometry on the Docks sidewalk within 2.42 map units of the bin. Same phase after the change: (-22.5295, 55.9795) in water. The original moving models, spawn points, winding direction, angular rates, map geometry and established safe routes remain. Both walking and aerial now constrain a rotating boat's full hull/sail swept disk to ocean water at build time; there is no per-frame coastline query. Mainland, beaches, islands, wharfs and existing over-water pedestrian decks are buffered. Five unsafe route radius plans tightened; nine routes were left unchanged.
+
+## Checks
+- `node qa/free-walk-city/marina-boat-path.cjs /out`: every real hull and sail vertex across 720 phases × 14 vessels in each view; original penetration reproduced, zero after, initial transforms unchanged.
+- Six focused Node checks include harbour fallback, map navigation, raster collision and portrait free walk.
+- `node qa/free-walk-city/marina-art-render.cjs /out`: real low-tier FreeWalkTown 393×852 matched before/after day/night renders; `MARINA_DOCK_ANGLE=1` runs the exact problem-phase night reconstruction on high tier.
+- `node qa/free-walk-city/marina-adventure-native.cjs /out`: actual phone-layout Adventure > Continue, seeded disposable Docks-leg save, two real town camera stops, actual joystick movement. A physical iPhone Safari was not used and the user screenshot is not checked in.
+
+Verified on the actual Adventure > Continue Docks leg: the 7 motorboats and 5 sailboats mounted in the live walking town and a native joystick event moved the player to an allowed adjacent cell. Matched day/night Town renders kept draw calls flat at the marina (+9,644 triangles in frame; indexed fleet 10,192 triangles, 839,184 buffer bytes). The high-tier Docks match reproduced and removed the mast from the sidewalk, with identical route collision/height hashes and unchanged aerial mesh buffers and initial transforms. Final image crops are private review outputs, not gameplay artifacts.
