@@ -362,7 +362,7 @@
     const order = (window.AdventureStory?.order || A().missions.map(m => m.id)).filter(id => DEFS[id] && A().missions.some(m => m.id === id) && (!chap || chapterOfId(id) === chap)).map(id => A().missions.find(m => m.id === id)), i = order.findIndex(m => m.id === afterId), cand = i < 0 ? order : [...order.slice(i + 1), ...order.slice(0, i)];
     return cand.find(m => !starsOf(g, m.id)) || cand.find(m => starsOf(g, m.id) < 3) || null;
   }
-  function openMap(id, then) { cleanup(); closeBeat(); run = null; rg()?.open('adventure', { onReady: h => { selectPin = h.select; h.select(id || 'oldtown'); if (then) setTimeout(then, 300); } }); }
+  function openMap(id, then) { cleanup(); closeBeat(); run = null; rg()?.open('adventure', { onReady: h => { window.gotrBoot?.checkpoint?.(null); selectPin = h.select; h.select(id || 'oldtown'); if (then) setTimeout(then, 300); } }); }
   const pinOf = n => ({ 1: 'oldtown', 2: 'market', 3: 'docks', 4: 'downtown', 5: 'hill' }[n]);
   // What to do next, from the adventure state: { primary: [label, fn], more: [[label, fn]...] }
   function nextSteps(info) {

@@ -7,7 +7,8 @@ const { serve } = require('./serve.cjs');
 (async () => {
   const server = await serve();
   const browser = await chromium.launch({ executablePath: process.env.GOTR_CHROMIUM_EXECUTABLE, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
-  const transient = process.argv.includes('--transient'), resume = process.argv.includes('--continue');
+  const transient = process.argv.includes('--transient'), reloadMap=process.argv.includes('--reload-map'),
+    reloadFilm=process.argv.includes('--reload-film'), resume = reloadMap||process.argv.includes('--continue');
   try {
     const page = await browser.newPage({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
     const data = new Map();
@@ -24,14 +25,18 @@ const { serve } = require('./serve.cjs');
     page.on('pageerror', e => errors.push(e.message));
     await page.goto('http://localhost:' + server.address().port + '/', { timeout: 90000 });
     await page.waitForFunction(() => !!window.FreeWalk && window.app?.engine?.coach?.anatomy, null, {timeout: 120000});
-    await page.evaluate(transient => {
+    await page.evaluate(({transient,reloadFilm}) => {
       const trace = window.arrivalTrace={tries:[],storyMaps:0,builds:[],discarded:0};
       const observer = new MutationObserver(events => {
         for (const ev of events) for (const n of ev.addedNodes) if (n.matches?.('dialog.game-home')) trace.storyMaps++;
       });
       observer.observe(document.body, {childList:true});
       const open = FreeWalk.open;
-      FreeWalk.open = opts => { trace.tries.push(opts); return open(opts); };
+      FreeWalk.open = opts => {
+        trace.tries.push(opts);
+        if(reloadFilm&&opts.arrivalStart)return new Promise(()=>{}); // reload after actual film completion, before town warmup
+        return open(opts);
+      };
       if (transient) {
         const build = FreeWalkTown.build;
         FreeWalkTown.build = opts => {
@@ -45,7 +50,7 @@ const { serve } = require('./serve.cjs');
           return town;
         };
       }
-    }, transient);
+    }, {transient,reloadFilm});
     await page.locator('.first-menu [data-entry=adventure]').tap({timeout: 60000});
     await page.locator(resume?'.first-menu [data-adventure-action=continue]':'.first-menu [data-adventure-action=new]').tap({timeout: 60000});
     const snap = () => page.evaluate(() => ({
@@ -58,11 +63,16 @@ const { serve } = require('./serve.cjs');
         await page.waitForFunction(() => DreamScenes.playing==='dream_opening' && DreamScenes.debug?.phase==='play', null, {timeout: 140000});
         await page.evaluate(() => DreamScenes.seek(14.85)); // advance to the visible exit, do not bypass the actual cut
       }
+      if(reloadFilm){
+        await page.waitForFunction(()=>JSON.parse(sessionStorage.getItem('gotr.adventure.handoff'))?.kind==='arrival'&&arrivalTrace.tries.some(o=>o.arrivalStart),null,{timeout:45000});
+        await page.reload({waitUntil:'domcontentloaded',timeout:75000});
+      }
       await page.waitForFunction(() => FreeWalk.qa.town && !FreeWalk.snapshot()?.busy && !DreamScenes.playing, null, {timeout: 150000});
     } catch (error) { throw new Error('New Game bus handoff: '+JSON.stringify(await snap()),{cause:error}); }
     const state=await snap();
     assert.equal(state.map,false);
-    assert.equal(state.trace.storyMaps,0,'no detached story map before or after the opening');
+    if(!reloadFilm)assert.equal(state.trace.storyMaps,0,'no detached story map before or after the opening');
+    assert.equal(await page.locator('dialog.first-menu[open]').count(),0,'adventure stays active');
     if(resume){assert.equal(state.trace.tries[0].resumePosition,true);assert.equal(state.trace.tries[0].arrivalStart,undefined);}
     assert.equal(state.city.destination,'bruno');
     assert.equal(state.city.walk,'dream_gym_talk');
@@ -83,7 +93,20 @@ const { serve } = require('./serve.cjs');
     assert.equal((await snap()).step.step,'dream_gym_talk','moving does not complete Bruno’s objective');
     if(transient){assert.equal(state.trace.discarded,1);assert.equal(state.trace.builds.at(-1),'low');}
 
-    assert.deepEqual(state.trace.tries.map(o=>o.quality||'default'),transient?['default','low']:['default']);
+    if(reloadMap){
+      const saved=await page.evaluate(()=>FreeWalk.snapshot().s);
+      await page.locator('.fw-exit').tap();
+      await page.waitForFunction(()=>FreeWalk.snapshot()?.mapOpen&&JSON.parse(sessionStorage.getItem('gotr.adventure.handoff'))?.kind==='map');
+      await page.reload({waitUntil:'domcontentloaded',timeout:75000});
+      await page.waitForFunction(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy,null,{timeout:150000});
+      const s=await page.evaluate(()=>({pos:FreeWalk.snapshot().s,next:FreeWalk.storyNow()?.step,armed:sessionStorage.getItem('gotr.adventure.handoff')}));
+      assert.ok(Math.hypot(saved.x-s.pos.x,saved.z-s.pos.z)<.04,'same street position after the map was interrupted');
+      assert.equal(s.next,'dream_gym_talk');assert.equal(s.armed,null);
+      assert.equal(await page.locator('dialog.first-menu[open]').count(),0);
+      await page.reload({waitUntil:'domcontentloaded',timeout:75000});
+      await page.locator('dialog.first-menu[open]').waitFor({timeout:120000}); // the recovery token is one-shot
+    }
+    if(!reloadFilm)assert.deepEqual(state.trace.tries.map(o=>o.quality||'default'),transient?['default','low']:['default']);
     assert.deepEqual(errors,[]);
     console.log(resume?'PASS Continue with completed opening':'PASS real New Game bus-to-street',transient?'with one late warmup failure and disposal':'normally',{fromStop,tries:state.trace.tries});
   } finally { await browser.close(); server.close(); }

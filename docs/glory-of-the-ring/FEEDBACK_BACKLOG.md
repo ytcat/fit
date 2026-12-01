@@ -1442,3 +1442,9 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Status:** In progress separately, [GitHub #58](https://github.com/ytcat/fit/issues/58). Not deployed.
 - **Owner feedback (2026-11-30):** Enter Otto's physical storefront, use the actual shop catalogue, wallet, and inventory, and make purchased/equipped kit visible in Adventure bouts. Add a clear boxing shop marker to the map. Start normal Adventure at street level and keep the map for location and routes; the full story itinerary must be optional rather than pinned beneath the map.
 - **Acceptance:** Walk ↔ map preserves position; route and Next Mission follow Go, not teleportation; optional Story remains discoverable; front door to shop and back preserves position, single wallet and save, equipment verified in an actual Adventure bout. Later street clothing and multiple storefront types are out of first scope.
+
+### GOTR-0157 — Return from the map or a film stays in Adventure
+- **Status:** Recovery patch under verification.
+- **Owner feedback (2026-12-01):** Opening the map or leaving a film sometimes returns to the main menu for no reason.
+- **Acceptance:** Preserve the current player, location and next objective. Recover a graphics restart or a same-tab reload during a handoff without misleading Home navigation. Cold Safari entry and explicit Main Menu are unchanged.
+- **Evidence:** [Checkpoint](../checkpoints/adventure-handoff-recovery.md).

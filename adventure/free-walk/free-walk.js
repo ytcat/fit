@@ -270,7 +270,7 @@
     const icon = paths => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+paths+'</svg>';
     const exit = el('button', 'fw-exit'), mapWord=el('span','fw-tool-word',t('exit'));
     exit.innerHTML=icon('<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5m6-11V20"/>');exit.append(mapWord);
-    exit.type = 'button'; exit.setAttribute('aria-label', t('exitLabel')); exit.onclick = () => { if (R.town && !R.busy && !R.lost && window.FreeWalkNav) openCityMap(); else close('map'); };
+    exit.type = 'button'; exit.setAttribute('aria-label', t('exitLabel')); exit.onclick = () => { if (!R.town || R.busy || R.lost) return; if (window.FreeWalkNav) openCityMap(); else close('map'); };
     // the objective: set by the game from the story (owner 2026-11-25: "The game should select for me")
     const goalOf = () => (opts.fromGymFight && window.StoryFlow?.find(plan.step)?.title?.[lang()]) || (walk ? t('goal_' + walk.step) : plan.target ? t('goalPlace', { place: targetName(plan.target) }) : plan.done ? t('goalDone') : ''), goalText = goalOf();
     const nav = el('section', 'fw-nav'), goal = el('strong', 'fw-goal', goalText), status = el('div', 'fw-nav-status'), arrow = el('span', 'fw-arrow'), dist = el('strong', 'fw-dist', ''), help = el('span', 'fw-help', t(plan.target ? 'walkHelp' : 'help'));
@@ -380,7 +380,7 @@
     }
     function hideCityMap(focus) {
       if(!R.cityMap)return;
-      R.cityMap.close();R.cityMap=null;delete d.dataset.map;
+      R.cityMap.close();R.cityMap=null;delete d.dataset.map;window.gotrBoot?.checkpoint?.(null);
       if(focus)exit.focus({preventScroll:true});
     }
     const cityPlanner=()=>R.cityPlan||=(window.FreeWalkNav.planner(
@@ -398,6 +398,8 @@
     function openCityMap(preset=null) {
       if(R.maze?.active||R.maze?.pending||R.arcade?.active||R.arcade?.busy||R.cityMap||!R.s||!R.town)return;
       const T=R.town;
+      // Persist the exact street position before the heavier 3D overview starts.
+      save();window.gotrBoot?.checkpoint?.('map');
       cityPlanner();
       if(R.userNav){
         const fresh=R.cityPlan.find(R.s,R.userNav.target,{snap:0});
@@ -424,7 +426,7 @@
         close:()=>hideCityMap(true),
         story:()=>{close('quiet');game()?.home?.({story:true});}
       }});
-      if(!city)return;
+      if(!city){window.gotrBoot?.checkpoint?.(null);return;}
       R.cityMap=city;d.dataset.map='on';d.append(city.box);city.paint();city.focus();
       const at=preset?.story?nextMission():preset?.id?T.targets[preset.id]:preset;
       if(at&&Number.isFinite(at.x)&&Number.isFinite(at.z))city.select(at,preset.id||at.id||null,preset.story?at.step:null);
@@ -471,8 +473,10 @@
     R.oldFit = e.fitCameraToModel; e.fitCameraToModel = () => {};
     if (!e.fightIQDemo) e.fightIQDemo = R.hold = { frame() {} }; // walk-town-look: the arena is not drawn behind the loading cover
     R.camera = new THREE.PerspectiveCamera(FOV, 1, .1, 520);
-    R.onLost = ev => { ev.preventDefault?.(); notice.textContent = t('lost'); notice.hidden = false; R.lost = true; };
+    R.onLost = ev => { ev.preventDefault?.(); blur(); save(); notice.textContent = t('lost'); notice.hidden = false; R.lost = true; };
+    R.onRestored = () => { if (R.closed || !R.lost) return; R.lost = false; notice.hidden = true; e.lastPoseStamp = null; e.lastRenderStamp = null; window.dispatchEvent(new Event('resize')); };
     e.renderer.domElement.addEventListener('webglcontextlost', R.onLost);
+    e.renderer.domElement.addEventListener('webglcontextrestored', R.onRestored);
     window.dispatchEvent(new Event('resize'));
     // the Fighter: the player's own rig in the street outfit, mirrored root as in every film (GOTR-0074)
     const c = e.coach; R.rig = c; R.borrow = { parent: c.root.parent, pos: c.root.position.clone(), q: c.root.quaternion.clone(), scale: c.root.scale.clone(), visible: c.root.visible, outfit: window.StoryCast?.outfitOf?.(c) };
@@ -484,7 +488,7 @@
     const ok = await buildTown();
     if (!ok || R.lost || contextLost(e.renderer)) return fail();
     R.frame = frame; e.fightIQDemo = R;
-    if(opts.navigation)openCityMap(opts.navigation);
+    if(opts.navigation)openCityMap(opts.navigation);else window.gotrBoot?.checkpoint?.(null);
     if (walk) walkWrite({ step: walk.step, phase: 'walk', open: true, x: R.s.x, z: R.s.z, ry: R.s.ry });
     return true;
 
@@ -1027,6 +1031,7 @@
       if (e.fightIQDemo === R || (R.hold && e.fightIQDemo === R.hold)) e.fightIQDemo = null;
       clearTimeout(R.routeHelpTimer);R.cityMap?.close();R.cityMap=null;
       R.unlisten?.(); e.renderer.domElement.removeEventListener('webglcontextlost', R.onLost);
+      e.renderer.domElement.removeEventListener('webglcontextrestored', R.onRestored);
       dropCarry(R);
       if (c) {
         for (const [cloth, receive] of R.borrow?.clothReceivers || []) cloth.receiveShadow = receive;

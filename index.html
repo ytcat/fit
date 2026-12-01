@@ -14,10 +14,19 @@
        mode the player chose ('adventure' default, 'train' after Modes > Training or a free fight); done() lifts the cover. */
     (function(){var d=document.documentElement,q='',K='gotr.mode',off=false,t=0;try{q=location.search;}catch(e){}
      function done(){if(off)return;off=true;clearTimeout(t);try{d.removeAttribute('data-boot');}catch(e){}}
-     var A='gotr.active.adventure';
-     function adventure(id){try{if(id===null)sessionStorage.removeItem(A);else if(id)sessionStorage.setItem(A,id);return sessionStorage.getItem(A);}catch(e){return null;}}
+     var A='gotr.active.adventure', H='gotr.adventure.handoff';
+     function checkpoint(kind){
+      try{var id=sessionStorage.getItem(A);if(!kind){sessionStorage.removeItem(H);return;}if(id&&/^(map|film|arrival)$/.test(kind))sessionStorage.setItem(H,JSON.stringify({id:id,kind:kind,at:Date.now()}));}catch(e){}
+     }
+     function recover(id){
+      try{var raw=sessionStorage.getItem(H);sessionStorage.removeItem(H);if(!raw||!id||sessionStorage.getItem(A)!==id)return null;
+       var nav=performance.getEntriesByType('navigation')[0],v=JSON.parse(raw),age=Date.now()-v.at;
+       return (document.wasDiscarded||nav&&/^(reload|back_forward)$/.test(nav.type))&&v.id===id&&age>=0&&age<600000&&/^(map|film|arrival)$/.test(v.kind)?v.kind:null;
+      }catch(e){return null;}
+     }
+     function adventure(id){try{if(id===null){sessionStorage.removeItem(A);checkpoint(null);}else if(id)sessionStorage.setItem(A,id);return sessionStorage.getItem(A);}catch(e){return null;}}
      function mode(m){if(m==='train')adventure(null);try{if(m==='adventure'||m==='train')localStorage.setItem(K,m);return localStorage.getItem(K)==='train'?'train':'adventure';}catch(e){return 'adventure';}}
-     window.gotrBoot={done:done,mode:mode,adventure:adventure};
+     window.gotrBoot={done:done,mode:mode,adventure:adventure,checkpoint:checkpoint,recover:recover};
      if(/[?&]game=classic\b/.test(q)||!d||!d.setAttribute){off=true;return;}
      d.setAttribute('data-boot','');d.setAttribute('data-boot-text',window.uiSay('Loading…','טוען…','Загрузка…'));
      t=setTimeout(done,30000);})(); // never a permanent cover, whatever fails

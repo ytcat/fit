@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [normal, transient, continue]
+        mode: [normal, transient, continue, reload-map, reload-film]
     steps:
       - uses: actions/checkout@v6
         with:
