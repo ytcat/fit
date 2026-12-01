@@ -279,7 +279,7 @@
      }
     }
     // GOTR-0098: lined up for the result both stand square to the camera (no bladed stance), so the raised arm goes straight up.
-    if(ceremony){options.stance=1-ease;options.presentation={mode:!reveal?'waiting':!m.result.winner?'winner':m.result.winner===actor?'winner':'loser',side:actor==='lion'?'R':'L',raise:!m.result.winner||m.result.winner===actor?raise:0};}
+    if(ceremony){options.stance=1-ease;options.presentation={mode:!reveal?'waiting':!m.result.winner?'winner':m.result.winner===actor?'winner':'loser',side:actor==='lion'?'R':'L',assistedLift:!!(reveal&&this.gymFight&&!this.gymFight.ring&&m.result.winner===actor),raise:!m.result.winner||m.result.winner===actor?raise:0};}
     if(corner){metrics[actor]=this.corner.pose(actor,options,m.time);continue;}
     const time=ceremony?m.time:spec.phase*1.22;(this.poseOptions||(this.poseOptions={}))[actor]=options;
     metrics[actor]=coach.update(time,ceremony?(ease<1?'step':'guard'):spec.move,'one_two',options);

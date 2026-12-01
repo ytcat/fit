@@ -1609,13 +1609,13 @@
         const lift=presentation.raise||0,side=presentation.side||'R',hand=side==='L'?lead:rear;
         // GOTR-0098: the raised arm goes straight up from its own shoulder beside the head (elbow almost straight), not
         // across the body to a fixed point.
-        const sh=this.point(j['arm'+side]),reach=(j['elbow'+side].position.length()+j['hand'+side].position.length())*.975;
+        const sh=this.point(j['arm'+side]),reach=(j['elbow'+side].position.length()+j['hand'+side].position.length())*(presentation.assistedLift ? .935 : .975);
         // arm-fixes: the wrist travels on an arc round the shoulder, out to the side (toward the referee who holds it) and up,
         // with the arm opening steadily; a straight line from the guard to the top passed beside the shoulder with the elbow
         // folded shut (150 deg) and the elbow swung from down through out to behind (up to 20 deg per frame). The elbow
         // points out to the side all the way, so the little bend left at the top brings the fist over the head.
         if(lift>0){
-          const s=side==='L'?-1:1,u=smooth(lift),d0=hand.clone().sub(sh),n0=d0.clone().normalize(),top=V(s*.09,Math.sqrt(reach*reach-.009),.03),nT=top.clone().normalize(),nM=V(s*.78,.42,.30).normalize();
+          const s=side==='L'?-1:1,u=smooth(lift),d0=hand.clone().sub(sh),n0=d0.clone().normalize(),top=presentation.assistedLift?V(s*.15,Math.sqrt(reach*reach-.0234),.03):V(s*.09,Math.sqrt(reach*reach-.009),.03),nT=top.clone().normalize(),nM=(presentation.assistedLift?V(s*.51,.44,.13):V(s*.78,.42,.30)).normalize();
           const slerp=(a,b,k)=>{const th=Math.acos(clamp(a.dot(b),-1,1)),sn=Math.sin(th);return sn<1e-4?a.clone().lerp(b,k).normalize():a.clone().multiplyScalar(Math.sin((1-k)*th)/sn).addScaledVector(b,Math.sin(k*th)/sn);};
           const dir=slerp(slerp(n0,nM,u),slerp(nM,nT,u),u).normalize(); // a spherical Bezier: an even sweep, no fast middle
           hand.copy(sh).addScaledVector(dir,d0.length()+(top.length()-d0.length())*smooth(Math.min(1,lift*1.25)));
