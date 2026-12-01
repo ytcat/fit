@@ -449,7 +449,7 @@
     // restores the document. Checkpoint the handoff, not the film or its rewards.
     const onDone=opts.onDone;
     if(typeof onDone==='function' && !games[id])opts={...opts,onDone(result){
-      if(result?.replaced!==true)window.gotrBoot?.checkpoint?.(id==='dream_opening'?'arrival':'film');
+      if(result?.replaced!==true)window.gotrBoot?.checkpoint?.(id==='dream_opening'?'arrival':id==='dream_after_brick'?'brick':'film');
       return onDone(result);
     }};
     window.RinglessVenues?.release(window.app?.engine, true); // a story scene takes over from any street/Docks bout: the Fighter gets his own gloves back

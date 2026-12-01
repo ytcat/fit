@@ -6,6 +6,7 @@ on:
       - 'adventure/free-walk/free-walk.js'
       - 'game-shell.js'
       - 'qa/free-walk-city/arrival-main-menu.cjs'
+      - 'qa/brick-postfight/continuity.cjs'
       - '.github/workflows/arrival-walk-review.yml'
 permissions:
   contents: read
@@ -16,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [normal, transient, continue, reload-map, reload-film]
+        mode: [normal, transient, continue, reload-map, reload-film, reload-brick]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -30,4 +31,7 @@ jobs:
           npm install --prefix "$tools" --no-save playwright@1.56.1
           "$tools/node_modules/.bin/playwright" install --with-deps chromium
           echo "NODE_PATH=$tools/node_modules" >> "$GITHUB_ENV"
-      - run: node qa/free-walk-city/arrival-main-menu.cjs --${{ matrix.mode }}
+      - if: matrix.mode != 'reload-brick'
+        run: node qa/free-walk-city/arrival-main-menu.cjs --${{ matrix.mode }}
+      - if: matrix.mode == 'reload-brick'
+        run: node qa/brick-postfight/continuity.cjs "$RUNNER_TEMP/brick-return" first-reload

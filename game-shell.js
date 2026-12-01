@@ -189,7 +189,7 @@
    const runRepair=async()=>{
     for(let i=0;i<35&&!e.coach?.anatomy;i++)await new Promise(resolve=>setTimeout(resolve,150));
     if(current()?.id!==pid)return false;
-    try{return !!await F?.open(bus?{arrivalStart:true,quality:'low'}:{start:'resume',resumePosition:true,quality:'low'});}catch{return false;}
+    try{return !!await F?.open(bus?{arrivalStart:true,quality:'low'}:repair==='brick'?{start:'bruno',fromGymFight:true,quality:'low'}:{start:'resume',resumePosition:true,quality:'low'});}catch{return false;}
    };
    const keepAdventure=()=>{
     F?.close?.('quiet');
