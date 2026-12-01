@@ -203,9 +203,12 @@
     const menu=button(words[3],back);box.addEventListener('cancel',ev=>ev.preventDefault());
     box.append(el('h2','',words[0]),el('p','',words[1]),retry,menu);document.body.append(box);box.showModal();
    };
+   window.GameModes?.paint();
    void runRepair().then(ok=>{if(!ok)keepAdventure();window.gotrBoot?.done();});
-  }else{window.GameMainMenu?.show();window.gotrBoot?.done();}
-  window.GameModes?.paint();
+  }else{
+   window.GameMainMenu?.show();
+   window.GameModes?.paint();window.gotrBoot?.done();
+  }
   if(!current())e.career.ensureBootProfile?.()?.then(p=>{if(p){paint(true);window.GameMainMenu?.refreshProfile();}});
  }
  if(document.readyState==='loading'||!window.app)document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
