@@ -14,7 +14,7 @@ for(const time of ['morning','night']){
   try {
     const {grid:g,map,S,targets,roads}=town,entry=map.layout.fairCirculation.gates.find(x=>x.id==='main');
     const {x,z}=targets.fair;
-    assert.deepEqual([x,z],entry.path.at(-1).map(n=>n*S));
+    assert.deepEqual([x,z],entry.path[1].map(n=>n*S));
     assert.ok(Math.hypot(x-map.places.find(p=>p.id==='fair').anchor.x*S,z-map.places.find(p=>p.id==='fair').anchor.z*S)>20,'overview pin is still the landmark; only the walking endpoint moved');
     const h=g.height(x,z);
     for(const r of [0,1.3,1.85,2.05])for(let i=0;i<48;i++){
@@ -22,7 +22,7 @@ for(const time of ['morning','night']){
       assert.ok(g.allowed(X,Z)&&!town.blocked(X,Z),'the entire ring and its edge fit on reachable pavement');
       assert.ok(Math.abs(g.height(X,Z)-h)<.015,'the ring never climbs a platform or curb');
     }
-    const outside=entry.path[0],start={x:outside[0]*S,z:outside[1]*S};
+    const outside=entry.path.at(-1),start={x:outside[0]*S,z:outside[1]*S};
     const route=Nav.planner(g,roads).find(start,targets.fair,{snap:0});
     assert.deepEqual(route?.target,targets.fair,'map Go reaches this exact gate landing');
     console.log(time+': Fair destination gate, complete level ring, exact route arrival');

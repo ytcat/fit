@@ -312,9 +312,9 @@
     const targets = { bruno: near(gym[0], gym[1]), market_stall: near(mc[0], mc[1]), otto: near(otto[0], otto[1]), docks_quay: near(quay[0], quay[1]) };
     for (const p of places) targets[p.id] = p.door; // walking to a district leads to its landmark; opening there starts on a street nearby (spawn)
     // The overview pin still identifies the Ferris wheel landmark. Its
-    // street destination is the walkable inner landing at the main gate,
+    // street destination is the walkable clear landing just outside the main gate,
     // not the raised ride platform beneath the marker.
-    const fairEntry=lay.fairCirculation?.gates?.find(g=>g.id==='main')?.path.at(-1);
+    const fairEntry=lay.fairCirculation?.gates?.find(g=>g.id==='main')?.path[1];
     if(fairEntry){
       const [x,z]=fairEntry.map(n=>n*S);
       if(grid.allowed(x,z))targets.fair={x,z};
