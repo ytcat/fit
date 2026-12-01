@@ -1442,3 +1442,9 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Status:** In progress separately, [GitHub #58](https://github.com/ytcat/fit/issues/58). Not deployed.
 - **Owner feedback (2026-11-30):** Enter Otto's physical storefront, use the actual shop catalogue, wallet, and inventory, and make purchased/equipped kit visible in Adventure bouts. Add a clear boxing shop marker to the map. Start normal Adventure at street level and keep the map for location and routes; the full story itinerary must be optional rather than pinned beneath the map.
 - **Acceptance:** Walk ↔ map preserves position; route and Next Mission follow Go, not teleportation; optional Story remains discoverable; front door to shop and back preserves position, single wallet and save, equipment verified in an actual Adventure bout. Later street clothing and multiple storefront types are out of first scope.
+
+### GOTR-0160 — Fair exits, sidewalk seams and bollards in walking paths
+- **Status:** Candidate; not released.
+- **Owner feedback (2026-12-01):** Fair exit leads onto interrupted paving and grass with a blocking tree. A short black lamp post also obstructs the pavers inside the Fair.
+- **Acceptance:** Connect all four exits to the real city footways, leave traffic asphalt clear with marked crossings, eliminate overlapping paver planes, and remove trees/bollards from the pedestrian route while keeping lights visibly supported. No change to the original overhead map or activity entrances.
+- **Evidence:** [Checkpoint](../checkpoints/fair-exits.md).
