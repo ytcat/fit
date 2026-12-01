@@ -1,0 +1,42 @@
+'use strict';
+const assert=require('node:assert/strict'),{CareerStore}=require('../career-progress.js');
+const disk=new Map(),db=new CareerStore({getItem:k=>disk.get(k)??null,setItem:(k,v)=>disk.set(k,v)});
+const old=db.create('Original',false,'lion',true),snapshot=()=>JSON.stringify(db.data.profiles.find(x=>x.id===old.id));
+const unchanged=snapshot(),action=(id,confirmed=true,profile=db.current().id)=>db.gameAction({type:'adventure-dev-complete',id,profile,confirmed});
+global.APP_VERSION={channel:'live'};
+assert.ok(!action('first_brick').ok);assert.throws(()=>db.devMissionProfile(old.id,'Test',true),/unavailable/);
+global.APP_VERSION={channel:'dev'};
+assert.ok(!action('first_brick',false).ok);assert.ok(!action('first_brick',true,'not-the-save').ok);
+assert.ok(!action('clean_gym').ok);assert.equal(snapshot(),unchanged);
+assert.ok(action('first_brick').ok);
+assert.ok(!action('night_shadow').ok,'the stockroom gate stays intact on the original');
+const beforeFork=snapshot();
+const qa=db.devMissionProfile(old.id,'Test only',true);
+assert.equal(qa.qaSource,old.id);assert.equal(db.wallet().coins,0);
+assert.equal(db.game().adventure.missions.clean_gym.stars,1);assert.equal(snapshot(),beforeFork);
+assert.ok(action('market_robber').ok);assert.equal(db.wallet().coins,0);
+assert.ok(action('docks_fight').ok);assert.equal(db.wallet().coins,0);
+assert.ok(action('night_shadow').ok);assert.equal(db.game().adventure.missions.night_shadow.stars,1);
+assert.ok(action('night_shadow').already);assert.equal(db.game().adventure.missions.night_shadow.plays,1);
+assert.ok(db.select(old.id));assert.equal(snapshot(),beforeFork);
+assert.equal(db.devMissionProfile(old.id,'Test only',true).id,qa.id);assert.equal(db.data.profiles.length,2);
+const reopened=new CareerStore(db.storage);assert.equal(reopened.current().qaSource,old.id);
+assert.equal(JSON.stringify(reopened.data.profiles.find(p=>p.id===old.id)),beforeFork);
+// An export/import assigns new profile IDs. A QA copy can never link out of its imported pair.
+const backup=reopened.export();
+const freshDisk=new Map(),fresh=new CareerStore({getItem:k=>freshDisk.get(k)??null,setItem:(k,v)=>freshDisk.set(k,v)});
+for(const target of [fresh,reopened]){
+ const flags=new Set(target.data.profiles.map(p=>p.id));
+ assert.equal(target.import(backup),2);
+ const pair=target.data.profiles.filter(p=>!flags.has(p.id)),original=pair.find(p=>!p.qaSource),copy=pair.find(p=>!!p.qaSource);
+ assert.notEqual(original.id,old.id);assert.notEqual(copy.id,qa.id);assert.equal(copy.qaSource,original.id);
+ assert.deepEqual(original.game,JSON.parse(beforeFork).game);
+ assert.equal(copy.game.adventure.missions.night_shadow.stars,1);
+ assert.ok(target.select(copy.id));assert.ok(target.select(target.current().qaSource));assert.equal(target.current().id,original.id);
+ assert.equal(target.devMissionProfile(original.id,'Unused',true).id,copy.id,'reopen the imported pair, not a third copy');
+}
+const orphan=JSON.parse(backup).data;
+orphan.profiles=orphan.profiles.filter(p=>p.id===qa.id);orphan.active=qa.id;
+assert.equal(reopened.import(JSON.stringify(orphan)),1);
+assert.equal(reopened.current().qaSource,undefined,'a backup missing the original must not link to an existing local original');
+console.log('PASS confirmed DEV-only minimum completion, no synthetic coins, safe independent QA save and return');

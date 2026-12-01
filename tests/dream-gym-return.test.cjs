@@ -79,8 +79,8 @@ const server = http.createServer((req,res) => {
         };
         for (const id of AdventureProgress.dreamSteps) {
           if (id === step) break;
-          if (!await AdventureOldTown.devSkip(ctx,id)) return id;
-          if (id==='first_brick' && !(await ctx.store.actionAsync({type:'adventure',adventure:'mission',missionId:'clean_gym',measured:{marks:25}})).ok) return 'clean_gym';
+          if (!await AdventureOldTown.devSkip(ctx,id,true,ctx.store.current().id)) return id;
+          if (id==='first_brick' && !await AdventureOldTown.devSkip(ctx,'clean_gym',true,ctx.store.current().id)) return 'clean_gym';
         }
         document.querySelectorAll('dialog[open]').forEach(d => d.close()); AdventureOldTown.closeBeat();
         return AdventureOldTown.before(ctx,step) ? true : 'cannot start';

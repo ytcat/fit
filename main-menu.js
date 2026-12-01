@@ -1,8 +1,8 @@
 (() => {
   const labels = {
-    en: { options:'Options',resume:'Resume',mainMenu:'Main Menu',restore:'Use save',slot:'Save {n}', back: 'Back', settings: 'Settings', language: 'Language', sound: 'Sound', player: 'Player name', edit: 'Edit name', save: 'Save', cancel: 'Cancel', newGame: 'New Game', continueGame: 'Continue', saves: 'Saved adventure', keep: 'This starts a separate save. Your current adventure stays saved.', invalid: 'Enter a name. Choose a different one if it is already used.', saveError: 'Could not save. Check browser storage and try again.', saved: 'Name saved.', noProfile:'No save is available here. You can import a backup below.' },
-    he: { options:'אפשרויות',resume:'המשך',mainMenu:'תפריט ראשי',restore:'בחירת שמירה',slot:'שמירה {n}', back: 'חזרה', settings: 'הגדרות', language: 'שפה', sound: 'צליל', player: 'שם השחקן', edit: 'עריכת שם', save: 'שמירה', cancel: 'ביטול', newGame: 'משחק חדש', continueGame: 'המשך', saves: 'הרפתקה שמורה', keep: 'ההרפתקה החדשה תישמר בנפרד. השמירה הקיימת תישאר.', invalid: 'יש להזין שם שאינו בשימוש.', saveError: 'השמירה נכשלה. כדאי לבדוק את אחסון הדפדפן ולנסות שוב.', saved: 'השם נשמר.', noProfile:'אין שמירה זמינה כאן. אפשר לייבא גיבוי למטה.' },
-    ru: { options:'Настройки игры',resume:'Продолжить',mainMenu:'Главное меню',restore:'Выбрать сохранение',slot:'Сохранение {n}', back: 'Назад', settings: 'Настройки', language: 'Язык', sound: 'Звук', player: 'Имя игрока', edit: 'Изменить имя', save: 'Сохранить', cancel: 'Отмена', newGame: 'Новая игра', continueGame: 'Продолжить', saves: 'Сохранённая игра', keep: 'Будет создано отдельное сохранение. Текущее приключение останется.', invalid: 'Введите имя, которое ещё не используется.', saveError: 'Не удалось сохранить. Проверьте хранилище браузера.', saved: 'Имя сохранено.', noProfile:'Нет сохранения. Ниже можно импортировать копию.' }
+    en: { options:'Options',devMissions:'DEV Mission Tools',resume:'Resume',mainMenu:'Main Menu',restore:'Use save',slot:'Save {n}', back: 'Back', settings: 'Settings', language: 'Language', sound: 'Sound', player: 'Player name', edit: 'Edit name', save: 'Save', cancel: 'Cancel', newGame: 'New Game', continueGame: 'Continue', saves: 'Saved adventure', keep: 'This starts a separate save. Your current adventure stays saved.', invalid: 'Enter a name. Choose a different one if it is already used.', saveError: 'Could not save. Check browser storage and try again.', saved: 'Name saved.', noProfile:'No save is available here. You can import a backup below.' },
+    he: { options:'אפשרויות',devMissions:'כלי משימות DEV',resume:'המשך',mainMenu:'תפריט ראשי',restore:'בחירת שמירה',slot:'שמירה {n}', back: 'חזרה', settings: 'הגדרות', language: 'שפה', sound: 'צליל', player: 'שם השחקן', edit: 'עריכת שם', save: 'שמירה', cancel: 'ביטול', newGame: 'משחק חדש', continueGame: 'המשך', saves: 'הרפתקה שמורה', keep: 'ההרפתקה החדשה תישמר בנפרד. השמירה הקיימת תישאר.', invalid: 'יש להזין שם שאינו בשימוש.', saveError: 'השמירה נכשלה. כדאי לבדוק את אחסון הדפדפן ולנסות שוב.', saved: 'השם נשמר.', noProfile:'אין שמירה זמינה כאן. אפשר לייבא גיבוי למטה.' },
+    ru: { options:'Настройки игры',devMissions:'Миссии DEV',resume:'Продолжить',mainMenu:'Главное меню',restore:'Выбрать сохранение',slot:'Сохранение {n}', back: 'Назад', settings: 'Настройки', language: 'Язык', sound: 'Звук', player: 'Имя игрока', edit: 'Изменить имя', save: 'Сохранить', cancel: 'Отмена', newGame: 'Новая игра', continueGame: 'Продолжить', saves: 'Сохранённая игра', keep: 'Будет создано отдельное сохранение. Текущее приключение останется.', invalid: 'Введите имя, которое ещё не используется.', saveError: 'Не удалось сохранить. Проверьте хранилище браузера.', saved: 'Имя сохранено.', noProfile:'Нет сохранения. Ниже можно импортировать копию.' }
   };
   const languages = { en: 'English', he: 'עברית', ru: 'Русский' };
   const entries = ['adventure', 'train', 'fight', 'world', 'learn'];
@@ -260,7 +260,7 @@
     return true;
   }
   let optionsBox = null;
-  function options({walk=false}={}) {
+  function options({walk=false,openDevMissions=null}={}) {
     if(dialog?.open || optionsBox?.open || !store().current())return false;
     const game=window.ringfighterGame,e=window.app.engine,words=labels[window.app.lang]||labels.en;
     const old=e.isPlaying,parent=walk&&document.querySelector('dialog.free-walk[open]');
@@ -287,6 +287,10 @@
     });
     resume.dataset.option='resume';home.dataset.option='home';
     box.append(make('h2','',words.options),resume,home);
+    if(walk&&typeof openDevMissions==='function'&&window.AdventureOldTown?.devMode?.()){
+      const missions=menuRow(words.devMissions,()=>{if(leaving||!window.AdventureOldTown?.devMode?.())return;leaving=true;box.close();openDevMissions();});
+      missions.dataset.option='dev-missions';box.append(missions);
+    }
     box.addEventListener('close',()=>{
       if(!leaving&&!walk){e.isPlaying=old;e.lastRenderStamp=null;window.app.updatePlayBtnText?.();}
       box.remove();if(optionsBox===box)optionsBox=null;

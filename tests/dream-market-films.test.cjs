@@ -96,9 +96,7 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
         return check.started;
       };
     });
-    for (const id of ['dream_arrival','dream_gym_talk','first_brick','clean_gym','night_shadow','night_bag']) assert.ok(await p.evaluate(async id => id==='clean_gym'
-      ? (await __ctx.store.actionAsync({type:'adventure',adventure:'mission',missionId:id,measured:{marks:25}})).ok
-      : AdventureOldTown.devSkip(__ctx,id),id),'seed '+id);
+    for (const id of ['dream_arrival','dream_gym_talk','first_brick','clean_gym','night_shadow','night_bag']) assert.ok(await p.evaluate(async id => AdventureOldTown.devSkip(__ctx,id,true,__ctx.store.current().id),id),'seed '+id);
     await p.waitForTimeout(800); await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); AdventureOldTown.closeBeat(); });
     // beat 5: the apology film plays at its step, in street clothes, mirrored root; Skip ends it and the step is recorded
     await p.evaluate(() => AdventureOldTown.before(__ctx, 'dream_apology'));

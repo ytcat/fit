@@ -556,16 +556,17 @@
   // GOTR-0078: film steps start with the picture at once (never text first).
   function before(ctx, id, o = {}) {
     closeBeat(); const s = SF()?.find(id), g = ctx.store.game(); if (!s || !g) return false;
-    if (A().blockedByGymShift(g,id) || (!SF().playable(g,id) && (!o.force || id === 'clean_gym'))) return false;
-    if (!o.walked && walkGate(id)) return true; // GOTR-0122: the step happens at another place: walk there first
+    const force=!!o.force&&devMode()&&!devBlock(g,id);
+    if (A().blockedByGymShift(g,id) || (!SF().playable(g,id) && !force)) return false;
+    if (!o.walked && !force && walkGate(id)) return true; // GOTR-0122: the step happens at another place: walk there first
     const d = DEFS[id];
-    if (d?.kind === 'film') { launch(ctx, id); return true; }
+    if (d?.kind === 'film') { launch(ctx, id, o); return true; }
     if (d?.kind === 'buy') { shop(ctx, id); return true; }
     const S=window.StoryScenes, marketPrelude=id==='market_robber'&&!SF().doneOf(g,s);
     const sc=!o.missingFilm&&s.scene&&S&&(marketPrelude||!seen(s.scene))&&(S.sceneIds || []).includes(s.scene)?s.scene:null;
     const go=async()=>{
       if(d?.kind==='talk'){const r=await recordStory(ctx,id);afterBeat(id,{ok:r.ok});return;}
-      if(!sc){launch(ctx,id);return;}
+      if(!sc){launch(ctx,id,o);return;}
       if(!marketPrelude)mark(sc);
       S.play(sc,{outcome: SF().firstBrick(g) || undefined,onDone:result=>{
         if(result?.replaced)return;
@@ -575,7 +576,7 @@
           before(ctx,id,{...o,walked:true,missingFilm:true});return;
         }
         if(marketPrelude)mark(sc);
-        launch(ctx,id);
+        launch(ctx,id,o);
       }});
     };
     if (sc && !o.lead) { go(); return true; }
@@ -665,14 +666,14 @@
     beat({ kicker: kickerOf(g, s), title: T(s.title), lines: said(id, 'intro'), info, buttons });
   }
   // Starts the step itself (no beat). Remembers the state before, so the AFTER beat can say what changed.
-  async function launch(ctx, id) {
+  async function launch(ctx, id, o = {}) {
     const s = SF()?.find(id), g = ctx.store.game();
-    if (A().blockedByGymShift(g,id) || (id === 'clean_gym' && !SF().playable(g,id))) return;
+    if (A().blockedByGymShift(g,id) || s && !SF().playable(g,id) && !(o.force && devMode() && !devBlock(g,id))) return;
     if (s && g) snaps[id] = { done: SF().doneOf(g, s), stars: starsOf(g, id), level: A().level(g) };
     if (s?.boss || BOSS[id]) { bossStart(ctx, id); return; }
     const S = window.StoryScenes, d0 = DEFS[id];
     if (d0?.kind === 'film') { playFilm(ctx, id); return; }
-    if (d0?.kind === 'talk') { before(ctx, id, { force: true }); return; }
+    if (d0?.kind === 'talk') { before(ctx, id, o); return; }
     if (d0?.kind === 'buy') { shop(ctx, id); return; }
     if (d0?.kind === 'story_fight') { storyFightStart(ctx, id); return; }
     if (id === 'clean_gym' && window.GymDelivery) {
@@ -821,11 +822,92 @@
     if (s.event) return { type: 'adventure', adventure: 'story', step: id, ...(id === 'first_brick' ? { outcome: 'lost' } : ['market_robber', 'docks_fight'].includes(id) ? { outcome: 'won' } : {}) };
     const m = A().missions.find(x => x.id === id); return m ? { type: 'adventure', adventure: 'mission', missionId: id, measured: { [m.metric]: m.thresholds[0] } } : null;
   }
-  async function devSkip(ctx, id) {
-    const a = devSkipAction(id); if (!a || A().blockedByGymShift(ctx.store.game(),id)) return false;
-    const res = await careerAction(ctx.store,a); if (!res.ok) { toast(W().err + res.error, 'bad'); return false; }
-    stamp(); rg()?.apply?.(); closeBeat(); const s = SF().find(id); selectPin ? selectPin(SF().chapters[s.chapter].pin) : openMap(SF().chapters[s.chapter].pin);
-    return true;
+  const devBlock=(g,id)=>{
+    if(A().blockedByGymShift(g,id))return 'pendingGym';
+    if(id==='clean_gym'&&!A().dreamDone(g,'first_brick'))return 'needBrick';
+    return '';
+  };
+  async function devSkip(ctx,id,confirmed=false,owner=ctx.store.current?.()?.id) {
+    if(!confirmed||!devMode()||!owner||owner!==ctx.store.current?.()?.id||!SF()?.find(id)||devBlock(ctx.store.game(),id))return false;
+    const res=await careerAction(ctx.store,{type:'adventure-dev-complete',id,profile:owner,confirmed:true});
+    if(!res.ok){toast(W().err+res.error,'bad');return false;}
+    stamp();rg()?.apply?.();return true;
+  }
+  const DEV_COPY={
+    en:{title:'Development mission tools',back:'Back to the street',hint:'Test missions out of order, or mark them complete. These actions use the selected save.',pick:'Choose a mission',play:'Play selected mission',done:'Mark complete',cancel:'Cancel',confirm:'Confirm completion',ask:'Mark {t} complete in {p}? This can unlock later steps. No coins are awarded.',saved:'Marked complete.',error:'The selected save changed or this mission could not be updated.',pendingGym:'Finish or mark the stockroom shift complete first.',needBrick:'Finish or mark the first Brick bout complete first.',missing:'This mission has no playable implementation.',scratch:'Test on a separate save',scratchName:'Development test save',scratchOn:'You are using a separate test save.',original:'Return to original save.'},
+    he:{title:'כלי בדיקת משימות לפיתוח',back:'חזרה לרחוב',hint:'אפשר לבדוק משימות מחוץ לסדר או לסמן אותן כהושלמו. הפעולות משפיעות על השמירה הנבחרת.',pick:'בחירת משימה',play:'לשחק במשימה שנבחרה',done:'לסמן כהושלמה',cancel:'ביטול',confirm:'לאשר השלמה',ask:'לסמן את {t} כהושלמה בשמירה של {p}? הפעולה עשויה לפתוח שלבים. לא יתווספו מטבעות.',saved:'המשימה סומנה כהושלמה.',error:'השמירה הנבחרת השתנתה או שלא ניתן היה לעדכן את המשימה.',pendingGym:'קודם סיימו את משמרת המחסן או סמנו אותה כהושלמה.',needBrick:'קודם סיימו את הקרב הראשון מול בריק או סמנו אותו כהושלם.',missing:'המשימה עדיין לא זמינה למשחק.',scratch:'לבדוק בשמירת בדיקה נפרדת',scratchName:'שמירת בדיקה לפיתוח',scratchOn:'אתם בשמירת בדיקה נפרדת.',original:'לחזור לשמירה המקורית'},
+    ru:{title:'Инструменты проверки заданий',back:'Вернуться на улицу',hint:'Проверяйте задания вне очереди или отмечайте их пройденными. Действия относятся к выбранному сохранению.',pick:'Выберите задание',play:'Играть в выбранное задание',done:'Отметить пройденным',cancel:'Отмена',confirm:'Подтвердить прохождение',ask:'Отметить «{t}» пройденным в сохранении {p}? Это может открыть следующие этапы. Монеты не начисляются.',saved:'Задание отмечено пройденным.',error:'Выбранное сохранение изменилось или задание не удалось обновить.',pendingGym:'Сначала завершите или отметьте пройденной смену на складе.',needBrick:'Сначала завершите или отметьте пройденным первый бой с Бриком.',missing:'Это задание пока недоступно для игры.',scratch:'Проверить в отдельном сохранении',scratchName:'Тестовое сохранение',scratchOn:'Вы в отдельном тестовом сохранении.',original:'Вернуться к исходному сохранению'}
+  };
+  function devMissionPanel(ctx,chap,refresh,expand){
+    if(!devMode()||!ctx.store.current?.())return null;
+    const c=DEV_COPY[lang()]||DEV_COPY.en, panel=mk('details','sf-dev-tools'), summary=mk('summary','',c.title), label=mk('label','',''), picker=mk('select','sf-dev-select');
+    const actions=mk('div','sf-dev-actions'), info=mk('p','sf-dev-status'), confirm=mk('div','sf-dev-confirm');
+    info.setAttribute('role','status');
+    let pending=false, target=null;
+    function reopen(id,notice){
+      refresh?.();expand?.();
+      const fresh=document.querySelector('.sf-dev-tools');
+      if(fresh&&fresh!==panel){
+        fresh.open=true;
+        const choice=fresh.querySelector('select');
+        if(choice&&id){choice.value=id;choice.onchange?.();}
+        if(notice)fresh.querySelector('.sf-dev-status').textContent=notice;
+        fresh.querySelector('summary')?.focus({preventScroll:true});
+      }
+    }
+    summary.onclick=()=>expand?.();
+    const play=btn(c.play,()=>{const g=ctx.store.game(),id=picker.value;if(!pending&&devMode()&&!devBlock(g,id)&&(DEFS[id]||BOSS[id]))before(ctx,id,{force:true});},'game-button adv-go');
+    const mark=btn(c.done,()=>{
+      const p=ctx.store.current(),id=picker.value,s=SF().find(id),g=ctx.store.game();
+      if(!devMode()||pending||!p||!s||devBlock(g,id)||SF().doneOf(g,s))return;
+      target={id,owner:p.id};info.textContent=fill(c.ask,{t:T(s.title),p:p.name});draw();
+    },'game-button adv-go adv-alt');
+    const yes=btn(c.confirm,async()=>{
+      if(!target||pending)return;const {owner,id}=target;
+      pending=true;draw();
+      let ok=false;try{ok=await devSkip(ctx,id,true,owner);}finally{pending=false;target=null;draw();}
+      info.textContent=ok?c.saved:c.error;
+      if(ok&&refresh)reopen(id,c.saved);
+    },'game-button adv-go');
+    const no=btn(c.cancel,()=>{target=null;draw(true);},'game-button adv-go adv-alt');
+    const write=(fn)=>ctx.store.withWrite?ctx.store.withWrite(fn):fn();
+    const scratch=btn(c.scratch,async()=>{
+      const owner=ctx.store.current?.()?.id,id=picker.value,why=devBlock(ctx.store.game(),id);
+      if(!owner||!why||pending||!devMode()||!(DEFS[id]||BOSS[id]))return;
+      pending=true;draw();
+      try{
+        await write(()=>ctx.store.devMissionProfile(owner,c.scratchName,why==='pendingGym'));
+        reopen(id,c.scratchOn);before(ctx,id,{force:true});
+      }catch{info.textContent=c.error;}finally{pending=false;draw();}
+    },'game-button adv-go adv-alt');
+    const original=btn(c.original,async()=>{
+      const current=ctx.store.current?.(),owner=current?.id,src=current?.qaSource;
+      if(!owner||!src||!devMode()||pending)return;
+      pending=true;draw();
+      try{const ok=await write(()=>ctx.store.current()?.id===owner&&ctx.store.select(src));if(ok)reopen();else info.textContent=c.error;}
+      catch{info.textContent=c.error;}finally{pending=false;draw();}
+    },'game-button adv-go adv-alt');
+    function draw(reason=false){
+      const g=ctx.store.game(),id=picker.value,s=SF().find(id),why=devBlock(g,id),found=!!s;
+      const disabled=pending||!!target||!found||!!why||!devMode();
+      picker.disabled=pending||!!target;
+      play.disabled=disabled||!(DEFS[id]||BOSS[id]);mark.disabled=disabled||SF().doneOf(g,s);
+      yes.disabled=no.disabled=pending;confirm.hidden=!target;
+      scratch.hidden=!why||!found||!(DEFS[id]||BOSS[id]);scratch.disabled=pending||!!target;
+      original.hidden=!ctx.store.current?.()?.qaSource;original.disabled=pending||!!target;
+      if(reason)info.textContent=why?c[why]:found&&!(DEFS[id]||BOSS[id])?c.missing:'';
+    }
+    const st=SF().state(ctx.store.game(),chap);
+    for(const s of [{id:'',title:null},...st.main,...st.side]){
+      const o=mk('option','',s.title?T(s.title)+(s.status==='locked'||s.status==='hidden'?' · '+FW().locked:s.done?' · '+FW().done:''):c.pick);
+      o.value=s.id;picker.append(o);
+    }
+    picker.onchange=()=>{target=null;draw(true);};
+    label.append(mk('span','',c.pick),picker);actions.append(play,mark,scratch,original);confirm.append(no,yes);
+    panel.append(summary);
+    if(ctx.devReturn)panel.append(btn(c.back,()=>{if(!pending)ctx.devReturn();},'game-button adv-go adv-alt'));
+    panel.append(mk('p','',c.hint),label,actions,info,confirm);draw();
+    return panel;
   }
   // ---- GOTR-0078 story fights: first fight vs Brick (a loss advances the story), the street fight, the Docks ----
   // Brick's look comes from agent/dream-1 (StoryCast.asOpponent); without it the partner fights under Brick's name and strength.
@@ -987,14 +1069,15 @@
       } else if (FWalk()?.storyWalk?.()?.step === cur.id && window.FreeWalkCore) { quest.append(primary(`${window.FreeWalkCore.text(lang(), 'goal_' + cur.id)} ▶`, () => before(ctx, cur.id))); // GOTR-0122
       } else { const k = DEFS[cur.id]?.kind; quest.append(primary(k === 'film' ? w.watch : k === 'story_fight' || cur.boss ? w.fight : st.doneCount === 0 && !st.side.some(s => s.done) ? w.start : w.cont, () => before(ctx, cur.id))); }
       // Owner (development build only): skip the current step with its minimum passing result, to reach every task quickly.
-      if (devSkipAction(cur.id)) quest.append(btn(w.devSkip, () => devSkip(ctx, cur.id), 'game-button adv-go adv-alt sf-small sf-dev-skip'));
+
     }
+    const dev=devMissionPanel(ctx,chap,opts.select?()=>opts.select(F.chapters[chap].pin):null,opts.expand);if(dev)quest.append(dev);
     quest.append(prog);
     // timeline (shown when the sheet is expanded)
     const list = mk('ol', 'sf-steps'); list.setAttribute('aria-label', w.steps);
     for (const s of st.timeline) {
       // Development build: locked steps stay marked but can be started (like "Fight anyway").
-      const can = s.status !== 'locked' || (devMode() && s.id !== 'clean_gym' && !A_.blockedByGymShift(g,s.id)), row = mk('li', `sf-step sf-${s.status}${s.side ? ' sf-side' : ''}`), b = can ? btn('', () => before(ctx, s.id, { force: s.status === 'locked' }), 'sf-step-b') : mk('div', 'sf-step-b');
+      const can = s.status !== 'locked', row = mk('li', `sf-step sf-${s.status}${s.side ? ' sf-side' : ''}`), b = can ? btn('', () => before(ctx, s.id, { force: s.status === 'locked' }), 'sf-step-b') : mk('div', 'sf-step-b');
       if (!can) b.setAttribute('aria-disabled', 'true');
       const markTxt = s.status === 'done' ? '✓' : s.status === 'locked' ? '🔒' : s.side || s.status === 'optional' ? '✦' : String(s.n);
       const state = s.status === 'done' ? (s.boss ? W0.won : s.event ? w.done : starsText(s.stars)) : s.status === 'locked' ? w.locked : s.status === 'current' ? '▶' : s.status === 'optional' ? T(L('Optional','לא חובה','По желанию')) : w.side;
