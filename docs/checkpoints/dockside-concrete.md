@@ -1,0 +1,5 @@
+# Dockside concrete (private WIP)
+- Published 2.16.1 base tree: `728ded86bd45b44d48bc53227acf22b5721fa44e`. Shared Docks polygon only: neutral, lightly varied concrete pours and existing safety markings. Covered the container yard as well as the story door.
+- The reported colored speckles crossed two separate surface meshes and intensified near additive pools. Original concrete does not contain colored aggregate. The exact iOS cause was not reproduced. The redundant colored floor washes are gone and both the door and yard use neutral, texture-free work-light falloff; other districts and aerial light pools retain their previous shaders.
+- Review using `node qa/free-walk-city/dockside-concrete-fixture.cjs <output>` (production map and story set, matched 393×852 yard and door comparisons) and `node qa/free-walk-city/dockside-concrete.cjs <output> night` (full game). Requires Playwright and Chromium. Local proof: `quay-proof`. No user-provided image is in this commit.
+- During integration bump all GlorylandMap loaders, the StorySets and FreeWalkSets script keys and regenerate offline assets. No publish in this branch.

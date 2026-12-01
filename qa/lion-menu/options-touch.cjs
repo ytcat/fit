@@ -55,7 +55,12 @@ const words={
    }
   };
   await adventurePage();await tap(adventure.locator('.first-menu-adventure-back'));await home.waitFor();
-  await adventurePage();await tap(adventure.locator('[data-adventure-action=continue]'));
+  await adventurePage();
+  const continueRow=adventure.locator('[data-adventure-action=continue]');
+  await tap(continueRow);
+  assert.equal(await continueRow.evaluate(row=>row.classList.contains('is-selected')),true);
+  assert.equal(await p.evaluate(()=>proof.some(a=>a[0]==='entry')),false,'Continue must wait for its selection feedback');
+  await p.clock.fastForward(1010);
   assert.deepEqual(await p.evaluate(()=>proof.find(a=>a[0]==='entry')),['entry',{resumePosition:true},'original']);
   // The upper tool and old practice-options entry now both open only the modern panel.
   await tap(p.locator('#gameModes .gm-fab')); await options.waitFor();
@@ -85,7 +90,12 @@ const words={
   await tap(options.locator('[data-option=home]'));await home.waitFor();
   assert.equal(await p.evaluate(()=>app.engine.targetMode),'none');
   await p.evaluate(()=>{window.originalScene=document.querySelector('.first-menu-scene');});
-  await adventurePage();await tap(adventure.locator('[data-adventure-action=new]'));
+  await adventurePage();
+  const newRow=adventure.locator('[data-adventure-action=new]');
+  await tap(newRow);
+  assert.equal(await newRow.evaluate(row=>row.classList.contains('is-selected')),true);
+  assert.equal(await p.evaluate(()=>proof.includes('fork')),false,'New Game must wait for its selection feedback');
+  await p.clock.fastForward(1010);
   await p.waitForFunction(()=>proof.some(a=>a[0]==='entry'&&a[2]==='new-slot'));
   assert.deepEqual(await p.evaluate(()=>proof.filter(a=>a[0]==='entry').at(-1)),['entry',{freshAdventure:true},'new-slot']);
   assert.equal(await p.evaluate(()=>ringfighterGame.store.current().name),'Yossi Playtest');

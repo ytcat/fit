@@ -16,7 +16,7 @@
  *       balloon, balloon2 (gold), pigeon, crate, crate2, bar, bar2, basket } (hidden until a scene or trial uses them)
  * World: metres, y up, the street runs along x, the camera side is +z. Walking surfaces are at y = 0, the road at -0.15. */
 (() => {
-  const MAP_SRC = './adventure/gloryland-map.js?v=20261201FairBrickRun1';
+  const MAP_SRC = './adventure/gloryland-map.js?v=20261201HarborPolish1';
   let loader = null;
   function ready() {
     if (window.GlorylandMap?.kit) return Promise.resolve();
@@ -276,8 +276,16 @@
     if (SG.tris) { const sg = add(new THREE.Mesh(SG.geometry(), signMat), false, true); sg.name = 'signs'; sg.matrixAutoUpdate = false; sg.updateMatrix(); }
     if (G.tris) { const gm = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), g = add(new THREE.Mesh(G.geometry(), gm), false, false); g.name = 'glow'; g.matrixAutoUpdate = false; g.updateMatrix(); }
     if (PL.tris) {
-      const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g2 = cv.getContext('2d'), gr = g2.createRadialGradient(32, 32, 1, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,.75)'); gr.addColorStop(.5, 'rgba(255,255,255,.28)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 64, 64);
-      const pt = new THREE.CanvasTexture(cv), pm = new THREE.MeshBasicMaterial({ map: pt, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }); disposables.push(pt);
+      let pm;
+      if (opts.fw && id === 'walk_docks' && K.groundLightFalloff) {
+        // Smooth, low-intensity falloff in shader, independent of Canvas2D radial
+        // texture uploads (including mobile browsers). Keep pool geometry and
+        // depth test, and never use the pool as a collision surface.
+        pm = K.groundLightFalloff();
+      } else {
+        const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g2 = cv.getContext('2d'), gr = g2.createRadialGradient(32, 32, 1, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,.75)'); gr.addColorStop(.5, 'rgba(255,255,255,.28)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 64, 64);
+        const pt = new THREE.CanvasTexture(cv); pm = new THREE.MeshBasicMaterial({ map: pt, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }); disposables.push(pt);
+      }
       const pl = add(new THREE.Mesh(PL.geometry(), pm), false, false); pl.name = 'light pools'; pl.renderOrder = 1; pl.matrixAutoUpdate = false; pl.updateMatrix();
     }
     const houses = new THREE.Group(); houses.scale.setScalar(U); houses.name = 'houses (map pieces)'; group.add(houses); houses.updateMatrix();
