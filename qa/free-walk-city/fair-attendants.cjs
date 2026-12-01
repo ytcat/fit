@@ -19,8 +19,8 @@ for(const mode of ['day','morning','baseline-night','night']){
  assert.deepEqual(L.fairOperatingHours,{activities:'night',attendants:'night',publicPaths:'always',maze:'always'});
  FreeWalkVenueAttendants.mountFair=saved;
  const names=L.fairAttractions.map(a=>a.id),stations=L.fairAttendants;
- assert.equal(names.length,10);assert.equal(stations.length,19);assert.equal(new Set(stations.map(s=>s.id)).size,19);
- assert.equal(stations.filter(s=>s.kind==='stall').length,9);
+ assert.equal(names.length,10);assert.equal(stations.length,15);assert.equal(new Set(stations.map(s=>s.id)).size,15);
+ assert.equal(stations.filter(s=>s.kind==='stall').length,5);
  // Exact centres of the removed structures are open again; the game row
  // footprint and the entrance approach remain checked below.
  const removed=[[82.73,-2.42],[76.96,-13.60],[95.15,-24.13],[76.14,-26.45],[98.80,-6.71]];
@@ -70,13 +70,13 @@ for(const mode of ['day','morning','baseline-night','night']){
    assert.deepEqual(stations,compare);assert.equal(groups(t.scene).length,1);
    const service=groups(t.scene)[0],anchors=service.userData.anchors;
    assert.ok(t.hasFairAttendant('fair-maze')&&t.hasFairAttendant('ferris-wheel'));
-   assert.equal(anchors.length,19);assert.ok(service.userData.stats().species.length>=6);
+   assert.equal(anchors.length,15);assert.ok(service.userData.stats().species.length>=6);
    for(const a of anchors){
     const s=stations.find(s=>s.id===a.id);
     assert.equal(a.yaw,s.yaw);
     assert.ok(G.allowed(a.x,a.z),'grounded actual body: '+s.id);
     const shift=Math.hypot(a.x-s.x*S,a.z-s.z*S);
-    if(s.present){assert.ok(s.present.some(([x,z])=>Math.hypot(a.x-x*S,a.z-z*S)<.001),'shoulder position clear '+s.id+JSON.stringify(s.present.map(([x,z])=>[x,z,G.allowed(x*S,z*S)])))}else assert.ok(shift<=.49&&(['fair-booth-9','ferris-wheel','drop-tower'].includes(s.id)?shift>0:shift===0));
+    if(s.present){assert.ok(s.present.some(([x,z])=>Math.hypot(a.x-x*S,a.z-z*S)<.001),'shoulder position clear '+s.id+JSON.stringify(s.present.map(([x,z])=>[x,z,G.allowed(x*S,z*S)])))}else assert.ok(shift<=.49&&(['ferris-wheel','drop-tower'].includes(s.id)?shift>0:shift===0));
     assert.equal(a.y,G.height(a.x,a.z));
    }
    function distance([ax,az],[bx,bz],x,z){
@@ -91,7 +91,7 @@ for(const mode of ['day','morning','baseline-night','night']){
    for(const a of anchors){
     t.update(.22,{x:a.x,z:a.z},camera);
     const v=t.snapshot().fairAttendants;
-    assert.equal(v.placed,19);assert.ok(v.animated>0&&v.animated<=3&&v.rigPool<=3);
+    assert.equal(v.placed,15);assert.ok(v.animated>0&&v.animated<=3&&v.rigPool<=3);
     assert.ok(service.children.filter(o=>o.isMesh).every(o=>!o.castShadow&&o.userData.fwSolid===false));
     const tri=service.children.filter(o=>o.visible&&o.isMesh).reduce((n,o)=>n+o.geometry.index.count/3*(o.isInstancedMesh?o.count:1),0);
     assert.ok(tri<7000);
@@ -100,5 +100,5 @@ for(const mode of ['day','morning','baseline-night','night']){
    t.park();assert.equal(groups(t.scene).length,0);t.resume(true);assert.equal(groups(t.scene).length,1);
  }
  t.destroy();assert.equal(groups(t.scene).length,0);
- console.log(time+': real 10 approaches, 19 footprints, '+(time==='night'?'all stations staffed, phone cap, park/resume/dispose':'public paths stay walkable, only the paid maze is staffed'));
+ console.log(time+': real 10 approaches, 15 footprints, '+(time==='night'?'all stations staffed, phone cap, park/resume/dispose':'public paths stay walkable, only the paid maze is staffed'));
 }
