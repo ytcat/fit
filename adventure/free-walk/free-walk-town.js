@@ -203,7 +203,12 @@
     const cellOf = (x, z) => { const i = Math.floor((x - field.x0) / CELL), j = Math.floor((z - field.z0) / CELL); return i < 0 || j < 0 || i >= field.nx || j >= field.nz ? -1 : j * field.nx + i; };
     const segs = [];
     for (const s of lay.streets) segs.push({ a: [s.a[0] * S, s.a[1] * S], b: [s.b[0] * S, s.b[1] * S], w: s.w * S, ext: s.w * S / 2 });
-    for (const r of lay.roads) for (let i = 0; i < r.pts.length - 1; i++) segs.push({ a: [r.pts[i][0] * S, r.pts[i][1] * S], b: [r.pts[i + 1][0] * S, r.pts[i + 1][1] * S], w: r.w * S, ext: 0 });
+    for (const r of lay.roads) {
+      // Only authored symmetric pairs are driving centres. A single [0] lane is
+      // a paint/road descriptor and must not turn existing roads into centre traffic.
+      const lanes=r.lanes, laneOffset=lanes?.length===2 && lanes[0]<0 && lanes[1]>0 && Math.abs(lanes[0]+lanes[1])<1e-6 ? lanes[1]*S : undefined;
+      for (let i = 0; i < r.pts.length - 1; i++) segs.push({ a: [r.pts[i][0] * S, r.pts[i][1] * S], b: [r.pts[i + 1][0] * S, r.pts[i + 1][1] * S], w: r.w * S, ext: 0, laneOffset });
+    }
     const seeds = [];
     for (const s of segs) for (const t of [.25, .5, .75]) seeds.push(cellOf(s.a[0] + (s.b[0] - s.a[0]) * t, s.a[1] + (s.b[1] - s.a[1]) * t));
     const walk = C.walkGrid(field.heights, field.nx, field.nz, { step: .32, sea: .15, seeds, erode: 1 });
@@ -282,16 +287,16 @@
     /* ---- districts, landmarks and story waypoints (metres) */
     const near = (x, z) => grid.nearest(x, z, 400) || { x, z };
     // a district starts on its nearest street crossing (open view), the landmark itself is the place to walk to
-    const vehicleSegments = segs.map(s => { const dx = s.b[0] - s.a[0], dz = s.b[1] - s.a[1], l = Math.hypot(dx, dz) || 1, e = s.ext; return { a: [s.a[0] - dx / l * e, s.a[1] - dz / l * e], b: [s.b[0] + dx / l * e, s.b[1] + dz / l * e], w: s.w }; });
-    const roads = C.roadGraph(vehicleSegments, 2.2);
+    const vehicleSegments = segs.map(s => { const dx = s.b[0] - s.a[0], dz = s.b[1] - s.a[1], l = Math.hypot(dx, dz) || 1, e = s.ext; return { a: [s.a[0] - dx / l * e, s.a[1] - dz / l * e], b: [s.b[0] + dx / l * e, s.b[1] + dz / l * e], w: s.w, laneOffset: s.laneOffset }; });
+    const roads = C.roadGraph(vehicleSegments.map(({a,b,w})=>({a,b,w})), 2.2);
     // Keep pedestrian connectivity and waypoints on the existing graph. For
     // movers use only links whose full lane and car footprint miss the plaza.
     // Allow 2.2 m for endpoint snapping; no post-build edge/index remapping.
-    const trafficRoads = C.roadGraph(vehicleSegments.filter(s => GlorylandMap.marketRoadClear(lay.marketFrame, s.a, s.b, (Math.min(s.w / 4, 2.2) + 2.5 + 2.2) / S, S)), 2.2);
+    const trafficRoads = C.roadGraph(vehicleSegments.filter(s => GlorylandMap.marketRoadClear(lay.marketFrame, s.a, s.b, (C.laneOffset(s) + 2.5 + 2.2) / S, S)), 2.2);
     // Longer models need their own market/pavement clearance at the snapped
     // endpoints too; eligibility is retained on the edge and never widened by LOD.
     for (const edge of trafficRoads.edges) {
-      const a=trafficRoads.nodes[edge.a],b=trafficRoads.nodes[edge.b],offset=Math.min(edge.w/4,2.2);
+      const a=trafficRoads.nodes[edge.a],b=trafficRoads.nodes[edge.b],offset=C.laneOffset(edge);
       edge.fleet=Object.keys(C.FLEET).filter(kind=>{
         if(kind==='compact')return true;
         const model={kind},body=C.trafficSize(model);

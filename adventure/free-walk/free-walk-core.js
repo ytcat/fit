@@ -356,9 +356,13 @@
   });
   const trafficSize = car => Object.prototype.hasOwnProperty.call(FLEET, car?.kind) ? FLEET[car.kind] : CAR;
   const bumperSpacing = (car, other) => trafficSize(car).halfLen + trafficSize(other).halfLen + 1.5;
+  // Most roads keep the historical inset. A road with authored symmetric lanes
+  // can provide the measured centre offset in metres, once for both directions.
+  const laneOffset = edge => Number.isFinite(edge.laneOffset) && edge.laneOffset > 0 && edge.laneOffset < edge.w / 2
+    ? edge.laneOffset : Math.min(edge.w / 4, 2.2);
   const roadFits = (edge, vehicle) => {
     if (!edge) return false;
-    const C = trafficSize(vehicle), offset = Math.min(edge.w / 4, 2.2);
+    const C = trafficSize(vehicle), offset = laneOffset(edge);
     return edge.len >= C.halfLen * 2 + 1.0 &&
       C.halfWidth + .11 <= Math.min(offset, edge.w / 2 - offset);
   };
@@ -403,13 +407,14 @@
       const A = nodes[a], B = nodes[b], len = Math.hypot(B.x - A.x, B.z - A.z); if (len < 3) continue;
       if (edges.some(e => (e.a === a && e.b === b) || (e.a === b && e.b === a))) continue;
       const e = { id: edges.length, a, b, len, ux: (B.x - A.x) / len, uz: (B.z - A.z) / len, w: s.w || 6 };
+      if (Number.isFinite(s.laneOffset)) e.laneOffset = s.laneOffset;
       edges.push(e); A.edges.push(e.id); B.edges.push(e.id);
     }
     return { nodes, edges };
   }
   /** Where a car on edge e driving dir (+1 a->b, -1 b->a) is at s metres: position, heading and its lane (right-hand traffic). */
   function lanePose(g, e, dir, s) {
-    const E = g.edges[e], A = g.nodes[dir > 0 ? E.a : E.b], ux = E.ux * dir, uz = E.uz * dir, off = Math.min(E.w / 4, 2.2);
+    const E = g.edges[e], A = g.nodes[dir > 0 ? E.a : E.b], ux = E.ux * dir, uz = E.uz * dir, off = laneOffset(E);
     return { x: A.x + ux * s - uz * off, z: A.z + uz * s + ux * off, ux, uz, rx: -uz, rz: ux, ry: Math.atan2(ux, uz), off, sx: A.x, sz: A.z };
   }
   /** The next street after edge e (driving dir): any other street at the end crossing; a dead end turns back. */
@@ -526,6 +531,6 @@
     return { ...spec, heights, triangle };
   }
   const api = { COPY, LANGS, text, langOf, walkGrid, blockDiscs, keepConnected, grid, velocity, SAVE_PREFIX, LEGACY_KEY, saveKey, serialize, restore, savedWaypoint, legacyPlace,
-    district, STORY_TARGETS, storyTarget, storyMission, ARRIVE, storyWalk, STORY_WALKS, walkFor, walkDue, WALK_PREFIX, walkKey, parseWalk, STEP_TIME, storyTime, busStop, TICKET_KEY, CAR, FLEET, trafficSize, bumperSpacing, roadFits, footprint, carStep, carHits, roadGraph, lanePose, nextEdge, junctionPath, junctionPose, junctionRoom, junctionInsideRoad, overlapsPoint, heightRaster, SPEED: 2.22 };
+    district, STORY_TARGETS, storyTarget, storyMission, ARRIVE, storyWalk, STORY_WALKS, walkFor, walkDue, WALK_PREFIX, walkKey, parseWalk, STEP_TIME, storyTime, busStop, TICKET_KEY, CAR, FLEET, trafficSize, bumperSpacing, laneOffset, roadFits, footprint, carStep, carHits, roadGraph, lanePose, nextEdge, junctionPath, junctionPose, junctionRoom, junctionInsideRoad, overlapsPoint, heightRaster, SPEED: 2.22 };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.FreeWalkCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

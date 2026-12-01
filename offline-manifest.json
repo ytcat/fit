@@ -1,5 +1,5 @@
 {
-  "version": "v2180-20261201CityGround1",
+  "version": "v2181-20261201CoastLanes1",
   "urls": [
     "./index.html",
     "./fight-iq-content.json",
@@ -142,7 +142,7 @@
     "./adventure/story/mop-game.js?v=20261123lang",
     "./adventure/story-flow.js?v=20261129stockroom12",
     "./adventure/oldtown.js?v=20261201GymContinuity1",
-    "./adventure/free-walk/free-walk-core.js?v=20261130StreetQA212",
+    "./adventure/free-walk/free-walk-core.js?v=20261201CoastLanes1",
     "./adventure/free-walk/free-walk-look.js?v=20261125wt1",
     "./adventure/free-walk/city-storefronts.js?v=20261127city2",
     "./adventure/free-walk/midnight-pier.js?v=20261127city1",
@@ -157,7 +157,7 @@
     "./adventure/free-walk/free-walk-bus.js?v=20261129bus1",
     "./adventure/free-walk/street-bins.js?v=20261130StreetPass212",
     "./adventure/free-walk/shore-angler.js?v=20261201ShoreAngler1",
-    "./adventure/free-walk/free-walk-town.js?v=20261201ShoreAngler1",
+    "./adventure/free-walk/free-walk-town.js?v=20261201CoastLanes1",
     "./adventure/free-walk/free-walk-nav.js?v=20261201FairBrickRun1",
     "./adventure/free-walk/fair-maze.js?v=20261130cityArt209",
     "./adventure/free-walk/fair-boxing-game.js?v=20261130FairSkill2",
