@@ -6,8 +6,8 @@
   };
   const languages = { en: 'English', he: 'עברית', ru: 'Русский' };
   const entries = ['adventure', 'train', 'fight', 'world', 'learn'];
-  const HOME_SELECTION_MS = 1000;
-  let dialog = null, view = 'home', pendingHomeChoice = null;
+  const MENU_SELECTION_MS = 1000;
+  let dialog = null, view = 'home', pendingChoice = null;
   const career = () => window.app.engine.career;
   const store = () => window.ringfighterGame.store;
 
@@ -91,14 +91,14 @@
     node.addEventListener('click', action);
     return node;
   }
-  function clearHomeChoice() {
-    if (!pendingHomeChoice) return;
-    window.clearTimeout(pendingHomeChoice.timer);
-    pendingHomeChoice.row.classList.remove('is-selected');
-    pendingHomeChoice = null;
+  function clearChoice() {
+    if (!pendingChoice) return;
+    window.clearTimeout(pendingChoice.timer);
+    pendingChoice.row.classList.remove('is-selected');
+    pendingChoice = null;
   }
   function close() {
-    clearHomeChoice();
+    clearChoice();
     const open = dialog;
     dialog = null;
     open?.close();
@@ -132,15 +132,15 @@
   function menuRow(label, action, delayed = false) {
     const node = button('', 'first-menu-choice', () => {
       if (!delayed) { action(); return; }
-      if (pendingHomeChoice || view !== 'home' || !dialog?.open) return;
-      const origin = dialog;
+      if (pendingChoice || !dialog?.open || !node.isConnected) return;
+      const origin = dialog, originView = view;
       node.classList.add('is-selected');
       const timer = window.setTimeout(() => {
-        if (pendingHomeChoice?.row !== node) return;
-        clearHomeChoice();
-        if (dialog === origin && origin.open && node.isConnected && view === 'home') action();
-      }, HOME_SELECTION_MS);
-      pendingHomeChoice = { row: node, timer };
+        if (pendingChoice?.row !== node) return;
+        clearChoice();
+        if (dialog === origin && origin.open && node.isConnected && view === originView) action();
+      }, MENU_SELECTION_MS);
+      pendingChoice = { row: node, timer };
     });
     const title = make('span', '', label);
     title.dir = 'auto';
@@ -150,7 +150,7 @@
     return node;
   }
   function draw(page = 'home', focus = false) {
-    clearHomeChoice();
+    clearChoice();
     view = page;
     const lang = labels[window.app.lang] ? window.app.lang : 'en';
     const words = labels[lang];
@@ -213,7 +213,7 @@
       if(page==='adventure'){
         back.classList.add('first-menu-adventure-back');
         const status=make('p','first-menu-notice');status.setAttribute('role','status');message(status);
-        const go=menuRow(words.continueGame,()=>enter('adventure',{resumePosition:true}));
+        const go=menuRow(words.continueGame,()=>enter('adventure',{resumePosition:true}),true);
         const fresh=menuRow(words.newGame,async()=>{
           if(fresh.disabled)return;
           fresh.disabled=go.disabled=back.disabled=true;
@@ -222,7 +222,7 @@
             await career().forkAdventure();enter('adventure',{freshAdventure:true});
           }
           catch(err){fresh.disabled=go.disabled=back.disabled=false;message(status,errorCopy(words,err));}
-        });
+        },true);
         go.dataset.adventureAction='continue';fresh.dataset.adventureAction='new';
         scene.append(back);choices.append(go,fresh,status);
       }else{
@@ -250,7 +250,7 @@
     dialog.dir = 'ltr';
     dialog.addEventListener('cancel', event => {
       event.preventDefault();
-      if (pendingHomeChoice) clearHomeChoice();
+      if (pendingChoice) clearChoice();
       else if (view !== 'home') { if(!dialog.querySelector('[data-adventure-action=new]:disabled'))draw('home',true); }
       else resume();
     });
