@@ -50,3 +50,43 @@ for(const time of ['morning','night']){
  t.destroy();
 }
 console.log('PASS 4 linked district crossings, 48 traversals across morning and night, flush coastal refuges, existing targets');
+
+// Follow the real dotted route and movement with one seeded approaching car.
+const C=FreeWalkCore,Nav=require('../../adventure/free-walk/free-walk-nav.js');let Q;
+const t=FreeWalkTown.build({renderer:{domElement:{height:852},capabilities:{getMaxAnisotropy:()=>1}},time:'morning',quality:'low',defer:true,trafficProbe:api=>Q=api});
+const g=t.grid,G=t.trafficRoads,S=t.S,c=t.map.layout.sidewalkCrossings.find(c=>c.coastLink===68.55),X=c.coastLink*S;
+const [start,target]=c.ends.map(e=>({x:e.walk[0]*S,z:e.walk[1]*S})),route=Nav.planner(g,t.roads).find(start,target);
+assert.ok(route,'route exists');
+const interp=z=>route.points.slice(1).flatMap((b,i)=>{const a=route.points[i],dz=b.z-a.z,k=(z-a.z)/dz;return dz&&k>=0&&k<=1?[a.x+k*(b.x-a.x)]:[]});
+const refuge=interp(26*S);
+assert.ok(refuge.some(x=>Math.abs(x-X)<.75*S),'dotted route uses the actual paved refuge');
+const lanes=[];
+for(const e of G.edges)for(const dir of [1,-1]) {
+ const a=C.lanePose(G,e.id,dir,0),b=C.lanePose(G,e.id,dir,e.len);
+ if(Math.abs(a.z-b.z)>.2 || a.z<26.3*S||a.z>30.8*S)continue;
+ const s=(X-a.x)/(b.x-a.x)*e.len;
+ if(s>17&&s<e.len-14)lanes.push({s,e:e.id,dir,z:a.z});
+}
+assert.ok(lanes.length,'real lane through first leg');
+const l=lanes[0],p={...start,dist:0};
+const dt=.04;
+function advance(to,how=2.1) {
+ let steps=0,stopped=0;
+ while(Math.abs(to-p.z)>.04 && steps++<600){
+  if(Q.cars()[0]?.waiting)stopped++;
+  Q.step(dt,p);
+  g.move(p,0,Math.sign(to-p.z)*Math.min(how,Math.abs(to-p.z)/dt),dt,t.blocked,'straight');
+ }
+ assert.ok(steps<600,'reaches the next leg without entering a car');
+ return {steps,stopped};
+}
+Q.seed([]);
+const before=advance(26*S),refugePos={...p};
+assert.ok(Math.abs(refugePos.z-26*S)<.04 && !t.blocked(p.x,p.z),'wait on the clear paved refuge');
+Q.seed([{kind:"compact",e:l.e,dir:l.dir,s:l.s-10,speed:4.8,cruise:4.8}]);
+for(let i=0;i<25;i++)Q.step(dt,p);
+const during=advance(l.z+.9,1.7), after=advance(target.z);const car=Q.cars()[0];
+console.log(JSON.stringify({routeDistance:route.distance,refugeMapX:refuge.map(x=>x/S),before,during,after,refugePos,final:p,car:{wait:car.waiting,s:car.s,e:car.e},leg:l}));
+assert.ok(during.stopped>0,'approaching car yielded during the crossing');
+assert.ok(!car.waiting&&car.s>l.s,"car continues when player clears");
+t.destroy();

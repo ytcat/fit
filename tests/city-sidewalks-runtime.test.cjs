@@ -31,7 +31,7 @@ try{
     }
     for(const e of ends)districts.add(e.district);
   }
-  assert.deepEqual([...districts].sort(),['downtown','market','neon','oldtown','park']);
+  assert.deepEqual([...districts].sort(),['downtown','market','neon','oldtown','park','seafront']);
   assert.ok(Object.values(targets).every(p=>grid.allowed(p.x,p.z)));
   console.log('production walking grid:',crossings.length,'marked crossings,',crossings.length*2,'movement transfers');
 }finally{town.destroy();}
