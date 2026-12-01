@@ -13,7 +13,7 @@ const renderer={domElement:{height:852},capabilities:{getMaxAnisotropy:()=>1}},r
 const groups=scene=>scene.children.filter(o=>/^Fair (night attendants|maze daytime attendant)$/.test(o.name));
 let compare=null,unattended=null;
 require('../../adventure/free-walk/fair-arcade-entry.js');
-for(const time of ['morning','night']){
+for(const time of ['morning','day','evening','night']){
  const t=run(time),{grid:g, S, map}=t,b=FairArcadeEntry.points(t);
  const rows=t.scene.getObjectByName('Fair kiosks collision').userData.rows;
  assert.equal(rows.length,5,'one physical attraction per theme, not nine stands');
@@ -60,7 +60,7 @@ for(const time of ['morning','night']){
   assert.ok(g.allowed(at.x,at.z),'lead-in aisle is walkable: '+p.game);
   for(let n=0;n<32;n++)g.move(at,-fx*2.2*30/32,-fz*2.2*30/32,1/30,t.blocked);
   assert.ok(Math.hypot(at.x-p.x,at.z-p.z)<.14,'native collision portal from aisle '+p.game);
-  assert.equal(t.hasFairAttendant(p.station),time==='night');
+  assert.equal(t.hasFairAttendant(p.station),true);
  }
  t.destroy();
 }

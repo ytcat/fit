@@ -31,7 +31,7 @@ const read=(path,old)=>old?cp.execFileSync('git',['show',baseline+':'+path],{enc
         take(name+'-front',x+fx*1.28,z+fz*1.28,x,z,1.16);
         take(name+'-quarter',x+fx*1.35+sx*.50,z+fz*1.35+sz*.50,x,z,1.16);
       }
-      const a1=t.scene.getObjectByName('Fair night attendants')?.userData.anchors.find(a=>a.id==='fair-booth-'+(i+1));
+      const a1=(t.scene.getObjectByName('Fair attendants')||t.scene.getObjectByName('Fair night attendants'))?.userData.anchors.find(a=>a.id==='fair-booth-'+(i+1));
       if(a1&&name==='boxing'){
         const ax=a1.x/S,az=a1.z/S;
         take('operator-front',ax+fx*1.65,az+fz*1.65,ax,az,1.34);
@@ -58,9 +58,9 @@ const read=(path,old)=>old?cp.execFileSync('git',['show',baseline+':'+path],{enc
    delete info.images;fs.writeFileSync(out+'/'+[version,time,lang].join('-')+'.json',JSON.stringify(info,null,2));await p.close();
   }
   const a=JSON.parse(fs.readFileSync(out+'/before-night-en.json')),d=JSON.parse(fs.readFileSync(out+'/after-night-en.json'));
-  assert.deepEqual(a.aerial,d.aerial,'original 3D map buffers unchanged');assert.equal(a.operators.placed-d.operators.placed,4);
+  assert.deepEqual(a.aerial,d.aerial,'original 3D map buffers unchanged');assert.equal(a.operators.placed,d.operators.placed,'no station removed at night');assert.equal(d.operators.placed,15,'all existing operators remain staffed');
   assert.deepEqual(a.entries,d.entries,'all playable approach markers and metadata unchanged');
-  assert.deepEqual(a.rows.slice(0,5),d.rows,'canonical station centres unchanged; four duplicate physical stands removed');
+  assert.deepEqual(a.rows,d.rows,'canonical station centres unchanged in this release');
   console.log('PASS real WebGL 393×852 matched proof: day/night, English/Hebrew/Russian, natural gate lane; original 3D map buffers match');
  }finally{await b.close();s.closeAllConnections();s.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

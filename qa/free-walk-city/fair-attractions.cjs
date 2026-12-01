@@ -114,7 +114,7 @@ const dir=process.argv[2],mode=process.argv[3]||'day';
   assert.ok(stats.gates.outsideIn&&stats.gates.insideOut);assert.ok(stats.width.every(x=>x>=1.32&&x<=2.82));assert.ok(stats.wallY>3.2);
   assert.equal(stats.routes.length,10);assert.equal(stats.attendantSpots.length,15);
   assert.equal(stats.attendantPlacements.filter(a=>a.kind==='stall').length,5);
-  assert.ok(stats.localized&&stats.operating.activities==='night'&&stats.operating.attendants==='night');
+  assert.ok(stats.localized&&stats.operating.activities==='always'&&stats.operating.attendants==='always');
   assert.ok(stats.routes.every(a=>a.steps>1&&a.clear),'physical routes must reach each entrance');
   assert.ok(stats.attendantSpots.every(a=>a[1]),'all attendant positions stand on real ground outside the wall collision');
   if(dir){

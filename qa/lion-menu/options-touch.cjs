@@ -42,6 +42,11 @@ const words={
   const options=p.locator('dialog.game-player-options[open]');
   const tap=loc=>loc.tap({timeout:2500});
   await p.evaluate(()=>{GameModes.attach();GameMainMenu.show();window.originalScene=document.querySelector('.first-menu-scene');});
+  assert.equal(await p.evaluate(()=>document.activeElement?.classList.contains('first-menu-art')),true);
+  assert.equal(await home.locator('[data-entry=adventure]').evaluate(el=>el.matches(':focus-visible')),false);
+  await p.keyboard.press('Tab');
+  assert.equal(await home.locator('[data-entry=adventure]').evaluate(el=>el.matches(':focus-visible')),true);
+  assert.notEqual(await home.locator('[data-entry=adventure]').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
   const adventurePage=async()=>{
    await tap(home.locator('[data-entry=adventure]'));await p.clock.fastForward(1010);
    await adventure.waitFor();

@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict'),{chromium}=require('playwright'),{serve}=require('./serve.cjs');
 const {CareerStore}=require('../../career-progress.js'),A=require('../../adventure-progress.js'),C=require('../../adventure/free-walk/free-walk-core.js');
 (async()=>{
- const daytime=process.env.GOTR_FAIR_DAY==='1';
+ const look=process.env.GOTR_FAIR_HOUR||(process.env.GOTR_FAIR_DAY==='1'?'morning':'night'),daytime=look!=='night';
  const deployed=process.env.GOTR_FAIR_QA_URL,expected=process.env.GOTR_FAIR_QA_EXPECT;
  const server=deployed?null:await serve();
  const gameUrl=deployed||'http://127.0.0.1:'+server.address().port+'/?gfx=low';
@@ -25,14 +25,14 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await p.waitForFunction(()=>!!window.FreeWalk&&window.app?.engine?.coach?.anatomy,null,{timeout:95000});
   if(expected) assert.equal(await p.evaluate(()=>window.APP_VERSION?.number),expected);
   if(process.env.GOTR_FAIR_INPUT_ONLY)await p.evaluate(()=>{app.engine.renderer.render=()=>{};const open=FreeWalkTown.build;FreeWalkTown.build=(...a)=>{const t=open(...a);t.ready=async()=>true;return t;};});
-  if(daytime)await p.evaluate(()=>FreeWalk.open({start:'resume',look:'morning'}));
+  if(daytime)await p.evaluate(look=>FreeWalk.open({start:'resume',look}),look);
   else await p.locator('.first-menu [data-entry=adventure]').tap({timeout:70000});
   if(!daytime)await p.locator('.first-menu [data-adventure-action=continue]').tap({timeout:70000});
   const snap=()=>p.evaluate(()=>FreeWalk.snapshot()),wallet=()=>p.evaluate(()=>ringfighterGame.store.wallet().coins);
   await p.waitForFunction(()=>!!FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy,null,{timeout:110000});
   const boot = await snap();
   console.log('street ready',boot.time,boot.story,boot.s,boot.fairSkillEntries);
-  assert.equal(boot.fairSkillEntries.filter(x=>daytime?x.closedVisible:x.visible).length,4);
+  assert.equal(boot.fairSkillEntries.filter(x=>x.visible).length,4);
   const show=n=>p.locator('.fw-arcade').getByRole('button',{name:n,exact:true});
   const walkFromMainAisle=async(place,title)=>{
    // Station 5 faces the main north/south public aisle; cross it from its west edge.
@@ -58,7 +58,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
     assert.ok(Math.hypot(start.x-at.x,start.z-at.z)>2);
     assert.ok(Math.hypot(place.x-at.x,place.z-at.z)<1.33);
     assert.equal(await wallet(),coins,'walking from the aisle never charges a ticket');
-    console.log('PASS High Striker approach from the public aisle',daytime?'daytime, blocked':'night, available',start,at);
+    console.log('PASS High Striker approach from the public aisle',look,start,at);
    } catch(e) {
     console.error('High Striker approach',start,place,await p.evaluate(()=>({p:FreeWalk.snapshot().s,yaw:FreeWalk.snapshot().yaw,walk:FreeWalk.snapshot().walk,blocked:document.querySelector('.fw-stick')?.classList.contains('blocked'),title:document.querySelector('.fw-arcade-title')?.textContent})));
     throw e;
@@ -66,19 +66,14 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
    await p.waitForTimeout(400);
    assert.ok(await p.locator('.fw-arcade').isVisible());
   };
-  const prompts=[['boxing-machine','The Midnight Bell','.fair-punch-hit'],['high-striker','High Striker','.fair-striker-hit']];
-  assert.equal(boot.time,daytime?'morning':'night');
-  for(const [game,title,button] of prompts) {
+  const prompts=[['duck-targets','Duck Targets','.fd-tag','.fd-exit'],['basket-toss','Three Basket Toss','.fb-stage canvas','.fb-exit'],['boxing-machine','The Midnight Bell','.fair-punch-hit'],['high-striker','High Striker','.fair-striker-hit']];
+  assert.equal(await p.evaluate(()=>FreeWalk.qa.town.map.time),look);
+  for(const [game,title,button,exit] of prompts) {
    const place=boot.fairSkillEntries.find(e=>e.game===game);
    if(game==='high-striker')await walkFromMainAisle(place,title);
    else assert.ok(await p.evaluate(a=>FreeWalk.qa.teleport(a.x,a.z),place));
    await p.waitForFunction(t=>document.querySelector('.fw-arcade-title')?.textContent===t,title);
    const street=(await snap()).s, before=await wallet();
-   if (daytime) {
-    assert.ok(await p.getByText('Closed. Opens during night chapters or missions.',{exact:true}).isVisible());
-    assert.equal(await show('Play').count(),0);assert.equal(await wallet(),before);
-    continue;
-   }
    if(process.env.OUT)await p.screenshot({path:process.env.OUT+'/street-'+game+'.png'});
    await show('Play').tap();assert.equal(await wallet(),before);
    await show('Cancel').tap();assert.equal(await wallet(),before);
@@ -88,11 +83,11 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
    assert.equal(await wallet(),before-5);
    assert.equal((await snap()).arcadeOpen,true);
    if(process.env.OUT)await p.screenshot({path:process.env.OUT+'/paid-'+game+'.png'});
-   await p.locator('.fw-arcade-game button').filter({hasText:/Back to fair/i}).first().tap();
+   await (exit?p.locator(exit):p.locator('.fw-arcade-game button').filter({hasText:/Back to fair/i}).first()).tap();
    await p.waitForFunction(()=>!FreeWalk.snapshot().arcadeOpen);
    assert.deepEqual((await snap()).s,street);assert.equal(await wallet(),before-5);
   }
   assert.deepEqual(errors,[]);
-  console.log(daytime?'PASS both daytime approaches show closed, with no entry action or debit':'PASS night native street-to-game touch; two virtual tickets, no charges on approach or cancel, same pose on return');
+  console.log('PASS '+look+' native touch: four independent 5-coin Fair games, no charges on approach or cancel, same pose on return');
  }finally{await b.close();if(server){server.closeAllConnections();await new Promise(r=>server.close(r));}}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -124,6 +124,7 @@
 .adv-live-map .adv-map-zoom{width:44px;min-height:44px;font-weight:800;font-size:19px}
 .adv-live-actions .adv-chip{white-space:normal;overflow-wrap:anywhere;line-height:1.14;height:auto}
 .adv-live-actions .adv-live-go{background:#a1e2ce;color:#102630;border-color:#c7ffe9}
+.adv-live-actions .adv-live-direct{background:#223947;color:#d8fbf1;border-color:#78b6a7}
 .adv-live-actions .adv-chip[hidden]{display:none}
 .adv-live-map .adv-nav-pin{width:46px;height:46px;min-height:46px;display:grid;place-items:center;border:0;padding:0;background:transparent;box-shadow:none;border-radius:50%;color:#effbf7}
 .adv-nav-pin .adv-pin-icon{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#172c3a99;border:0;box-shadow:0 2px 5px #0d182655;pointer-events:none}

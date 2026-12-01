@@ -200,6 +200,10 @@
       const art = make('div', 'first-menu-art');
       art.setAttribute('role', 'img');
       art.setAttribute('aria-label', 'Glory of the Ring');
+      // Open the modal on its artwork rather than preselecting Adventure.
+      // The first real Tab still goes to Adventure and retains focus styling.
+      art.tabIndex = -1;
+      art.setAttribute('autofocus', '');
       art.append(make('span', 'first-menu-gym-ceiling'), make('span', 'first-menu-logo-overlay'), logoChromaKey());
       const profile = make('div', 'first-menu-home-profile');
       const name = make('span', 'first-menu-player-name', window.CareerProgress.displayName(store().current(), lang));
@@ -240,7 +244,7 @@
     }
     dialog.dataset.menuPage = page;
     dialog.classList.toggle('first-menu-settings-open', page === 'settings');
-    if (focus) (back || dialog.querySelector('[data-entry=adventure]'))?.focus({preventScroll:true});
+    if (focus) (back || dialog.querySelector('.first-menu-art'))?.focus({preventScroll:true});
   }
   function show() {
     if (!window.ringfighterGame?.store || !window.GameModes) return false;
@@ -257,6 +261,8 @@
     draw();
     document.body.append(dialog);
     dialog.showModal();
+    const art=dialog.querySelector('.first-menu-art');
+    if(art&&document.activeElement!==art)art.focus({preventScroll:true});
     return true;
   }
   let optionsBox = null;

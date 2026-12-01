@@ -48,6 +48,8 @@ const out=process.argv[2], reduced=process.argv.includes('--reduced');
   await p.waitForFunction(()=>window.loaderQA?.release&&document.querySelector('.fw-town-progress')?.value===30,null,{timeout:120000});
   assert.equal(await p.locator('.fw-town-glove').count(),2);
   assert.equal(await p.locator('.fw-town-cord').count(),1);
+  assert.ok(await p.locator(".fw-town-spin").isVisible());
+  assert.equal(await p.locator(".fw-town-render").count(),0,"rejected art is not mounted");
   console.log('Actual loader paused at 30 percent');
   for(const [l,title] of [['en','Building the town…'],['he','בונים את העיר…'],['ru','Строим город…'],['en','Building the town…']]){
    await p.evaluate(l=>app.setLanguage(l),l);

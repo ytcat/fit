@@ -21,7 +21,7 @@ const base='http://127.0.0.1:9950/', root=path.resolve(__dirname,'../..');
    const d=window.db=new CareerProgress.CareerStore(localStorage);
    if(first){const p=await d.withWrite(()=>d.create('Hammer QA'));await d.awardAsync({id:'hammer-fixture-reward',profileId:p.id,species:'lion',mode:'rope',seconds:60,jumps:98});}
    const scene=new THREE.Scene(),host=document.querySelector('main');
-   window.town={S:3,grid:{allowed:()=>true,top:()=>0,height:()=>0},map:{layout:{fairAttendants:[{id:'fair-booth-5',theme:'high-striker',yaw:0,x:.41,z:-.59}]}},blocked:()=>false,hasFairAttendant:()=>true,night:false,scene};
+   window.town={S:3,grid:{allowed:()=>true,top:()=>0,height:()=>0},map:{layout:{fairOperatingHours:{activities:'always'},fairAttendants:[{id:'fair-booth-5',theme:'high-striker',yaw:0,x:.41,z:-.59}]}},blocked:()=>false,hasFairAttendant:()=>true,night:false,scene};
    const position=FairArcadeEntry.points(town)[0];
    window.arcade=FairArcadeEntry.mount({host,town,store:d,lang:()=>lang,position:()=>position,available:()=>true,freeze:on=>{host.dataset.freeze=on;}});
    window.dispatchEvent(new Event('resize'));arcade.tick();setInterval(arcade.tick,50);
@@ -40,9 +40,10 @@ const base='http://127.0.0.1:9950/', root=path.resolve(__dirname,'../..');
  assert.equal(previous.state,'won');
  const start=await coins(p);
  await p.getByText('מבחן הפטיש',{exact:true}).waitFor();
- await p.getByText('סגור.',{exact:false}).waitFor();
- assert.equal(await p.locator('.fw-arcade-enter').isVisible(),false);assert.equal(await coins(p),start);
+ // The Fair now operates all day: the same entry must be available before and after nightfall.
+ await p.locator('.fw-arcade-enter').waitFor({state:'visible'});assert.equal(await coins(p),start);
  await p.evaluate(()=>{town.night=true;arcade.tick();});
+ await p.locator('.fw-arcade-enter').waitFor({state:'visible'});
  await p.locator('.fw-arcade-enter').tap();
  assert.equal(await coins(p),start);await p.locator('.fw-arcade-cancel').tap();assert.equal(await coins(p),start);
  await p.locator('.fw-arcade-enter').tap();await p.locator('.fw-arcade-enter').tap();

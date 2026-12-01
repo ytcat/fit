@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {chromium}=require('playwright'),{serve}=require('./serve.cjs'),{CareerStore}=require('../../career-progress.js');
 const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
 (async()=>{
- const baseline=process.argv[2]==='baseline';
+ const baseline=process.argv[2]==='baseline', turnBase=process.argv[2]==='turn-baseline';
  const server=await serve(),browser=await chromium.launch({executablePath:process.env.GOTR_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--enable-unsafe-swiftshader']});
  try{
   const page=await browser.newPage({viewport:{width:393,height:852},hasTouch:true,isMobile:true,serviceWorkers:'block'});
@@ -13,14 +13,14 @@ const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
   assert.ok((await profile.actionAsync({type:'adventure',adventure:'story',step:'dream_arrival'})).ok);
   await page.addInitScript(({key,value})=>{if(!localStorage.getItem(key))localStorage.setItem(key,value);localStorage.setItem('shadowbox-language','en');},{key:profile.key,value:data.get(profile.key)});
   const source='adventure/free-walk/free-walk.js';
-  const src=baseline?require('node:child_process').execFileSync('git',['show','4710b59f:'+source],{encoding:'utf8'}):fs.readFileSync(path.resolve(__dirname,'../../'+source),'utf8');
+  const src=(baseline||turnBase)?require('node:child_process').execFileSync('git',['show',(turnBase?'113bd4ab':'4710b59f')+':'+source],{encoding:'utf8'}):fs.readFileSync(path.resolve(__dirname,'../../'+source),'utf8');
   const body=src.replace('function frame(delta) {','function frame(delta) { if(window.stickManualFrame) return;');
   const tail=body.lastIndexOf('})();');
   assert.ok(tail>0);
   // Only the measuring lane controls frame time. Inputs and layout are native.
   const measure=`window.followHudProbe={
     reset(x,z){const R=run; window.stickManualFrame=true;Object.assign(R.s,{x,z,walking:false});Object.assign(R,{yaw:0,camYaw:0,camOffset:0,camVX:0,camVZ:0,touchPace:null,touchAim:null,moveBasis:null});R.center.set(x,R.town.grid.height(x,z)+1.25,z);place(true);},
-    tick(n){const R=run;let ms=Math.max(performance.now(),this.ms||0);for(let k=0;k<n;k++)step(1/60,ms+=1000/60,false);this.ms=ms;return {v:Math.hypot(R.camVX,R.camVZ),x:R.s.x,z:R.s.z,yaw:R.camYaw,analog:[...R.analog]};},
+    tick(n){const R=run;let ms=Math.max(performance.now(),this.ms||0);for(let k=0;k<n;k++)step(1/60,ms+=1000/60,false);this.ms=ms;return {v:Math.hypot(R.camVX,R.camVZ),x:R.s.x,z:R.s.z,yaw:R.camYaw,basis:R.moveBasis?.yaw,vx:R.camVX,vz:R.camVZ,analog:[...R.analog]};},
     frame(){run.e.renderer.render(run.town.scene,run.camera);}
   };`;
   await page.route('**/free-walk.js?*',r=>r.fulfill({contentType:'text/javascript',body:body.slice(0,tail)+measure+body.slice(tail)}));
@@ -30,8 +30,12 @@ const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
    await route.fulfill({contentType:'text/javascript',body:source.slice(0,i)+qa+source.slice(i)});
   });
   await page.goto('http://localhost:'+server.address().port+'/?gfx=low',{waitUntil:'domcontentloaded',timeout:80000});
-  await page.locator('.first-menu [data-entry=adventure]').tap({timeout:80000});
-  await page.locator('.first-menu [data-adventure-action=continue]').tap({timeout:80000});
+  for(const target of ['.first-menu [data-entry=adventure]','.first-menu [data-adventure-action=continue]']){
+   const entry=page.locator(target);
+   await entry.waitFor({state:'visible',timeout:160000});
+   if(turnBase || process.argv[2]==='turn-candidate')await entry.evaluate(e=>e.click());
+   else await entry.tap({timeout:80000});
+  }
   try { await page.waitForFunction(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy,null,{timeout:95000}); }
   catch(error){
    console.log('Boot state',await page.evaluate(()=>({open:[...document.querySelectorAll('dialog[open]')].map(x=>[x.className,x.innerText.slice(0,90)]),city:window.FreeWalk?.snapshot(),film:window.DreamScenes?.playing,profile:window.ringfighterGame?.store?.current()?.id})).catch(e=>e.message),errors);
@@ -74,6 +78,37 @@ const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
    assert.ok(settled.v<.0001&&settled.analog.every(x=>x===0),'release catches no stuck pointer state');
    console.log('Native gesture',dx,dy,JSON.stringify(result));
    return {...result,dx:result.x-clear.x,dz:result.z-clear.z};
+  }
+  if(turnBase || process.argv[2]==='turn-candidate'){
+   async function transition(point,dx,dy,centerPause=false){
+    await reset();
+    await touch('touchStart',[[1,point]]);await touch('touchMove',[[1,point,-45,0]]);
+    const before=await stepMany(66);
+    if(centerPause){await touch('touchMove',[[1,point]]);await stepMany(12);}
+    await touch('touchMove',[[1,point,dx,dy]]);
+    const first=await stepMany(1), rows=[first];
+    for(let i=0;i<42;i++)rows.push(await stepMany(1));
+    await touch('touchEnd',[]);await stepMany(24);
+    const hd=r=>Math.atan2(r.vx,r.vz), from=hd(before);
+    const moving=rows.filter(r=>r.v>.01), bearings=moving.map(hd);
+    assert.ok(bearings.length>35);
+    const history=centerPause?bearings:[from,...bearings];
+    return {final:angle(hd(rows.at(-1)),from),camera:angle(before.yaw,rows.at(-1).yaw),
+     basis:angle(before.basis,rows.at(-1).basis),max:Math.max(...history.slice(1).map((h,i)=>angle(h,history[i])))};
+   }
+   const small=await transition(L,-9,-8),float=await transition(floating,-9,-8),
+    centered=await transition(L,-9,-8,true), deliberate=await transition(L,48,0);
+   const report={small,float,centered,deliberate};console.log('Native street turn report',JSON.stringify(report));
+   if(process.argv[3])fs.writeFileSync(process.argv[3],JSON.stringify(report,null,2));
+   for(const g of [small,float]){
+    if(turnBase)assert.ok(g.basis>1 && g.max>.65,'baseline relatches and changes bearing abruptly');
+    else assert.ok(g.max<.08&&g.basis<.003&&g.final>.50&&g.final<1.0,'light turn bends to intended angle without relatch');
+   }
+   if(!turnBase){
+    assert.ok(centered.basis<.003&&centered.final>.50&&centered.final<1,'neutral within same contact keeps axes');
+    assert.ok(deliberate.max<.16&&deliberate.basis>1&&deliberate.final>1.4,'full deliberate turn still responds and re-aims');
+   }
+   assert.deepEqual(errors,[]);return;
   }
   const dead=await hold(L,3,2),small=await hold(L,9,0),float=await hold(floating,-9,0),
     back=await hold(L,0,17),forward=await hold(L,0,-17),drift=await hold(L,13,-43,48),
