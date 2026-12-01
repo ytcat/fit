@@ -50,13 +50,16 @@ const old=cp.execFileSync('git',['show',prior+':'+path],{encoding:'utf8'}),sourc
    }
   }
   const removed=['cider-cart','sweet-cart','prize-counter','photo-cart','ride-tickets'];
+  const retiredDuplicateStands=['fair-booth-6','fair-booth-7','fair-booth-8','fair-booth-9'];
   for(const time of ['day','night']){
    const before=proof.before[time],after=proof.after[time];
    assert.ok(!before.ring&&after.ring&&after.touch);
    assert.deepEqual(before.aerialGeometry,after.aerialGeometry);
    assert.deepEqual(before.aerialIds,after.aerialIds);
    assert.ok(after.amberPixels>before.amberPixels+350,'marker visibly amber in '+time);
-   assert.deepEqual(before.ids.filter(x=>!removed.includes(x)),after.ids);
+   assert.deepEqual(before.ids.filter(x=>!removed.includes(x)&&!retiredDuplicateStands.includes(x)),after.ids);
+   assert.deepEqual(after.ids.filter(x=>x.startsWith('fair-booth-')),['fair-booth-1','fair-booth-2','fair-booth-3','fair-booth-4','fair-booth-5']);
+   for(const id of retiredDuplicateStands)assert.ok(before.ids.includes(id)&&!after.ids.includes(id)&&after.aerialIds.includes(id));
    for(const id of removed)assert.ok(before.ids.includes(id)&&!after.ids.includes(id));
    // The walking approach alone detours around the newly lit teal-tent verge.
    // Keep every other route and all original overhead geometry byte-exact.
