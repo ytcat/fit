@@ -388,6 +388,49 @@
   }
 
   /* ---------------------------------------------------------------- Brick: bulldog heavyweight */
+  // Upper-body-only fit to the textured bulldog. Keep the inherited rig,
+  // joints, waist/shorts closure, wrist cuff and every animation unchanged.
+  function brickHeavyweight(p) {
+    const x = p.x, ax = Math.abs(x), y = p.y, z = p.z, s = x < 0 ? -1 : 1;
+    const top = band(y, 1.28, 1.74, .095), front = smooth((z - .025) / .14), back = smooth((-z - .015) / .12);
+    const shoulder = bell(ax, .39, .14) * band(y, 1.45, 1.73, .10);
+    const torso = top * (1 - smooth((ax - .27) / .15));
+    p.x += x * .095 * torso + s * .039 * shoulder;
+    const pec = bell(ax, .155, .105) * bell(y, 1.555 - .031 * smooth(ax / .25), .11) * front * top;
+    const lat = bell(ax, .17, .145) * bell(y, 1.49, .19) * back * top;
+    p.z += .060 * pec - .046 * lat;
+    // A smooth, shallow lower pec fold and separate scapular masses; not a
+    // line drawn across the chest. Taper below the ribs and above the collar.
+    p.z -= .008 * bell(y, 1.435 + .025 * smooth(ax / .23), .025) * bell(ax, .15, .095) * front;
+    p.y += .017 * bell(ax, .16, .11) * bell(y, 1.724, .053) * (1 - front * .6);
+    // No horizontal ridge at the top of the traps. The center rear surface
+    // ramps inward to the nape, while the wider scapulae retain their mass.
+    p.z += .010 * bell(ax, 0, .166) * bell(y, 1.744, .066) * back;
+    p.z -= .013 * bell(ax, .086, .11) * band(y, 1.66, 1.79, .066) * back;
+    const arm = .18 * bell(ax, .525, .142) * band(y, 1.41, 1.76, .10)
+      + .075 * bell(ax, .705, .10) * band(y, 1.46, 1.73, .09);
+    p.y += (y - 1.615) * arm; p.z += z * arm;
+  }
+  let brickCoat = null;
+  function brickFur(p, c) {
+    const C = brickCoat || (brickCoat = {
+      fawn: lin('#a77958'), back: lin('#91684c'), chest: lin('#c7a789'),
+      neck: lin('#a67857'), limb: lin('#9f6f50')
+    });
+    const x = p.x, ax = Math.abs(x), y = p.y, z = p.z;
+    const front = smooth((z - .005) / .16), back = smooth((-z - .04) / .16);
+    c.copy(C.fawn).lerp(C.back, .73 * back);
+    const bib = front * bell(x, -.016, .17) * band(y, 1.11, 1.70, .09);
+    c.lerp(C.chest, bib * .51).lerp(C.limb, .47 * smooth((ax - .25) / .39));
+    c.lerp(C.neck, .68 * back * bell(x, 0, .19) * smooth((y - 1.58) / .16));
+    // Colour breakup is subdued, with small slanting clumps under the existing
+    // short-fur bump map. The colour flows with the skinned vertices.
+    const grain = Math.sin(x * 291 + y * 61) * Math.sin(z * 182 - y * 73)
+      + .56 * Math.sin(x * 197 - y * 42 + z * 129) * Math.sin(z * 188 + y * 104);
+    const shade = .042 * front * bell(x, 0, .06) * bell(y, 1.51, .13)
+      + .07 * front * bell(ax, .14, .10) * bell(y, 1.45, .027);
+    c.multiplyScalar(1 - shade + .019 * grain);
+  }
   const BRICK = {
     id: 'brick', K: 1.16, fur: '#dccbb0', light: '#f4ecdf', patch: '#55331f', build: { torso: .17, depth: .2, belly: .03, bellyY: 1.2, chest: .03, arm: .24, leg: .18, neck: 1.0, hips: .08, back: .03, traps: .05, dewlap: .04 },
     trunks: '#b8231d', stripe: '#f4f1ea', gloves: '#1d1f24',
@@ -410,23 +453,21 @@
     },
     colour(p, c, tawny, light) {
       const patch = lin(BRICK.patch), hx = p.x / HS, hy = (p.y - HEAD_Y) / HS, hz = p.z / HS, ax = Math.abs(p.x);
-      // warm fawn that deepens on the back, the flanks and down the limbs; a white blaze on the chest
+      if (p.y <= 1.80 || (ax > .25 && p.y < 1.835)) {
+        brickFur(p, c); return;
+      }
+      // The code-built head keeps its previous palette when the authored
+      // head is unavailable; the game asset takes over atomically when ready.
       c.lerp(lin('#b08a62'), clamp(.65 * smooth((-p.z + .02) / .14) + .5 * smooth((ax - .5) / .3) + .45 * smooth((.6 - p.y) / .4)));
-      if (p.y > 1.05 && p.y < 1.72) c.lerp(light, .8 * bell(p.x, 0, .13) * smooth((p.z - .04) / .08));
-      let k = 0;
-      if (p.y > 1.80) {
+      {
         const f = BRICK.folds(hx, hy, hz), ahx = Math.abs(hx);
         c.lerp(lin('#c9a67c'), .7 * smooth((hy - .12) / .1) * (1 - bell(hx, 0, .035) * f.front));            // fawn skull, white blaze up the middle
         c.lerp(light, .85 * f.m * (1 - smooth((ahx - .15) / .04)));                                           // white muzzle
         c.lerp(lin('#6b5246'), clamp(.75 * f.m * bell(hy, .1, .045) * bell(hx, 0, .075) + .55 * f.flew * smooth((.02 - hy) / .05))); // dark mask round the nose, darker lip edge
-        k = Math.max(smooth((.125 - Math.hypot(hx - .12, (hy - .2) * .9, (hz - .2) * .4)) / .03), smooth((hx - .14) / .04) * smooth((hy - .17) / .04) * smooth((.12 - hz) / .1));
+        const k = Math.max(smooth((.125 - Math.hypot(hx - .12, (hy - .2) * .9, (hz - .2) * .4)) / .03), smooth((hx - .14) / .04) * smooth((hy - .17) / .04) * smooth((.12 - hz) / .1));
         if (k > 0) c.lerp(patch, clamp(k));
         const shade = Math.max(f.stop * .8, f.ropeGap, f.furrow * .8, f.socket * .55, f.phil * .9, f.mouth, f.crease * .9); // ambient shade in the folds: they must read on a phone
         c.multiplyScalar(1 - .5 * clamp(shade));
-      } else {
-        k = Math.max(smooth((.26 - Math.hypot((p.x - .12) * .8, p.y - 1.5, (p.z + .2) * 1.2)) / .03), smooth((.2 - Math.hypot((p.x + .36) * .8, p.y - 1.63, p.z * .4)) / .025), smooth((.13 - Math.hypot(p.x - .27, (p.y - 1.22) * .7, p.z * .5)) / .025), p.y < 1 ? smooth((.12 - Math.hypot(p.x + .2, (p.y - .74) * .7, (p.z - .08) * .6)) / .025) : 0, smooth((.085 - Math.hypot(p.x - .72, (p.y - 1.62) * 1.4, p.z)) / .02));
-        if (k > 0) c.lerp(patch, clamp(k));
-        c.multiplyScalar(1 - .22 * bell(p.y, 1.745, .03) * smooth((p.z - .02) / .06)); // shade under the jaw, on the dewlap
       }
     },
     headForm(x, y, z, out) {
@@ -449,7 +490,7 @@
       const jaw = bell(y, -.068, .03) * smooth((z - .08) / .08); dz += .096 * jaw * bell(x, 0, .13); dx += s * .04 * jaw * smooth(ax / .04); dy -= .01 * jaw;
       return growField(out.set(dx * fade, dy * fade, dz * fade), x, y, z, BRICK.K, smooth((y + .10) / .13));
     },
-    sculpt(rig) { reshape(rig.skin.geometry, p => { bulk(p, BRICK.build); }); normals(rig.skin.geometry, rig.skin.geometry.attributes.position.array, rig.skin.geometry.attributes.normal.array); rig.skin.geometry.attributes.normal.needsUpdate = true; },
+    sculpt(rig) { reshape(rig.skin.geometry, p => { bulk(p, BRICK.build); brickHeavyweight(p); }); normals(rig.skin.geometry, rig.skin.geometry.attributes.position.array, rig.skin.geometry.attributes.normal.array); rig.skin.geometry.attributes.normal.needsUpdate = true; },
     face(rig) {
       castMats(rig); emptyMane(rig);
       const head = rig.joints.head, P = new Parts(), Z = seatHead(rig, BRICK.K), patch = BRICK.patch;
@@ -488,7 +529,7 @@
       if (rig.shortsPiping) rig.shortsPiping.visible = false; // his trunks carry their own white side stripe (vertex colours)
       for (const m of kitParts(rig).trim) { if (m.geometry.type === 'CylinderGeometry') { m.material = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: .6 }); m.scale.x *= 1 + BRICK.build.torso * .9 + BRICK.build.hips; m.scale.z *= 1 + BRICK.build.depth * .9 + BRICK.build.hips; } else m.visible = false; }
       rig.gloveMeshes.L.material.color.set(BRICK.gloves);
-      rig.skin.material.roughness = .8; if (rig.definition?.look) rig.definition.look.value.multiplyScalar(1.45); // short coat with a little sheen; hard muscle lines
+      rig.skin.material.roughness = .91; rig.skin.material.bumpScale = .0052; // richer existing short-coat texture, not an extra surface
     }
   };
   const DEFS = { bruno: BRUNO, brick: BRICK };
