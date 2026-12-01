@@ -19,7 +19,11 @@ const { chromium }=require('playwright'), { serve, boot }=require('./serve.cjs')
      const x=a[0]+(end[0]-a[0])*j/10+n,z=a[1]+(end[1]-a[1])*j/10;
      walk.push({ok:g.allowed(...v(x,z)),y:g.height(...v(x,z)),x,z});
     }
-    return {park:b.x,gate:i,walk,threshold:rgb(...a),inner:rgb(...p[2]),lawn:rgb(b.x+Math.sign(a[0]-b.x)*.65,b.z+Math.sign(a[1]-b.z)*3.92)};
+    const route=p.flatMap(([ax,az],j)=>j+1<p.length?Array.from({length:11},(_,k)=>{
+     const [bx,bz]=p[j+1],x=ax+(bx-ax)*k/10,z=az+(bz-az)*k/10;
+     return {ok:g.allowed(...v(x,z)),x,z};
+    }):[]);
+    return {park:b.x,gate:i,walk,route,threshold:rgb(...a),inner:rgb(...p[2]),lawn:rgb(b.x+Math.sign(a[0]-b.x)*.65,b.z+Math.sign(a[1]-b.z)*3.92)};
    }));
    const treeCount=['trees','pines','palms'].map(k=>[k,map.layout.inst[k]?.list?.length||0]);
    const mesh=map.layout.inst.trees.mesh,treeGeometry=mesh.geometry.attributes.position.count/3;
@@ -29,6 +33,7 @@ const { chromium }=require('playwright'), { serve, boot }=require('./serve.cjs')
   console.log(JSON.stringify({gates:result.checks.map(r=>[r.park,r.gate,r.walk.filter(a=>a.ok).length,Math.max(...r.walk.map(a=>a.y))-Math.min(...r.walk.map(a=>a.y)),r.threshold,r.inner,r.lawn]),trees:result.treeCount,triangles:result.treeGeometry}));
   assert.equal(result.checks.length,12);
   for(const g of result.checks){
+   for(const p of g.route)assert.ok(p.ok,`park ${g.park}/${g.gate} internal path blocked at ${p.x},${p.z}`);
    for(const p of g.walk)assert.ok(p.ok&&Number.isFinite(p.y),`gate ${g.park}/${g.gate} blocked at ${p.x},${p.z}`);
    assert.ok(Math.max(...g.walk.map(p=>p.y))-Math.min(...g.walk.map(p=>p.y))<.07,'park and sidewalk heights match');
    const hue=x=>x[1]-x[0];

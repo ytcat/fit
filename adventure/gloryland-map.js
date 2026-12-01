@@ -4837,7 +4837,7 @@ function parkWalkPlan(b) {
   const boulevard=side=>[-1,1].map(sx=>[
     at(sx*(hw-1.65),side*hd),at(sx*(hw-1.65),side*(hd-.82)),
     at(sx*(hw-2.15),side*(hd-1.40)),at(sx*(hw-3.10),side*(pond?2.55:1.95)),
-    ...(pond?[at(sx*2.15,side*1.78),at(0,side*1.72)]:[at(0,0)])
+    ...(pond?[at(sx*2.15,side*2.24),at(0,side*2.35)]:[at(0,0)])
   ]);
   return [...boulevard(-1),...boulevard(1)];
 }
@@ -5729,6 +5729,19 @@ function paintGround(W) {
           // Close the seam across the entrance without covering the path.
           W.parkTrim.quadF(v(.16,-.65),v(.16,.65),v(.28,.65),v(.28,-.65),light,edging,[0,1,0]);
           line([a,d],1.20,pavement.sidewalk);
+          // Physical-sized joints stay sharp on handhelds at ground level;
+          // the city-wide atlas alone blurs fine joints near the camera.
+          const stone=['#bbb3a0','#c4baa7','#afa895','#c9beaa'].map(C), stoneLen=.175, stoneWidth=.228;
+          for(let row=0;row<4;row++){
+            const k0=.31+row*stoneLen+.007,k1=.31+(row+1)*stoneLen-.007;
+            for(let j=-1;j<5;j++){
+              const offset=-.48+(j+(row%2)*.5)*stoneWidth;
+              const l=Math.max(-.48,offset+.006),r=Math.min(.48,offset+stoneWidth-.006);
+              if(r-l<.025)continue;
+              const c=stone[(row*3+j+4)%stone.length];
+              W.parkTrim.quadF(v(k0,l),v(k0,r),v(k1,r),v(k1,l),c,shade(c,.985),[0,1,0]);
+            }
+          }
         }
       }else for(const p of paths)line(p,.9,PAL.sandDry);
       c.restore();
