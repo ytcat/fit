@@ -5,6 +5,7 @@ on:
       - 'adventure/gloryland-map.js'
       - 'adventure/free-walk/**'
       - 'adventure/story/city-trees.js'
+      - 'qa/free-walk-city/park-sidewalk-transitions.cjs'
       - '.github/workflows/city-walk-graphics-review.yml'
 permissions:
   contents: read
@@ -24,6 +25,7 @@ jobs:
           - GOTR_FAIR_INPUT_ONLY=1 FAIR_TEST_HOUR=night node qa/free-walk-city/fair-staffed-entry.cjs
           - node qa/free-walk-city/park-tree-render.cjs "$RUNNER_TEMP/park-normal.png" normal
           - node qa/free-walk-city/park-tree-render.cjs "$RUNNER_TEMP/park-low.png" low
+          - node qa/free-walk-city/park-sidewalk-transitions.cjs
     steps:
       - uses: actions/checkout@v6
         with:

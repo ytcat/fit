@@ -4834,11 +4834,14 @@ function furnishParkBays(W,b,fr) {
 function parkWalkPlan(b) {
   const fr=frame(b.x,b.z,b.ang), hw=b.w/2,hd=b.d/2,pond=isMarketPondPlot(b);
   const at=(x,z)=>fr.p(x,z);
-  const boulevard=side=>[-1,1].map(sx=>[
-    at(sx*(hw-1.65),side*hd),at(sx*(hw-1.65),side*(hd-.82)),
-    at(sx*(hw-2.15),side*(hd-1.40)),at(sx*(hw-3.10),side*(pond?2.55:1.95)),
-    ...(pond?[at(sx*2.15,side*2.24),at(0,side*2.35)]:[at(0,0)])
-  ]);
+  const boulevard=side=>[-1,1].map(sx=>{
+    // The east plot's northeast entry aligns with the last market
+    // sidewalk before its end, not with the shoulder beyond it.
+    const x=(b.x===61&&side<0&&sx>0)?3.14:sx*(hw-1.65);
+    return [at(x,side*hd),at(x,side*(hd-.82)),at(x-sx*.50,side*(hd-1.40)),
+      at(sx*(hw-3.10),side*(pond?2.55:1.95)),
+      ...(pond?[at(sx*2.15,side*2.24),at(0,side*2.35)]:[at(0,0)])];
+  });
   return [...boulevard(-1),...boulevard(1)];
 }
 function parkWalkNear(paths,x,z,r) {
@@ -4974,6 +4977,46 @@ function buildSidewalkCrossing(W,d,at,ends,n,step) {
   const bars=Array.from({length:n},(_,k)=>{const [x,z]=at(d.lo+k*step);return {x,z,ux:d.ux,uz:d.uz};});
   (W.sidewalkCrossings ||= []).push({center:at((d.lo+d.hi)/2),ends:meta,marked:false,bars});
 }
+// Link planned park entrances to actual public pavement in the next
+// district. Search only along a path's approach axis, and only across a
+// short local street, never through a building plot or the market aisle.
+function parkDistrictCrossings(W) {
+  if(!W.walk)return;
+  for(const b of W.parkStrip){
+    for(const [side,district] of [[-1,'market'],[1,'neon']]){
+      const gates=b.parkWalks.filter(p=>Math.sign(p[0][1]-b.z)===side);
+      for(const p of side<0?gates:gates.slice().reverse()){
+        const [x,z]=p[0], at=(o,t=0)=>[x+t,z+side*o], half=.38;
+        const covers=(b,t,o)=>inPoly(...at(o,t),b.walkPts||b.pts);
+        if(![-half,0,half].every(t=>covers(b,t,0)))continue;
+        const first=Array.from({length:53},(_,i)=>1.9+i*.075)
+          .map(o=>[o,W.blocks.find(q=>q!==b&&covers(q,0,o))]).find(([,q])=>q);
+        if(!first||first[1].district!==district)continue;
+        const [far,other]=first;
+        const boundary=(pred,t,a,e)=>{
+          if(pred(t,a)||!pred(t,e))return null;
+          for(let i=0;i<12;i++){const m=(a+e)*.5;if(pred(t,m))e=m;else a=m;}
+          return (a+e)*.5;
+        };
+        const nearEdges=[-half,0,half].map(t=>boundary((t,o)=>covers(b,t,-o),t,-.65,.01))
+          .map(o=>o===null?null:-o);
+        const farEdges=[-half,0,half].map(t=>boundary((t,o)=>covers(other,t,o),t,far-.55,far+.55));
+        if([...nearEdges,...farEdges].includes(null))continue;
+        if(Math.max(...farEdges)-Math.min(...farEdges)>.16)continue;
+        const lo=Math.max(...nearEdges)+.61,hi=Math.min(...farEdges)-.61;
+        if(hi-lo<1.4||hi-lo>4.7)continue;
+        const d={lo,hi,ux:1,uz:0},n=Math.floor((hi-lo)/.43)+1;
+        if(!marketRoadClear(W.marketFrame,at(nearEdges[1]),at(farEdges[1]),half+.16))continue;
+        buildSidewalkCrossing(W,d,at,[
+          {sign:-1,toe:lo-.13,edges:nearEdges,half,b},
+          {sign:1,toe:hi+.13,edges:farEdges,half,b:other}
+        ],n,(hi-lo)/(n-1));
+        W.sidewalkCrossings.at(-1).parkLink={park:b.x,district,gate:p[0]};
+        break;
+      }
+    }
+  }
+}
 function buildTraffic(W) {
   const lc = C(PAL.line), y0 = LAND_Y + .012;
   const stripe = (cx, cz, dx, dz, len, wd, col = lc, y = y0) => {
@@ -5023,12 +5066,15 @@ function buildTraffic(W) {
   // where both ends meet raised pavement; retain legacy verge connections
   // elsewhere, where a walkable shoulder is not always built as a plate.
   const pavement = (x, z) => W.blocks.some(b => Math.abs(x - b.x) < b.w + b.d && Math.abs(z - b.z) < b.w + b.d && inPoly(x, z, b.pts));
+  parkDistrictCrossings(W);
   for (const d of joined) {
     const n = Math.round((d.hi - d.lo) / .45) + 1, step = n > 1 ? (d.hi - d.lo) / (n - 1) : 0, sh = d.along / d.count;
     if(n<2)continue;
     const across=(offset)=>(o,t=0)=>[d.cx+d.nx*o+d.ux*(sh+offset+t),d.cz+d.nz*o+d.uz*(sh+offset+t)];
     let at=across(0);
     if(W.walk){
+      const [x,z]=at((d.lo+d.hi)/2);
+      if(Math.abs(d.ux)>.95&&W.sidewalkCrossings?.some(c=>c.parkLink&&Math.abs(c.center[0]-x)<1.45&&Math.abs(c.center[1]-z)<.95))continue;
       // Move the whole crossing onto the adjacent straight curb, not just its
       // paint: the old stripes often ran along the edge of a rounded corner.
       let ends;
@@ -5423,30 +5469,42 @@ function palmGeo(street) {
   let x = 0, y = 0, z = 0;
   for (let k = 0; k < 4; k++) { const nx = x + .08 * k, ny = y + .78; b.add(P.cyl5o, M(x, y, z, .13 - k * .014, .8, .13 - k * .014, 0, 0, -.12 * k), shade(trunk, k % 2 ? .9 : 1)); x = nx; y = ny; }
   const top = [x, y, z];
-  for (let k = 0; k < 7; k++) {
-    const a = k / 7 * TAU + .2, c = Math.cos(a), s = Math.sin(a), droop = k % 2 ? 1 : .8;
-    const pts = [[0, 0], [.5, .24], [1.05, .05 * droop], [1.5, -.48 * droop]];
+  for (let k = 0; k < (street?10:7); k++) {
+    const inner=street&&k>=7;
+    const a = (inner?(k-7)/3*TAU+.67:k/7*TAU+.2), c = Math.cos(a), s = Math.sin(a), droop = k % 2 ? 1 : .8;
+    const pts = inner?[[0,0],[.22,.35],[.55,.53],[.84,.46]]:
+      [[0, 0], [.5, .24], [1.05, .05 * droop], [1.5, -.48 * droop]];
     for (let i = 0; i < pts.length - 1; i++) {
       const [d0, h0] = pts[i], [d1, h1] = pts[i + 1], wd0 = .28 * Math.sin(Math.PI * (i / 3) + .3), wd1 = .28 * Math.sin(Math.PI * ((i + 1) / 3) + .3);
       const P0 = [top[0] + c * d0, top[1] + h0, top[2] + s * d0], P1 = [top[0] + c * d1, top[1] + h1, top[2] + s * d1];
       const px = -s, pz = c, col = k % 2 ? leaf : leaf2;
       const L0 = [P0[0] + px * wd0, P0[1] - .07, P0[2] + pz * wd0], L1 = [P1[0] + px * wd1, P1[1] - .07, P1[2] + pz * wd1], R0 = [P0[0] - px * wd0, P0[1] - .07, P0[2] - pz * wd0], R1 = [P1[0] - px * wd1, P1[1] - .07, P1[2] - pz * wd1];
       if(street){
-        const blade=(u,v)=>[lerp(P0[0],P1[0],u)+px*v,lerp(P0[1],P1[1],u)-.06*Math.abs(v)/.26,lerp(P0[2],P1[2],u)+pz*v];
-        for(let j=0;j<4;j++)for(const side of [-1,1]){
-          const t=(j+.14)/4, e=(j+.66)/4;
-          const b0=blade(t,0),b1=blade(e,0),tip=blade(Math.min(1,t+.30),side*(wd0+(wd1-wd0)*t));
-          const color=shade(col,.87+.07*(j%3));
-          b.tri(b0,b1,tip,color);b.tri(tip,b1,b0,shade(color,.65));
+        // Broad overlapping leaves are visible in silhouette from the street,
+        // but preserve tip splits instead of drawing solid flat pennants.
+        const blade=(u,v,lift=0)=>[lerp(P0[0],P1[0],u)+px*v,lerp(P0[1],P1[1],u)-.07*Math.abs(v)/.30+lift,lerp(P0[2],P1[2],u)+pz*v];
+        const n=inner?2:3;
+        for(let j=0;j<n;j++)for(const side of [-1,1]){
+          const t=(j+.02)/n, e=(j+.88)/n, w=side*lerp(wd0,wd1,t)*(inner?1.02:1.32);
+          const b0=blade(t,0),b1=blade(e,0);
+          const edge=blade(lerp(t,e,.64),w*.67,.022),tip=blade(lerp(t,e,1.0),w);
+          const color=shade(col,.87+.09*(j%3));
+          b.quadF(b0,edge,tip,b1,color,color,[0,1,0]);
+          b.quadF(b0,edge,tip,b1,shade(color,.73),shade(color,.73),[0,-1,0]);
         }
-        rod(b,P0,P1,.012,shade(col,1.13),P.cyl5);
+        if(i===0)rod(b,P0,P1,.012,shade(col,1.13),P.cyl5);
         continue;
       }
       b.quadF(L0, L1, P1, P0, col, col, [0, 1, 0]); b.quadF(P0, P1, R1, R0, col, col, [0, 1, 0]);
       b.quadF(L0, L1, P1, P0, shade(col, .65), shade(col, .65), [0, -1, 0]); b.quadF(P0, P1, R1, R0, shade(col, .65), shade(col, .65), [0, -1, 0]);
     }
   }
-  b.add(P.box, M(top[0], top[1] - .3, top[2], .3, .3, .3, .5), C('#7a5a3a'));
+  if(street){
+    const [x,y,z]=top;
+    b.add(P.ico1,M(x,y-.115,z,.205,.255,.182,.45),C('#717539'));
+    b.add(P.ico,M(x-.097,y-.175,z+.083,.060,.087,.060,-.25),C('#85684a'));
+    b.add(P.ico,M(x+.071,y-.19,z+.104,.066,.094,.058,.22),C('#97754e'));
+  }else b.add(P.box, M(top[0], top[1] - .3, top[2], .3, .3, .3, .5), C('#7a5a3a'));
   return b.geometry();
 }
 /** A moving sailboat's full swept footprint must fit in water, not
