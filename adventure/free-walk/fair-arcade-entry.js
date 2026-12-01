@@ -43,12 +43,13 @@
       const ring=new THREE.Group();ring.name='Fair skill entry: '+s.game;
       // The authored pavers have raised stone faces; sit just above them, still depth-tested against the player.
       const lift=town.S*.028;
-      for(const [y,inner,outer,color] of [[lift,.68,.96,0x163c3b],[lift+.004,.72,.88,0x81e3b9]]){
+      const amber=s.game==='high-striker', rim=amber?0xffc963:0x81e3b9, border=amber?0x564023:0x163c3b;
+      for(const [y,inner,outer,color] of [[lift,.68,.96,border],[lift+.004,.72,.88,rim]]){
         const g=new THREE.RingGeometry(inner,outer,40).rotateX(-Math.PI/2);
         const m=new THREE.MeshBasicMaterial({color,depthWrite:false,toneMapped:false,side:THREE.DoubleSide});
         const line=new THREE.Mesh(g,m);line.position.y=y;line.userData.fwSolid=false;line.renderOrder=4;ring.add(line);
       }
-      ring.position.set(s.x,town.grid.height(s.x,s.z),s.z);ring.visible=false;town.scene.add(ring);return {...s,ring};
+      ring.position.set(s.x,town.grid.height(s.x,s.z),s.z);ring.visible=false;town.scene.add(ring);return {...s,ring,rim,border};
     });
     let near, requested, attempt, instance, release, work=false, closed=false, pendingResult, leaving=false, note='', key='', timer=null, overlay=false;
     const text=()=>locale[lang()]||locale.en, keyFor=s=>s?.game==='duck-targets'?'duck':s?.game==='basket-toss'?'basket':s?.game==='high-striker'?'striker':'boxing';
@@ -59,8 +60,8 @@
       for(const s of stations){
         s.ring.visible=can()&&!overlay;
         const unavailable=status(s);
-        s.ring.children[0].material.color.setHex(unavailable?0x27303c:0x163c3b);
-        s.ring.children[1].material.color.setHex(unavailable?0xb0b9c9:0x81e3b9);
+        s.ring.children[0].material.color.setHex(unavailable?0x27303c:s.border);
+        s.ring.children[1].material.color.setHex(unavailable?0xb0b9c9:s.rim);
       }
       const at=position();
       const next=stations.filter(s=>s.ring.visible&&Math.hypot(at.x-s.x,at.z-s.z)<1.32)

@@ -37,9 +37,13 @@ const {CareerStore}=require('../../career-progress.js');
   console.log('CONTINUE TAPPED',tier);
   await p.waitForFunction(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy,null,{timeout:120000});
   const at=await p.evaluate(()=>{
-   const {s,yaw,ticket}=FreeWalk.snapshot(), t=FreeWalk.qa.town,b=t.targets.bruno;
-   const dx=b.x-s.x,dz=b.z-s.z,d=Math.hypot(dx,dz),h=(dx*Math.cos(yaw)-dz*Math.sin(yaw))/d,v=(-dx*Math.sin(yaw)-dz*Math.cos(yaw))/d;
-   return {d,h,v,ticket,tier:t.tier,target:b,contact:!!t.gymWallContact?.(b.x,b.z),walkable:t.grid.allowed(b.x,b.z)};
+   const {s,ticket}=FreeWalk.snapshot(), t=FreeWalk.qa.town,b=t.targets.bruno;
+   const dx=b.x-s.x,dz=b.z-s.z,d=Math.hypot(dx,dz);
+   // Face the actual doorway before the joystick gesture. An oblique
+   // synthetic drag inside the forward deadband is intentionally snapped
+   // straight ahead; it is not a reproducible way to enter this doorway.
+   FreeWalk.qa.yaw=Math.atan2(-dx,-dz);
+   return {s,d,ticket,tier:t.tier,target:b,contact:!!t.gymWallContact?.(b.x,b.z),walkable:t.grid.allowed(b.x,b.z)};
   });
   console.log('CITY READY',JSON.stringify(at));
   assert.equal(at.tier,tier);assert.equal(at.ticket,'dream_gym_talk');
@@ -47,9 +51,14 @@ const {CareerStore}=require('../../career-progress.js');
   const box=await p.locator('.fw-pad .fw-stick').boundingBox();
   const cdp=await p.context().newCDPSession(p),touch=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
   const f={id:1,x:Math.round(box.x+box.width/2),y:Math.round(box.y+box.height/2)};
-  await touch('touchStart',[f]);await touch('touchMove',[{...f,x:f.x+at.h*48,y:f.y-at.v*48}]);
+  // Start the actual touch event from the stick, with the saved player
+  // position still five metres away. No teleport or scripted arrival.
+  await touch('touchStart',[f]);await touch('touchMove',[{...f,y:f.y-40}]);
   try {
    await p.waitForFunction(()=>!FreeWalk.playing&&DreamScenes.playing==='dream_gym_talk',null,{timeout:25000,polling:100});
+  } catch(error) {
+   console.error('Bruno entry state',await p.evaluate(()=>({walk:FreeWalk.snapshot()?.s,yaw:FreeWalk.snapshot()?.yaw,scene:DreamScenes.playing})));
+   throw error;
   } finally {await touch('touchEnd',[]);}
   assert.deepEqual(err,[]);
   console.log('PASS Home → Adventure → Continue → real touch into Bruno’s existing ring → gym story film',JSON.stringify(at));
