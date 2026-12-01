@@ -546,7 +546,7 @@
         for (let k = -3; k <= 3; k++) box(B, k * 2.2, 0, -D - .05, .12, DH, .12, '#6f7a83'); // the back wall's frame
         for (const x of [-6.6, 6.6]) for (let k = 0; k < 3; k++) box(B, x, 2.2 + k * 2.4, -D - .02, 1.2, .9, .05, lit ? '#f0c070' : '#dfe9ef'); // high windows
         for (const [x, z, n] of [[-5.6, -6.5, 2], [-4.6, -7.4, 1], [5.2, -6.8, 2], [6.2, -5.2, 1]]) for (let k = 0; k < n; k++) c.prop('Dock_crate', x + k * .2, k * .72, z, k * .3) || box(B, x, k * .72, z, .9, .7, .9, '#8a6a48');
-        for (const x of [-4.5, 0, 4.5]) { cyl(B, x, DH - 1.6, -4.5, .02, 1.4, '#2a2d33', P.cyl6); G.add(P.box, M(x, DH - 1.75, -4.5, .5, .12, .5), C(lit ? '#ffb45a' : '#c9b48a')); if (lit) pool(x, -4.5, 3.2, '#ff9c40'); }
+        for (const x of [-4.5, 0, 4.5]) { cyl(B, x, DH - 1.6, -4.5, .02, 1.4, '#2a2d33', P.cyl6); G.add(P.box, M(x, DH - 1.75, -4.5, .5, .12, .5), C(lit ? '#ffb45a' : '#c9b48a')); if (lit) pool(x, -4.5, 3.2, '#eee3d2'); }
         for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2; box(B, 2.4 * Math.cos(a), -.005, -5.6 + 2.4 * Math.sin(a), .55, .012, .12, '#e0b84d', -a); } // the painted circle on the hall floor (the films' fight venue)
       }
       const put = (name, x, z, ry = 0, y = 0, s = 1) => c.prop(name, x, y, z, ry, 1, s) || (box(B, x, y, z, .9 * s, .7 * s, .9 * s, '#8a6a48', ry), false);
@@ -559,12 +559,12 @@
       for (const s of [-1, 1]) {
         const x = s * 8.7; cyl(B, x, 0, .9, .07, 3.1, '#3b4350', P.cyl8); box(B, x, 3.05, .9, .5, .06, .1, '#3b4350');
         if (!c.prop('Work_lamp', x, 3.1, 1.0, s * .4)) box(B, x, 2.9, 1.0, .3, .2, .3, '#2a2d33');
-        G.add(P.box, M(x, 2.92, 1.08, .26, .06, .2), C('#ffcf8a')); if (night(X.time)) pool(x * .8, 2.6, 3.4, '#ffbf70');
+        G.add(P.box, M(x, 2.92, 1.08, .26, .06, .2), C('#ffcf8a')); if (night(X.time)) pool(x * .8, 2.6, 3.4, '#f3e8d5');
       }
       // Against the door leaf, outside the open mouth and the quay walking line.
       bin(...DOCK_LITTER_BIN, false);
       board(c, X.lang, 'DOCKSIDE HANGAR', 0, 10.55, .14, 6.2, .95, 0, '#1d2430', '#f4c152');
-      shade(0, 2.4, 9, 4);
+      // The shared slab paint continues up to the door; no box-shaped shade patch.
       X.overhead();
       return { x: 0, z: 3, r: 12, time: night(X.time) ? 'evening' : undefined };
     });
