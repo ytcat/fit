@@ -1,4 +1,4 @@
-/* Four prebuilt harbor details. The walk height field always measures the stock boxes first. */
+/* Quay container art replaces the same-sized stock boxes after their collision bake. */
 (() => {
   'use strict';
   const BASE = './assets/street/city-review/container-liveries/';
@@ -17,24 +17,32 @@
     if (!kit || !batch?.mesh) return null;
     const { list, mesh } = batch;
     const placements = list.map((item, index) => ({ item, index }))
-      .filter(({ item }) => item.y === map.layout.landY && item.z === 41 &&
-        !list.some(other => other.x === item.x && other.z === item.z && other.y > item.y))
+      .filter(({ item }) => item.quayLivery && item.y === map.layout.landY)
       .sort((a, b) => Math.abs(a.item.x + 2) - Math.abs(b.item.x + 2))
       .slice(0, kit.liveries.length);
     const hidden = new THREE.Matrix4().makeScale(0, 0, 0), color = new THREE.Color();
-    const entries = placements.map(({ item, index }, i) => {
-      const livery = kit.liveries[i], object = kit.create(livery.slug), stock = new THREE.Matrix4();
+    mesh.geometry.computeBoundingBox();
+    const boxSize = mesh.geometry.boundingBox.getSize(new THREE.Vector3());
+    const entries = placements.flatMap(({ item, index }, i) => {
+      const livery = kit.liveries[i], model = kit.create(livery.slug), stock = new THREE.Matrix4();
+      const bounds = new THREE.Box3().setFromObject(model), size = bounds.getSize(new THREE.Vector3());
+      if (Math.min(size.x, size.y, size.z) < .001) return []; // retain the solid stock box
       mesh.getMatrixAt(index, stock);
       mesh.setColorAt(index, color.set(livery.paint).convertSRGBToLinear());
-      object.position.set(item.x, item.y - .01, item.z);
+      const object = new THREE.Group(); object.name = model.name; object.add(model);
+      object.position.set(item.x, item.y, item.z);
       object.rotation.y = item.ry;
-      object.scale.setScalar(.24);
+      const s=item.s||1, target=boxSize.clone().multiply(new THREE.Vector3((item.sx||1)*s,(item.sy||1)*s,(item.sz||1)*s)).divide(size);
+      const foot=bounds.getCenter(new THREE.Vector3());foot.y=bounds.min.y;
+      model.scale.multiply(target);
+      model.position.sub(foot).multiply(target); // center horizontally, anchor at the same floor
+
       object.visible = false;
       object.traverse(part => {
         if (part.isMesh) { part.castShadow = false; part.receiveShadow = true; }
       });
       map.group.add(object);
-      return { object, stock, index, slug: livery.slug, id: livery.id, x: item.x * scale, z: item.z * scale, near: false, distance: Infinity };
+      return [{ object, stock, index, slug: livery.slug, id: livery.id, x: item.x * scale, z: item.z * scale, near: false, distance: Infinity }];
     });
     if (entries.length) mesh.instanceColor.needsUpdate = true;
     let lastX = Infinity, lastZ = Infinity;
