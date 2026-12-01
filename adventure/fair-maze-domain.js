@@ -27,7 +27,7 @@
     const old = g.fairMaze, id = a.id, owner = a.owner;
     if (a.move === 'start') {
       if (old?.id === id && old.owner === owner) return {attempt:{...old}};
-      const arcades=[g.fairArcade,g.fairStriker];
+      const arcades=[g.fairArcade,g.fairStriker,g.fairDuck];
       if ((old?.state === 'active' || arcades.some(x=>x?.state==='active'&&x.ends>now)) && a.recover !== true)
         throw Error('A Fair game is already active.');
       if (g.ledger.some(t => t.id === receipt(id,'entry'))) throw Error('This maze ticket was already used.');

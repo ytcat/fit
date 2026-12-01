@@ -41,7 +41,7 @@ for(const time of ['morning','night']){
    return false;
  }
  for(let i=1;i<line.length;i++)assert.ok(clear(line[i-1],line[i]),'clear gate→Boxing route at '+line[i]);
- assert.deepEqual(b.map(x=>x.game),['basket-toss','boxing-machine','high-striker'],'one authentic walkable entrance per game');
+ assert.deepEqual(b.map(x=>x.game),['duck-targets','basket-toss','boxing-machine','high-striker'],'one authentic walkable entrance per game');
  const positions=[...Object.values(t.targets),...t.places.map(p=>p.spawn)].filter(Boolean);
  const maze=map.layout.fairMaze.entrance;
  positions.push({x:maze.x*S,z:maze.z*S});

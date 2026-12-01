@@ -27,7 +27,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await p.locator('.first-menu [data-entry=adventure]').tap({timeout:70000});
   await p.locator('.first-menu [data-adventure-action=continue]').tap({timeout:70000});
   const snap=()=>p.evaluate(()=>FreeWalk.snapshot()),wallet=()=>p.evaluate(()=>ringfighterGame.store.wallet().coins);
-  await p.waitForFunction(()=>FreeWalk.snapshot()?.fairSkillEntries.filter(s=>s.visible).length===3,null,{timeout:110000});
+  await p.waitForFunction(()=>FreeWalk.snapshot()?.fairSkillEntries.filter(s=>s.visible).length===4,null,{timeout:110000});
   const show=n=>p.locator('.fw-arcade').getByRole('button',{name:n,exact:true});
   assert.equal(await p.locator('.fw-arcade-title').textContent(),'The Midnight Bell');
   const old=await snap();assert.equal(old.time,'night');assert.equal(await wallet(),coins);
