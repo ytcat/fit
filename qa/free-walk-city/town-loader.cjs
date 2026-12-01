@@ -23,6 +23,8 @@ const out=process.argv[2], reduced=process.argv.includes('--reduced');
   await p.evaluate(()=>{
    const api=FreeWalkTown, prepare=api.prepare, build=api.build;
    api.prepare=async(timeout,progress)=>{
+    // FreeWalk opportunistically prefetches without a progress callback.
+    if(!progress)return prepare?.(timeout);
     api.prepare=prepare;
     await prepare?.(timeout,progress);
     progress(1); window.loaderQA={release:null};
@@ -41,9 +43,11 @@ const out=process.argv[2], reduced=process.argv.includes('--reduced');
   });
   await p.locator('.first-menu [data-entry=adventure]').tap({timeout:80000});
   await p.locator('.first-menu [data-adventure-action=continue]').tap({timeout:80000});
+  console.log('Entered Adventure via mobile launch UI');
   await p.waitForFunction(()=>window.loaderQA?.release&&document.querySelector('.fw-town-progress')?.value===30,null,{timeout:120000});
   assert.equal(await p.locator('.fw-town-glove').count(),2);
   assert.equal(await p.locator('.fw-town-cord').count(),1);
+  console.log('Actual loader paused at 30 percent');
   for(const [l,title] of [['en','Building the town…'],['he','בונים את העיר…'],['ru','Строим город…'],['en','Building the town…']]){
    await p.evaluate(l=>app.setLanguage(l),l);
    assert.equal(await p.locator('.fw-notice-title').textContent(),title);
