@@ -257,6 +257,7 @@ body.fight-over .burst-control,body.fight-over #manualControls,body.fight-over .
   pointer-events:none;
 }
 @media(max-width:390px){#storyFightHud{--story-guide-height:74px}}
+@media(max-width:340px){#storyFightHud{--story-guide-height:104px}}
 #storyFightHud > #advGoal{
   position:static;
   inset:auto;
