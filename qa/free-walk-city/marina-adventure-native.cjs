@@ -29,15 +29,17 @@ const out=path.resolve(process.argv[2]||'qa/free-walk-city/out-marina');
   await p.goto(url+'/?gfx=low&marinaQA=1',{waitUntil:'domcontentloaded',timeout:80000});
   await p.waitForFunction(()=>window.ringfighterGame?.store.current()&&window.app?.engine.coach?.anatomy&&window.FreeWalk,null,{timeout:100000,polling:200});
   await p.evaluate(()=>{
-   const R=app.engine.renderer, render=R.render.bind(R); let next=0;
+   const R=app.engine.renderer, render=R.render.bind(R);
    R.shadowMap.enabled=false;R.setPixelRatio(.86);
-   R.render=(scene,camera)=>{const t=performance.now();if(t<next||window.__marinaCapture)return;next=t+430;return render(scene,camera);};
+   // Keep normal RAF, scene assembly and touch handlers; draw only the two
+   // requested WebGL frames so the software GPU cannot block tap dispatch.
+   R.render=()=>{};
    // Use the active town/actor/renderer with a fixed photograph pose: normal
    // camera interpolation after a QA teleport would not match the reference.
    window.__marinaPhoto=({from,to})=>{
     const t=FreeWalk.qa.town,c=FreeWalk.qa.camera.clone(),S=t.S;
     c.position.fromArray(from).multiplyScalar(S);c.lookAt(new THREE.Vector3().fromArray(to).multiplyScalar(S));
-    c.updateMatrixWorld();window.__marinaCapture=true;render(t.scene,c);
+    c.updateMatrixWorld();render(t.scene,c);
    };
   });
   console.log('actual game ready');
@@ -46,8 +48,7 @@ const out=path.resolve(process.argv[2]||'qa/free-walk-city/out-marina');
   console.log('phone Adventure and Continue tapped');
   const photo=async (name,from,to)=>{
    await p.evaluate(args=>window.__marinaPhoto(args),{from,to});
-   try{await p.screenshot({path:path.join(out,name+'.jpg'),type:'jpeg',quality:92,timeout:80000});}
-   finally{await p.evaluate(()=>window.__marinaCapture=false);}
+   await p.screenshot({path:path.join(out,name+'.jpg'),type:'jpeg',quality:92,timeout:80000});
   };
   await p.waitForFunction(()=>window.FreeWalk?.qa.town&&!FreeWalk.snapshot().busy,null,{timeout:150000,polling:200});
   const near=await p.evaluate(()=>{
