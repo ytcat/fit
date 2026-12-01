@@ -609,6 +609,12 @@ function build(scene, opts = {}) {
     })),false,true);
     trim.name='Park paving edging';trim.userData.fwSolid=false;
   }
+  if(W.fairPaving?.tris){
+    const paving=add(new THREE.Mesh(W.fairPaving.geometry(),new THREE.MeshStandardMaterial({
+      vertexColors:true,roughness:.95,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
+    })),false,true);
+    paving.name='Fair continuous pedestrian pavers';paving.userData.fwSolid=false;
+  }
   if(W.marketPaving.tris){
     const paving=add(new THREE.Mesh(W.marketPaving.geometry(),new THREE.MeshStandardMaterial({
       vertexColors:true,roughness:.97,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,
@@ -3217,37 +3223,62 @@ function fairLaneRow(a,b,distances,side) {
 // Open portals at the paved approach and park-edge connections; only walking
 // gets the larger street furniture. Chart/model positions remain identical.
 const FAIR_GATEWAYS = [
-  { id:'main', x:86, z:3, yaw:0, span:1, path:[[86,4],[86,1.65]] },
-  { id:'west', x:74.55, z:-27.9, yaw:-Math.PI/2, span:.85, path:[[73.1,-27.9],[77.55,-28],[78.40,-28.53],[80,-28]] },
-  { id:'south', x:80, z:-31.1, yaw:Math.PI, span:.86, path:[[80,-32.6],[80,-28]] },
-  { id:'east', x:102.08, z:-7.05, yaw:Math.PI/2, span:.84, path:[[103.55,-7.05],[100.9,-7.05],[99.43,-7.9],[98.34,-8.02]] },
+  { id:'main', x:86, z:3, yaw:0, span:1, path:[[86,5.49],[86,4],[86,1.65]] },
+  { id:'west', x:74.55, z:-27.9, yaw:-Math.PI/2, span:.85, path:[[69.38,-27.9],[71.55,-27.9],[73.1,-27.9],[77.55,-28],[78.40,-28.53],[80,-28]] },
+  { id:'south', x:80, z:-31.1, yaw:Math.PI, span:.86, path:[[80,-35.61],[80,-34.35],[80,-32.6],[80,-28]] },
+  { id:'east', x:102.08, z:-7.05, yaw:Math.PI/2, span:.84, path:[[102.76,-7.05],[100.9,-7.05],[99.43,-7.9],[98.34,-8.02]] },
 ];
-const FAIR_WALK_LANES = [...FAIR_LANES,...FAIR_GATEWAYS.slice(1).map(g=>g.path)];
+// The east promenade uses the Fair-side verge, not the center of the
+// vehicle lane. West and south feed the same continuous external sidewalk.
+const FAIR_OUTSIDE = [
+  [[106.24,-7.05],[107.0,-7.05],[107.0,4.7],[105.6,4.7]],
+];
+const FAIR_WALK_LANES=[...FAIR_LANES,...FAIR_GATEWAYS.map(g=>g.path),...FAIR_OUTSIDE];
 const FAIR_STONE = [[2.15,'#82776a'],[1.98,'#a49a8d']];
-function fairWalkPaving(B,y) {
-  const runs=FAIR_LANES.flatMap(path=>path.slice(1).map(([u,v],i)=>{
-    const [x,z]=path[i],dx=u-x,dz=v-z;
-    return [x,z,dx,dz,dx*dx+dz*dz];
+function fairPaverRuns(paths,r){
+  return paths.flatMap(path=>path.slice(1).map(([x,z],i)=>{
+    const [a,b]=path[i],dx=x-a,dz=z-b;
+    return {a,b,dx,dz,q:dx*dx+dz*dz,r,loX:Math.min(a,x)-r-.2,hiX:Math.max(a,x)+r+.2,
+      loZ:Math.min(b,z)-r-.2,hiZ:Math.max(b,z)+r+.2};
   }));
-  // Rounded mortar bed follows the existing route. The cap stays inside the fair entrance.
-  const bedY=y+.008, mortar=C('#777065');
-  for(const path of FAIR_LANES){
-    for(const [x,z] of path)for(let i=0;i<24;i++){
-      const a=i*TAU/24,b=(i+1)*TAU/24;
-      B.tri([x,bedY,z],[x+1.06*Math.cos(b),bedY,z+1.06*Math.sin(b)],[x+1.06*Math.cos(a),bedY,z+1.06*Math.sin(a)],mortar);
-    }
+}
+const FAIR_CORE_RUNS=fairPaverRuns(FAIR_LANES,1.045);
+const FAIR_EXIT_RUNS=fairPaverRuns([...FAIR_GATEWAYS.map(g=>g.path),...FAIR_OUTSIDE],.73);
+const FAIR_PAVER_RUNS=[...FAIR_CORE_RUNS,...FAIR_EXIT_RUNS];
+function fairPaverField(x,z,runs=FAIR_PAVER_RUNS){
+  let f=-3;
+  for(const {a,b,dx,dz,q,r,loX,hiX,loZ,hiZ} of runs){
+    if(x<loX||x>hiX||z<loZ||z>hiZ)continue;
+    const d=clamp(((x-a)*dx+(z-b)*dz)/q,0,1);
+    f=Math.max(f,r-Math.hypot(x-a-d*dx,z-b-d*dz));
   }
-  for(const [x,z,dx,dz,q] of runs){
-    const d=1.06/Math.sqrt(q),a=dz*d,b=-dx*d,u=x+dx,v=z+dz;
-    B.quadF([x-a,bedY,z-b],[u-a,bedY,v-b],[u+a,bedY,v+b],[x+a,bedY,z+b],mortar,mortar,[0,1,0]);
-  }
-  const field=(x,z)=>{
-    let d=Infinity;
-    for(const [a,b,dx,dz,q] of runs){
-      const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/q));
-      d=Math.min(d,(x-a-t*dx)**2+(z-b-t*dz)**2);
+  // Preserve the asphalt of the live road. Its east gate transition is a
+  // marked crossing, not a stone slab across traffic.
+  const east=Math.max(102.80-x,x-106.20,z-4,-42-z);
+  const neon=Math.max(67-x,x-106,5.50-z,z-8.50);
+  const southRoad=-37.28665+(x-72.33284)*.02;
+  const south=Math.max(72.33-x,x-81.33,Math.abs(z-southRoad)-1.50);
+  const westRoad=68.12870+(z+32.95022)*(-.06);
+  const west=Math.max(-32.95-z,z+24.47,Math.abs(x-westRoad)-1.50);
+  return Math.min(f,east,neon,south,west,8.56-z);
+}
+function fairWalkPaving(W,y) {
+  const B=W.fairPaving=new Batch(), mortar=C('#777065'), field=fairPaverField;
+  // Use the same stone lattice for verges, exterior paths and the original
+  // midway. Exactly one mortar polygon per cell, not overlapping aprons.
+  const ramp=(x,z)=>z>8.12&&Math.abs(x-86)<.76?clamp((z-8.12)/.40,0,1)*CURB:0;
+  const clip=(corners)=>{
+    const poly=[];
+    for(let k=0;k<corners.length;k++){
+      const a=corners[k],b=corners[(k+1)%corners.length],f=field(...a),g=field(...b);
+      if(f>=0)poly.push(a);
+      if((f>=0)!==(g>=0)){const t=f/(f-g);poly.push([lerp(a[0],b[0],t),lerp(a[1],b[1],t)]);}
     }
-    return 1.045-Math.sqrt(d);
+    return poly;
+  };
+  const bed=(poly)=>{
+    const p=([a,b])=>[a,y+.008+ramp(a,b),b],origin=p(poly[0]);
+    for(let j=1;j<poly.length-1;j++)B.tri(origin,p(poly[j]),p(poly[j+1]),mortar);
   };
   const palette=['#989084','#a79b8c','#a1978d','#8f8981','#aba497','#9e9383'].map(C);
   const random=(i,j,k=0)=>{
@@ -3256,27 +3287,25 @@ function fairWalkPaving(B,y) {
     return ((h^(h>>>16))>>>0)/4294967296;
   };
   const width=.245,depth=.185;
-  for(let j=0;j<181;j++){
+  for(let j=-38;j<205;j++){
     const z=-29.13+j*depth, stagger=(j%2)*width*.5;
-    for(let i=0;i<86;i++){
+    for(let i=-43;i<119;i++){
       const x=78.75+i*width+stagger;
       if(field(x+width*.5,z+depth*.5)<-.15)continue;
       const ox=(random(i,j,1)-.5)*.009,oz=(random(i,j,2)-.5)*.006;
       const ax=x+.009+ox,bx=x+width-.009+ox,az=z+.008+oz,bz=z+depth-.008+oz;
-      const corners=[[ax,az],[ax,bz],[bx,bz],[bx,az]];
-      const poly=[];
-      // Clip boundary pavers to the curve instead of leaving rectangular steps.
-      for(let k=0;k<4;k++){
-        const a=corners[k],b=corners[(k+1)%4],f=field(...a),g=field(...b);
-        if(f>=0)poly.push(a);
-        if((f>=0)!==(g>=0)){
-          const t=f/(f-g);poly.push([lerp(a[0],b[0],t),lerp(a[1],b[1],t)]);
-        }
-      }
+      const cell=clip([[x,z],[x,z+depth],[x+width,z+depth],[x+width,z]]);
+      if(cell.length>=3)bed(cell);
+      const poly=clip([[ax,az],[ax,bz],[bx,bz],[bx,az]]);
       if(poly.length<3)continue;
       const cx=poly.reduce((v,p)=>v+p[0],0)/poly.length,cz=poly.reduce((v,p)=>v+p[1],0)/poly.length;
       const nearEdge=field(cx,cz)<.18, top=palette[Math.floor(random(i,j,3)*palette.length)].clone()
         .multiplyScalar((nearEdge?.91:1)*(.94+random(i,j,4)*.12));
+      if(fairPaverField(cx,cz,FAIR_CORE_RUNS)<0){
+        const p=([a,b])=>[a,y+.017+ramp(a,b),b],base=p(poly[0]);
+        for(let j=1;j<poly.length-1;j++)B.tri(base,p(poly[j]),p(poly[j+1]),top);
+        continue;
+      }
       const bevel=(a,k)=>[lerp(a[0],cx,.075),y+.016+random(i,j,5)*.003+(random(i,j,8+k)-.5)*.0015,lerp(a[1],cz,.075)];
       const inner=poly.map(bevel);
       const bevelColor=top.clone().multiplyScalar(.86),middle=top.clone().multiplyScalar(.97+random(i,j,6)*.065);
@@ -3288,26 +3317,31 @@ function fairWalkPaving(B,y) {
       }
     }
   }
-}
-
-// Additional outer approaches use real flush stone, with coarse 2-triangle
-// pavers instead of the dense bevelled core of the historic midway.
-function fairGateAprons(B,y){
-  const edge=C('#777065'), palettes=['#a69c8e','#9c9389','#b4a493','#9e9688'].map(C);
-  for(const {path} of FAIR_GATEWAYS.slice(1))for(let i=1;i<path.length;i++){
-    const [x,z]=path[i-1],[dx,dz]=[path[i][0]-x,path[i][1]-z];
-    const run=Math.hypot(dx,dz),ux=dx/run,uz=dz/run;
-    const point=(l,w,h)=>[x+ux*l+uz*w,y+h,z+uz*l-ux*w];
-    const quad=(a,b,c,d,h,col)=>B.quadF(point(a,c,h),point(a,d,h),point(b,d,h),point(b,c,h),col,col,[0,1,0]);
-    quad(-.035,run+.035,-1.045,1.045,.009,edge);
-    const n=Math.ceil(run/.34);
-    for(let j=0;j<n;j++)for(let w=0;w<6;w++){
-      const a=j*run/n+.012,b=(j+1)*run/n-.012,c=-1.035+w*.345;
-      const col=palettes[Math.floor(hash2(x+j*19,z+w*13)*palettes.length)];
-      quad(a,b,c+.011,c+.334,.016,col);
-    }
+  const rr=W.sidewalkRamps, p=(x,z)=>[x,y+ramp(x,z),z];
+  // Smooth real-height curb transition into the near building's footway.
+  rr.quadF(p(85.33,8.12),p(85.33,8.54),p(86.67,8.54),p(86.67,8.12),C('#aaa18d'),C('#aaa18d'),[0,1,0]);
+  const mark=C('#e6dcbe'), stripe=(x,z)=>[x,y+.009,z];
+  for(let i=0;i<6;i++){
+    const a=5.56+i*.455,b=a+.236;
+    W.marks.quadF(stripe(85.35,a),stripe(85.35,b),stripe(86.65,b),stripe(86.65,a),mark,mark,[0,1,0]);
+  }
+  for(let i=0;i<6;i++){
+    const a=-38.57+i*.47,b=a+.245;
+    W.marks.quadF(stripe(79.38,a),stripe(79.38,b),stripe(80.62,b),stripe(80.62,a),mark,mark,[0,1,0]);
+    const u=66.42+i*.47,v=u+.245;
+    W.marks.quadF(stripe(u,-28.52),stripe(u,-27.28),stripe(v,-27.28),stripe(v,-28.52),mark,mark,[0,1,0]);
+  }
+  // The far sides join the existing lower walking sidewalk curb. Add
+  // shallow wings only on its verge; leave the middle lanes unobstructed.
+  const curb=(x,z,h)=>[x,y+h,z],fill=C('#aaa18d');
+  rr.quadF(curb(79.36,-38.33,0),curb(79.36,-38.73,CURB),curb(80.64,-38.73,CURB),curb(80.64,-38.33,0),fill,fill,[0,1,0]);
+  rr.quadF(curb(66.02,-28.54,CURB),curb(66.02,-27.26,CURB),curb(66.41,-27.26,0),curb(66.41,-28.54,0),fill,fill,[0,1,0]);
+  for(let i=0;i<7;i++){
+    const a=102.86+i*.47,b=a+.245;
+    W.marks.quadF(stripe(a,-7.68),stripe(a,-6.42),stripe(b,-6.42),stripe(b,-7.68),mark,mark,[0,1,0]);
   }
 }
+
 
 function fairSign(W,s){return sign(W,{...s,fairFixture:true});}
 // Keep new Fair lighting variation independent of the stream that places other districts and cars.
@@ -3368,7 +3402,7 @@ function fairDistrictGround(W,y){
   const p=(x,z,h,col)=>C(col).multiplyScalar(.92+hash2(x+87,z-4)*.156+h);
   const zone=(x,z)=>{
     // Stay visually beneath 2.04's original herringbone center strips, even where a new path meets them.
-    if(dist(oldRuns,x,z)<1.015)return null;
+    if(W.walk ? fairPaverField(x,z)>-.20 : dist(oldRuns,x,z)<1.015)return null;
     let best=null;
     for(const [a,b,w,d,edge,core] of beds){const q=Math.hypot((x-a)/w,(z-b)/d);if(q<.995&&(!best||q<best[0]))best=[q,edge,core];}
     if(dist(runs,x,z)<.65&&(!best||best[0]>.9))return [dist(runs,x,z)/.67,'#887a69','#baa991'];
@@ -3426,12 +3460,24 @@ function fairLandscaping(W,y){
     ? [[88.64,.19],[90.84,-9.2],[95.78,-6.83],[97.36,-9.02],[87.40,-14.1],[82.8,-15.45],[78.37,-21.25],[79.36,-2.31],[93.16,-21.95],[96.95,-23.2],[90.55,-24.72],[81.88,-3.50]]
     : [[88.63,-4.32],[88.64,.19],[91.05,-7.50],[95.78,-7.32],[98.08,-8.94],
     [87.55,-14.31],[83.04,-15.77],[79.0,-21.25],[79.36,-2.31],[93.54,-21.88],[98.76,-22.89],[90.38,-24.39],[82.24,-4.60]])){
-    B.add(P.cyl8,M(x,y,z,.074,.525,.074),C('#3c4044'));
-    B.add(P.cyl8,M(x,y,z,.112,.069,.112),beige);
-    R.add(P.cyl8,M(x,y+.50,z,.095,.062,.095),C('#7a6643'));
-    R.add(P.cyl8,M(x,y+.551,z,.065,.084,.065),C('#e9c980'));
-    R.add(P.cone8,M(x,y+.629,z,.093,.087,.093),C('#3c4044'));
-    if(W.NIGHT){fairDetailGlow(W,x,y+.586,z,'#ffc66f',.33,.42);pool(W,x,z,.58,'#ffc26c',.21,y+.032);}
+    const latePath=[...FAIR_PAVER_RUNS,...fairPaverRuns(FAIR_ATTRACTIONS.map(a=>a.path),.65)];
+    let px=x,pz=z;
+    if(W.walk&&fairPaverField(x,z,latePath)>-.17){
+      const safe=[];
+      for(let r=.30;r<=2.25;r+=.15)for(let k=0;k<16;k++){
+        const a=k*TAU/16,u=x+r*Math.cos(a),v=z+r*Math.sin(a);
+        if(u>73.2&&u<102.5&&v>-32.9&&v<2.8&&fairPaverField(u,v,latePath)<-.20)safe.push([u,v]);
+      }
+      if(!safe.length)continue;
+      [px,pz]=safe[0];
+    }
+    if(W.walk)(W.fairBollards??=[]).push([px,pz]);
+    B.add(P.cyl8,M(px,y,pz,.074,.525,.074),C('#3c4044'));
+    B.add(P.cyl8,M(px,y,pz,.112,.069,.112),beige);
+    R.add(P.cyl8,M(px,y+.50,pz,.095,.062,.095),C('#7a6643'));
+    R.add(P.cyl8,M(px,y+.551,pz,.065,.084,.065),C('#e9c980'));
+    R.add(P.cone8,M(px,y+.629,pz,.093,.087,.093),C('#3c4044'));
+    if(W.NIGHT){fairDetailGlow(W,px,y+.586,pz,'#ffc66f',.33,.42);pool(W,px,pz,.58,'#ffc26c',.21,y+.032);}
   }
 }
 function fairTradeKiosk(W,y,o){
@@ -4029,7 +4075,7 @@ function fairground(W) {
     if(!W.walk) for(const [w,col] of FAIR_STONE)for(const p of FAIR_LANES)line(p,w,col);
   });
   const y = LAND_Y;
-  if(W.walk){fairWalkPaving(W.parkTrim,y);fairGateAprons(W.parkTrim,y);}
+  if(W.walk)fairWalkPaving(W,y);
   fairDistrictGround(W,y);
   fairLandscaping(W,y);
   // Ferris wheel facing the camera, rotating
@@ -4146,7 +4192,7 @@ function fairground(W) {
   poleMesh.receiveShadow = true;
   W.group.add(poleMesh);
   W.disposables.push(poleGeo, poleMat);
-  if(W.walk)W.fairCirculation={gates:FAIR_GATEWAYS,rest:FAIR_STREET_REST,strands,lanes:FAIR_WALK_LANES};
+  if(W.walk)W.fairCirculation={gates:FAIR_GATEWAYS,rest:FAIR_STREET_REST,strands,lanes:FAIR_WALK_LANES,crossings:[[[86,5.46],[86,8.68]],[[102.76,-7.05],[106.24,-7.05]],[[80,-35.61],[80,-38.61]],[[69.38,-27.9],[66.12,-27.9]]],bollards:W.fairBollards};
   // Preserve the original placement and later heading draws without displaying placeholder Fair figures.
   for (let k = 0; k < 60; k++) addInst(W,'people',{x:rnd(75,101),y,z:rnd(-31,1),s:1,color:pick(PAL.car),retiredFairPerson:true});
   // Keep the town RNG stable when replacing arbitrary ground spill positions.
@@ -4487,7 +4533,7 @@ function roads(W) {
   W.roads.push({ pts: [[12, 1], [19, 1]], w: 3 });
   W.roads.push({ pts: [[13, -2], [15.5, -10]], w: 3 });
   W.roads.push({ pts: [[104.5, 4], [104.5, -42]], w: 3.4, lanes: [0] });
-  W.roads.push({ pts: [[86, 5.5], [86, 2]], w: 2.6 });
+  W.roads.push({ pts: [[86, 5.5], [86, 2]], w: 2.6, ...(W.walk?{pedestrianSpur:true}:{}) });
   if (W.fortRampEnd) W.roads.push({ pts: [qpt(0, 6), qpt(-6, 9), [W.fortRampEnd[0] + 3, W.fortRampEnd[1] + 4], W.fortRampEnd], w: 3, lanes: [0] });
   for (const r of W.roads) occupy(W, 'line', [r.pts, r.w + 1]);
 }
@@ -5018,8 +5064,9 @@ function buildInstances(W, add) {
   // movers get their own mesh per kind: they cast no shadow (the shadow map only refreshes when the view changes)
   for (const [k, def] of Object.entries(kinds)) for (const moving of [false, true]) {
     const seedList = (W.inst[k] || []).filter(o => !!o.mv === moving); if (!seedList.length) continue;
-    const list=seedList.filter(o=>!o.retiredFairPerson&&!o.retiredParkTree);
-    if(!list.length){for(const o of seedList){if(o.ry==null)rnd(0,TAU);if(o.retiredParkTree&&def.colors)pick(def.colors);}continue;}
+    const retire=o=>W.walk&&W.fairCirculation&&['trees','pines','bushes'].includes(k)&&fairPaverField(o.x,o.z)>-.26;
+    const list=seedList.filter(o=>!o.retiredFairPerson&&!o.retiredParkTree&&!retire(o));
+    if(!list.length){for(const o of seedList){if(o.ry==null)rnd(0,TAU);if((o.retiredParkTree||retire(o))&&def.colors)pick(def.colors);}continue;}
     const geo = def.geo(), mat = def.basic ? new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ vertexColors: !def.map, roughness: k === 'cars' ? .45 : .85, map: def.map ? ribTexture() : null });
     if (def.map) W.disposables.push(mat.map);
     const mesh = new THREE.InstancedMesh(geo, mat, list.length), col = new THREE.Color();
@@ -5028,7 +5075,7 @@ function buildInstances(W, add) {
       const angle = o.ry ?? rnd(0, TAU);
       if(o.retiredFairPerson)return;
       const baseColor=o.color||(def.colors?pick(def.colors):'#ffffff');
-      if(o.retiredParkTree)return;
+      if(o.retiredParkTree||retire(o))return;
       const i=slot++;
       const parkTree = k === 'trees' && o.parkArt ? W.art?.[o.parkArt]?.scene : null;
       if (parkTree) {
@@ -5169,7 +5216,7 @@ function paintGround(W) {
     const pts = roundRect(b.x, b.z, b.w + b.street * 2, b.d + b.street * 2, b.ang, 1.6);
     path(pts); c.fillStyle = pavement.asphalt; c.fill();
   }
-  for (const rd of W.roads) line(rd.pts, rd.w, pavement.asphalt);
+  for (const rd of W.roads) if(!rd.pedestrianSpur)line(rd.pts, rd.w, pavement.asphalt);
   // block tops
   for (const b of W.blocks) {
     const surface=b.walkPts||b.pts;

@@ -1,0 +1,8 @@
+# Docks story route from outside the Fair
+Observed on DEV 2.16.1 (`760395bf`; exact local tree `728ded86bd45b44d48bc53227acf22b5721fa44e`). From the user's Fair/Neon screenshot area, both endpoints are on legal ground; a completed old search can reach the real Docks quay, but it needed 446,618 expansions from a nearby seed versus the shipped cap of 265,000. The street was connected; the planner timed out its own search budget.
+
+Trips under 180 m keep the exact prior search/cost and cap. Longer routes reserve part of the same total budget for a more goal-directed weighted search if the first attempt still has a frontier. The retry uses identical walk cells, corner checks, and 3.5 m visibility-verified short segment generation. No route when it truly runs out of reachable cells. No changes to art/map projection, collision textures, controls, profile fields, story target or city UI.
+
+`GOTR_ROUTE_BASE=a37bac46 node qa/free-walk-city/neon-docks-route.cjs` verified 16 routes from eight exact legal owner-area seeds in both day/night. Every segment passed both line visibility and physical movement with the actual town collider. Local p95 was 77.1 ms (Node, not hardware iPhone); route travel still follows real grid bends. Existing close-route assertions pass.
+
+Use `qa/free-walk-city/neon-docks-route-native.cjs` to exercise normal Continue → Map → Next mission → Go with actual graphics/phone touches, disposable progress and exact Docks story target. This patch does not choose the version; the integration owner must update `free-walk-nav.js` asset token and regenerate the offline manifest on the release head.
