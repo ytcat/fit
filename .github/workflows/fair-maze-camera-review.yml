@@ -1,0 +1,35 @@
+name: Hedge Maze and near-wall city camera
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/fair-maze-camera-review.yml'
+      - 'qa/free-walk-city/fair-maze-camera-native.cjs'
+      - 'qa/free-walk-city/street-camera-readability.cjs'
+permissions:
+  contents: read
+jobs:
+  phone:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [maze, town]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: |
+          tools="$RUNNER_TEMP/fit-playwright"
+          npm install --prefix "$tools" --no-save playwright@1.56.1
+          "$tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$tools/node_modules" >> "$GITHUB_ENV"
+      - run: node tests/free-walk-camera.test.cjs
+      - if: matrix.scope == 'maze'
+        run: GOTR_MAZE_STEP_CLOCK=1 node qa/free-walk-city/fair-maze-camera-native.cjs
+      - if: matrix.scope == 'town'
+        run: GOTR_CAMERA_DRAW=1 node qa/free-walk-city/street-camera-readability.cjs candidate "$RUNNER_TEMP/street-camera"

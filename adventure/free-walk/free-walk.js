@@ -30,6 +30,9 @@
   // GOTR-0122 (owner: "It has to be zoom out"): a wide chase view, behind and above the Fighter, showing the street round him
   const PITCH = .6, DIST = 11.5, FOV = 50, YAW0 = .24, ZOOM_MIN = .55, ZOOM_MAX = 1.45;
   const PITCH_UP = -.22, PITCH_DOWN = 1.02, PITCH_ORBIT_MIN = .018;
+  // Maze corridors are ~3 m apart. A high, short local view stays above
+  // the hedges without exposing an overhead plan of the whole enclosure.
+  const MAZE_VIEW = { yaw: -Math.PI / 2, pitch: 1.23, distance: 9.7, min: 7.4, max: 11.5, step: 1.05 };
   let run = null, loader = null;
 
   const app = () => window.app, engine = () => window.app?.engine, game = () => window.ringfighterGame;
@@ -130,7 +133,7 @@
     else if (!R.touchAim) R.touchAim = { offset: angleDelta(R.camYaw ?? R.yaw, R.yaw) };
   }
   function tiltLook(R, amount) {
-    R.pitchTarget = Math.max(PITCH_UP, Math.min(R.maze?.active ? .30 : PITCH_DOWN, (R.pitchTarget ?? PITCH) + amount));
+    R.pitchTarget = Math.max(PITCH_UP, Math.min(PITCH_DOWN, (R.pitchTarget ?? PITCH) + amount));
   }
   function bindMovement(R, host, pad, stick, thumb, glow, lookPad, lookThumb) {
     let move = null, orbit = null, look = null;
@@ -176,7 +179,7 @@
       if (!R.town || R.busy || R.closed || (ev.button !== undefined && ev.button !== 0)
           || ev.target?.closest?.('button,a,input,select,textarea,[role="button"],[data-fw-no-drag]')) return;
       if (surface === lookPad) {
-        if (look || orbit) return;
+        if (R.maze?.active || look || orbit) return;
         ev.preventDefault();
         const b = lookPad.getBoundingClientRect();
         look = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, r: Math.max(22, b.width * .29) };
@@ -186,7 +189,7 @@
       const finger = ev.pointerType === 'touch' || ev.pointerType === 'pen';
       const view = surface === host ? host.getBoundingClientRect() : null;
       if (view && (!finger || ev.clientX >= view.left + view.width * .67)) {
-        if (orbit || look) return;
+        if (R.maze?.active || orbit || look) return;
         if (finger) ev.preventDefault();
         orbit = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, finger }; R.manualOrbit = true;
         capture(host, ev.pointerId); return;
@@ -454,7 +457,7 @@
       const k = ev.code;
       if(k==='KeyF'&&atOtto()){ev.preventDefault();if(!ev.repeat)enterOtto();return;}
       if (['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'KeyD', 'KeyA', 'KeyW', 'KeyS', 'ShiftLeft', 'ShiftRight'].includes(k)) { ev.preventDefault(); R.keys.add(k); }
-      else if (k === 'KeyQ' || k === 'KeyE') { ev.preventDefault(); R.keys.add(k); }
+      else if (k === 'KeyQ' || k === 'KeyE') { ev.preventDefault(); if(!R.maze?.active) R.keys.add(k); }
       else if (k === 'Equal' || k === 'Minus' || k === 'NumpadAdd' || k === 'NumpadSubtract') { ev.preventDefault(); if (!ev.repeat) zoomBy(k === 'Equal' || k === 'NumpadAdd' ? -.15 : .15); }
     };
     const up = ev => R.keys.delete(ev.code);
@@ -475,8 +478,19 @@
       for (const type of ['touchend', 'touchcancel']) window.removeEventListener(type, touchFinished);
       for (const type of ['pointerup', 'pointercancel']) window.removeEventListener(type, pointerFinished, true); };
     host.addEventListener('wheel', ev => { ev.preventDefault(); zoomBy(ev.deltaY > 0 ? .1 : -.1); }, { passive: false });
-    function zoomBy(a) { if (R.maze?.active) return; R.zoomTarget = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round((R.zoomTarget + a) * 100) / 100)); plus.disabled = R.zoomTarget <= ZOOM_MIN; minus.disabled = R.zoomTarget >= ZOOM_MAX; }
-    plus.onclick = () => zoomBy(-.15); minus.onclick = () => zoomBy(.15);
+    function zoomButtons() {
+      const at=R.mazeView?.target ?? R.zoomTarget;
+      plus.disabled=at<=(R.mazeView?MAZE_VIEW.min:ZOOM_MIN);
+      minus.disabled=at>=(R.mazeView?MAZE_VIEW.max:ZOOM_MAX);
+    }
+    function zoomBy(a,button=false) {
+      if (R.maze?.active) {
+        if(!button || !R.mazeView)return;
+        R.mazeView.target=Math.max(MAZE_VIEW.min,Math.min(MAZE_VIEW.max,R.mazeView.target+Math.sign(a)*MAZE_VIEW.step));
+      } else R.zoomTarget=Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,Math.round((R.zoomTarget+a)*100)/100));
+      zoomButtons();
+    }
+    plus.onclick = () => zoomBy(-.15,true); minus.onclick = () => zoomBy(.15,true);
 
     // ---- the stage: the game's canvas moves into the overlay (as in the films)
     const stage = e.stage || document.getElementById('stageContainer');
@@ -539,12 +553,27 @@
         accessible:p=>!R.busy&&!R.lost&&!R.cityMap&&!R.walk&&!opts.arrivalReplay&&town.hasFairAttendant('fair-maze')&&town.grid.allowed(p.x,p.z),
         relocate(p, ry) {
           if (!town.grid.allowed(p.x,p.z)) return false;
-          clear();
+          R.keys.clear(); release(null,true); R.manualLook=false;
           R.s.x=p.x; R.s.z=p.z; R.s.ry=R.turn=ry; R.s.walking=false;
           R.groundY=town.grid.height(p.x,p.z); R.pace=R.touchPace=null; R.camVX=R.camVZ=0;
-          if (R.maze?.active) { R.mazeReturnPitch=R.pitchTarget; R.pitchTarget=.18; }
-          else R.pitchTarget=R.mazeReturnPitch ?? PITCH;
-          R.yaw=R.camYaw=ry+Math.PI; if (R.center) place(true); return true;
+          let resumeYaw;
+          if (R.maze?.active && !R.mazeView) {
+            const prior={yaw:R.yaw,visibleYaw:R.camYaw??R.yaw,pitchTarget:R.pitchTarget,zoom:R.zoom,zoomTarget:R.zoomTarget};
+            // A short-range, shadowless night fill reveals the paths underneath
+            // the local view, not the whole maze or the surrounding Fair.
+            const light=town.night ? new THREE.PointLight(0xffe4bc,.85,8,1) : null;
+            if(light){light.name='Maze local path fill';town.scene.add(light);}
+            R.mazeView={prior,light,distance:MAZE_VIEW.distance,target:MAZE_VIEW.distance};
+            R.yaw=R.camYaw=MAZE_VIEW.yaw;
+            lookPad.setAttribute('aria-disabled','true');lookPad.style.visibility='hidden';
+          } else if (!R.maze?.active && R.mazeView) {
+            if (R.mazeView.light) town.scene.remove(R.mazeView.light);
+            const {visibleYaw,...prior}=R.mazeView.prior;
+            resumeYaw=visibleYaw;Object.assign(R,prior);R.mazeView=null;
+            R.camYaw=R.yaw;R.camOffset=0;R.camCandidateTime=0;R.highCamera=0;
+            lookPad.removeAttribute('aria-disabled');lookPad.style.visibility='';
+          }
+          zoomButtons(); if (R.center) place(true,1/60,resumeYaw); return true;
         }
       });
       if(firstBuild){restoreWaypoint();updateGoal();}
@@ -636,9 +665,9 @@
 
   // Use the navigable height field for solid obstructions. An approximate tree crown may steer the
   // camera sideways, but must not physically shorten the boom or drive its pitch over the Fighter.
-  function cameraRay(town, x0, y0, z0, yaw, pitch, distance, foliage = true, overhead = false) {
+  function cameraRay(town, x0, y0, z0, yaw, pitch, distance, foliage = true, overhead = false, sightLine = false) {
     const g = town.grid, dx = Math.sin(yaw) * Math.cos(pitch), dz = Math.cos(yaw) * Math.cos(pitch), dy = Math.sin(pitch);
-    const n = Math.ceil(distance / .38), gym = town.gymCameraShell;
+    const spacing=.34,n = Math.ceil(distance / (sightLine?spacing:.38)), gym = town.gymCameraShell;
     const extraTop = gym?.near(x0,z0,distance+.54) ? gym.top : null;
     const wheel = Math.min(1, (town.wheelDolly?.(x0,z0) || 0) / .42);
     function obstruction(f) {
@@ -651,7 +680,11 @@
       // In a steep overhead shot the aircraft-like side cushion would clip
       // adjacent roof cells even when they are well outside the near plane.
       // Keep the centre and a conservative .19 m physical eye footprint.
-      const radius = scale * (overhead ? .35 : 1);
+      // The near plane is at the camera, not around the lion. Give the
+      // near-target view corridor a light cross-section that widens toward
+      // the full eye envelope. Test its centre against every opaque cell.
+      const nearTarget = sightLine ? Math.min(1, .24 + f * .31) : 1;
+      const radius = scale * (overhead ? Math.min(.35,nearTarget) : nearTarget);
       for (const [a, b] of CAMERA_BODY) {
         const sx=x+a*radius,sz=z+b*radius;
         if (extraTop && extraTop(sx,sz)>y-margin) return 1;
@@ -664,9 +697,9 @@
     }
     let leaves = 0;
     for (let k = 1; k <= n; k++) {
-      const f = distance * k / n, kind = obstruction(f);
+      const f = sightLine ? Math.min(distance,k*spacing) : distance*k/n, kind = obstruction(f);
       if (kind) {
-        let lo = distance * (k - 1) / n, hi = f;
+        let lo = (k-1) * (sightLine?spacing:distance/n), hi = f;
         for (let j = 0; j < 4; j++) {
           const middle = (lo + hi) * .5;
           if (obstruction(middle)) hi = middle; else lo = middle;
@@ -736,18 +769,31 @@
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: R.userNav?0x76d5ff:0x5ce6d8, transparent: true, opacity: .94, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
     m.position.set(at.x,ground+.103,at.z); m.name='Free Walk destination ring'; m.userData.destination=R.userNav?R.userNav.id:R.destination; m.renderOrder = 3; R.ringMesh = m; R.town.scene.add(m);
   }
-  function place(snap, dt = 1 / 60) {
-    const R = run, d = R.maze?.active ? 3.65 : DIST * R.zoom;
-    const dolly = R.maze?.active ? 0 : R.town.wheelDolly?.(R.s.x, R.s.z) || 0;
+  function place(snap, dt = 1 / 60, resumeYaw) {
+    const R = run, maze = R.maze?.active && R.mazeView, d = DIST * R.zoom;
+    const dolly = maze ? 0 : R.town.wheelDolly?.(R.s.x, R.s.z) || 0;
     const goal = new THREE.Vector3(R.s.x, R.groundY + 1.25 + dolly, R.s.z);
     if (snap) R.center.copy(goal); else R.center.lerp(goal, 1 - Math.exp(-dt * 12));
     const x = R.center.x, y = R.center.y, z = R.center.z;
-    const target = Math.min(R.pitchTarget ?? PITCH, R.maze?.active ? .30 : PITCH_DOWN);
+    if (maze) {
+      const yaw=R.yaw=R.camYaw=MAZE_VIEW.yaw,pitch=R.camP=MAZE_VIEW.pitch;
+      maze.distance=snap?maze.target:maze.distance+(maze.target-maze.distance)*(1-Math.exp(-10*dt));
+      const D=R.camD=maze.distance, cp=Math.cos(pitch);
+      R.camera.position.set(x+Math.sin(yaw)*cp*D,y+Math.sin(pitch)*D,z+Math.cos(yaw)*cp*D);
+      R.camera.lookAt(x,y,z);
+      maze.light?.position.set(x,y+3.5,z);
+      return; // The town occlusion solver must never squeeze or turn this camera.
+    }
+    const target = Math.min(R.pitchTarget ?? PITCH, PITCH_DOWN);
     // Once the orbit reaches eye level, tilt the lens toward the sky instead of lowering the
     // camera through the street. Leave some foreground and the Fighter visible for orientation.
     const orbitPitch = Math.max(PITCH_ORBIT_MIN, target);
     const lock = !snap && R.manualLook ? R.touchAim?.offset : undefined;
-    const selected = lock === undefined
+    const resume = Number.isFinite(resumeYaw) ? cameraRay(R.town,x,y,z,resumeYaw,orbitPitch,d) : null;
+    // Resume the prior visible bearing if it remains safe at the exit position.
+    const selected = resume?.free >= Math.min(d,9)
+      ? {...resume,yaw:resumeYaw,off:angleDelta(resumeYaw,R.yaw),pitch:orbitPitch}
+      : lock === undefined
       ? cameraView(R.town, x, y, z, R.yaw, d, snap ? 0 : R.camOffset, orbitPitch)
       : { ...cameraRay(R.town, x, y, z, R.yaw + lock, orbitPitch, d), yaw: R.yaw + lock, off: lock, pitch: orbitPitch };
     let best = selected;
@@ -767,19 +813,21 @@
     let yaw = easy ? best.yaw : R.camYaw + Math.max(-3.4 * dt, Math.min(3.4 * dt, yawStep));
     const vx = R.camVX || 0, vz = R.camVZ || 0, moving = Math.hypot(vx, vz) > .8;
     const g = R.town.grid, reference = best.pitch;
-    const atAngle=(x,y,z,yaw,p,d)=>cameraRay(R.town,x,y,z,yaw,p,d,false,p>=1.18);
+    const streetWalk=!!(R.moveBasis && (moving || R.s.walking));
+    const sightLine=!R.maze?.active && (streetWalk || !!R.highCamera);
+    const atAngle=(x,y,z,yaw,p,d)=>cameraRay(R.town,x,y,z,yaw,p,d,false,p>=1.18,sightLine);
     let pitch = easy || R.camP === undefined ? reference : R.camP + (reference - R.camP) * (1 - Math.exp(-dt * 10));
-    const overhead = 1.565, useHigh = !easy && !R.maze?.active && dolly < .2 && reference >= .30;
+    const overhead = 1.565, useHigh = !easy && !R.maze?.active && dolly < .2 && (reference >= .30 || streetWalk);
     let occluded = false, threatX=x, threatZ=z, threatYaw=yaw;
-    // The normal follow ease can sweep across an opaque frontage even
-    // though its final bearing is clear. At Bruno preflight the actual yaw
-    // arc before the collision limit starts pulling the boom toward the lion.
-    const liveGymTurn=useHigh && !R.manualLook && R.moveBasis && Math.hypot(vx,vz)>.29
-      && R.town.gymCameraShell?.near(x,z,d+.54) && Math.abs(angleDelta(best.yaw,yaw))>.14;
-    if (useHigh && (moving || liveGymTurn || best.free < 3 || R.highCamera)) {
+    // Preflight the actual sweep as the follow bearing moves, not just its
+    // final good heading. A building, booth or gatepost along that arc can
+    // pull the camera much closer even though both endpoint shots are clear.
+    const liveTurn=useHigh && !R.manualLook && streetWalk && Math.abs(angleDelta(best.yaw,yaw))>.10;
+    const danger=streetWalk?Math.min(d*.64,Math.max(3.5,(R.camD||d)-1.45)):3;
+    if (useHigh && (moving || liveTurn || best.free < 3 || R.highCamera)) {
       const forward = moving ? [.32, .65, .99, 1.33] : [];
-      const neutral = cameraRay(R.town,x,y,z,yaw,reference,d,false);
-      occluded = neutral.free < 3;
+      const neutral = atAngle(x,y,z,yaw,reference,d);
+      occluded = neutral.free < danger;
       for (const t of forward) {
         if (occluded) break;
         // When heading into a wall, preview the nearest reachable point
@@ -794,11 +842,11 @@
           reach=lo;
         }
         if(reach<.04) continue;
-        const hit=cameraRay(R.town,x+vx*reach,y,z+vz*reach,yaw,reference,d,false);
-        occluded=hit.free<3;
+        const hit=atAngle(x+vx*reach,y,z+vz*reach,yaw,reference,d);
+        occluded=hit.free<danger;
         if(occluded){threatX=x+vx*reach;threatZ=z+vz*reach;}
       }
-      if (liveGymTurn) {
+      if (liveTurn) {
         const delta=angleDelta(best.yaw,yaw);
         for(const t of [.10,.22]){
           const heading=yaw+Math.max(-3.4*t,Math.min(3.4*t,delta*(1-Math.exp(-9*t))));
@@ -810,7 +858,7 @@
         }
       }
       if (occluded) {
-        const open=Math.min(d,10.1);
+        const open=Math.min(d,Math.max(7.6,Math.min(10.1,(R.camD||d)-.38)));
         // Prefer an oblique view. Go close to vertical only when the
         // same-bearing oblique rail is blocked as we approach the obstacle.
         const candidate=[.92,1.06,1.18,1.30,1.41,1.50,overhead].find(p=>
@@ -821,17 +869,17 @@
       } else R.highCamera = Math.max(0,(R.highCamera||0)-dt);
       if (R.highCamera>.001) {
         const prior=R.camP||reference, aim=R.highTarget||overhead;
-        pitch=prior+Math.max(-.75*dt,Math.min(2.1*dt,aim-prior));
+        pitch=prior+Math.max(-.75*dt,Math.min((streetWalk?2.35:2.1)*dt,aim-prior));
         // Use the shallower safe pitch if possible; no horizontal orbit is
         // added by this fallback, so held steering never changes.
         const preferred=Math.min(d,Math.max(4.8,(R.camD||d)-.30));
         let trial=atAngle(x,y,z,yaw,pitch,d);
-        if(liveGymTurn&&trial.free<preferred){
+        if(liveTurn&&trial.free<preferred&&(R.streetYawWait||0)<.18){
           const waiting=atAngle(x,y,z,R.camYaw,pitch,d);
-          // Keep the visible side for this step while a safe rail rises.
-          // Never pin yaw when even the old angle is already blocked.
-          if(waiting.free>=preferred){yaw=R.camYaw;trial=waiting;}
-        }
+          // Briefly stay on the visible side while lifting. An explicit
+          // camera drag always bypasses this hold.
+          if(waiting.free>=preferred){yaw=R.camYaw;trial=waiting;R.streetYawWait=(R.streetYawWait||0)+dt;}
+        } else if(!liveTurn || trial.free>=preferred) R.streetYawWait=0;
         if(trial.free<preferred) {
           const escape=atAngle(x,y,z,yaw,overhead,d);
           const required=Math.min(preferred,escape.free);
@@ -842,7 +890,7 @@
           }
         }
       }
-    } else if(easy || !useHigh) R.highCamera=0;
+    } else if(easy || !useHigh) {R.highCamera=0;R.streetYawWait=0;}
     // Returning down the same side can run through an awning even when
     // both the final ordinary shot and the overhead shot are open. Never
     // trade a readable shot for a sudden short intermediary angle.
@@ -851,7 +899,25 @@
       if(atAngle(x,y,z,yaw,pitch,d).free<required && atAngle(x,y,z,yaw,R.camP,d).free>=required)
         pitch=R.camP;
     }
-    const safe = easy ? best : atAngle(x,y,z,yaw,pitch,d);
+    let safe = easy ? best : atAngle(x,y,z,yaw,pitch,d);
+    if (useHigh && streetWalk) {
+      const keep = Math.min(d,Math.max(4.8,(R.camD||d)-.55));
+      if (safe.free < keep) {
+        // The safe pitches are not monotone: a ceiling or the side of a
+        // cornice can block straight up but leave a lower oblique rail open.
+        // Try the nearest physically clear tilt in both directions. Never
+        // rotate the heading to solve a collision or track a fake wall.
+        const options=[-.06,.06,-.12,.12,-.20,.20,-.29,.29];
+        let relief;
+        for(const off of options){
+          const test=Math.max(PITCH_ORBIT_MIN,Math.min(overhead,pitch+off));
+          if(test===pitch)continue;
+          const candidate=atAngle(x,y,z,yaw,test,d);
+          if(candidate.free>=keep){relief=test;safe=candidate;break;}
+        }
+        if(relief!==undefined){pitch=relief;R.highTarget=relief;R.highCamera=Math.max(R.highCamera||0,.22);}
+      }
+    }
     R.camYaw = yaw; R.camP = pitch;
     const limit = Math.min(d, safe.free);
     let want = limit;
@@ -860,7 +926,11 @@
       for (const ahead of (dolly > .35 ? [.14, .28, .42, .56] : [.14, .28])) {
         const turn = remainingYaw * (1 - Math.exp(-ahead * 9));
         const predictedYaw = yaw + Math.max(-3.4 * ahead, Math.min(3.4 * ahead, turn));
-        const probe = atAngle(x+vx*ahead,y,z+vz*ahead,predictedYaw,pitch,limit);
+        const px=x+vx*ahead,pz=z+vz*ahead;
+        // Predict only walkable travel. An impossible point inside the
+        // wall reports a tiny boom even though the lion stops at its edge.
+        if(streetWalk && dolly<.2 && (!g.allowed(px,pz) || R.town.gymWallContact?.(px,pz)))continue;
+        const probe = atAngle(px,y,pz,predictedYaw,pitch,limit);
         if(!R.highCamera || probe.free>=Math.max(4.8,limit-.30))want = Math.min(want, probe.free + ahead * (dolly > .35 ? .45 : 2));
       }
     }
@@ -982,12 +1052,12 @@
     const R = run, C = Core(), town = R.town;
     if(R.cityMap||R.shopOpen||R.arcade?.active)return;
     {
-      const K = R.keys;
-      if (R.lookStick) {
+      const K = R.keys, mazeAtFrameStart=!!R.maze?.active;
+      if (!mazeAtFrameStart && R.lookStick) {
         const [h, v] = R.lookStick;
         R.yaw -= h * 2.25 * dt; tiltLook(R, -v * 1.45 * dt);
       }
-      if (K.has('KeyQ')) R.yaw += dt * 1.6; if (K.has('KeyE')) R.yaw -= dt * 1.6;
+      if (!mazeAtFrameStart) { if (K.has('KeyQ')) R.yaw += dt * 1.6; if (K.has('KeyE')) R.yaw -= dt * 1.6; }
       const manual = R.manualLook = !!(R.lookStick || R.manualOrbit || K.has('KeyQ') || K.has('KeyE'));
       const I = movementIntent(R), touchHeld = !!R.touchAim && !I.keys;
       let [vx, vz] = C.velocity(I.h, I.v, movementBasis(R, I, manual), I.speed);
@@ -1009,7 +1079,7 @@
       R.camVX = (R.s.x - oldX) / dt; R.camVZ = (R.s.z - oldZ) / dt;
       // Track real travel, not the avatar's intended yaw against a wall.
       // When stationary keep the last framing and the manual pitch setting.
-      if (R.moveBasis && !manual && Math.hypot(R.camVX,R.camVZ) > .30) {
+      if (!mazeAtFrameStart && !R.maze?.active && R.moveBasis && !manual && Math.hypot(R.camVX,R.camVZ) > .30) {
         const heading=Math.atan2(-R.camVX,-R.camVZ);
         R.yaw += angleDelta(heading,R.yaw);
       }
@@ -1093,7 +1163,7 @@
     const R = run; if (!R) return null;
     const P = R.perf;
     return { s: R.s && { x: +R.s.x.toFixed(2), z: +R.s.z.toFixed(2), ry: +R.s.ry.toFixed(3), walking: !!R.s.walking }, busy: !!R.busy, district: R.district || null, zone: R.zone || '',
-      time: R.time, destination: R.destination, mapOpen:!!R.cityMap, shopOpen:!!R.shopOpen, arcadeOpen:!!R.arcade?.active, fairSkillEntries:R.arcade?.snapshot()??[], manual:R.userNav?{id:R.userNav.id,story:!!R.userNav.story,step:R.userNav.step||null,target:R.userNav.target,points:R.userNav.points.length}:null, story: R.story, walk: R.walk ? R.walk.step : null, goal: R.goal.textContent, carry: R.carry || null, ticket: R.ticket ? R.ticket.step : null, launched: R.launched || null, arrived: R.arrived, storyReturn: !R.back.hidden, distance: R.dist.textContent, yaw: R.camYaw ?? R.yaw, zoom: R.zoom, camDist: R.camD, camPitch: R.camP,
+      time: R.time, destination: R.destination, mapOpen:!!R.cityMap, shopOpen:!!R.shopOpen, arcadeOpen:!!R.arcade?.active, fairSkillEntries:R.arcade?.snapshot()??[], manual:R.userNav?{id:R.userNav.id,story:!!R.userNav.story,step:R.userNav.step||null,target:R.userNav.target,points:R.userNav.points.length}:null, story: R.story, walk: R.walk ? R.walk.step : null, goal: R.goal.textContent, carry: R.carry || null, ticket: R.ticket ? R.ticket.step : null, launched: R.launched || null, arrived: R.arrived, storyReturn: !R.back.hidden, distance: R.dist.textContent, yaw: R.camYaw ?? R.yaw, headingTarget:R.yaw, cameraPitchTarget:R.pitchTarget??PITCH, zoom: R.zoom, camDist: R.camD, camPitch: R.camP,
       perf: { frames: P.n, meanMs: P.n ? +(P.sum / P.n * 1000).toFixed(1) : null, maxMs: +(P.max * 1000).toFixed(1), calls: P.calls, triangles: P.tris, cpuMs: P.cpu && +P.cpu.toFixed(1), buildMs: R.buildMs },
       town: R.town?.snapshot() || null };
   }
