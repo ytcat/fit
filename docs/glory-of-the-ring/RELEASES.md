@@ -8,7 +8,8 @@ v1.0 is the build found on 2026-11-10 before this series (`180ecef`). Times are 
 
 | Version | Published | Commit | What changed |
 |---|---|---|---|
-| v2.17.0 | DEV candidate | | Minor: run locked Adventure missions for QA or explicitly record completion without earnings. Prerequisite setup uses a separate test save; both the UI and actions remain unavailable in the live channel. |
+| v2.17.1 | DEV candidate | | Maintenance: no Training flash on the first Bruno film → Brick bout; the delivery remains inside the gym. City loader has a trilingual accessible progress meter and two gloves rotating sideways, with a static reduced-motion variant. Park and wider city changes are still in a separate branch. |
+| v2.17.0 | 2026-12-01 (verified) | [PR #81](https://github.com/ytcat/fit/pull/81) `438edda3` | Minor: run locked Adventure missions for QA or explicitly record completion without earnings. Prerequisite setup uses a separate test save; both the UI and actions remain unavailable in the live channel. |
 | v2.16.6 | 2026-12-01 (verified) | [PR #80](https://github.com/ytcat/fit/pull/80) `a080b1b5` | Fixed elevated Hedge Maze view with +/- only, local night fill, and normal city camera restored on exit. Smoother automatic street framing near collisions at Bruno, Market Row and the Fair, keeping the lion visible and manual look intact. |
 | v2.16.5 | 2026-12-01 (verified) | [PR #79](https://github.com/ytcat/fit/pull/79) `cabf86e1` | One physical Fair game per type at walking level, and separate standalone High Striker and Boxing stations. |
 | v2.16.4 | 2026-12-01 (verified) | [PR #78](https://github.com/ytcat/fit/pull/78) `952b6738` | Redesigned East Quay craft, water-only sail routes in both views, quay concrete and neutral night lights, port-scale freight with clear aisles, and red pressed feedback for the Adventure submenu. Original map layout and mission state unchanged. |
