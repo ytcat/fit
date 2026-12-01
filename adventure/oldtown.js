@@ -237,7 +237,7 @@
     };
   }
   function tickRun(frame, dt) {
-    const r = run, d = r.def, e = window.app.engine; placeStrip();
+    const r = run, d = r.def, e = window.app.engine; r.ui?.refresh?.(); placeStrip();
     if (d.kind === 'training') {
       d.frame?.(r, frame, dt); if (r.caller) { r.caller.step(dt); r.value = Math.max(r.value, r.caller.value); paintCalls(); } paintStrip();
       const a = e.career.active;
@@ -277,7 +277,12 @@
 
   const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const btn = (text, fn, cls) => { const b = mk('button', cls || 'game-button adv-go', text); b.type = 'button'; b.onclick = fn; return b; };
-  function cleanup() { run?.ui?.root.remove(); document.getElementById('advNext')?.remove(); document.getElementById('advCalls')?.remove(); document.body.classList.remove('adv-calling'); }
+  function removeRunHud(r) {
+    const root = r?.ui?.root;
+    root?.remove();
+    if (root?.id === 'storyFightHud') syncStoryFightHud();
+  }
+  function cleanup() { removeRunHud(run); document.getElementById('advNext')?.remove(); document.getElementById('advCalls')?.remove(); document.body.classList.remove('adv-calling'); }
   function backToTown() {
     cleanup(); window.BagBreak?.training?.(false); const keep = run; run = null; void keep;
     const pin = keep?.id ? CH[chapterOfId(keep.id)]?.pin : null;
@@ -784,9 +789,33 @@
     try { if (C?.outfit && e.coach) C.outfit(e.coach, 'kit'); } catch (x) { console.warn('adventure', x); }
     try { r.restore = typeof C?.asOpponent === 'function' && (who === 'brick' || C.ids?.includes(who)) ? C.asOpponent(e, who) || null : null; } catch (x) { r.restore = null; console.warn('adventure', x); }
   }
-  function goalStrip(text) {
-    const strip2 = mk('div', 'adv-goal'); strip2.id = 'advGoal'; strip2.dir = document.documentElement.dir || 'ltr';
-    const txt = mk('span', 'adv-goal-text', text), quit = btn('×', () => abort(), 'adv-goal-quit'); quit.title = W().quit; quit.setAttribute('aria-label', W().quit); strip2.append(txt, quit); (window.app?.engine?.stage || document.body).append(strip2); return { root: strip2, txt };
+  function syncStoryFightHud() {
+    window.fighterPad?.placeGuardTip?.();
+    window.fightUI?.placeAnnouncement?.();
+    window.GameModes?.place();
+  }
+  function goalStrip(s) {
+    const stage = window.app?.engine?.stage || document.body;
+    const health = stage.querySelector('#fightHealth');
+    const goal = mk('div', 'adv-goal'); goal.id = 'advGoal'; goal.dir = 'ltr'; goal.setAttribute('role', 'status');
+    const txt = mk('span', 'adv-goal-text'), quit = btn('×', () => abort(), 'adv-goal-quit');
+    txt.dir = 'auto'; goal.append(txt, quit);
+    let current = '';
+    function refresh() {
+      if (current === lang()) return;
+      current = lang(); goal.lang = current;
+      txt.textContent = `${T(s.title)} · ${goalLine(s).split(': ').slice(1).join(': ')}`;
+      quit.title = W().quit; quit.setAttribute('aria-label', W().quit);
+    }
+    refresh();
+    // The fight UI creates its health stack before a bout. Keep the normal
+    // goal placement as a fallback if that UI could not mount.
+    if (!health) { stage.append(goal); return { root: goal, txt, refresh }; }
+    const root = mk('div', 'story-fight-hud');
+    root.id = 'storyFightHud'; root.dir = 'ltr'; goal.dataset.layout = 'story-fight';
+    root.append(goal, mk('div', 'story-fight-guide')); health.append(root);
+    syncStoryFightHud();
+    return { root, txt, refresh };
   }
   async function storyFightStart(ctx, id) {
     const e = window.app.engine, d = DEFS[id], s = SF().find(id);
@@ -798,10 +827,10 @@
     run.view = view; view.storyFight = true; const entry = view.careerEntry, foe = view.match.fighters[entry?.species === 'lion' ? 'rabbit' : 'lion'];
     if (entry && d.opponent) entry.opponentName = T(d.opponent);
     if (foe && d.foe) { foe.power *= d.foe.power; foe.tempo *= d.foe.tempo; foe.skill = Math.min(.95, foe.skill + d.foe.skill); } // skill below the cap: a skilled player can still win
-    run.ui = goalStrip(`${T(s.title)} · ${goalLine(s).split(': ').slice(1).join(': ')}`);
+    run.ui = goalStrip(s);
   }
   async function storyFightDone(view) {
-    const r = run; if (!r || r.ended || view !== r.view) return; r.ended = true; r.ui?.root.remove();
+    const r = run; if (!r || r.ended || view !== r.view) return; r.ended = true; removeRunHud(r);
     const won = view.match.result.winner === view.careerEntry.species, d = r.def, ctx = r.ctx, pin = CH[1].pin, firstBrick = r.id === 'first_brick';
     // The first Brick fight records either outcome; the others only a win (a loss can be retried).
     const res = d.any || won ? await recordStory(ctx, r.id, won ? 'won' : 'lost') : null;

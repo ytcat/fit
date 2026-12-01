@@ -73,28 +73,30 @@
     const home = rg()?.modalTab === 'adventure';
     const stage = home ? null : document.getElementById('stageContainer');
     const training = !!stage?.querySelector(':scope > .adv-goal[data-layout=training]');
-    // The compact phone training tools share the stage layout coordinate
-    // system with the goal and gauge (including Safari's changing viewport).
+    const storyFight = stage?.querySelector('#storyFightHud');
+    // Training and story-fight tools share their HUD's coordinate system,
+    // including when the phone browser chrome changes the visible height.
     // Other modes keep their established fixed, measured placement.
-    const host = training ? stage : document.body;
+    const host = storyFight || (training ? stage : document.body);
     if (root.parentElement !== host) host.append(root);
     root.classList.toggle('gm-training-layout', training);
+    root.classList.toggle('gm-story-fight-layout', !!storyFight);
     const st0 = stage && stage.getBoundingClientRect(), st = st0 && st0.height ? st0 : null;
     const S = 44, M = 8, side = st ? (innerWidth - st.right) + M : 10;
     let top = st ? st.top + M : (head ? head.bottom : 0) + M;
-    if (st && !training) { // x-range of the button plus its row of edge icons, then step below every top HUD element it would cross
+    if (st && !training && !storyFight) { // x-range of the button plus its row of edge icons, then step below every top HUD element it would cross
       const n = edge && !edge.hidden ? [...edge.children].filter(b => !b.hidden).length : 0, wd = S + n * (S + 6) + (n ? 6 : 0);
       const x0 = st.right - M - wd, x1 = x0 + wd;
       for (const n of document.querySelectorAll(TOP_HUD)) { if (n.hidden || !n.offsetParent) continue; const r = n.getBoundingClientRect(); if (r.width && r.height && r.left < x1 && r.right > x0 && r.top < st.top + st.height * .35 && r.bottom + 6 > top) top = r.bottom + 6; }
     }
     // not enough room for the stack above the right-edge controls (camera lock, pause, pad): open it as a row beside the button instead
-    let row = false;
-    if (st) { const x0 = st.right - M - S, x1 = x0 + S, need = top + S + ITEMS.length * (S + 6) + 4;
+    let row = !!storyFight;
+    if (st && !storyFight) { const x0 = st.right - M - S, x1 = x0 + S, need = top + S + ITEMS.length * (S + 6) + 4;
       for (const n of document.querySelectorAll('#camLock,#playBtn,.fp-zone,#burstControl')) { if (!n.offsetParent) continue; const r = n.getBoundingClientRect(); if (r.width && r.left < x1 && r.right > x0 && r.top > top && r.top < need) row = true; }
       if (need > st.bottom) row = true; }
     root.classList.toggle('gm-row', row);
-    root.style.top = training ? '' : Math.round(Math.max(0, top)) + 'px';
-    root.style.left = ''; root.style.right = training ? '' : Math.round(side) + 'px';
+    root.style.top = training || storyFight ? '' : Math.round(Math.max(0, top)) + 'px';
+    root.style.left = ''; root.style.right = training || storyFight ? '' : Math.round(side) + 'px';
     document.body.style.setProperty('--gm-home-top', Math.round(head ? head.bottom : 0) + 'px');
   }
   // Small edge icons for the few training/fight controls that lived in the toolbar: station / fight controls, timed session, Auto.
