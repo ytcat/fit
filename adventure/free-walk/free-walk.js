@@ -415,22 +415,7 @@
     const cord = el('span', 'fw-town-cord');
     const laces = el('span', 'fw-town-laces');
     spin.append(laces, glove('#b52d37','#641521','#e36b67'), glove('#d43e42','#801d28','#f18776'));
-    const render = el('span', 'fw-town-render'), row = el('span', 'fw-town-render-row'), column = el('span', 'fw-town-render-column');
-    row.append(column); render.append(row);
-    loader.append(cord, spin, render);
-    // Decode the optional Blender atlas off the critical path; the vector
-    // turntable appears instantly and remains usable offline or on failure.
-    const atlas = new Image();
-    atlas.alt = '';
-    atlas.draggable = false;
-    atlas.decoding = 'async';
-    atlas.onload = async () => {
-      try { await atlas.decode?.(); } catch { return; }
-      if (R.closed) return;
-      column.append(atlas);
-      loader.classList.add('fw-town-render-ready');
-    };
-    atlas.src = './assets/brand/town-loader-gloves.webp';
+    loader.append(cord, spin);
     notice.append(loader, noticeTitle, meter);
     let noticeKind, noticePct = null;
     function paintNotice(kind, value = null) {
