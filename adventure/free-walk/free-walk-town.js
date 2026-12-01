@@ -624,6 +624,11 @@
     const streetBins=binsAPI?.plan(lay,grid,places,targets,S,loops)||[];
     if(streetBins.length)C.blockDiscs(walk,field,streetBins.map(o=>[o.x,o.z,o.radius]));
     keep.streetBins=binsAPI?.mount(scene,streetBins);
+    const anglerAPI=window.FreeWalkShoreAngler;
+    const anglerSite=anglerAPI?.plan(grid,S,loops);
+    if(anglerSite)C.blockDiscs(walk,field,[[anglerSite.x,anglerSite.z,anglerSite.radius]]);
+    const mountAngler=()=>anglerAPI?.mount(scene,anglerSite,{tier})||null;
+    let shoreAngler=keep.shoreAngler=mountAngler();
 
     const SL = window.StreetLife, looks = SL?.civilianLooks || SL?.walkers || [], walkers = [], pool = [];
     if (SL?.walker) for (let k = 0; k < MAX_WALKERS; k++) {
@@ -787,6 +792,7 @@
     function update(dt, p, camera) {
       time += dt;
       if(!manualCars)updateCars(dt,p); updateWalkers(dt, p); updateBirds(dt, p);
+      shoreAngler?.update(p,time);
       near0.x = p.x; near0.z = p.z;
       containerDetail?.update(p);
       map.harbor?.update(p);
@@ -795,7 +801,7 @@
     }
     function snapshot() {
       return { cars: cars.map(c => ({ x: +(c.x ?? 0).toFixed(2), z: +(c.z ?? 0).toFixed(2), speed: +c.speed.toFixed(2), ry:+(c.ry ?? 0).toFixed(4), edge:c.e, dir:c.dir, arc:!!c.arc, waiting: !!c.waiting })), walkers: walkers.length, containerDetail: containerDetail?.snapshot() || [], harbor: map.harbor?.snapshot() || [],
-        grid: { nx: grid.nx, nz: grid.nz, cell: CELL, walkable: walk.reduce((n, v) => n + v, 0), pockets }, roads: { nodes: roads.nodes.length, edges: roads.edges.length, trafficEdges: trafficRoads.edges.length }, loops: loops.length, look: look?.stats() || null, dressing: dress?.stats() || null, fairAttendants:fairStaff?.stats()||null, fairFamilies:fairFamilies?.stats()||null, sets: places3d ? { built: places3d.sets.map(s => s.id), models: places3d.models } : null, tiles, flocks: flocks.filter(Boolean).map(F => ({ x: +F.x.toFixed(1), z: +F.z.toFixed(1), flushed: F.flushed >= 0 })), msHeight: Math.round(msHeight), build: { ...ms, start: undefined }, parked: !!parkedAt, map: map.stats() };
+        grid: { nx: grid.nx, nz: grid.nz, cell: CELL, walkable: walk.reduce((n, v) => n + v, 0), pockets }, roads: { nodes: roads.nodes.length, edges: roads.edges.length, trafficEdges: trafficRoads.edges.length }, loops: loops.length, look: look?.stats() || null, dressing: dress?.stats() || null, fairAttendants:fairStaff?.stats()||null, fairFamilies:fairFamilies?.stats()||null, shoreAngler:shoreAngler?.stats()||null, sets: places3d ? { built: places3d.sets.map(s => s.id), models: places3d.models } : null, tiles, flocks: flocks.filter(Boolean).map(F => ({ x: +F.x.toFixed(1), z: +F.z.toFixed(1), flushed: F.flushed >= 0 })), msHeight: Math.round(msHeight), build: { ...ms, start: undefined }, parked: !!parkedAt, map: map.stats() };
     }
     /* ---- the same town again in this session (owner: the walk is opened often): closing parks it (its GPU copies freed, the
      * built town kept in memory for a few minutes); opening with the same time of day, language and tier resumes it. */
@@ -803,6 +809,7 @@
     function park() {
       parkedAt = performance.now();
       keep.streetBins?.park();
+      shoreAngler?.dispose();shoreAngler=keep.shoreAngler=null;
       fairStaff?.dispose();fairStaff=keep.fairStaff=null;
       fairFamilies?.dispose();fairFamilies=keep.fairFamilies=null;
       try { look?.dispose(); } catch (x) { console.warn('walk look dispose', x); } look = null;
@@ -814,6 +821,7 @@
       const t0 = performance.now(); parkedAt = 0;
       fairStaff=keep.fairStaff=mountFairStaff();
       fairFamilies=keep.fairFamilies=mountFairFamilies();
+      shoreAngler=keep.shoreAngler=mountAngler();
       try { look = Look?.attach({ renderer, scene, map, time: hour, tier }) || null; } catch (x) { console.warn('walk look', x); look = null; }
       try { dress = Sets?.dressing?.({ map, scene, city: window.CityAssets?.cached?.(['props'], false), time: hour, tier }) || null; } catch (x) { console.warn('walk dressing', x); dress = null; }
       ms.resumed = Math.round(performance.now() - t0); if (!defer) ms.warm = warm(); ms.resumeTotal = Math.round(performance.now() - t0);
@@ -834,6 +842,7 @@
       fairStaff?.dispose();fairStaff=keep.fairStaff=null;
       fairFamilies?.dispose();fairFamilies=keep.fairFamilies=null;
       keep.streetBins?.dispose();keep.streetBins=null;
+      shoreAngler?.dispose();shoreAngler=keep.shoreAngler=null;
       map.dispose();
     }
     const tileMeshes = () => map.group.children.filter(o => o.userData.tileOf);
@@ -854,7 +863,7 @@
     drop();
     const keep = {};
     let town;
-    try { town = buildTown(opts, keep); } catch (x) { try { keep.dress?.dispose(); keep.look?.dispose(); keep.sets?.dispose(); keep.fairStaff?.dispose(); keep.fairFamilies?.dispose(); keep.streetBins?.dispose(); keep.map?.dispose(); } catch { /* already gone */ } throw x; }
+    try { town = buildTown(opts, keep); } catch (x) { try { keep.dress?.dispose(); keep.look?.dispose(); keep.sets?.dispose(); keep.fairStaff?.dispose(); keep.fairFamilies?.dispose(); keep.streetBins?.dispose(); keep.shoreAngler?.dispose(); keep.map?.dispose(); } catch { /* already gone */ } throw x; }
     // the mode calls dispose() when the walk closes: the town is parked instead (released for good later, or on a small device now)
     const destroy = town.dispose; town.destroy = destroy;
     town.dispose = () => {
