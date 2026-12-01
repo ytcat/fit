@@ -74,8 +74,19 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     const before = await p.evaluate(() => ({ scale: app.engine.coach.root.scale.toArray(), outfit: StoryCast.outfitOf(app.engine.coach), state: BagBreak.gymState() }));
     assert.equal(before.state, 'hanging', 'fresh save: the bag hangs');
     // finish night_bag through the game's own flow (training run, target reached) and count the films that start
-    await p.evaluate(() => { window.__plays = []; const S = StoryScenes, play = S.play; S.play = (id, o) => { window.__plays.push(id); return play.call(S, id, o); };
-      const st = ringfighterGame.store; ringfighterGame.close(); AdventureOldTown.launch({ store: st, startTraining: ringfighterGame.startTraining, startFight: ringfighterGame.startFight, change: async a => { const r = await st.actionAsync(a); if (r.ok) ringfighterGame.apply?.(); return r.ok; } }, 'night_bag'); });
+    const ready = await p.evaluate(() => { window.__plays = []; const S = StoryScenes, play = S.play; S.play = (id, o) => { window.__plays.push(id); return play.call(S, id, o); };
+      const st = ringfighterGame.store;
+      const ctx = { store: st, startTraining: ringfighterGame.startTraining, startFight: ringfighterGame.startFight, change: async a => { const r = await st.actionAsync(a); if (r.ok) ringfighterGame.apply?.(); return r.ok; } };
+      return (async () => {
+        for (const id of ['dream_arrival','dream_gym_talk','first_brick','clean_gym','night_shadow']) {
+          if (!await AdventureOldTown.devSkip(ctx,id,true,st.current().id)) return id;
+        }
+        if (!StoryFlow.playable(st.game(),'night_bag')) return 'night_bag must unlock before training';
+        ringfighterGame.close();
+        await AdventureOldTown.launch(ctx,'night_bag');
+        return true;
+      })(); });
+    assert.equal(ready,true,'seed the previous story beats on the disposable browser save');
     await wait(() => app.engine.career.active && AdventureOldTown.run?.id === 'night_bag');
     await wait(() => BagBreak.trainingOn); // the night training hits the old bag (its leather, chain and pipe)
     await p.evaluate(() => { const r = AdventureOldTown.run; r.value = r.target; });
