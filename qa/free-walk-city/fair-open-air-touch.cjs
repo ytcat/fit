@@ -34,11 +34,44 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   console.log('street ready',boot.time,boot.story,boot.s,boot.fairSkillEntries);
   assert.equal(boot.fairSkillEntries.filter(x=>daytime?x.closedVisible:x.visible).length,4);
   const show=n=>p.locator('.fw-arcade').getByRole('button',{name:n,exact:true});
+  const walkFromMainAisle=async(place,title)=>{
+   // Station 5 faces the main north/south public aisle; cross it from its west edge.
+   // Seed a spot on that aisle several steps away, never on the ticket ring.
+   const start={x:place.x-4,z:place.z};
+   assert.ok(Math.hypot(start.x-place.x,start.z-place.z)>3.7);
+   assert.equal(await p.evaluate(({start,place})=>{
+    const t=FreeWalk.qa.town;
+    FreeWalk.qa.yaw=Math.atan2(start.x-place.x,start.z-place.z);
+    return t.grid.allowed(start.x,start.z)&&!t.blocked(start.x,start.z)&&FreeWalk.qa.teleport(start.x,start.z);
+   },{start,place}),true);
+   await p.locator('.fw-arcade').waitFor({state:'hidden'});
+   assert.equal((await snap()).walk,null,'no story guidance in the public aisle');
+   const coins=await wallet(),pad=await p.locator('.fw-stick[aria-label]').boundingBox();
+   assert.ok(pad);
+   const a={x:pad.x+pad.width/2,y:pad.y+pad.height/2,id:1};
+   const touch=await ctx.newCDPSession(p);
+   const send=(type,touchPoints)=>touch.send('Input.dispatchTouchEvent',{type,touchPoints});
+   try {
+    await send('touchStart',[a]);await send('touchMove',[{...a,y:a.y-34}]);
+    await p.waitForFunction(t=>document.querySelector('.fw-arcade:not([hidden]) .fw-arcade-title')?.textContent===t,title,{timeout:25000});
+    const at=(await snap()).s;
+    assert.ok(Math.hypot(start.x-at.x,start.z-at.z)>2);
+    assert.ok(Math.hypot(place.x-at.x,place.z-at.z)<1.33);
+    assert.equal(await wallet(),coins,'walking from the aisle never charges a ticket');
+    console.log('PASS High Striker approach from the public aisle',daytime?'daytime, blocked':'night, available',start,at);
+   } catch(e) {
+    console.error('High Striker approach',start,place,await p.evaluate(()=>({p:FreeWalk.snapshot().s,yaw:FreeWalk.snapshot().yaw,walk:FreeWalk.snapshot().walk,blocked:document.querySelector('.fw-stick')?.classList.contains('blocked'),title:document.querySelector('.fw-arcade-title')?.textContent})));
+    throw e;
+   } finally {await send('touchEnd',[]);await touch.detach();}
+   await p.waitForTimeout(400);
+   assert.ok(await p.locator('.fw-arcade').isVisible());
+  };
   const prompts=[['boxing-machine','The Midnight Bell','.fair-punch-hit'],['high-striker','High Striker','.fair-striker-hit']];
   assert.equal(boot.time,daytime?'morning':'night');
   for(const [game,title,button] of prompts) {
    const place=boot.fairSkillEntries.find(e=>e.game===game);
-   assert.ok(await p.evaluate(a=>FreeWalk.qa.teleport(a.x,a.z),place));
+   if(game==='high-striker')await walkFromMainAisle(place,title);
+   else assert.ok(await p.evaluate(a=>FreeWalk.qa.teleport(a.x,a.z),place));
    await p.waitForFunction(t=>document.querySelector('.fw-arcade-title')?.textContent===t,title);
    const street=(await snap()).s, before=await wallet();
    if (daytime) {
