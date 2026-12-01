@@ -72,6 +72,27 @@ const {serve}=require('./serve.cjs');
     assert.equal(await page.locator('.adv-live-map').count(),0);
     const back=await page.evaluate(()=>FreeWalk.snapshot());
     assert.equal(back.manual.id,'bruno');assert.equal(back.s.x,before.x);assert.equal(back.s.z,before.z);
+    // A deliberate personal destination, not the currently active story
+    // step: it gets a clear terrain-following ring and finishes once.
+    await page.locator('.fw-exit').tap();
+    await otto.tap({timeout:80000});
+    await page.waitForFunction(()=>!document.querySelector('.adv-live-go')?.disabled);
+    await page.locator('.adv-live-go').tap();
+    await page.waitForFunction(()=>!FreeWalk.snapshot()?.mapOpen&&FreeWalk.snapshot()?.manual?.id==='otto');
+    const manual = await page.evaluate(()=>{
+      const t=FreeWalk.qa.town,v=t.scene.getObjectByName('Free Walk destination ring'),q=v.geometry.attributes.position;
+      let clearance=Infinity;
+      for(let i=0;i<q.count;i++)clearance=Math.min(clearance,v.position.y+q.getY(i)-t.grid.height(v.position.x+q.getX(i),v.position.z+q.getZ(i)));
+      return {target:FreeWalk.snapshot().manual.target,dest:v.userData.destination,clearance,step:FreeWalk.storyNow()?.step};
+    });
+    assert.equal(manual.dest,'otto');assert.ok(manual.clearance>.095,'band remains above walking pavers around the whole perimeter');
+    assert.equal(await page.evaluate(({x,z})=>FreeWalk.qa.teleport(x,z),manual.target),true);
+    await page.waitForFunction(()=>FreeWalk.snapshot()?.arrived&&!FreeWalk.snapshot()?.manual&&document.querySelector('.fw-arrow').hidden);
+    assert.equal(await page.evaluate(()=>!!FreeWalk.qa.town.scene.getObjectByName('Free Walk destination ring')),false,'ring removed only after arrival');
+    assert.equal(await page.evaluate(({x,z})=>FreeWalk.qa.teleport(x,z),before),true);
+    await page.waitForTimeout(600);
+    assert.equal(await page.locator('.fw-arrow').isHidden(),true,'walking away cannot re-arm the completed guidance');
+    assert.equal(await page.evaluate(()=>FreeWalk.storyNow()?.step),manual.step,'map guidance cannot change a story step');
     assert.deepEqual(errors,[]);
     console.log('PASS shared 3D map / localized route / Go preserves exact walking position',language);
   } finally {await browser.close();server.close();}

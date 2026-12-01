@@ -1448,3 +1448,8 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Owner feedback (2026-12-01):** Opening the map or leaving a film sometimes returns to the main menu for no reason.
 - **Acceptance:** Preserve the current player, location and next objective. Recover a graphics restart or a same-tab reload during a handoff without misleading Home navigation. Cold Safari entry and explicit Main Menu are unchanged.
 - **Evidence:** [Checkpoint](../checkpoints/adventure-handoff-recovery.md).
+
+### GOTR-0158 — Destination ring visible; guidance ends on arrival
+- **Status:** Candidate; not released.
+- **Owner feedback (2026-12-01):** After walking to a selected place such as the Fair, guidance should stop. The goal circle is missing from the ground.
+- **Acceptance:** Blue ring shows on the actual pedestrian surface, not under pavers; arrow and distance terminate when inside the selected destination, stay off when the player walks away, and never resolve a story step on their own.

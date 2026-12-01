@@ -370,7 +370,7 @@
     };
     function updateGoal() {
       const navLang=lang(), nav=window.FreeWalkNav;
-      goal.textContent=R.userNav&&nav?nav.text(navLang,'walk')+' '+nav.title(R.userNav.id,navLang,targetName):goalOf();
+      goal.textContent=R.manualFinished?'':R.userNav&&nav?nav.text(navLang,'walk')+' '+nav.title(R.userNav.id,navLang,targetName):goalOf();
       R.nav.hidden=!goal.textContent;
     }
     function resetRoute() {
@@ -420,7 +420,7 @@
         metres:n=>t('metres',{n}),label:targetName,nextMission,
         go:route=>{
           if(route.story){const next=nextMission();if(!next||route.id!==next.id||route.step!==next.step)return;}
-          R.userNav=route;R.prevD=null;
+          R.userNav=route;R.manualFinished=false;R.prevD=null;
           hideCityMap(true);resetRoute();save();if(!R.arrived)showRouteHelp();
         },
         close:()=>hideCityMap(true),
@@ -715,9 +715,15 @@
   function ring() {
     const R = run; if (!R?.town) return;
     if (R.ringMesh) { R.town.scene.remove(R.ringMesh); R.ringMesh.geometry.dispose(); R.ringMesh.material.dispose(); R.ringMesh = null; }
-    const at = R.userNav?.target || (R.destination && R.town.targets[R.destination]); if (!at) return;
-    const m = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.85, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: R.userNav?0x76d5ff:0x5ce6d8, transparent: true, opacity: .9, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
-    m.position.set(at.x, R.town.grid.height(at.x, at.z) + .04, at.z); m.name='Free Walk destination ring'; m.userData.destination=R.userNav?R.userNav.id:R.destination; m.renderOrder = 3; R.ringMesh = m; R.town.scene.add(m);
+    const at = R.userNav?.target || (!R.manualFinished && R.destination && R.town.targets[R.destination]); if (!at) return;
+    const grid=R.town.grid, ground=grid.height(at.x,at.z);
+    // Conform the band to the actual curb/ramp elevations and clear the
+    // separate stone/paver skin (about 6 cm above the physical street).
+    const geo=new THREE.RingGeometry(1.30,1.85,48).rotateX(-Math.PI/2), v=geo.attributes.position;
+    for(let i=0;i<v.count;i++)v.setY(i,grid.height(at.x+v.getX(i),at.z+v.getZ(i))-ground);
+    v.needsUpdate=true;geo.computeBoundingSphere();
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: R.userNav?0x76d5ff:0x5ce6d8, transparent: true, opacity: .94, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+    m.position.set(at.x,ground+.103,at.z); m.name='Free Walk destination ring'; m.userData.destination=R.userNav?R.userNav.id:R.destination; m.renderOrder = 3; R.ringMesh = m; R.town.scene.add(m);
   }
   function place(snap, dt = 1 / 60) {
     const R = run, d = R.maze?.active ? 3.65 : DIST * R.zoom;
@@ -880,7 +886,13 @@
     R.arrived=!!g?.arrived;
     if(R.arrived){
       if(R.routeHelp)R.routeHelp.hidden=true;
-      R.arrow.hidden=true;R.dist.textContent=t('arrived');
+      arrowTo(R,null);R.dist.textContent=t('arrived');
+      if(!P.story){
+        // A completed personal waypoint stays complete if the player walks
+        // away again. Don't silently bring back the previous mission arrow.
+        R.userNav=null;R.manualFinished=true;R.dist.textContent='';R.goal.textContent='';R.nav.hidden=true;
+        R.back.hidden=!R.opts.summary;ring();save();return;
+      }
       // A next-mission route may complete the original live story ticket by
       // walking there; a pin/arbitrary destination must never play a story.
       if(P.story&&P.id===R.destination){
@@ -912,6 +924,7 @@
     run?.updateOtto?.();
     const R = run, town = R.town, at = R.destination && town.targets[R.destination], C = Core();
     if(R.userNav){manualGuide(R,ms);return;}
+    if(R.manualFinished)return;
     if (!at) { R.dist.textContent = ''; R.arrow.hidden = true; R.back.hidden = !R.opts.summary; R.arrived = false; return; }
     const straight = Math.hypot(at.x - R.s.x, at.z - R.s.z);
     R.arrived = straight <= C.ARRIVE;
