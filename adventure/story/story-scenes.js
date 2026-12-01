@@ -445,6 +445,13 @@
 
   /* ---------------------------------------------------------------- runner */
   function play(id, opts = {}) {
+    // A finished cinematic can release/rebuild the live canvas while Safari
+    // restores the document. Checkpoint the handoff, not the film or its rewards.
+    const onDone=opts.onDone;
+    if(typeof onDone==='function' && !games[id])opts={...opts,onDone(result){
+      if(result?.replaced!==true)window.gotrBoot?.checkpoint?.(id==='dream_opening'?'arrival':id==='dream_after_brick'?'brick':id==='dream_market_reward'?'market':id==='dream_new_bag'?'bag':id==='dream_offer'?'prep':'film');
+      return onDone(result);
+    }};
     window.RinglessVenues?.release(window.app?.engine, true); // a story scene takes over from any street/Docks bout: the Fighter gets his own gloves back
     if (window.DreamScenes?.has(id)) return window.DreamScenes.play(id, opts); // Chapter 1 "The Dream" (GOTR-0078): dream-scenes.js
     if (window.BagBreak?.has(id)) return window.BagBreak.play(id, opts); // beat 4, the old bag breaks (GOTR-0087): bag-break.js

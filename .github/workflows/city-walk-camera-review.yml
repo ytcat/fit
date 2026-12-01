@@ -5,6 +5,7 @@ on:
       - 'adventure/free-walk/**'
       - 'main-menu.css'
       - 'qa/free-walk-city/one-stick-follow.cjs'
+      - 'qa/free-walk-city/stick-precision.cjs'
       - 'qa/approved-city/bruno-frontage-*.cjs'
       - '.github/workflows/city-walk-camera-review.yml'
 permissions:
@@ -18,6 +19,7 @@ jobs:
       matrix:
         script:
           - node qa/free-walk-city/one-stick-follow.cjs
+          - node qa/free-walk-city/stick-precision.cjs candidate "$RUNNER_TEMP/lateral-touch.json"
           - node qa/approved-city/bruno-frontage-entry.cjs
           - node qa/approved-city/bruno-frontage-entry.cjs --high
           - GOTR_SNAPSHOT_ONLY=1 node qa/approved-city/bruno-frontage-camera.cjs "$RUNNER_TEMP/fit-bruno-follow" --follow

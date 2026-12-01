@@ -85,7 +85,7 @@
     // not by the presence of a Chromium-only hint. Keep the exact same model.
     const handheld = !!navigation && !!window.matchMedia?.('(pointer: coarse)').matches;
     modal.classList.add('adv-dialog');
-    let routing=!!navigation, startingWalk=false, previewRoute=null, previewError=false;
+    let routing=!!navigation, startingWalk=false, previewRoute=null, previewError=false, userPinPreview=false;
     const stage = el('div', 'adv-stage'), status = el('p', 'adv-status', w.loading), pinsEl = el('div', 'adv-pins'), card = el('section', 'adv-card');
     card.hidden = true; card.setAttribute('aria-live', 'polite');
     const tools = el('div', 'adv-tools'), seg = el('div', 'adv-seg'), dayB = button(w.day, () => setTime('day'), 'adv-seg-b'), nightB = button(w.night, () => setTime('night'), 'adv-seg-b'), allB = button(w.all, () => { card.hidden = true; setRouting(!!window.FreeWalkNav); fly(home()); }, 'adv-chip');
@@ -203,6 +203,7 @@
       if (!renderer||lost) return;
       const W=stage.clientWidth,H=stage.clientHeight;
       if(!W||!H)return;
+      navigationCssHeight.value=H;
       const ratio=Math.min(window.devicePixelRatio||1,handheld?1.25:1.75,handheld?Math.sqrt(640000/(W*H)):Infinity);
       if(ratio!==boxRatio){renderer.setPixelRatio(ratio);boxRatio=ratio;}
       if(W===boxW&&H===boxH)return;
@@ -240,6 +241,24 @@
       return out;
     }
     let routeTimers = [], routeGroup = null, routeMarks = [];
+    const navigationCssHeight={value:1};
+    function readableGroundDots(material){
+      material.onBeforeCompile=shader=>{
+        shader.uniforms.navigationCssHeight=navigationCssHeight;
+        shader.vertexShader='uniform float navigationCssHeight;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+          #include <begin_vertex>
+          #ifdef USE_INSTANCING
+            // Keep the disc on the street, but protect its short axis on
+            // far-away parts of a route from collapsing to one CSS pixel.
+            float depth=max(1.,-(modelViewMatrix*instanceMatrix[3]).z);
+            float gain=clamp(6.30*depth/(.330*max(1.,navigationCssHeight)*projectionMatrix[1][1]),1.,2.4);
+            transformed.xz*=gain;
+          #endif
+        `);
+      };
+      material.customProgramCacheKey=()=> 'navigation-ground-dot-viewport-v1';
+      return material;
+    }
     // Route markers are real 3D discs on the road (depth-tested: buildings hide them), blue with a dark rim, appearing one by one.
     function clearRoute3d() {
       if(routeGroup){
@@ -275,20 +294,23 @@
       dirty=true;
     }
     function drawPreview(center) {
-      if(!navigation||!map||!scene)return;
+      if(!navigation)return;
+      drawDottedPath(previewRoute?.points,navigation.scale||3,navigation.height,center);
+    }
+    function drawDottedPath(pts,S,heightAt,center) {
+      if(!map||!scene||!N)return;
       routeTimers.forEach(clearTimeout);routeTimers=[];clearRoute3d();
       delete stage.dataset.routeDots;delete stage.dataset.routeRevealed;
-      if(!previewRoute)return;
-      const pts=previewRoute.points,S=navigation.scale||3;
-      const positions=N.mapDots(pts.map(q=>[q.x,q.z]),1.8).dots;
-      const end=pts[pts.length-1];if(end)positions.push([end.x,end.z]);
-      const rim=new THREE.MeshBasicMaterial({color:0x17354c}),blue=new THREE.MeshBasicMaterial({color:0x76d5ff});
-      const edge=new THREE.CircleGeometry(.20,8).rotateX(-Math.PI/2),fill=new THREE.CircleGeometry(.142,8).rotateX(-Math.PI/2);
+      if(!pts?.length)return;
+      const positions=N.mapDots(pts.map(q=>[q.x,q.z]),pts.length>1 && Math.hypot(pts[0].x-pts.at(-1).x,pts[0].z-pts.at(-1).z)>110?3.18:2.28).dots;
+      const end=pts[pts.length-1];positions.push([end.x,end.z]);
+      const rim=readableGroundDots(new THREE.MeshBasicMaterial({color:0x17354c})),blue=readableGroundDots(new THREE.MeshBasicMaterial({color:0x87e0ff}));
+      const edge=new THREE.CircleGeometry(.24,8).rotateX(-Math.PI/2),fill=new THREE.CircleGeometry(.165,8).rotateX(-Math.PI/2);
       routeGroup=new THREE.Group();routeGroup.name='Navigation dots';
       const rims=new THREE.InstancedMesh(edge,rim,positions.length), fills=new THREE.InstancedMesh(fill,blue,positions.length), matrix=new THREE.Matrix4();
       rims.frustumCulled=fills.frustumCulled=false;routeGroup.add(rims,fills);
       positions.forEach(([x,z],i)=>{
-        const height=navigation.height?.(x,z),y=Number.isFinite(height)?height/S+.065:map.layout.blockY+.065;
+        const height=heightAt?.(x,z),y=Number.isFinite(height)?height/S+.065:map.layout.blockY+.065;
         rims.setMatrixAt(i,matrix.makeTranslation(x/S,y,z/S));
         fills.setMatrixAt(i,matrix.makeTranslation(x/S,y+.012,z/S));
         if(!reduced)routeTimers.push(setTimeout(()=>{if(alive){
@@ -298,11 +320,25 @@
       rims.instanceMatrix.needsUpdate=fills.instanceMatrix.needsUpdate=true;
       rims.count=fills.count=reduced?positions.length:0;stage.dataset.routeRevealed=String(rims.count);
       scene.add(routeGroup);stage.dataset.routeDots=String(positions.length);
-      if(center&&end){
-        const a=pts[0];
-        fly({x:(a.x+end.x)/(2*S),z:(a.z+end.z)/(2*S),dist:Math.max(50,Math.min(280,55+Math.hypot(a.x-end.x,a.z-end.z)*.8))});
+      if(center){
+        const x=pts.map(v=>v.x/S), z=pts.map(v=>v.z/S);
+        const x0=Math.min(...x),x1=Math.max(...x),z0=Math.min(...z),z1=Math.max(...z);
+        const aspect=Math.max(.39,stage.clientWidth/Math.max(1,stage.clientHeight));
+        const span=Math.max((x1-x0)/aspect,z1-z0);
+        fly({x:(x0+x1)/2,z:(z0+z1)/2,dist:Math.max(50,Math.min(330,32+span/.46))});
       }
       dirty=true;
+    }
+    function previewFromSaved(p){
+      userPinPreview=true;
+      if(!map||!p?.anchor||!playerAt||!N)return;
+      const S=map.layout.scale===1?3:map.layout.scale||3;
+      const origin={x:playerAt.x/S,z:playerAt.z/S};
+      const path=map.route?.(origin,p.anchor);
+      if(!path||path.length<2){drawDottedPath(null,S);return;}
+      // This story overview has no walking grid resident. Its preview uses
+      // the same authored streets; the live Map/Go confirms the walk grid.
+      drawDottedPath(path.map(([x,z])=>({x:x*S,z:z*S})),S,null,true);
     }
     function playRoute(n, story) {
       const a = map?.places.find(q => q.id === CHAPTER_PIN[n]), b = map?.places.find(q => q.id === CHAPTER_PIN[n + 1]); if (!a || !b || !scene) return false;
@@ -327,7 +363,7 @@
       if (!routeMarks.length) return; const base = Math.max(.7,Math.min(1.42,cam.dist/160));
       for (const d of routeMarks) { if (!d.t0) continue; const k = Math.min(1, (now - d.t0) / 140), pop = .25+.75*k; d.m.scale.setScalar(Math.max(.001, pop * base)); }
     }
-    function checkRoute() { const A = P(), g = game(); if (!A || !g) return; for (let n = 1; n <= 4; n++) if (A.bossWon(g, A.chapters[n - 1].boss) && !flag(n)) { playRoute(n, true); return; } }
+    function checkRoute() { if(userPinPreview)return; const A = P(), g = game(); if (!A || !g) return; for (let n = 1; n <= 4; n++) if (A.bossWon(g, A.chapters[n - 1].boss) && !flag(n)) { playRoute(n, true); return; } }
     function makePins() {
       clearPinGraphics();pinsEl.replaceChildren(); pins = [];
       const S=navigation?.scale||3, custom=(id,kind)=>{
@@ -344,7 +380,7 @@
           // Native touch up on the stage owns a map-pin gesture. A keyboard
           // click (detail 0) or mouse click still activates the real button.
           if(navigation&&isNavEcho(ev))return;
-          if(routing)routeFrom({id:p.id});else select(p);
+          if(routing)routeFrom({id:p.id});else {select(p,true);previewFromSaved(p);}
         },'adv-pin adv-'+p.kind+(p.state?' adv-'+p.state:'')+pinState(p));
         let tag=null;
         if(navigation){
@@ -411,11 +447,11 @@
       requestAnimationFrame(() => requestAnimationFrame(() => { fillEl.style.width = fillEl.dataset.to + '%'; }));
       const wrap = el('div', 'adv-prog-wrap'); wrap.append(bar, el('span', 'adv-prog-n', stars + '/' + max)); wrap.dataset.stars = String(stars); return wrap;
     }
-    function select(p) {
+    function select(p,userPin=false) {
       const info = PLACES[p.id]; if (!info) return;
       fly(p.focus);
       card.replaceChildren(); card.classList.remove('open');
-      { const n = +Object.keys(CHAPTER_PIN).find(k => CHAPTER_PIN[k] === p.id) || 0; if (n && n < 5 && P().bossWon(game(), P().chapters[n - 1].boss) && !reduced) { const first = !flag(n); setTimeout(() => { if (alive) playRoute(n, first); }, 700); } }
+      { const n = +Object.keys(CHAPTER_PIN).find(k => CHAPTER_PIN[k] === p.id) || 0; if (!userPin && n && n < 5 && P().bossWon(game(), P().chapters[n - 1].boss) && !reduced) { const first = !flag(n); setTimeout(() => { if (alive && !userPinPreview) playRoute(n, first); }, 700); } }
       const A = P(), g = game(), chap = p.chapter || info.chapterOf || 0, zone = A.sideZones.find(z => z.id === p.id), cinfo = A.chapters[chap - 1];
       const handle = button('', () => card.classList.toggle('open'), 'adv-handle'); handle.setAttribute('aria-label', w.more); handle.setAttribute('aria-expanded', 'false'); handle.append(el('span'));
       card.append(handle);
