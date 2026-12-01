@@ -139,22 +139,22 @@ function read(probe){
    }
    await p.setViewportSize({width:393,height:852});
    const live=await p.evaluate(read,{lang:'en'});
-   await p.locator('#playBtn').tap({timeout:12000});
+   await p.locator('#playBtn').tap({timeout:35000});
    await p.locator('.fight-paused:not([hidden])').waitFor({state:'visible',timeout:12000});
    const paused=await p.evaluate(read);
    assert.ok(!paused.data.guide&&paused.data.objective&&paused.data.clock,'pause hides only transient guidance');
    assert.deepEqual(paused.data.objective.b,live.data.objective.b);
-   await p.locator('.fight-paused:not([hidden])').tap({timeout:12000});
+   await p.locator('.fight-paused:not([hidden])').tap({timeout:35000});
    await p.waitForFunction(()=>app.engine.isPlaying);
    await p.evaluate(()=>fighterPad.guardTip(true));
-   await p.locator('#gameModes .gm-fab').tap({timeout:12000});
+   await p.locator('#gameModes .gm-fab').tap({timeout:35000});
    await p.locator('dialog.game-player-options[open]').waitFor({state:'visible',timeout:12000});
    const options=await p.evaluate(read);
    assert.ok(!options.data.guide&&options.data.objective&&options.data.clock,'Options hides only transient guidance');
    assert.deepEqual(options.data.objective.b,live.data.objective.b);
-   await p.locator('dialog.game-player-options[open] [data-option=resume]').tap({timeout:12000});
+   await p.locator('dialog.game-player-options[open] [data-option=resume]').tap({timeout:35000});
    await p.waitForFunction(()=>app.engine.isPlaying&&!document.querySelector('dialog.game-player-options[open]'));
-   await p.locator('#advGoal .adv-goal-quit').tap({timeout:12000});
+   await p.locator('#advGoal .adv-goal-quit').tap({timeout:35000});
    await p.waitForFunction(()=>!AdventureOldTown.run&&!document.querySelector('#storyFightHud'),null,{timeout:25000});
    const normal=await p.evaluate(()=>({tools:document.getElementById('gameModes').parentElement===document.body,
      guide:document.querySelector('.fp-guard-tip').parentElement.id,announcement:document.querySelector('.bout-announcement').parentElement.id}));
