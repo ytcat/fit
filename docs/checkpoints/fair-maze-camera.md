@@ -1,0 +1,6 @@
+# Timed Hedge Maze camera
+Prepared on exact 2.16.4 base `e922acf` after reviewing the iPhone reference showing the avatar/hedge filling nearly the entire frame even though only the movement stick was engaged. No changes to maze geometry, payment, timer, map access or route.
+
+During an active paid run, the shot stays on a fixed west-facing heading and a 70.5° elevation, follows the lion's position and uses no ordinary street collision camera. Starting distance 9.7 m; the existing +/- buttons alone change it between 7.4 and 11.5 m. The camera stick disappears, orbit/swipe and camera keys do not adjust the shot, and movement remains relative to the screen. The limited local viewing footprint keeps the maze larger than the camera view. One short-range shadowless fill is scoped to active night runs. Leaving removes it and restores town heading, pitch target, zoom and manual camera input.
+
+Browser QA driver: `qa/free-walk-city/fair-maze-camera-native.cjs`; use `GOTR_MAZE_STEP_CLOCK=1` for deterministic camera/physics frame stepping under slow software rendering (input, live game and actual browser layout remain native). Existing free-walk, camera, touch and portrait Node suites pass. The release integrator must stamp the existing Free Walk JS/CSS URLs and offline manifest if packaging these changes.

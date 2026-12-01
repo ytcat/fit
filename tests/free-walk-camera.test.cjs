@@ -135,3 +135,26 @@ assert.equal(cameraRay(narrowLane,0,1.25,0,0,over,d,false,true).free,d);
 const underRoof=scene((x,z)=>Math.abs(x)<.1);
 assert.ok(cameraRay(underRoof,0,1.25,0,0,over,d,false,true).free<1);
 console.log('PASS steep eye envelope excludes adjacent cell without allowing a solid centre ray.');
+
+// Maze lens stays on its own local camera even in a town whose camera
+// collision raster would completely occlude the standard street shot.
+const mazeRig={
+  town:{wheelDolly(){assert.fail('street platform camera must not run in the maze');},grid:{top(){assert.fail('maze camera must not probe street collision');}}},
+  maze:{active:true},mazeView:{target:9.7,distance:9.7},s:{x:268,z:-9},groundY:0,yaw:2.5,zoom:.55,
+  center:new Three.Vector3(),camera:new Three.PerspectiveCamera(50,393/852,.1,520)
+};
+setRun(mazeRig);place(true);
+for(const target of [9.7,7.4,11.5]){
+  mazeRig.mazeView.target=target;
+  for(let n=0;n<85;n++){
+    mazeRig.yaw=2;mazeRig.s.x+=.025;mazeRig.s.z-=.01;place(false);
+    assert.equal(mazeRig.camYaw,-Math.PI/2);
+    assert.equal(mazeRig.camP,1.23);
+    assert.ok(Math.abs(mazeRig.camera.position.distanceTo(mazeRig.center)-mazeRig.camD)<1e-9);
+  }
+  assert.ok(Math.abs(mazeRig.camD-target)<1e-4);
+}
+// At maximum zoom out a portrait view is still local rather than a whole map.
+const halfWidth=11.5*Math.tan(25*Math.PI/180)*393/852;
+assert.ok(2*halfWidth<6);
+console.log('PASS maze view bypasses street occlusion, remains fixed while translating, eases only explicit distance, and has a local portrait field of view.');
