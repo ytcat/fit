@@ -1,0 +1,40 @@
+name: Harbor sightlines and Adventure menu
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/harbor-polish-review.yml'
+      - 'qa/free-walk-city/dockside-concrete*'
+      - 'qa/free-walk-city/docks-container-scale.cjs'
+      - 'qa/first-menu/adventure-press.cjs'
+      - 'qa/free-walk-city/marina-*.cjs'
+permissions:
+  contents: read
+jobs:
+  phone:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        script:
+          - node qa/free-walk-city/dockside-concrete.cjs "$RUNNER_TEMP/harbor-proof" day
+          - node qa/free-walk-city/dockside-concrete.cjs "$RUNNER_TEMP/harbor-proof" night
+          - node qa/free-walk-city/docks-container-scale.cjs "$RUNNER_TEMP/harbor-proof"
+          - node qa/first-menu/adventure-press.cjs
+          - node qa/free-walk-city/marina-boat-path.cjs "$RUNNER_TEMP/harbor-proof"
+          - node qa/free-walk-city/marina-adventure-native.cjs "$RUNNER_TEMP/harbor-proof"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: |
+          tools="$RUNNER_TEMP/fit-playwright"
+          npm install --prefix "$tools" --no-save playwright@1.56.1
+          "$tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$tools/node_modules" >> "$GITHUB_ENV"
+      - run: ${{ matrix.script }}

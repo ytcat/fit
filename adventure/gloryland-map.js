@@ -648,6 +648,13 @@ function build(scene, opts = {}) {
   if (W.ao.tris) { const m = add(new THREE.Mesh(W.ao.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.MultiplyBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })), false, false); m.name = 'contact shadows'; m.renderOrder = 2; }
   buildWater(W, add, disposables);
   if (W.walk) withCoastWash(solidMat, W.waterMat.userData.u);
+  if (W.marina?.art.tris) {
+    const m = add(new THREE.Mesh(marinaGeometry(W.marina.art), new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: .63
+    })), false, true);
+    m.name = 'East Quay marina boats'; m.userData.fwSolid = false;
+    delete W.marina.art; // no second retained triangle soup after geometry upload
+  }
   buildInstances(W, add);
   buildSigns(W, add, disposables);
   if (NIGHT) buildNightFx(W, add, disposables);
@@ -748,6 +755,7 @@ function build(scene, opts = {}) {
     // The town plan for street level (adventure/free-walk): blocks, road ribbons, street segments between blocks, the
     // instanced props (trees, lamps, ...: { mesh, list }), the coast and the named landmarks. Map units, y up.
     layout: { blocks: W.blocks, roads: W.roads, streets: W.streets, land: LAND, landY: LAND_Y, blockY: BLOCK_Y, scale: SCALE,
+      marina: W.marina && { boats: W.marina.boats, sailboats: W.marina.sailboats },
       sidewalkCrossings: W.sidewalkCrossings || [], inst: W.instMeshes || {}, marketFrame: W.marketFrame, fairCirculation: W.fairCirculation, fairMaze: W.fairMaze, fairAttractions: W.fairAttractions, fairAttendants: W.fairAttendants, fairOperatingHours: W.fairOperatingHours, landmarks: { homeGym: W.homeGym, marketHall: W.marketHall, hangar: W.hangar, boxingClub: W.boxingClub, dome: W.dome, arena: W.arena, fort: W.fort, cove: W.cove, tech: W.tech, fair: W.fair, neonSign: W.neonSign } },
     meshes: Object.fromEntries(group.children.filter(o => o.name).map(o => [o.name, o])),
     animate: step => W.animated.push(step),
@@ -1827,10 +1835,16 @@ function waterfront(W) {
   for (const x of [46, 71, 92]) lifeguard(W, x);
   // volleyball
   { const cz = coastZ(60).z, y = beachY(4); for (const dx of [-1.6, 1.6]) rod(W.solid, [60 + dx, y, cz + 4], [60 + dx, y + 1.2, cz + 4], .04, C('#ffffff')); beam(W.solid, [58.4, y + 1.05, cz + 4], [61.6, y + 1.05, cz + 4], .22, C('#f4f4f4'), .02); }
-  // marina boats along the docks' east quay and offshore
-  for (let z = 41.5; z < 52; z += 1.6) addInst(W, 'boats', { x: 24.6 + rnd(-.1, .2), y: 0, z, s: rnd(.8, 1), ry: Math.PI / 2 + rnd(-.05, .05), color: pick(['#ffffff', '#f2efe6', '#e4eef5', '#ffffff']) });
-  for (let z = 42; z < 51; z += 2.1) addInst(W, 'sailboats', { x: 27.5, y: 0, z, s: rnd(.85, 1), ry: Math.PI / 2 + rnd(-.1, .1), color: pick(['#ffffff', '#f1ece2']) });
+  // Preserve the original slips and random draws. Only the two rows
+  // alongside the east quay are close enough to need walking-scale detail.
+  const berth = (kind, spec) => {
+    if (!W.walk) return addInst(W, kind, spec);
+    (W.marina ||= { boats: [], sailboats: [], art: new Batch() })[kind].push(spec);
+  };
+  for (let z = 41.5; z < 52; z += 1.6) berth('boats', { x: 24.6 + rnd(-.1, .2), y: 0, z, s: rnd(.8, 1), ry: Math.PI / 2 + rnd(-.05, .05), color: pick(['#ffffff', '#f2efe6', '#e4eef5', '#ffffff']) });
+  for (let z = 42; z < 51; z += 2.1) berth('sailboats', { x: 27.5, y: 0, z, s: rnd(.85, 1), ry: Math.PI / 2 + rnd(-.1, .1), color: pick(['#ffffff', '#f1ece2']) });
   beam(W.solid, [26.1, .45, 41], [26.1, .45, 52.5], .5, C('#a7835c'), .12);
+  if (W.marina) authorMarina(W.marina);
   for (const [x, z, ry, s] of [[46, 52, .4, 1], [64, 58, -.3, 1.1], [-40, 40, .9, 1], [-56, 56, 2.3, .9], [10, 66, 1.4, 1.1], [80, 52, 2.8, 1], [-30, 58, 1.9, 1]]) addInst(W, 'sailboats', { x, y: 0, z, s, ry, color: '#ffffff', mv: { type: 'orbit', r: rnd(7, 13), w: rnd(.018, .04) * pick([-1, 1]), ph: rnd(0, TAU) } });
   for (const [x, z, ry, s] of [[-58, 70, 2.6, 1], [-46, 76, 2.4, .9], [-66, 78, 2.7, 1], [-30, 82, 2.5, 1], [40, 70, .5, 1], [-120, 30, 1.2, 1], [-112, 64, .4, 1]]) addInst(W, 'sailboats', { x, y: 0, z, s, ry, color: '#ffffff', mv: { type: 'orbit', r: rnd(9, 16), w: rnd(.015, .035) * pick([-1, 1]), ph: rnd(0, TAU) } });
   if (!W.NIGHT && !W.low) for (const [bx, bz, by] of [[-48, 44, 17], [-8, -54, 24], [62, 46, 15], [8, 58, 13]]) for (let k = 0; k < 6; k++) addInst(W, 'birds', { x: bx, y: by + rnd(-2, 2), z: bz, s: rnd(.8, 1.1), mv: { type: 'orbit', r: rnd(5, 11), w: rnd(.16, .26), ph: rnd(0, TAU), bob: rnd(.4, 1) } });
@@ -2376,17 +2390,56 @@ function marketRow(W) {
 }
 
 /* ---- The Docks */
+// Map units are 3 m in street view. Keep the old stock geometry for ship
+// deck dressing; only the quay slots carry the new ISO-sized transforms.
+const CONTAINER_STOCK = [1.50, .64, .62]; // model-local length, height, width
+const QUAY_CONTAINER = { long: 12.192/3, short: 6.058/3, height: 2.591/3, width: 2.438/3 };
+function quayContainers(W, colours) {
+  const { short, long, height, width } = QUAY_CONTAINER, [a,b,c] = CONTAINER_STOCK;
+  const columns = [-3.76,-2.60,-1.44,-.28,.88,2.04,3.20,4.36,7.62,8.78,9.94,11.10,12.26,13.42,15.68,16.84,18,19.16,20.32];
+  const colour = n => colours[(n + colours.length) % colours.length];
+  const put = (x,z,length,ry,n,tag,seed) => {
+    for (let k=0;k<n;k++) addInst(W,'containers',{
+      x, z, y:LAND_Y+k*height, s:1, sx:length/a, sy:height/b, sz:width/c, ry, color:colour(seed+k*3),
+      quay:true, quayLivery:tag && n===1
+    });
+  };
+  // Broad central aisle around the existing lighting posts. The gaps at
+  // x=6.4 and x=14.4 still cross both rows. None reach the 51.54 promenade.
+  columns.forEach((x,i)=>{
+    put(x,41,short,Math.PI/2, i<5 ? 1 : i%7===2 ? 2 : 1, true, i*3+1);
+    if (i>=4 && i<=13) put(x,46.13,short,Math.PI/2, i%5===2?3:1+i%2, false, i*7);
+  });
+  // Long units use their own two rear end bays, one/ two levels, not
+  // stretched across the pedestrian gaps or propped on short containers.
+  put(-1.74,46.13,long,0,2,false,0);
+  put(18.00,46.13,long,0,2,false,7);
+}
 function docks(W) {
   const area = [[-21, 53], [23, 53], [23, 23.2], [-7, 23.2], [-21, 37.5]];
   occupy(W, 'poly', area);
   W.paint.push((c, X, Y, S, path, line, pavement) => {
-    path(area); c.fillStyle = '#cdc6b8'; c.fill(); c.save(); path(area); c.clip();
+    path(area); c.fillStyle = W.walk ? '#a8a69f' : '#cdc6b8'; c.fill(); c.save(); path(area); c.clip();
+    if (W.walk) {
+      // Slightly different pour tones between slab joints; no coloured aggregate.
+      const pours = ['#a5a39c', '#a7a49d', '#a9a7a0', '#aaa8a1', '#a6a49e'];
+      for (let x = -22; x < 24; x += 3) for (let z = 23; z < 54; z += 3) {
+        c.fillStyle = pours[Math.floor(hash2(x, z) * pours.length)];
+        c.fillRect(X(x), Y(z), 3 * S, 3 * S);
+      }
+    }
     c.strokeStyle = 'rgba(120,112,100,.25)'; c.lineWidth = .06 * S;
     for (let x = -22; x < 24; x += 3) { c.beginPath(); c.moveTo(X(x), Y(22)); c.lineTo(X(x), Y(54)); c.stroke(); }
     for (let z = 23; z < 54; z += 3) { c.beginPath(); c.moveTo(X(-22), Y(z)); c.lineTo(X(24), Y(z)); c.stroke(); }
     line([[-21, 48.6], [23, 48.6]], .12, '#6a6258'); line([[-21, 52.2], [23, 52.2]], .12, '#6a6258');
-    for (const z of [39.4, 47.6]) line([[-4.5, z], [21, z]], .16, '#f2c14e');
-    c.fillStyle = 'rgba(242,193,78,.85)'; for (let x = -4; x < 21; x += 1.9) { c.fillRect(X(x), Y(39.6), .12 * S, 7.8 * S); }
+    // Paint the bay limits, not yellow bars through the new pedestrian aisles.
+    for (const [left,right] of [[-4.29,4.88],[7.08,13.96],[15.12,20.85]]) {
+      for (const [near,far] of [[39.82,42.17],[44.96,47.31]]) {
+        line([[left,near],[right,near]],.094,'#d5b354');
+        line([[left,far],[right,far]],.094,'#d5b354');
+        for (const x of [left,right]) line([[x,near],[x,far]],.094,'#d5b354');
+      }
+    }
     line([[-6, 36.5], [21, 36.5]], .16, '#f2c14e', [1, .8]);
     if(W.walk){
       // Public quay walkway, clear of loading lanes, bollards and the
@@ -2396,14 +2449,14 @@ function docks(W) {
     }
     c.restore();
   });
-  // containers
   const ccol = ['#c8452f', '#2f6fa3', '#e2a33a', '#3d8c6c', '#8c3b2f', '#e1ddd3', '#4a5a78', '#b85c2a', '#2b7f8f', '#d9603b'];
+  // Advance exactly the old random sequence so the port change cannot
+  // reshuffle later landmarks or props in the shared original map.
   for (let x = -3.6; x < 20.6; x += .8) {
     if (Math.abs(x - 6.4) < .5 || Math.abs(x - 14.4) < .5) continue;
-    for (const z0 of [41, 44.1]) for (const dz of [0, 1.55]) {
-      const h = rint(0, 3); for (let k = 0; k < h; k++) addInst(W, 'containers', { x, y: LAND_Y + k * .66, z: z0 + dz, s: 1, ry: Math.PI / 2, color: pick(ccol) });
-    }
+    for (let row=0;row<4;row++) { const h=rint(0,3); for (let k=0;k<h;k++) pick(ccol); }
   }
+  quayContainers(W, ccol);
   // Keep the stock random draws for later landmarks even when the approved quay replaces these batches.
   const mooring = W.harbor ? { NIGHT: W.NIGHT, solid: new Batch(), glowSolid: new Batch(),
     glow: { p: [], c: [], s: [], ph: [] }, inst: {} } : W;
@@ -2417,9 +2470,10 @@ function docks(W) {
     rod(W.solid, [mx, LAND_Y, mz], [mx, LAND_Y + 7.2, mz], .09, C('#7d848e'));
     W.solid.add(P.box, M(mx, LAND_Y + 7.2, mz, 1.3, .16, .5), C('#5b626c'));
     for (const dx of [-.45, 0, .45]) glow(W, mx + dx, LAND_Y + 7.05, mz, '#ffb45a', 1.5, .95);
-    pool(W, mx, mz, 7, '#ff8a1e', .3, LAND_Y + .01);
+    if (!W.walk) pool(W, mx, mz, 7, '#ff8a1e', .3, LAND_Y + .01);
+    else if (W.NIGHT) (W.dockPools ||= []).push({ x:mx, z:mz, r:5.6, y:LAND_Y + .01, c:CS('#e7e4dc') });
   }
-  for (const cx of [-1, 11]) { pool(W, cx, 50.4, 3, '#cfe0ff', .28, LAND_Y + .01); pool(W, cx, 56.5, 3.2, '#cfe0ff', .2, 1.75); }
+  for (const cx of [-1, 11]) { if (!W.walk) pool(W, cx, 50.4, 3, '#cfe0ff', .28, LAND_Y + .01); pool(W, cx, 56.5, 3.2, '#cfe0ff', .2, 1.75); }
   pool(W, -13.6, 57.5, 2.2, '#ffa040', .3, .02, 3);
   // Dockside Hangar (barrel vault, doors open to the south)
   const hx = -13.6, hz = 45.4, hl = 11.2, hw = 9.6, hfr = frame(hx, hz, Math.PI / 2);
@@ -2432,7 +2486,8 @@ function docks(W) {
   if (!W.walk) litQuad(W, [hx - 2.6, LAND_Y, fz], [hx + 2.6, LAND_Y, fz], [hx + 2.6, LAND_Y + 3.2, fz], [hx - 2.6, LAND_Y + 3.2, fz], [0, 0, 1], '#ffb35c', '#1c2028');
   for (const sx of [-1, 1]) W.solid.add(P.box, M(hx + sx * 3.6, LAND_Y, fz + .12, 2.2, 3.4, .14), C('#c8452f'));
   sign(W, { text: 'DOCKSIDE HANGAR', x: hx, y: LAND_Y + 4.75, z: fz + .05, ry: 0, h: .75, style: 'board', bg: '#1d2430', fg: '#f4c152', glow: '#ff4fa0', board: .1 });
-  pool(W, hx, fz + 2.8, 5.2, '#ffb066', .75, LAND_Y + .01, 1.2); glow(W, hx, LAND_Y + 1.8, fz + .3, '#ffb35c', 7, .5);
+  if (!W.walk) pool(W, hx, fz + 2.8, 5.2, '#ffb066', .75, LAND_Y + .01, 1.2);
+  glow(W, hx, LAND_Y + 1.8, fz + .3, '#ffb35c', 7, .5);
   for (let k = 0; k < 14; k++) addInst(W, 'people', { x: hx + rnd(-3, 3), y: LAND_Y, z: fz + rnd(.6, 3.2), s: 1, color: pick(PAL.car) });
   W.hangar = { x: hx, z: hz, top: LAND_Y + 1.4 + hw / 2 * .82 };
   // warehouses
@@ -2602,6 +2657,7 @@ function harborDome(W) {
   // bridge from the quay
   const dx = x - bx, dz = z - bz, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, len = L - r + .4, ry = Math.atan2(ux, uz);
   const deckY = W.walk ? .7 : 1.15, mid = [bx + ux * len / 2, bz + uz * len / 2]; // free walk: the deck meets the platform level
+  (W.boatNoGoSpans ||= []).push([[bx,bz],[bx+ux*(len+.3),bz+uz*(len+.3)],1.7]);
   W.solid.add(P.box, M(mid[0], deckY, mid[1], 3.2, .35, len + .6, ry), C('#e9e3d6'));
   W.solid.add(P.box, M(mid[0], deckY + .35, mid[1], 2.4, .02, len + .6, ry), C(PAL.asphalt));
   for (const s of [-1.5, 1.5]) W.solid.add(P.box, M(mid[0] + Math.cos(ry) * s, deckY + .35, mid[1] - Math.sin(ry) * s, .14, .4, len + .6, ry), C('#f4f1ea'));
@@ -2831,6 +2887,7 @@ function pirateCove(W) {
   { const end = [cx + 17, cz + 1.4], deckTop = jy + .14; let best = null, bd = 1e9;
     for (let i = 0; i < LAND.length; i++) { const a = LAND[i], b = LAND[(i + 1) % LAND.length], dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz, t = l ? clamp(((end[0] - a[0]) * dx + (end[1] - a[1]) * dz) / l, 0, 1) : 0, q = [a[0] + dx * t, a[1] + dz * t], d = Math.hypot(q[0] - end[0], q[1] - end[1]); if (d < bd) { bd = d; best = q; } }
     const ux = (end[0] - best[0]) / bd, uz = (end[1] - best[1]) / bd, start = [best[0] - ux * 3, best[1] - uz * 3], len = Math.hypot(end[0] - start[0], end[1] - start[1]), ry = Math.atan2(ux, uz), mid = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
+    (W.boatNoGoSpans ||= []).push([start,end,.75]);
     W.solid.add(P.box, M(mid[0], jy, mid[1], 1.3, .14, len, ry), C('#a7835c'));
     for (let d = 4; d < len; d += 1.6) for (const s of [-.55, .55]) W.solid.add(P.cyl6, M(start[0] + ux * d + uz * s, -1, start[1] + uz * d - ux * s, .1, jy + 1.05, .1), C('#6e5139'));
     const r0 = [start[0] - ux * 3.2, start[1] - uz * 3.2], nx = -uz * .65, nz = ux * .65;
@@ -5010,6 +5067,262 @@ function hull(b, L, Bm, top, col, deckCol) {
   }
   b.quadF(P0(-L / 2, -.82 * .6, -.15), P0(-L / 2, .82 * .6, -.15), P0(-L / 2, .82, top), P0(-L / 2, -.82, top), shade(col, .8), shade(col, .8), [0, 0, -1]);
 }
+// Sculpted nearshore fleet. Coordinates are in a boat's own frame: +Z is
+// bow. Curved chines, raised gunwales and an inset cockpit stay legible
+// using shared vertex colours, no textures, glass passes or loose props.
+function marinaGeometry(B) {
+  // Exact repeated-vertex compaction keeps shared colors & hard normals.
+  // Mesh is still one draw; a Uint16 index saves upload and resident memory.
+  const g=new THREE.BufferGeometry(),seen=new Map(),p=[],n=[],c=[],index=[];
+  for(let i=0;i<B.p.length;i+=3){
+    const v=[B.p[i],B.p[i+1],B.p[i+2]],k=[B.n[i],B.n[i+1],B.n[i+2]],t=[B.c[i],B.c[i+1],B.c[i+2]];
+    const key=[...v,...k,...t].map(x=>Math.round(x*1e6)).join('/');
+    let j=seen.get(key);
+    if(j===undefined){j=p.length/3;seen.set(key,j);p.push(...v);n.push(...k);c.push(...t);}
+    index.push(j);
+  }
+  g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
+  g.setIndex(index);g.computeBoundingSphere();return g;
+}
+function marinaBeam(B,a,b,r,col) {
+  // Tiny rails and rigging do not need hidden end caps or four full sides.
+  const tube=P.marinaRail||(P.marinaRail=proto(new THREE.CylinderGeometry(1,1,1,3,1,true).translate(0,.5,0),true));
+  B.add(tube,beamM(a,b,r*.64,r*.64),col);
+}
+function marinaTools(b, o) {
+  const fr = frame(o.x, o.z, o.ry), dir = frame(0, 0, o.ry), s = o.s;
+  const p = ([x, y, z]) => { const [u, v] = fr.p(x * s, z * s); return [u, y * s + o.y, v]; };
+  const q = (a, d, e, f, ct, cb, n) => {
+    const [u,v]=dir.p(n[0],n[2]);
+    b.quadF(p(a),p(d),p(e),p(f),ct,cb,[u,n[1],v]);
+  };
+  const box = (x,y,z,w,h,l,col,ry=0,geo=P.box) => {
+    const [u,j,v]=p([x,y,z]); b.add(geo,M(u,j,v,w*s,h*s,l*s,o.ry+ry),col);
+  };
+  const bar = (a,d,r,c) => {
+    const u=p(a),v=p(d);
+    marinaBeam(b,u,v,r*s,c);
+  };
+  return {p,q,box,bar};
+}
+function marinaHull(t, opt) {
+  const half=opt.length/2, beam=opt.beam/2, rim=C('#f4ebd9'), line=C('#272f39');
+  const deck=C(opt.deck), inner=shade(deck,.73), lower=C('#283645'), stripe=C(opt.stripe);
+  const hullTop=C(opt.hull), hullBase=shade(hullTop,.74);
+  // stations: z fraction, sheer half-width, deck lift; a raked stem,
+  // clipped transom corners and softer width curves than an extruded V.
+  const raw=[[-1,.70,.02],[-.94,.82,.006],[-.74,.95,0],[-.36,1,-.012],[.05,1,-.008],
+    [.37,.93,.007],[.62,.77,.042],[.80,.57,.079],[.93,.30,.114],[1,.027,.137]];
+  const st=raw.map(([z,w,dy])=>[z*half,w*beam,opt.top+dy]);
+  const yA=-.165, yB=.048, yC=.104;
+  const shell=(a,d,s)=>{
+    const [z,w,y]=a,[zz,ww,yy]=d,face=[s,0,0];
+    const u=(f,j,k)=>[s*w*f,j,z+(k||0)],v=(f,j,k)=>[s*ww*f,j,zz+(k||0)];
+    t.q(u(.26,yA,-z*.13),v(.26,yA,-zz*.13),v(.78,yB),u(.78,yB),lower,shade(lower,.69),face);
+    t.q(u(.78,yB),v(.78,yB),v(.87,yC),u(.87,yC),stripe,shade(stripe,.72),face);
+    t.q(u(.87,yC),v(.87,yC),v(1,yy-.035),u(1,y-.035),hullTop,hullBase,face);
+    t.q(u(1,y-.035),v(1,yy-.035),v(1,yy),u(1,y),line,line,face);
+    t.q(u(1,y),v(1,yy),v(.925,yy),u(.925,y),rim,rim,[0,1,0]);
+    t.q(u(.925,y),v(.925,yy),v(.89,yy-.082),u(.89,y-.082),rim,inner,[-s,0,0]);
+    // The inset decking follows the sheer and forms a watertight liner.
+    t.q(u(.89,y-.082),v(.89,yy-.082),v(0,yy-.082),u(0,y-.082),deck,deck,[0,1,0]);
+  };
+  // Quad heights on successive sections must use the respective sheer point.
+  for(let i=0;i<st.length-1;i++)for(const s of [-1,1])shell(st[i],st[i+1],s);
+  const [a,w,y]=st[0], end=st[st.length-1];
+  const trans=(z,w,y,n)=>{
+    t.q([-w*.26,yA,z*.87],[w*.26,yA,z*.87],[w*.78,yB,z],[-w*.78,yB,z],lower,shade(lower,.69),n);
+    t.q([-w*.78,yB,z],[w*.78,yB,z],[w*.87,yC,z],[-w*.87,yC,z],stripe,shade(stripe,.72),n);
+    t.q([-w*.87,yC,z],[w*.87,yC,z],[w,y,z],[-w,y,z],hullTop,hullBase,n);
+  };
+  trans(a,w,y,[0,0,-1]);trans(...end,[0,0,1]);
+  for(const [i,[z,w,y]] of st.entries())if(i>0&&i<st.length-1){
+    t.bar([-w*.86,y-.080,z],[w*.86,y-.080,z],.006,inner);
+  }
+  return st;
+}
+function marinaRail(t, st, from, to, up=.136) {
+  const metal=C('#a7b9c0');
+  for(const side of [-1,1]){
+    let prev;
+    for(let i=from;i<=to;i++){
+      const [z,w,y]=st[i],a=[side*w*.89,y-.01,z],b=[a[0]*.97,y+up,z];
+      if(i===from||i===to||i%2===0)t.bar(a,b,.016,metal);
+      if(prev)t.bar(prev,b,.015,metal);
+      prev=b;
+    }
+    if(to===st.length-1&&side===1){const [z,w,y]=st[to];t.bar([-w*.87,y+up,z],[w*.87,y+up,z],.015,metal);}
+  }
+}
+function marinaMotorTop(t, type, fabric) {
+  const trim=C('#ede7dc'), dark=C('#273b4a'), glass=C('#335976'), gleam=C('#6e9cad'), dash=C('#363e48');
+  // Sloped fore glazing; side glass wraps around the upper deck, not a
+  // sticker on a box. Thin pilasters mask the panel seams like window frames.
+  const windscreen = (a,b,c,d)=>{
+    t.q(a,b,c,d,gleam,glass,[0,0,1]);
+    t.bar(a,b,.025,dash);t.bar(d,c,.025,trim);t.bar(a,d,.024,trim);t.bar(b,c,.024,trim);
+    t.bar([(a[0]+b[0])/2,a[1],a[2]],[(d[0]+c[0])/2,d[1],d[2]],.022,trim);
+  };
+  if(type==='runabout'){
+    t.box(0,.225,.25,.57,.10,.34,C('#ede3ce'));
+    windscreen([-.297,.342,.40],[.297,.342,.40],[.243,.515,.285],[-.243,.515,.285]);
+    for(const s of [-1,1]){
+      t.q([s*.298,.343,.40],[s*.278,.343,.04],[s*.24,.45,.105],[s*.244,.516,.284],gleam,glass,[s,0,0]);
+      t.bar([s*.244,.515,.285],[s*.24,.45,.105],.019,trim);
+      t.box(s*.14,.24,-.12,.174,.095,.17,fabric);t.box(s*.14,.28,-.2,.18,.16,.062,fabric);
+    }
+    t.box(0,.242,-.63,.536,.075,.169,fabric);t.box(0,.275,-.709,.534,.10,.050,fabric);
+    t.box(0,.12,-1.13,.20,.22,.19,dash);t.box(0,.31,-1.12,.191,.055,.18,dark);
+  }else{
+    const utility=type==='utility', base=utility?.34:.345, deck=.235;
+    const c=utility?-.355:-.59, f=utility?.33:.46, h=utility?.71:.665, fTop=utility?.22:.05, x=utility?.28:.312;
+    t.box(0,deck,(c+f)/2,base*2,utility?.163:.145,f-c,trim);
+    windscreen([-base,h-.25,f],[base,h-.25,f],[x,h-.076,fTop],[-x,h-.076,fTop]);
+    for(const s of [-1,1]){
+      t.q([s*base,h-.25,f],[s*base,h-.25,c],[s*x,h-.076,c+.07],[s*x,h-.076,fTop],gleam,glass,[s,0,0]);
+      t.bar([s*base,h-.25,c],[s*x,h-.076,c+.07],.028,trim);
+      t.bar([s*base,h-.251,-.143],[s*x,h-.078,-.151],.025,trim);
+    }
+    t.q([base,h-.25,c],[-base,h-.25,c],[-x,h-.076,c+.07],[x,h-.076,c+.07],gleam,dark,[0,0,-1]);
+    const roof=utility?C('#ddd1b6'):fabric;
+    const z0=c+.015,z1=fTop+.105, w=x+.045;
+    for(const s of [-1,1]){
+      t.q([s*w*.86,h-.008,z0],[s*w*.86,h-.008,z1],[0,h+.035,z1-.035],[0,h+.035,z0+.035],roof,roof,[0,1,0]);
+      t.q([s*w,h-.092,z0],[s*w,h-.092,z1],[s*w*.86,h-.008,z1],[s*w*.86,h-.008,z0],roof,shade(roof,.77),[s,0,0]);
+    }
+    t.q([-w,h-.091,z1],[w,h-.091,z1],[w*.86,h-.008,z1],[-w*.86,h-.008,z1],roof,trim,[0,0,1]);
+    t.q([w,h-.091,z0],[-w,h-.091,z0],[-w*.86,h-.008,z0],[w*.86,h-.008,z0],roof,trim,[0,0,-1]);
+    if(utility){
+      t.box(0,h+.025,-.19,.08,.07,.09,trim);
+      t.bar([0,h+.075,-.19],[0,h+.329,-.215],.015,dark);
+      t.bar([-.116,h+.26,-.205],[.116,h+.26,-.205],.019,trim);
+      t.box(-.19,.222,-.735,.24,.135,.25,C('#c69b61'));t.box(-.19,.35,-.735,.257,.032,.27,C('#e1c795'));
+      t.box(.21,.222,-.739,.075,.082,.18,C('#c8653d'));t.box(.228,.29,-.732,.07,.22,.12,C('#eddfc6'));
+    }else{
+      t.box(0,.235,-.80,.49,.11,.19,fabric);
+      t.box(0,.305,-.85,.49,.076,.079,trim);
+    }
+  }
+}
+function marinaSail(t, idx) {
+  const mast=C('#bfccd2'), cable=C('#718596'), fabric=C(['#296170','#314b67','#a04f42','#2e716d','#35536a'][idx]);
+  const H=[2.32,2.58,2.43,2.73,2.49][idx], z=.12, aft=-.84;
+  t.box(0,.217,-.24,.38,.15,.63,C('#ece3ce'));
+  t.box(0,.363,-.15,.30,.027,.29,C('#355463'));
+  t.bar([0,.29,z],[0,H,z],.038,mast);
+  t.bar([0,.68,z],[0,.66,aft],.029,mast);
+  t.bar([0,H-.08,z],[0,.47,1.03],.012,cable);
+  for(const x of [-.30,.30]){
+    t.bar([0,H-.52,z],[x,.34,-.15],.012,cable);
+    t.bar([0,H-.27,z],[x*.72,.36,-.91],.012,cable);
+    t.bar([0,H-.75,z],[x*.58,H-.81,z],.021,mast);
+  }
+  if(idx===1||idx===3) {
+    // Two imperfectly trimmed sails with a curved belly, stitched panel
+    // shading and reinforcing strips, not a flat mirrored triangle.
+    const make=(bottom,head,lo,hi,bend,colors)=>{
+      const point=(u,v)=>{
+        const chord=1-v, depth=Math.sin(Math.PI*u)*Math.sin(Math.PI*(v*.78+.14))*chord;
+        return [depth*bend,lerp(bottom,head,v),lerp(z,lerp(lo,hi,u),chord)];
+      };
+      const across=3, rows=6;
+      for(let i=0;i<rows;i++)for(let j=0;j<across;j++){
+        const u=j/across,v=i/rows,U=(j+1)/across,V=(i+1)/rows;
+        const a=point(u,v),b=point(U,v),d=point(U,V),c=point(u,V);
+        const shadePanel=C(i===0||j===0?colors[1]:colors[i%2?0:2]);
+        if(i===rows-1){
+          // Non-degenerate stitched apex: separate each strip's cap into
+          // a narrow band so the attached head row stays non-degenerate.
+          d[2]=lerp(z,b[2],.065);c[2]=lerp(z,a[2],.065);
+          d[0]+=.003;c[0]+=.003;
+        }
+        for(const s of [-1,1])t.q(a,b,d,c,shadePanel,shade(shadePanel,.93),[s,0,0]);
+      }
+    };
+    make(.69,H-.115,-.79,z+.025,idx===1?.16:-.19,
+      idx===1?['#f0e8d4','#a69270','#e8dfcd']:['#fcf1df','#b36e56','#eddfcd']);
+    if(idx===3)make(.57,H-.44,z+.048,.99,.122,['#ece6da','#b98161','#dedbcc']);
+  }else{
+    // Furl the other boats into real canvas bags. Leaving all twelve
+    // berths tied up with identical taut sails looked like a repeating decal.
+    t.box(0,.663,-.32,.095,.092,.86,fabric);
+    t.bar([.017,.752,-.718],[.017,.752,.072],.009,shade(fabric,1.35));
+    t.bar([0,.44,.94],[0,1.81,.30],.058,C('#c9c5b1'));
+  }
+  t.bar([0,.27,-.72],[0,.457,-.79],.022,mast);
+  t.bar([0,.457,-.79],[-.128,.45,-.71],.031,C('#7c624a'));
+}
+function authorMarina(m) {
+  const B=m.art, steel=C('#555e62'), bolt=C('#a19b87'), rope=C('#b7a58d'), rubber=C('#2f3642');
+  const deckTones=['#a8855e','#ad8d67','#9c7c57','#b19470','#a18462'];
+  // Original fixed beam remains for collision and as a bottom stringer.
+  // Small deck boards and pilings explain what the wood span is attached to.
+  for(let j=0;j<56;j++){
+    const z=41.096+j*.202,a=z-.0955,d=z+.0955,u=25.855,v=26.345,h=.544,w=.51,c=C(deckTones[(j*7+2)%5]);
+    B.quadF([u,h,a],[u,h,d],[v,h,d],[v,h,a],c,c,[0,1,0]);
+    B.quadF([u,w,a],[u,w,d],[u,h,d],[u,h,a],c,shade(c,.75),[-1,0,0]);
+    B.quadF([v,w,a],[v,w,d],[v,h,d],[v,h,a],c,shade(c,.75),[1,0,0]);
+  }
+  for(const z of [41.13,43.38,45.61,47.83,50.04,52.31]){
+    for(const x of [25.92,26.27]){
+      B.add(P.cyl5o,M(x,-.24,z,.066,.918,.066),C('#655644'));
+      B.add(P.cyl5,M(x,.59,z,.069,.065,.069),steel);
+    }
+  }
+  const cleat = a => {
+    const [x,y,z]=a;
+    B.add(P.box,M(x,y-.032,z,.09,.025,.103),steel);
+    marinaBeam(B,[x,y-.024,z-.033],[x,y+.014,z-.033],.021,steel);
+    marinaBeam(B,[x,y-.024,z+.033],[x,y+.014,z+.033],.021,steel);
+    marinaBeam(B,[x,y+.012,z-.068],[x,y+.012,z+.068],.025,bolt);
+  };
+  const tie=(boat,t,local,dx,dz,deckY=.586)=>{
+    const a=t.p(local),b=[dx,deckY,boat.z+dz];
+    cleat(a);cleat(b);
+    const at=(i)=>[lerp(a[0],b[0],i),lerp(a[1],b[1],i)-Math.sin(Math.PI*i)*.083,
+      lerp(a[2],b[2],i)+(.035*Math.sin(Math.PI*i))];
+    const pts=[a,at(.29),at(.70),b];
+    for(let k=1;k<pts.length;k++){
+      const p=pts[k-1],q=pts[k],shift=(r,y,z)=>[r[0],r[1]+y,r[2]+z];
+      B.quadF(shift(p,0,-.006),shift(q,0,-.006),shift(q,0,.006),shift(p,0,.006),rope,rope,[0,1,0]);
+      B.quadF(shift(p,-.005,0),shift(q,-.005,0),shift(q,.005,0),shift(p,.005,0),rope,rope,[0,0,1]);
+      B.quadF(shift(p,-.005,0),shift(q,-.005,0),shift(q,.005,0),shift(p,.005,0),rope,rope,[0,0,-1]);
+    }
+  };
+  const motors=[
+    ['cabin',2.26,.89,'#f2e9d9','#245c70','#426478','#b59a74'],
+    ['utility',2.30,.91,'#ccd2b3','#407264','#efe3bf','#756f61'],
+    ['runabout',2.31,.83,'#f6e9d4','#a84a44','#985e48','#bf997b'],
+    ['cabin',2.29,.87,'#e9f0ec','#335b8c','#355e7f','#af9475'],
+    ['utility',2.21,.90,'#e7dfc3','#a35639','#e1d9b7','#817d67'],
+    ['runabout',2.27,.86,'#eceddd','#4b8886','#638c88','#bfa188'],
+    ['cabin',2.30,.92,'#e8e4d7','#ac6d37','#3d6976','#ac9173'],
+  ];
+  for(const [i,o] of m.boats.entries()){
+    const [type,length,beam,hull,stripe,upholstery,deck]=motors[i], t=marinaTools(B,o);
+    const st=marinaHull(t,{length,beam,hull,stripe,top:type==='runabout'?.285:.328,deck});
+    marinaRail(t,st,5,9,type==='utility'?.145:.12);
+    if(type!=='runabout')marinaRail(t,st,1,2,.13);
+    marinaMotorTop(t,type,C(upholstery));
+    for(const side of [-1,1]){
+      t.box(side*(beam/2+.008),.061,-.14,.046,.172,.046,rubber,0,P.cyl6);
+      t.bar([side*(beam/2-.025),.3,-.14],[side*(beam/2+.008),.206,-.14],.011,rope);
+    }
+    tie(o,t,[0,.442,length*.446],25.919,i%2?.20:-.20);
+    tie(o,t,[-.16,.312,-length*.441],23.039,i%2?-.24:.24,LAND_Y+.043);
+  }
+  for(const [i,o] of m.sailboats.entries()){
+    const t=marinaTools(B,o), length=[2.28,2.35,2.26,2.4,2.3][i], stripe=['#417680','#8b5147','#31577b','#45817b','#aa7441'][i];
+    const st=marinaHull(t,{length,beam:.76,top:.293,hull:i%2?'#eee9d5':'#e5ece9',stripe,deck:'#b79c77'});
+    marinaRail(t,st,5,9,.105);marinaRail(t,st,0,2,.12);
+    marinaSail(t,i);
+    t.box(.387,.058,-.082,.042,.174,.042,rubber,0,P.cyl6);
+    tie(o,t,[.137,.323,-length*.443],26.272,-.30);
+    tie(o,t,[-.137,.323,-length*.443],26.272,.30);
+  }
+}
 function boatGeo() { const b = new Batch(); hull(b, 2.3, .85, .32, C('#ffffff'), C('#d9c6a5')); b.add(P.box, M(0, .32, -.15, .6, .32, .75), C('#f6f6f2')); b.add(P.box, M(0, .48, .2, .58, .14, .04), C('#2c3644')); return b.geometry(); }
 function sailGeo() {
   const b = new Batch(), sail = C('#fbfbf7'); hull(b, 2.4, .8, .3, C('#ffffff'), C('#cfb38a'));
@@ -5025,7 +5338,7 @@ function ferryGeo() {
   return b.geometry();
 }
 function tugGeo() { const b = new Batch(); hull(b, 2.8, 1.1, .45, C('#c8452f'), C('#3a3f48')); b.add(P.box, M(0, .45, -.2, .8, .55, 1), C('#f4f2ec')); b.add(P.box, M(0, .85, -.05, .78, .12, .04), C('#2c3644')); b.add(P.cyl8, M(0, 1, -.5, .14, .5, .14), C('#1d2430')); return b.geometry(); }
-function containerGeo() { return proto(new THREE.BoxGeometry(1.5, .64, .62).translate(0, .32, 0)); }
+function containerGeo() { return proto(new THREE.BoxGeometry(...CONTAINER_STOCK).translate(0, CONTAINER_STOCK[1]/2, 0)); }
 function gondolaGeo() { const b = new Batch(); b.add(P.box, M(0, -.75, 0, .7, .55, .55), C('#ffffff')); b.add(P.box, M(0, -.2, 0, .78, .08, .62), C('#f4f4f4')); b.add(P.box, M(0, -.15, 0, .05, .2, .05), C('#555b66')); b.add(P.box, M(0, -.62, .28, .55, .22, .01), C('#2c3644')); return b.geometry(); }
 function ribTexture() {
   const cv = canvas(64, 32), c = cv.getContext('2d'); c.fillStyle = '#ffffff'; c.fillRect(0, 0, 64, 32);
@@ -5053,6 +5366,57 @@ function palmGeo() {
   b.add(P.box, M(top[0], top[1] - .3, top[2], .3, .3, .3, .5), C('#7a5a3a'));
   return b.geometry();
 }
+/** A moving sailboat's full swept footprint must fit in water, not
+ * just its center at spawn. The checked disk has radius route + craft:
+ * proximity queries are single build-time work, never frame-time tests. */
+function boatClearance(W, x, z) {
+  const signed = P => polyDist(x,z,P)*(inPoly(x,z,P)?-1:1);
+  let d=signed(LAND);
+  for(let j=0;j<COAST.length-1;j++){
+    const [ax,az,type]=COAST[j], [bx,bz]=COAST[j+1];
+    // Allow for the real wet ribbon (including its 12% lateral variation),
+    // rock meshes and the overhang of the coping on the working quay.
+    const margin={beach:8.52,rock:2.25,cliff:2.25,quay:.26}[type]||0;
+    if(margin)d=Math.min(d,segDist(x,z,ax,az,bx,bz)-margin);
+  }
+  for(const poly of W.waterLand||[])d=Math.min(d,signed(poly));
+  for(const [poly,band] of W.waterBeaches||[])d=Math.min(d,signed(poly)-band*1.12);
+  for(const [u,v,r] of W.waterDiscs||[])d=Math.min(d,Math.hypot(x-u,z-v)-r);
+  for(const [a,b,width] of W.boatNoGoSpans||[])d=Math.min(d,segDist(x,z,...a,...b)-width);
+  // The working docks, East Quay slips and the pedestrian Tech platform are reserved for berthed craft.
+  for(const [x0,z0,x1,z1] of [[23.12,40.8,29.0,52.72],[87,50.2,109,64.2],[97.4,36.0,100.6,50.5]]){
+    const qx=Math.max(x0-x,0,x-x1),qz=Math.max(z0-z,0,z-z1);
+    d=Math.min(d,qx||qz?Math.hypot(qx,qz):-Math.min(x-x0,x1-x,z-z0,z1-z));
+  }
+  return d;
+}
+function routeSailboat(W, spec, radius) {
+  const base=spec.mv, cp=Math.cos(base.ph), sp=Math.sin(base.ph);
+  // A circle enclosing the actual geometry at any heading, plus water
+  // clearance. Both alpha changes and the rotating hull stay outside land.
+  const reserve=radius*spec.s+.24;
+  const from=(x,z,r)=>{
+    const cx=x-cp*r,cz=z-sp*r,clearance=boatClearance(W,cx,cz)-r-reserve;
+    return {cx,cz,r,clearance};
+  };
+  const original=from(spec.x,spec.z,base.r);
+  if(original.clearance>=0)return original;
+  let x=spec.x,z=spec.z;
+  if(from(x,z,0).clearance<0){
+    // Only for an authored spawn already in the bank: seek the nearest
+    // safe water pocket deterministically, without rewinding random layout.
+    let found=false;
+    for(let ring=1;ring<=36&&!found;ring++)for(let j=0;j<32;j++){
+      const a=j/32*TAU,u=x+Math.cos(a)*ring,v=z+Math.sin(a)*ring;
+      if(from(u,v,0).clearance<.28)continue;
+      x=u;z=v;found=true;break;
+    }
+    if(!found)return null;
+  }
+  let lo=0,hi=base.r;
+  for(let i=0;i<21;i++){const mid=(lo+hi)*.5;if(from(x,z,mid).clearance>=0)lo=mid;else hi=mid;}
+  return from(x,z,lo);
+}
 function buildInstances(W, add) {
   const kinds = {
     trees: { geo: treeGeo, colors: PAL.leaf }, bushes: { geo: bushGeo, colors: PAL.leaf }, pines: { geo: pineGeo, colors: PAL.pine },
@@ -5070,6 +5434,8 @@ function buildInstances(W, add) {
     const geo = def.geo(), mat = def.basic ? new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ vertexColors: !def.map, roughness: k === 'cars' ? .45 : .85, map: def.map ? ribTexture() : null });
     if (def.map) W.disposables.push(mat.map);
     const mesh = new THREE.InstancedMesh(geo, mat, list.length), col = new THREE.Color();
+    const sailRadius=moving&&k==='sailboats'?
+      geo.attributes.position.array.reduce((r,v,i,a)=>i%3===0?Math.max(r,Math.hypot(v,a[i+2])):r,0):0;
     let slot=0;
     seedList.forEach(o => {
       const angle = o.ry ?? rnd(0, TAU);
@@ -5087,7 +5453,13 @@ function buildInstances(W, add) {
       // stops the near-tree dressing from creating a second tree at an authored site.
       mesh.setMatrixAt(i, parkTree ? new THREE.Matrix4().makeScale(0, 0, 0) : M(o.x, o.y, o.z, o.s * (o.sx || 1), o.s * (o.sy || 1), o.s * (o.sz || 1), angle));
       col.copy(C(o.parkTone || baseColor)); mesh.setColorAt(i, col);
-      if (moving) { if (o.mv.type === 'orbit') { o.mv.cx = o.x - Math.cos(o.mv.ph) * o.mv.r; o.mv.cz = o.z - Math.sin(o.mv.ph) * o.mv.r; } W.movers.push({ mesh, i, o }); }
+      if (moving) {
+        if (o.mv.type === 'orbit') {
+          o.mv.cx=o.x-Math.cos(o.mv.ph)*o.mv.r; o.mv.cz=o.z-Math.sin(o.mv.ph)*o.mv.r;
+          if(sailRadius)o.mv.waterRoute=routeSailboat(W,o,sailRadius);
+        }
+        W.movers.push({ mesh, i, o });
+      }
     });
     mesh.name = k + (moving ? ' moving' : ''); if (moving) mesh.frustumCulled = false; add(mesh, def.shadow !== false && !moving, !def.basic);
     (W.instMeshes = W.instMeshes || {})[mesh.name] = { mesh, list };
@@ -5106,7 +5478,10 @@ function buildMovers(W) {
         if (s < L) { x = m.a[0] + ux * s + nx * m.off; z = m.a[1] + uz * s + nz * m.off; ry = Math.atan2(ux, uz); }
         else { const q = s - L; x = m.b[0] - ux * q - nx * m.off; z = m.b[1] - uz * q - nz * m.off; ry = Math.atan2(-ux, -uz); }
       } else {
-        const a = m.ph + m.w * t; x = m.cx + Math.cos(a) * m.r; z = m.cz + Math.sin(a) * m.r; ry = Math.atan2(-Math.sin(a) * Math.sign(m.w), Math.cos(a) * Math.sign(m.w));
+        if(m.waterRoute===null){mesh.setMatrixAt(i,new THREE.Matrix4().makeScale(0,0,0));continue;}
+        const a=m.ph+m.w*t,path=m.waterRoute||m;
+        x=path.cx+Math.cos(a)*path.r; z=path.cz+Math.sin(a)*path.r;
+        ry=Math.atan2(-Math.sin(a)*Math.sign(m.w),Math.cos(a)*Math.sign(m.w));
         if (m.bob) y += Math.sin(t * 1.3 + m.ph * 3) * m.bob;
       }
       const flap = m.bob ? .55 + .45 * Math.abs(Math.sin(t * 7 + m.ph * 5)) : 1;
@@ -5337,11 +5712,19 @@ function buildSigns(W, add, disposables) {
 }
 
 /* ------------------------------------------------------------------ night effects: glows, light pools, beams */
+// Texture-free for street-level industrial light: a neutral, depth-tested falloff.
+function groundLightFalloff() {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'attribute vec3 color; varying vec2 vPool; varying vec3 vTint; void main(){ vPool=uv; vTint=color; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: 'varying vec2 vPool; varying vec3 vTint; void main(){ float a=1.0-smoothstep(0.0,1.0,length(vPool*2.0-1.0)); gl_FragColor=vec4(vTint,.27*a*a); }'
+  });
+}
 function buildNightFx(W, add, disposables) {
   // light pools on the ground
-  if (W.pools.length) {
+  for (const [pools, dock] of [[W.pools, false], [W.dockPools, true]]) if (pools?.length) {
     const pos = [], uv = [], col = [];
-    for (const p of W.pools) {
+    for (const p of pools) {
       const y = p.y + .03, r = p.r, rz = p.rz || p.r;
       const q = [[p.x - r, y, p.z - rz], [p.x + r, y, p.z - rz], [p.x + r, y, p.z + rz], [p.x - r, y, p.z + rz]];
       pos.push(...q[0], ...q[3], ...q[2], ...q[0], ...q[2], ...q[1]);
@@ -5350,9 +5733,13 @@ function buildNightFx(W, add, disposables) {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    const tex = radialTexture([[0, 'rgba(255,255,255,1)'], [.35, 'rgba(255,255,255,.55)'], [.7, 'rgba(255,255,255,.15)'], [1, 'rgba(255,255,255,0)']]); disposables.push(tex);
-    const mat = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false });
-    const m = add(new THREE.Mesh(geo, mat), false, false); m.name = 'light pools'; m.renderOrder = 3;
+    let mat;
+    if (dock) mat = groundLightFalloff();
+    else {
+      const tex = radialTexture([[0, 'rgba(255,255,255,1)'], [.35, 'rgba(255,255,255,.55)'], [.7, 'rgba(255,255,255,.15)'], [1, 'rgba(255,255,255,0)']]); disposables.push(tex);
+      mat = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false });
+    }
+    const m = add(new THREE.Mesh(geo, mat), false, false); m.name = dock ? 'dock work-light falloff' : 'light pools'; m.renderOrder = 3;
   }
   // light beams (stadium floodlights, searchlights): additive cones fading out
   if (W.beamList.length) {
@@ -5402,20 +5789,8 @@ function buildHarborArt(W) {
     g.traverse(o => { if (o.isMesh) { o.castShadow = solid; o.receiveShadow = true; if (solid) o.userData.fwSolid = true; } });
     W.group.add(g); return g;
   };
-  const containers = W.instMeshes?.containers;
-  if (art.harborContainer && containers) {
-    // Replace exactly one near-side, non-stacked box. Never duplicate its collision or ID.
-    const { list, mesh } = containers;
-    let best = -1, dist = Infinity;
-    for (let i = 0; i < list.length; i++) {
-      const o = list[i]; if (o.y !== LAND_Y || o.z !== 41 || list.some(q => q.x === o.x && q.z === o.z && q.y > o.y)) continue;
-      const d = Math.abs(o.x + 2.0); if (d < dist) { best = i; dist = d; }
-    }
-    if (best >= 0) {
-      const o = list[best]; const moved = place(art.harborContainer, 'Harborline container', o.x, o.y - .010, o.z, .240, o.ry, true);
-      if (moved) { mesh.setMatrixAt(best, new THREE.Matrix4().makeScale(0, 0, 0)); mesh.instanceMatrix.needsUpdate = true; }
-    }
-  }
+  // Freestanding detailed boxes are swapped in by the quay LOD after
+  // the single stock footprint has been baked into the walking grid.
   // Separate flight/glide and quay-side perching locations. Wings on this version are static.
   const gull = place(art.harborGull, 'Harbor gull — glide', -10, 3, 53, .34);
   if (gull) W.animated.push(t => { const a = t * .31; gull.position.set(-9 + 5 * Math.cos(a), 3.4 + .4 * Math.sin(a * 2), 54 + 3.3 * Math.sin(a)); gull.rotation.y = Math.atan2(-5 * Math.sin(a), 3.3 * Math.cos(a)); });
@@ -5499,5 +5874,5 @@ function spokeLights(wh) {
 
 root.GlorylandMap = { GRADES, SIGN_TEXT, gradeForChapter: n => ({ 1: 'morning', 2: 'evening', 3: 'night', 4: 'night', 5: 'night' })[n] || 'day', build, LAND_Y, BLOCK_Y, PAL, marketRoadClear,
   // Building pieces for small street-scale story sets (adventure/story/story-sets.js). W = { solid: Batch, facade: { style: Batch({ uv, tint }) } }.
-  kit: { Batch, M, P, initProtos, FACADE, paintFacades, facadeMaterial, building, awnings, frame, C, seed: s => { R = mulberry(s); } } };
+  kit: { Batch, M, P, initProtos, groundLightFalloff, FACADE, paintFacades, facadeMaterial, building, awnings, frame, C, seed: s => { R = mulberry(s); } } };
 })(typeof window !== 'undefined' ? window : globalThis);
