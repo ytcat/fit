@@ -1560,9 +1560,38 @@ function suburbBlock(W, b, fr) {
   const lots = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
   for (const [sx, sz] of lots) {
     if (chance(.12)) continue;
-    const lx = sx * b.w / 4, lz = sz * b.d / 4, [x, z] = fr.p(lx + rnd(-.3, .3), lz + rnd(-.3, .3));
+    const lx = sx * b.w / 4, lz = sz * b.d / 4;
+    const px=lx+rnd(-.3,.3),pz=lz+rnd(-.3,.3),[x,z]=fr.p(px,pz);
     const w = rnd(2.4, 3.2), d = rnd(2.2, 2.8), rot = fr.ry + (sz > 0 ? 0 : Math.PI);
     building(W, { x, z, ry: rot, w, d, floors: rint(1, 2), style: 'plaster', tint: C(pick(PAL.oldTown)), roof: 'hip', roofColor: chance(.7) ? roofCol() : C(PAL.slateRoof), roofH: rnd(.8, 1.1) });
+    // The western plots intersect the existing hillside landform; do not
+    // draw flat front walks through it. The northern blocks are level.
+    if(W.walk&&W.suburbN.includes(b)){
+      const door=pz+sz*d/2,curb=sz*(b.d/2-.04),h=BLOCK_Y;
+      const colors=['#415552','#715043','#584e56','#4b5640'];
+      const c=C(colors[Math.floor(hash2(x,z)*colors.length)]),stem=C('#b8a589');
+      const P0=(u,y,n=.018)=>{const [x,z]=fr.p(px+u,door+sz*n);return [x,h+y,z];};
+      const normal=[Math.sin(fr.ry)*sz,0,Math.cos(fr.ry)*sz];
+      const face=(u,v,lo,hi,n,top,low)=>W.sidewalkTrim.quadF(P0(u,lo,n),P0(v,lo,n),P0(v,hi,n),P0(u,hi,n),top,low,normal);
+      face(-.23,.23,.009,.77,.022,stem,shade(stem,.86));
+      face(-.185,.185,.012,.70,.029,c,shade(c,.78));
+      face(-.135,.135,.42,.62,.034,C('#576a6d'),C('#435556'));
+      face(.108,.143,.32,.36,.039,C('#b8a36d'),C('#9d8856'));
+      // Visual only: the real top of this sidewalk remains the same height.
+      const point=(u,z)=>{const [x,zz]=fr.p(px+u,z);return [x,h+.006,zz];};
+      const stones=['#afa28a','#bbad94','#b9ad99','#c3b7a0'].map(C);
+      const end=door+sz*.012, L=Math.abs(curb-end),rows=Math.ceil(L/.18);
+      for(let k=0;k<rows;k++){
+        const a=lerp(end,curb,(k+.04)/rows),b=lerp(end,curb,(k+.96)/rows);
+        for(let j=0;j<3;j++){
+          const d0=-.28+j*.187+(k%2?.04:0),left=Math.max(-.28,d0),right=Math.min(.28,d0+.175);
+          const stone=stones[(j+2*k+Math.floor(Math.abs(lx)))%stones.length];
+          W.sidewalkTrim.quadF(point(left,a),point(right,a),point(right,b),point(left,b),stone,shade(stone,.95),[0,1,0]);
+        }
+        if(k%2)W.sidewalkTrim.quadF(point(-.28,a),point(-.24,a),point(-.24,b),point(-.28,b),stones[0],stones[0],[0,1,0]);
+      }
+      (b.frontPaths ||= []).push({a:fr.p(px,curb),b:fr.p(px,door+sz*.045),side:sz});
+    }
     W.inst.trees = W.inst.trees || []; if (chance(.8)) { const [tx, tz] = fr.p(lx + sx * 1.6, lz - sz * 1.3); W.inst.trees.push({ x: tx, y: BLOCK_Y, z: tz, s: rnd(.6, .9) }); }
     if (chance(.4)) { const [px, pz] = fr.p(lx - sx * .8, lz - sz * 1.5); b.pools = b.pools || []; b.pools.push([px, pz, fr.ry]); }
   }
@@ -1773,6 +1802,9 @@ function coastZ(x) { // beach polyline (south coast) z at x, and the seaward nor
   return { z: 37, nx: 0, nz: 1 };
 }
 function beachY(o) { const prof = [[0, LAND_Y], [3.2, .33], [6.2, .16], [7.6, 0]]; for (let i = 0; i < prof.length - 1; i++) if (o <= prof[i + 1][0]) return lerp(prof[i][1], prof[i + 1][1], (o - prof[i][0]) / (prof[i + 1][0] - prof[i][0])); return 0; }
+// Street view only: access points from the hotel strip to the seafront.
+// The islands are deliberately split at these same x coordinates.
+const COAST_PEDESTRIAN_X = Object.freeze([42.4,68.55,98]);
 function waterfront(W) {
   // downtown quay promenade
   const prom = [qpt(.6, .35), qpt(QL - .6, .35), qpt(QL - .6, 3.9), qpt(.6, 3.9)];
@@ -1788,8 +1820,26 @@ function waterfront(W) {
   for (let u = 5.8; u < QL - 2; u += 10.4) { const [x, z] = qpt(u, .9); lamp(W, x, BLOCK_Y, z); }
   // beach boulevard: asphalt, palm median, promenade
   W.roads.push({ pts: [[26, 26], [130, 26]], w: 9.6, lanes: [-2.4, 2.4] });
-  const med = []; for (let x = 24; x <= 118; x += 4) med.push([x, 25.15]); for (let x = 118; x >= 24; x -= 4) med.push([x, 26.85]);
-  plate(W, med, LAND_Y, LAND_Y + .18); W.paint.push((c, X, Y, S, path) => { path(med); c.fillStyle = PAL.park; c.fill(); });
+  if(W.walk){
+    const cuts=COAST_PEDESTRIAN_X.flatMap(x=>[x-.86,x+.86]);
+    const edges=[24,...cuts,118], islands=[];
+    for(let i=0;i<edges.length;i+=2){
+      const a=edges[i],b=edges[i+1],med=[[a,25.15],[b,25.15],[b,26.85],[a,26.85]];
+      plate(W,med,LAND_Y,LAND_Y+.18);islands.push(med);
+    }
+    W.paint.push((c,X,Y,S,path,line,pavement)=>{
+      for(const med of islands){path(med);c.fillStyle=pavement.lawn;c.fill();}
+      for(const x of COAST_PEDESTRIAN_X){
+        path([[x-.855,25.15],[x+.855,25.15],[x+.855,26.85],[x-.855,26.85]]);
+        c.fillStyle=pavement.coastwalk;c.fill();
+        for(const s of [-1,1])line([[x+s*.71,25.17],[x+s*.71,26.83]],.075,'#a4947e');
+      }
+    });
+  }else{
+    const med = []; for (let x = 24; x <= 118; x += 4) med.push([x, 25.15]); for (let x = 118; x >= 24; x -= 4) med.push([x, 26.85]);
+    plate(W,med,LAND_Y,LAND_Y+.18);
+    W.paint.push((c,X,Y,S,path)=>{path(med);c.fillStyle=PAL.park;c.fill();});
+  }
   for (let x = 26; x < 118; x += 4.6) addInst(W, 'palms', { x, y: LAND_Y + .18, z: 26, s: rnd(1.05, 1.25) });
   const promo = []; for (let x = 31; x <= 116; x += 3) promo.push([x, 31.1]); for (let x = 116; x >= 31; x -= 3) promo.push([x, coastZ(x).z - .35]);
   plate(W, promo); occupy(W, 'poly', promo);
@@ -4679,7 +4729,9 @@ function civicPlanting(W) {
     for (const [a, c] of pts) {
       const [x, z] = fr.p(b.w * a, b.d * c);
       // Do not overlap a naturally generated park tree on the same grass.
-      if (!(W.inst.trees || []).some(o => Math.hypot(o.x - x, o.z - z) < 1.25)) plant(x, z, .75, [.98, .86, 1.11]);
+      if (!b.parkWalks||!parkWalkNear(b.parkWalks,x,z,1.0)) {
+        if (!(W.inst.trees || []).some(o => (!W.walk||!o.retiredParkTree)&&Math.hypot(o.x - x, o.z - z) < 1.25)) plant(x, z, .75, [.98, .86, 1.11]);
+      }
     }
   }
 }
@@ -4825,10 +4877,35 @@ function furnishParkBays(W,b,fr) {
     part(.69,.08,.262,.069,.004,.069,C('#202923'),P.cyl8);
   }
 }
+// Park paths meet the long sidewalks at a right angle instead of running
+// diagonally into rounded curb corners. This single plan controls paving
+// and the keep-clear corridor for trunks. The pond gets a route on either
+// side, with a connection to the existing footpath around its basin.
+function parkWalkPlan(b) {
+  const fr=frame(b.x,b.z,b.ang), hw=b.w/2,hd=b.d/2,pond=isMarketPondPlot(b);
+  const at=(x,z)=>fr.p(x,z);
+  const boulevard=side=>[-1,1].map(sx=>{
+    // The east plot's northeast entry aligns with the last market
+    // sidewalk before its end, not with the shoulder beyond it.
+    const x=(b.x===61&&side<0&&sx>0)?3.14:sx*(hw-1.65);
+    return [at(x,side*hd),at(x,side*(hd-.82)),at(x-sx*.50,side*(hd-1.40)),
+      at(sx*(hw-3.10),side*(pond?2.55:1.95)),
+      ...(pond?[at(sx*2.15,side*2.24),at(0,side*2.35)]:[at(0,0)])];
+  });
+  return [...boulevard(-1),...boulevard(1)];
+}
+function parkWalkNear(paths,x,z,r) {
+  for(const line of paths)for(let i=1;i<line.length;i++){
+    const [ax,az]=line[i-1],[bx,bz]=line[i],dx=bx-ax,dz=bz-az;
+    const f=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1);
+    if(Math.hypot(x-(ax+f*dx),z-(az+f*dz))<r)return true;
+  }
+  return false;
+}
 function buildVegetation(W) {
   for (const b of W.blocks) if (b.kind === 'park') {
     const fr = frame(b.x, b.z, b.ang), n = Math.round(b.w * b.d / 7);
-    const pond=isMarketPondPlot(b), bays=parkHasBay(b);
+    const pond=isMarketPondPlot(b), bays=parkHasBay(b), plan=W.walk?(b.parkWalks=parkWalkPlan(b)):null;
     for (let k = 0; k < n; k++) {
       const lx=rnd(-b.w/2+1,b.w/2-1),lz=rnd(-b.d/2+1,b.d/2-1);
       if(Math.abs(Math.abs(lx/b.w)-Math.abs(lz/b.d))<.06)continue;
@@ -4839,11 +4916,26 @@ function buildVegetation(W) {
         // Stable local variety. Keep the original tree's colour/rotation draws
         // even when its visual slot is retired or replaced by a conifer.
         const variant=Math.floor(hash2(x*1.31,z*1.73)*7);
-        const conifer=variant===1&&Math.abs(lx)>.9, retired=bays&&parkBayClear(lx,lz);
+        const conifer=variant===1&&Math.abs(lx)>.9, retired=(bays&&parkBayClear(lx,lz)) || (plan&&parkWalkNear(plan,x,z,.91));
         const tones=['#647c44','#5c7849','#769653','#67875f','#80964e','#8e974e','#627b42'];
         addInst(W,'trees',{x,y:BLOCK_Y,z,s,parkTone:tones[variant],retiredParkTree:retired||conifer,
-          sx:variant===4?.76:1.03,sy:variant===4?1.11:variant===6?.76:.94,sz:variant===4?.78:.98});
-        if(conifer&&!retired)addInst(W,'pines',{x,y:BLOCK_Y,z,s:s*.86,color:tones[variant],ry:k*.89});
+          sx:variant===4?.76:1.03,sy:W.walk?[.97,1.04,.89,1.02,1.11,.84,.76][variant]:variant===4?1.11:variant===6?.76:.94,sz:variant===4?.78:.98});
+        if(conifer){
+          let seat=retired?null:[x,z];
+          if(W.walk&&retired){
+            // Move the planned pine into a nearby safe bed instead of
+            // losing the species where an accessible entrance replaces it.
+            const offsets=[[0,.9],[0,-.9],[.95,0],[-.95,0],[1,1],[-1,1],[1,-1],[-1,-1]];
+            for(const [dx,dz] of offsets){
+              const u=lx+dx,v=lz+dz,pt=fr.p(u,v);
+              if(Math.abs(u)>b.w/2-.82||Math.abs(v)>b.d/2-.82||
+                 pond&&pondClear(...pt)||bays&&parkBayClear(u,v)||parkWalkNear(plan,...pt,1.06))continue;
+              if(Object.entries(W.inst).some(([name,list])=>(name==='trees'||name==='pines')&&list.some(t=>!t.retiredParkTree&&Math.hypot(t.x-pt[0],t.z-pt[1])<.74)))continue;
+              seat=pt;break;
+            }
+          }
+          if(seat)addInst(W,'pines',{x:seat[0],y:BLOCK_Y,z:seat[1],s:s*.86,color:tones[variant],ry:k*.89});
+        }
       }
     }
     if(pond)marketParkPond(W,b);
@@ -4855,14 +4947,24 @@ function buildVegetation(W) {
     }
   }
   const busy = occupancy(W);
+  const residential=W.walk?(W.suburbN||[]).flatMap(b=>b.frontPaths||[]):[];
+  // Preserve the RNG/placement of every unrelated plant.
+  const offRoute=(x,z)=>{
+    if(!W.walk)return W;
+    if(z>=19.84&&z<=31.65&&COAST_PEDESTRIAN_X.some(k=>Math.abs(k-x)<.78))return sinkOf(W);
+    if(residential.some(p=>Math.abs(p.a[0]-x)<.57&&z>=Math.min(p.a[1],p.b[1])-.22&&z<=Math.max(p.a[1],p.b[1])+.22))return sinkOf(W);
+    return W;
+  };
   for (let x = -126; x < 146; x += 2.1) for (let z = -84; z < 66; z += 2.1) {
     if ((x > 116 || x < -114) && (x + z) % 4.2 > 2.1) continue;
     const px = x + rnd(-.9, .9), pz = z + rnd(-.9, .9);
     if (busy(px, pz) || (W.low && (Math.round(x * 10) + Math.round(z * 10)) % 2)) continue;
     const d = fbm(px * .06 + 11, pz * .06 - 4), p = d > .54 ? .9 : d > .45 ? .45 : .08;
     if (!chance(p)) continue;
-    addInst(W, chance(d > .56 ? .45 : .2) ? 'pines' : 'trees', { x: px, y: LAND_Y, z: pz, s: rnd(.8, 1.25) });
-    if (chance(.06)) addInst(W, 'bushes', { x: px + 1, y: LAND_Y, z: pz + .6, s: rnd(.6, 1) });
+    // Filler plants must not block either lane or landing of the new
+    // promenade crossings. Route through the sink to preserve RNG order.
+    addInst(offRoute(px,pz), chance(d > .56 ? .45 : .2) ? 'pines' : 'trees', { x: px, y: LAND_Y, z: pz, s: rnd(.8, 1.25) });
+    if (chance(.06)) addInst(offRoute(px+1,pz+.6), 'bushes', { x: px + 1, y: LAND_Y, z: pz + .6, s: rnd(.6, 1) });
   }
 }
 
@@ -4950,6 +5052,90 @@ function buildSidewalkCrossing(W,d,at,ends,n,step) {
   const bars=Array.from({length:n},(_,k)=>{const [x,z]=at(d.lo+k*step);return {x,z,ux:d.ux,uz:d.uz};});
   (W.sidewalkCrossings ||= []).push({center:at((d.lo+d.hi)/2),ends:meta,marked:false,bars});
 }
+// Link planned park entrances to actual public pavement in the next
+// district. Search only along a path's approach axis, and only across a
+// short local street, never through a building plot or the market aisle.
+function parkDistrictCrossings(W) {
+  if(!W.walk)return;
+  for(const b of W.parkStrip||[]){
+    for(const [side,district] of [[-1,'market'],[1,'neon']]){
+      const gates=b.parkWalks.filter(p=>Math.sign(p[0][1]-b.z)===side);
+      for(const p of side<0?gates:gates.slice().reverse()){
+        const [x,z]=p[0], at=(o,t=0)=>[x+t,z+side*o], half=.38;
+        const covers=(b,t,o)=>inPoly(...at(o,t),b.walkPts||b.pts);
+        if(![-half,0,half].every(t=>covers(b,t,0)))continue;
+        const first=Array.from({length:53},(_,i)=>1.9+i*.075)
+          .map(o=>[o,W.blocks.find(q=>q!==b&&covers(q,0,o))]).find(([,q])=>q);
+        if(!first||first[1].district!==district)continue;
+        const [far,other]=first;
+        const boundary=(pred,t,a,e)=>{
+          if(pred(t,a)||!pred(t,e))return null;
+          for(let i=0;i<12;i++){const m=(a+e)*.5;if(pred(t,m))e=m;else a=m;}
+          return (a+e)*.5;
+        };
+        const nearEdges=[-half,0,half].map(t=>boundary((t,o)=>covers(b,t,-o),t,-.65,.01))
+          .map(o=>o===null?null:-o);
+        const farEdges=[-half,0,half].map(t=>boundary((t,o)=>covers(other,t,o),t,far-.55,far+.55));
+        if([...nearEdges,...farEdges].includes(null))continue;
+        if(Math.max(...farEdges)-Math.min(...farEdges)>.16)continue;
+        const lo=Math.max(...nearEdges)+.61,hi=Math.min(...farEdges)-.61;
+        if(hi-lo<1.4||hi-lo>4.7)continue;
+        const d={lo,hi,ux:1,uz:0},n=Math.floor((hi-lo)/.43)+1;
+        if(!marketRoadClear(W.marketFrame,at(nearEdges[1]),at(farEdges[1]),half+.16))continue;
+        buildSidewalkCrossing(W,d,at,[
+          {sign:-1,toe:lo-.13,edges:nearEdges,half,b},
+          {sign:1,toe:hi+.13,edges:farEdges,half,b:other}
+        ],n,(hi-lo)/(n-1));
+        W.sidewalkCrossings.at(-1).parkLink={park:b.x,district,gate:p[0]};
+        break;
+      }
+    }
+  }
+}
+// Use two marked legs of the actual boulevard; the clear paved refuge
+// between them does not require stepping over the planted median curb.
+function coastDistrictCrossings(W) {
+  if(!W.walk)return;
+  for(const x of COAST_PEDESTRIAN_X){
+    const at=(z,w=0)=>[x+w,z];
+    const hotel=W.hotels?.find(b=>[x-.55,x,x+.55].every(u=>inPoly(u,20.10,b.walkPts)));
+    if(!hotel)continue;
+    const near=hotel.z+hotel.d/2+.17,far=31.1,h=.38;
+    buildSidewalkCrossing(W,{ux:1,uz:0,lo:21.22,hi:30.78},at,[
+      {sign:-1,toe:near+.48,edges:[near,near,near],half:h,b:hotel},
+      {sign:1,toe:far-.48,edges:[far,far,far],half:h,b:{district:'seafront'}}
+    ],23,(30.78-21.22)/22);
+    const c=W.sidewalkCrossings.at(-1);
+    c.coastLink=x;
+    c.bars=c.bars.filter(b=>Math.abs(b.z-26)>1.01);
+  }
+}
+function marketOldTownCrossing(W) {
+  if(!W.walk)return;
+  // Between the backs of the two buildings, the outer sidewalks already
+  // face one another. Keep the diagonal market alley and its stalls intact.
+  const x=51.10, at=(z,w=0)=>[x+w,z], half=.38;
+  const from=W.oldtown?.find(b=>b.j===2&&inPoly(x,-40.0,b.walkPts));
+  const to=W.market?.find(b=>b.j===0&&inPoly(x,-33.7,b.walkPts));
+  if(!from||!to)return;
+  const level=(block,w,inside,outside)=>{
+    const has=z=>inPoly(...at(z,w),block.walkPts);
+    if(!has(inside)||has(outside))return null;
+    for(let i=0;i<12;i++){const m=(inside+outside)*.5;if(has(m))inside=m;else outside=m;}
+    return (inside+outside)*.5;
+  };
+  const a=[-half,0,half].map(w=>level(from,w,-40,-38.6));
+  const b=[-half,0,half].map(w=>level(to,w,-33.7,-34.6));
+  if([...a,...b].includes(null))return;
+  const lo=Math.max(...a)+.60, hi=Math.min(...b)-.60;
+  if(hi-lo<2||hi-lo>4.7||!marketRoadClear(W.marketFrame,at(lo),at(hi),.40))return;
+  const n=Math.floor((hi-lo)/.45)+1;
+  buildSidewalkCrossing(W,{ux:1,uz:0,lo,hi},at,[
+    {sign:-1,toe:lo-.13,edges:a,half,b:from},
+    {sign:1,toe:hi+.13,edges:b,half,b:to},
+  ],n,(hi-lo)/(n-1));
+  W.sidewalkCrossings.at(-1).oldTownMarketLink=true;
+}
 function buildTraffic(W) {
   const lc = C(PAL.line), y0 = LAND_Y + .012;
   const stripe = (cx, cz, dx, dz, len, wd, col = lc, y = y0) => {
@@ -4999,12 +5185,17 @@ function buildTraffic(W) {
   // where both ends meet raised pavement; retain legacy verge connections
   // elsewhere, where a walkable shoulder is not always built as a plate.
   const pavement = (x, z) => W.blocks.some(b => Math.abs(x - b.x) < b.w + b.d && Math.abs(z - b.z) < b.w + b.d && inPoly(x, z, b.pts));
+  parkDistrictCrossings(W);
+  coastDistrictCrossings(W);
+  marketOldTownCrossing(W);
   for (const d of joined) {
     const n = Math.round((d.hi - d.lo) / .45) + 1, step = n > 1 ? (d.hi - d.lo) / (n - 1) : 0, sh = d.along / d.count;
     if(n<2)continue;
     const across=(offset)=>(o,t=0)=>[d.cx+d.nx*o+d.ux*(sh+offset+t),d.cz+d.nz*o+d.uz*(sh+offset+t)];
     let at=across(0);
     if(W.walk){
+      const [x,z]=at((d.lo+d.hi)/2);
+      if(Math.abs(d.ux)>.95&&W.sidewalkCrossings?.some(c=>c.parkLink&&Math.abs(c.center[0]-x)<1.45&&Math.abs(c.center[1]-z)<.95))continue;
       // Move the whole crossing onto the adjacent straight curb, not just its
       // paint: the old stripes often ran along the edge of a rounded corner.
       let ends;
@@ -5039,16 +5230,45 @@ function buildTraffic(W) {
 }
 
 /* ------------------------------------------------------------------ instanced meshes */
-function treeGeo() {
+function treeGeo(street) {
   const b = new Batch();
+  if(street){
+    const bark=C('#655138'), shades=['#a6b393','#dde6cb','#c4d0b0','#eef2de'].map(C);
+    rod(b,[0,0,0],[.045,1.72,.025],.135,bark,P.cyl5);
+    for(let i=0;i<5;i++){
+      const a=i*TAU/5+.19, x=.56*Math.cos(a),z=.53*Math.sin(a),y=1.57+(i%3)*.15;
+      rod(b,[.02,.74+i*.12,0],[x,y+.19,z],.055,shade(bark,1.12),P.cyl5);
+      b.add(P.ico,M(x,y+.17,z,.55+(i%2)*.12,.47+(i%3)*.08,.51,a),shades[i%4]);
+    }
+    b.add(P.ico,M(-.11,2.24,.064,.58,.62,.60,.38),shades[3]);
+    return b.geometry();
+  }
   b.add(P.cyl5o, M(0, 0, 0, .14, 1.1, .14), C(PAL.trunk));
   b.add(P.ico, M(0, 1.7, 0, 1.0, .9, 1.0, .3), C('#ffffff'));
   b.add(P.ico, M(.3, 2.3, .1, .64, .56, .64, .9), C('#f2f2f2'));
   return b.geometry();
 }
 function bushGeo() { const b = new Batch(); b.add(P.ico, M(0, .25, 0, .7, .5, .7), C('#ffffff')); b.add(P.ico, M(.45, .2, .2, .45, .38, .45, .7), C('#eeeeee')); return b.geometry(); }
-function pineGeo() {
+function pineGeo(street) {
   const b = new Batch();
+  if(street){
+    const wood=C('#80745e'), tints=['#99ae96','#acbca4','#c3d0be','#d0d9c5'].map(C);
+    b.add(P.cyl5o,M(0,0,0,.115,1.09,.115),wood);
+    // Open, irregular boughs keep the conifer readable as a conifer from the
+    // street without the solid triangles of the old close silhouette.
+    for(let layer=0;layer<4;layer++){
+      for(let i=0;i<5;i++){
+        const a=i*TAU/5+layer*.73,r=.72-layer*.147, x=Math.cos(a)*r,z=Math.sin(a)*r, y=.94+layer*.36;
+        const L=[Math.cos(a+.48)*r*.60,y-.10,Math.sin(a+.48)*r*.60];
+        const R=[Math.cos(a-.48)*r*.60,y-.10,Math.sin(a-.48)*r*.60];
+        const center=[.025,y+.31,-.035],tip=[x,y-.015+(i%2)*.067,z];
+        b.tri(center,L,tip,tints[(i+layer)%4]);b.tri(center,tip,R,tints[(i+layer+1)%4]);
+        b.tri([0,y-.04,0],tip,L,tints[layer]);b.tri([0,y-.04,0],R,tip,tints[layer]);
+      }
+    }
+    b.add(P.cone6o,M(.02,2.01,-.03,.23,.62,.24,.25),tints[3]);
+    return b.geometry();
+  }
   b.add(P.cyl5o, M(0, 0, 0, .12, .7, .12), C(PAL.trunk));
   b.add(P.cone6o, M(0, .5, 0, .9, 1.6, .9, .3), C('#ffffff'));
   b.add(P.cone6o, M(0, 1.35, 0, .68, 1.3, .68, .9), C('#f0f0f0'));
@@ -5365,24 +5585,47 @@ function ribTexture() {
   c.fillStyle = '#bdbdbd'; c.fillRect(0, 0, 64, 2); c.fillRect(0, 30, 64, 2);
   const t = texture(cv); t.repeat.set(2, 1); return t;
 }
-function palmGeo() {
+function palmGeo(street) {
   const b = new Batch(), trunk = C(PAL.palmTrunk), leaf = C(PAL.palmLeaf), leaf2 = C('#78bf4c');
   let x = 0, y = 0, z = 0;
   for (let k = 0; k < 4; k++) { const nx = x + .08 * k, ny = y + .78; b.add(P.cyl5o, M(x, y, z, .13 - k * .014, .8, .13 - k * .014, 0, 0, -.12 * k), shade(trunk, k % 2 ? .9 : 1)); x = nx; y = ny; }
   const top = [x, y, z];
-  for (let k = 0; k < 7; k++) {
-    const a = k / 7 * TAU + .2, c = Math.cos(a), s = Math.sin(a), droop = k % 2 ? 1 : .8;
-    const pts = [[0, 0], [.5, .24], [1.05, .05 * droop], [1.5, -.48 * droop]];
+  for (let k = 0; k < (street?10:7); k++) {
+    const inner=street&&k>=7;
+    const a = (inner?(k-7)/3*TAU+.67:k/7*TAU+.2), c = Math.cos(a), s = Math.sin(a), droop = k % 2 ? 1 : .8;
+    const pts = inner?[[0,0],[.22,.35],[.55,.53],[.84,.46]]:
+      [[0, 0], [.5, .24], [1.05, .05 * droop], [1.5, -.48 * droop]];
     for (let i = 0; i < pts.length - 1; i++) {
       const [d0, h0] = pts[i], [d1, h1] = pts[i + 1], wd0 = .28 * Math.sin(Math.PI * (i / 3) + .3), wd1 = .28 * Math.sin(Math.PI * ((i + 1) / 3) + .3);
       const P0 = [top[0] + c * d0, top[1] + h0, top[2] + s * d0], P1 = [top[0] + c * d1, top[1] + h1, top[2] + s * d1];
       const px = -s, pz = c, col = k % 2 ? leaf : leaf2;
       const L0 = [P0[0] + px * wd0, P0[1] - .07, P0[2] + pz * wd0], L1 = [P1[0] + px * wd1, P1[1] - .07, P1[2] + pz * wd1], R0 = [P0[0] - px * wd0, P0[1] - .07, P0[2] - pz * wd0], R1 = [P1[0] - px * wd1, P1[1] - .07, P1[2] - pz * wd1];
+      if(street){
+        // Broad overlapping leaves are visible in silhouette from the street,
+        // but preserve tip splits instead of drawing solid flat pennants.
+        const blade=(u,v,lift=0)=>[lerp(P0[0],P1[0],u)+px*v,lerp(P0[1],P1[1],u)-.07*Math.abs(v)/.30+lift,lerp(P0[2],P1[2],u)+pz*v];
+        const n=inner?2:3;
+        for(let j=0;j<n;j++)for(const side of [-1,1]){
+          const t=(j+.02)/n, e=(j+.88)/n, w=side*lerp(wd0,wd1,t)*(inner?1.02:1.32);
+          const b0=blade(t,0),b1=blade(e,0);
+          const edge=blade(lerp(t,e,.64),w*.67,.022),tip=blade(lerp(t,e,1.0),w);
+          const color=shade(col,.87+.09*(j%3));
+          b.quadF(b0,edge,tip,b1,color,color,[0,1,0]);
+          b.quadF(b0,edge,tip,b1,shade(color,.73),shade(color,.73),[0,-1,0]);
+        }
+        if(i===0)rod(b,P0,P1,.012,shade(col,1.13),P.cyl5);
+        continue;
+      }
       b.quadF(L0, L1, P1, P0, col, col, [0, 1, 0]); b.quadF(P0, P1, R1, R0, col, col, [0, 1, 0]);
       b.quadF(L0, L1, P1, P0, shade(col, .65), shade(col, .65), [0, -1, 0]); b.quadF(P0, P1, R1, R0, shade(col, .65), shade(col, .65), [0, -1, 0]);
     }
   }
-  b.add(P.box, M(top[0], top[1] - .3, top[2], .3, .3, .3, .5), C('#7a5a3a'));
+  if(street){
+    const [x,y,z]=top;
+    b.add(P.ico1,M(x,y-.115,z,.205,.255,.182,.45),C('#717539'));
+    b.add(P.ico,M(x-.097,y-.175,z+.083,.060,.087,.060,-.25),C('#85684a'));
+    b.add(P.ico,M(x+.071,y-.19,z+.104,.066,.094,.058,.22),C('#97754e'));
+  }else b.add(P.box, M(top[0], top[1] - .3, top[2], .3, .3, .3, .5), C('#7a5a3a'));
   return b.geometry();
 }
 /** A moving sailboat's full swept footprint must fit in water, not
@@ -5450,7 +5693,7 @@ function buildInstances(W, add) {
     const retire=o=>W.walk&&W.fairCirculation&&['trees','pines','bushes'].includes(k)&&fairPaverField(o.x,o.z)>-.26;
     const list=seedList.filter(o=>!o.retiredFairPerson&&!o.retiredParkTree&&!retire(o));
     if(!list.length){for(const o of seedList){if(o.ry==null)rnd(0,TAU);if((o.retiredParkTree||retire(o))&&def.colors)pick(def.colors);}continue;}
-    const geo = def.geo(), mat = def.basic ? new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ vertexColors: !def.map, roughness: k === 'cars' ? .45 : .85, map: def.map ? ribTexture() : null });
+    const geo = def.geo(W.walk), mat = def.basic ? new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ vertexColors: !def.map, roughness: k === 'cars' ? .45 : .85, map: def.map ? ribTexture() : null });
     if (def.map) W.disposables.push(mat.map);
     const mesh = new THREE.InstancedMesh(geo, mat, list.length), col = new THREE.Color();
     const sailRadius=moving&&k==='sailboats'?
@@ -5603,7 +5846,7 @@ function paintGround(W) {
   const r = mulberry(99);
   const pavement=W.walk?cityGroundPatterns(c):{asphalt:PAL.asphalt,sidewalk:PAL.pave,oldtown:PAL.pave,grass:PAL.grass,park:PAL.park,lawn:PAL.lawn};
   c.fillStyle = pavement.grass; c.fillRect(0, 0, cv.width, cv.height);
-  for (let k = 0; k < 2600; k++) { c.globalAlpha = .22; c.fillStyle = r() < .5 ? PAL.grass2 : PAL.grass3; c.beginPath(); c.arc(r() * cv.width, r() * cv.height, 4 + r() * 22, 0, TAU); c.fill(); }
+  for (let k = 0; k < 2600; k++) { c.globalAlpha = W.walk ? .11 : .22; c.fillStyle = r() < .5 ? PAL.grass2 : PAL.grass3; c.beginPath(); c.arc(r() * cv.width, r() * cv.height, 4 + r() * 22, 0, TAU); c.fill(); }
   c.globalAlpha = 1;
   // district asphalt: every block expanded by its street width
   for (const b of W.blocks) {
@@ -5625,6 +5868,7 @@ function paintGround(W) {
         c.strokeStyle=W.walk?pavement.sidewalk:PAL.pave;
         c.lineWidth=(W.walk?1.42:b.district==='suburb'?.9:0)*S;
         if(W.walk||b.district==='suburb')c.stroke();
+        for(const p of b.frontPaths||[])line([p.a,p.b],.58,'#9d927c');
         c.restore();
       }
     }else {
@@ -5652,31 +5896,31 @@ function paintGround(W) {
       }
       const paths=[[fr.p(-b.w/2,-b.d/2),fr.p(b.w/2,b.d/2)],[fr.p(-b.w/2,b.d/2),fr.p(b.w/2,-b.d/2)]];
       if(W.walk){
-        // A shoulder made of flattened stone with a dark soil reveal between
-        // it and the grass. Same centre lines and usable floor, no step/fence.
-        for(const p of paths)line(p,1.39,'#737255');
-        for(const p of paths)line(p,1.21,'#c0b7a0');
-        for(const p of paths)line(p,.93,'#dcd2bc');
-        for(let lane=0;lane<paths.length;lane++){
-          const [[a,b0],[d,e]]=paths[lane],dx=d-a,dz=e-b0,l=Math.hypot(dx,dz),rx=-dz/l,rz=dx/l;
-          for(let k=.92,i=0;k<l-.92;k+=.48,i++){
-            const end=Math.min(k+.453,l-.86);
-            // The crossing stays open and visually continuous at the centre.
-            if(Math.abs((k+end)*.5-l*.5)<1.16)continue;
-            for(const side of [-1,1]){
-              const v=(u,o)=>[a+dx*u/l+rx*o*side,BLOCK_Y+.009,b0+dz*u/l+rz*o*side];
-              const c=C(['#c1b6a4','#a99f91','#c9beaa','#b5aa96'][(i+lane+side+1)%4]);
-              W.parkTrim.quadF(v(k,.48),v(end,.48),v(end,.611),v(k,.611),c,c,[0,1,0]);
+        // Same height as the sidewalk. A wide flush threshold receives the
+        // path, then a narrow planting edge separates grass from real pavers.
+        const walks=b.parkWalks;
+        for(const route of walks)line(route,1.42,'#687356');
+        for(const route of walks)line(route,1.24,'#a89e85');
+        for(const route of walks)line(route,1.06,pavement.marketwalk);
+        const edging=C('#ada48d'), light=C('#c3b69e');
+        for(const route of walks){
+          const [a,d]=route,dx=d[0]-a[0],dz=d[1]-a[1],l=Math.hypot(dx,dz),rx=-dz/l,rz=dx/l;
+          const v=(k,offset)=>[a[0]+dx*k/l+rx*offset,BLOCK_Y+.007,a[1]+dz*k/l+rz*offset];
+          // Close the seam across the entrance without covering the path.
+          W.parkTrim.quadF(v(.16,-.65),v(.16,.65),v(.28,.65),v(.28,-.65),light,edging,[0,1,0]);
+          line([a,d],1.20,pavement.sidewalk);
+          // Physical-sized joints stay sharp on handhelds at ground level;
+          // the city-wide atlas alone blurs fine joints near the camera.
+          const stone=['#bbb3a0','#c4baa7','#afa895','#c9beaa'].map(C), stoneLen=.175, stoneWidth=.228;
+          for(let row=0;row<4;row++){
+            const k0=.31+row*stoneLen+.007,k1=.31+(row+1)*stoneLen-.007;
+            for(let j=-1;j<5;j++){
+              const offset=-.48+(j+(row%2)*.5)*stoneWidth;
+              const l=Math.max(-.48,offset+.006),r=Math.min(.48,offset+stoneWidth-.006);
+              if(r-l<.025)continue;
+              const c=stone[(row*3+j+4)%stone.length];
+              W.parkTrim.quadF(v(k0,l),v(k0,r),v(k1,r),v(k1,l),c,shade(c,.985),[0,1,0]);
             }
-          }
-        }
-        for(const [[a,b],[d,e]] of paths){
-          const dx=d-a,dz=e-b,l=Math.hypot(dx,dz),rx=-dz/l,rz=dx/l;
-          for(let k=.35;k<l;k+=.51){
-            const x=a+dx*k/l,z=b+dz*k/l;
-            // Loose, lightly weathered staggered joints, wholly inside the
-            // paving so the narrow shoulder remains one continuous edge.
-            line([[x-rx*.43,z-rz*.43],[x+rx*.43,z+rz*.43]],.032,k%1>.5?'#c7bdab':'#cfc4b0');
           }
         }
       }else for(const p of paths)line(p,.9,PAL.sandDry);

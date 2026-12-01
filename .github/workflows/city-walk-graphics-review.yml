@@ -5,6 +5,9 @@ on:
       - 'adventure/gloryland-map.js'
       - 'adventure/free-walk/**'
       - 'adventure/story/city-trees.js'
+      - 'qa/free-walk-city/park-sidewalk-transitions.cjs'
+      - 'qa/free-walk-city/waterfront-district-crossings.cjs'
+      - 'qa/free-walk-city/overhead-city-art-unchanged.cjs'
       - '.github/workflows/city-walk-graphics-review.yml'
 permissions:
   contents: read
@@ -24,6 +27,9 @@ jobs:
           - GOTR_FAIR_INPUT_ONLY=1 FAIR_TEST_HOUR=night node qa/free-walk-city/fair-staffed-entry.cjs
           - node qa/free-walk-city/park-tree-render.cjs "$RUNNER_TEMP/park-normal.png" normal
           - node qa/free-walk-city/park-tree-render.cjs "$RUNNER_TEMP/park-low.png" low
+          - node qa/free-walk-city/park-sidewalk-transitions.cjs
+          - node qa/free-walk-city/waterfront-district-crossings.cjs
+          - node qa/free-walk-city/overhead-city-art-unchanged.cjs
     steps:
       - uses: actions/checkout@v6
         with:
@@ -32,7 +38,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - run: git fetch --no-tags --depth=1 origin 89169b6e1b7234afdf2e4dc079e450f8f60fcd53 3cbaa910e5e73ebf09cfb921136319f579c1bacf
+      - run: git fetch --no-tags --depth=1 origin 89169b6e1b7234afdf2e4dc079e450f8f60fcd53 3cbaa910e5e73ebf09cfb921136319f579c1bacf 20acfc58712a627dd26e1876f5ef356edced0fea
       - run: |
           tools="$RUNNER_TEMP/fit-playwright"
           npm install --prefix "$tools" --no-save playwright@1.56.1
