@@ -82,7 +82,7 @@ const src = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
   assert.match(fw, /const pagehide=\(\)=>\{pause\(\);R\.maze\?\.pagehide\(\);R\.arcade\?\.pagehide\(\);\};/);
   assert.match(fw, /window\.addEventListener\('pagehide', pagehide\)/, 'leaving the page runs the pause-and-save handler');
   assert.match(fw, /window\.removeEventListener\('pagehide', pagehide\)/, 'closing the walk removes its pagehide handler');
-  assert.match(ot, /if \(!o\.walked && walkGate\(id\)\) return true;/, 'every way into a step passes the walk gate');
+  assert.match(ot, /if \(!o\.walked && !force && walkGate\(id\)\) return true;/, 'ordinary story entry passes the walk gate');
   assert.match(ot, /const direct = \(\) => \{ try \{ F\.arrive\?\.\(id\); \} catch \{[^}]*\} before\(gameCtx\(\), id, \{ walked: true \}\); \};/, 'fallback: the old direct transition');
   assert.match(ot, /Promise\.resolve\(p\)\.then\(ok => \{ if \(!ok\) direct\(\); \}, direct\);/);
   assert.match(ot, /if \(fresh && next && walkGate\(next\)\) return;/, 'films hand over to the walk');
@@ -148,6 +148,24 @@ const src = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
     assert.equal(opens.at(-1), 'arrival replay');
     assert.equal(recorded, before + 2);
     assert.equal(JSON.stringify(g.adventure.story), story);
+    // f. The explicit DEV launch is a narrow exception; normal DEV play
+    // and even an explicit force request on the live channel still walk.
+    due = { step: 'dream_gym_talk', ...C.walkFor('dream_gym_talk') };
+    let dev = true;
+    window.GameDomain = { freeMode: () => dev };
+    const walkCount = opens.length, filmCount = plays.length;
+    assert.equal(OT.before(ctx, 'dream_gym_talk'), true);
+    assert.equal(opens.length, walkCount + 1);
+    dev = false;
+    assert.equal(OT.before(ctx, 'dream_gym_talk', { force: true }), true);
+    assert.equal(opens.length, walkCount + 2, 'force cannot bypass walking in live');
+    assert.equal(plays.length, filmCount, 'no film ran over either ordinary walk');
+    dev = true;
+    assert.equal(OT.before(ctx, 'dream_gym_talk', { force: true }), true);
+    assert.equal(opens.length, walkCount + 2, 'explicit DEV test does not open a story walk');
+    assert.equal(plays.length, filmCount + 1);
+    assert.equal(plays.at(-1)[0], 'dream_gym_talk');
+    assert.equal(OT.before(ctx, 'clean_gym', { force: true }), false, 'force still respects the stockroom prerequisite');
     console.log('story-walk: ok');
   })().catch(e => { console.error(e); process.exit(1); });
 }
