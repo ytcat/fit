@@ -40,8 +40,6 @@ jobs:
           /tmp/gotr-gym-qa/node_modules/.bin/playwright install --with-deps chromium
       - name: Verify the gym films and drill handoffs
         run: node tests/dream-gym-return.test.cjs
-      - name: Verify the first Brick bout stays in Bruno’s gym
-        run: node qa/brick-postfight/continuity.cjs /tmp/gotr-gym-continuity first-loss,first-win,first-reload,rematch-loss
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -49,3 +47,24 @@ jobs:
           path: qa-gym-films/
           if-no-files-found: ignore
           retention-days: 7
+  gym-continuity:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [first-loss, first-win, first-reload, rematch-loss]
+    env:
+      NODE_PATH: /tmp/gotr-gym-qa/node_modules
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --prefix /tmp/gotr-gym-qa --no-save playwright@1.56.1
+          /tmp/gotr-gym-qa/node_modules/.bin/playwright install --with-deps chromium
+      - run: node qa/brick-postfight/continuity.cjs /tmp/gotr-gym-continuity "${{ matrix.scenario }}"

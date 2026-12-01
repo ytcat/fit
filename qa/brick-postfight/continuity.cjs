@@ -99,7 +99,7 @@ async function seed(rematch){
    await wait(id=>AdventureOldTown.run?.id===id&&!!app.engine.arena?.fightView?.gymFight,step);
    const pre=await p.evaluate(()=>({mode:app.engine.targetMode,group:app.engine.arena.fightView.gymFight.ring,profile:ringfighterGame.store.current().id,history:ringfighterGame.store.game().history.length}));
    assert.equal(pre.group,rematch);
-   assert.equal(await p.locator('.sf-gym-transition').count(),0);
+   await p.locator('.sf-gym-transition').waitFor({state:'detached'});
    log(kase,'native bout in gym',pre);
    if(reload&&rematch)await p.evaluate(()=>{
     const open=FreeWalk.open;FreeWalk.open=(o={})=>{
@@ -150,6 +150,9 @@ async function seed(rematch){
     });
     assert.deepEqual(state,{title:false,street:false,map:null,next:'clean_gym',first:won?'won':'lost',dones:1,wage:0,profile:pre.profile});
     if(mode!=='logic')await p.screenshot({path:path.join(out,kase+'-gym-next.png')});
+    await p.locator('.sf-gym-result .sf-beat-acts .adv-alt').tap();
+    await p.locator('.game-player-options [data-option=resume]').tap();
+    assert.equal(await p.locator('.sf-gym-result[open]').count(),1);
     await p.locator('#sfBeat .sf-beat-main').tap();
     assert.equal(await p.locator('.sf-gym-result').count(),0);
     await wait(()=>!!document.querySelector('dialog[open].gym-delivery'));
