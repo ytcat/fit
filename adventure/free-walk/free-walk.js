@@ -708,7 +708,7 @@
     R.oldFit = e.fitCameraToModel; e.fitCameraToModel = () => {};
     if (!e.fightIQDemo) e.fightIQDemo = R.hold = { frame() {} }; // walk-town-look: the arena is not drawn behind the loading cover
     R.camera = new THREE.PerspectiveCamera(FOV, 1, .1, 520);
-    R.onLost = ev => { ev.preventDefault?.(); blur(); save(); paintNotice('lost'); R.lost = true; };
+    R.onLost = ev => { ev.preventDefault?.(); window.CityAmbience?.mixer.sync(null); blur(); save(); paintNotice('lost'); R.lost = true; };
     R.onRestored = () => { if (R.closed || !R.lost) return; R.lost = false; hideNotice(); e.lastPoseStamp = null; e.lastRenderStamp = null; window.dispatchEvent(new Event('resize')); };
     e.renderer.domElement.addEventListener('webglcontextlost', R.onLost);
     e.renderer.domElement.addEventListener('webglcontextrestored', R.onRestored);
@@ -1348,7 +1348,14 @@
     arrowTo(R,{x:next[0],z:next[1]});
   }
   function frame(delta) {
-    const R = run; if (!R || R.closed || !R.town || R.lost) return;
+    const R = run, audio=window.CityAmbience;
+    if (audio) {
+      const audible = R?.town && !R.closed && !R.lost && !R.busy && !R.cityMap && !R.shopOpen
+        && !R.arcade?.active && !R.arcade?.busy && !R.fairChoiceOpen && !R.maze?.active && !R.maze?.pending
+        && !R.pavilionView && !R.opts.arrivalReplay && !window.StoryScenes?.playing;
+      audio.mixer.sync(audible ? audio.bedFor(R.district, R.town.night) : null);
+    }
+    if (!R || R.closed || !R.town || R.lost) return;
     const e = R.e, town = R.town, dt = Math.min(Math.max(delta || 0, 0), .05), ms = performance.now();
     const cv = e.renderer.domElement, w = cv.clientWidth || cv.width, h = cv.clientHeight || cv.height;
     if (w && h && Math.abs(R.camera.aspect - w / h) > .002) { R.camera.aspect = w / h; R.camera.updateProjectionMatrix(); }
@@ -1438,6 +1445,7 @@
     if(R.arcade&&!R.arcade.leave())return;
     if(R.maze&&!R.maze.leave())return;
     if(R.shopOpen){game()?.close?.();R.shopOpen=false;}
+    window.CityAmbience?.mixer.sync(null);
     leavePavilion(R); R.waitArt?.dispose(); R.closed = true; save(); run = null;
     const e = R.e, c = R.rig;
     try {
