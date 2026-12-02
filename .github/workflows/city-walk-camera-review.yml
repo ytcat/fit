@@ -8,6 +8,7 @@ on:
       - 'qa/free-walk-city/stick-precision.cjs'
       - 'qa/perf/street-context-native.cjs'
       - 'qa/approved-city/bruno-frontage-*.cjs'
+      - 'qa/approved-city/bruno-cold-handoff.cjs'
       - '.github/workflows/city-walk-camera-review.yml'
 permissions:
   contents: read
