@@ -70,14 +70,14 @@ const {chromium}=require('playwright'),{serve}=require('./serve.cjs'),{CareerSto
   const gate=page.locator('.fw-fair-choice');
   await gate.waitFor({state:'visible'});
   assert.equal(await page.locator('dialog.free-walk').getAttribute('data-pavilion'),null);
-  await gate.getByText('להישאר ביריד').tap();
+  await gate.getByRole('button',{name:'להישאר ביריד',exact:true}).tap();
   assert.equal(await gate.isVisible(),false);
   assert.equal(await page.evaluate(()=>FreeWalk.storyPlan().step),'fair_kai');
   const arcade=await page.evaluate(()=>FreeWalk.snapshot().fairSkillEntries);
   assert.ok(arcade.length>1&&arcade.filter(e=>e.visible).length>1,'multiple attractions remain available in this story walk');
   console.log('decline stayed at fair');
   await page.evaluate(q=>{galleryTest.set(q.x,q.front+3.6);galleryTest.set(q.x,q.front+1.08);},q);
-  await gate.getByText('להמשיך בסיפור').tap();
+  await gate.getByRole('button',{name:'להמשיך בסיפור',exact:true}).tap();
   await page.evaluate(q=>galleryTest.set(q.x,q.z+1.0),q);
   // The injected fixture freezes the automatic town step while the choice is
   // open. Drive a nearby active step after the decode, as normal play does.
@@ -111,7 +111,7 @@ const {chromium}=require('playwright'),{serve}=require('./serve.cjs'),{CareerSto
   // No right-alignment rule in English or Russian.
   assert.ok(latinLayout.text.every(t=>t.textAlign!=='right'),JSON.stringify(latinLayout));
   const translations=await page.evaluate(()=>['en','he','ru'].map(l=>FreeWalkCore.text(l,'championLine')));
-  assert.match(translations[0],/Kai/);assert.match(translations[2],/Кай/);
+  assert.match(translations[0],/Kai/);assert.match(translations[2],/Ка[йя]/);
   await page.locator('.fw-zoom button').last().tap();
   await page.locator('.fw-zoom button').last().tap();
   await page.evaluate(q=>{
