@@ -10,6 +10,8 @@ on:
       - 'qa/free-walk-city/fair-waypoint-clearance.cjs'
       - 'qa/free-walk-city/fair-tent-scale.cjs'
       - 'qa/free-walk-city/fair-tent-camera.cjs'
+      - 'qa/free-walk-city/fair-champion-gallery-native.cjs'
+      - 'qa/free-walk-city/kai-gallery-deferred-node.cjs'
       - 'qa/free-walk-city/fair-maze-oblique.cjs'
       - 'qa/free-walk-city/overhead-city-art-unchanged.cjs'
       - '.github/workflows/city-walk-graphics-review.yml'
@@ -38,6 +40,8 @@ jobs:
           - node qa/free-walk-city/fair-tent-camera.cjs
           - node qa/free-walk-city/fair-maze-oblique.cjs
           - node qa/free-walk-city/overhead-city-art-unchanged.cjs
+          - node qa/free-walk-city/kai-gallery-deferred-node.cjs
+          - GOTR_FAIR_INPUT_ONLY=1 node qa/free-walk-city/fair-champion-gallery-native.cjs
     steps:
       - uses: actions/checkout@v6
         with:

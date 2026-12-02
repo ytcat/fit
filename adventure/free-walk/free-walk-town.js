@@ -905,6 +905,7 @@
       near0.x = p.x; near0.z = p.z;
       containerDetail?.update(p);
       map.harbor?.update(p);
+      map.prepareGalleryArt?.(p, renderer);
       map.update(dt, camera, renderer);
       look?.update(dt, p, camera); places3d?.update(p, camera); dress?.update(p); fairStaff?.update(p,camera,time); fairFamilies?.update(dt,p);
     }

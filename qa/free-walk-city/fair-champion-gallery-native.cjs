@@ -63,7 +63,6 @@ const {chromium}=require('playwright'),{serve}=require('./serve.cjs'),{CareerSto
    return {x:x*S,z:z*S,front:frontZ*S,uv:[...museum.geometry.attributes.uv.array],solid:museum.userData.fwSolid};
   });
   assert.equal(q.uv.length,48);assert.ok(q.uv.every(Number.isFinite));assert.equal(q.solid,false);
-  await page.waitForFunction(()=>FreeWalk.qa.town.scene.getObjectByName('Champion gallery: four originals').material.map?.image?.complete);
   const panel=page.locator('.fw-exhibit');
   await expectStatus();
   async function expectStatus(){assert.equal(await page.locator('.fw-goal').innerText(),'כדי להמשיך בסיפור, לך לאוהל התצוגה של קאי רו ביריד.');}
@@ -80,6 +79,12 @@ const {chromium}=require('playwright'),{serve}=require('./serve.cjs'),{CareerSto
   await page.evaluate(q=>{galleryTest.set(q.x,q.front+3.6);galleryTest.set(q.x,q.front+1.08);},q);
   await gate.getByText('להמשיך בסיפור').tap();
   await page.evaluate(q=>galleryTest.set(q.x,q.z+1.0),q);
+  // The injected fixture freezes the automatic town step while the choice is
+  // open. Drive a nearby active step after the decode, as normal play does.
+  await page.waitForFunction(q=>{
+   galleryTest.set(q.x,q.z+1.0);
+   return FreeWalk.qa.town.scene.getObjectByName('Champion gallery: four originals').material.map?.image?.complete;
+  },q);
   await page.locator('.fw-exhibit-list').waitFor({state:'visible'});
   assert.equal(await panel.isVisible(),false,'no blanket greeting');
   for(const id of ['poster','belt','photo','gouache','portrait','trophiesA','trophiesB','statueA','statueB']){
