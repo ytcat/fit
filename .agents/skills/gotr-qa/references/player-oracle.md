@@ -1,10 +1,20 @@
-# Player oracle (initial baseline, 2026-12-02)
-Source: main version.js read as 2.20.0; runtime not verified. Reconcile with current branch before every run.
-- Home: six separate actions, no language shortcut or name editor; Adventure opens inline New Game / Continue, not a detached card. Settings holds name and EN/HE/RU; all layouts LTR.
-- Adventure: normal city walking after bus; map is optional, no teleport. Map shows position and dotted route on destination selection; Go returns to walking; Next Mission uses saved story step, not region. Verify ring and guidance termination on arrival.
-- Story order from adventure/story-flow.js: dream_arrival, dream_gym_talk, first_brick, clean_gym (12 pairs), night_shadow, night_bag, dream_apology, market_robber, buy_heavy_bag, bag_drill, fight_prep, docks_fight; inspect remainder dynamically.
-- High-risk edges: Bruno film to Brick without Training flash; after Brick remain in gym if next task there; Hazel arrival to robbery then Fang; reward to market with Otto next; purchase to city with physical sack; new bag film to live drill; drill to preparation without Home/city. These are expected behaviors from backlog, not verified passes.
-- Old fighter chooser must not reappear over active fights. Objective, tutorial, timer and controls must not overlap. Film/map exits preserve adventure and objective. Confirm earning/spending once and resume without loss.
-- Recent report: white frames, repeated gloves loading, blocked city walking after Otto. Reproduce as new investigation, not confirmed cause.
-- Existing coverage: qa/first-menu/phone.cjs (touch layout, settings, language); tests/story-clean-gym.test.cjs (mechanics and browser route); qa/free-walk-city/serve.cjs (local server). Discover additional tests with git ls-files.
-- Learning log: add stable discoveries with exact SHA, evidence, action sequence, observed vs expected and confidence; do not encode a bug as correct behavior. Keep per-run observations in private artifacts.
+# Player oracle
+
+Baseline is DEV 2.20.0. Reconcile this checklist with `adventure/story-flow.js`, `adventure-progress.js`, and the latest approved release notes before testing.
+
+| Player route | Evidence to collect |
+| --- | --- |
+| Fresh Home and Adventure | Six separate Home actions. Settings contains name, sound and EN/HE/RU. Hebrew keeps the same control positions. Adventure opens inline New Game and Continue. |
+| Arrival to Bruno | Bus title in the film, then playable walking at the bus stop with a duffel. Bruno is the current objective. The map shows the live position and a dotted route for the selected destination. Ordinary Go arms walking guidance without moving the fighter. Go Direct is a separate affordance for eligible story missions. |
+| Bruno, first Brick fight and delivery | A normal arrival opens Bruno's dialogue. The first Brick bout has a scripted loss. Afterward, the same gym offers the 12-pair delivery. Confirm one wage receipt and visible progress. |
+| Night training and the broken bag | Complete night shadowboxing and the old bag. Verify Bruno's apology plays and the next objective takes the fighter to Hazel's market. |
+| Hazel, Fang and Otto | Robbery leads to the street fight. After a win, the Hazel reward and Otto quote precede the purchase. Check the stated price against the wallet change and verify that returning to the city shows the carried heavy bag with Bruno as the next objective. |
+| New bag and Mack's mitts | Bring the bag to Bruno, watch Mack's dialogue, complete the two-sided drill and then the mitts. The Docks offer comes after mitts. Watch for loaders that repeat, a white frame, Home or Training flashes and a disappearing objective. |
+| Docks and advanced training | Reach the Docks, win against Rourke and hear the unidentified voice. Walk back to Bruno for advanced training. A loss must offer a way to retry and leave the win unearned. |
+| Fair and return | Walk to Kai's exhibition, test decline or accept, and exit after accepting to advance. The nine exhibit items and fair games are optional. Walk back to Bruno's for night-to-dawn. |
+| Rematch and finale | Finish morning mitts and win the Brick rematch. Check the finale, saved win and Chapter Two unlock. A loss cannot open the finale. |
+| Recovery and alternate paths | Reload at a transition and resume the same save, position, stage and objective. Revisit a completed receipt and verify it is not granted twice. Check film skip, fight pause and controls, then confirm ordinary walking still works. |
+
+Use `qa/first-menu/phone.cjs` and `tests/story-clean-gym.test.cjs` for existing focused coverage. The game has a QA-only DEV mission path and seeded fixtures. Record those separately from fresh-profile gameplay. Backlog reports are hypotheses until reproduced.
+
+For a stable new discovery, record the commit, runtime, action sequence, evidence, observed versus expected behavior and confidence. Keep raw captures with the test run.
