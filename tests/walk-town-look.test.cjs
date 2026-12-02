@@ -54,7 +54,9 @@ const HE = /[֐-׿]/, RU = /[Ѐ-ӿ]/;
   for (let i = 1; i < L.length; i++) assert.ok(L[i][0] >= L[i - 1][0] && L[i][1] >= L[i - 1][1], 'each level up costs more');
   for (let i = 1; i < L.length; i++) assert.ok(L[i][2] <= L[i - 1][2], 'each level up refreshes the shadow at least as often');
   // no shader changes while walking: a ladder step only sets the pixel ratio and the shadow map size / refresh
-  const look = src('adventure/free-walk/free-walk-look.js'), set = look.slice(look.indexOf('function set(level)'), look.indexOf('set(look.locked ?? top);'));
+  const look = src('adventure/free-walk/free-walk-look.js');
+  const set = look.match(/^    function set\(level\) \{[\s\S]*?^    \}/m)?.[0];
+  assert.ok(set, 'render ladder setter found');
   assert.ok(!/sm\.enabled\s*=|castShadow\s*=|rlook\?\.high|rebuild\(\)/.test(set), 'a ladder step rebuilds no program');
   assert.equal(L[L.length - 1][0], 2, 'the top level draws at up to 2x (iPhone 3x screens: two thirds of native, not a third)');
   assert.ok(L[0][0] >= 1.25, 'even the floor draws above the engine minimum');

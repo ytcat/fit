@@ -1,5 +1,5 @@
 {
-  "version": "v2202-20261202TITLES2202",
+  "version": "v2203-20261202MOBILE2203",
   "urls": [
     "./index.html",
     "./fight-iq-content.json",
@@ -59,7 +59,7 @@
     "./occlusion-guard.js?v=2026111302",
     "./club-world.js?v=20261123lang",
     "./club-interface.css?v=20261124lang",
-    "./version.js?v=20261202TITLES2202",
+    "./version.js?v=20261202MOBILE2203",
     "./club-interface.js?v=20261124lang",
     "./ringfighter-controls.css?v=2026111012",
     "./ringfighter-controls.js?v=2026111112",
@@ -150,7 +150,7 @@
     "./adventure/story-flow.js?v=20261202CH1QA2201",
     "./adventure/oldtown.js?v=20261202TITLES2202",
     "./adventure/free-walk/free-walk-core.js?v=20261201CH1Film",
-    "./adventure/free-walk/free-walk-look.js?v=20261125wt1",
+    "./adventure/free-walk/free-walk-look.js?v=20261202MOBILE2203",
     "./adventure/free-walk/city-storefronts.js?v=20261127city2",
     "./adventure/free-walk/midnight-pier.js?v=20261127city1",
     "./assets/street/city-review/container-liveries/container-liveries.js?v=20261127lod1",
