@@ -166,6 +166,20 @@
     if (k.teeth) add('rect', { x: 18.5, y: 25.5, width: 3, height: 3.5, fill: '#fff' });
     return svg;
   }
+  // Resolve only the player's speaking identity. Keep NPCs and authored text untouched.
+  function speakerName(id, locale, fallback, profile) {
+    const generic = fallback ?? who[id]?.name[locale] ?? who[id]?.name.en ?? '';
+    if (id !== 'fighter') return generic;
+    try {
+      if (profile === undefined && typeof window !== 'undefined') {
+        profile = window.ringfighterGame?.store?.current?.() || window.app?.engine?.career?.store?.current?.();
+      }
+      // An automatically assigned Guest profile is not a player-selected name.
+      if (profile?.guest) return generic;
+      const name = typeof profile?.name === 'string' ? profile.name.trim() : '';
+      return name || generic;
+    } catch { return generic; }
+  }
   let cur = null;
   function stop() { if (cur) { clearTimeout(cur.timer); cur.el.remove(); cur = null; } }
   // Plays the lines one after another as plain text with a small portrait; a tap skips to the next line.
@@ -176,8 +190,8 @@
     (document.querySelector('dialog[open]') || window.app?.engine?.stage || document.body).append(el); cur = { el, i: 0 };
     const next = () => {
       clearTimeout(cur.timer); const line = list[cur.i++]; if (!line) { stop(); return; }
-      const w = who[line.who]; el.replaceChildren(bust(line.who)); const t = document.createElement('p'), n = document.createElement('strong');
-      n.textContent = w.name[lang()]; t.append(n, document.createTextNode(' ' + line.text[lang()])); el.append(t); markSeen(id + '.' + kind + '.' + (cur.i - 1)); el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
+      el.replaceChildren(bust(line.who)); const t = document.createElement('p'), n = document.createElement('bdi');
+      const bold = document.createElement('strong'); n.textContent = speakerName(line.who, lang()); bold.append(n); t.append(bold, document.createTextNode(' ' + line.text[lang()])); el.append(t); markSeen(id + '.' + kind + '.' + (cur.i - 1)); el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
       cur.timer = setTimeout(next, 3600);
     };
     el.addEventListener('pointerdown', next); next(); return true;
@@ -185,11 +199,11 @@
   // Journal: every line already seen, in story order.
   function journal() {
     const seen = seenSet(), out = [];
-    for (const id of [...order, ...legacy]) for (const kind of Object.keys(lines[id] || {})) (lines[id]?.[kind] || []).forEach((l, i) => { if (seen.includes(id + '.' + kind + '.' + i)) out.push({ id, kind, who: l.who, name: who[l.who].name[lang()], text: l.text[lang()] }); });
+    for (const id of [...order, ...legacy]) for (const kind of Object.keys(lines[id] || {})) (lines[id]?.[kind] || []).forEach((l, i) => { if (seen.includes(id + '.' + kind + '.' + i)) out.push({ id, kind, who: l.who, name: speakerName(l.who, lang()), text: l.text[lang()] }); });
     return out;
   }
   // A line said somewhere else (a skill game's own screen) goes into the journal too.
   const mark = (id, kind, i = 0) => markSeen(id + '.' + kind + '.' + i);
-  const api = { pick, legacy, who, beats, order, beatOf, lines, show, stop, journal, bust, mark, seen: seenSet, reset: () => { try { localStorage.removeItem(KEY); } catch { /* optional */ } } };
+  const api = { speakerName, pick, legacy, who, beats, order, beatOf, lines, show, stop, journal, bust, mark, seen: seenSet, reset: () => { try { localStorage.removeItem(KEY); } catch { /* optional */ } } };
   if (typeof module !== 'undefined') module.exports = api; else window.AdventureStory = api;
 })();

@@ -481,7 +481,7 @@
     if (o.kicker) top.append(mk('p', 'sf-beat-kicker', o.kicker)); if (o.title) top.append(mk('p', 'sf-beat-title', o.title));
     for (const l of (o.lines || []).slice(0, 3)) {
       const p = mk('p', 'sf-beat-line' + (l.who ? '' : ' sf-beat-narr')), St = window.AdventureStory;
-      if (l.who && St) { p.append(St.bust(l.who)); const t = mk('span'); t.append(mk('strong', '', St.who[l.who].name[lang()]), document.createTextNode(' ' + l.text)); p.append(t); } else p.textContent = l.text;
+      if (l.who && St) { p.append(St.bust(l.who)); const t = mk('span'), name = mk('strong'); name.append(mk('bdi', '', St.speakerName(l.who, lang()))); t.append(name, document.createTextNode(' ' + l.text)); p.append(t); } else p.textContent = l.text;
       top.append(p);
     }
     for (const t of o.info || []) if (t) foot.append(mk('p', 'sf-beat-info' + (t.cls ? ' ' + t.cls : ''), t.text ?? t));

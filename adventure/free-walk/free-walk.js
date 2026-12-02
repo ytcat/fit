@@ -475,7 +475,7 @@
       const {id,copy}=R.thoughtBeat;
       const label=id.startsWith('fair_')?t(id):targetName(id);
       thoughtTitle.textContent=label;thought.setAttribute('aria-label',label);
-      thoughtSpeaker.textContent=t('championSpeaker');thoughtSpeech.textContent=t(copy);
+      thoughtSpeaker.textContent=window.AdventureStory?.speakerName?.('fighter',lang(),t('championSpeaker')) ?? t('championSpeaker');thoughtSpeech.textContent=t(copy);
       thoughtClose.setAttribute('aria-label',t('championClose'));
     }
     R.showThought=(id,copy)=>{
