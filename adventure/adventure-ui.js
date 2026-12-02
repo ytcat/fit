@@ -330,7 +330,26 @@
         const x0=Math.min(...x),x1=Math.max(...x),z0=Math.min(...z),z1=Math.max(...z);
         const aspect=Math.max(.39,stage.clientWidth/Math.max(1,stage.clientHeight));
         const span=Math.max((x1-x0)/aspect,z1-z0);
-        fly({x:(x0+x1)/2,z:(z0+z1)/2,dist:Math.max(50,Math.min(330,32+span/.46))});
+        const focus={x:(x0+x1)/2,z:(z0+z1)/2,dist:Math.max(50,Math.min(330,32+span/.46))};
+        if(navigation&&camera){
+          // Fit the actual ground path in the oblique camera, not a flat
+          // bounding box at an arbitrary zoom cap. On narrow phones, long
+          // trips otherwise pan to the right area but cut off both ends.
+          const sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw),sp=Math.sin(cam.pitch),cp=Math.cos(cam.pitch);
+          const tanHalf=Math.tan(camera.fov*Math.PI/360);
+          const frameWidth=tanHalf*Math.max(.20,stage.clientWidth/Math.max(1,stage.clientHeight))*.84;
+          const frameHeight=tanHalf*.78;
+          let dist=50;
+          for(const [px,pz] of positions){
+            const dx=px/S-focus.x,dz=pz/S-focus.z;
+            const h=heightAt?.(px,pz),dy=(Number.isFinite(h)?h/S:map.layout.blockY)+.08;
+            const along=dx*sy+dz*cy, side=dx*cy-dz*sy;
+            const up=dy*cp-along*sp,toward=along*cp+dy*sp;
+            dist=Math.max(dist,toward+Math.abs(side)/frameWidth,toward+Math.abs(up)/frameHeight);
+          }
+          focus.dist=dist;
+        }
+        fly(focus);
       }
       dirty=true;
     }
@@ -587,7 +606,7 @@
       stage.prepend(renderer.domElement);
       scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(30, 1, 2, 1600);
       Object.assign(cam, home());
-      setTime(time); resize(); status.remove();
+      setTime(time); resize(); if(navigation&&previewRoute)drawPreview(true); status.remove();
       window.addEventListener('resize', resize);
       // Owner rule: the map is never stretched. Re-fit whenever the map box changes size (sheet expand/collapse, rotation, browser bars).
       if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(() => resize()); ro.observe(stage); stage.__ro = ro; }

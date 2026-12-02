@@ -187,6 +187,7 @@ jobs:
             rm -f "$log"
             echo "::endgroup::"
           done <<'TESTS'
+          qa/free-walk-city/chapter-intertitles.cjs|PASS portrait chapter title EN/HE/RU
           tests/dream-market-films.test.cjs|PASS browser: films at their steps
           tests/dream-bag-break.test.cjs|PASS browser: plays once
           tests/shop-preview-body.test.cjs|measurements, body drawn in every one
