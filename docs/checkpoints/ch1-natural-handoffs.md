@@ -16,3 +16,5 @@ Bus replay from repo root: serve the root on localhost:8670, then run
 Separate commands and outcomes for the other routes live in the sibling ledgers. No publication planned.
 
 Physical iPhone Safari: use a disposable Chapter One save before Otto, record the screen, buy the bag and wait for the film to end. Drag the stick immediately, check bag/Bruno objective, and walk into Bruno’s marker. From a separate pre-market save, walk into Hazel’s marker, wait through the film and tap a punch once Fang is active. Note version, phone/iOS, timestamps of any blank frame, repeated loader, Home or ignored touch, and wallet/mission on Continue after an interruption.
+
+First deterministic repro, before runtime edits: `node tests/otto-walk-retry.test.cjs` fails against the main runtime at 846140069d98bc0d6b5c12eb79631a6d2c665671. After one purchase and one unsuccessful town initialization the observed actions are buy_heavy_bag, arrived:bag_drill. Expected only the purchase. This is a forced initialization fault at the shop callback boundary, not a naturally occurring white frame.

@@ -1,0 +1,5 @@
+# Hazel's market film to Fang
+
+Starting main is 63160423d1f6b32d887b79408c0a4ed6c3920c53, DEV 2.20.1. The earlier market-fight-handoff.cjs diagnostic skips the film and forces a win. It establishes wiring only. This segment uses its own disposable save at Hazel’s marker immediately before Continue. From the normal Home screen, tap Adventure and Continue, wait for the robbery to play to its natural end, wait for a rendered round against Fang, then tap Straight and verify the pad delivered it. Fail if Home or the map takes over after the film starts, or if player, wallet or mission change. Raw evidence is local and contains only the disposable session.
+
+Reproduce with `NODE_PATH=/tmp/fit-tools/node_modules GOTR_CHROMIUM_EXECUTABLE=/usr/bin/chromium node qa/chapter-one-handoffs/market.cjs chromium /workspace/handoff-evidence/market/baseline`. Select webkit as the first argument for the mobile WebKit run. Use a new destination each run. Browser runs record the exact checkout, runtime, screenshots and checkpoint times. Initial state: untested.
