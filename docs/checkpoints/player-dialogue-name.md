@@ -5,3 +5,5 @@ User example: market fruit stall thought (“Everyone here knows each other…�
 Ownership: dialogue rendering only, based on 63160423. Release integration needs to refresh script asset cache keys and regenerate its versioned offline manifest, as usual (notify release integrator; do not edit version here).
 
 Resume with `node --test tests/player-dialogue-name.test.cjs tests/kai-story-approach.test.cjs tests/dream-scenes.test.cjs`. Browser QA uses disposable profiles and does not represent physical iPhone Safari.
+
+Verified at candidate runtime a3d66642 (remote-equivalent ac7e1e6b): 7/7 focused Node checks; 393×852 mobile Chromium actual Walk toolbar tap, seeded position beside the market, actual panel rendered “Noa <7>” in EN and “יוסי / Sasha” in HE/RU, then localized “האריה” without a name. Name rendered as text and dir=auto; no page errors. Sampled the real renderer and bypassed expensive warm-up, so not a performance, real-device Safari, or full story-route test.
