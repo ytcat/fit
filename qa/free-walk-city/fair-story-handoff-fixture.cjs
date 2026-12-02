@@ -8,31 +8,36 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),fs=r
 const {serve,root:repo}=require('./serve.cjs');
 (async()=>{const s=await serve(),b=await chromium.launch({executablePath:process.env.GOTR_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader']});
 try {
- const lang=process.env.GALLERY_LANG||'he';
+ const lang=process.env.GALLERY_LANG||'he', failFilms=process.argv.includes('--renderer-failure');
  const C=require('../../adventure/free-walk/free-walk-core.js'), text=k=>C.text(lang,k);
  const p=await b.newPage({viewport:{width:393,height:852},hasTouch:true,isMobile:true}),errors=[];
  p.on('pageerror',e=>{errors.push(e.message);console.error(e);});
  await p.route('**/isolated-fair.html',r=>r.fulfill({contentType:'text/html',body:'<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="adventure/story/story.css"><link rel="stylesheet" href="adventure/free-walk/free-walk.css"><div id="stageContainer"></div>'}));
  const url='http://127.0.0.1:'+s.address().port;
  await p.goto(url+'/isolated-fair.html');
- for(const f of ['assets/vendor/three.min.js','arena-sets.js','adventure-progress.js','adventure/story-flow.js','adventure/oldtown.js','adventure/kai-campaign.js','adventure/gloryland-map.js','adventure/free-walk/free-walk-core.js','adventure/free-walk/venue-attendants.js','adventure/free-walk/free-walk-town.js'])await p.addScriptTag({url:url+'/'+f});
+ for(const f of ['assets/vendor/three.min.js','arena-sets.js','adventure-progress.js','adventure/story-flow.js','adventure/story.js','adventure/oldtown.js','adventure/kai-campaign.js','adventure/gloryland-map.js','adventure/free-walk/free-walk-core.js','adventure/free-walk/venue-attendants.js','adventure/free-walk/free-walk-town.js'])await p.addScriptTag({url:url+'/'+f});
  let f=fs.readFileSync(repo+'/adventure/free-walk/free-walk.js','utf8');
  f=f.replace(/\}\)\(\);\s*$/, `window.sim=(x,z)=>{if(!FreeWalk.qa.teleport(x,z))throw Error('collision '+x+' '+z);const ms=performance.now()+300;step(1/60,ms,true);};})();`);
  await p.addScriptTag({content:f});
- await p.evaluate(async lang=>{
+ await p.evaluate(async ({lang,failFilms})=>{
    const root=new THREE.Group(), c=document.createElement('canvas'), stage=document.getElementById('stageContainer');
    stage.append(c);c.width=393;c.height=852;c.style.cssText='width:393px;height:852px';
    const g={adventure:AdventureProgress.fresh()}, profile={id:'fair-fixture',name:'Fixture'};
    g.adventure.story.done=AdventureProgress.dreamSteps.slice(0,AdventureProgress.dreamSteps.indexOf('fair_kai'));g.adventure.story.firstBrick='lost';
    g.adventure.missions.clean_gym={stars:3,plays:1,value:75};
    window.app={lang,engine:{renderer:{domElement:c,capabilities:{getMaxAnisotropy:()=>1}},stage,coach:{root}}};
-   window.ringfighterGame={store:{current:()=>profile,game:()=>g,actionAsync:async action=>{
+   window.ringfighterGame={startTraining(options){window.trainingOptions=options;app.engine.career={active:{}};},store:{current:()=>profile,game:()=>g,actionAsync:async action=>{
+      if(action.type==='venue')return {ok:true};
       try{const out=AdventureProgress.recordStory(g,action.step,action.outcome);return {ok:true,...out};}
       catch(e){return {ok:false,error:e.message};}
    }},close(){}};
    window.films=[];
    window.StoryScenes={playing:null,sceneIds:['dream_fair_invite','dream_fair_departure','dream_morning_rematch'],play(id,opts){
      this.playing=id;films.push(id);
+     if(failFilms&&id!=='dream_fair_invite'){
+       setTimeout(()=>{this.playing=null;opts.onDone({id,error:'Simulated cinematic renderer failure'});},0);
+       return true;
+     }
      const d=document.createElement('dialog'),b=document.createElement('button');b.textContent='Skip fixture film';d.append(b);document.body.append(d);d.showModal();
      b.onclick=()=>{this.playing=null;d.remove();opts.onDone({id,skipped:true});};
      return true;
@@ -48,7 +53,7 @@ try {
      };
    };
    if(!AdventureOldTown.resumePreWalkFilm())throw Error('invite did not start '+JSON.stringify(FreeWalk.storyPlan()));
- },lang);
+ },{lang,failFilms});
  await p.getByText('Skip fixture film').tap();
  await p.waitForFunction(()=>FreeWalk.snapshot()?.walk==='fair_kai'&&!FreeWalk.snapshot().busy);
  const start=await p.evaluate(()=>({s:FreeWalk.snapshot().s,gym:FreeWalk.qa.town.targets.bruno}));assert.ok(Math.hypot(start.s.x-start.gym.x,start.s.z-start.gym.z)<4.2);
@@ -69,10 +74,17 @@ try {
   if(id==='belt')assert.equal(await panel.locator('p').innerText(),text('championLine'));
  }
  await p.evaluate(q=>sim(q.x,q.front+1.08),q);
- await p.getByText('Skip fixture film').tap();
+ if(failFilms)await p.locator('#sfBeat .sf-beat-main').tap({timeout:15000});
+ else await p.getByText('Skip fixture film').tap();
  await p.waitForFunction(()=>FreeWalk.snapshot()?.walk==='fair_back_gym'&&!FreeWalk.snapshot().busy,null,{timeout:40000});
  const ret=await p.evaluate(()=>({films,done:ringfighterGame.store.game().adventure.story.done,walk:FreeWalk.snapshot().walk,target:FreeWalk.snapshot().destination,here:FreeWalk.snapshot().s,from:FreeWalk.qa.town.targets.kai_tent}));
  assert.equal(ret.target,'bruno');assert.equal(ret.done.filter(x=>x==='fair_kai').length,1);assert.ok(!ret.done.includes('fair_back_gym'));assert.deepEqual(ret.films,['dream_fair_invite','dream_fair_departure']);assert.ok(Math.hypot(ret.here.x-ret.from.x,ret.here.z-ret.from.z)<.1);
+ if(failFilms){
+  await p.evaluate(()=>{const prm=FreeWalk.qa.town.targets.bruno;sim(prm.x,prm.z);});
+  await p.locator('#sfBeat .sf-beat-main').tap({timeout:15000});
+  await p.waitForFunction(()=>window.trainingOptions?.mode==='pads');
+  assert.deepEqual(await p.evaluate(()=>[FreeWalk.storyPlan().step,films.at(-1)]),['morning_prep','dream_morning_rematch']);
+ }
  assert.deepEqual(errors,[]);
- console.log('PASS '+lang+' 393×852 touch: invite Skip → walk from Bruno, both fair choices, every exhibit, one departure, return walk to Bruno (fixture stage)');
+ console.log('PASS '+lang+' 393×852 touch: invite Skip → walk from Bruno, both fair choices, every exhibit, one departure, return walk to Bruno (fixture stage)'+(failFilms?' with both film renderers failing and recoverable morning warm-up':''));
 }finally{await b.close();s.closeAllConnections();s.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

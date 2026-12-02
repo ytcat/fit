@@ -1495,3 +1495,15 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Status:** Candidate, not released.
 - **Owner feedback (2026-12-01):** Next mission from the Fair/Neon coast reports no walkable route even though the next fight is on the docks.
 - **Acceptance:** Produce a complete walkable path from the owner-region sample to the exact mission point; remain within the established expansion budget, retain short-route behavior and avoid any shortcut through buildings or water.
+
+### GOTR-0166 — Home runs the hidden 3D Training animation
+
+- **Status** Candidate for DEV 2.20.1 in [PR #87](https://github.com/ytcat/fit/pull/87).
+- **Reproduction** Open Home on a phone-sized Chromium profile with software rendering. Settings appears but taps time out while the training animation is still drawing behind Home.
+- **Acceptance** Home, Settings and the inline Adventure menu require no background 3D frames. Normal play resumes after choosing a mode. The phone browser regression observes the frame counter and uses touchscreen navigation.
+
+### GOTR-0167 — Failed Fair films leave the Chapter One route stranded
+
+- **Status** Candidate for DEV 2.20.1 in [PR #87](https://github.com/ytcat/fit/pull/87).
+- **Reproduction** Accept the exhibition and then simulate a renderer failure at either the departure or the morning film. The film closes with an uninitialized recovery callback and the next objective cannot start.
+- **Acceptance** The localized dialogue remains usable after either renderer failure. Departure records once, returning to Bruno still leads to morning mitts, and an ordinary successful film follows the same route.

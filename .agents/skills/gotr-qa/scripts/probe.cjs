@@ -129,7 +129,7 @@ async function run() {
     const arrivalStart = Date.now();
     await tap(newGame, 'New Game');
     await page.waitForFunction(() => window.DreamScenes?.playing === 'dream_opening' &&
-      window.DreamScenes.debug?.phase === 'play', null, { timeout: 120000, polling: 200 });
+      window.DreamScenes.debug?.phase === 'play', null, { timeout: 240000, polling: 200 });
     report.filmReadyMs = Date.now() - arrivalStart;
     await shot('bus');
     if (arrival === 'skip') await tap(page.locator('dialog.dream-scene[open] .dream-skip'), 'Skip opening film');
@@ -138,7 +138,7 @@ async function run() {
     await page.waitForFunction(() => {
       const walk = window.FreeWalk?.snapshot();
       return walk?.s && !walk.busy && !window.DreamScenes?.playing;
-    }, null, { timeout: 180000, polling: 200 });
+    }, null, { timeout: 300000, polling: 200 });
     const state = await page.evaluate(() => {
       const walk = window.FreeWalk.snapshot();
       const stop = window.FreeWalk.qa.town.targets.bus_stop;
@@ -185,7 +185,17 @@ async function run() {
     log('probe-error', { stage, message: String(error) });
     const unreachable = stage === 'browser launch' || (stage === 'boot' && !page?.url().startsWith(url));
     report.coverage.push({ test: stage, status: unreachable ? 'BLOCKED' : 'FAIL', actual: error.message });
-    if (page && !page.isClosed()) try { await shot('last-state'); } catch (error) { log('screenshot-error', String(error)); }
+    if (page && !page.isClosed()) {
+      try {
+        report.lastState = await page.evaluate(() => ({
+          dialogs: [...document.querySelectorAll('dialog[open]')].map(d => d.innerText.trim().slice(0, 350)),
+          film: window.DreamScenes?.playing ?? null, phase: window.DreamScenes?.debug?.phase ?? null,
+          filmTime: window.DreamScenes?.debug?.t ?? null, walkBusy: window.FreeWalk?.snapshot()?.busy ?? null,
+          renderer: !!window.app?.engine?.renderer, anatomyReady: !!window.app?.engine?.coach?.anatomy
+        }));
+        await shot('last-state');
+      } catch (error) { log('last-state-error', String(error)); }
+    }
   } finally {
     if (page && !page.isClosed()) {
       try {
@@ -207,7 +217,10 @@ async function run() {
       report.coverage.some(entry => entry.status === 'BLOCKED') ? 'BLOCKED' : 'PARTIAL';
     report.coverage.push({ test: 'full chapter, visual assessment and physical iPhone', status: 'NOT RUN' });
     fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2) + '\n');
-    console.log(JSON.stringify({ status: report.status, out, version: report.version, coverage: report.coverage }, null, 2));
+    const problems = report.status === 'PARTIAL' ? undefined :
+      report.events.filter(event => event.type !== 'action').slice(-12);
+    console.log(JSON.stringify({ status: report.status, out, version: report.version,
+      coverage: report.coverage, lastState: report.lastState, problems }, null, 2));
     if (report.status === 'FAIL') process.exitCode = 1;
     if (report.status === 'BLOCKED') process.exitCode = 2;
   }

@@ -18,14 +18,14 @@ jobs:
   phone:
     if: github.event_name == 'pull_request'
     name: Phone probe (${{ matrix.engine }})
-    runs-on: ubuntu-22.04
-    timeout-minutes: 14
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 17
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { engine: chromium, width: 375, height: 667, arrival: skip }
-          - { engine: webkit, width: 393, height: 852, arrival: natural }
+          - { engine: chromium, os: ubuntu-22.04, width: 375, height: 667, arrival: skip }
+          - { engine: webkit, os: macos-14, width: 393, height: 852, arrival: natural }
     steps:
       - uses: actions/checkout@v6
         with:
