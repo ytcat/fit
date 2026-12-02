@@ -1,5 +1,5 @@
 'use strict';
-// Real street entrance, touch controls, Web Lock and wallet. Coordinates only seed reproducible disposable saves.
+// Native Map → Next mission on a disposable pre-Docks profile; inspect the actual map camera projection.
 const assert=require('node:assert/strict'),{chromium}=require('playwright'),{serve}=require('./serve.cjs');
 const {CareerStore}=require('../../career-progress.js'),A=require('../../adventure-progress.js'),C=require('../../adventure/free-walk/free-walk-core.js');
 (async()=>{
@@ -8,7 +8,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
  const gameUrl=deployed||'http://127.0.0.1:'+server.address().port+'/?gfx=low';
  const b=await chromium.launch({...(deployed&&process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{}),executablePath:process.env.GOTR_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
  try{
-  const ctx=await b.newContext({viewport:{width:393,height:852},hasTouch:true,isMobile:true,deviceScaleFactor:1,serviceWorkers:'block'});
+  const ctx=await b.newContext({viewport:{width:393,height:852},hasTouch:true,isMobile:true,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce'});
   const data=new Map(),seed=new CareerStore({getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)});
   seed.create('Disposable Docks Route QA',false,'lion');const id=seed.current().id;
   seed.transaction(()=>{const a=seed.game().adventure;a.story.done=A.dreamSteps.slice(0,A.dreamSteps.indexOf('fight_prep')+1);a.story.firstBrick='lost';a.missions.clean_gym={stars:3,plays:1,value:75};});
@@ -34,6 +34,18 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await p.waitForFunction(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy,null,{timeout:110000});
   const before=await p.evaluate(()=>FreeWalk.snapshot());
   assert.deepEqual([before.s.x,before.s.z],[276,52]);assert.equal(before.story,'docks_quay');
+  await p.evaluate(()=>{
+    const Real=THREE.WebGLRenderer;
+    THREE.WebGLRenderer=function(...args){
+      const r=new Real(...args),draw=r.render;
+      r.render=function(scene,camera){
+        const result=draw.call(this,scene,camera);
+        if(this.domElement.classList.contains('adv-canvas'))window.routeView={scene,camera};
+        return result;
+      };
+      return r;
+    };
+  });
   await p.locator('.fw-exit').tap();
   const map=p.locator('.fw-city-map');await map.locator('.adv-canvas').waitFor();
   await map.getByRole('button',{name:'Next mission',exact:true}).tap();
@@ -45,7 +57,18 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
       valid:res.points.slice(1).every((a,i)=>FreeWalkNav.visible(t.grid,res.points[i],a))};
   });
   assert.deepEqual(audit.target,{x:-40.75,z:148.25});assert.ok(audit.valid&&audit.points>80);
+  await p.waitForFunction(()=>window.routeView?.scene.getObjectByName('Navigation dots')&&+document.querySelector('.adv-stage').dataset.routeRevealed>5);
+  const bounds=await p.evaluate(()=>{
+    const {scene,camera}=routeView,dots=scene.getObjectByName('Navigation dots').children[0];
+    camera.updateMatrixWorld();const m=new THREE.Matrix4(),v=new THREE.Vector3(),p=[];
+    for(let i=0;i<dots.count;i++){dots.getMatrixAt(i,m);v.setFromMatrixPosition(m).project(camera);p.push(v.toArray());}
+    return {left:Math.min(...p.map(x=>x[0])),right:Math.max(...p.map(x=>x[0])),
+      bottom:Math.min(...p.map(x=>x[1])),top:Math.max(...p.map(x=>x[1])),count:p.length};
+  });
+  console.log('Native map projected route extents:',bounds);
   if(process.env.OUT)await p.screenshot({path:process.env.OUT+'/native-map-next-mission.png'});
+  assert.ok(bounds.count>42&&bounds.left>=-.91&&bounds.right<=.91&&bounds.bottom>=-.9&&bounds.top<=.9,
+    'the entire long Docks path should fit on-screen with breathing room: '+JSON.stringify(bounds));
   await go.tap();
   await p.waitForFunction(()=>!FreeWalk.snapshot().mapOpen&&FreeWalk.snapshot().manual?.story===true);
   const after=await p.evaluate(()=>FreeWalk.snapshot());assert.deepEqual(after.s,before.s);
