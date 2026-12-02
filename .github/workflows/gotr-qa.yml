@@ -18,14 +18,14 @@ jobs:
   phone:
     if: github.event_name == 'pull_request'
     name: Phone probe (${{ matrix.engine }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-22.04
     timeout-minutes: 17
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { engine: chromium, os: ubuntu-22.04, width: 375, height: 667, arrival: skip }
-          - { engine: webkit, os: macos-14, width: 393, height: 852, arrival: natural }
+          - { engine: chromium, width: 375, height: 667, arrival: skip }
+          - { engine: webkit, width: 393, height: 852 }
     steps:
       - uses: actions/checkout@v6
         with:
@@ -56,14 +56,32 @@ jobs:
             if curl -fsS http://127.0.0.1:8671/version.js; then break; fi
             sleep 0.25
           done
+          arrival_args=()
+          if [[ -n "$ARRIVAL" ]]; then arrival_args+=(--arrival "$ARRIVAL"); fi
           node .agents/skills/gotr-qa/scripts/probe.cjs --url http://127.0.0.1:8671/ \
-            --engine "$ENGINE" --width "$WIDTH" --height "$HEIGHT" --arrival "$ARRIVAL" \
+            --engine "$ENGINE" --width "$WIDTH" --height "$HEIGHT" "${arrival_args[@]}" \
             --sha "$(git rev-parse HEAD)" --out "$RUNNER_TEMP/gotr-probe"
+      - name: Check 3D on WebKit's Linux display backend
+        if: matrix.engine == 'webkit'
+        continue-on-error: true
+        run: |
+          python3 -m http.server 8671 --bind 127.0.0.1 > "$RUNNER_TEMP/gotr-display-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          for attempt in {1..20}; do
+            if curl -fsS http://127.0.0.1:8671/version.js; then break; fi
+            sleep 0.25
+          done
+          xvfb-run -a node .agents/skills/gotr-qa/scripts/probe.cjs --url http://127.0.0.1:8671/ \
+            --engine webkit --headful --width 393 --height 852 --arrival natural \
+            --sha "$(git rev-parse HEAD)" --out "$RUNNER_TEMP/gotr-webkit-display"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: gotr-${{ matrix.engine }}-touch-evidence
-          path: ${{ runner.temp }}/gotr-probe/
+          path: |
+            ${{ runner.temp }}/gotr-probe/
+            ${{ runner.temp }}/gotr-webkit-display/
           if-no-files-found: ignore
           retention-days: 7
 

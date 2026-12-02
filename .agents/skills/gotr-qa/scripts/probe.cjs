@@ -14,7 +14,8 @@ const { values: args } = parseArgs({
     width: { type: 'string', default: '402' },
     height: { type: 'string', default: '874' },
     arrival: { type: 'string' },
-    video: { type: 'boolean' }
+    video: { type: 'boolean' },
+    headful: { type: 'boolean' }
   }
 });
 const { url, out, engine, executable, arrival } = args;
@@ -22,7 +23,7 @@ const width = Number(args.width), height = Number(args.height);
 const validSize = size => Number.isSafeInteger(size) && size >= 200 && size <= 4096;
 if (!url || !out || !['webkit', 'chromium'].includes(engine) || !validSize(width) || !validSize(height) ||
     (arrival && !['natural', 'skip'].includes(arrival)) || (args.sha && !/^[a-f\d]{40}$/.test(args.sha))) {
-  throw Error('Usage: probe.cjs --url URL --out NEW_DIRECTORY [--sha COMMIT --engine webkit|chromium --executable PATH --width 402 --height 874 --arrival natural|skip --video]');
+  throw Error('Usage: probe.cjs --url URL --out NEW_DIRECTORY [--sha COMMIT --engine webkit|chromium --executable PATH --width 402 --height 874 --arrival natural|skip --video --headful]');
 }
 if (!['http:', 'https:'].includes(new URL(url).protocol)) throw Error('HTTP(S) only');
 fs.mkdirSync(out);
@@ -44,7 +45,7 @@ async function run() {
   const pw = require('playwright');
   report.playwrightVersion = require('playwright/package.json').version;
   browser = await pw[engine].launch({
-    executablePath: executable,
+    executablePath: executable, headless: !args.headful,
     args: engine === 'chromium' ? ['--enable-unsafe-swiftshader'] : []
   });
   report.browserVersion = browser.version();

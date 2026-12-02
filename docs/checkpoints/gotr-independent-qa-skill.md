@@ -11,3 +11,7 @@ Next. Verify the new Actions jobs, run the independent Chapter One route using a
 - GOTR-0166. A 393×852 Chromium session saw Home leave the arena running and failed to resolve two Settings taps within normal harness timeouts. Suspending the hidden scene while the static Home dialog is open restored touch navigation in EN, HE, and RU. Added an assertion to the existing Home browser regression.
 - GOTR-0167. A browser fixture reproduced the Fair departure's uninitialized fallback after a simulated renderer failure. The corrected callback also covers the morning film. The fixture now verifies both failures and the transition to morning mitts.
 - Pinned 2.19 rollback bridge, Chapter One story order, DEV tools, overnight holds and offline version checks passed. The hosted public-version job matched the baseline `c5391679a7f2e2fd9683bd28af0e222a1bab5e31`. DEV 2.20.1 remains a candidate until exact-head and live checks pass.
+
+## Browser validation tiers
+
+The compact Chromium probe passed the fresh opening skip and a native joystick drag. Headless Linux WebKit passed Home and Adventure but did not reach film playback in its initial probe. GitHub then cancelled the macOS job before execution because its runner configuration was unsupported. This leaves WebKit startup as a required check and adds a separately reported Linux display-backend 3D diagnostic. Physical iPhone validation remains open.
