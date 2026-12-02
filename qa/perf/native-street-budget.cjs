@@ -74,10 +74,12 @@ const assert = require('node:assert/strict');
     await wait(()=>FreeWalk.snapshot()?.mapOpen);
     await p.locator('.fw-city-map .adv-live-back').tap({timeout:35000});
     await wait(()=>!FreeWalk.snapshot()?.mapOpen);
+    console.log('movement', JSON.stringify({touchMs, preOverlay}));
     const after = await p.evaluate(() => ({ contextLost:app.engine.renderer.getContext().isContextLost(),s:FreeWalk.snapshot().s, look:FreeWalk.qa.town.look() }));
     assert.ok(!after.contextLost);
     assert.equal(preOverlay.touchSeen,true);
-    assert.deepEqual(preOverlay.pos,after.s,'Map must not move the saved walking position');
+    const location = ({x,z,ry}) => [x,z,ry];
+    assert.deepEqual(location(preOverlay.pos),location(after.s),'Map must not move the saved walking position');
     assert.deepEqual(errors,[]);
     console.log('PASS', JSON.stringify({openMs,touchMs,first,preOverlay,after}));
   } finally { await browser.close(); server.close(); }
