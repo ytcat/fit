@@ -1,5 +1,5 @@
 {
-  "version": "v2206-20261202FIRSTGYM2206",
+  "version": "v2207-20261202OTTO2207",
   "urls": [
     "./index.html",
     "./fight-iq-content.json",
@@ -59,7 +59,7 @@
     "./occlusion-guard.js?v=2026111302",
     "./club-world.js?v=20261123lang",
     "./club-interface.css?v=20261124lang",
-    "./version.js?v=20261202FIRSTGYM2206",
+    "./version.js?v=20261202OTTO2207",
     "./club-interface.js?v=20261124lang",
     "./ringfighter-controls.css?v=2026111012",
     "./ringfighter-controls.js?v=2026111112",
@@ -172,7 +172,7 @@
     "./adventure/free-walk/fair-striker-game.js?v=20261201FairCabinets1",
     "./adventure/free-walk/fair-duck-game.js?v=20261130TinDuck2140",
     "./adventure/free-walk/fair-arcade-entry.js?v=20261201CityTouch1",
-    "./adventure/free-walk/free-walk.js?v=20261202FIRSTGYM2206",
+    "./adventure/free-walk/free-walk.js?v=20261202OTTO2207",
     "./adventure/adventure-ui.js?v=20261202TITLES2202",
     "./adventure/gloryland-map.js?v=20261201CH1Film",
     "./main-menu.css?v=20261201CityTouch1",
@@ -180,7 +180,7 @@
     "./main-menu.js?v=20261201CityTouch1",
     "./modes-menu.css?v=20261124m1",
     "./modes-menu.js?v=20261201FairBrickRun1",
-    "./game-shell.js?v=20261201CH1Film",
+    "./game-shell.js?v=20261202OTTO2207",
     "./assets/models/coach-surface-v2.json?v=1",
     "./assets/models/equipment-surfaces-r76.json",
     "./assets/models/rabbit-surface-r78.json",

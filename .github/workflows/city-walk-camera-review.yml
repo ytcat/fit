@@ -9,6 +9,8 @@ on:
       - 'qa/perf/street-context-native.cjs'
       - 'qa/approved-city/bruno-frontage-*.cjs'
       - 'qa/approved-city/bruno-cold-handoff.cjs'
+      - 'qa/approved-city/paid-otto-continue.cjs'
+      - 'game-shell.js'
       - '.github/workflows/city-walk-camera-review.yml'
 permissions:
   contents: read
@@ -26,6 +28,8 @@ jobs:
           - node qa/approved-city/bruno-frontage-entry.cjs --high
           - node qa/perf/street-context-native.cjs
           - GOTR_SNAPSHOT_ONLY=1 node qa/approved-city/bruno-cold-handoff.cjs --high
+          - node qa/approved-city/paid-otto-continue.cjs
+          - node qa/approved-city/paid-otto-continue.cjs --persistent
           - GOTR_SNAPSHOT_ONLY=1 node qa/approved-city/bruno-frontage-camera.cjs "$RUNNER_TEMP/fit-bruno-follow" --follow
     steps:
       - uses: actions/checkout@v6
