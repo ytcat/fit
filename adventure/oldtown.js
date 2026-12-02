@@ -1120,12 +1120,29 @@
     return title ? lead+': '+title : lead;
   }
   const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* optional */ } };
+  function buildChapterHeading(text) {
+    const heading=mk('h2','adv-title-heading');
+    heading.dir='auto';
+    heading.setAttribute('aria-label',text);
+    // The first punctuation separates the existing localized ordinal from its title.
+    // Keep the cinematic's text API unchanged and isolate direction on the text only.
+    const separator=text.indexOf(': ');
+    if(separator>0){
+      const lead=mk('span','adv-title-kicker',text.slice(0,separator));
+      lead.dir='auto';
+      heading.append(lead);
+    }
+    const title=mk('span','adv-title-name',separator>0?text.slice(separator+2):text);
+    title.dir='auto';
+    heading.append(title);
+    return heading;
+  }
   // A chapter title is an overlay of the cinematic itself, not a second
   // dialog and never an input gate. Artwork/motion run underneath as usual.
   function mountChapterHeading(parent,text) {
     if(!text)return null;
     const veil=mk('div','story-chapter-heading');
-    const title=mk('h2','adv-title-heading',text);title.dir='auto';veil.append(title);
+    veil.lang=lang();veil.append(buildChapterHeading(text));
     veil.hidden=true;parent.append(veil);
     return elapsed=>{
       veil.hidden=elapsed<0||elapsed>=2;
@@ -1136,7 +1153,7 @@
   function titleCard(text,ms=1900,done) {
     if(document.getElementById('advTitleCard'))return;
     const el=mk('dialog','adv-title-card');el.id='advTitleCard';el.lang=lang();
-    const title=mk('h2','adv-title-heading',text);title.id='advChapterHeading';title.dir='auto';
+    const title=buildChapterHeading(text);title.id='advChapterHeading';
     el.setAttribute('aria-labelledby',title.id);el.append(title);document.body.append(el);
     let fin=false;
     const end=()=>{
