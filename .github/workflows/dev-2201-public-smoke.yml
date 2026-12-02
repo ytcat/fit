@@ -1,0 +1,48 @@
+name: Verify published DEV 2.20.1
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/dev-2201-public-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  public-smoke:
+    if: github.head_ref == 'wip/verify-dev-2201-public-smoke'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    env:
+      EXPECTED_HEAD: 36614641dc8729d3534c56c34b92b0567470917c
+      PUBLIC_URL: https://ytcat.github.io/fit/
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 36614641dc8729d3534c56c34b92b0567470917c
+          persist-credentials: false
+      - name: Compare the released public files byte for byte
+        run: |
+          [ "$(git rev-parse HEAD)" = "$EXPECTED_HEAD" ]
+          for file in version.js index.html fight-arena.js offline-worker.js offline-manifest.json adventure/oldtown.js adventure/story/brick-athlete.js assets/characters/brick/brick-athlete.glb assets/characters/brick/brick-athlete-correctives.json assets/characters/brick/brick-rear-nape.json assets/characters/brick/brick-head.glb; do
+            curl -fsS --retry 2 --max-time 15 "$PUBLIC_URL$file?verify=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/live-file"
+            cmp "$file" "$RUNNER_TEMP/live-file"
+            printf 'Public bytes match %s\n' "$file"
+          done
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install pinned Playwright and WebGL-capable Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/gotr-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/gotr-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/gotr-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Fresh touch-sized public launch and natural bus-to-street transition
+        run: |
+          node .agents/skills/gotr-qa/scripts/probe.cjs --url "$PUBLIC_URL" --engine chromium --width 393 --height 852 --arrival natural --sha "$EXPECTED_HEAD" --out "$RUNNER_TEMP/public-dev-2201"
+          node -e 'const a=require(process.argv[1]); if (a.version.number!=="2.20.1") process.exit(1); console.log("Public runtime DEV "+a.version.number)' "$RUNNER_TEMP/public-dev-2201/report.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-dev-2201-disposable-smoke
+          path: ${{ runner.temp }}/public-dev-2201/
+          if-no-files-found: ignore
+          retention-days: 7
