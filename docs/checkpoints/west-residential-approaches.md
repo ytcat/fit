@@ -1,0 +1,7 @@
+# West residential curb-to-door approaches
+
+Starting tree: main 63160423 (DEV 2.20.1). Existing park/market crossings and northern yards are unchanged. The west has a rotated street grid and overlapping backdrop hill meshes. The former blanket exclusion for western paved front approaches is now narrowed to reject short front yards, rounded-edge and hillside overlaps. Safe lots have staggered limestone pavers, dark edge trim, solid-looking masonry jambs and a sill. The detail is batched into the existing decoration geometry; the walking height field, overhead map and mission dimensions are unchanged. Filler trunks and bushes do not enter the narrow path envelope.
+
+Checks: city-sidewalks and city-park-surface passed, together with 48 existing district crossing traversals and morning/night center-line checks. The first experiment was rejected because six approached the backdrop mounds; the final path predicate shares the actual backdrop plan and rejects those locations rather than adding fake flat paths. Western plots on steep slopes remain outside this slice.
+
+New targeted command: `node --test tests/west-residential-approaches.test.cjs`. Browser command: `node qa/free-walk-city/west-residential-before-after.cjs /path/to/baseline /path/to/evidence` (Playwright; optional GOTR_CHROMIUM_EXECUTABLE). Camera framing/starting position are deliberately seeded; motion is sent as actual touchscreen input. No real iPhone certification and no publication from this branch.
