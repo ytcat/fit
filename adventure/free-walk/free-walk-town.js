@@ -35,6 +35,92 @@
   const MAX_CARS = 12, MAX_WALKERS = 10;
   const rng = seed => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
+  // Partition only the walking renderer's large static vegetation batches.
+  // The street's collision/navigation bake and its overview map keep their
+  // existing logical positions and geometry. Each batch gets real local-space
+  // bounds so Three's view and shadow frusta can reject it independently.
+  function tileVegetation(map, size = 96) {
+    const T = THREE, group = map.group, cell = size / (map.layout.scale || 1);
+    const records = [], matrix = new T.Matrix4(), color = new T.Color();
+    const center = new T.Vector3(), sphere = new T.Sphere(), reach = new T.Vector3();
+    const preserve = ['trees', 'pines', 'bushes', 'palms'];
+    for (const name of preserve) {
+      const item = map.layout.inst[name], source = item?.mesh;
+      if (!source || source.parent !== group || source.count < 24 || item.list.length !== source.count) continue;
+      const geometry = source.geometry;
+      if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+      const bounds = geometry.boundingSphere, cells = new Map(), slots = [];
+      for (let i = 0; i < item.list.length; i++) {
+        const {x,z} = item.list[i], key = Math.floor(x / cell) + ':' + Math.floor(z / cell);
+        if (!cells.has(key)) cells.set(key, []);
+        cells.get(key).push(i);
+      }
+      if (cells.size < 2) continue;
+      const parts = [];
+      for (const list of cells.values()) {
+        // Reuse vertex/index attributes, not whole geometry: r128 culls against
+        // geometry.boundingSphere, which must be unique per InstancedMesh.
+        const geo = new T.BufferGeometry();
+        geo.setIndex(geometry.index);
+        for (const [key, attr] of Object.entries(geometry.attributes)) geo.setAttribute(key, attr);
+        for (const g of geometry.groups) geo.addGroup(g.start, g.count, g.materialIndex);
+        geo.setDrawRange(geometry.drawRange.start, geometry.drawRange.count);
+        geo.boundingSphere = new T.Sphere();
+        const mesh = new T.InstancedMesh(geo, source.material, list.length);
+        mesh.name = source.name; mesh.matrixAutoUpdate = false; mesh.matrix.copy(source.matrix);
+        mesh.frustumCulled = true; mesh.castShadow = source.castShadow; mesh.receiveShadow = source.receiveShadow;
+        mesh.renderOrder = source.renderOrder; mesh.layers.mask = source.layers.mask;
+        const part = { mesh, geo, box: new T.Box3() };
+        const grow = m => {
+          sphere.copy(bounds).applyMatrix4(m);
+          if (!(sphere.radius > 0)) return; // retired and high-detail replacements use a zero scale
+          reach.setScalar(sphere.radius + .5); // conservative gutter for edge builds / shadow casters
+          center.copy(sphere.center).sub(reach); if (part.box.containsPoint(center)) {
+            center.copy(sphere.center).add(reach); if (part.box.containsPoint(center)) return;
+          }
+          part.box.expandByPoint(center.copy(sphere.center).sub(reach));
+          part.box.expandByPoint(center.copy(sphere.center).add(reach));
+          part.box.getBoundingSphere(geo.boundingSphere);
+        };
+        part.grow = grow;
+        list.forEach((i, slot) => {
+          source.getMatrixAt(i, matrix);
+          mesh.setMatrixAt(slot, matrix); grow(matrix);
+          if (source.instanceColor) { source.getColorAt(i, color); mesh.setColorAt(slot, color); }
+          slots[i] = [part, slot];
+        });
+        group.add(mesh); parts.push(part);
+      }
+      const setMatrix = source.setMatrixAt, setColor = source.setColorAt;
+      // Keep the map's original slot API for the pre-existing near tree
+      // dressing; a zero/higher-detail swap updates just its owning batch.
+      source.setMatrixAt = function(i, m) {
+        setMatrix.call(this, i, m);
+        if (!slots[i]) return;
+        const [part, slot] = slots[i];
+        part.mesh.setMatrixAt(slot, m); part.mesh.instanceMatrix.needsUpdate = true;
+        part.grow(m);
+      };
+      source.setColorAt = function(i, rgb) {
+        setColor.call(this, i, rgb);
+        if (!slots[i]) return;
+        const [{mesh}, slot] = slots[i]; mesh.setColorAt(slot, rgb); mesh.instanceColor.needsUpdate = true;
+      };
+      group.remove(source); // no whole-map upload or draw in the street warm-up
+      records.push({ source, parts, setMatrix, setColor });
+    }
+    return {
+      batches: records.reduce((a,r)=>a+r.parts.length,0),
+      dispose() {
+        for (const {source,parts,setMatrix,setColor} of records.splice(0)) {
+          source.setMatrixAt = setMatrix; source.setColorAt = setColor;
+          for (const {mesh,geo} of parts) { group.remove(mesh); mesh.dispose?.(); geo.dispose(); }
+          group.add(source);
+        }
+      }
+    };
+  }
+
   /** Bake the actual fixed collision meshes, independent of renderer visibility,
    * shadow/depth state and mobile render-target limits. No per-frame raster work. */
   function heightField(scene, options) {
@@ -347,6 +433,8 @@
     /* ---- the picture: tiles of the merged meshes (view and shadow culling), the films' light and the quality ladder */
     mark('walkable');
     let tiles = 0; if (Look) try { tiles = Look.tile(map.group, 96).length; } catch (x) { console.warn('walk tiles', x); }
+    const vegetation = /[?&]walkSpatial=off(?:&|$)/.test(window.location?.search || '') ? null : tileVegetation(map);
+    keep.vegetation = vegetation;
     let look = null; if (Look) try { look = Look.attach({ renderer, scene, map, time: hour, tier }); keep.look = look; } catch (x) { console.warn('walk look', x); look = null; }
     // the town's own trees and lamps near the player in the films' detail (the map's low copies far away)
     let dress = null; if (Sets?.dressing) try { dress = Sets.dressing({ map, scene, city: window.CityAssets?.cached?.(['props'], false), time: hour, tier }); keep.dress = dress; } catch (x) { console.warn('walk dressing', x); dress = null; }
@@ -822,7 +910,7 @@
     }
     function snapshot() {
       return { cars: cars.map(c => ({ x: +(c.x ?? 0).toFixed(2), z: +(c.z ?? 0).toFixed(2), speed: +c.speed.toFixed(2), ry:+(c.ry ?? 0).toFixed(4), edge:c.e, dir:c.dir, arc:!!c.arc, waiting: !!c.waiting })), walkers: walkers.length, containerDetail: containerDetail?.snapshot() || [], harbor: map.harbor?.snapshot() || [],
-        grid: { nx: grid.nx, nz: grid.nz, cell: CELL, walkable: walk.reduce((n, v) => n + v, 0), pockets }, roads: { nodes: roads.nodes.length, edges: roads.edges.length, trafficEdges: trafficRoads.edges.length }, loops: loops.length, look: look?.stats() || null, dressing: dress?.stats() || null, fairAttendants:fairStaff?.stats()||null, fairFamilies:fairFamilies?.stats()||null, shoreAngler:shoreAngler?.stats()||null, sets: places3d ? { built: places3d.sets.map(s => s.id), models: places3d.models } : null, tiles, flocks: flocks.filter(Boolean).map(F => ({ x: +F.x.toFixed(1), z: +F.z.toFixed(1), flushed: F.flushed >= 0 })), msHeight: Math.round(msHeight), build: { ...ms, start: undefined }, parked: !!parkedAt, map: map.stats() };
+        grid: { nx: grid.nx, nz: grid.nz, cell: CELL, walkable: walk.reduce((n, v) => n + v, 0), pockets }, roads: { nodes: roads.nodes.length, edges: roads.edges.length, trafficEdges: trafficRoads.edges.length }, loops: loops.length, look: look?.stats() || null, dressing: dress?.stats() || null, fairAttendants:fairStaff?.stats()||null, fairFamilies:fairFamilies?.stats()||null, shoreAngler:shoreAngler?.stats()||null, sets: places3d ? { built: places3d.sets.map(s => s.id), models: places3d.models } : null, tiles, vegetationBatches: vegetation?.batches || 0, flocks: flocks.filter(Boolean).map(F => ({ x: +F.x.toFixed(1), z: +F.z.toFixed(1), flushed: F.flushed >= 0 })), msHeight: Math.round(msHeight), build: { ...ms, start: undefined }, parked: !!parkedAt, map: map.stats() };
     }
     /* ---- the same town again in this session (owner: the walk is opened often): closing parks it (its GPU copies freed, the
      * built town kept in memory for a few minutes); opening with the same time of day, language and tier resumes it. */
@@ -864,6 +952,7 @@
       fairFamilies?.dispose();fairFamilies=keep.fairFamilies=null;
       keep.streetBins?.dispose();keep.streetBins=null;
       shoreAngler?.dispose();shoreAngler=keep.shoreAngler=null;
+      vegetation?.dispose(); keep.vegetation = null;
       map.dispose();
     }
     const tileMeshes = () => map.group.children.filter(o => o.userData.tileOf);
@@ -884,7 +973,7 @@
     drop();
     const keep = {};
     let town;
-    try { town = buildTown(opts, keep); } catch (x) { try { keep.dress?.dispose(); keep.look?.dispose(); keep.sets?.dispose(); keep.fairStaff?.dispose(); keep.fairFamilies?.dispose(); keep.streetBins?.dispose(); keep.shoreAngler?.dispose(); keep.map?.dispose(); } catch { /* already gone */ } throw x; }
+    try { town = buildTown(opts, keep); } catch (x) { try { keep.dress?.dispose(); keep.look?.dispose(); keep.sets?.dispose(); keep.fairStaff?.dispose(); keep.fairFamilies?.dispose(); keep.streetBins?.dispose(); keep.shoreAngler?.dispose(); keep.vegetation?.dispose(); keep.map?.dispose(); } catch { /* already gone */ } throw x; }
     // the mode calls dispose() when the walk closes: the town is parked instead (released for good later, or on a small device now)
     const destroy = town.dispose; town.destroy = destroy;
     town.dispose = () => {
@@ -910,5 +999,5 @@
     }
     return preparing;
   }
-  window.FreeWalkTown = { build, prepare, drop, S, CELL, BOUNDS, REACH, get parked() { return parked ? parked.key : null; } };
+  window.FreeWalkTown = { build, prepare, drop, tileVegetation, S, CELL, BOUNDS, REACH, get parked() { return parked ? parked.key : null; } };
 })();
