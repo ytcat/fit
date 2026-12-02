@@ -34,15 +34,6 @@
   // shader (no program is rebuilt while walking: no hitch): the shadow pass and the image-based light are fixed per device
   // tier when the walk opens (the light path has neither), a step only trades pixels and shadow refreshes.
   const LEVELS = [[1.25, 1024, 3], [1.5, 1024, 2], [1.75, 1024, 1], [2, 2048, 1]];
-  // iOS Safari and in-app WebKit do not report deviceMemory. Avoid starting
-  // the first interactive frame with the largest buffers on those devices.
-  function initialLevel(tier, nav) {
-    if (tier === 'low') return 0;
-    const ua = nav?.userAgent || '';
-    const appleTouch = /AppleWebKit/i.test(ua) && (/iPhone|iPad|iPod/i.test(ua)
-      || nav?.platform === 'MacIntel' && nav?.maxTouchPoints > 1);
-    return appleTouch ? 1 : LEVELS.length - 1;
-  }
   const SHADOW_R = 38; // metres round the player covered by the sun's shadow
   const WIN = { // the glass of each facade style in its 128 px cell (x0, y0 from the top-left, x1, y1) and its depth behind the wall (m)
     plaster: [44, 26, 84, 88, .3], brick: [42, 30, 86, 90, .3], apartment: [22, 30, 106, 86, .26], office: [5, 4, 123, 98, .14],
@@ -224,8 +215,8 @@
       every = n; sm.needsUpdate = true;
       look.level = level; look.dwell = 0; aim(aimAt ? aimAt[0] : 0, aimAt ? aimAt[1] : 0, true);
     }
-    set(look.locked ?? initialLevel(tier, window.navigator));
-    let last = 0, severeFrames = 0;
+    set(look.locked ?? top);
+    let last = 0;
     const far = (L.fog?.[2] || 260) + 30; // nothing past the haze is drawn (the town's far tiles cost triangles and show only fog)
     look.update = (dt, p, camera) => {
       if (p) aim(p.x, p.z);
@@ -234,26 +225,8 @@
       // adaptive quality from the real frame interval (not the clamped step): one step down when 90 % of frames are slower
       // than ~40 fps, one step back up after a long run of fast frames; a step that failed waits longer each time
       const now = performance.now(), raw = last ? (now - last) / 1000 : 0; last = now;
-      if (look.locked !== null || !(raw > 0) || document.visibilityState === 'hidden') {
-        severeFrames = 0;
-        return;
-      }
-      // A single delayed frame can come from initial shader compilation or
-      // resuming the tab. Repeated stalls, even >500 ms, must not be ignored.
-      const visibleBudget = Math.min(raw, .5);
-      look.clock += visibleBudget;
-      look.dwell += visibleBudget;
-      if (raw >= .12) severeFrames++; else severeFrames = 0;
-      if (severeFrames >= 2 && look.level > 0) {
-        set(look.level - 2);
-        severeFrames = 0;
-        look.samples = [];
-        look.fails++;
-        look.hold = look.clock + Math.min(240, 20 * 2 ** look.fails);
-        return;
-      }
-      if (raw > .5) return;
-      look.samples.push(raw);
+      if (look.locked !== null || !(raw > 0) || raw > .5) return;
+      look.samples.push(raw); look.clock += raw; look.dwell += raw;
       if (look.samples.length < 45) return;
       const s = look.samples.sort((a, b) => a - b), p90 = s[Math.floor(s.length * .9)]; look.samples = [];
       if (p90 > .026 && look.level > 0 && look.dwell > 1.5) { set(look.level - (p90 > .06 ? 2 : 1)); look.fails++; look.hold = look.clock + Math.min(240, 20 * 2 ** look.fails); }
@@ -273,5 +246,5 @@
     return look;
   }
 
-  window.FreeWalkLook = { attach, initialLevel, facades, relief, tile, clip, inside, LIGHTS, LEVELS, WIN, SHADOW_R };
+  window.FreeWalkLook = { attach, facades, relief, tile, clip, inside, LIGHTS, LEVELS, WIN, SHADOW_R };
 })();
