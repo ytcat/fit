@@ -19,7 +19,8 @@ function wav(filename, samples, rate) {
   const server=await serve();
   let browser;
   const errors=[],samples={};
-  const sampled=process.env.GOTR_SOUND_SAMPLE_RENDER==='1';
+  let walked=null;
+  const sampled=process.env.GOTR_SOUND_SAMPLE_RENDER==='1', footsteps=process.env.GOTR_FOOTSTEPS==='1';
   try {
     const args=['--no-sandbox','--enable-unsafe-swiftshader','--disable-dev-shm-usage'];
     browser=engine==='webkit'?await webkit.launch():await chromium.launch({executablePath:process.env.GOTR_CHROMIUM_EXECUTABLE,args});
@@ -43,6 +44,14 @@ function wav(filename, samples, rate) {
       for(const [k,v] of data)if(localStorage.getItem(k)===null)localStorage.setItem(k,v);
     },[...mem]);
     const url='http://127.0.0.1:'+server.address().port+'/?gfx=low';
+    if(footsteps)await page.addInitScript(()=>{
+      window.qaFootStarts=[];
+      const proto=window.AudioBufferSourceNode?.prototype, start=proto?.start;
+      if(start)proto.start=function(...args){
+        if(this.buffer?.length===1728)window.qaFootStarts.push(performance.now());
+        return start.apply(this,args);
+      };
+    });
     await page.goto(url,{waitUntil:'domcontentloaded',timeout:80000});
     console.log('App document loaded:',engine);
     const wait=(fn,param=null,to=120000)=>page.waitForFunction(fn,param,{timeout:to,polling:120});
@@ -54,6 +63,36 @@ function wav(filename, samples, rate) {
     const baseline=await page.evaluate(()=>({ bed:CityAmbience.mixer.snapshot().bed,ctx:app.audio.ctx.state,unlocked:app.audio.unlocked, district:FreeWalk.snapshot().district, renderer:!!app.engine.renderer }));
     assert.equal(baseline.bed,'street-day'); assert.equal(baseline.ctx,'running'); assert.equal(baseline.unlocked,true); assert.equal(baseline.renderer,true);
     console.log('Native Adventure Continue → street audio:',baseline);
+    if(footsteps){
+      const wire=await ctx.newCDPSession(page), t0=await page.evaluate(()=>({s:FreeWalk.snapshot().s, steps:qaFootStarts.length}));
+      // Choose a clear nearby heading rather than walking into Bruno's story ring.
+      const choice=await page.evaluate(()=>{
+        const w=FreeWalk.snapshot(), t=FreeWalk.qa.town, target=t.targets.bruno;
+        for(const [dx,dy] of [[0,-1],[1,0],[-1,0],[0,1],[.707,-.707],[-.707,-.707]]){
+          const yaw=w.yaw, vx=dx*Math.cos(yaw)+dy*Math.sin(yaw), vz=-dx*Math.sin(yaw)+dy*Math.cos(yaw);
+          if(Array.from({length:16},(_,i)=>.3*(i+1)).every(d=>{
+            const x=w.s.x+vx*d,z=w.s.z+vz*d;
+            return t.grid.allowed(x,z)&&Math.hypot(x-target.x,z-target.z)>6;
+          })) return [dx,dy];
+        }
+        return [0,-1];
+      });
+      const rect=await page.locator('.fw-pad .fw-stick').boundingBox();
+      assert.ok(rect);
+      const x=Math.round(rect.x+rect.width/2), y=Math.round(rect.y+rect.height/2), id=11;
+      await wire.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id,x,y}]});
+      try{
+        await wire.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{id,x:Math.round(x+choice[0]*34),y:Math.round(y+choice[1]*34)}]});
+        await wait(n=>qaFootStarts.length>=n,t0.steps+2,22000);
+      } finally{await wire.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
+      const moved=await page.evaluate(()=>({s:FreeWalk.snapshot().s,when:qaFootStarts.slice()}));
+      assert.ok(Math.hypot(moved.s.x-t0.s.x,moved.s.z-t0.s.z)>.6);
+      assert.ok(moved.when.length-t0.steps>=2);
+      assert.ok(moved.when.slice(1).every((t,i)=>t-moved.when[i]>=80),'gait sound cannot double trigger');
+      walked={metres:Math.hypot(moved.s.x-t0.s.x,moved.s.z-t0.s.z),startTimes:moved.when};
+      console.log('Native stick walking triggered boot contacts:',moved.when.map(Math.round));
+    }
+
     await page.locator('.fw-exit').tap();
     await wait(()=>FreeWalk.snapshot()?.mapOpen && !CityAmbience.mixer.snapshot().bed,null,35000);
     await page.locator('.fw-city-map .adv-live-back').tap({timeout:20000});
@@ -96,7 +135,7 @@ function wav(filename, samples, rate) {
       delete proof.array;samples[key]=proof;
     }
     assert.deepEqual(errors,[]);
-    fs.writeFileSync(path.join(dir,'report.json'),JSON.stringify({sha:require('child_process').execSync('git rev-parse HEAD').toString().trim(),engine,sampled,baseline,samples,errors,notes:'Native touch start, actual map and audio handling. Fair/coast seeded with QA position only; offline graph PCM; not physical iPhone.'},null,2));
+    fs.writeFileSync(path.join(dir,'report.json'),JSON.stringify({sha:require('child_process').execSync('git rev-parse HEAD').toString().trim(),engine,sampled,baseline,samples,walked,errors,notes:'Native touch start, actual map and audio handling. Fair/coast seeded with QA position only; offline graph PCM; not physical iPhone.'},null,2));
     console.log('PASS',JSON.stringify(samples));
   } finally { if(browser)await browser.close(); server.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});

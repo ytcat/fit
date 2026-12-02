@@ -77,9 +77,30 @@
     return samples;
   }
 
+  // Tight double transient: soft boot heel followed by sole, shaped to
+  // avoid a click, heavy punch, or toy-like pitched beep. Original PCM.
+  function stepSample(right) {
+    const y=new Float32Array(1728);
+    let seed=right ? 131 : 71, low=0, mid=0;
+    const env=(t,a,b)=>t<=0 ? 0 : (1-Math.exp(-t*a))*Math.exp(-t*b);
+    for (let i=0;i<y.length;i++) {
+      seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+      const n=(seed>>>0)/2147483648-1, t=i/RATE;
+      low += .081*(n-low); mid += .25*(n-mid);
+      const heel=env(t,210,38), sole=env(t-.032,290,48);
+      const weight=Math.sin(TAU*((right ? 139:151)*t+.25*(1-Math.exp(-35*t))));
+      y[i]=(.66*low + .25*(mid-low) + .10*weight)*heel
+        + (.62*low + .28*mid)*sole;
+      y[i]*=Math.min(1,(y.length-1-i)/120);
+    }
+    return y;
+  }
+
   function createMixer({ engine, visible, channel=null, generate=synthesize }) {
     let focus = true, node = null, previous = null, context = null;
     let active = null, owned = false, cache = new Map(), pending = null;
+    let stepCache = new Map(), lastStep = -Infinity;
+    const steps=new Set();
     function release(voice, fade=0) {
       if (!voice) return;
       const {source,gain,ctx} = voice;
@@ -95,7 +116,8 @@
         } else { source.stop(); source.disconnect(); gain.disconnect(); }
       } catch { /* already stopped / interrupted */ }
     }
-    function silence(fade=0) {
+    function silence(fade=0, keepSteps=false) {
+      if (!keepSteps) { for(const step of steps) release(step); steps.clear(); }
       if (!node && !previous) return;
       release(previous);
       previous = fade ? node : null;
@@ -121,7 +143,7 @@
         active=state; if (a?.unlocked && !a.muted) claim();
       } else active=state;
       if (!state) { silence(); owned=false; return; }
-      if (ctx !== context) { silence(); context=ctx; cache=new Map(); pending=null; }
+      if (ctx !== context) { silence(); context=ctx; cache=new Map(); stepCache=new Map(); lastStep=-Infinity; pending=null; }
       if (!ctx || !a.unlocked || ctx.state !== 'running' || a.muted || !visible() || !focus || !owned) {
         silence(); return;
       }
@@ -158,21 +180,44 @@
         source.connect(gain); gain.connect(ctx.destination);
         source.onended=() => { source.disconnect(); gain.disconnect(); };
         source.start(at, 0);
-        silence(.38); node={ source, gain, key:state, ctx };
+        silence(.38,true); node={ source, gain, key:state, ctx };
       } catch {
         // Optional audio can never stall street startup, rendering, or save recovery.
         silence();
         owned=false;
       }
     }
+    function footfall(side, speed) {
+      const a=engine(),ctx=a?.ctx;
+      if (!node || !owned || !focus || !visible() || !a?.unlocked || a.muted || ctx!==context
+          || ctx?.state!=='running' || speed<=.32 || ctx.currentTime-lastStep<.11 || steps.size>=2) return false;
+      try {
+        const right=side==='R', at=ctx.currentTime;
+        let buffer=stepCache.get(right);
+        if(!buffer) {
+          const data=stepSample(right);
+          buffer=ctx.createBuffer(1,data.length,RATE);
+          buffer.getChannelData(0).set(data);
+          stepCache.set(right,buffer);
+        }
+        const source=ctx.createBufferSource(),gain=ctx.createGain();
+        source.buffer=buffer;
+        gain.gain.setValueAtTime(Math.min(.28,.14+speed*.019),at);
+        source.connect(gain);gain.connect(ctx.destination);
+        const voice={source,gain,ctx};
+        source.onended=()=>{steps.delete(voice);source.disconnect();gain.disconnect();};
+        source.start(at);steps.add(voice);lastStep=at;
+        return true;
+      } catch { return false; }
+    }
     return Object.freeze({
-      sync, claim,
+      sync, claim, footfall,
       focus(value) {
         focus=value;
         if (!value) { owned=false; silence(); }
         else claim();
       },
-      snapshot: () => ({ bed:node?.key || null, cached:cache.size, owned })
+      snapshot: () => ({ bed:node?.key || null, cached:cache.size, owned, stepVoices:steps.size })
     });
   }
 
@@ -212,5 +257,5 @@
   window.addEventListener('pageshow',()=>mixer.focus(true));
   document.addEventListener('visibilitychange',()=>mixer.focus(!document.hidden));
 
-  window.CityAmbience=Object.freeze({RATE, bedFor, synthesize, createMixer, mixer});
+  window.CityAmbience=Object.freeze({RATE, bedFor, synthesize, stepSample, createMixer, mixer});
 })();
