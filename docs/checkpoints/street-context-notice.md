@@ -1,0 +1,3 @@
+# Repeat street renderer recovery (DEV 2.20.5)
+On a second context loss after an in-place restore, the saved notice kind was still lost, while the previous restore had hidden its DOM element. The existing recovery prompt and controls now reappear if the same-kind notice is hidden; normal rendering and gameplay quality are unchanged.
+Proof: focused production-code regression (show/hide twice), and a scoped 393×852 Chromium fixture driving two real WEBGL_lose_context cycles plus trusted post-restore touch. The fixture seeds a disposable save and substitutes the expensive render/upload step only, so it does not validate hardware stability, performance, or the original iPhone freeze.

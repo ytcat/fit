@@ -434,7 +434,7 @@
     function hideNotice(){notice.hidden=true;R.waitArt?.setActive(false);}
     let noticeKind, noticePct = null;
     function paintNotice(kind, value = null) {
-      if (noticeKind !== kind) {
+      if (noticeKind !== kind || notice.hidden) {
         noticeKind = kind; noticePct = null;
         notice.dataset.phase = kind; notice.hidden = false;
         noticeTitle.textContent = noticeText(kind);

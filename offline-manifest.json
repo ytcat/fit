@@ -1,5 +1,5 @@
 {
-  "version": "v2204-20261202VISUAL2204",
+  "version": "v2205-20261202CONTEXT2205",
   "urls": [
     "./index.html",
     "./fight-iq-content.json",
@@ -59,7 +59,7 @@
     "./occlusion-guard.js?v=2026111302",
     "./club-world.js?v=20261123lang",
     "./club-interface.css?v=20261124lang",
-    "./version.js?v=20261202VISUAL2204",
+    "./version.js?v=20261202CONTEXT2205",
     "./club-interface.js?v=20261124lang",
     "./ringfighter-controls.css?v=2026111012",
     "./ringfighter-controls.js?v=2026111112",
@@ -172,7 +172,7 @@
     "./adventure/free-walk/fair-striker-game.js?v=20261201FairCabinets1",
     "./adventure/free-walk/fair-duck-game.js?v=20261130TinDuck2140",
     "./adventure/free-walk/fair-arcade-entry.js?v=20261201CityTouch1",
-    "./adventure/free-walk/free-walk.js?v=20261201CH1Gate",
+    "./adventure/free-walk/free-walk.js?v=20261202CONTEXT2205",
     "./adventure/adventure-ui.js?v=20261202TITLES2202",
     "./adventure/gloryland-map.js?v=20261201CH1Film",
     "./main-menu.css?v=20261201CityTouch1",
