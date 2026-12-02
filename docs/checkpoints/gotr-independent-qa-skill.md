@@ -18,3 +18,7 @@ The compact Chromium probe passed the fresh opening skip and a native joystick d
 
 - GOTR-0168. The story-card audit caught obsolete stand-in notices for the Docks and Brick’s rematch. Removed the two notices in all locales and asserted the story data alongside the existing fight venue checks.
 - GOTR-0169. A native touch in the delivery scene created a sound even with the app audio engine muted. The delivery now reads the same mute state as Settings. The phone layout regression verifies muted and unmuted taps.
+
+## Integrated gate correction
+
+The first integrated four-fix candidate kept Home open in the seeded old-bag browser fixture. The production Home guard correctly stopped the covered training renderer, so the fixture timed out waiting for the bag-break film. The fixture now closes Home as ordinary Adventure entry does. The other scene checks, including all three Fair films, passed. Rerun the full gate on the updated head.
