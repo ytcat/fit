@@ -1513,3 +1513,9 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Status** Candidate for DEV 2.20.1 in [PR #87](https://github.com/ytcat/fit/pull/87).
 - **Finding** The Docks card claims gloves are used, and the rematch card says its audience is a stand-in. The released scenarios already use a bare-knuckle Docks bout and a gym rematch with a ringside crowd.
 - **Acceptance** Remove the obsolete notices in all three languages. The existing goals and match settings still describe the current fights.
+
+### GOTR-0169 — Bruno’s delivery plays sounds while the game is muted
+
+- **Status** Candidate for DEV 2.20.1 in [PR #87](https://github.com/ytcat/fit/pull/87).
+- **Reproduction** Mute game audio and open a carton. A native touch still creates an audio oscillator because the delivery reads a retired mute flag.
+- **Acceptance** A carton tap creates no audio while the shared audio engine is muted. Unmuting restores its cue.

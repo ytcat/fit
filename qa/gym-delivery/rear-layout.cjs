@@ -36,6 +36,13 @@ const { serve, boot } = require('../free-walk-city/serve.cjs');
           return draw(scene,cam);
         };}
       };
+      app.audio.muted=true;
+      window.deliveryAudioVoices=0;
+      const createOscillator=AudioContext.prototype.createOscillator;
+      AudioContext.prototype.createOscillator=function(){
+        window.deliveryAudioVoices++;
+        return createOscillator.call(this);
+      };
       GymDelivery.open({lang:'en'});
     });
     const cartons=p.locator('dialog.gym-delivery[open] .gym-delivery-carton');
@@ -66,6 +73,11 @@ const { serve, boot } = require('../free-walk-city/serve.cjs');
     await cartons.nth(3).tap();
     assert.ok(await p.locator('.gym-delivery-inspect').isVisible());
     if(process.argv[2]) await p.screenshot({path:path.join(process.argv[2],'stockroom-open.png')});
+    assert.equal(await p.evaluate(()=>window.deliveryAudioVoices),0,'muted game audio silences a carton tap');
+    await p.evaluate(()=>{app.audio.muted=false;});
+    await cartons.nth(4).tap();
+    assert.ok(await p.evaluate(()=>window.deliveryAudioVoices)>0,'unmuting restores the carton sound');
+    await p.getByRole('button',{name:'Leave',exact:true}).tap();
     assert.deepEqual(errors,[]);
     console.log('PASS lower-right rear-view character, three phone sizes, all 24 carton hits and inspection');
   } finally { await browser.close();server.close(); }
