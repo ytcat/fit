@@ -124,6 +124,7 @@
    this.corner=window.FightCorner?.create(this);this.pose();
   }
   dispose(){
+   window.BrickVisual?.detach(this);
    this.restoreFirstBrickCamera();
    this.corner?.dispose();
    for(const coach of Object.values(this.coaches||{})){coach.root.scale.x=-1;if(coach.root.parent===this.cast)this.arena.group.add(coach.root);}this.cast?.parent?.remove(this.cast);
@@ -746,6 +747,7 @@
   if(mode!=='fight'){this.fightView=null;return setTarget.call(this,mode);}
   this.engine.technique='guard';setTarget.call(this,'rabbit');this.mode='fight';this.engine.targetMode='fight';this.engine.technique='fight';this.engine.animTime=0;this.engine.speed=1;this.engine.isPlaying=true;
   this.fightView=new FightArena(this,this.engine.fightOptions||{seed:Date.now()>>>0});this.fitCamera(this.engine.camera);this.fightView.update(0);
+  window.BrickVisual?.attach(this.engine,this.fightView);
  };
  TrainingArena.prototype.update=function(time,technique,combo){return this.mode==='fight'&&this.fightView?this.fightView.update(time):update.call(this,time,technique,combo);};
  TrainingArena.prototype.fitCamera=function(camera){

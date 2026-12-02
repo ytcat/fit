@@ -1027,6 +1027,7 @@
   // GOTR-0096: Fang the same way in the market street fight (bare hands, cast-market.js); the ringless venue dresses the Fighter.
   function castBrick(r, who = 'brick') {
     const e = window.app.engine, C = window.StoryCast;
+    if(who==='brick')window.BrickVisual?.prepare();
     try { if (C?.outfit && e.coach) C.outfit(e.coach, 'kit'); } catch (x) { console.warn('adventure', x); }
     try { r.restore = typeof C?.asOpponent === 'function' && (who === 'brick' || C.ids?.includes(who)) ? C.asOpponent(e, who) || null : null; } catch (x) { r.restore = null; console.warn('adventure', x); }
   }
