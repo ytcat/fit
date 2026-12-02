@@ -1495,3 +1495,27 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Status:** Candidate, not released.
 - **Owner feedback (2026-12-01):** Next mission from the Fair/Neon coast reports no walkable route even though the next fight is on the docks.
 - **Acceptance:** Produce a complete walkable path from the owner-region sample to the exact mission point; remain within the established expansion budget, retain short-route behavior and avoid any shortcut through buildings or water.
+
+### GOTR-0166 — Home runs the hidden 3D Training animation
+
+- **Status** Candidate for DEV 2.20.1 in [PR #87](https://github.com/ytcat/fit/pull/87).
+- **Reproduction** Open Home on a phone-sized Chromium profile with software rendering. Settings appears but taps time out while the training animation is still drawing behind Home.
+- **Acceptance** Home, Settings and the inline Adventure menu require no background 3D frames. Normal play resumes after choosing a mode. The phone browser regression observes the frame counter and uses touchscreen navigation.
+
+### GOTR-0167 — Failed Fair films leave the Chapter One route stranded
+
+- **Status** Candidate for DEV 2.20.1 in [PR #87](https://github.com/ytcat/fit/pull/87).
+- **Reproduction** Accept the exhibition and then simulate a renderer failure at either the departure or the morning film. The film closes with an uninitialized recovery callback and the next objective cannot start.
+- **Acceptance** The localized dialogue remains usable after either renderer failure. Departure records once, returning to Bruno still leads to morning mitts, and an ordinary successful film follows the same route.
+
+### GOTR-0168 — Chapter One cards still describe finished scenes as stand-ins
+
+- **Status** Candidate for DEV 2.20.1 in [PR #87](https://github.com/ytcat/fit/pull/87).
+- **Finding** The old bag card says the bag-break film is still to come, the Docks card claims gloves are used, and the rematch card says its audience is a stand-in. The route already has the bag-break film, a bare-knuckle Docks bout, and a gym rematch with a ringside crowd.
+- **Acceptance** Remove the obsolete notices in all three languages. Preserve the film and current fight settings.
+
+### GOTR-0169 — Bruno’s delivery plays sounds while the game is muted
+
+- **Status** Candidate for DEV 2.20.1 in [PR #87](https://github.com/ytcat/fit/pull/87).
+- **Reproduction** Mute game audio and open a carton. A native touch still creates an audio oscillator because the delivery reads a retired mute flag.
+- **Acceptance** A carton tap creates no audio while the shared audio engine is muted. Unmuting restores its cue.

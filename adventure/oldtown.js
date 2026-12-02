@@ -691,6 +691,10 @@
     const streetCut = id === 'dream_arrival' && FWalk()?.available?.();
     const until = streetCut ? OPENING_CUT : undefined; // GOTR-0122
     const chapterHeading=id==='dream_arrival'?chapterTitle(1):undefined;
+    const fallback=()=>{
+      const fb=SF().firstBrick(g);
+      conversation(g,s,[said(id,'intro',fb),said(id,'outro',fb)],()=>finish({id,skipped:true,fallback:true}));
+    };
     if (S && (S.sceneIds || []).includes(d.scene)) {
       if(window.StoryScenes?.playing===d.scene)return;
       rg()?.close?.();mark(d.scene);
@@ -699,10 +703,6 @@
         else finish(result);
       },until,chapterHeading});return;
     }
-    const fallback=()=>{
-      const fb=SF().firstBrick(g);
-      conversation(g,s,[said(id,'intro',fb),said(id,'outro',fb)],()=>finish({id,skipped:true,fallback:true}));
-    };
     if(chapterHeading)titleCard(chapterHeading,1900,fallback);else fallback();
   }
   // The cut ends at the bus stop, not on the map. A transient renderer/asset
@@ -1027,6 +1027,7 @@
   // GOTR-0096: Fang the same way in the market street fight (bare hands, cast-market.js); the ringless venue dresses the Fighter.
   function castBrick(r, who = 'brick') {
     const e = window.app.engine, C = window.StoryCast;
+    if(who==='brick')window.BrickVisual?.prepare();
     try { if (C?.outfit && e.coach) C.outfit(e.coach, 'kit'); } catch (x) { console.warn('adventure', x); }
     try { r.restore = typeof C?.asOpponent === 'function' && (who === 'brick' || C.ids?.includes(who)) ? C.asOpponent(e, who) || null : null; } catch (x) { r.restore = null; console.warn('adventure', x); }
   }

@@ -7,26 +7,34 @@ import re
 import time
 import urllib.request
 
-EXPECTED = {"browser", "node-0", "node-1", "node-2", "node-3", "validate"}
+NODE_AND_GATE = {"node-0", "node-1", "node-2", "node-3", "validate"}
+BROWSER_LANES = {
+    "Browser regressions (Chromium / interactive)": "browser-interactive",
+    "Browser regressions (Chromium / scenes)": "browser-scenes",
+}
 DONE = {"success", "failure", "timed_out", "action_required", "startup_failure",
         "cancelled", "neutral", "skipped", "stale"}
 
 
 def counts(jobs):
     latest = {}
+    legacy_browser = False
     for j in jobs:
         name = j.get("name", "")
         shard = re.fullmatch(r"regressions \(([0-3])\)", name)
+        if name == "Browser regressions (Chromium)":
+            legacy_browser = True
         k = (f"node-{shard[1]}" if shard else {
-            "Browser regressions (Chromium)": "browser", "validate": "validate"
+            **BROWSER_LANES, "Browser regressions (Chromium)": "browser", "validate": "validate"
         }.get(name))
         if k and j.get("id", 0) >= latest.get(k, {}).get("id", 0):
             latest[k] = j
-    conclusions = {k: latest.get(k, {}).get("conclusion") for k in sorted(EXPECTED)}
+    expected = NODE_AND_GATE | ({"browser"} if legacy_browser else set(BROWSER_LANES.values()))
+    conclusions = {k: latest.get(k, {}).get("conclusion") for k in sorted(expected)}
     passed = sum(v == "success" for v in conclusions.values())
     failed = sum(v in DONE and v != "success" for v in conclusions.values())
     return {"passed_jobs": passed, "failed_jobs": failed,
-            "remaining_jobs": len(EXPECTED) - passed - failed, "jobs": conclusions}
+            "remaining_jobs": len(expected) - passed - failed, "jobs": conclusions}
 
 
 def get_json(url):
@@ -41,7 +49,7 @@ def get_json(url):
 def report(run_id, sha, repo):
     root = f"https://api.github.com/repos/{repo}/actions/runs/{run_id}"
     run = get_json(root)
-    if run.get("head_sha") != sha or run.get("path") != ".github/workflows/lion-ci.yml":
+    if run.get("head_sha") != sha or run.get("path", "").split("@", 1)[0] != ".github/workflows/lion-ci.yml":
         raise SystemExit("Run is not the exact requested release head and gate workflow.")
     jobs = get_json(root + "/jobs?per_page=100&filter=latest")
     return {"commit": sha, "run": run_id, "attempt": run.get("run_attempt"),

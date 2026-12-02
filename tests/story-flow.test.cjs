@@ -18,6 +18,9 @@ const DREAM = ['dream_arrival', 'dream_gym_talk', 'first_brick', 'clean_gym', 'n
   assert.deepEqual(st.main.map(s => s.beat), [0, 1, 2, 'A', 3, 4, 5, 6, 7, 8, 9, 10, 11, undefined, undefined, undefined, 12]);
   assert.equal(F.find('clean_gym').side, undefined, 'the first shift is a main step');
   assert.equal(st.boss.id, 'brick'); assert.equal(F.chapters[1].coach, 'bruno');
+  assert.equal(F.find('night_bag').stand, undefined, 'the old bag has its bag-break film');
+  assert.equal(F.find('docks_fight').stand, undefined, 'the Docks has its actual bare-knuckle bout');
+  assert.equal(F.find('brick').stand, undefined, 'the rematch has the gym ring and fight-night audience');
   assert.deepEqual(F.state(g0(), 2).main.map(s => s.id), ['curb_footwork', 'clean_hands', 'kids_skateboard', 'rooftop_balloons', 'whistle_chase', 'grandma_groceries', 'crowd_circle', 'king_hyena']);
   for (const s of F.all(1)) if (!s.event && !s.boss) assert.ok(A.missions.some(m => m.id === s.id && m.chapter === 1), s.id + ' is a chapter-1 mission');
   for (const s of F.all(1).filter(s => s.event)) assert.ok(A.storyEvents.includes(s.id), s.id + ' is a story event');

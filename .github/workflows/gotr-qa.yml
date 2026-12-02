@@ -1,0 +1,159 @@
+name: GOTR phone QA and Pages smoke
+on:
+  pull_request:
+    paths:
+      - '.agents/skills/gotr-qa/**'
+      - '.github/workflows/gotr-qa.yml'
+      - 'version.js'
+  push:
+    branches: [main]
+    paths:
+      - 'version.js'
+      - '.github/workflows/gotr-qa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  phone:
+    if: github.event_name == 'pull_request'
+    name: Phone probe (${{ matrix.engine }})
+    runs-on: ubuntu-22.04
+    timeout-minutes: 17
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { engine: chromium, width: 375, height: 667, arrival: skip }
+          - { engine: webkit, width: 393, height: 852 }
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install pinned Playwright
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/gotr-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/gotr-tools/node_modules/.bin/playwright" install --with-deps "$ENGINE"
+          echo "NODE_PATH=$RUNNER_TEMP/gotr-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Enter Adventure with a fresh touch profile
+        env:
+          ENGINE: ${{ matrix.engine }}
+          WIDTH: ${{ matrix.width }}
+          HEIGHT: ${{ matrix.height }}
+          ARRIVAL: ${{ matrix.arrival }}
+        run: |
+          python3 -m http.server 8671 --bind 127.0.0.1 > "$RUNNER_TEMP/gotr-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          for attempt in {1..20}; do
+            if curl -fsS http://127.0.0.1:8671/version.js; then break; fi
+            sleep 0.25
+          done
+          arrival_args=()
+          if [[ -n "$ARRIVAL" ]]; then arrival_args+=(--arrival "$ARRIVAL"); fi
+          node .agents/skills/gotr-qa/scripts/probe.cjs --url http://127.0.0.1:8671/ \
+            --engine "$ENGINE" --width "$WIDTH" --height "$HEIGHT" "${arrival_args[@]}" \
+            --sha "$(git rev-parse HEAD)" --out "$RUNNER_TEMP/gotr-probe"
+      - name: Check 3D on WebKit's Linux display backend
+        if: matrix.engine == 'webkit'
+        continue-on-error: true
+        run: |
+          python3 -m http.server 8671 --bind 127.0.0.1 > "$RUNNER_TEMP/gotr-display-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          for attempt in {1..20}; do
+            if curl -fsS http://127.0.0.1:8671/version.js; then break; fi
+            sleep 0.25
+          done
+          xvfb-run -a node .agents/skills/gotr-qa/scripts/probe.cjs --url http://127.0.0.1:8671/ \
+            --engine webkit --headful --width 393 --height 852 --arrival natural \
+            --sha "$(git rev-parse HEAD)" --out "$RUNNER_TEMP/gotr-webkit-display"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gotr-${{ matrix.engine }}-touch-evidence
+          path: |
+            ${{ runner.temp }}/gotr-probe/
+            ${{ runner.temp }}/gotr-webkit-display/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  public:
+    name: Verify public DEV version
+    if: github.event_name == 'push' || github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 14
+    env:
+      PUBLIC_URL: https://ytcat.github.io/fit/
+      EXPECTED_HEAD: ${{ github.event.pull_request.base.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.EXPECTED_HEAD }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Match the live version to the release commit
+        run: |
+          temp="$RUNNER_TEMP/live-version.js"
+          attempts=1
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then attempts=36; fi
+          for ((i = 1; i <= attempts; i++)); do
+            if curl -fsS --max-time 10 "$PUBLIC_URL""version.js?verify=$GITHUB_RUN_ID-$i" -o "$temp" &&
+               cmp -s version.js "$temp"; then
+              printf 'Public version matches %s\n' "$EXPECTED_HEAD"
+              cat "$temp"
+              exit 0
+            fi
+            if (( i < attempts )); then sleep 10; fi
+          done
+          printf 'Public version differs from %s\n' "$EXPECTED_HEAD"
+          if [[ -f "$temp" ]]; then diff -u version.js "$temp"; fi
+          exit 1
+      - name: Verify public entry, offline files and changed runtime scripts
+        if: github.event_name == 'push'
+        run: |
+          check_file() {
+            curl -fsS --retry 3 --max-time 20 "$PUBLIC_URL$file?verify=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/live-file"
+            cmp "$file" "$RUNNER_TEMP/live-file"
+            printf 'Public file matches %s\n' "$file"
+          }
+          for file in index.html adventure-progress.js offline-worker.js offline-manifest.json; do check_file; done
+          while IFS= read -r -d '' file; do
+            case "$file" in
+              adventure/*.js|adventure/*.css) check_file ;;
+            esac
+          done < <(git diff --name-only --diff-filter=AM -z HEAD^ HEAD)
+      - uses: actions/setup-node@v6
+        if: github.event_name == 'push'
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install pinned Chromium
+        if: github.event_name == 'push'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/gotr-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/gotr-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/gotr-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Smoke the actual public game with a disposable profile
+        if: github.event_name == 'push'
+        run: |
+          version="$(sed -n "s/.*number:'\([^']*\)'.*/\1/p" version.js)"
+          node .agents/skills/gotr-qa/scripts/probe.cjs --url "$PUBLIC_URL?v=$version" \
+            --engine chromium --width 393 --height 852 --arrival natural \
+            --sha "$EXPECTED_HEAD" --out "$RUNNER_TEMP/gotr-public"
+          node -e 'const report=require(process.argv[1]); if(report.version.number!==process.argv[2]) process.exit(1)' \
+            "$RUNNER_TEMP/gotr-public/report.json" "$version"
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'push'
+        with:
+          name: gotr-live-dev-smoke
+          path: ${{ runner.temp }}/gotr-public/
+          if-no-files-found: ignore
+          retention-days: 7

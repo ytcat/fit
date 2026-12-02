@@ -62,7 +62,7 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
   fs.readFile(f, (err, data) => { if (err) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); r.end(data); }); });
 (async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r)); const url = `http://127.0.0.1:${server.address().port}/`;
-  const browser = await chromium.launch({ args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ executablePath: process.env.GOTR_CHROMIUM_EXECUTABLE, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
   try {
     const p = await browser.newPage({ viewport: { width: 402, height: 690 } }), errors = []; p.on('pageerror', x => errors.push(x.message));
     const wait = (f, a) => p.waitForFunction(f, a, { timeout: 300000 });
@@ -83,6 +83,8 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
         }
         if (!StoryFlow.playable(st.game(),'night_bag')) return 'night_bag must unlock before training';
         ringfighterGame.close();
+        // This seeded launch bypasses the normal menu selection, which closes Home before training.
+        document.querySelector('dialog.first-menu[open]')?.close();
         await AdventureOldTown.launch(ctx,'night_bag');
         return true;
       })(); });

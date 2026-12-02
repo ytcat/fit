@@ -1,0 +1,4 @@
+# Brick athlete visual candidate
+Local development candidate based on draft DEV 2.20.1 #87. Keep the established Brick head, broad shoulders/back/chest, tapered wrist/glove fit, and rounded calf with flexible boot cuff. Story opponents identified as Brick use the approved art in the first fight and rematch. On art load/parse failure the stock Brick stays playable. The mesh follows stock joints; no changes to hit boxes, balance, narrative or saved progress.
+ 
+Run focused tests and verify exact draft in the public entry point or designated preview before release. Visual tests using the seeded fixture are not physical iPhone testing nor a fully played chapter. Otto independent evidence applies to base #87, not this new commit. Do not erase passes; recheck changed fights, affected startup/asset loading, exit/retry, and exact release gate.

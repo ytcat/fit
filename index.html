@@ -98,7 +98,7 @@
   <script src="./occlusion-guard.js?v=2026111302"></script>
   <script src="./club-world.js?v=20261123lang"></script>
   <link rel="stylesheet" href="./club-interface.css?v=20261124lang" />
-  <script src="./version.js?v=20261201CH1Gate2200"></script>
+  <script src="./version.js?v=20261202CH1QA2201"></script>
   <script src="./club-interface.js?v=20261124lang" defer></script>
   <link rel="stylesheet" href="./ringfighter-controls.css?v=2026111012" />
   <script src="./ringfighter-controls.js?v=2026111112" defer></script>
@@ -158,6 +158,7 @@
   <script src="./adventure/story/overnight-core.js?v=20261201ChapterOne" defer></script>
   <script src="./adventure/story/market-core.js?v=20261201CH1Gate" defer></script>
   <script src="./adventure/story/paws.js?v=20261122pp2" defer></script>
+  <script src="./adventure/story/brick-athlete.js?v=20261202athlete1" defer></script>
   <script src="./adventure/story/story-cast.js?v=20261201FairBrickRun1" defer></script>
   <script src="./adventure/story/cast-market.js?v=20261201FairBrickRun1" defer></script>
   <script src="./adventure/story/cast-docks.js?v=2026112901" defer></script>
@@ -183,10 +184,10 @@
   <script src="./adventure/story/gym-fight.js?v=20261201CH1Film" defer></script>
   <script src="./adventure/story/mop-core.js?v=20261122night" defer></script>
   <script src="./adventure/story/gym-delivery-art.js?v=20261129lockertrim" defer></script>
-  <script src="./adventure/story/gym-delivery.js?v=20261130rd205" defer></script>
+  <script src="./adventure/story/gym-delivery.js?v=20261202CH1QA2201" defer></script>
   <script src="./adventure/story/mop-game.js?v=20261123lang" defer></script>
-  <script src="./adventure/story-flow.js?v=20261201CH1Film" defer></script>
-  <script src="./adventure/oldtown.js?v=20261201CH1Film" defer></script>
+  <script src="./adventure/story-flow.js?v=20261202CH1QA2201" defer></script>
+  <script src="./adventure/oldtown.js?v=20261202CH1QA2201" defer></script>
   <script src="./adventure/free-walk/free-walk-core.js?v=20261201CH1Film" defer></script>
   <script src="./adventure/free-walk/free-walk-look.js?v=20261125wt1" defer></script>
   <script src="./adventure/free-walk/city-storefronts.js?v=20261127city2" defer></script>
@@ -944,6 +945,8 @@
         const wall = this.clock.getDelta(), delta = this.framePace ? this.framePace(arguments[0], wall) : wall;
         if(window.ringfighterGame?.isModalOpen)this.isPlaying=false;
         if(document.hidden)return;
+        // Home is an opaque, static screen. Do not run the hidden training scene behind its buttons.
+        if(document.querySelector?.('dialog.first-menu[open]'))return;
         // The welcome name card covers the game: keep the last frame instead of re-rendering ~0.5 M triangles behind it every
         // frame (it starved taps on slow devices; PR #38 Chromium touch gate, story-clean-gym). Rendering resumes when it closes.
         if(this.lastRenderStamp&&document.querySelector?.('dialog.career-welcome[open]'))return;

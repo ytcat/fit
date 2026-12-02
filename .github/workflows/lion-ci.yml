@@ -163,8 +163,10 @@ jobs:
           node qa/stage-hud/notice-lanes.cjs
           node qa/lion-menu/options-touch.cjs
           node qa/first-menu/always-home.cjs
+          node qa/gym-delivery/rear-layout.cjs
           node qa/free-walk-city/otto-shop-ui-stub.cjs
           node qa/free-walk-city/fair-story-handoff-fixture.cjs
+          node qa/free-walk-city/fair-story-handoff-fixture.cjs --renderer-failure
       - name: Run browser story, cinematics and shop regressions (no skips)
         if: ${{ !cancelled() && matrix.lane == 'scenes' && steps.chromium-ready.outcome == 'success' }}
         shell: bash

@@ -64,7 +64,7 @@
     let audio=null;
     function sound(kind){
       try{
-        const A=root.AudioContext||root.webkitAudioContext;if(!A||root.app?.muted||root.SoundManager?.muted)return;
+        const A=root.AudioContext||root.webkitAudioContext;if(!A||root.app?.audio?.muted)return;
         audio??=new A();audio.resume().catch(()=>{});const now=audio.currentTime;
         (kind==='match'?[440,659]:kind==='miss'?[190,133]:[216]).forEach((freq,i)=>{
           const a=audio.createOscillator(),v=audio.createGain(),t=now+i*.09;a.type=kind==='open'?'triangle':'sine';

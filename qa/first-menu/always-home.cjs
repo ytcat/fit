@@ -29,6 +29,12 @@ const args={viewport:{width:393,height:852},isMobile:true,hasTouch:true,deviceSc
    assert.equal(await p.evaluate(()=>window._firstShown),'first-menu');
    assert.equal(await p.evaluate(()=>!!window._pickerAppeared),false);
    assert.equal(await p.locator('dialog.career-welcome').count(),0);
+   const rendered=await p.evaluate(async()=>{
+    const renderer=window.app.engine.renderer,first=renderer.info.render.frame;
+    for(let i=0;i<6;i++)await new Promise(resolve=>requestAnimationFrame(resolve));
+    return renderer.info.render.frame-first;
+   });
+   assert.equal(rendered,0,'the static Home modal does not render the hidden 3D scene');
    assert.equal(await p.evaluate(()=>document.activeElement.classList.contains('first-menu-art')),true,'no action is highlighted on open');
    await p.keyboard.press('Tab');
    assert.equal(await p.evaluate(()=>document.activeElement.dataset.entry),'adventure','the first keyboard Tab still reaches Adventure');
