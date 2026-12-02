@@ -241,7 +241,7 @@
       for (let k = 1; k <= count; k++) { const d = total * k / (count + 1); let i = 1; while (i < seg.length - 1 && seg[i] < d) i++; const f = (d - seg[i - 1]) / ((seg[i] - seg[i - 1]) || 1); out.push([pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i][1] + (pts[i][1] - pts[i - 1][1]) * f]); }
       return out;
     }
-    let routeTimers = [], routeGroup = null, routeMarks = [];
+    let routeTimers = [], routeGroup = null, routeMarks = [], focusPending = false;
     const navigationCssHeight={value:1};
     function readableGroundDots(material){
       material.onBeforeCompile=shader=>{
@@ -280,7 +280,7 @@
       selectedMission=point&&step?{id,step}:null;
       const found=point&&navigation?.preview(point);
       previewRoute=found?{...found,id,story:!!step,step,requested:{x:point.x,z:point.z}}:null;
-      previewError=!previewRoute;repaintNavigation();drawPreview(true);
+      previewError=!previewRoute;focusPending=!!previewRoute&&!map;repaintNavigation();drawPreview(true);
     }
     function repaintNavigation(){
       if(!navigation)return;
@@ -606,7 +606,11 @@
       stage.prepend(renderer.domElement);
       scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(30, 1, 2, 1600);
       Object.assign(cam, home());
-      setTime(time); resize(); if(navigation&&previewRoute)drawPreview(true); status.remove();
+      setTime(time); resize();
+      // Reopening the map shows the same city overview, so the player can
+      // still browse other pins. Only a new, early selection asks us to fit.
+      if(focusPending){focusPending=false;drawPreview(true);}
+      status.remove();
       window.addEventListener('resize', resize);
       // Owner rule: the map is never stretched. Re-fit whenever the map box changes size (sheet expand/collapse, rotation, browser bars).
       if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(() => resize()); ro.observe(stage); stage.__ro = ro; }
