@@ -281,8 +281,7 @@
           { t: 0, x: 4.3, z: -2.1, face: [5.6, -2.5], act: 'box' },
           { t: 36.4, act: 'idle', face: 'fighter', look: 'fighter' },
           { t: 37, x: 4.3, z: -2.1 },
-          { t: 39.4, x: K[0], z: K[1], face: 'fighter', arms: { L: 'pound', R: 'pound' } },
-          { t: 42.2, arms: { L: 'pound', R: 'point' } }
+          { t: 39.4, x: K[0], z: K[1], face: 'fighter', arms: {} }
         ] }
       },
       props: {},
@@ -369,6 +368,20 @@
 
   /** More scenes from another file (market-core.js, beats 5-7, GOTR-0096): they play through the same player. */
   const register = (more, vars) => { Object.assign(scenes, more); if (vars) Object.assign(variants, vars); return Object.keys(scenes); }; // vars: { id: { outcome: scene } } (docks-core.js)
-  const api = { scenes, variant, withCity, groundAt, BUS_STOP, sample, validate, holdAfter, camera, actor, prop, EASE, SETTLE, RIGS, register, get ids() { return Object.keys(scenes); }, places: { DOOR, GYM, F, B, K } };
+  // Civilian performance for the last line in the first gym talk only.
+  // Visual time keeps running during a subtitle hold; scene time does not.
+  function brickTalkPose(clock, age = -1) {
+    const ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+    const beat = ease((age - .09) / .37) * (1 - ease((age - .64) / .54));
+    const breath = Math.sin(clock * 1.62), shift = .020 * Math.sin(clock * .88 + .5);
+    return {
+      arms: { L: 'hang', R: 'hang' },
+      reach: { L: [-.322, 1.06 + .011 * breath, .12],
+               R: [ .331 - .041 * beat, 1.11 + .183 * beat + .012 * breath, .16 + .184 * beat] },
+      shift: shift + .019 * beat, hipYaw: -.44 * shift, twist: .65 * shift - .045 * beat,
+      lean: .026 + .027 * beat, nod: .18 * beat
+    };
+  }
+  const api = { scenes, variant, withCity, groundAt, BUS_STOP, sample, validate, holdAfter, camera, actor, prop, brickTalkPose, EASE, SETTLE, RIGS, register, get ids() { return Object.keys(scenes); }, places: { DOOR, GYM, F, B, K } };
   if (typeof module !== 'undefined') module.exports = api; else window.DreamCore = api;
 })();
