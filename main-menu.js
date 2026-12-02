@@ -242,6 +242,18 @@
       if(oldScene)dialog.querySelector('.first-menu-choices').replaceWith(choices);
       else dialog.replaceChildren(scene, choices);
     }
+    dialog.querySelector('.first-menu-version')?.remove();
+    const version = window.APP_VERSION?.number;
+    if (page === 'home' && typeof version === 'string' && version) {
+      const badge = make('span', 'first-menu-version');
+      const caption = ({ he: 'גרסה', ru: 'Версия' })[lang] || 'Version';
+      const accessible = make('span', 'first-menu-version-label', caption + ' ' + version);
+      accessible.dir = 'auto';
+      const display = make('bdi', '', 'v' + version);
+      display.setAttribute('aria-hidden', 'true');
+      badge.append(accessible, display);
+      dialog.append(badge);
+    }
     dialog.dataset.menuPage = page;
     dialog.classList.toggle('first-menu-settings-open', page === 'settings');
     if (focus) (back || dialog.querySelector('.first-menu-art'))?.focus({preventScroll:true});
