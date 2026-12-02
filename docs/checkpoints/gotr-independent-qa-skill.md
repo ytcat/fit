@@ -15,3 +15,5 @@ Next. Verify the new Actions jobs, run the independent Chapter One route using a
 ## Browser validation tiers
 
 The compact Chromium probe passed the fresh opening skip and a native joystick drag. Headless Linux WebKit passed Home and Adventure but did not reach film playback in its initial probe. GitHub then cancelled the macOS job before execution because its runner configuration was unsupported. This leaves WebKit startup as a required check and adds a separately reported Linux display-backend 3D diagnostic. Physical iPhone validation remains open.
+
+- GOTR-0168. The story-card audit caught obsolete stand-in notices for the Docks and Brick’s rematch. Removed the two notices in all locales and asserted the story data alongside the existing fight venue checks.

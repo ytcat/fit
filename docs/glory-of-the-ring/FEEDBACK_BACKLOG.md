@@ -1507,3 +1507,9 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Status** Candidate for DEV 2.20.1 in [PR #87](https://github.com/ytcat/fit/pull/87).
 - **Reproduction** Accept the exhibition and then simulate a renderer failure at either the departure or the morning film. The film closes with an uninitialized recovery callback and the next objective cannot start.
 - **Acceptance** The localized dialogue remains usable after either renderer failure. Departure records once, returning to Bruno still leads to morning mitts, and an ordinary successful film follows the same route.
+
+### GOTR-0168 — The story card describes the Docks and rematch as stand-ins
+
+- **Status** Candidate for DEV 2.20.1 in [PR #87](https://github.com/ytcat/fit/pull/87).
+- **Finding** The Docks card claims gloves are used, and the rematch card says its audience is a stand-in. The released scenarios already use a bare-knuckle Docks bout and a gym rematch with a ringside crowd.
+- **Acceptance** Remove the obsolete notices in all three languages. The existing goals and match settings still describe the current fights.
