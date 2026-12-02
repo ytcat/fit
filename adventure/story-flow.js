@@ -38,7 +38,7 @@
       S('night_bag', L('The old bag', 'השק הישן', 'Старый мешок'),
         L('Still night. Hit the old heavy bag like you mean it.', 'עדיין לילה. הכו בשק הכבד הישן ברצינות.', 'Всё та же ночь. Бей старый тяжёлый мешок всерьёз.'),
         L('Hit the old heavy bag so hard the chain snapped.', 'הכיתם בשק הישן כל כך חזק שהשרשרת נקרעה.', 'Бил старый мешок так, что лопнула цепь.'),
-        { who: 'fighter', beat: 4, stand: L('the bag-break scene is still to come', 'סצנת השק הנופל עוד תגיע', 'сцена падения мешка ещё впереди') }),
+        { who: 'fighter', beat: 4 }),
       S('dream_apology', L('Owning up', 'לקחת אחריות', 'Признание'),
         L('The bag is on the floor. Tell Bruno before he finds it.', 'השק על הרצפה. ספרו לברונו לפני שהוא ימצא.', 'Мешок на полу. Скажи Бруно, пока он сам не нашёл.'),
         L('Told Bruno what happened and set out to ask Otto for a price.', 'סיפרתם לברונו מה קרה ויצאתם לברר מחיר אצל אוטו.', 'Рассказал Бруно, что случилось, и пошёл узнать цену у Отто.'),
