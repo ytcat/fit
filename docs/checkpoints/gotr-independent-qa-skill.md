@@ -1,0 +1,3 @@
+# Independent game QA skill
+2026-12-02. Separate QA-only branch wip/gotr-independent-qa-skill. No game runtime changes or deployment. Initial baseline read from main version.js (2.20.0), AGENTS.md, handoff, backlog, story-flow and existing menu/mop tests.
+Includes agent skill, oracle, report template and standalone browser probe. Next: run probe against exact candidate with installed Playwright/WebKit and Chromium, review artifacts, use agent to play story via real controls, then add verified regression tests. Browser run and physical iPhone validation not performed in connector-only editing session. No bug statuses changed. Do not merge as a release without required checks. Branch history is the durable checkpoint.
