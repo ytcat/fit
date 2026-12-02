@@ -60,7 +60,7 @@ const {CareerStore}=require('../../career-progress.js');
    // worker can take over 25s of wall time for five metres of simulation.
    // Keep the exact same native action and require the live scene: a genuine
    // stuck walk fails rather than being accepted from a loose fallback state.
-   await p.waitForFunction(()=>!FreeWalk.playing&&DreamScenes.playing==='dream_gym_talk',null,{timeout:75000,polling:100});
+   await p.waitForFunction(()=>!FreeWalk.playing&&DreamScenes.playing==='dream_gym_talk',null,{timeout:tier==='high'?75000:25000,polling:100});
   } catch(error) {
    console.error('Bruno entry state',Math.round(performance.now()-started)+'ms',await p.evaluate(()=>({walk:FreeWalk.snapshot()?.s,yaw:FreeWalk.snapshot()?.yaw,scene:DreamScenes.playing})));
    throw error;
