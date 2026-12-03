@@ -14,6 +14,11 @@
 (() => {
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Core = () => window.DreamCore, Cast = () => window.StoryCast, Pose = () => window.DreamPose;
   const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, smooth = t => { t = clamp(t); return t * t * (3 - 2 * t); };
+  const GRAPHICS_PAUSED = {
+    en: 'Graphics paused. The scene will continue if the picture returns. If it stays blank, reload the page.',
+    he: 'התצוגה נעצרה. הסצנה תמשיך כשהתמונה תחזור. אם המסך נשאר ריק, רעננו את הדף.',
+    ru: 'Изображение приостановлено. Сцена продолжится, когда оно вернётся. Если экран остаётся пустым, обновите страницу.'
+  };
   const W = { en: { skip: 'Skip', next: 'Tap to continue', you: 'Fighter', buy: 'Buy · {p} ◈' }, he: { skip: 'דילוג', next: 'הקישו להמשך', you: 'הלוחם', buy: 'לקנות · {p} ◈' }, ru: { skip: 'Пропустить', next: 'Нажмите, чтобы продолжить', you: 'Боец', buy: 'Купить · {p} ◈' } };
   const lang = () => W[window.app?.lang] ? window.app.lang : 'en';
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -50,7 +55,10 @@
       else if (BARE.includes(a.rig)) who.push(a.rig);
     }
     if (scene0.finaleStage === 'outro') who.push('bulldog', 'rabbit', { who: e?.coach?.species === 'rabbit' ? 'rabbit' : 'lion', wraps: true });
-    try { P.prefetch(who, { prio }); } catch (x) { /* paws are optional */ }
+    try {
+      if (scene0.gymHanging && e?.coach?.species === 'lion') P.prefetch('lion', { shapes: ['open'], prio: 0 });
+      P.prefetch(who, { prio });
+    } catch (x) { /* paws are optional */ }
   }
   const MARKET_MODELS = ['hazelStall', 'tree', 'props', 'marketProps'], FILM_PIXELS = 1920 * 1080 * 1.2;
   /** Story characters in a film that have an authored head model (cast-market.js: Fang, Mrs. Hazel, Coach Bruno); the apology film
@@ -117,6 +125,8 @@
     const buyBtn = el('button', 'dream-buy', w.buy.replace('{p}', price)); buyBtn.type = 'button'; buyBtn.hidden = true;
     Object.assign(buyBtn.style, { position: 'absolute', insetInlineStart: '50%', transform: 'translateX(-50%)', bottom: 'max(10px, env(safe-area-inset-bottom))', minHeight: '44px', padding: '0 22px', border: '0', borderRadius: '22px', background: 'var(--gr-gold,#f4c152)', color: '#16120a', font: 'inherit', fontSize: '16px', fontWeight: '800', letterSpacing: '.02em', cursor: 'pointer', zIndex: '2', touchAction: 'manipulation' });
     d.append(host, el('div', 'story-vignette'), el('div', 'dream-bar dream-bar-top'), el('div', 'dream-bar dream-bar-bottom'), fade, busy, sub, skip, buyBtn); document.body.append(d);
+    const graphicsNote = el('p', 'dream-context-status', GRAPHICS_PAUSED[lang()]);
+    graphicsNote.hidden = true; graphicsNote.dir = 'auto'; graphicsNote.setAttribute('role','status'); d.append(graphicsNote);
     const paintChapter=window.AdventureOldTown?.mountChapterHeading(d,opts.chapterHeading);
 d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.focus({ preventScroll: true });
     const run = { id, closed: false, t: 0, clock: 0, ack: -1, waiting: false, shot: 0, lineIndex: -1, phase: 'load', mapT: 0, bought: !!opts.owned, buying: false };
@@ -125,6 +135,32 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
     let overnightStage = null;
     let finale = null, scenic = null, set = null, scene = null, camera = null, borrowed = [], rigs = {}, stageMove = null, oldFit = null, blobs = [], floorBag = null, map = null, mapScene = null, mapCam = null, lineKey = '', lineAt = 0, ended = false, props = null, gymBagBase = null;
     let ottoVisual = null, ottoWasDrawn = false, ratioWas = null;
+    const canvas = e.renderer.domElement, lostContext = () => e.renderer.getContext?.()?.isContextLost?.() === true;
+    let waitOnGraphics = null, endTimer = null, firstFrameAfterRestore = false;
+    function setGraphicsPaused(paused) {
+      run.graphicsLost = paused;
+      graphicsNote.hidden = !paused;
+      d.toggleAttribute('data-graphics-lost', paused);
+      skip.disabled = buyBtn.disabled = paused;
+      if (paused && endTimer !== null) { clearTimeout(endTimer); endTimer = null; ended = false; }
+    }
+    function onGraphicsLost(ev) { ev.preventDefault(); if (!run.closed) setGraphicsPaused(true); }
+    function onGraphicsRestored() {
+      if (run.closed || !run.graphicsLost || lostContext()) return;
+      firstFrameAfterRestore = true;
+      // The GPU environment target isn't an uploaded image; rebuild at the
+      // same quality that was active before the context went away.
+      if (rlook?.isHigh) {
+        try { rlook.high(false); rlook.high(true); } catch (error) { console.warn('restore film lighting', error); }
+      }
+      if (lostContext()) return;
+      setGraphicsPaused(false);
+      waitOnGraphics?.(); waitOnGraphics = null;
+    }
+    canvas.addEventListener('webglcontextlost', onGraphicsLost);
+    canvas.addEventListener('webglcontextrestored', onGraphicsRestored);
+    if (lostContext()) setGraphicsPaused(true);
+
     function releaseOtto() {
       try { ottoVisual?.detach(); } catch (x) { console.warn('otto art cleanup', x); }
       ottoVisual = null; ottoWasDrawn = false;
@@ -144,6 +180,11 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
     run.finish = finish;
     function cleanup() {
       if (e.fightIQDemo === run) e.fightIQDemo = null;
+      canvas.removeEventListener('webglcontextlost', onGraphicsLost);
+      canvas.removeEventListener('webglcontextrestored', onGraphicsRestored);
+      if(endTimer !== null){clearTimeout(endTimer);endTimer=null;}
+      waitOnGraphics?.(); waitOnGraphics = null;
+
       releaseOtto();
       finale?.dispose?.(); finale = null;
       scenic?.dispose(); scenic = null;
@@ -168,20 +209,20 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       if (run.closed) return;
       if (id === 'dream_opening' && run.phase !== 'load' && run.t < scene0.duration - 1.3 && !run.skipping) { run.skipping = true; run.phase = 'play'; fade.style.opacity = '0'; run.t = scene0.duration - 1.2; for (const c of Object.values(rigs)) Pose().reset(c); } else finish({ skipped: true }); };
     const advance = () => {
-      if (!scene0.tap || run.phase !== 'play') return; const i = run.lineIndex; if (i < 0 || i <= run.ack || !scene0.lines[i].hold) return;
+      if (run.graphicsLost || lostContext() || !scene0.tap || run.phase !== 'play') return; const i = run.lineIndex; if (i < 0 || i <= run.ack || !scene0.lines[i].hold) return;
       run.ack = i; run.waiting = false;
       const next = scene0.lines[i + 1];
       // Gym films stage action after the closing subtitle. Other conversation films retain their existing tap-to-close behavior.
       if (!scene0.playDialogueGaps && (next || !scene0.playTailAfterDialogue)) run.t = Math.max(run.t, next ? next.t : scene0.duration);
     };
-    const onKey = ev => { if (ev.key === 'Escape') { ev.preventDefault(); if(!run.buying)finish({ skipped: true }); } else if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); advance(); } };
+    const onKey = ev => { if (ev.key === 'Escape') { ev.preventDefault(); if(!run.buying&&!run.graphicsLost&&!lostContext())finish({ skipped: true }); } else if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); advance(); } };
     window.addEventListener('keydown', onKey);
-    d.addEventListener('cancel', ev => { ev.preventDefault(); if(!run.buying)finish({ skipped: true }); });
-    skip.addEventListener('click', ev => { ev.stopPropagation(); if(!run.buying)skipNow(); }); skip.addEventListener('pointerdown', ev => ev.stopPropagation());
+    d.addEventListener('cancel', ev => { ev.preventDefault(); if(!run.buying&&!run.graphicsLost&&!lostContext())finish({ skipped: true }); });
+    skip.addEventListener('click', ev => { ev.stopPropagation(); if(!run.buying&&!run.graphicsLost&&!lostContext())skipNow(); }); skip.addEventListener('pointerdown', ev => ev.stopPropagation());
     d.addEventListener('pointerdown', advance);
     buyBtn.addEventListener('pointerdown', ev => ev.stopPropagation());
     buyBtn.addEventListener('click', async ev => {
-      ev.stopPropagation(); if (run.closed || run.bought || run.buying) return; run.buying = true;
+      ev.stopPropagation(); if (run.closed || run.graphicsLost || lostContext() || run.bought || run.buying) return; run.buying = true;
       let ok = false; try { ok = typeof opts.onBuy === 'function' ? !!(await opts.onBuy()) : true; } catch (x) { console.warn('dream buy', x); }
       run.buying = false; if(run.closed)return; buyBtn.hidden = true;
       if (ok) { run.bought = true; run.ack = Math.max(run.ack, scene0.lines.reduce((n, q, i) => q.t <= scene0.buy.t ? i : n, -1)); } else finish({ skipped: true, bought: false });
@@ -202,7 +243,11 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
     const nextWait = !city ? null : id === 'dream_apology' ? city.ready(undefined, MARKET_MODELS) : /^dream_gym/.test(scene0.set) ? city.ready(undefined, ['ringProps']) : null;
     // the authored heads (cast-market.js: Fang, Mrs. Hazel): waited for (at most 5 s) when they are in the film or in the next one
     const heads = headIds(scene0, id), headWait = heads.length ? Promise.all(heads.map(r => window.StoryCast.market.heads[r].ready(5000))).catch(() => null) : null;
-    Promise.all([window.StorySets.ready(), cityWait, headWait, nextWait && nextWait.catch(() => null)]).then(([, city]) => new Promise(r => requestAnimationFrame(() => r(city)))).then(city => {
+    Promise.all([window.StorySets.ready(), cityWait, headWait, nextWait && nextWait.catch(() => null)]).then(([, city]) => new Promise(r => requestAnimationFrame(() => r(city)))).then(async city => {
+      if (!run.closed && (run.graphicsLost || lostContext())) {
+        setGraphicsPaused(true);
+        await new Promise(resolve => { waitOnGraphics = resolve; });
+      }
       if (run.closed) return;
       scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(36, 1, .1, 260);
       const street = scene0.set === 'dream_street' && !!e.renderer.shadowMap; const kind = run.kind = street ? 'street' : 'look', wasLow = quality === 'auto' && autoLow[kind]; hi = street && quality !== 'low' && !wasLow; if (wasLow) run.quality = 'low (auto)';
@@ -312,7 +357,8 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       return { yaw, pitch: Math.atan2(to.y - from.y, Math.hypot(dx, dz)) };
     }
     function frame(delta) {
-      if (run.closed) return;
+      if (run.closed || run.graphicsLost || lostContext()) return;
+      if (firstFrameAfterRestore) { firstFrameAfterRestore = false; delta = 0; }
       const realtime = Math.min(Math.max(delta || 0, 0), .05), dt = realtime * (opts.timeScale || 1); run.clock += dt;
       paintChapter?.(run.skipping||run.t>2?-1:run.clock);
       if (run.phase === 'map') return mapFrame(dt);
@@ -450,7 +496,14 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       if (e.renderer.shadowMap?.enabled) e.renderer.shadowMap.needsUpdate = true;
       e.renderer.render(scene, camera);
       const info = e.renderer.info.render; lastStats = { phase: 'play', calls: info.calls, triangles: info.triangles, set: set.stats(), shot: run.shot, quality: run.quality || quality, shadows: !!(hi && set.sun?.castShadow), ...(life ? { life: life.stats() } : {}), ...(o.city ? { city: o.city.stats() } : {}) };
-      if (s.done && !ended) { ended = true; setTimeout(() => finish({ skipped: !!run.skipping }), 250); }
+      if (s.done && !ended) {
+        ended = true;
+        endTimer = setTimeout(() => {
+          endTimer = null;
+          if (run.graphicsLost || lostContext()) { ended = false; return; }
+          finish({ skipped: !!run.skipping });
+        }, 250);
+      }
     }
     /** This device cannot keep up: contact shadows only, no street people and birds (clouds and litter stay). */
     function lowQuality() { hi = false; rlook?.high(false); if (set?.sun) set.sun.castShadow = false; e.renderer.shadowMap.enabled = false; life?.level(1); for (const b of blobs) b.mesh.material.opacity = .6; run.quality = 'low (auto)'; autoLow.street = true; rewarm(); }

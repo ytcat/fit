@@ -1,0 +1,44 @@
+name: Film graphics and first street frame
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'adventure/story/dream-scenes.js'
+      - 'adventure/story/dream.css'
+      - 'adventure/free-walk/free-walk.js'
+      - 'qa/perf/film-context-native.cjs'
+      - 'qa/perf/street-first-frame.cjs'
+      - '.github/workflows/cinematic-graphics-handoff.yml'
+permissions:
+  contents: read
+jobs:
+  graphics-state:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [en, he, ru, street]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Install pinned Chromium
+        run: |
+          tools="$RUNNER_TEMP/fit-playwright"
+          npm install --prefix "$tools" --no-save playwright@1.56.1
+          "$tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$tools/node_modules" >> "$GITHUB_ENV"
+      - name: Check current shader context or first street frame
+        env:
+          CASE: ${{ matrix.case }}
+        run: |
+          if [[ "$CASE" == street ]]; then
+            node qa/perf/street-first-frame.cjs
+          else
+            node qa/perf/film-context-native.cjs "$CASE"
+          fi

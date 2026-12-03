@@ -10,8 +10,19 @@ const out=process.argv[2]||'/tmp/gotr-heavy-bag-proof';
   {
    const p=await b.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block'}),errors=[];
    p.on('pageerror',e=>errors.push(e.message));p.on('crash',()=>console.error('Chromium crashed'));
+   const cold=process.argv.includes('--cold-open-paw');
+   if(cold)await p.addInitScript(()=>{
+    const post=Worker.prototype.postMessage,held=[];
+    Worker.prototype.postMessage=function(job,...rest){
+     if(job?.species==='lion'&&!job.wraps&&job.shape!=='relaxed'&&!window.bagOpenPawReleased){held.push(()=>post.call(this,job,...rest));return;}
+     return post.call(this,job,...rest);
+    };
+    window.releaseBagOpenPaw=()=>{window.bagOpenPawReleased=true;for(const send of held.splice(0))send();};
+   });
    await p.goto('http://127.0.0.1:'+s.address().port+'/?gfx=low',{waitUntil:'commit',timeout:180000});
    await p.waitForFunction(()=>window.ringfighterGame&&window.app?.engine.coach?.anatomy&&window.DreamCore?.scenes.dream_new_bag,null,{timeout:150000});
+   await p.evaluate(slow=>Paws.prefetch('lion',{shapes:slow?['relaxed']:['open'],prio:0}),cold);
+   await p.waitForFunction(slow=>slow?Paws.isReady('lion','relaxed',false)&&!Paws.isReady('lion','open',false):Paws.isReady('lion','open',false),cold,{timeout:30000});
    console.error('Heavy bag cutscene booted');
    await p.evaluate(()=>{
     document.querySelectorAll('dialog[open]').forEach(x=>x.close());
@@ -56,6 +67,13 @@ const out=process.argv[2]||'/tmp/gotr-heavy-bag-proof';
     const {img,...row}=sample; rows.push(row);
     fs.writeFileSync(out+'/bag-'+sample.sample+'.jpg',Buffer.from(img.split(',')[1],'base64'));
     console.error(JSON.stringify({sample:row.sample,t:row.t,calls:row.calls}));
+    if(target===2.1){
+     assert.equal(row.hands.fighterR[0].shape,cold?'relaxed':'open','exercise the real tested carry silhouette');
+     if(cold){
+      await p.evaluate(()=>window.releaseBagOpenPaw());
+      await p.waitForFunction(()=>Paws.isReady('lion','open',false),null,{timeout:30000});
+     }
+    }
    }
    fs.writeFileSync(out+'/state.json',JSON.stringify({rows,errors},null,2));await p.close();
    assert.deepEqual(errors,[]);
