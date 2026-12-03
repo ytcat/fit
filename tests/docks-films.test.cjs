@@ -23,12 +23,33 @@ assert.strictEqual(D.scenes.dream_docks.actors.hook.rig, 'rourke');
 const prize = +read('game-domain.js').match(/docks_fight:(\d+)/)[1];
 assert.ok(D.scenes.dream_docks_after.lines[0].text.en.includes(String(prize)), 'purse line must name ' + prize);
 
-// The interruption is off-camera and doesn't name Kai or Fang; losing doesn't play it.
+// Keep the mystery: only a generic label and a partial face are shown after
+// a win; fighter looks before the stranger retreats, and the loss is unchanged.
 const docksWin=D.variants.dream_docks_after.win, docksLoss=D.variants.dream_docks_after.loss;
-assert.equal(docksWin.lines.at(-1).text.he, 'היית אמור לסגור את זה מהר.');
-assert.equal(docksWin.lines.at(-1).who, 'offscreen');
-assert.equal(C.sample(docksWin,9.1).actors.offscreen.act, 'off');
-assert.ok(!docksLoss.lines.some(l=>l.who==='offscreen'));
+const warning=docksWin.lines.at(-1);
+assert.equal(warning.text.he, 'היית אמור לסיים את זה מהר.');
+assert.equal(warning.text.en, 'You were supposed to end it fast.');
+assert.equal(warning.text.ru, 'Ты должен был быстро с этим покончить.');
+assert.equal(warning.who, 'offscreen');
+assert.deepEqual(require('../adventure/story.js').who.offscreen.name,{en:'A voice',he:'קול מהקהל',ru:'Голос из толпы'});
+assert.equal(docksWin.actors.offscreen.rig,'docks_stranger');
+assert.equal(C.sample(docksWin,8.59).actors.offscreen.act, 'off');
+assert.equal(C.sample(docksWin,8.61).actors.offscreen.act, 'idle');
+const whisper=C.sample(docksWin,warning.t+.1);
+assert.equal(whisper.actors.offscreen.act,'idle');
+assert.equal(whisper.actors.offscreen.walking,false);
+assert.equal(whisper.actors.offscreen.look,'hook');
+assert.ok(Math.hypot(whisper.actors.offscreen.x-whisper.actors.hook.x,whisper.actors.offscreen.z-whisper.actors.hook.z)<1.4);
+assert.equal(C.sample(docksWin,10.4).actors.fighter.look,'offscreen');
+assert.equal(C.sample(docksWin,10.4).actors.offscreen.look,'fighter');
+assert.equal(C.sample(docksWin,10.4).actors.offscreen.walking,false);
+const aisle=C.sample(docksWin,13.05).actors.offscreen;
+assert.equal(aisle.walking,true);
+assert.ok(Math.abs(aisle.x-.15)<.3 && aisle.z< -3);
+assert.equal(C.sample(docksWin,16.1).actors.offscreen.act,'off');
+assert.equal(docksWin.playTailAfterDialogue,true);
+assert.equal(docksWin.intro,undefined,'no automatic map in the victory film');
+assert.ok(!docksLoss.actors.offscreen && !docksLoss.lines.some(l=>l.who==='offscreen'));
 assert.ok(docksWin.lines.every(l=>l.who!=='fighter'));
 assert.deepEqual(D.scenes.dream_advanced_training.lines.map(l=>l.text.he),[
   'יפה. עכשיו תעשה את זה שוב לאט.', 'את החלק שניצחתי בו?', 'את החלק שכמעט הפסדת בו.'

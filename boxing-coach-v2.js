@@ -521,7 +521,7 @@
       }
     }
 
-    skinned(g,material,colour) {
+    skinned(g,material,colour,bindMatrix) {
       const positions=g.attributes.position, ids=[],weights=[],colors=[],linear=[];
       const tawny=new THREE.Color(this.cast?.fur||(this.species==='rabbit'?'#939ba7':'#b98143')).convertSRGBToLinear(), light=new THREE.Color(this.cast?.light||(this.species==='rabbit'?'#f0e9df':'#e1cda1')).convertSRGBToLinear();
       for(let i=0;i<positions.count;i++) {
@@ -588,7 +588,7 @@
       g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(ids,4));
       g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));
       if(colour)g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-      const m=new THREE.SkinnedMesh(g,material);this.root.add(m);m.bind(this.skeleton);
+      const m=new THREE.SkinnedMesh(g,material);this.root.add(m);m.bind(this.skeleton,bindMatrix);
       // Dual-quaternion skinning preserves elbow/shoulder volume when a straight
       // rest arm folds into a tight guard. Linear matrix blends collapse the joint.
       const skinShader=shader=>{

@@ -15,7 +15,7 @@ try{
  await page.waitForFunction(()=>app.engine.coach?.anatomy&&DreamScenes.has('dream_docks_after'),null,{timeout:180000,polling:120});
  console.log('boot');
  const focus=process.env.GOTR_FINALE_SCENE;
- for(const [id,times] of Object.entries({dream_fight_night:[1.9,6.9,9.31],dream_chapter_end:[1.76,3.7,7.9,10.4,13.98,20.18],dream_advanced_training:[1.2,2.8,4.5],dream_docks_after:[10.1,13.7]})){
+ for(const [id,times] of Object.entries({dream_fight_night:[1.9,6.9,9.31],dream_chapter_end:[1.76,3.7,7.9,10.4,13.98,20.18],dream_advanced_training:[1.2,2.8,4.5],dream_docks_after:[8.5,9.2,10.7,12.8,16.1]})){
   if(focus&&focus!==id)continue;
   const loaded=await page.evaluate(id=>{
     app.lang='he'; StoryScenes.stop(); DreamScenes.quality('low'); window.qaFinaleDone=null;
@@ -30,7 +30,7 @@ try{
    await page.evaluate(t=>{DreamScenes.seek(t);qaFinalePaint(.04);},t);
    await page.waitForTimeout(260); // the live subtitle fades in before capture
    await page.screenshot({path:out+'/'+id+'-'+t+'.jpg',type:'jpeg',quality:85,timeout:30000});
-   values.push(await page.evaluate(()=>({t:DreamScenes.debug?.t,sub:document.querySelector('.dream-sub')?.textContent,actors:Object.fromEntries(Object.entries(DreamScenes.debug?.rigs||{}).map(([k,r])=>[k,{visible:r.root.visible,R:r.joints.handR.getWorldPosition(new THREE.Vector3()).toArray(),L:r.joints.handL.getWorldPosition(new THREE.Vector3()).toArray()}])),tris:DreamScenes.stats()?.triangles})));
+   values.push(await page.evaluate(()=>({t:DreamScenes.debug?.t,sub:document.querySelector('.dream-sub')?.textContent,actors:Object.fromEntries(Object.entries(DreamScenes.debug?.rigs||{}).map(([k,r])=>[k,{visible:r.root.visible,R:r.joints.handR.getWorldPosition(new THREE.Vector3()).toArray(),L:r.joints.handL.getWorldPosition(new THREE.Vector3()).toArray()}])),stranger:(()=>{const r=DreamScenes.debug?.set?.group?.parent?.getObjectByName('Dockside stranger');return r?{visible:r.visible,pos:r.position.toArray()}:null})(),tris:DreamScenes.stats()?.triangles})));
   }
   const spoken=values.map(q=>q.sub).join(' ');
   if(id==='dream_fight_night'){
@@ -39,8 +39,12 @@ try{
     assert.equal(values[0].actors.pip.visible,true);
   }
   if(id==='dream_docks_after'){
-    assert.match(spoken,/היית אמור לסגור את זה מהר/);
-    assert.equal(values[0].actors.offscreen.visible,false);
+    assert.match(spoken,/היית אמור לסיים את זה מהר/);
+    assert.match(spoken,/קול מהקהל/);
+    assert.doesNotMatch(spoken,/קאי/);
+    assert.equal(values[1].stranger.visible,true);
+    assert.ok(values[3].stranger.pos[2]<values[1].stranger.pos[2]-1.5);
+    assert.equal(values[4].stranger.visible,false);
   }
   if(id==='dream_chapter_end'){
     const shot=values[1], a=shot.actors.brick.R, b=shot.actors.fighter.R;

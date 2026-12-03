@@ -125,7 +125,7 @@
       outro: [] },
     fight_prep: { intro: [S('bruno', 'All right, Mack. Grab the mitts and run him through a session.', 'טוב, מאק, קח את הכפות ותעביר לו אימון.', 'Ладно, Мак. Бери лапы, проведи с ним тренировку.')], outro: [] },
     docks_fight: { intro: [S('fighter', 'No ring, no gloves... this is illegal.', 'בלי זירה, בלי כפפות... זה לא חוקי.', 'Ни ринга, ни перчаток... это же незаконно.'), S('bruno', 'Your call. Walk away or fight.', 'אתה מחליט. ללכת או להילחם.', 'Тебе решать. Уйти или драться.')],
-      outro: [S('hook', 'Here. Your share.', 'קח. החלק שלך.', 'Вот. Твоя доля.'), S('offscreen', 'You were supposed to end it fast.', 'היית אמור לסגור את זה מהר.', 'Ты должен был быстро с этим покончить.')],
+      outro: [S('hook', 'Here. Your share.', 'קח. החלק שלך.', 'Вот. Твоя доля.'), S('offscreen', 'You were supposed to end it fast.', 'היית אמור לסיים את זה מהר.', 'Ты должен был быстро с этим покончить.')],
       lost: [S('hook', "The Docks aren't a gym, pup.", 'הנמל זה לא אולם, גור.', 'Доки — не зал, щенок.')] },
     advanced_training: { intro: [
       S('bruno', 'Good. Now do it again, slowly.', 'יפה. עכשיו תעשה את זה שוב לאט.', 'Хорошо. А теперь повтори, медленно.'),

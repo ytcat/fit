@@ -33,7 +33,127 @@
     });
   }
   if (window.StorySets) register(); else window.addEventListener('DOMContentLoaded', register);
-  window.DocksSets = { register };
+  // The stranger is an authored, shot-scale character, not a second boxing rig or a
+  // texture of a character. Closed garment sections are vertex-coloured and batched
+  // per moving segment. No new assets, textures, atlas uploads or isolated renderer.
+  function stranger(scene, key) {
+    const T = THREE, V = (x=0,y=0,z=0) => new T.Vector3(x,y,z), Parts = window.StoryCast.Parts;
+    const color = { coat:'#2b343a', seam:'#3b454a', inside:'#191d22', welt:'#535c5c', pant:'#323436',
+      shoe:'#292b2b', rubber:'#555650', fur:'#914f35', muzzle:'#bd966b', nose:'#392b22' };
+    const root = new T.Group(); root.name = 'Dockside stranger'; root.visible = false; scene.add(root);
+    const torso = new T.Group(); root.add(torso);
+    const material = new T.MeshStandardMaterial({ vertexColors:true, roughness:.96, side:T.DoubleSide });
+    const rounded = new T.SphereGeometry(1, 14, 9).toNonIndexed();
+    const droplet = (P, xyz, radii, tint, rx=0) => P.add(rounded, P.m(V(...xyz), V(...radii), [rx,0,0]), tint);
+    const add = (parent, parts, name) => { const o=new T.Mesh(parts.geometry(),material); o.name=name; parent.add(o); return o; };
+    // Oval cross sections [height, x-radius, z-radius, z offset]. Squared front/back folds
+    // are suggested by the graduated hem/collar and cuffs, not noisy normals or extra texture.
+    function cloth(P, sections, tint, n=20) {
+      const pts=[], ind=[];
+      for (const [y, rx, rz, z] of sections) for (let i=0;i<n;i++) {
+        const a=i/n*Math.PI*2; pts.push(Math.cos(a)*rx,y,z+Math.sin(a)*rz);
+      }
+      for(let k=0;k<sections.length-1;k++) for(let j=0;j<n;j++){
+        const a=k*n+j,b=k*n+(j+1)%n,c=a+n,d=b+n; ind.push(a,c,b,b,c,d);
+      }
+      const g = new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts,3));g.setIndex(ind);g.computeVertexNormals();
+      const flat=g.toNonIndexed();P.add(flat,new T.Matrix4(),tint);g.dispose();flat.dispose();
+    }
+    const jacket=new Parts();
+    cloth(jacket,[[.85,.14,.102,0],[.92,.19,.133,0],[1.06,.206,.133,0],[1.24,.221,.148,0],
+      [1.43,.265,.158,0],[1.55,.235,.140,0],[1.59,.153,.109,-.01],[1.62,.126,.100,-.01]],color.coat);
+    const seam = (P, points, width, tint) => P.ribbon(points.map(v=>V(...v)),width,width*.68,tint,V(1,0,0),9,6);
+    seam(jacket,[[0,.93,.135],[0,1.18,.149],[0,1.43,.163],[0,1.59,.115]],.014,color.seam);
+    for(const side of [-1,1]){
+      seam(jacket,[[side*.032,1.56,.124],[side*.066,1.42,.162],[side*.06,1.31,.157]],.009,color.welt);
+      seam(jacket,[[side*.08,1.00,.137],[side*.151,1.07,.109],[side*.176,1.13,.09]],.014,color.seam);
+    }
+    add(torso,jacket,'Worn zip jacket');
+    const head=new T.Group(); head.position.set(0,1.565,0); torso.add(head);
+    const h=new Parts();
+    // A hood with a genuinely open face rim; the furred cheeks end inside it.
+    // Irregular front contour drapes over the brow, hiding eyes and ears, but stops under the muzzle.
+    const profiles=[
+      [-.205,.001,.002,.003],[-.197,.056,.070,.085],[-.176,.115,.147,.135],[-.103,.159,.219,.147],[-.019,.165,.234,.148],
+      [.066,.153,.222,.145],[.118,.137,.172,.118],[.142,.124,.143,.100],[.133,.108,.122,.093]
+    ];
+    const N=30, hp=[], index=[];
+    const curve=(z,rx,hi,lo,a)=>[Math.cos(a)*rx,.093+Math.sin(a)*(Math.sin(a)>0?hi:lo),
+      z+(z>0?(.036*Math.max(0,Math.sin(a))-.017*Math.max(0,-Math.sin(a))):0)];
+    for(const prof of profiles) for(let i=0;i<N;i++) hp.push(...curve(...prof,i/N*Math.PI*2));
+    for(let k=0;k<profiles.length-1;k++)for(let j=0;j<N;j++){
+      const a=k*N+j,b=k*N+(j+1)%N,c=a+N,d=b+N;index.push(a,b,c,b,d,c);
+    }
+    const H=new T.BufferGeometry();H.setAttribute('position',new T.Float32BufferAttribute(hp,3));H.setIndex(index);H.computeVertexNormals();
+    // Outward normals across the main shell and a dark turn-under at the open edge.
+    const G=H.toNonIndexed();h.add(G,new T.Matrix4(),color.coat);H.dispose();G.dispose();
+    const rim = profiles[profiles.length-2], trim = [];
+    for(let i=0;i<=24;i++) trim.push(V(...curve(...rim,i/24 * Math.PI*2)));
+    h.ribbon(trim,.014,.015,color.seam,V(0,0,1),24,6);
+    droplet(h,[0,.114,.020],[.109,.144,.115],color.inside);
+    droplet(h,[0,.067,.108],[.080,.079,.076],color.fur,.22);
+    // Cream lower muzzle rises into a tapered, longer nose bridge; no eyes,
+    // teeth or unmistakable ears are visible. The coal tip is small and flat.
+    droplet(h,[0,.028,.150],[.074,.041,.090],color.muzzle,.13);
+    droplet(h,[0,.047,.224],[.034,.014,.022],color.nose,.18);
+    add(head,h,'Open, shadowed fabric hood and partial muzzle');
+    const jaw=new T.Group(); jaw.position.set(0,.008,.137);head.add(jaw);
+    const j=new Parts();droplet(j,[0,-.014,.027],[.061,.015,.066],'#9e704e',-.18);add(jaw,j,'Subtle speaking jaw');
+
+    const arms=[], legs=[];
+    const upperLen=.444, lowerLen=.424, ankleY=.086, hipY=.915;
+    for(const side of [-1,1]){
+      const shoulder=new T.Group(), elbow=new T.Group(); shoulder.position.set(side*.207,1.493,0);torso.add(shoulder); elbow.position.set(0,-.272,0);shoulder.add(elbow);
+      const sleeve=new Parts();cloth(sleeve,[[-.332,.064,.067,0],[-.286,.074,.074,0],[-.2,.089,.089,0],[-.07,.099,.095,0],[0,.087,.081,0],[.045,.064,.062,0],[.068,.025,.03,0]],color.coat,14);
+      add(shoulder,sleeve,'Soft shoulder and upper sleeve');
+      const cuff=new Parts();cloth(cuff,[[-.278,.052,.05,0],[-.249,.056,.056,0],[-.217,.063,.064,0],[-.074,.072,.073,0],[.060,.060,.062,0]],color.coat,14);
+      cloth(cuff,[[-.278,.053,.051,0],[-.247,.057,.057,0]],color.seam,14);
+      droplet(cuff,[0,-.291,.009],[.047,.068,.037],color.fur);
+      add(elbow,cuff,'Sleeve cuff and paw');arms.push({shoulder,elbow,side});
+
+      const hip=new T.Group(), knee=new T.Group(), foot=new T.Group();hip.position.set(side*.108,hipY,0);root.add(hip);knee.position.y=-upperLen;hip.add(knee);root.add(foot);
+      const thigh=new Parts(), shin=new Parts(), shoe=new Parts();
+      cloth(thigh,[[-upperLen-.063,.067,.07,.003],[-upperLen-.025,.078,.077,.003],[-.30,.088,.091,0],[-.10,.102,.103,0],[.04,.10,.103,0]],color.pant,16);
+      cloth(shin,[[-lowerLen-.014,.060,.061,0],[-.29,.066,.066,0],[-.095,.077,.080,0],[.065,.068,.068,0]],color.pant,16);
+      droplet(shoe,[0,-.028,.051],[.074,.058,.140],color.shoe);
+      droplet(shoe,[0,-.070,.053],[.074,.015,.140],color.rubber);
+      add(hip,thigh,'Trousers above knee');add(knee,shin,'Trousers below knee');add(foot,shoe,'Flat walking shoe');
+      legs.push({hip,knee,foot,side});
+    }
+    rounded.dispose();
+    let yaw=null, neck=0;
+    function frame(state, actors, talks, dt, clock) {
+      root.visible=Boolean(state&&state.act!=='off'); if(!root.visible){ yaw=null;return; }
+      const turn=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
+      root.position.set(state.x,(state.y||0)-.015,state.z);
+      yaw=yaw==null?state.ry:yaw+turn(yaw,state.ry)*(1-Math.exp(-dt*9));
+      root.rotation.y=yaw;
+      const weight=state.walking?Math.min(1,state.speed/.84):0, stride=.92;
+      const pace=state.dist/stride;
+      torso.rotation.z=Math.cos(pace*Math.PI*2)*.021*weight;
+      torso.position.y=.013*weight*Math.cos(pace*4*Math.PI);
+      for(const {hip,knee,foot,side} of legs){
+        const u=(pace+(side<0?.5:0))%1, stance=u<.5, w=(u-(stance?0:.5))*2;
+        const z=(stance?.23-.46*w:-.23+.46*(w*w*(3-2*w)))*weight;
+        const y=ankleY+(stance?0:Math.sin(Math.PI*w)*.093*weight);
+        const dy=hipY-y, d=Math.min(upperLen+lowerLen-.002,Math.hypot(dy,z));
+        const bend=Math.acos((d*d-upperLen*upperLen-lowerLen*lowerLen)/(2*upperLen*lowerLen));
+        const pitch=Math.atan2(z,dy)+Math.atan2(lowerLen*Math.sin(bend),upperLen+lowerLen*Math.cos(bend));
+        hip.rotation.x=-pitch;knee.rotation.x=bend;foot.position.set(hip.position.x,y,z);
+        foot.rotation.x=stance?0:-.12*Math.sin(Math.PI*w)*weight;
+      }
+      for(const {shoulder,elbow,side} of arms){
+        shoulder.rotation.set(side*Math.sin(pace*Math.PI*2)*.26*weight-.02,0,side*.11);
+        elbow.rotation.x=-.14-.22*weight*Math.max(0,-side*Math.sin(pace*Math.PI*2));
+      }
+      const look=actors[state.look], target=look?Math.atan2(look.x-state.x,look.z-state.z):state.ry;
+      const to=Math.max(-.67,Math.min(.67,turn(yaw,target)));
+      neck+=(to-neck)*(1-Math.exp(-dt*8));head.rotation.set(.14,neck,0); // chin stays tucked under the hood
+      jaw.rotation.x=talks?-.19*(.4+.6*Math.abs(Math.sin(clock*12))):0;
+    }
+    return {key,root,small:true,headHeight:1.68,frame,reset(){yaw=null;neck=0;},dispose(){root.parent?.remove(root);root.traverse(o=>{if(o.isMesh)o.geometry.dispose();});material.dispose();}};
+  }
+  window.DocksSets = { register, stranger };
 
   /* Props follow solved world contacts. All source boxing gloves keep their original geometry and visibility after the film. */
   function createFinale({ scene, rigs, kind }) {

@@ -69,15 +69,16 @@
 
   /* after the fight: in the circle under the work lamp */
   const after = win => ({
-    set: 'dream_docks', place: 'docks', chapter: 1, tap: true, playDialogueGaps: true, duration: win ? 17 : 9, outcome: win ? 'win' : 'loss', outfit: { fighter: 'track_wraps' },
+    set: 'dream_docks', place: 'docks', chapter: 1, tap: true, playDialogueGaps: true, duration: win ? 17 : 9, outcome: win ? 'win' : 'loss', playTailAfterDialogue: win, outfit: { fighter: 'track_wraps' },
     carry: win ? { pouch: [{ t: 0, on: 'off' }, { t: 3.4, on: 'hook', hand: 'R' }, { t: 6.4, on: 'fighter', hand: 'R' }] } : undefined,
     actors: {
       fighter: { rig: 'fighter', keys: win ? [
         { t: 0, x: -.55, z: -.2, face: [.9, .05], look: 'hook' },
         { t: 6.0, arms: { R: 'low' } }, { t: 7.2, arms: { R: 'fist' } },
-        { t: 8.7, look: [-.2, 1.65, -10], arms: {} },
-        { t: 11.3, face: [-.3, -8], look: [-.3, 1.6, -9] },
-        { t: 15.3, x: -.2, z: -2.5, look: [-.25, 1.6, -9] }
+        { t: 8.5, look: 'hook', arms: {} },
+        { t: 10.3, look: 'offscreen' },                                             // hears the low voice and turns his head first
+        { t: 13.9, face: [.2, -4], look: [.2, 1.55, -4] },
+        { t: 16.4, x: -.23, z: -2.35, look: [.2, 1.55, -4] }
       ] : [
         { t: 0, x: -.55, z: -.2, face: [.9, .05], look: 'hook', lean: .08, arms: { L: 'low', R: 'hang' } },
         { t: 5.0, look: 'bruno' }
@@ -87,12 +88,25 @@
         { t: 2.6, arms: { R: 'low' } },                                                            // picks up the purse
         { t: 3.6, x: 2.35, z: -.05, arms: {} },
         { t: 5.2, x: .75, z: .05, face: 'fighter', look: 'fighter', arms: { R: 'low' } },
-        { t: 7.0, arms: {} }, { t: 8.7, look: [-.2, 1.65, -10] }, { t: 11.3, face: [-.2, -10] }
+        { t: 7.0, arms: {} }, { t: 8.65, look: 'offscreen' },
+        { t: 10.7, face: 'offscreen', look: 'offscreen' }, { t: 13.35, look: 'fighter' }
       ] : [
         { t: 0, x: .95, z: .1, face: 'fighter', look: 'fighter', arms: { L: 'hips', R: 'hips' } },
         { t: 1.2, arms: { R: 'point' } }, { t: 3.4, arms: { L: 'hips', R: 'hips' } }
       ] },
-      ...(win ? { offscreen: { rig: 'pip', keys: [{ t: 0, x: -.2, z: -10, act: 'off' }] } } : {}),
+      ...(win ? { offscreen: { rig: 'docks_stranger', ramp: .24, keys: [
+        { t: 0, x: .15, z: -4.3, act: 'off' },
+        { t: 8.6, x: 1.2, z: -1.15, act: 'idle', jump: true, face: 'hook', look: 'hook' },
+        { t: 10.3, look: 'fighter' },                                              // sees the Lion glance over
+        { t: 10.95, face: [.82, -2.05], look: [.82, 1.6, -2.05] },
+        { t: 11.2, x: 1.2, z: -1.15 },
+        { t: 12.15, x: .24, z: -2.24 },
+        { t: 13.15, x: .16, z: -3.38 },                                            // use the existing crowd aisle
+        { t: 14.0, x: .24, z: -4.35 },
+        { t: 14.85, x: 1.32, z: -5.0 },                                            // behind the front ranks, not through them
+        { t: 15.5, x: 2.28, z: -5.22 },
+        { t: 15.7, act: 'off' }                                                   // only after the cut returns to the ring
+      ] } } : {}),
       bruno: { rig: 'bruno', keys: [
         { t: 0, x: -1.7, z: -1.9, face: 'fighter', look: 'fighter' },
         { t: win ? 9.0 : 4.6, x: -1.15, z: -1.1, face: 'fighter', look: 'fighter', arms: win ? { R: 'thumb' } : { R: 'open' } },
@@ -104,10 +118,15 @@
       { t: 3.8, pos: [.7, 1.72, -1.15], look: [2.4, 1.05, -.05], fov: 36, ease: 'smooth' },
       { t: 3.8, cut: true, pos: [-2.0, 2.15, 1.2], look: [.1, 1.25, -.07], fov: 40 },               // the purse changes hands (from behind the Fighter, high)
       { t: 8.6, pos: [-1.95, 2.1, 1.15], look: [.1, 1.25, -.07], fov: 39, ease: 'linear' },
-      { t: 8.6, cut: true, pos: [.62, 1.66, -1.25], look: [-.53, 1.55, -.2], fov: 37 },
-      { t: 11.5, pos: [.61, 1.66, -1.21], look: [-.53, 1.55, -.2], fov: 38, ease: 'linear' },
-      { t: 11.5, cut: true, pos: [-.15, 1.76, 1.10], look: [-.30, 1.45, -4.2], fov: 39 },
-      { t: 17, pos: [-.20, 1.8, .88], look: [-.25, 1.45, -5.0], fov: 39, ease: 'smooth' }
+      { t: 8.6, cut: true, pos: [1.8, 1.66, .65], look: [1.13, 1.57, -.96], fov: 33 },    // hood, not a full portrait
+      { t: 9.47, pos: [1.74, 1.67, .62], look: [1.14, 1.57, -.98], fov: 33, ease: 'linear' },
+      { t: 9.47, cut: true, pos: [2.32, 1.68, 1.15], look: [1.02, 1.47, -.42], fov: 41 },           // widen to include Rourke receiving the warning
+      { t: 10.10, cut: true, pos: [.62, 1.66, -1.35], look: [-.53, 1.66, -.2], fov: 34 },   // Lion's reaction
+      { t: 11.52, pos: [.61, 1.66, -1.31], look: [-.53, 1.66, -.2], fov: 34, ease: 'linear' },
+      { t: 11.52, cut: true, pos: [-.05, 1.83, 1.08], look: [.43, 1.36, -3.25], fov: 38 },   // from inside the circle into the crowd
+      { t: 15.7, pos: [-.10, 1.85, .95], look: [.28, 1.38, -4.2], fov: 38, ease: 'smooth' },
+      { t: 15.7, cut: true, pos: [-1.45, 1.87, 1.02], look: [-.28, 1.31, -1.92], fov: 40 },
+      { t: 17, pos: [-1.38, 1.86, .91], look: [-.23, 1.31, -2.27], fov: 40, ease: 'smooth' }
     ] : [
       { t: 0, pos: [.2, 1.6, -2.2], look: [.2, 1.45, 0], fov: 34 },
       { t: 4.4, pos: [.15, 1.6, -2.1], look: [.2, 1.45, 0], fov: 33, ease: 'linear' },
