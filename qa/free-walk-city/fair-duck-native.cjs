@@ -1,6 +1,7 @@
 'use strict';
 // Real street entrance, touch controls, Web Lock and wallet. Coordinates only seed reproducible disposable saves.
 const assert=require('node:assert/strict'),{chromium}=require('playwright'),{serve}=require('./serve.cjs');
+const D=require('../../adventure/free-walk/fair-duck-game.js');
 const {CareerStore}=require('../../career-progress.js'),A=require('../../adventure-progress.js'),C=require('../../adventure/free-walk/free-walk-core.js');
 (async()=>{
  const deployed=process.env.GOTR_FAIR_QA_URL,expected=process.env.GOTR_FAIR_QA_EXPECT;
@@ -57,31 +58,42 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
     assert.equal(await host().getAttribute('data-score'),'0');
   };
   await ticket(); assert.equal(await wallet(),coins-5);
-  for(let pass=0;pass<10;pass++){
-    await p.clock.runFor(510);
+  const cdp=await ctx.newCDPSession(p);
+  const touch=(type,point)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:point?[{...point,id:1}]:[]});
+  for(let pass=0;pass<D.TOTAL;pass++){
+    const before=Math.floor(D.duration(pass)/2);
+    await p.clock.runFor(before);
     assert.equal(Number(await host().getAttribute('data-pass')),pass);
-    const duck=p.locator('.fd-duck'),box=await duck.boundingBox();
+    const ducks=p.locator('.fd-duck:visible');assert.equal(await ducks.count(),D.COURSE[pass].length-1);
+    const duck=ducks.first(),box=await duck.boundingBox();
     assert.ok(box?.width>=44&&box.height>=44,'touch-friendly size');
     assert.equal(await p.evaluate(({x,y})=>!!document.elementFromPoint(x,y)?.closest('.fd-duck'),{x:box.x+box.width/2,y:box.y+box.height/2}),true);
     if(pass===2&&process.env.OUT)await p.screenshot({path:process.env.OUT+'/duck-midflight.png'});
     if(pass<7){
       // Tap the live control using Playwright actionability, not a raw CDP gesture:
       // on CI the compositor can still be catching up to the virtual clock step.
-      await duck.tap({timeout:10000});
+      if(pass===1){
+        const board=await host().locator('.fd-board').boundingBox();
+        await touch('touchStart',{x:board.x+board.width*.47,y:board.y+board.height*.91});
+        await touch('touchMove',{x:box.x+box.width/2,y:box.y+box.height/2});
+        await touch('touchEnd');
+      }else await duck.tap({timeout:10000});
       await p.waitForFunction(score=>Number(document.querySelector('.fd-shell')?.dataset.score)===score,pass+1,{polling:100,timeout:10000});
     }
-    await p.clock.runFor(1270);
+    await p.clock.runFor(D.duration(pass)+D.GAP-before);
   }
+  await cdp.detach();
   // The first RAF establishes the game's time origin (zero delta); advance
   // past the final frame boundary before waiting for the settlement receipt.
   await p.clock.runFor(120);
   assert.equal(await host().getAttribute('data-pass'),'10');
+  assert.equal(await host().getAttribute('data-cutouts'),'14');
   await p.locator('.fw-arcade-receipt').getByText('Prize: 15 coins.',{exact:true}).waitFor();
   const first=await p.evaluate(()=>ringfighterGame.store.game().fairDuck);
   assert.equal(first.score,7);assert.equal(first.state,'won');assert.equal(await wallet(),coins+10);
   await p.locator('.fw-arcade-receipt button').tap();
   assert.deepEqual((await snap()).s,original);
-  await ticket(); await p.clock.runFor(18200);
+  await ticket(); await p.clock.runFor(D.COURSE.reduce((n,p)=>n+p[0]+D.GAP,0)+250);
   await p.locator('.fw-arcade-receipt').getByText('Round complete. No prize this time.',{exact:true}).waitFor();
   assert.equal(await wallet(),coins+5);assert.equal(await p.evaluate(()=>ringfighterGame.store.game().fairDuck.state),'lost');
   await p.locator('.fw-arcade-receipt button').tap();assert.deepEqual((await snap()).s,original);

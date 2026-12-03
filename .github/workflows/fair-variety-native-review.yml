@@ -1,0 +1,57 @@
+name: Fair variety exact native controls, maze topology and prizes
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'adventure/free-walk/fair-duck-game.*'
+      - 'adventure/free-walk/fair-striker-game.*'
+      - 'adventure/gloryland-map.js'
+      - 'qa/free-walk-city/fair-maze-branching*.cjs'
+      - '.github/workflows/fair-variety-native-review.yml'
+permissions:
+  contents: read
+jobs:
+  fair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        fixture:
+          - qa/free-walk-city/fair-duck-native.cjs
+          - qa/free-walk-city/fair-duck-locales.cjs
+          - qa/free-walk-city/high-striker-app-focus.cjs
+          - qa/fair-games/high-striker-rig.cjs
+          - qa/free-walk-city/fair-maze-branching.cjs
+          - qa/free-walk-city/fair-maze-branching-award.cjs
+          - qa/free-walk-city/fair-maze-branching-native.cjs
+          - qa/free-walk-city/fair-maze-camera-native.cjs
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Install pinned Chromium
+        if: matrix.fixture != 'qa/free-walk-city/fair-maze-branching.cjs'
+        run: |
+          tools="$RUNNER_TEMP/fit-playwright"
+          npm install --prefix "$tools" --no-save playwright@1.56.1
+          cli="$tools/node_modules/.bin/playwright"
+          export NODE_PATH="$tools/node_modules"
+          timeout 240 "$cli" install --only-shell chromium
+          browser_probe() {
+            node -e 'const {chromium}=require("playwright");(async()=>{const b=await chromium.launch({args:["--no-sandbox"]});await b.close()})().catch(e=>{console.error(e);process.exitCode=1})'
+          }
+          if ! browser_probe; then
+            timeout 180 "$cli" install-deps chromium
+            browser_probe
+          fi
+          echo "NODE_PATH=$NODE_PATH" >> "$GITHUB_ENV"
+      - name: Check exact fixture
+        env:
+          FIXTURE: ${{ matrix.fixture }}
+          GOTR_FAIR_INPUT_ONLY: "1"
+        run: node "$FIXTURE"

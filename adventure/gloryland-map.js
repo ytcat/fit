@@ -3864,10 +3864,11 @@ function fairTradeKiosk(W,y,o){
 }
 
 // Fixed, audited 11 x 6 garden. Digits carry an opening east (1) and south (2).
-// There is no straight shot through; every valid entrance-to-exit route touches the compass.
+// Loops on both sides of the compass offer real alternate routes; the compass
+// remains the only connection between the entrance and exit sections.
 const FAIR_MAZE_LINKS = [
-  '13112312312','21222122222','11021101030',
-  '30311130302','31011211032','11111111100',
+  '11333111312','12301102232','32130130020',
+  '11223332302','12102212222','11110111110',
 ];
 const FAIR_MAZE = {
   entrance:{x:89.48,z:-3.54}, start:{x:90.52,z:-3.54},

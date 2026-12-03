@@ -18,3 +18,9 @@
 @media (max-height:610px){.fair-striker{gap:5px;padding:8px 10px}.fair-striker-stage svg{width:min(100%,44dvh)}}
 
 .fair-striker-actions[hidden]{display:none}
+
+.fair-striker-view{display:block;width:min(100%,56dvh);height:auto;aspect-ratio:6/5}
+.fair-striker-stage[data-rig=on] svg{display:none}
+.fair-striker-meter{height:17px}
+.fair-striker-hit:focus-visible,.fair-striker-back:focus-visible{outline:2px solid #ffe4a8;outline-offset:2px}
+@media(max-height:620px){.fair-striker-view{width:min(100%,49dvh)}}
