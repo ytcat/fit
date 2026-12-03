@@ -10,6 +10,7 @@ on:
       - 'qa/approved-city/bruno-frontage-*.cjs'
       - 'qa/approved-city/bruno-cold-handoff.cjs'
       - 'qa/approved-city/paid-otto-continue.cjs'
+      - 'qa/approved-city/otto-film-paid-recovery.cjs'
       - 'qa/approved-city/chapter-one-venue-handoff.cjs'
       - 'game-shell.js'
       - '.github/workflows/city-walk-camera-review.yml'
@@ -31,6 +32,7 @@ jobs:
           - GOTR_SNAPSHOT_ONLY=1 node qa/approved-city/bruno-cold-handoff.cjs --high
           - node qa/approved-city/paid-otto-continue.cjs
           - node qa/approved-city/paid-otto-continue.cjs --persistent
+          - node qa/approved-city/otto-film-paid-recovery.cjs
           - GOTR_SNAPSHOT_ONLY=1 node qa/approved-city/chapter-one-venue-handoff.cjs docks_fight --high
           - GOTR_SNAPSHOT_ONLY=1 node qa/approved-city/chapter-one-venue-handoff.cjs advanced_training --high
           - GOTR_SNAPSHOT_ONLY=1 node qa/approved-city/bruno-frontage-camera.cjs "$RUNNER_TEMP/fit-bruno-follow" --follow

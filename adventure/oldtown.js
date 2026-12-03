@@ -530,6 +530,9 @@
   function startStoryWalk(id) {
     const F = FWalk(), w = F?.storyWalk?.(); if (!w || w.step !== id || !F.available?.()) return false;
     closeBeat(); cleanup();
+    // A paid Otto exit uses the same bounded recovery as Home Continue, but
+    // begins at Otto unless this specific story walk already has a saved position.
+    if (id === 'bag_drill' && rg()?.retryPaidBagWalk?.()) return true;
     const profile = rg()?.store.current()?.id;
     const direct = () => {
       if (!profile || rg()?.store.current()?.id!==profile || F.storyWalk?.()?.step!==id) return;
