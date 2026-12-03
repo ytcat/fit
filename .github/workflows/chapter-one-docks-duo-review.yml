@@ -14,7 +14,7 @@ permissions:
   contents: read
 jobs:
   matched-actual-film:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 19
     steps:
       - uses: actions/checkout@v6
@@ -30,8 +30,17 @@ jobs:
         run: |
           tools="$RUNNER_TEMP/fit-playwright"
           npm install --prefix "$tools" --no-save playwright@1.56.1
-          "$tools/node_modules/.bin/playwright" install --with-deps chromium
-          echo "NODE_PATH=$tools/node_modules" >> "$GITHUB_ENV"
+          cli="$tools/node_modules/.bin/playwright"
+          export NODE_PATH="$tools/node_modules"
+          timeout 240 "$cli" install --only-shell chromium
+          browser_probe() {
+            node -e 'const {chromium}=require("playwright");(async()=>{const b=await chromium.launch({args:["--no-sandbox"]});await b.close()})().catch(e=>{console.error(e);process.exitCode=1})'
+          }
+          if ! browser_probe; then
+            timeout 180 "$cli" install-deps chromium
+            browser_probe
+          fi
+          echo "NODE_PATH=$NODE_PATH" >> "$GITHUB_ENV"
       - name: Verify exact actual Docks warning sequence and fitted wardrobe
         run: node qa/films-11-12/docks-duo-rebuilt.cjs "$RUNNER_TEMP/docks-proof"
       - uses: actions/upload-artifact@v4
