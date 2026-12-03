@@ -164,7 +164,6 @@
       const rx = -4.6, rz = -3.3, R = 2.9, top = .92;
       c.shade(rx, rz, R * 2 + .9, R * 2 + .9);
       box(S, rx, 0, rz, R * 2 + .5, top - .06, R * 2 + .5, '#1f3559'); box(S, rx, top - .06, rz, R * 2 + .56, .06, R * 2 + .56, '#e9e4d6'); box(S, rx, .5, rz + R + .26, R * 2 + .5, .16, .02, '#f4c152'); box(S, rx + R + .26, .5, rz, .02, .16, R * 2 + .5, '#f4c152');
-      box(S, rx, top, rz, 1.6, .004, 1.6, '#d9d2c0'); sign('gym', rx, top + .006, rz, 1.5, .75, 0); // ring canvas mark (flat board)
       [[-1, -1, '#d9473b'], [1, -1, '#f4f1ea'], [-1, 1, '#f4f1ea'], [1, 1, '#2f6fc0']].forEach(([a, b, col]) => { const px = rx + a * R, pz = rz + b * R; cyl(S, px, top, pz, .07, 1.5, '#3b4350', P.cyl8); box(S, px - a * .1, top + .32, pz - b * .1, .2, 1.1, .2, col); });
       for (const y of [.5, .85, 1.2]) for (const s of [-1, 1]) { box(S, rx, top + y, rz + s * (R - .12), R * 2 - .2, .035, .035, s > 0 && y === .85 ? '#d9473b' : '#f4f1ea'); box(S, rx + s * (R - .12), top + y, rz, .035, .035, R * 2 - .2, y === .85 ? '#2f6fc0' : '#f4f1ea'); }
       for (let k = 0; k < 3; k++) box(S, rx + 1.2, 0, rz + R + .42 + (2 - k) * .3, 1.2, (k + 1) * .29, .3, '#5b3a2a'); // steps on the camera side
