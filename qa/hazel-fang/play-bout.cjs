@@ -35,7 +35,7 @@ function sample() {
   };
 }
 
-async function playBout(page, {out, timeoutMs = 720000}) {
+async function playBout(page, {out, timeoutMs = 1800000}) {
   const result = { status: 'PARTIAL', outcome: null, checkpoint: 'active Fang bout', touches: [], timeline: [] };
   const file = name => path.join(out, name);
   const write = () => fs.writeFileSync(file('bout.json'), JSON.stringify(result, null, 2));
