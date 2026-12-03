@@ -20,5 +20,5 @@ urls=list(dict.fromkeys(urls))
 for url in urls:
     if not (root/url.split('?')[0]).is_file():
         raise SystemExit('Missing offline asset: '+url)
-(root/'offline-manifest.json').write_text(json.dumps({'version':'v22011-20261203GALLERY2211','urls':urls},indent=2)+'\n')
+(root/'offline-manifest.json').write_text(json.dumps({'version':'v22012-20261203BOXING2212','urls':urls},indent=2)+'\n')
 print(len(urls),'offline assets',sum((root/x.split('?')[0]).stat().st_size for x in urls),'bytes')

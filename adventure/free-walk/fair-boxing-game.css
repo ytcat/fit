@@ -36,3 +36,5 @@
 .fair-punch-actions .fair-punch-hit:disabled{opacity:.56;cursor:default}
 @media(max-height:460px){.fair-punch-machine{max-height:37dvh}.fair-punch-head{min-height:36px;margin-bottom:5px}
  .fair-punch-instructions,.fair-punch-info{margin:6px 1px}.fair-punch{padding:10px}}
+/* This is a hold gesture: do not hand its contact over to page scrolling. */
+.fair-punch-actions .fair-punch-hit{touch-action:none;-webkit-user-select:none;user-select:none}

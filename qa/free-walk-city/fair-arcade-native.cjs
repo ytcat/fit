@@ -41,18 +41,26 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await show('Play').evaluate(e=>e.click());await show('Pay 5 coins and play').evaluate(e=>e.click());
   await p.getByText('A game is occupied in another tab.').waitFor();assert.equal(await wallet(),coins);
   await hold.evaluate(()=>window.unlock());await hold.close();
-  await p.clock.install();
+  const boxingClock=Date.now();await p.clock.install({time:boxingClock});await p.clock.pauseAt(boxingClock+1000);
   await show('Pay 5 coins and play').evaluate(e=>e.click());
   await p.locator('.fair-punch').waitFor();await p.waitForFunction(()=>!document.querySelector('.fw-arcade-game').inert);
   assert.equal(await wallet(),coins-5);assert.equal((await snap()).arcadeOpen,true);
   if(process.env.OUT)await p.screenshot({path:process.env.OUT+'/fair-entered-boxing.png'});
   const phase=()=>p.locator('.fair-punch').evaluate(e=>Number(e.style.getPropertyValue('--punch-phase')));
   const hit=p.locator('.fair-punch-hit');
+  const strengthInput=await ctx.newCDPSession(p),bounds=await hit.boundingBox();
+  assert.ok(bounds?.height>=44&&bounds.y+bounds.height<=852);
+  const origin={x:bounds.x+bounds.width/2,y:bounds.y+bounds.height/2,id:1};
+  const touchStrength=(type,down=false)=>strengthInput.send('Input.dispatchTouchEvent',{type,touchPoints:down?[origin]:[]});
+  assert.equal(await phase(),0);
+  await touchStrength('touchStart',true);await p.clock.runFor(130);assert.ok(await phase()>.10);
+  await touchStrength('touchCancel');assert.equal(await phase(),0);
   for(let i=0;i<3;i++){
-   let found=false;for(let n=0;n<155;n++){const v=await phase();if(v>.705&&v<.755){found=true;break;}await p.clock.runFor(16);}
-   assert.ok(found,'needle reached gold on hit '+i+' with final phase '+await phase());
-   await hit.tap();await p.clock.runFor(895);
+   await touchStrength('touchStart',true);await p.clock.runFor(635);
+   const shown=await phase();assert.ok(shown>.69&&shown<.79,'visible gold marker on hold '+i+': '+shown);
+   await touchStrength('touchEnd');assert.ok(await hit.isDisabled());await p.clock.runFor(895);
   }
+  await strengthInput.detach();await p.clock.resume();
   await p.locator('.fw-arcade-receipt').getByText(/Prize: \d+ coins/).waitFor({timeout:10000});
   const won=await p.evaluate(()=>ringfighterGame.store.game().fairArcade);
   const prize=5+Math.floor(10*(won.score-1050)/450);
