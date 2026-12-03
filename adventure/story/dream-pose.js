@@ -500,5 +500,5 @@
   /** Forgets the smoothed pose (new scene, or the rig went back to the game). */
   function reset(c) { mem.delete(c); }
 
-  window.DreamPose = { civil, feet, reset, GESTURES, STRIDE, DUTY, step, params, pace, strideAt: v => params(v).S, profile, clearance, restOf };
+  window.DreamPose = { civil, feet, reset, GESTURES, STRIDE, DUTY, step, params, pace, strideAt: v => params(v).S, profile, clearance, restOf, invalidateProfile:c=>profiles.delete(c) };
 })();

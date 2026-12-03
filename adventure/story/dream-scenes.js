@@ -123,7 +123,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
     current = run;
     let life = null, proxies = [], castWas = [], shadowWas = null, hi = false, perf = { n: 0, dts: [] }, rlook = null, lookPerf = { n: 0, dts: [] }, sunDir = null;
     let overnightStage = null;
-    let finale = null, set = null, scene = null, camera = null, borrowed = [], rigs = {}, stageMove = null, oldFit = null, blobs = [], floorBag = null, map = null, mapScene = null, mapCam = null, lineKey = '', lineAt = 0, ended = false, props = null, gymBagBase = null;
+    let finale = null, scenic = null, set = null, scene = null, camera = null, borrowed = [], rigs = {}, stageMove = null, oldFit = null, blobs = [], floorBag = null, map = null, mapScene = null, mapCam = null, lineKey = '', lineAt = 0, ended = false, props = null, gymBagBase = null;
     let ottoVisual = null, ottoWasDrawn = false, ratioWas = null;
     function releaseOtto() {
       try { ottoVisual?.detach(); } catch (x) { console.warn('otto art cleanup', x); }
@@ -146,6 +146,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       if (e.fightIQDemo === run) e.fightIQDemo = null;
       releaseOtto();
       finale?.dispose?.(); finale = null;
+      scenic?.dispose(); scenic = null;
       props?.dispose(); props = null;
       try { life?.dispose(); } catch { /* gone */ } life = null; for (const p of proxies) p.userData.dispose(); proxies = []; for (const [o, v, r] of castWas) { o.castShadow = v; o.receiveShadow = r; } castWas = [];
       if (shadowWas) { Object.assign(e.renderer.shadowMap, shadowWas); shadowWas = null; }
@@ -214,6 +215,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       if (scene0.set === 'dream_gym') tuneInterior(scene0.evening); else if (set.objects.tune) set.objects.tune(scene, set); else if (scene.fog) { scene.fog.near = 34; scene.fog.far = 210; } // the towers down the street stay readable through the haze
       overnightStage = window.OvernightSets?.mount(scene0, set);
       for (const [key, a] of Object.entries(scene0.actors)) {
+        if (a.rig === 'docks_stranger') { scenic = window.DocksSets?.stranger?.(scene, key); continue; }
         const c = a.rig === 'fighter' ? e.coach : Cast().rig(a.rig, e); if (!c) throw Error('rig ' + a.rig);
         borrowed.push(borrow(c)); scene.add(c.root); c.root.visible = true; c.root.rotation.set(0, 0, 0); c.root.scale.set(-1, 1, 1); c.maneInitialized = false; rigs[key] = c; // always the mirrored root (GOTR-0074): a rig taken out of a bout has scale 1 inside the mirrored ring cast and would tear (GOTR-0085) Pose().reset(c);
         if (scene0.outfit?.[key]) Cast().outfit(c, scene0.outfit[key]);
@@ -236,7 +238,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       // soft contact shadow under every character (and the bag): long toward the side away from the sun
       const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g2 = cv.getContext('2d'), gr = g2.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(18,13,9,.95)'); gr.addColorStop(.45, 'rgba(18,13,9,.6)'); gr.addColorStop(1, 'rgba(18,13,9,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 64, 64);
       const blobGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), blobMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, opacity: e.renderer.shadowMap?.enabled ? .34 : .6, toneMapped: false });
-      for (const c of [...Object.values(rigs), ...(floorBag ? [{ root: floorBag, small: true }] : [])]) { const mesh = new THREE.Mesh(blobGeo, blobMat); mesh.renderOrder = 1; scene.add(mesh); blobs.push({ mesh, c }); }
+      for (const c of [...Object.values(rigs), ...(scenic ? [scenic] : []), ...(floorBag ? [{ root: floorBag, small: true }] : [])]) { const mesh = new THREE.Mesh(blobGeo, blobMat); mesh.renderOrder = 1; scene.add(mesh); blobs.push({ mesh, c }); }
       const stage = e.stage || document.getElementById('stageContainer');
       if (stage) { const placeholder = document.createComment('dream stage'); stage.before(placeholder); stageMove = { stage, placeholder, pe: stage.style.pointerEvents }; stage.style.pointerEvents = 'none'; host.append(stage); stage.classList.add('game-preview-live', 'story-live'); }
       oldFit = e.fitCameraToModel; e.fitCameraToModel = () => {};
@@ -300,7 +302,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       if (camera.aspect !== aspect || Math.abs(camera.fov - v) > .01) { camera.aspect = aspect; camera.fov = v; camera.updateProjectionMatrix(); }
     }
     const size2 = new THREE.Vector2(), headA = V(), headB = V(), headC = V(); // reused every frame (no garbage per frame and actor)
-    const headAt = (a, key, out = headA) => out.set(a.x, (a.y || 0) + (rigs[key]?.character === 'brick' ? 1.86 : 1.9) - (a.drop || 0), a.z);
+    const headAt = (a, key, out = headA) => out.set(a.x, (a.y || 0) + (key === scenic?.key ? scenic.headHeight : rigs[key]?.character === 'brick' ? 1.86 : 1.9) - (a.drop || 0), a.z);
     function lookFor(a, key, s) {
       const L = a.look; if (!L) return { yaw: 0, pitch: 0 };
       if (!Array.isArray(L) && typeof L === 'object') return L;
@@ -335,6 +337,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       if (key !== lineKey) { d.lang=lang(); lineKey = key; lineAt = run.clock; sub.dataset.who = l ? l.who : ''; name.dir = 'auto'; name.textContent = l ? speaker(l.who) : ''; text.textContent = l ? l.text[lang()] || l.text.en : ''; sub.classList.remove('in'); if (l) { void sub.offsetWidth; sub.classList.add('in'); } }
       sub.dataset.wait = String(run.waiting);
       const talking = l && run.clock - lineAt < Math.min(3, .6 + (l.text[lang()] || l.text.en).length * .055) ? l.who : null;
+      scenic?.frame(s.actors[scenic.key], s.actors, talking === scenic.key, dt, run.clock);
       // actors
       let ottoState = null;
       finale?.before?.(run.t);
@@ -437,7 +440,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
     /** After a switch to low: every material of the set rebuilt at once (one pause), not each one when it first comes into a later shot. */
     function rewarm() { run.warm2 = Math.round(warmUp(e.renderer, scene, camera)); }
     Object.defineProperty(run, 'rigs', { get: () => rigs }); Object.defineProperty(run, 'set', { get: () => set }); Object.defineProperty(run, 'scene', { get: () => scene }); Object.defineProperty(run, 'camera', { get: () => camera }); Object.defineProperty(run, 'life', { get: () => life }); Object.defineProperty(run, 'scene0', { get: () => scene0 }); // read-only, for QA probes
-    run.seek = t => { turn.clear(); if (ottoVisual) { resetOtto(); lineKey = ''; } run.t = clamp(t, 0, scene0.duration); run.ack = scene0.lines.reduce((n, q, i) => q.t + C.SETTLE < run.t ? i : n, -1); if (run.phase === 'map') { run.phase = 'play'; fade.style.opacity = '0'; try { map?.dispose(); } catch { /* ignore */ } map = null; } for (const c of Object.values(rigs)) Pose().reset(c); };
+    run.seek = t => { turn.clear(); scenic?.reset(); if (ottoVisual) { resetOtto(); lineKey = ''; } run.t = clamp(t, 0, scene0.duration); run.ack = scene0.lines.reduce((n, q, i) => q.t + C.SETTLE < run.t ? i : n, -1); if (run.phase === 'map') { run.phase = 'play'; fade.style.opacity = '0'; try { map?.dispose(); } catch { /* ignore */ } map = null; } for (const c of Object.values(rigs)) Pose().reset(c); };
     return true;
   }
 

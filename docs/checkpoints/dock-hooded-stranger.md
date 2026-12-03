@@ -1,0 +1,6 @@
+# Docks win: hooded interruption
+- Recovery branch `wip/dock-hooded-stranger`. Reconstructed from the verified runtime edits after the execution volume rolled back. No version bump, push, merge or deploy.
+- Rourke still pays; the unidentified voice has a shot-scale hooded actor, the Lion looks before the stranger turns, and the stranger walks the -z aisle before going out of view behind spectators. No intro/loss, bout, route, payout or save edits. EN/HE/RU anonymous subtitles, no prerecorded voice or identity reveal.
+- Mesh: 5,116 triangles, 13 segments, shared texture-free material, one grounded shoe per gait sample, no extra renderer or downloads. Fully disposed at film end.
+- Prior volume: seven actual-game phone-size Chromium 156 frame captures passed on the original staged source, with no page errors. The isolated first build identified and fixed a rear hood opening and a poor receiver/end framing. Old captures disappeared during rollback; repeat visual QA on the recovered branch before publication, and repeat combined framing if including the crocodile redesign. Docks, model and story-flow Node tests rerun and passed after recovery.
+- No unseeded Docks win, after-film route, complete native three-language fixture or physical Safari check claimed.

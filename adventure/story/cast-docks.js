@@ -381,6 +381,88 @@
   function sideAt(rig, hy, hz, sgn, r = .008) { const P = rig.skin.geometry.attributes.position; let best = 0; for (let i = 0; i < P.count; i++) { const y = P.getY(i); if (y < 1.7 || Math.abs((y - HEAD_Y) / HS - hy) > r || Math.abs(P.getZ(i) / HS - hz) > r) continue; const x = P.getX(i) / HS; if (x * sgn > best) best = x * sgn; } return best > 0 ? best : (r < .04 ? sideAt(rig, hy, hz, sgn, r * 1.8) : .05); }
   const reshapeLocal = (g, fn) => { const P = g.attributes.position, p = V(); for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i); fn(p); P.setXYZ(i, p.x, p.y, p.z); } P.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere(); };
 
+  const FIT_URL = './assets/characters/rourke/rourke-fit.bin.gz?v=2026120303';
+  let fitAsset;
+  function fitNormals(g, positions, touched) {
+    const rep=g.userData.storyTopo.rep, ix=g.index.array, count=rep.length;
+    const dirty=new Uint8Array(count), sums=new Float32Array(count*3);
+    for(let t=0;t<ix.length;t+=3) {
+      const a=rep[ix[t]], b=rep[ix[t+1]], c=rep[ix[t+2]];
+      if(touched[a] || touched[b] || touched[c]) dirty[a]=dirty[b]=dirty[c]=1;
+    }
+    for(let t=0;t<ix.length;t+=3) {
+      const a=ix[t], b=ix[t+1], c=ix[t+2], ar=rep[a], br=rep[b], cr=rep[c];
+      if(!dirty[ar]&&!dirty[br]&&!dirty[cr]) continue;
+      const i=a*3,j=b*3,k=c*3, ux=positions[j]-positions[i], uy=positions[j+1]-positions[i+1], uz=positions[j+2]-positions[i+2];
+      const vx=positions[k]-positions[i], vy=positions[k+1]-positions[i+1], vz=positions[k+2]-positions[i+2];
+      const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;
+      if(dirty[ar]) { const q=ar*3; sums[q]+=x;sums[q+1]+=y;sums[q+2]+=z; }
+      if(dirty[br]) { const q=br*3; sums[q]+=x;sums[q+1]+=y;sums[q+2]+=z; }
+      if(dirty[cr]) { const q=cr*3; sums[q]+=x;sums[q+1]+=y;sums[q+2]+=z; }
+    }
+    const norm=g.attributes.normal.array.slice();
+    for(let i=0;i<count;i++) {
+      if(!dirty[rep[i]]) continue;
+      const r=rep[i]*3,k=i*3,t=Math.hypot(sums[r],sums[r+1],sums[r+2]);
+      if(t>1e-12) { norm[k]=sums[r]/t;norm[k+1]=sums[r+1]/t;norm[k+2]=sums[r+2]/t; }
+    }
+    return norm;
+  }
+  function installFit(rig, raw) {
+    const startedAt=performance.now();
+    if(!raw || rig.castDockFit || raw.byteLength<24 || raw.byteLength>1300000) return false;
+    const b=new DataView(raw), g=rig.skin.geometry, pos=g.attributes.position, rep=g.userData.storyTopo?.rep;
+    const n=b.getUint32(4,true), d=b.getUint32(12,true), m=b.getUint32(16,true), ni=b.getUint32(20,true);
+    if(b.getUint32(0,true)!==0x31464b52 || n!==pos.count || !rep || d>n || m<1 || m>2000 || ni<3 || ni>12000 || ni%3 || raw.byteLength!==24+d*14+m*19+ni*2) return false;
+    let hash=2166136261; for(const i of g.index.array) hash=Math.imul(hash^i,16777619);
+    if((hash>>>0)!==b.getUint32(8,true)) return false;
+    const p=pos.array.slice(), c=g.attributes.color.array.slice(), touched=new Uint8Array(n);
+    let off=24;
+    for(let j=0,last=-1;j<d;j++,off+=14) {
+      const i=b.getUint32(off,true), x=b.getInt16(off+4,true), y=b.getInt16(off+6,true), z=b.getInt16(off+8,true), recolor=b.getUint8(off+13);
+      if(i>=n||i<=last||Math.max(Math.abs(x),Math.abs(y),Math.abs(z))>420||recolor>1) return false;
+      const at=i*3; p[at]+=x*.0001;p[at+1]+=y*.0001;p[at+2]+=z*.0001;
+      if(x||y||z) touched[rep[i]]=1;
+      if(recolor) { c[at]=b.getUint8(off+10)/255;c[at+1]=b.getUint8(off+11)/255;c[at+2]=b.getUint8(off+12)/255; }
+      last=i;
+    }
+    const mp=new Float32Array(m*3), mc=new Float32Array(m*3), mk=new Uint16Array(m*4),
+          mw=new Float32Array(m*4), ml=new Float32Array(m), mi=new Uint16Array(ni);
+    for(let i=0;i<m;i++,off+=19) {
+      const j=i*3,k=i*4; let total=0;
+      for(let q=0;q<3;q++) { mp[j+q]=b.getInt16(off+q*2,true)*.0001;mc[j+q]=b.getUint8(off+6+q)/255; }
+      if(Math.abs(mp[j])>.6||mp[j+1]<.1||mp[j+1]>1.12||Math.abs(mp[j+2])>.47) return false;
+      for(let q=0;q<4;q++) { const id=b.getUint8(off+9+q); if(id>=rig.bones.length) return false;mk[k+q]=id;total+=(mw[k+q]=b.getUint8(off+13+q)); }
+      if(total<251||total>259) return false;
+      for(let q=0;q<4;q++) mw[k+q]/=total;
+      ml[i]=b.getUint16(off+17,true)/65535;
+    }
+    for(let i=0;i<ni;i++,off+=2) { mi[i]=b.getUint16(off,true); if(mi[i]>=m) return false; }
+    const normals=fitNormals(g,p,touched);
+    const trim=new THREE.BufferGeometry();
+    trim.setAttribute('position',new THREE.BufferAttribute(mp,3));trim.setAttribute('color',new THREE.BufferAttribute(mc,3));
+    trim.setIndex(new THREE.BufferAttribute(mi,1));trim.computeVertexNormals();
+    const patch=rig.skinned(trim,vmat({roughness:.91,side:THREE.DoubleSide,skinning:true}),false,rig.skin.bindMatrix);
+    trim.setAttribute('skinIndex',new THREE.BufferAttribute(mk,4)); trim.setAttribute('skinWeight',new THREE.BufferAttribute(mw,4));
+    trim.setAttribute('coachLinear',new THREE.BufferAttribute(ml,1));
+    patch.name='Rourke: sewn canvas panels';patch.userData.storyPart=true;patch.receiveShadow=true;
+    for(const [attr,values] of [[pos,p],[g.attributes.normal,normals],[g.attributes.color,c]]) {
+      attr.array.set(values);attr.needsUpdate=true;
+    }
+    g.computeBoundingBox();g.computeBoundingSphere();
+    window.DreamPose?.invalidateProfile?.(rig);
+    rig.castDockFit={patch,samples:d,triangles:ni/3,attachMs:performance.now()-startedAt};
+    return true;
+  }
+  function loadFit(rig) {
+    if(typeof location==='undefined'||typeof window.fetch!=='function'||typeof DecompressionStream!=='function') return;
+    fitAsset??=window.fetch(FIT_URL).then(async r=>{
+      if(!r.ok) return null;
+      return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    }).catch(()=>null);
+    fitAsset.then(bytes=>installFit(rig,bytes)).catch(()=>{});
+  }
+
   /* ================================================================ ROURKE */
   const ROURKE = {
     id: 'rourke', fur: '#3d4a24', light: '#d9d09a', talkGain: .65,
@@ -448,6 +530,7 @@
       tl.add(mark(Object.assign(new THREE.Mesh(tailGeometry(), m.scales), { name: 'Rourke: tail scales' })));
       (rig.castSprings || (rig.castSprings = [])).push({ o: tl, rest: tl.quaternion.clone(), k: .6, kind: 'tail' });
       install(rig);
+      loadFit(rig);
     }
   };
 
@@ -461,5 +544,5 @@
     const c = SC.rig(id, engine); if (c) hideKit(c);
     return restore;
   };
-  SC.docks = { ids: ['rourke'], barehanded: ['rourke'], lip, tip: TIP, version: 1 };
+  SC.docks = { ids: ['rourke'], barehanded: ['rourke'], lip, tip: TIP, installFit, version: 2 };
 })();
