@@ -56,6 +56,112 @@
   <path d="M290 315l46-25-7-10-47 24z" fill="#3c5050"/>
  </g>
  </svg>`;
+ // This is a stock game rig and a disposable scene on the existing city renderer.
+ // No second WebGL context, no downloads, and no mutations to street/player assets.
+ function strikerStage(W,canvas){
+  const T=W.THREE,e=W.app?.engine,r=e?.renderer,data=e?.roster?.data||e?.arena?.data;
+  if(!T||!r||!data||!W.LionCoach||r.getContext().isContextLost())return null;
+  const ctx=canvas.getContext('2d'),scene=new T.Scene(),rig=new W.LionCoach(data,{species:'lion'}),V=(...a)=>new T.Vector3(...a);
+  const materials=new Set(),geometries=new Set(),vport=new T.Vector4(),scissor=new T.Vector4(),size=new T.Vector2();
+  scene.name='High Striker • training rig';scene.background=new T.Color(0x182333);scene.add(rig.root);
+  const camera=new T.PerspectiveCamera(37,canvas.width/canvas.height,.1,24);
+  camera.position.set(-3.48,2.68,5.62);camera.lookAt(.52,1.67,.51);
+  const mat=(color,roughness=.72,metalness=0,emissive=0)=>{let m=new T.MeshStandardMaterial({color,roughness,metalness,emissive});materials.add(m);return m;};
+  const teal=mat(0x16404c),dark=mat(0x101e27),red=mat(0xa33233),deep=mat(0x671d29),gold=mat(0xe6b866,.38,.42),line=mat(0xc9a06a),wood=mat(0x74452e),deck=mat(0x413635),trim=mat(0x27202b),ivory=mat(0xffd47a,.42,.18,0x735723),metal=mat(0x96b8b5,.43,.26);
+  const mesh=(g,m,x,y,z,parent=scene)=>{geometries.add(g);const o=new T.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o;};
+  const box=(a,b,c,m,x,y,z,parent)=>mesh(new T.BoxGeometry(a,b,c),m,x,y,z,parent);
+  const cyl=(a,b,h,n,m,x,y,z,parent)=>mesh(new T.CylinderGeometry(a,b,h,n),m,x,y,z,parent);
+  const light=new T.DirectionalLight(0xffead3,1.5),rim=new T.DirectionalLight(0x97cdff,.53);
+  light.position.set(3,6,4);rim.position.set(-3,4,-2);scene.add(light,rim,new T.HemisphereLight(0xffefd8,0x563f58,.83));
+  box(12,.12,11,deck,0,-.07,0);
+  for(let i=-10;i<11;i++)box(.01,.002,11,trim,i*.31,.0,0);
+  box(6,3.5,.16,teal,0,1.75,-1.74);box(6,.09,.21,gold,0,2.82,-1.65);
+  for(let i=-5;i<=5;i++){box(.14,3.45,.055,i%2?deep:dark,i*.53,1.73,-1.64);const bulb=mesh(new T.SphereGeometry(.046,8,6),ivory,i*.52,2.86,-1.56);bulb.scale.z=.5;}
+  // Physical red enamel tower, raised gold rails, ticks, polished decorative cap.
+  const tower=new T.Group();tower.position.set(.76,0,1.59);scene.add(tower);
+  box(.76,.16,.68,deep,0,.08,0,tower);box(.60,.08,.57,gold,0,.17,0,tower);
+  box(.505,2.81,.24,red,0,1.61,0,tower);box(.328,2.48,.055,dark,0,1.65,.145,tower);
+  for(const x of [-.202,.202]){box(.049,2.55,.072,gold,x,1.64,.15,tower);box(.026,2.49,.035,metal,x* .39,1.65,.187,tower);}
+  box(.585,.145,.29,deep,0,2.99,0,tower);box(.623,.068,.32,gold,0,3.077,0,tower);
+  cyl(.089,.175,.18,16,gold,0,3.204,.04,tower);cyl(.167,.195,.046,16,gold,0,3.104,.04,tower);
+  const y0=.39,y1=2.952,prizeY=y0+(y1-y0)*PRIZE_HEIGHT/BELL_HEIGHT;
+  for(let i=0;i<=10;i++)box(i%5?.083:.126,.009,.022,line,.13,y0+(y1-y0)*i/10,.185,tower);
+  box(.44,.025,.039,ivory,0,prizeY,.19,tower);
+  const marker=mesh(new T.OctahedronGeometry(.075),ivory,.28,prizeY,.20,tower);marker.scale.y=.82;
+  const puck=box(.143,.088,.087,metal,-.01,y0,.224,tower);
+  // Mallet assembly stays in two solved hands and touches the middle of the pad.
+  const mallet=new T.Group();scene.add(mallet);
+  cyl(.027,.027,.96,12,wood,0,.265,0,mallet);
+  cyl(.036,.036,.39,12,dark,0,.027,0,mallet);
+  for(const y of [-.167,.224,.571])cyl(.044,.044,.023,12,gold,0,y,0,mallet);
+  const hammer=cyl(.14,.14,.35,16,deep,0,.731,0,mallet);hammer.rotation.z=Math.PI/2;
+  for(const x of [-.175,.175]){const cap=cyl(.145,.145,.043,16,gold,x,.731,0,mallet);cap.rotation.z=Math.PI/2;}
+  const padX=.065,padZ=.82;
+  box(.74,.14,.66,dark,padX,.071,padZ);
+  cyl(.205,.239,.071,24,red,padX,.169,padZ);cyl(.177,.198,.023,24,gold,padX,.208,padZ);
+  const pad=cyl(.165,.165,.024,24,deep,padX,.227,padZ);
+  const smooth=x=>{let a=clamp(x);return a*a*(3-2*a);},axis=V(0,1,0);
+  const ready=[V(.035,1.19,.52),V(.74,.48,.30)],wind=[V(.21,1.55,.41),V(.65,.75,-.13)],hit=[V(.065,1.103,.56),V(0,-.938,.357)];
+  const pose=(from,to,m)=>[from[0].clone().lerp(to[0],m),from[1].clone().lerp(to[1],m).normalize()];
+  const grips=[['L',.025,-1],['R',-.15,1]],gaps=[];
+  function move(t,age,charge){
+   let p;
+   if(age<0)p=pose(ready,wind,smooth(charge));
+   else if(age<=200)p=pose(wind,hit,smooth(age/200));
+   else if(age<265)p=pose(hit,hit,0);
+   else p=pose(hit,ready,smooth((age-265)/380));
+   rig.update(age>=0&&age<550?.20+Math.sin(Math.PI*smooth(age/550))*.22:t/1000,age>=0&&age<550?'cross':'guard','one_two',{simulationTime:t/1000,keepFaceClear:true,advance:0,recoil:0,contactDrive:0});
+   mallet.position.copy(p[0]);mallet.quaternion.setFromUnitVectors(axis,p[1]);mallet.updateMatrixWorld(true);
+   for(let i=0;i<grips.length;i++){
+    const [side,y,sign]=grips[i],j=rig.joints,palm=V(-sign,-.4,.2),pole=V(sign*.78,-.64,-.12);
+    const destination=rig.root.worldToLocal(mallet.localToWorld(V(0,y,0)));
+    const aim=destination.clone().add(V(sign*.10,.085,-.055));
+    let actual;
+    // Invert the hand's fixed anatomical wrist-to-palm offset without breaking either wrist.
+    for(let n=0;n<6;n++){
+     rig.solve(j['arm'+side],j['elbow'+side],j['hand'+side],aim,pole);
+     rig.orientGlove(side,.9,palm);rig.root.updateMatrixWorld(true);
+     actual=rig.root.worldToLocal(j['hand'+side].localToWorld(V(0,-.111,.016)));
+     aim.addScaledVector(destination.clone().sub(actual),.83);
+    }
+    gaps[i]=destination.distanceTo(actual);
+   }
+  }
+  let disposed=false,lastPaint=-200,wasRest=false;
+  const point=V(0,0,0),bounds=new T.Box3();
+  function paint(t,age=-1,charge=0,lift=0,force=false){
+   if(disposed||r.getContext().isContextLost())return;
+   const rest=(age<0&&charge===0)||age>=645;
+   if(!force&&((rest&&wasRest)||(t-lastPaint<36)))return;
+   lastPaint=t;wasRest=rest;
+   move(t,age,charge);
+   puck.position.y=y0+(y1-y0)*clamp(lift/BELL_HEIGHT);
+   pad.scale.y=age>=200&&age<315?1-.30*Math.sin((age-200)/115*Math.PI):1;
+   const vp=r.getViewport(vport),sc=r.getScissor(scissor),scOn=r.getScissorTest(),target=r.getRenderTarget(),shadow=r.shadowMap.enabled,clear=r.autoClear,dpr=r.getPixelRatio();
+   r.getSize(size);const scale=Math.min(1,size.x*dpr/canvas.width,size.y*dpr/canvas.height,480/canvas.width);
+   const w=Math.floor(canvas.width*scale),h=Math.floor(canvas.height*scale);if(w<1||h<1)return;
+   try{
+    r.setRenderTarget(null);r.autoClear=true;r.shadowMap.enabled=false;
+    r.setViewport(0,0,w/dpr,h/dpr);r.setScissor(0,0,w/dpr,h/dpr);r.setScissorTest(true);r.render(scene,camera);
+    ctx.drawImage(r.domElement,0,r.domElement.height-h,w,h,0,0,canvas.width,canvas.height);
+    ctx.font='800 23px system-ui';ctx.textBaseline='middle';ctx.lineWidth=5;
+    for(const [y,title,color] of [[y1,'1,500','#f5d9ad'],[prizeY,'1,000','#fff4a3'],[y0,'0','#d7cbb9']]){
+     point.set(.31,y,.21);tower.localToWorld(point);point.project(camera);
+     const x=(point.x*.5+.5)*canvas.width+7,b=(.5-point.y*.5)*canvas.height;
+     ctx.strokeStyle='#17232f';ctx.strokeText(title,x,b);ctx.fillStyle=color;ctx.fillText(title,x,b);
+    }
+   }finally{
+    r.setRenderTarget(target);r.autoClear=clear;r.shadowMap.enabled=shadow;r.setViewport(vp);r.setScissor(sc);r.setScissorTest(scOn);
+   }
+  }
+  function dispose(){
+   if(disposed)return;disposed=true;
+   rig.root.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of [].concat(o.material||[]))if(m)materials.add(m);});
+   rig.skeleton?.dispose?.();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();
+  }
+  try{paint(W.performance.now(),-1,0,0,true);}catch(error){dispose();throw error;}
+  return {paint,dispose,measure(){scene.updateMatrixWorld(true);bounds.setFromObject(hammer);return {gaps:[...gaps],hammerMin:bounds.min.toArray(),hammerMax:bounds.max.toArray(),padTop:.239,pad:[padX,padZ],puckY:puck.position.y,prizeY,maxY:y1,cam:camera};}};
+ }
  function open({parent,lang='en',onFinish=()=>{},onExit=()=>{}}={}){
   if(!parent?.ownerDocument)return null;
   const D=parent.ownerDocument,W=D.defaultView,w=words[lang]||words.en, model=match(), reduced=W.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -73,28 +179,33 @@
   const fill=el('div','fair-striker-charge');meter.append(fill);
   const actions=el('footer','fair-striker-actions'), back=el('button','fair-striker-back',w.back), hit=el('button','fair-striker-hit',w.hit);
   back.type=hit.type='button';actions.append(back,hit);board.append(head,stage,hint,meter,bubble,actions);parent.append(board);
+  const canvas=el('canvas','fair-striker-view');canvas.width=720;canvas.height=600;canvas.setAttribute('aria-hidden','true');stage.prepend(canvas);
+  let actor=null;try{actor=strikerStage(W,canvas);}catch{/* retain same playability on unsupported or lost context */}
+  if(actor)stage.dataset.rig='on';else canvas.remove();
   let charging=null,id=null,key=null,strike=null,frame=0,finished=false,disposed=false,latest=null;
   const now=()=>W.performance.now();
   const displayPower=n=>{fill.style.transform='scaleX('+n+')';meter.setAttribute('aria-valuenow',String(Math.round(n*100)));};
   function paint(t){
    if(disposed)return;
    if(charging!==null){
-    const p=strength(t-charging);displayPower(p);
+    const p=strength(t-charging);displayPower(p);actor?.paint(t,-1,p,0);
     hammer.setAttribute('transform',`rotate(${reduced?0:-49*p} 361 398)`);
    }else if(strike){
-    const d=t-strike.at, target=strike.ring?BELL_HEIGHT:tower(strike.score),
-      peak=reduced?target:target*Math.sin(Math.min(d/470,1)*Math.PI/2)*Math.exp(-Math.max(0,d-680)/390);
+    const d=t-strike.at, flight=Math.max(0,d-200), target=strike.ring?BELL_HEIGHT:tower(strike.score),
+      peak=reduced?target:target*Math.sin(Math.min(flight/300,1)*Math.PI/2)*Math.exp(-Math.max(0,d-680)/390);
+    actor?.paint(t,reduced?(d<200?200:645):d,0,d<200?0:peak);
     puck.setAttribute('transform',`translate(0 ${-peak})`);
     hammer.setAttribute('transform',`rotate(${reduced?0:24*Math.sin(Math.min(d,390)/390*Math.PI)} 361 398)`);
     bell.style.filter=strike.ring&&d>380&&d<760?'brightness(1.45)':'';
     if(d>=850){
      latest=strike;strike=null;hammer.removeAttribute('transform');
      if(latest.done&&!finished){
+      actor?.paint(t,850,0,tower(latest.best),true);
       finished=true;hit.disabled=true;actions.hidden=true;
       puck.setAttribute('transform',`translate(0 ${-tower(latest.best)})`);bell.style.filter=latest.best>=1475?'brightness(1.25)':'';
       bubble.textContent=w.result+' · '+w.best+': '+latest.best;
       onFinish(model.result());
-     }else{puck.setAttribute('transform','translate(0 0)');hit.disabled=false;}
+     }else{puck.setAttribute('transform','translate(0 0)');actor?.paint(t,-1,0,0,true);hit.disabled=false;}
      return;
     }
    }
@@ -115,10 +226,10 @@
    displayPower(strength(ms));W.cancelAnimationFrame(frame);frame=W.requestAnimationFrame(paint);return true;
   }
   function cancel(){
-   charging=null;id=key=null;displayPower(0);hammer.removeAttribute('transform');hit.textContent=w.hit;
+   charging=null;id=key=null;displayPower(0);hammer.removeAttribute('transform');hit.textContent=w.hit;if(!strike&&!finished)actor?.paint(now(),-1,0,0,true);
   }
   function dispose(){
-   if(disposed)return;disposed=true;W.cancelAnimationFrame(frame);W.removeEventListener('blur',cancel);board.remove();
+   if(disposed)return;disposed=true;W.cancelAnimationFrame(frame);W.removeEventListener('blur',cancel);actor?.dispose();board.remove();
   }
   function exit(){if(disposed)return;dispose();onExit();}
   // A real held pointer or physical key charges; accessibility click is a two-press alternative.
@@ -129,8 +240,8 @@
   hit.onkeydown=e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();if(begin(e.timeStamp))key=e.key;}};
   hit.onkeyup=e=>{if(key===e.key){e.preventDefault();key=null;release(e.timeStamp);}};
   hit.onclick=e=>{if(e.detail===0&&!key&&id===null){if(charging===null)begin();else release();}};
-  back.onclick=exit;W.addEventListener('blur',cancel);
+  back.onclick=exit;W.addEventListener('blur',cancel);hit.focus({preventScroll:true});
   return {dispose,exit,snapshot:()=>({charging:charging!==null,points:latest?.score??null,busy:!!strike,finished,result:model.result()})};
  }
- return {ID,MAX,WIN,TRIES,PEAK,strength,score,tower,match,open};
+ return {ID,MAX,WIN,TRIES,PEAK,strength,score,tower,match,open,strikerStage};
 });

@@ -41,7 +41,10 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await show('Play').evaluate(e=>e.click());await show('Pay 5 coins and play').evaluate(e=>e.click());
   await p.getByText('A game is occupied in another tab.').waitFor();assert.equal(await wallet(),coins);
   await hold.evaluate(()=>window.unlock());await hold.close();
-  const boxingClock=Date.now();await p.clock.install({time:boxingClock});await p.clock.pauseAt(boxingClock+1000);
+  // Read browser time only after installing the fake clock. Host scheduling can
+  // already consume a one-second offset before a contended browser receives it.
+  const pauseNext=async()=>p.clock.pauseAt(await p.evaluate(()=>Date.now()+30_000));
+  await p.clock.install({time:Date.now()});await pauseNext();
   await show('Pay 5 coins and play').evaluate(e=>e.click());
   await p.locator('.fair-punch').waitFor();await p.waitForFunction(()=>!document.querySelector('.fw-arcade-game').inert);
   assert.equal(await wallet(),coins-5);assert.equal((await snap()).arcadeOpen,true);
@@ -151,7 +154,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   const strikeFeedback=p.locator('.fair-striker-feedback');
   // Playwright's installed clock also supplies Event.timeStamp. Pause it
   // before native touches, then advance that same time source, not wall-clock.
-  await p.clock.pauseAt(await p.evaluate(()=>Date.now()+5000));
+  await pauseNext();
   for(const [n,holdMs] of [1040,700,840].entries()) {
    await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
    assert.equal(await holdButton.textContent(),'Release to swing');

@@ -1,16 +1,20 @@
 'use strict';
 const assert=require('node:assert/strict'),D=require('../adventure/free-walk/fair-duck-game.js'),A=require('../adventure/fair-arcade-domain.js'),M=require('../adventure/fair-maze-domain.js');
-const full=D.PASS+D.GAP,m=D.model();
+const courseTime=D.COURSE.reduce((n,p)=>n+p[0]+D.GAP,0),m=D.model();
+assert.equal(D.CUTOUTS,14);assert.equal(new Set(D.COURSE.flatMap(p=>p.slice(1))).size,5);
+assert.ok(new Set(D.COURSE.map(p=>p[0])).size>=5);
 assert.equal(m.tag(true),false);assert.equal(m.result(),null);
 for(let i=0;i<D.TOTAL;i++){
+ const pass=D.duration(i),full=pass+D.GAP;
  if(i<D.GOAL){
-  m.advance(D.PASS*.5);assert.equal(m.tag(true),true);assert.equal(m.tag(),false);
-  m.advance(full-D.PASS*.5);
- }else{m.advance(D.PASS+1);assert.equal(m.tag(),false);m.advance(D.GAP-1);}
+  m.advance(pass*.5);assert.equal(m.tag(true),true);assert.equal(m.tag(),false);
+  m.advance(full-pass*.5);
+ }else{m.advance(pass+1);assert.equal(m.tag(),false);m.advance(D.GAP-1);}
 }
 assert.deepEqual(m.result(),{id:'duck-targets',score:7,throws:10,won:true});
-m.advance(full*20);assert.equal(m.tag(),false);assert.equal(m.snap().pass,10);
-const no=D.model();no.advance(full*10);assert.deepEqual(no.result(),{id:'duck-targets',score:0,throws:10,won:false});
+m.advance(courseTime*2);assert.equal(m.tag(),false);assert.equal(m.snap().pass,10);
+assert.equal(m.snap().cutouts,14);
+const no=D.model();no.advance(courseTime);assert.deepEqual(no.result(),{id:'duck-targets',score:0,throws:10,won:false});
 const p={id:'duck-local-fixture'},g={ledger:[]}, t={id:'duck-credit-ticket',profile:p.id,owner:'test-owner',gameId:'duck-targets'};
 const c=(move,msg={},time=3000)=>A.apply(g,{...t,move,...msg},p,30,time);
 assert.throws(()=>A.apply(g,{...t,move:'start'},p,4,1000),/Not enough/);
