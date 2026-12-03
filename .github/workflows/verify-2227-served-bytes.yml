@@ -1,0 +1,39 @@
+name: Verify exact public DEV 2.22.7 bytes
+on:
+  push:
+    branches: [wip/verify-2227-served-bytes]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 0f0997dc21a4e876bf6377d3a02956449002626a
+          path: merged
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: cdc6a6288670563e910e12a17955cd601ed960a9
+          path: candidate
+          persist-credentials: false
+      - name: Verify exact tested tree and all changed served runtime files
+        run: |
+          set -euo pipefail
+          t="$(git -C merged rev-parse 'HEAD^{tree}')"
+          test "$t" = "$(git -C candidate rev-parse 'HEAD^{tree}')"
+          echo "Exact tested tree: $t"
+          cd merged
+          tmp="$(mktemp)"
+          trap 'rm -f "$tmp"' EXIT
+          for f in version.js index.html offline-worker.js offline-manifest.json adventure/free-walk/free-walk.js adventure/oldtown.js adventure/story/story-scenes.js game-shell.js; do
+            ok=0
+            for attempt in {1..25}; do
+              if curl --fail --silent --show-error --max-time 12 "https://ytcat.github.io/fit/$f?verify=$GITHUB_RUN_ID-$attempt" -o "$tmp" && cmp -s "$f" "$tmp"; then ok=1; break; fi
+              sleep 10
+            done
+            test "$ok" = 1
+            echo "Verified exact served bytes: $f"
+          done
