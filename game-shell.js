@@ -227,7 +227,29 @@
    wrap.append(grid);modal.append(wrap);}
   function reward(event){if(transitioning)return;const a=event.detail;if(a&&!a.data)a.data=a.event;if(!a?.award||!a.data)return;station?.capture(a.data);if(!a.data.evidence?.cupId&&window.AdventureOldTown?.reward(a))return;/* GOTR-0052: toasts + Next bar, no full-screen card */open(a.data.evidence?.cupId?'cup':'world');const s=section(w().earned);s.classList.add('game-reward');const L=rowWords();s.append(el('strong','',`+${a.award.xp} ${L.xp} · +${a.award.coins} ${w().coins}`),el('p','',`${a.data.hits}/${a.data.attempts} · ${Math.round(a.data.seconds)}${L.sec}`));for(const id of a.award.unlocks||[])s.append(el('p','',`✓ ${comboName(id)}`));modal.children[0].after(s);window.FightIQUI?.tip({modal,e,store,app,el,button},a.data);}
   function paint(force=false){station?.observe();let g=game();if(!g)return;const tickKey=current().id+'|'+Math.floor(Date.now()/86400000);if(window.GameWorld&&tickKey!==worldTickKey){worldTickKey=tickKey;(store.actionAsync??store.gameAction).call(store,{type:'world',action:'tick',day:Math.floor(Date.now()/86400000)});g=game();}const key=[page,e.coach?.root.uuid,current()?.id,app.lang,store.wallet().coins,JSON.stringify(g.equipment),JSON.stringify(g.combos),g.venue,e.arena?.fightView?.ring?.uuid,e.targetMode,e.player?.enabled].join('|');if(!force&&key===last)return;last=key;wallet.replaceChildren(el('span','game-wallet-icon','🛒'),el('span','game-wallet-label',w().shop),el('span','game-wallet-coins',`${store.wallet().coins} ◈`));wallet.setAttribute('aria-label',`${w().shop} · ${w().wallet} ${store.wallet().coins}`);learn.textContent=window.FightIQUI?.copy[app.lang]?.title||'Fight Academy';window.GameModes?.paint();loadout.replaceChildren();const mode=e.targetMode==='fight'?'fight':'training';loadout.hidden=!e.player?.enabled||['speed','rope'].includes(e.targetMode);for(const id of g.combos[mode].slice(0,3)){const c=GameDomain.combos.find(c=>c.id===id);const b=button(t(c.id,c.name),()=>{if(e.player.pressCombo(c.controllerId))e.isPlaying=true;},'game-combo-button');loadout.append(b);}apply();}
-  const learn=button(window.FightIQUI?.copy[app.lang]?.title||'Fight Academy',()=>open('learn'),'game-button iq-entry');document.querySelector('.ringside-toolbar')?.append(learn);window.addEventListener('ringfighter-award',reward);window.addEventListener('shadowbox-character',()=>paint(true));window.addEventListener('shadowbox-ready',()=>paint(true));setInterval(paint,350);paint(true);window.ringfighterGame={open,openOttoShop,close,home,quick,apply,store,startFight,startTraining,station,moveName,comboName,get isModalOpen(){return !!modal;},get modalTab(){return modal?.dataset.tab||null;},get activity(){return activity;},set activity(v){activity=!!v;}};window.GameModes?.attach();
+  const learn=button(window.FightIQUI?.copy[app.lang]?.title||'Fight Academy',()=>open('learn'),'game-button iq-entry');document.querySelector('.ringside-toolbar')?.append(learn);window.addEventListener('ringfighter-award',reward);window.addEventListener('shadowbox-character',()=>paint(true));window.addEventListener('shadowbox-ready',()=>paint(true));setInterval(paint,350);paint(true);window.ringfighterGame={open,adventureRecovery,openOttoShop,close,home,quick,apply,store,startFight,startTraining,station,moveName,comboName,get isModalOpen(){return !!modal;},get modalTab(){return modal?.dataset.tab||null;},get activity(){return activity;},set activity(v){activity=!!v;}};window.GameModes?.attach();
+  function adventureRecovery(attempt, message){
+   const labels={
+    en:['Adventure','The city view could not restart. Your progress is saved.','Retry','Main menu'],
+    he:['הרפתקה','לא ניתן להפעיל מחדש את תצוגת העיר. ההתקדמות נשמרה.','ניסיון נוסף','תפריט ראשי'],
+    ru:['Приключение','Не удалось восстановить вид города. Прогресс сохранён.','Повторить','Главное меню']
+   };
+   const words=labels[app.lang]||labels.en;
+   const box=el('dialog','game-dialog adventure-recovery');
+   box.dir='ltr';box.lang=app.lang;box.setAttribute('aria-label',words[0]);
+   const dismiss=()=>{box.close();box.remove();};
+   const menu=button(words[3],()=>{dismiss();window.gotrBoot?.adventure?.(null);window.GameMainMenu?.show();});
+   const retry=button(words[2],async()=>{
+    if(retry.disabled)return;
+    retry.disabled=menu.disabled=true;
+    try{if(await attempt())dismiss();}
+    catch(error){console.warn('Adventure retry',error);}
+    finally{retry.disabled=menu.disabled=false;}
+   });
+   box.addEventListener('cancel',ev=>ev.preventDefault());
+   const status=el('p','',message||words[1]);status.setAttribute('role','status');
+   box.append(el('h2','',words[0]),status,retry,menu);document.body.append(box);box.showModal();
+  }
   // A fresh tab still starts on Home. A browser recovery during a map or
   // cinema handoff may resume the same tab and same player once, with no writes
   // to story progression or wallet and without recreating the expensive map.
@@ -243,17 +265,9 @@
      return !!await F?.open(bus?{arrivalStart:true,quality:'low'}:repair==='brick'?{start:'bruno',fromGymFight:true,quality:'low'}:repair==='market'?{start:'market_stall',quality:'low'}:{start:'resume',resumePosition:true,quality:'low'});
     }catch{return false;}
    };
-   const keepAdventure=()=>{
-    F?.close?.('quiet');
-    const words={en:['Adventure','The city view could not restart. Your progress is saved.','Retry','Main menu'],he:['הרפתקה','לא ניתן להפעיל מחדש את תצוגת העיר. ההתקדמות נשמרה.','ניסיון נוסף','תפריט ראשי'],ru:['Приключение','Не удалось восстановить вид города. Прогресс сохранён.','Повторить','Главное меню']}[app.lang]||['Adventure','The city view could not restart. Your progress is saved.','Retry','Main menu'];
-    const box=el('dialog','game-dialog');box.dir='ltr';box.lang=app.lang;box.setAttribute('aria-label',words[0]);
-    const back=()=>{box.close();box.remove();window.gotrBoot?.adventure?.(null);window.GameMainMenu?.show();};
-    const retry=button(words[2],async()=>{retry.disabled=menu.disabled=true;if(await runRepair()){box.close();box.remove();}else{F?.close?.('quiet');retry.disabled=menu.disabled=false;}});
-    const menu=button(words[3],back);box.addEventListener('cancel',ev=>ev.preventDefault());
-    box.append(el('h2','',words[0]),el('p','',words[1]),retry,menu);document.body.append(box);box.showModal();
-   };
+   const attempt=async()=>{const ok=await runRepair();if(!ok)F?.close?.('quiet');return ok;};
    window.GameModes?.paint();
-   void runRepair().then(ok=>{if(!ok)keepAdventure();window.gotrBoot?.done();});
+   void attempt().then(ok=>{if(!ok)adventureRecovery(attempt);window.gotrBoot?.done();});
   }else{
    window.GameMainMenu?.show();
    window.GameModes?.paint();window.gotrBoot?.done();

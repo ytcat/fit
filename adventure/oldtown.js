@@ -475,7 +475,7 @@
   // Plain text on the map: kicker, title, up to three character lines, info lines and one row of buttons. No card, no box.
   function beat(o) {
     closeBeat();
-    const gym = o.inGym ? mk('dialog','sf-gym-result') : null;
+    const gym = o.inGym || o.localTitle ? mk('dialog','sf-gym-result') : null;
     const host = gym || beatHost(), el = mk('div', 'sf-beat'); el.id = 'sfBeat'; el.dir = document.documentElement.dir || 'ltr'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
     const top = mk('div', 'sf-beat-top'), foot = mk('div', 'sf-beat-foot');
     if (o.kicker) top.append(mk('p', 'sf-beat-kicker', o.kicker)); if (o.title) top.append(mk('p', 'sf-beat-title', o.title));
@@ -490,7 +490,7 @@
     foot.append(row); el.append(top, foot); host.append(el);
     document.querySelector('.adv-card.open')?.classList.remove('open');
     if(gym){
-      gym.setAttribute('aria-label',T(L("Bruno's gym","המכון של ברונו","Зал Бруно")));
+      gym.setAttribute('aria-label',o.localTitle || T(L("Bruno's gym","המכון של ברונו","Зал Бруно")));
       gym.addEventListener('cancel',ev=>ev.preventDefault());
       document.body.append(gym);gym.showModal();
     }
@@ -752,17 +752,33 @@
   function shop(ctx, id, o = {}) {
     const s = SF().find(id), g = ctx.store.game(), w = FW(), price = gearPrice(DEFS[id].item), have = coins(), free = !!window.GameDomain?.freeMode?.();
     const owned = SF().doneOf(g, s); snaps[id] = { done: owned, stars: 0, level: A().level(g) };
+    const profile = ctx.store.current()?.id;
+    // The bought bag leaves Otto's door here. A saved Continue owns its own
+    // position and recovery policy. Only entering Bruno's marker records arrival.
+    const openStreet = async () => {
+      if (ctx.store.current()?.id !== profile || window.StoryScenes?.playing) return true;
+      const F = FWalk(), delivery = F?.storyWalk?.()?.step === 'bag_drill';
+      try { return !!await F?.open(delivery ? { walk: 'bag_drill' } : { start: 'otto' }); }
+      catch (error) { console.warn('Otto street', error); return false; }
+    };
+    const leaveShop = async () => {
+      if (!await openStreet() && ctx.store.current()?.id === profile) rg().adventureRecovery(openStreet);
+    };
     const S = window.StoryScenes, film = DEFS[id].film;
     if (!o.counter && film && S && (S.sceneIds || []).includes(film) && (owned || free || have >= price)) {
       let bought = false; rg()?.close?.(); mark(film);
       S.play(film, { owned, price, onBuy: async () => { const res = await recordStory(ctx, id); bought = !!res.ok; return bought; },
-        onDone: () => { if (bought && walkOn()) return; openMap(CH[1].pin, () => bought || owned ? afterBeat(id, { ok: true, bought }) : shop(ctx, id, { counter: true })); } }); // GOTR-0122: bought -> carry it to the gym
+        onDone: result => {
+          if (result?.replaced || ctx.store.current()?.id !== profile) return;
+          if (bought || owned) return leaveShop();
+          shop(ctx, id, { counter: true });
+        } });
       return;
     }
     const short = !free && have < price, info = [goalLine(s), { text: fill(w.have, { c: have }) }, short ? { text: fill(w.short, { k: price - have }), cls: 'sf-beat-gate' } : null, standLine(s)];
-    const buy = async () => { const res = await recordStory(ctx, id); if (res.ok) afterBeat(id, { ok: true, bought: true }); else shop(ctx, id); };
-    const buttons = short ? [[`${T(SF().find('clean_gym').title)} ▶`, () => before(ctx, 'clean_gym'), true], [w.back, () => {}]] : [[fill(w.buy, { p: price }), buy, true], [w.back, () => {}]];
-    beat({ kicker: kickerOf(g, s), title: T(s.title), lines: said(id, 'intro'), info, buttons });
+    const buy = async () => { const res = await recordStory(ctx, id); if (res.ok) await leaveShop(); else shop(ctx, id, { counter: true }); };
+    const buttons = short ? [[`${T(SF().find('clean_gym').title)} ▶`, () => before(ctx, 'clean_gym'), true], [w.back, leaveShop]] : [[fill(w.buy, { p: price }), buy, true], [w.back, leaveShop]];
+    beat({ localTitle: T(s.title), kicker: kickerOf(g, s), title: T(s.title), lines: said(id, 'intro'), info, buttons });
   }
   // Starts the step itself (no beat). Remembers the state before, so the AFTER beat can say what changed.
   async function launch(ctx, id, o = {}) {
