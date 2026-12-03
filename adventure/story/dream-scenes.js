@@ -430,6 +430,25 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
         } else {
           const tired = a.act === 'tired';
           const state = { t: run.clock, dt, plant: !!scene0.plant, dist: a.dist, ground: scene0.ground ? (gx, gz) => C.groundAt(scene0, gx, gz, run.t) : null, walk: a.walking ? 1 : 0, arms: a.arms || {}, reach: finale?.reach?.(k,run.t) ?? props?.reach(k, run.t), look: lookFor(a, k, s), lean: (a.lean || 0) + (tired ? .03 * Math.sin(run.clock * 3.4) : 0), drop: a.drop || 0, talk: talking === k ? 1 : 0, listen: talking && talking !== k ? 1 : 0, nod: 0 };
+          if (id === 'dream_opening' && k === 'fighter' && a.cabin) {
+            // x/z already follow the coach's deck. The ordinary ground lookup
+            // would otherwise plant his feet on the road before the door well.
+            state.ground = null; state.plant = false;
+          }
+          if (id === 'dream_opening' && k === 'fighter' && a.ride > 0) {
+            const w = a.ride, floor = a.footOffset || 0;
+            state.feet = {L:[-.13,floor,.37*w],R:[.13,floor,.43*w]};
+            const contact = C.EASE.smooth((w-.09)/.42);
+            if (contact > 0) state.reach = Object.fromEntries(['L','R'].map((side,i) => {
+              const sign=i?1:-1;
+              return [side, { w:contact,paw:'relaxed',palm:[0,-1,.05],pole:[sign*.86,-.45,-.22],turn:0,
+                at(rig) {
+                  const lap = rig.point(rig.joints['thigh'+side]).clone().lerp(rig.point(rig.joints['knee'+side]),side==='L'?.76:.82);
+                  return [lap.x+sign*.025,lap.y+.13,lap.z-.025];
+                }
+              }];
+            }));
+          }
           if (fitReach) state.reach = fitReach;
           if (id === 'dream_gym_talk' && k === 'brick' && !a.walking && run.t >= 39.4)
             Object.assign(state, C.brickTalkPose(run.clock, l?.who === 'brick' ? run.clock - lineAt : -1));

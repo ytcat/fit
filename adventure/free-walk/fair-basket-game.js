@@ -51,14 +51,15 @@
   he:{sign:'קליעה לסלים',title:'קליעה לשלושה סלים',kicker:'יריד חצות',help:'משכו לאחור לעוצמה • הזיזו לצדדים לכיוון • שחררו לזריקה',meter:'עוצמת זריקה',count:'כדורים',goal:'קלעו פעם אחת לכל סל',exit:'יציאה מהביתן',shoot:'זריקה',short:'לא נכנס. נסו קשת אחרת.',rim:'פגע בשפה!',hit:'סל!',again:'כבר קלעתם לסל הזה. כוונו לסל אחר.',win:'קלעתם לכל שלושת הסלים!',done:'הסיבוב נגמר',close:'חזרה ליריד',browser:'הדפדפן לא הצליח לפתוח את הביתן בתלת־ממד.'},
   ru:{sign:'ТРИ КОРЗИНЫ',title:'Три корзины',kicker:'ПОЛУНОЧНАЯ ЯРМАРКА',help:'Потяните назад для силы • Двигайте вбок для прицела • Отпустите',meter:'Сила броска',count:'Мячи',goal:'Попадите в каждую корзину',exit:'Выйти',shoot:'Бросок',short:'Мимо. Попробуйте другую дугу.',rim:'Отскок от края!',hit:'Попадание!',again:'Уже засчитано. Цельтесь в другую.',win:'Все три корзины!',done:'Раунд завершён',close:'На ярмарку',browser:'Не удалось открыть 3D-павильон.'}
  };
- function open({parent,lang='en',onFinish,onExit}={}){
+ function open({parent,lang='en',light='night',onFinish,onExit}={}){
    if(!parent?.isConnected)throw Error('An attached booth parent is required');
    const L=labels[lang]||labels.en, make=(tag,cl,label,holder)=>{const e=document.createElement(tag);e.className=cl;if(label){e.textContent=label;e.dir='auto';}if(holder)holder.append(e);return e;};
    const el=make('section','fair-basket',null,parent);
-   el.dataset.game=ID;el.lang=lang;el.dir='ltr';el.tabIndex=0;el.setAttribute('aria-label',L.title);
+   el.dataset.game=ID;el.dataset.fairLight=light==='day'?'day':'night';el.lang=lang;el.dir='ltr';el.tabIndex=0;el.setAttribute('aria-label',L.title);
    const header=make('header','fb-title',null,el);
    make('span','fb-kicker',L.kicker,header);make('h2','',L.title,header);
-   const exit=make('button','fb-exit','×',header);exit.type='button';exit.setAttribute('aria-label',L.exit);
+   const exit=make('button','fb-exit','',header);
+   exit.append(make('span','fb-medal-face','←'));exit.firstChild.setAttribute('aria-hidden','true');exit.type='button';exit.setAttribute('aria-label',L.exit);
    const status=make('div','fb-bank',null,el),count=make('span','fb-balls','',status),marks=make('span','fb-marks',null,status);
    const badges=targets.map(q=>{const s=make('span','',q.id,marks);s.style.setProperty('--basket-tone',q.color);return s;});
    const objective=make('p','fb-objective',L.goal,el);
@@ -66,7 +67,10 @@
    const tail=make('footer','fb-controls',null,el);
    const feedback=make('p','fb-feedback',L.help,tail);feedback.setAttribute('role','status');
    const row=make('div','fb-actions',null,tail),power=make('div','fb-power',null,row);power.setAttribute('role','meter');power.setAttribute('aria-label',L.meter);
-   const fill=make('i','',null,power),shoot=make('button','fb-shoot',L.shoot,row);shoot.type='button';
+   const fill=make('i','',null,power),shoot=make('button','fb-shoot','',row);shoot.type='button';
+   const shotIcon=make('span','fb-medal-face','',shoot);shotIcon.setAttribute('aria-hidden','true');
+   shotIcon.innerHTML='<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4v16M6 7c5 2 6 8 0 10m12-10c-5 2-6 8 0 10"/></svg>';
+   const shootLabel=make('span','fb-medal-label',L.shoot,shoot);
    let draw, disposed=false, finished=false, spent={throws:0,hits:[]}, aim=0,pull=.48,drag=null,fly=null,raf=0,last=0,dirty=true,fault=false,pausedAt=null;
    let observer;const focusFrom=document.activeElement;
    const value=()=>({id:ID,won:spent.hits.length===3,score:spent.hits.length,throws:spent.throws});
@@ -75,7 +79,7 @@
      count.textContent=L.count+' '+(LIMIT-spent.throws)+' / '+LIMIT;el.dataset.hits=String(spent.hits.length);el.dataset.throws=String(spent.throws);
      badges.forEach((m,i)=>m.classList.toggle('fb-scored',spent.hits.includes(targets[i].id)));
      fill.style.width=(pull*100).toFixed(1)+'%';power.setAttribute('aria-valuenow',String(Math.round(pull*100)));
-     shoot.disabled=!!fly;shoot.textContent=finished?L.close:L.shoot;
+     shoot.disabled=!!fly;shootLabel.textContent=finished?L.close:L.shoot;
    }
    const snapshot=()=>({...value(),aim,pull,inFlight:!!fly,finished,fault,renderStats:draw?.stats()||null});
    function onVisibility(){
@@ -127,7 +131,7 @@
    stage.addEventListener('pointercancel',e=>end(e,false));
    stage.addEventListener('lostpointercapture',e=>end(e,false));
    refresh();el.focus({preventScroll:true});
-   try{draw=art(stage,L,lang);draw.canvas.addEventListener('webglcontextlost',()=>{if(!disposed)gameError();});observer=new ResizeObserver(()=>{draw.resize();dirty=true;});observer.observe(stage);draw.resize();
+   try{draw=art(stage,L,lang,el.dataset.fairLight);draw.canvas.addEventListener('webglcontextlost',()=>{if(!disposed)gameError();});observer=new ResizeObserver(()=>{draw.resize();dirty=true;});observer.observe(stage);draw.resize();
      // Complete a healthy actual draw while the paid entry overlay is still inert.
      // Allocation alone does not prove the WebGL context can render.
      draw.trajectory(launch(aim,pull));draw.render();
@@ -171,27 +175,28 @@
    raf=requestAnimationFrame(frame);
    return {dispose,exit:leave,snapshot};
  }
- function art(stage,L,lang){
+ function art(stage,L,lang,light){
    const T=window.THREE;if(!T)throw Error('Three.js unavailable');
    const r=new T.WebGLRenderer({alpha:false,antialias:true,powerPreference:'low-power'});
    r.setPixelRatio(Math.min(1.5,devicePixelRatio||1));r.outputEncoding=T.sRGBEncoding;
    r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.03;
    r.domElement.setAttribute('aria-hidden','true');stage.append(r.domElement);
    const linear=color=>new T.Color(color).convertSRGBToLinear();
-   const scene=new T.Scene();scene.background=linear('#211622');scene.fog=new T.Fog('#211622',15,26);
+   const day=light==='day',sky=day?'#566d75':'#191519';
+   const scene=new T.Scene();scene.name='Fair basket toss';scene.background=linear(sky);scene.fog=new T.Fog(sky,15,26);
    const cam=new T.PerspectiveCamera(44,1,.06,35);cam.position.set(0,2.96,-4.05);cam.lookAt(0,1.22,4.62);
    const made=new Set(),keep=o=>(made.add(o),o),group=(x,y,z,parent=scene)=>{const g=new T.Group();g.position.set(x,y,z);parent.add(g);return g;};
    const std=(color,extra={})=>keep(new T.MeshStandardMaterial({color:linear(color),roughness:.82,...extra}));
    const unlit=(color,extra={})=>keep(new T.MeshBasicMaterial({color:linear(color),...extra}));
-   const box=keep(new T.BoxGeometry(1,1,1)),sphere=keep(new T.SphereGeometry(1,24,14));
-   const cylinder=keep(new T.CylinderGeometry(1,1,1,22));
+   const box=keep(new T.BoxGeometry(1,1,1)),sphere=keep(new T.SphereGeometry(1,17,11));
+   const cylinder=keep(new T.CylinderGeometry(1,1,1,16));
    const lampGeo=keep(new T.IcosahedronGeometry(1,1));
    const add=(g,m,x,y,z,sx=1,sy=1,sz=1,parent=scene)=>{
      const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);return o;
    };
    const brass=std('#c19353',{roughness:.42,metalness:.31}),ink=std('#251e26'),ruby=std('#572137'),red=std('#9b3e4c');
    const plank=std('#684332'),darkWood=std('#372635'),trim=std('#9d694a'),canvas=std('#e5bb8c',{side:T.DoubleSide});
-   const lamps=unlit('#ffe2a6'),lampEdge=unlit('#f9a953');
+   const lamps=unlit(day?'#eac98e':'#ffe2ac'),lampEdge=unlit(day?'#e3b97c':'#ffbd64');
    const floorCanvas=document.createElement('canvas');floorCanvas.width=256;floorCanvas.height=512;
    const ct=floorCanvas.getContext('2d');
    const noise=(a,b)=>{let n=Math.imul(a+29,397)&65535;n^=Math.imul(b+513,1787)&65535;return ((Math.imul(n^n>>>5,3271)>>>0)%997)/997;};
@@ -213,6 +218,9 @@
    const floor=std('#d5aa8c',{map:floorTex});add(box,floor,0,-.075,4,7.3,.15,15.5);
    const back=group(0,0,9.45);
    add(box,ink,0,2.2,.3,6.36,4.4,.27,back);
+   // The prize cabinet lives behind the targets, never inside their physics volume.
+   add(box,plank,0,.80,-.03,5.23,1.23,.25,back);
+   add(box,brass,0,1.41,-.18,5.24,.04,.11,back);
    for(let i=0;i<15;i++)add(box,i%2?ruby:red,(i-7)*.395,2.07,.012,.374,3.95,.045,back);
    add(box,darkWood,0,.34,-.17,6.65,.68,.2,back);
    for(let x=-2.95;x<3.05;x+=.38)add(box,plank,x,.46,-.28,.315,.38,.045,back);
@@ -229,13 +237,20 @@
      c.strokeStyle='#754852';c.lineWidth=2;c.strokeRect(17,16,478,116);
      c.textAlign='center';c.textBaseline='middle';
      c.fillStyle='#b9916c';c.font='800 19px Georgia';c.fillText(sub,256,36,434);
-     c.fillStyle='#ffe7bd';c.font='900 49px Georgia';c.direction=lang==='he'&&sub?'rtl':'ltr';c.fillText(label,256,sub?89:77,447);
+     c.fillStyle='#ffe7bd';c.font=sub?'900 49px Georgia':'900 64px Georgia';c.direction=lang==='he'&&sub?'rtl':'ltr';
+     if(sub){c.lineWidth=5;c.strokeStyle='#190f1b';c.strokeText(label,256,89,447);}
+     c.fillText(label,256,sub?89:77,447);
      const tx=keep(new T.CanvasTexture(v));tx.encoding=T.sRGBEncoding;
      const plane=keep(new T.PlaneGeometry(w,h));const m=unlit('#ffffff',{map:tx,side:T.DoubleSide,toneMapped:false});
      return [plane,m];
    };
    const [mainSign,signMat]=stageSign(L.sign,'· '+L.kicker+' ·');
-   add(box,darkWood,0,3.31,-.29,2.8,.72,.14,back);
+   add(box,darkWood,0,3.31,-.29,2.94,.78,.14,back);
+   const outlineSign=keep(new T.TorusGeometry(1,.012,5,28));
+   for(const edge of [-1,1]){
+     add(outlineSign,brass,1.56*edge,3.31,-.389,.15,.15,1,back);
+     const spark=add(box,brass,1.56*edge,3.31,-.39,.09,.09,.018,back);spark.rotation.z=Math.PI/4;
+   }
    const sign=add(mainSign,signMat,0,3.31,-.373,1,1,1,back);sign.rotation.y=Math.PI;
    // Precisely mounted bulb sockets and sidelight ledges, not floating glows.
    for(const side of [-1,1]){
@@ -258,22 +273,40 @@
        const tile=add(box,trim,side*2.122,1.48,z,.018,.23,.23);tile.rotation.x=Math.PI/4;
      }
    }
+   // Overhead festoon follows a shallow sag rather than floating off the canopy.
    for(let i=0;i<24;i++){
-     const x=(i-11.5)*.24,y=4.1+.14*Math.sin(i/23*Math.PI);
+     const x=(i-11.5)*.24,y=4.18-.31*Math.sin(i/23*Math.PI);
      add(box,brass,x,y+.051,8.37,.067,.087,.065);
      add(lampGeo,i%4===0?lampEdge:lamps,x,y,8.35,.044,.067,.044);
    }
    add(box,plank,0,4.22,8.45,5.95,.14,.19);
+   // Two instanced fabrics, with genuine sag in each stripe and a scalloped hem.
+   const stripe=keep(new T.PlaneGeometry(.421,8.3,4,9).rotateX(-Math.PI/2));
+   const sv=stripe.attributes.position;
+   for(let i=0;i<sv.count;i++){const x=sv.getX(i),z=sv.getZ(i);sv.setY(i,-.035*Math.cos(x/.421*Math.PI)-.12*Math.cos(z/8.3*Math.PI));}
+   stripe.computeVertexNormals();
+   const valance=new T.Shape();valance.moveTo(-.21,.08);valance.lineTo(.21,.08);valance.lineTo(.21,-.035);
+   valance.quadraticCurveTo(0,-.22,-.21,-.035);valance.closePath();
+   const valanceGeo=keep(new T.ShapeGeometry(valance,8));
+   const scarlet=std('#a33d4f',{side:T.DoubleSide});
    for(let i=0;i<15;i++){
-     const x=(i-7)*.42;
-     const drape=add(box,i%2?ruby:canvas,x,4.08,4.46,.413,.061,8.3);drape.rotation.x=-.025;
-     add(box,i%2?red:canvas,x,3.94,.34,.413,.19,.035);
+     const x=(i-7)*.42;add(stripe,i%2?scarlet:canvas,x,4.15,4.46);
+     add(valanceGeo,i%2?scarlet:canvas,x,4.04,.325);
    }
-   const net=std('#5c3426',{side:T.DoubleSide}),felt=std('#251d2d'),staveGeo=keep(new T.BoxGeometry(.067,.29,.028));
-   const rimGeo=keep(new T.TorusGeometry(radius,.043,8,44).rotateX(Math.PI/2));
+   const weavePad=document.createElement('canvas');weavePad.width=256;weavePad.height=128;
+   const wx=weavePad.getContext('2d');wx.fillStyle='#4a2723';wx.fillRect(0,0,256,128);
+   // Woven reed is a texture on the real tapered vessel, not eighty heavy slats.
+   for(let y=0;y<128;y+=8)for(let x=-8;x<256;x+=16){
+     const a=x+(y/8%2)*8;
+     wx.fillStyle='#382020';wx.fillRect(a,y,14,7);
+     wx.fillStyle=['#915437','#b87846','#a5663d'][(y/8+(x+8)/16)%3];wx.fillRect(a+1,y+1,13,6);
+     wx.fillStyle='#e5a36066';wx.fillRect(a+2,y+1,11,1.5);
+   }
+   const reeds=keep(new T.CanvasTexture(weavePad));reeds.encoding=T.sRGBEncoding;
+   const net=std('#dfbf96',{side:T.DoubleSide,map:reeds}),felt=std('#251d2d');
+   const rimGeo=keep(new T.TorusGeometry(radius,.043,6,30).rotateX(Math.PI/2));
    const cupGeo=keep(new T.CylinderGeometry(radius*.98,.315,.305,28,1,true));
    const dishGeo=keep(new T.CylinderGeometry(.325,.325,.042,28));
-   const oak=std('#915639'),lightOak=std('#b67349');
    const baskets=new Map();
    for(const q of targets){
      const tone=std(q.color,{roughness:.57}), base=group(q.x,0,q.z);
@@ -288,14 +321,14 @@
      const bowl=group(0,q.y,0,base);bowl.rotation.x=ANGLE;
      add(cupGeo,net,0,-.161,0,1,1,1,bowl);
      add(dishGeo,felt,0,-.285,0,1,1,1,bowl);
-     for(let j=0;j<27;j++){
-       const a=j/27*Math.PI*2,slat=add(staveGeo,j%3?oak:lightOak,Math.sin(a)*.396,-.143,Math.cos(a)*.396,1,1,1,bowl);
-       slat.rotation.y=a;slat.rotateX(.365);
+     add(rimGeo,tone,0,-.105,0,.91,.55,.91,bowl);
+     for(const side of [-1,1]){
+       const handle=add(rimGeo,brass,side*.397,-.123,0,.24,.5,.24,bowl);handle.rotation.z=Math.PI/2;
      }
      add(rimGeo,tone,0,0,0,1,1,1,bowl);
      add(rimGeo,brass,0,-.23,0,.77,.67,.77,bowl);
      // Sign the physical podium, above the support and below the rim.
-     const [pl,pm]=stageSign(q.id,'',.35,.22);const badge=add(pl,pm,0,q.y-.56,-.292,1,1,1,base);badge.rotation.y=Math.PI;
+     const [pl,pm]=stageSign(q.id,'',.51,.30);const badge=add(pl,pm,0,q.y-.53,-.308,1,1,1,base);badge.rotation.y=Math.PI;
      const held=[];baskets.set(q.id,{bowl,held,tone});
    }
    const throwMat=std('#d57440',{roughness:.58});
@@ -328,9 +361,9 @@
    const shadeGeo=keep(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2));
    const shadow=add(shadeGeo,unlit('#ffffff',{map:shadowTx,transparent:true,depthWrite:false}),0,.012,0,.60,1,.52);
    for(const q of targets)add(shadeGeo,shadow.material,q.x,.01,q.z,1.65,1,1.45);
-   scene.add(new T.HemisphereLight('#eec9bd','#624253',1.02));
+   scene.add(new T.HemisphereLight(day?'#e5f4ff':'#eec9bd',day?'#8d695a':'#624253',day?1.35:1.02));
    const key=new T.DirectionalLight('#ffd7a0',1.44);key.position.set(-3,8,-3.9);scene.add(key);
-   const backlight=new T.PointLight('#ff9162',1.70,14,1.6);backlight.position.set(2.6,3.8,8);scene.add(backlight);
+   const backlight=new T.PointLight('#ff9162',day?.62:1.70,14,1.6);backlight.position.set(2.6,3.8,8);scene.add(backlight);
    const cool=new T.PointLight('#88bbb7',.92,12,1.65);cool.position.set(-2.4,3.2,5.5);scene.add(cool);
    // Bake repeated static pieces into shared draws. The 3D meshes remain
    // real objects, but mobile does not submit each weave/slat/screw separately.

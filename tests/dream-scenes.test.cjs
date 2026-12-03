@@ -46,7 +46,16 @@ for(const scene of [film,C.withCity(film)]){
 }
 assert.ok(C.sample(film, 0).props.bus[0] < -50 && Math.abs(C.sample(film, 8).props.bus[0] + 1) < 1e-6 && C.sample(film, 16).props.bus[0] > 60, 'the bus pulls in, stops, leaves');
 assert.equal(C.sample(film, 6).props.doors[0], 0); assert.equal(C.sample(film, 8).props.doors[0], 1);
-assert.equal(C.sample(film, 5).actors.fighter.act, 'off'); near(C.sample(film, 7.5).actors.fighter.y, .26, 1e-9, 'on the bus floor'); near(C.sample(film, 9).actors.fighter.y, 0, 1e-9, 'on the pavement');
+for(const s of [film,C.withCity(film)]){
+ const a=C.sample(s,2.5), b=C.sample(s,3), c=C.sample(s,5.12), d=C.sample(s,5.75), e=C.sample(s,6.35);
+ assert.notEqual(a.props.bus[0],b.props.bus[0],'the bus moves while Lion is seated');
+ near(a.actors.fighter.x-a.props.bus[0],b.actors.fighter.x-b.props.bus[0],1e-9,'the player rides the actual bus');
+ assert.equal(a.actors.fighter.ride,1);assert.equal(c.actors.fighter.ride,1);
+ assert.notEqual(a.actors.fighter.act,'off');assert.equal(e.actors.fighter.ride,0);
+ near(c.props.bus[0],d.props.bus[0],1e-9,'bus stops before Lion rises');assert.ok(d.actors.fighter.ride<.5);
+ assert.ok(e.actors.fighter.walking,'Lion walks down the aisle after stopping');
+}
+ near(C.sample(film, 7.5).actors.fighter.y, .26, 1e-9, 'on the bus floor'); near(C.sample(film, 9).actors.fighter.y, 0, 1e-9, 'on the pavement');
 const end = C.sample(film, film.duration).actors.fighter; near(end.x, C.places.GYM[0], .6, 'at the gym door'); near(end.z, C.places.GYM[1], .6, 'at the gym door');
 assert.equal(C.sample(film, film.duration).camera.shot, 6, 'seven shots'); assert.equal(C.sample(film, 9.59).camera.shot, 0); assert.equal(C.sample(film, 9.6).camera.shot, 1, 'a cut jumps');
 for (let t = 15.7; t < 29.3; t += .3) { const a = C.sample(film, t).actors.fighter; if (a.walking) assert.ok((a.speed > .9 || a.easing) && a.speed < 1.6, 'walking pace at ' + t.toFixed(1) + ': ' + a.speed.toFixed(2)); } // ch1-motion: he slows into a stop over the actor ramp
