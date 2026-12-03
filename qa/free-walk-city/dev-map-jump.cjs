@@ -89,10 +89,10 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   assert.equal(await jump.isEnabled(),true);
   const names={en:'Jump nearby (DEV)',he:'קפיצה ליעד (פיתוח)',ru:'Прыжок к цели (DEV)'};
   assert.equal(await jump.getAttribute('aria-label'),names[lang]);
-  const bounds=await map.locator('button:visible').evaluateAll(all=>all.filter(b=>b.closest('.adv-live-actions,.adv-tools')).map(b=>{
+  const bounds=await map.locator('button:visible').evaluateAll(all=>all.filter(b=>b.closest('.adv-live-actions,.adv-live-back,.adv-live-next')).map(b=>{
     const r=b.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom};
   }));
-  assert.ok(bounds.length>=(prod?1:2)&&bounds.every(b=>b.x>=0&&b.y>=0&&b.right<=393&&b.bottom<=852&&b.w>=44&&b.h>=44),JSON.stringify(bounds));
+  assert.ok(bounds.length>=3&&bounds.every(b=>b.x>=0&&b.y>=0&&b.right<=393&&b.bottom<=852&&b.w>=44&&b.h>=44),JSON.stringify(bounds));
   if(process.env.OUT){
     require('node:fs').mkdirSync(process.env.OUT,{recursive:true});
     await p.waitForTimeout(1000);await p.screenshot({path:process.env.OUT+'/gotr-map-jump-'+lang+'.png'});
@@ -122,6 +122,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await touch('touchStart',[{x,y}]);await touch('touchMove',[{x,y:y+24}]);
   await p.waitForFunction(({x,z})=>{const s=FreeWalk.snapshot()?.s;return s&&Math.hypot(s.x-x,s.z-z)>.15;},landing.position,{timeout:3500});
   await touch('touchEnd',[]);
+  assert.equal(await p.locator('dialog.game-player-options[open]').count(),0,'no ghost tap on street options');
   assert.deepEqual(errors,[]);
   console.log('PASS DEV 393×852',lang,JSON.stringify(landing),'Docks pin → Jump → street; original mission/ticket/wallet unchanged; touch movement resumes');
  }finally{await b.close();if(server){server.closeAllConnections();await new Promise(r=>server.close(r));}}
