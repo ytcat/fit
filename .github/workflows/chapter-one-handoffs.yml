@@ -1,0 +1,46 @@
+name: Chapter One cinematic handoffs
+on:
+  pull_request:
+    paths:
+      - 'qa/chapter-one-handoffs/**'
+      - 'adventure/oldtown.js'
+      - 'adventure/free-walk/free-walk.js'
+      - '.github/workflows/chapter-one-handoffs.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  mobile:
+    name: ${{ matrix.segment }} / ${{ matrix.engine }}
+    strategy:
+      fail-fast: false
+      matrix:
+        segment: [otto, market]
+        engine: [chromium, webkit]
+    runs-on: ${{ matrix.engine == 'webkit' && 'macos-15' || 'ubuntu-24.04' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Exercise natural film and touch input
+        env:
+          ENGINE: ${{ matrix.engine }}
+          SEGMENT: ${{ matrix.segment }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/handoff-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/handoff-tools/node_modules/.bin/playwright" install --with-deps "$ENGINE"
+          export NODE_PATH="$RUNNER_TEMP/handoff-tools/node_modules"
+          node "qa/chapter-one-handoffs/$SEGMENT.cjs" "$ENGINE" "$RUNNER_TEMP/handoff"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: handoff-${{ matrix.segment }}-${{ matrix.engine }}-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/handoff/
+          retention-days: 14
