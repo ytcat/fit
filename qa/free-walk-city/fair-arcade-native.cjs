@@ -155,21 +155,32 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   // Playwright's installed clock also supplies Event.timeStamp. Pause it
   // before native touches, then advance that same time source, not wall-clock.
   await pauseNext();
+  const {impactAt,roundBeat}=await p.evaluate(()=>({impactAt:FairStrikerGame.IMPACT_AT,roundBeat:FairStrikerGame.ROUND_BEAT}));
+  const scoreFrame=impactAt+80,expectedScores=[];
+  assert.ok(impactAt>80&&roundBeat>scoreFrame,'published weighted strike timing');
   for(const [n,holdMs] of [1040,700,840].entries()) {
    await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
    assert.equal(await holdButton.textContent(),'Release to swing');
    await p.clock.runFor(holdMs);
    await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   const swingLabel=new RegExp('^Swing '+(n+1)+' / 3');
+   const before=await strikeFeedback.textContent();
+   assert.match(before,swingLabel);
+   assert.match(before,/Swinging…$/,'the stroke should not report points before striking the pad');
+   assert.ok(await holdButton.isDisabled(),'no second charge while the mallet is swinging');
+   // Read the actual UI after impact, but before the ready state/receipt.
+   await p.clock.runFor(scoreFrame);
    const feedback=await strikeFeedback.textContent(),expectedScore=await p.evaluate(ms=>FairStrikerGame.score(ms),holdMs);
-   assert.match(feedback,new RegExp('Swing '+(n+1)+' / 3'));
+   assert.match(feedback,swingLabel);
    assert.equal(Number(feedback.split('·')[1]),expectedScore,'scored native hold should match the exact controlled duration');
-   await p.clock.runFor(930);
+   expectedScores.push(expectedScore);
+   await p.clock.runFor(roundBeat-scoreFrame+100);
   }
   await p.clock.resume();
   await touch.detach();
   await p.locator('.fw-arcade-receipt').getByText(/Prize: \d+ coins/).waitFor({timeout:15000});
   const striker=await p.evaluate(()=>ringfighterGame.store.game().fairStriker);
-  assert.equal(striker.state,'won');assert.ok(striker.score>=1000);
+  assert.equal(striker.state,'won');assert.equal(striker.score,Math.max(...expectedScores));assert.ok(striker.score>=1000);
   assert.equal(await wallet(),coins-5+10+Math.floor(5*(striker.score-1000)/500));
   if(process.env.OUT)await p.screenshot({path:process.env.OUT+'/fair-earned-hammer.png'});
   await p.locator('.fw-arcade-receipt button').evaluate(e=>e.click());

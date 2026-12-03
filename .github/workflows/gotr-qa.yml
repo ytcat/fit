@@ -19,7 +19,8 @@ jobs:
     if: github.event_name == 'pull_request'
     name: Phone probe (${{ matrix.engine }})
     runs-on: ubuntu-22.04
-    timeout-minutes: 17
+    # The WebKit worker installs Linux media libraries before running the same probes.
+    timeout-minutes: ${{ matrix.engine == 'webkit' && 55 || 17 }}
     strategy:
       fail-fast: false
       matrix:

@@ -133,7 +133,7 @@
         // Prove the renderer is ready before charging; prevent input until the transaction commits.
         keepOverlay(true);gameHost.inert=true;
         try{
-          instance=window[choice.api].open({parent:gameHost,lang:lang(),...(choice.game==='basket-toss'?{light:town.night?'night':'day'}:{}),onExit:exit,onFinish:value=>{
+          instance=window[choice.api].open({parent:gameHost,lang:lang(),...((choice.game==='basket-toss'||choice.api==='FairBoxingGame')?{light:town.night?'night':'day'}:{}),onExit:exit,onFinish:value=>{
             if(value?.id===choice.game)settle('finish',{score:value.score,tries:value.tries??value.punches??value.throws});
           }});
           if(!instance||instance.snapshot?.()?.fault){note='fault';return;}
