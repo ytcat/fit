@@ -21,14 +21,15 @@ assert.ok(lion>2.15&&lion<2.40);
 const src=fs.readFileSync('adventure/free-walk/free-walk.js','utf8');
 const start=src.indexOf('  const CAMERA_BODY'),end=src.indexOf('  // Only a real arrival',start);
 const config=src.slice(src.indexOf('  const VENUE_VIEW'),src.indexOf('  const lockedView')+0)+src.match(/  const lockedView =[^;]+;/)[0];
-const place=new Function('THREE','obj','let run=obj;const DIST=11.5,PITCH=.6,PITCH_DOWN=1.02,PITCH_ORBIT_MIN=.018;'+src.match(/  const fairStory =[^;]+;/)[0]+config+src.slice(start,end)+';return place;');
+const inExhibit=src.slice(src.indexOf('  function inExhibit('),src.indexOf('  let run = null'));
+const place=new Function('THREE','obj','let run=obj;const Core=()=>FreeWalkCore,DIST=11.5,PITCH=.6,PITCH_DOWN=1.02,PITCH_ORBIT_MIN=.018;'+src.match(/  const fairStory =[^;]+;/)[0]+inExhibit+config+src.slice(start,end)+';return place;');
 for(const hour of ['day','night']){
 const town=run(hour);
 try{
  const {x,z,frontZ,radius}=town.map.layout.fairTentEntrance, map=town.map.group, over=map.getObjectByName('overhead'), solid=map.getObjectByName('solid'), roof=map.getObjectByName('Crimson Big Top cutaway roof'),S=town.S;
  town.scene.updateMatrixWorld(true);assert.ok(over&&solid&&roof&&roof.visible);
  const s={x:x*S,z:frontZ*S+1.20,walking:false};
- const R={s,town,center:new T.Vector3(),groundY:town.grid.height(s.x,s.z),yaw:.06,zoom:.85,zoomTarget:.85,keys:new Set(['KeyQ']),camera:new T.PerspectiveCamera(50,393/852,.1,520)};
+ const R={s,town,opts:{},center:new T.Vector3(),groundY:town.grid.height(s.x,s.z),yaw:.06,zoom:.85,zoomTarget:.85,keys:new Set(['KeyQ']),camera:new T.PerspectiveCamera(50,393/852,.1,520)};
  const look=place(T,R);look(true);
  assert.ok(roof.visible&&!R.pavilionView);
  const inspect=()=>{
