@@ -1,5 +1,5 @@
 {
-  "version": "v22011-20261203GALLERY2211",
+  "version": "v22012-20261203BOXING2212",
   "urls": [
     "./index.html",
     "./fight-iq-content.json",
@@ -59,7 +59,7 @@
     "./occlusion-guard.js?v=2026111302",
     "./club-world.js?v=20261123lang",
     "./club-interface.css?v=20261124lang",
-    "./version.js?v=20261203GALLERY2211",
+    "./version.js?v=20261203BOXING2212",
     "./club-interface.js?v=20261124lang",
     "./ringfighter-controls.css?v=2026111012",
     "./ringfighter-controls.js?v=2026111112",
@@ -105,7 +105,7 @@
     "./adventure/story.js?v=20261203GALLERY2211",
     "./adventure/story/story.css?v=20261130Training2121",
     "./adventure/free-walk/free-walk.css?v=20261203GALLERY2211",
-    "./adventure/free-walk/fair-boxing-game.css?v=20261130FairSkill2",
+    "./adventure/free-walk/fair-boxing-game.css?v=20261203BOXING2212",
     "./adventure/free-walk/fair-duck-game.css?v=20261130TinDuck2140",
     "./adventure/free-walk/fair-striker-game.css?v=20261201FairCabinets1",
     "./adventure/free-walk/fair-basket-game.css?v=20261130FairSkill2",
@@ -167,7 +167,7 @@
     "./adventure/free-walk/free-walk-town.js?v=20261202KAIMENU2208",
     "./adventure/free-walk/free-walk-nav.js?v=20261201CityTouch1",
     "./adventure/free-walk/fair-maze.js?v=20261130cityArt209",
-    "./adventure/free-walk/fair-boxing-game.js?v=20261130FairSkill2",
+    "./adventure/free-walk/fair-boxing-game.js?v=20261203BOXING2212",
     "./adventure/free-walk/fair-basket-game.js?v=20261130FairSkill2",
     "./adventure/free-walk/fair-striker-game.js?v=20261201FairCabinets1",
     "./adventure/free-walk/fair-duck-game.js?v=20261130TinDuck2140",

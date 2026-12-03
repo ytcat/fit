@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'../..');
  try{
   for(const [lang,width,height] of [['en',393,852],['he',320,568],['ru',852,393]]){
    const p=await b.newPage({viewport:{width,height},deviceScaleFactor:1,isMobile:true,hasTouch:true}),errors=[];
-   p.on('pageerror',e=>errors.push(e.message));await p.clock.install();
+   p.on('pageerror',e=>errors.push(e.message));const clock=Date.now();await p.clock.install({time:clock});await p.clock.pauseAt(clock+1000);
    await p.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#0b171d;min-height:100dvh;display:grid;align-items:center}</style><main id="stage"></main>');
    await p.addStyleTag({path:root+'/adventure/free-walk/fair-boxing-game.css'});
    await p.addScriptTag({path:root+'/adventure/free-walk/fair-boxing-game.js'});
@@ -19,23 +19,21 @@ const root=path.resolve(__dirname,'../..');
    const hit=p.locator('.fair-punch-hit');
    if(lang==='en'&&process.env.GOTR_PUNCH_STILL)await p.screenshot({path:process.env.GOTR_PUNCH_STILL});
    const phase=()=>p.locator('.fair-punch').evaluate(e=>Number(e.style.getPropertyValue('--punch-phase')));
+   const cdp=await p.context().newCDPSession(p);
+   const bounds=await hit.boundingBox(),point={x:bounds.x+bounds.width/2,y:bounds.y+bounds.height/2,id:1};
+   const native=(type,down=false)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:down?[point]:[]});
+   assert.equal(await phase(),0,'meter remains idle until a real hold');
+   await native('touchStart',true);await p.clock.runFor(120);assert.ok(await phase()>.10);
+   await native('touchCancel');assert.equal(await phase(),0);assert.ok(await hit.isEnabled());
    for(let i=0;i<3;i++){
-    let found=false;
-    for(let n=0;n<115;n++){const v=await phase();if(v>.705&&v<.755){found=true;break;}await p.clock.runFor(16);}
-    assert.ok(found,'meter reaches gold');
-    if(lang==='en'&&i===0)await hit.evaluate(button=>button.addEventListener('click',()=>{
-      window.expectedDisplayedScore=FairBoxingGame.points(Number(button.closest('.fair-punch').style.getPropertyValue('--punch-phase')));
-      const prior=performance.now.bind(performance);
-      const descriptor=Object.getOwnPropertyDescriptor(performance,'now');
-      Object.defineProperty(performance,'now',{configurable:true,value:()=>prior()+100});
-      // Only the handler's clock is late; this native tap still sees the unadvanced marker.
-      queueMicrotask(()=>descriptor?Object.defineProperty(performance,'now',descriptor):delete performance.now);
-    },{capture:true,once:true}));
-    await hit.tap();assert.ok(await hit.isDisabled(),'can’t double hit during impact');
-    if(lang==='en'&&i===0)assert.equal(Number(await p.locator('.fair-punch-best').textContent()),await p.evaluate(()=>expectedDisplayedScore));
-    if(lang==='en'&&i===0&&process.env.GOTR_PUNCH_IMPACT){await p.clock.runFor(130);await p.screenshot({path:process.env.GOTR_PUNCH_IMPACT});}
+    await native('touchStart',true);await p.clock.runFor(635);
+    const v=await phase();assert.ok(v>.69&&v<.79,'visible meter in gold: '+v);
+    const expected=await p.evaluate(v=>FairBoxingGame.points(v),v);
+    await native('touchEnd');assert.ok(await hit.isDisabled(),'can’t double hit during impact');
+    if(i===0)assert.equal(Number(await p.locator('.fair-punch-best').textContent()),expected);
     await p.clock.runFor(900);
    }
+   await cdp.detach();
    const result=await p.evaluate(()=>results);
    assert.equal(result.length,1);assert.equal(result[0].won,true);
    assert.equal(result[0].punches,3);assert.ok(result[0].score>=1050);

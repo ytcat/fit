@@ -14,9 +14,9 @@
   };
   const points=n=>Math.round(150+1350*Math.pow(clamp(1-Math.abs(n-.74)/.60),3.1));
   const words={
-    en:{name:'The Midnight Bell',sub:'PUNCH MACHINE',hint:'Tap when the marker reaches gold.',hit:'Punch',leave:'Back to Fair',power:'Power',best:'Best',try:'Punch',win:'Bell rung!',lose:'The bell is still waiting',ready:'Watch the power meter.',done:'Result',perfect:'Clean hit!',good:'Strong hit',miss:'Off the mark',finish:'Done'},
-    he:{name:'פעמון חצות',sub:'מכונת איגרוף',hint:'לחצו כשהסמן מגיע לזהב.',hit:'מכה',leave:'חזרה ליריד',power:'כוח',best:'שיא',try:'מכה',win:'הפעמון צלצל!',lose:'הפעמון עדיין מחכה',ready:'שימו לב למד הכוח.',done:'תוצאה',perfect:'פגיעה מדויקת!',good:'מכה חזקה',miss:'לא מדויק',finish:'סיום'},
-    ru:{name:'Полуночный звон',sub:'БОКСЁРСКИЙ АВТОМАТ',hint:'Нажмите, когда метка войдёт в золото.',hit:'Удар',leave:'Назад на ярмарку',power:'Сила',best:'Рекорд',try:'Удар',win:'Колокол звенит!',lose:'Колокол ждёт',ready:'Следите за шкалой силы.',done:'Результат',perfect:'Точное попадание!',good:'Сильный удар',miss:'Мимо цели',finish:'Готово'}
+    en:{held:'Release at gold',name:'The Midnight Bell',sub:'PUNCH MACHINE',hint:'Hold Power, then release when the marker reaches gold.',hit:'Hold Power',leave:'Back to Fair',power:'Power',best:'Best',try:'Punch',win:'Bell rung!',lose:'The bell is still waiting',ready:'Press and hold to charge.',done:'Result',perfect:'Clean hit!',good:'Strong hit',miss:'Off the mark',finish:'Done'},
+    he:{held:'שחררו באזור הזהב',name:'פעמון חצות',sub:'מכונת איגרוף',hint:'החזיקו את כפתור הכוח ושחררו כשהסמן מגיע לזהב.',hit:'החזיקו לצבירת כוח',leave:'חזרה ליריד',power:'כוח',best:'שיא',try:'מכה',win:'הפעמון צלצל!',lose:'הפעמון עדיין מחכה',ready:'לחצו והחזיקו כדי לצבור כוח.',done:'תוצאה',perfect:'פגיעה מדויקת!',good:'מכה חזקה',miss:'לא מדויק',finish:'סיום'},
+    ru:{held:'Отпустите на золотом',name:'Полуночный звон',sub:'БОКСЁРСКИЙ АВТОМАТ',hint:'Удерживайте «Силу» и отпустите, когда метка войдёт в золото.',hit:'Удерживайте силу',leave:'Назад на ярмарку',power:'Сила',best:'Рекорд',try:'Удар',win:'Колокол звенит!',lose:'Колокол ждёт',ready:'Нажмите и удерживайте для набора силы.',done:'Результат',perfect:'Точное попадание!',good:'Сильный удар',miss:'Мимо цели',finish:'Готово'}
   };
   function match(){
     let total=0,best=0;
@@ -25,6 +25,82 @@
         const score=points(p);total++;best=Math.max(score,best);return {score,total,best,done:total===TRIES};},
       result(){return total===TRIES?{id:ID,won:best>=WIN,score:best,punches:total}:null;}
     };
+  }
+  // Own the preview geometry, never the city player's rig. The Arcade freezes City
+  // Walk while the ticket is open, so both views can safely use one WebGL context.
+  function strengthStage(W,canvas){
+    const T=W.THREE,e=W.app?.engine,r=e?.renderer,data=e?.roster?.data||e?.arena?.data;
+    if(!T||!r||!data||!W.LionCoach)return null;
+    if(r.getContext().isContextLost())throw new Error('Fair renderer unavailable');
+    const ctx=canvas.getContext('2d'),scene=new T.Scene(),rig=new W.LionCoach(data,{species:'lion'});
+    scene.name='Midnight Bell • training rig';scene.background=new T.Color(0x243742);scene.add(rig.root);
+    const canvasView=new T.PerspectiveCamera(34,canvas.width/canvas.height,.1,30);
+    canvasView.position.set(4.15,2.65,3.25);canvasView.lookAt(0,1.16,.45);
+    const materials=new Set(),geometries=new Set();
+    const mat=(color,roughness=.74,metalness=0)=>{const m=new T.MeshStandardMaterial({color,roughness,metalness});materials.add(m);return m;};
+    const red=mat(0x9a2827,.45),edge=mat(0x632021,.56),gold=mat(0xd9a552,.33,.45),green=mat(0x255757),greenDark=mat(0x1d474e),rubber=mat(0x1e333a),wood=mat(0x433328),line=mat(0x79583b);
+    function put(geometry,material,x,y,z,parent=scene){geometries.add(geometry);const o=new T.Mesh(geometry,material);o.position.set(x,y,z);parent.add(o);return o;}
+    const block=(a,b,c,m,x,y,z,parent)=>put(new T.BoxGeometry(a,b,c),m,x,y,z,parent);
+    const ball=(x,y,z,a,b,c,m,parent)=>{const o=put(new T.SphereGeometry(1,20,14),m,x,y,z,parent);o.scale.set(a,b,c);return o;};
+    const key=new T.DirectionalLight(0xffe9cf,1.34),rim=new T.DirectionalLight(0xabcfff,.46);
+    key.position.set(2,5,-2);rim.position.set(-3,4,3);scene.add(key,rim,new T.HemisphereLight(0xe6f3ff,0x63403b,.8));
+    block(12,.1,12,wood,0,-.05,0);
+    for(let i=-9;i<11;i++)block(.007,.003,12,line,i*.30,.003,0);
+    for(let i=-4;i<6;i++)block(.10,4,.84,i%2===0?green:greenDark,-2,2,i*.84);
+    for(let i=-4;i<6;i++)ball(-1.92,3.18,i*.84,.028,.028,.028,gold);
+    // Use the game's actual terminal training cross to put the near bag face
+    // against its striking glove, not merely next to an approximate fist.
+    const swing=(phase,t)=>rig.update(phase*1.22,'cross','one_two',{simulationTime:t,keepFaceClear:true,guardCover:1,power:1.2,advance:0,recoil:0,contactDrive:0});
+    swing(.39,0);scene.updateMatrixWorld(true);
+    const strikeGlove=Object.values(rig.gloveMeshes).map(x=>new T.Box3().setFromObject(x)).sort((a,b)=>b.max.z-a.max.z)[0];
+    const gloveCenter=strikeGlove.getCenter(new T.Vector3()),radius=.215,bagZ=strikeGlove.max.z+radius-.025,bagX=gloveCenter.x,bagY=gloveCenter.y;
+    const postZ=bagZ+.73;block(.25,.14,1.47,rubber,bagX,.07,postZ-.3);
+    block(.18,2.7,.19,red,bagX,1.43,postZ);
+    block(.20,.16,1.02,red,bagX,2.78,postZ-.45);
+    block(.21,.045,1.07,gold,bagX,2.86,postZ-.45);
+    const bag=new T.Group();bag.position.set(bagX,2.68,bagZ);scene.add(bag);
+    put(new T.CylinderGeometry(.016,.016,2.68-bagY-.23,8),gold,0,(bagY+.23-2.68)/2,0,bag);
+    ball(0,bagY-2.68,0,.26,.315,radius,red,bag);
+    ball(0,bagY-2.68,-radius+.02,.137,.156,.045,edge,bag);
+    const bell=bellCap(bagX+.36,2.57,postZ-.41);
+    function bellCap(x,y,z){return put(new T.CylinderGeometry(.037,.114,.09,16),gold,x,y,z);}
+    const smooth=x=>{const k=clamp(x);return k*k*(3-2*k);};
+    const viewport=new T.Vector4(),scissor=new T.Vector4(),size=new T.Vector2();
+    let closed=false,lastPaint=-200,atRest=false;
+    function paint(t,age=1000,impact=0,force=false){
+      if(closed||r.getContext().isContextLost())return;
+      const rest=age>=490;
+      if(!force&&((rest&&atRest)||t-lastPaint<35))return;
+      lastPaint=t;atRest=rest;
+      if(rest)rig.update(t/1000,'guard','one_two',{simulationTime:t/1000,keepFaceClear:true});
+      else swing(age<170?.03+smooth(age/170)*.36:.39*(1-smooth((age-205)/260)),t/1000);
+      const recoil=Math.max(0,age-170);
+      bag.rotation.x=age>=170&&age<780?-Math.sin(recoil/135)*Math.exp(-recoil/320)*impact*.61:0;
+      bell.rotation.z=age>180&&age<460&&impact>=WIN/MAX?Math.sin(age/23)*.20:0;
+      const vp=r.getViewport(viewport),clip=r.getScissor(scissor),clipOn=r.getScissorTest(),target=r.getRenderTarget(),
+        shadows=r.shadowMap.enabled,clear=r.autoClear,dpr=r.getPixelRatio();
+      r.getSize(size);
+      // Fixed low-risk pixel cap only for this small surface; city settings stay intact.
+      const scale=Math.min(1,size.x*dpr/canvas.width,size.y*dpr/canvas.height,480/canvas.width);
+      const w=Math.floor(canvas.width*scale),h=Math.floor(canvas.height*scale);
+      if(w<1||h<1)return;
+      try{
+        r.setRenderTarget(null);r.autoClear=true;r.shadowMap.enabled=false;
+        r.setViewport(0,0,w/dpr,h/dpr);r.setScissor(0,0,w/dpr,h/dpr);r.setScissorTest(true);
+        r.render(scene,canvasView);
+        ctx.drawImage(r.domElement,0,r.domElement.height-h,w,h,0,0,canvas.width,canvas.height);
+      }finally{
+        r.setRenderTarget(target);r.autoClear=clear;r.shadowMap.enabled=shadows;
+        r.setViewport(vp);r.setScissor(clip);r.setScissorTest(clipOn);
+      }
+    }
+    function dispose(){
+      if(closed)return;closed=true;
+      rig.root.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of [].concat(o.material||[]))if(m)materials.add(m);});
+      rig.skeleton?.dispose?.();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();
+    }
+    try{paint(W.performance.now(),1000,0,true);}catch(error){dispose();throw error;}
+    return {paint,dispose};
   }
   function open({parent,lang='en',onFinish=()=>{},onExit=()=>{}}={}){
     if(!parent?.append||typeof document==='undefined')return null;
@@ -43,9 +119,9 @@
     const actions=el('footer','fair-punch-actions'),exit=el('button','fair-punch-exit',w.leave),hit=el('button','fair-punch-hit',w.hit);
     exit.type=hit.type='button';actions.append(exit,hit);box.append(actions);parent.append(box);
     const ctx=stage.getContext('2d');if(!ctx){box.remove();return null;}
+    let actor;try{actor=strengthStage(W,stage);}catch(error){box.remove();throw error;}
     const reduced=!!W.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    let frame=0,closed=false,done=false,total=0,top=0,last=null,start=W.performance.now(),itemAt=0,stamp=0,backdrop=null,shown=null;
-    hit.disabled=true;
+    let frame=0,closed=false,done=false,total=0,top=0,last=null,heldAt=null,itemAt=0,stamp=0,backdrop=null,shown=0,pointer=null,key=null;
     const put=(s)=>{info.textContent=s;};
     put(w.try+' 1 / '+TRIES+' · '+w.ready);
     function gradient(x0,y0,x1,y1,stops){const g=ctx.createLinearGradient(x0,y0,x1,y1);for(const [a,c] of stops)g.addColorStop(a,c);return g;}
@@ -56,7 +132,8 @@
     function oval(x,y,rx,ry,fill){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();}
     function line(x,y,x2,y2,stroke,width=2){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x2,y2);ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();}
     function text(s,x,y,font,color,max=280){ctx.textAlign='center';ctx.fillStyle=color;ctx.font=font;ctx.fillText(s,x,y,max);}
-    function render(t,m){
+    function render(t){
+      if(actor){actor.paint(t,last?t-itemAt:1000,last?last.score/MAX:0);return;}
       if(backdrop)ctx.drawImage(backdrop,0,0);else{
       const background=gradient(0,0,0,570,[[0,'#10252c'],[.62,'#18292a'],[1,'#110f0e']]);
       ctx.fillStyle=background;ctx.fillRect(0,0,720,570);
@@ -121,34 +198,54 @@
         rounded(244,200,222,41,12,'#132a2ceb','#f5ce8e',1.6);
         text('+'+tier,355,229,'900 25px system-ui','#fff0ba');
       }
-      if(!done){box.style.setProperty('--punch-phase',String(m));if(!last){shown=m;hit.disabled=false;}}
+
     }
+    const meterAt=n=>{shown=n;box.style.setProperty('--punch-phase',String(n));};
     function update(t){
       if(closed)return;
       if(last&&t-itemAt>850){
         if(last.done){
           if(!done){done=true;const result=M.result();put(w.done+' · '+(result.won?w.win:w.lose)+' · '+result.score);
             hit.disabled=false;hit.textContent=w.finish;onFinish(result);}
-        }else {last=null;start=t;shown=null;put(w.try+' '+(total+1)+' / '+TRIES+' · '+w.ready);}
+        }else{
+          last=null;meterAt(0);hit.disabled=false;hit.textContent=w.hit;put(w.try+' '+(total+1)+' / '+TRIES+' · '+w.ready);
+        }
       }
-      if(t-stamp>(reduced?29:15)){stamp=t;render(t,last?last.needle:needle(t-start,total));}
-      if(!done)frame=W.requestAnimationFrame(update);
+      if(heldAt!==null&&!last)meterAt(needle(Math.max(0,t-heldAt)));
+      if(t-stamp>(reduced?29:15)){stamp=t;render(t);}
+      if(!done&&(last||heldAt!==null))frame=W.requestAnimationFrame(update);
+    }
+    function schedule(){W.cancelAnimationFrame(frame);frame=W.requestAnimationFrame(update);}
+    function begin(){
+      if(closed||done||last||heldAt!==null)return false;
+      heldAt=W.performance.now();meterAt(0);hit.textContent=w.held;schedule();return true;
+    }
+    function release(){
+      if(heldAt===null||closed)return;
+      // Score the visible meter, not hidden clock progress during a delayed frame.
+      const n=shown;heldAt=null;itemAt=W.performance.now();
+      last={...M.strike(n),needle:n};total=last.total;top=last.best;best.textContent=String(top);
+      hit.disabled=true;hit.textContent=w.hit;put((last.score>=WIN?w.perfect:last.score>650?w.good:w.miss)+' · '+last.score);
+      schedule();
+    }
+    function cancel(){
+      if(heldAt===null)return;
+      heldAt=null;pointer=key=null;meterAt(0);hit.textContent=w.hit;W.cancelAnimationFrame(frame);
     }
     function reset(announce){
-      if(closed)return;closed=true;W.cancelAnimationFrame(frame);box.remove();
+      if(closed)return;closed=true;W.cancelAnimationFrame(frame);W.removeEventListener('blur',cancel);actor?.dispose();box.remove();
       if(announce)onExit();
     }
     exit.addEventListener('click',()=>reset(true));
-    hit.addEventListener('click',()=>{
-      if(done){reset(true);return;}
-      if(last||closed||shown===null)return;
-      // The input handler can run well after the last paint. Judge the last displayed position.
-      itemAt=W.performance.now();const n=shown;
-      last={...M.strike(n),needle:n};total=last.total;top=last.best;best.textContent=String(top);
-      hit.disabled=true;put((last.score>=WIN?w.perfect:last.score>650?w.good:w.miss)+' · '+last.score);
-    });
-    frame=W.requestAnimationFrame(update);hit.focus({preventScroll:true});
+    hit.onpointerdown=e=>{if(e.button!==0||!begin())return;e.preventDefault();pointer=e.pointerId;hit.setPointerCapture?.(pointer);};
+    hit.onpointerup=e=>{if(e.pointerId!==pointer)return;e.preventDefault();pointer=null;release();};
+    hit.onpointercancel=e=>{if(e.pointerId===pointer)cancel();};
+    hit.onlostpointercapture=e=>{if(e.pointerId===pointer)cancel();};
+    hit.onkeydown=e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat&&begin()){e.preventDefault();key=e.key;}};
+    hit.onkeyup=e=>{if(e.key===key){e.preventDefault();key=null;release();}};
+    hit.onclick=e=>{if(done){reset(true);return;}if(e.detail===0&&pointer===null&&key===null){if(heldAt===null)begin();else release();}};
+    W.addEventListener('blur',cancel);if(!actor)render(W.performance.now());hit.focus({preventScroll:true});
     return {dispose:()=>reset(false),element:box};
   }
-  return {open,match,needle,points,WIN,MAX,TRIES,PERIOD,ID};
+  return {open,strengthStage,match,needle,points,WIN,MAX,TRIES,PERIOD,ID};
 });

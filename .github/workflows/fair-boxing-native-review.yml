@@ -1,0 +1,41 @@
+name: Fair boxing paid phone-size control and real rig
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'adventure/free-walk/fair-boxing-game.*'
+      - 'qa/fair-games/boxing-*.cjs'
+      - 'qa/free-walk-city/fair-boxing-app-focus.cjs'
+      - '.github/workflows/fair-boxing-native-review.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        file:
+          - qa/free-walk-city/fair-boxing-app-focus.cjs
+          - qa/fair-games/boxing-touch.cjs
+          - qa/fair-games/boxing-paid-touch.cjs
+          - qa/fair-games/boxing-rig.cjs
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Install pinned Chromium
+        run: |
+          tools="$RUNNER_TEMP/fit-playwright"
+          npm install --prefix "$tools" --no-save playwright@1.56.1
+          "$tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$tools/node_modules" >> "$GITHUB_ENV"
+      - name: Run exact candidate control or rig proof
+        env:
+          FIXTURE: ${{ matrix.file }}
+        run: node "$FIXTURE"
