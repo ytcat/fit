@@ -1,5 +1,5 @@
 {
-  "version": "v2224-20261203ATLAS2224",
+  "version": "v2224-20261203ATLAS2224B",
   "urls": [
     "./index.html",
     "./fight-iq-content.json",
@@ -71,7 +71,7 @@
     "./ringside-layout.css?v=20261123lang",
     "./ringside-layout.js?v=20261123lang",
     "./game-shell.css?v=20261123lang",
-    "./adventure/adventure.css?v=20261203ATLAS2224",
+    "./adventure/adventure.css?v=20261203ATLAS2224B",
     "./adventure/oldtown.css?v=20261203DEVTOOLS2224B",
     "./design-system.css?v=20261123lang",
     "./shop.css?v=20261130rd205",
@@ -173,7 +173,7 @@
     "./adventure/free-walk/fair-duck-game.js?v=20261203FAIR2220",
     "./adventure/free-walk/fair-arcade-entry.js?v=20261201CityTouch1",
     "./adventure/free-walk/free-walk.js?v=20261203DEVTOOLS2224C",
-    "./adventure/adventure-ui.js?v=20261203ATLAS2224",
+    "./adventure/adventure-ui.js?v=20261203ATLAS2224B",
     "./adventure/gloryland-map.js?v=20261203FAIR2220",
     "./main-menu.css?v=20261202KAIMENU2208",
     "./assets/brand/first-menu-option-3.png?v=20261128menu1",

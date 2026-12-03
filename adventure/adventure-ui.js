@@ -110,13 +110,20 @@
     const rememberNavTouch=ev=>{navTouchEcho={x:ev.clientX,y:ev.clientY};};
     const isNavEcho=ev=>navTouchEcho&&ev&&(ev.detail||ev.pointerType==='touch')&&Math.hypot(ev.clientX-navTouchEcho.x,ev.clientY-navTouchEcho.y)<6;
     const navButton=(text,act,cls,clickOnly=false)=>{
-      let down=null;
+      let down=null, armedClick=0;
       const b=button(text,ev=>{
-        if(!b.disabled&&!isNavEcho(ev))act();
+        // Buttons that close the map require their own pointerdown, or a
+        // keyboard / assistive click. A compatibility click left over from a
+        // moving mission pin must never activate a newly displayed action.
+        const realClick=!clickOnly || (!ev.detail&&!ev.pointerType) || (armedClick>0&&performance.now()-armedClick<1600);
+        armedClick=0;
+        if(realClick&&!b.disabled&&!isNavEcho(ev))act();
       },cls);
-      // Do not remove the overlay on pointerup: the synthetic click could then
-      // hit an unrelated control on the street underneath it.
-      if(clickOnly)return b;
+      if(clickOnly){
+        b.addEventListener('pointerdown',ev=>{if(ev.isPrimary&&ev.button===0&&!b.disabled)armedClick=performance.now();});
+        b.addEventListener('pointercancel',()=>{armedClick=0;});
+        return b;
+      }
       // A touch after dragging/capturing the map may deliver pointer events
       // without a compatibility click. Handle one true tap, not both events.
       b.addEventListener('pointerdown',ev=>{navTouchEcho=null;if(ev.pointerType==='touch'&&!b.disabled)down={id:ev.pointerId,x:ev.clientX,y:ev.clientY};});
