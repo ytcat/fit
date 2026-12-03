@@ -1,0 +1,26 @@
+name: Otto unpaid film and real counter recovery
+on:
+  pull_request:
+    paths:
+      - 'qa/approved-city/otto-unpaid-counter-native.cjs'
+      - '.github/workflows/otto-unpaid-counter.yml'
+      - 'adventure/oldtown.js'
+jobs:
+  otto-unpaid:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/gotr-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/gotr-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/gotr-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Enter Otto, recover the unpaid counter and buy once
+        run: node qa/approved-city/otto-unpaid-counter-native.cjs

@@ -59,7 +59,7 @@ assert.ok(/dream_apology: \{ kind: 'film', scene: 'dream_apology' \}/.test(OT), 
 assert.ok(/market_robber: \{ kind: 'story_fight', venue: 'street', cast: 'fang', after: 'dream_market_reward'/.test(OT), 'beat 6: street fight vs Fang, reward film after a win');
 assert.ok(/buy_heavy_bag: \{ kind: 'buy', item: 'heavy_bag', film: 'dream_otto_shop' \}/.test(OT), 'beat 7: the shop film');
 assert.ok(/fresh && next === 'market_robber' && before\(ctx, next\)/.test(OT), 'the apology leads straight into the market');
-assert.ok(/onBuy: async \(\) => \{ const res = await recordStory\(ctx, id\)/.test(OT), 'the purchase inside the film is the step\'s own save action');
+assert.ok(/onBuy: async \(\) => \{ if\(!active\(\)\)return false;const res = await recordStory\(ctx, id\)/.test(OT), 'the purchase inside the film is the step\'s own save action');
 for (const id of ['dream_apology', 'market_robber', 'buy_heavy_bag']) assert.ok(!SF.find(id).stand, id + ': no stand-in any more');
 assert.equal(SF.find('market_robber').scene, 'dream_market_robbery', 'the robbery film plays before the street fight');
 const html = fs.readFileSync('index.html', 'utf8'), manifest = fs.readFileSync('offline-manifest.json', 'utf8');

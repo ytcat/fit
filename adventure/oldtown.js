@@ -782,13 +782,20 @@
     const owned = SF().doneOf(g, s); snaps[id] = { done: owned, stars: 0, level: A().level(g) };
     const S = window.StoryScenes, film = DEFS[id].film;
     if (!o.counter && film && S && (S.sceneIds || []).includes(film) && (owned || free || have >= price)) {
+      const profile = ctx.store.current()?.id;
+      const active = () => !!profile && rg()?.store.current()?.id === profile;
       let bought = false; rg()?.close?.(); mark(film);
-      S.play(film, { owned, price, onBuy: async () => { const res = await recordStory(ctx, id); bought = !!res.ok; return bought; },
-        onDone: () => { if (bought && walkOn()) return; openMap(CH[1].pin, () => bought || owned ? afterBeat(id, { ok: true, bought }) : shop(ctx, id, { counter: true })); } }); // GOTR-0122: bought -> carry it to the gym
+      S.play(film, { owned, price, onBuy: async () => { if(!active())return false;const res = await recordStory(ctx, id); bought = !!res.ok; return bought; },
+        onDone: result => {
+          if(result?.replaced || !active())return;
+          if(bought && walkOn())return;
+          if(!bought && !owned){shop(ctx,id,{counter:true});return;}
+          openMap(CH[1].pin, () => afterBeat(id, { ok: true, bought }));
+        } }); // GOTR-0122: bought -> carry it to the gym
       return;
     }
     const short = !free && have < price, info = [goalLine(s), { text: fill(w.have, { c: have }) }, short ? { text: fill(w.short, { k: price - have }), cls: 'sf-beat-gate' } : null, standLine(s)];
-    const buy = async () => { const res = await recordStory(ctx, id); if (res.ok) afterBeat(id, { ok: true, bought: true }); else shop(ctx, id); };
+    const buy = async () => { const res = await recordStory(ctx, id); if (res.ok) { if(!walkOn())afterBeat(id, { ok: true, bought: true }); } else shop(ctx, id, { counter: true }); };
     const buttons = short ? [[`${T(SF().find('clean_gym').title)} ▶`, () => before(ctx, 'clean_gym'), true], [w.back, () => {}]] : [[fill(w.buy, { p: price }), buy, true], [w.back, () => {}]];
     beat({ kicker: kickerOf(g, s), title: T(s.title), lines: said(id, 'intro'), info, buttons, mission:id });
   }
