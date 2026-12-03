@@ -1,5 +1,5 @@
 {
-  "version": "v2220-20261203FAIR2220",
+  "version": "v2221-20261203BAG2221",
   "urls": [
     "./index.html",
     "./fight-iq-content.json",
@@ -59,7 +59,7 @@
     "./occlusion-guard.js?v=2026111302",
     "./club-world.js?v=20261123lang",
     "./club-interface.css?v=20261124lang",
-    "./version.js?v=20261203FAIR2220",
+    "./version.js?v=20261203BAG2221",
     "./club-interface.js?v=20261124lang",
     "./ringfighter-controls.css?v=2026111012",
     "./ringfighter-controls.js?v=2026111112",
@@ -126,7 +126,7 @@
     "./adventure/story/street-wear.js?v=20261125af1",
     "./adventure/story/dream-pose.js?v=20261203DOCKSDUO2210",
     "./adventure/story/bag-break-core.js?v=2026111318",
-    "./adventure/story/gym-return-core.js?v=20261201CH1Film",
+    "./adventure/story/gym-return-core.js?v=20261203BAG2221",
     "./adventure/story/docks-core.js?v=20261203DOCKSDUO2210",
     "./adventure/story/bag-break.js?v=20261125pcs",
     "./adventure/story/city-trees.js?v=20261130StreetPass212",
@@ -141,7 +141,7 @@
     "./adventure/story/street-walk.js?v=20261125sw1",
     "./adventure/story/otto-civilian.js?v=otto492e63-lang",
     "./adventure/story/overnight-sets.js?v=20261201ChapterOne",
-    "./adventure/story/dream-scenes.js?v=20261203DOCKSDUO2210",
+    "./adventure/story/dream-scenes.js?v=20261203BAG2221",
     "./adventure/story/gym-fight.js?v=20261201CH1Film",
     "./adventure/story/mop-core.js?v=20261122night",
     "./adventure/story/gym-delivery-art.js?v=20261129lockertrim",

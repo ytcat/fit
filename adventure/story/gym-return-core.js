@@ -149,7 +149,49 @@
     const load = actor.walking ? Math.sin(actor.dist * 10.2) * .028 : 0;
     return { x: (actor.x+.38)*(1-u)+x*u, y: (1.83+load)*(1-u)+.89*u+.65*v, z: actor.z*(1-u)+z*u, lay: 1-u };
   }
+  // During the carry the Lion's near paw is tucked under the tilted bag.
+  // The receivers later use the side that faces each posed shoulder.
   function handTargets(t, who, act) {
+    if ((who !== 'fighter' && who !== 'pip') || t >= 8.99) return [];
+    const p = hanging(t, act.fighter);
+    const pitch = Math.PI*.5*p.lay, sn = Math.sin(pitch), co = Math.cos(pitch);
+    const axes = {p, sn, co};
+    const lower = C.EASE.smooth((t-5.15)/2.3), letGo = C.EASE.smooth((t-8.61)/.38);
+    const hand = (side, turn, axial, extra, w, dynamic = false) =>
+      ({side, turn, axial, extra, w, axes, dynamic, pole:[side==='L'?-.72:.72,-.61,-.29]});
+    if (who === 'fighter') {
+      const leave = C.EASE.smooth((t-6.40)/.53), take = C.EASE.smooth((t-6.40)/.50);
+      const prepare = C.EASE.smooth((t-5.69)/.54) * (1-letGo);
+      const stepSlack = .017 * (1-C.EASE.smooth((t-1.42)/.36));
+      const intoLower = C.EASE.smooth((t-5.65)/.35);
+      const rightPalm = .047 * Math.exp(-(((t-6.51)/.095)**2));
+      const leftPalm = .035 * Math.exp(-(((t-6.84)/.13)**2));
+      const walkingGrip = .036 * Math.exp(-(((t-.94)/.20)**2)) + .024 * Math.exp(-(((t-2.23)/.33)**2)) + .025 * Math.exp(-(((t-5.30)/.32)**2));
+      const firstLift = C.EASE.smooth((t-7.53)/.15)*(1-C.EASE.smooth((t-7.84)/.40));
+      return [
+        ...(leave<1 ? [hand('R',.65+1.27*lower,.29-.41*lower,.113+walkingGrip+stepSlack*(1-lower)+.054*lower-.045*intoLower+rightPalm+.195*leave,1-leave,C.EASE.smooth((t-5.57)/.58))] : []),
+        ...(prepare>0 ? [{...hand('L',-.18,.23,.099+.065*firstLift+leftPalm+.12*letGo,prepare,true), approach:take}] : [])
+      ];
+    }
+    const take = C.EASE.smooth((t-7.04)/.66);
+    const firstLift = C.EASE.smooth((t-7.54)/.24)*(1-C.EASE.smooth((t-8.10)/.29));
+    return take > 0 ? [hand('R',.14,.24,.130+.15*(1-take)+.114*firstLift+.12*letGo,take*(1-letGo),true)] : [];
+  }
+  function support(h, shoulder) {
+    const {p,sn,co}=h.axes;
+    let turn=h.turn;
+    if (h.dynamic && shoulder) {
+      const dx=shoulder[0]-p.x, radial=(shoulder[1]-p.y)*sn+(shoulder[2]-p.z)*co;
+      const near = Math.atan2(dx,-radial);
+      if (h.dynamic === true) turn += near;
+      else turn += Math.atan2(Math.sin(near-turn),Math.cos(near-turn))*h.dynamic;
+    }
+    const normal=[Math.sin(turn),-Math.cos(turn)*sn,-Math.cos(turn)*co];
+    const r=B.BAG.r+h.extra;
+    return {point:[p.x+r*normal[0],p.y+r*normal[1]+h.axial*co,p.z+r*normal[2]-h.axial*sn],normal:normal.map(n=>-n)};
+  }
+  // The authored Lion contact is specific to his arm lengths. Preserve the existing other-species performance.
+  function legacyHandTargets(t, who, act) {
     if (who !== 'fighter' && who !== 'pip' || t>=8.99) return [];
     const p = hanging(t, act.fighter), u = C.EASE.smooth((t-6.52)/.88), release = 1-C.EASE.smooth((t-8.71)/.28);
     if (who === 'fighter' && t < 6.52) return [{ side:'R', at:[p.x+.19,p.y+.215,p.z-.21], w:1 }];
@@ -161,7 +203,7 @@
     return [{ side:'R', at:carry.map((q,i)=>q*(1-u)+zone[i]*u), w:release },
       { side:'L', at:[p.x+.27,p.y-.15,p.z-.08], w:u*release }];
   }
-  const api = { scenes, hanging, handTargets, strikes, punch, angle, bagPose, bagPoseAt };
+  const api = { scenes, hanging, handTargets, legacyHandTargets, support, strikes, punch, angle, bagPose, bagPoseAt };
   if (typeof module !== 'undefined') module.exports = api;
   else { window.GymReturnCore = api; C.register(scenes); }
 })();
