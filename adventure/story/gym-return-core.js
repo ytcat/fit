@@ -166,7 +166,9 @@
       const intoLower = C.EASE.smooth((t-5.65)/.35);
       const rightPalm = .047 * Math.exp(-(((t-6.51)/.095)**2));
       const leftPalm = .035 * Math.exp(-(((t-6.84)/.13)**2));
-      const walkingGrip = .036 * Math.exp(-(((t-.94)/.20)**2)) + .024 * Math.exp(-(((t-2.23)/.33)**2)) + .025 * Math.exp(-(((t-5.30)/.32)**2));
+      // At the early close shot a cold paw worker may still supply the
+      // thicker relaxed right paw. Both real silhouettes need clearance.
+      const walkingGrip = .036 * Math.exp(-(((t-.94)/.20)**2)) + .043 * Math.exp(-(((t-2.16)/.32)**2)) + .025 * Math.exp(-(((t-5.30)/.32)**2));
       const firstLift = C.EASE.smooth((t-7.53)/.15)*(1-C.EASE.smooth((t-7.84)/.40));
       return [
         ...(leave<1 ? [hand('R',.65+1.27*lower,.29-.41*lower,.113+walkingGrip+stepSlack*(1-lower)+.054*lower-.045*intoLower+rightPalm+.195*leave,1-leave,C.EASE.smooth((t-5.57)/.58))] : []),

@@ -39,7 +39,9 @@ jobs:
           fi
           echo "NODE_PATH=$NODE_PATH" >> "$GITHUB_ENV"
       - name: Verify the real rendered heavy bag forearm and contact
-        run: node qa/gym-ring-clearance/bag-contact.cjs "$RUNNER_TEMP/bag-proof"
+        run: node qa/gym-ring-clearance/bag-contact.cjs "$RUNNER_TEMP/bag-proof/warm"
+      - name: Verify clearance while the open paw worker is late
+        run: node qa/gym-ring-clearance/bag-contact.cjs "$RUNNER_TEMP/bag-proof/delayed-open" --cold-open-paw
       - uses: actions/upload-artifact@v4
         if: always()
         with:

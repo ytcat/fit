@@ -55,7 +55,10 @@
       else if (BARE.includes(a.rig)) who.push(a.rig);
     }
     if (scene0.finaleStage === 'outro') who.push('bulldog', 'rabbit', { who: e?.coach?.species === 'rabbit' ? 'rabbit' : 'lion', wraps: true });
-    try { P.prefetch(who, { prio }); } catch (x) { /* paws are optional */ }
+    try {
+      if (scene0.gymHanging && e?.coach?.species === 'lion') P.prefetch('lion', { shapes: ['open'], prio: 0 });
+      P.prefetch(who, { prio });
+    } catch (x) { /* paws are optional */ }
   }
   const MARKET_MODELS = ['hazelStall', 'tree', 'props', 'marketProps'], FILM_PIXELS = 1920 * 1080 * 1.2;
   /** Story characters in a film that have an authored head model (cast-market.js: Fang, Mrs. Hazel, Coach Bruno); the apology film

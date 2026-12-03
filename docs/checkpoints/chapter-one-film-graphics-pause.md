@@ -20,3 +20,14 @@ phone-sized full-render Chromium WebGL test inspected frames before,
 during, and after; the Hebrew status fits the existing bar and the
 high-quality lit scene returns. Neither test is a claim of physical
 Safari recovery or a solution for every type of in-film stall.
+
+## Heavy bag carry regression at cold startup
+
+The release gate reproduced a real right-paw clipping at 2.10 s when
+the worker had only the larger relaxed paw ready. With the intended
+open paw ready, the same sampled pose passed. Prioritize the intended
+open shape without blocking startup, and tune only early right grasp
+clearance to accept either silhouette. Keep every existing signed
+clearance and near-contact threshold. Hosted QA runs both the real
+open paw and the controls with a deliberately delayed worker job;
+it is not a physical Safari measurement.
