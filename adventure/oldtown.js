@@ -833,6 +833,9 @@
       const firstPass = at?.stars > 0 && !snaps[id]?.done;
       if(firstPass && (id==='fight_prep'||id==='advanced_training') && walkOn()) return;
       if(firstPass && id==='morning_prep' && before(gameCtx(),'brick',{walked:true})) return;
+      // Shadowboxing and the old bag are both in Bruno's gym. The result
+      // belongs over the current gym, not behind an unrequested map load.
+      if(id==='night_shadow'){cleanup();run=null;afterBeat(id,{...at,inGym:true});return;}
       openMap(CH[chapterOfId(id)]?.pin, () => afterBeat(id, at));
     };
     pendingAfter = true; setTimeout(() => { if (first) { rg()?.close?.(); mark(film); S.play(film, { onDone: go }); } else go(); }, first ? 700 : 1600);

@@ -1465,7 +1465,7 @@
     if (R.ticket && !R.ticket.mem) tickets().cancel(R.ticket.nonce);
     paintEntry();
     if (how === 'quiet') return;
-    if ((how === 'at-gym' || (how === 'quest' && ['dream_gym_talk','market_robber','bag_drill','fair_kai','fair_back_gym'].includes(ticket?.step))) && ticket) {
+    if ((how === 'at-gym' || (how === 'quest' && ['dream_gym_talk','market_robber','bag_drill','docks_fight','advanced_training','fair_kai','fair_back_gym'].includes(ticket?.step))) && ticket) {
       // Already at the physical venue; do not allocate a second map or let
       // its automatic story callbacks bypass the arriving player's prelude.
       if(window.AdventureOldTown?.startFromStreet?.(ticket))return;

@@ -1,5 +1,5 @@
 {
-  "version": "v2208-20261202KAIMENU2208",
+  "version": "v2209-20261203VENUE2209",
   "urls": [
     "./index.html",
     "./fight-iq-content.json",
@@ -59,7 +59,7 @@
     "./occlusion-guard.js?v=2026111302",
     "./club-world.js?v=20261123lang",
     "./club-interface.css?v=20261124lang",
-    "./version.js?v=20261202KAIMENU2208",
+    "./version.js?v=20261203VENUE2209",
     "./club-interface.js?v=20261124lang",
     "./ringfighter-controls.css?v=2026111012",
     "./ringfighter-controls.js?v=2026111112",
@@ -148,7 +148,7 @@
     "./adventure/story/gym-delivery.js?v=20261202CH1QA2201",
     "./adventure/story/mop-game.js?v=20261123lang",
     "./adventure/story-flow.js?v=20261202CH1QA2201",
-    "./adventure/oldtown.js?v=20261202TITLES2202",
+    "./adventure/oldtown.js?v=20261203VENUE2209",
     "./adventure/free-walk/free-walk-core.js?v=20261201CH1Film",
     "./adventure/free-walk/free-walk-look.js?v=20261202VISUAL2204",
     "./adventure/free-walk/city-storefronts.js?v=20261127city2",
@@ -172,7 +172,7 @@
     "./adventure/free-walk/fair-striker-game.js?v=20261201FairCabinets1",
     "./adventure/free-walk/fair-duck-game.js?v=20261130TinDuck2140",
     "./adventure/free-walk/fair-arcade-entry.js?v=20261201CityTouch1",
-    "./adventure/free-walk/free-walk.js?v=20261202KAIMENU2208",
+    "./adventure/free-walk/free-walk.js?v=20261203VENUE2209",
     "./adventure/adventure-ui.js?v=20261202KAIMENU2208",
     "./adventure/gloryland-map.js?v=20261202KAI2208",
     "./main-menu.css?v=20261202KAIMENU2208",
