@@ -7,6 +7,8 @@ on:
       - 'adventure/oldtown.js'
       - 'adventure/oldtown.css'
       - 'qa/brick-postfight/continuity.cjs'
+      - 'qa/approved-city/night-shadow-result-native.cjs'
+      - 'qa/character-art/brick/brick-dialogue.cjs'
       - 'adventure/story/gym-return-core.js'
       - 'adventure/story/dream-core.js'
       - 'adventure/story/dream-scenes.js'
@@ -68,3 +70,49 @@ jobs:
           npm install --prefix /tmp/gotr-gym-qa --no-save playwright@1.56.1
           /tmp/gotr-gym-qa/node_modules/.bin/playwright install --with-deps chromium
       - run: node qa/brick-postfight/continuity.cjs /tmp/gotr-gym-continuity "${{ matrix.scenario }}"
+
+  brick-dialogue:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    env:
+      NODE_PATH: /tmp/gotr-brick-talk-qa/node_modules
+      GOTR_BRICK_DIALOGUE_BASE: 63160423d1f6b32d887b79408c0a4ed6c3920c53
+      OUT: /tmp/gotr-brick-talk-evidence
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: git fetch --no-tags --depth=1 origin "$GOTR_BRICK_DIALOGUE_BASE"
+      - run: |
+          npm install --prefix /tmp/gotr-brick-talk-qa --no-save playwright@1.56.1
+          /tmp/gotr-brick-talk-qa/node_modules/.bin/playwright install --with-deps chromium
+      - run: node qa/character-art/brick/brick-dialogue.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: first-Brick-dialogue-before-after
+          path: /tmp/gotr-brick-talk-evidence/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  night-shadow-local-result:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    env:
+      NODE_PATH: /tmp/gotr-gym-qa/node_modules
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --prefix /tmp/gotr-gym-qa --no-save playwright@1.56.1
+          /tmp/gotr-gym-qa/node_modules/.bin/playwright install --with-deps chromium
+      - run: node qa/approved-city/night-shadow-result-native.cjs

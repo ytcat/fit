@@ -9,7 +9,7 @@ const {chromium}=require('playwright'),{serve}=require('./serve.cjs'),{CareerSto
   const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error(e);});
   page.on('console',m=>{if(m.type()==='warning'||m.type()==='error')console.error('browser: '+m.text());});
   const data=new Map(),profile=new CareerStore({getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)});
-  await profile.withWrite(()=>profile.create('Disposable Gallery QA'));
+  await profile.withWrite(()=>profile.create('Gallery QA / נועה'));
   profile.transaction(()=>{const a=profile.game().adventure;
    a.story.done=A.dreamSteps.slice(0,A.dreamSteps.indexOf('fair_kai'));a.story.firstBrick='lost';
    a.missions.clean_gym={stars:3,plays:1,value:75};
@@ -28,6 +28,7 @@ const {chromium}=require('playwright'),{serve}=require('./serve.cjs'),{CareerSto
        const url=rr.domElement.toDataURL('image/webp',.93);
        rr.dispose();rr.forceContextLoss();return url;
      },
+     anchors(){return run?.pavilionView?.anchors||[];},
      set(x,z,heading=Math.PI/2){
        if(!FreeWalk.qa.teleport(x,z)) throw Error('Blocked gallery point: '+x+','+z);
        const R=run;
@@ -63,7 +64,6 @@ const {chromium}=require('playwright'),{serve}=require('./serve.cjs'),{CareerSto
    return {x:x*S,z:z*S,front:frontZ*S,uv:[...museum.geometry.attributes.uv.array],solid:museum.userData.fwSolid};
   });
   assert.equal(q.uv.length,48);assert.ok(q.uv.every(Number.isFinite));assert.equal(q.solid,false);
-  await page.waitForFunction(()=>FreeWalk.qa.town.scene.getObjectByName('Champion gallery: four originals').material.map?.image?.complete);
   const panel=page.locator('.fw-exhibit');
   await expectStatus();
   async function expectStatus(){assert.equal(await page.locator('.fw-goal').innerText(),'כדי להמשיך בסיפור, לך לאוהל התצוגה של קאי רו ביריד.');}
@@ -71,19 +71,30 @@ const {chromium}=require('playwright'),{serve}=require('./serve.cjs'),{CareerSto
   const gate=page.locator('.fw-fair-choice');
   await gate.waitFor({state:'visible'});
   assert.equal(await page.locator('dialog.free-walk').getAttribute('data-pavilion'),null);
-  await gate.getByText('להישאר ביריד').tap();
+  await gate.getByRole('button',{name:'להישאר ביריד',exact:true}).tap();
   assert.equal(await gate.isVisible(),false);
   assert.equal(await page.evaluate(()=>FreeWalk.storyPlan().step),'fair_kai');
   const arcade=await page.evaluate(()=>FreeWalk.snapshot().fairSkillEntries);
   assert.ok(arcade.length>1&&arcade.filter(e=>e.visible).length>1,'multiple attractions remain available in this story walk');
   console.log('decline stayed at fair');
   await page.evaluate(q=>{galleryTest.set(q.x,q.front+3.6);galleryTest.set(q.x,q.front+1.08);},q);
-  await gate.getByText('להמשיך בסיפור').tap();
+  await gate.getByRole('button',{name:'להמשיך בסיפור',exact:true}).tap();
   await page.evaluate(q=>galleryTest.set(q.x,q.z+1.0),q);
-  await page.locator('.fw-exhibit-list').waitFor({state:'visible'});
+  // The injected fixture freezes the automatic town step while the choice is
+  // open. Drive a nearby active step after the decode, as normal play does.
+  await page.waitForFunction(q=>{
+   galleryTest.set(q.x,q.z+1.0);
+   return FreeWalk.qa.town.scene.getObjectByName('Champion gallery: four originals').material.map?.image?.complete;
+  },q);
+  assert.equal(await page.locator('.fw-exhibit-list').count(),0);
   assert.equal(await panel.isVisible(),false,'no blanket greeting');
-  for(const id of ['poster','belt','photo','gouache','portrait','trophiesA','trophiesB','statueA','statueB']){
-    await page.locator('.fw-exhibit-list [data-exhibit='+id+']').tap();
+  const anchors=await page.evaluate(()=>galleryTest.anchors());
+  assert.equal(anchors.length,9,'all exhibit anchors sit on reachable actual town floor');
+  for(const target of anchors){
+    const {id}=target;
+    await page.evaluate(e=>{const T=FreeWalk.qa.town,a=T.map.layout.fairTentEntrance;galleryTest.set((a.x+e.x)*T.S,(a.z+e.z)*T.S);},target);
+    assert.equal(await panel.locator('.fw-exhibit-speaker').textContent(),'Gallery QA / נועה');
+    assert.equal(await panel.getByRole('button').count(),0,'there is no visible exhibit button');
     assert.equal(await page.locator('dialog.free-walk').getAttribute('data-thought'),'fair_'+id);
     if(id==='belt')assert.equal(await panel.locator('p').innerText(),'החגורה הראשונה של קאי. ראיתי את הקרב הזה איזה עשרים פעם.');
   }
@@ -92,7 +103,7 @@ const {chromium}=require('playwright'),{serve}=require('./serve.cjs'),{CareerSto
    if(language)parent.lang=language;
    const sample={
     grid:getComputedStyle(el).direction,
-    closeX:el.querySelector('button').getBoundingClientRect().x,
+    blocksInput:getComputedStyle(el).pointerEvents!=='none',
     text:['.fw-exhibit-title','.fw-exhibit-speaker','.fw-exhibit-copy p'].map(selector=>{
      const {direction,textAlign}=getComputedStyle(el.querySelector(selector));
      return {direction,textAlign};
@@ -101,12 +112,13 @@ const {chromium}=require('playwright'),{serve}=require('./serve.cjs'),{CareerSto
   },language);
   const hebrew=await layout(null),latinLayout=await layout('en');
   assert.equal(hebrew.grid,'ltr');
-  assert.equal(hebrew.closeX,latinLayout.closeX);
-  assert.ok(hebrew.text.every(t=>t.direction==='rtl'&&t.textAlign==='right'),JSON.stringify(hebrew));
+  assert.equal(hebrew.blocksInput,false);
+  assert.ok(hebrew.text.every(t=>t.textAlign==='right'),JSON.stringify(hebrew));
+  assert.equal(hebrew.text[1].direction,'ltr','mixed-name label has automatic direction');
   // No right-alignment rule in English or Russian.
   assert.ok(latinLayout.text.every(t=>t.textAlign!=='right'),JSON.stringify(latinLayout));
   const translations=await page.evaluate(()=>['en','he','ru'].map(l=>FreeWalkCore.text(l,'championLine')));
-  assert.match(translations[0],/Kai/);assert.match(translations[2],/Кай/);
+  assert.match(translations[0],/Kai/);assert.match(translations[2],/Ка[йя]/);
   await page.locator('.fw-zoom button').last().tap();
   await page.locator('.fw-zoom button').last().tap();
   await page.evaluate(q=>{
@@ -117,8 +129,9 @@ const {chromium}=require('playwright'),{serve}=require('./serve.cjs'),{CareerSto
   },q);
   await page.locator('#qa-gallery-preview').evaluate(img=>img.decode());
   if(process.argv[2])await page.screenshot({path:process.argv[2],timeout:30000});
-  await panel.getByRole('button').tap();
-  assert.equal(await panel.isVisible(),false);
+  await page.evaluate(q=>galleryTest.set(q.x,q.z+1),q);
+  assert.equal(await panel.isVisible(),false,'retreat hides the active thought without a tap');
+  assert.equal(await page.evaluate(()=>FreeWalk.storyPlan().step),'fair_kai');
   await page.evaluate(q=>galleryTest.set(q.x,q.front+1.08),q);
   await page.waitForFunction(()=>window.StoryScenes?.playing==='dream_fair_departure'||FreeWalk.storyPlan().step==='fair_back_gym',null,{timeout:120000});
   if(await page.evaluate(()=>window.StoryScenes?.playing==='dream_fair_departure')) {

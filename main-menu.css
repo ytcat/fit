@@ -20,6 +20,28 @@ body dialog.first-menu {
   font-family: system-ui, sans-serif;
 }
 .first-menu[open] { display: flex; flex-direction: column; align-items: center; }
+.first-menu-version {
+  position: absolute;
+  top: max(9px, calc(env(safe-area-inset-top, 0px) + 4px));
+  right: max(9px, calc(env(safe-area-inset-right, 0px) + 4px));
+  z-index: 3;
+  padding: 3px 7px;
+  border: 1px solid #5b5144;
+  border-radius: 6px;
+  background: #14161b;
+  color: #f1e2ca;
+  font: 650 12px/1.25 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.first-menu-version-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 body dialog.first-menu::backdrop { background: var(--menu-bg); }
 .first-menu button { color: inherit; font: inherit; cursor: pointer; }
 .first-menu button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }

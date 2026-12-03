@@ -53,14 +53,19 @@ const {CareerStore}=require('../../career-progress.js');
   const f={id:1,x:Math.round(box.x+box.width/2),y:Math.round(box.y+box.height/2)};
   // Start the actual touch event from the stick, with the saved player
   // position still five metres away. No teleport or scripted arrival.
+  const started=performance.now();
   await touch('touchStart',[f]);await touch('touchMove',[{...f,y:f.y-40}]);
   try {
-   await p.waitForFunction(()=>!FreeWalk.playing&&DreamScenes.playing==='dream_gym_talk',null,{timeout:25000,polling:100});
+   // The high tier is fully rendered in CI's software Chromium. A loaded
+   // worker can take over 25s of wall time for five metres of simulation.
+   // Keep the exact same native action and require the live scene: a genuine
+   // stuck walk fails rather than being accepted from a loose fallback state.
+   await p.waitForFunction(()=>!FreeWalk.playing&&DreamScenes.playing==='dream_gym_talk',null,{timeout:tier==='high'?75000:25000,polling:100});
   } catch(error) {
-   console.error('Bruno entry state',await p.evaluate(()=>({walk:FreeWalk.snapshot()?.s,yaw:FreeWalk.snapshot()?.yaw,scene:DreamScenes.playing})));
+   console.error('Bruno entry state',Math.round(performance.now()-started)+'ms',await p.evaluate(()=>({walk:FreeWalk.snapshot()?.s,yaw:FreeWalk.snapshot()?.yaw,scene:DreamScenes.playing})));
    throw error;
   } finally {await touch('touchEnd',[]);}
   assert.deepEqual(err,[]);
-  console.log('PASS Home → Adventure → Continue → real touch into Bruno’s existing ring → gym story film',JSON.stringify(at));
+  console.log('PASS Home → Adventure → Continue → real touch into Bruno’s existing ring → gym story film',Math.round(performance.now()-started)+'ms',JSON.stringify(at));
  }finally{if(browser)await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -25,6 +25,18 @@
     slick: { name: L('Slick', 'סליק', 'Слик'), look: { ears: 'round', fur: '#a8865a', accent: '#4a4a52' } },
     hook: { name: L('Rourke', 'רורק', 'Рурк'), look: { ears: 'none', fur: '#5f7a4a', accent: '#3b5a7a', teeth: true } }
   };
+  // Resolve the active profile when each line is displayed, never when the script is loaded.
+  function speakerName(id, language, fallback, profile) {
+    const names = who[id]?.name;
+    const defaultName = fallback ?? names?.[language] ?? names?.en ?? '';
+    if (id !== 'fighter') return defaultName;
+    if (profile === undefined && typeof window !== 'undefined') {
+      try { profile = window.ringfighterGame?.store?.current?.() ?? window.app?.engine?.career?.store?.current?.(); }
+      catch { /* profile is not ready; use the existing localized fallback */ }
+    }
+    const name = profile?.name;
+    return !profile?.guest && typeof name === 'string' && name.trim() ? name : defaultName;
+  }
   // Story beats of chapter 1 (STORY.md): the recommended order. Missions are ids from adventure-progress.js.
   // Chapter 1 "The Dream" (GOTR-0078): beats 0-12 and side job A, grouped by the script's build slices.
   const beats = [
@@ -145,7 +157,7 @@
   // GOTR-0081: portraits come from adventure/portraits.js (3D head renders / monogram badges in a metal ring). The drawn bust
   // below is only the last fallback when that module is not loaded.
   function bust(id) {
-    if (window.StoryPortraits) return window.StoryPortraits.el(id, { name: who[id]?.name?.[lang()] || '', mono: who[id]?.mono?.[lang()], accent: who[id]?.look?.accent });
+    if (window.StoryPortraits) return window.StoryPortraits.el(id, { name: speakerName(id, lang()), mono: who[id]?.mono?.[lang()], accent: who[id]?.look?.accent });
     const k = who[id]?.look || {}, ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 40 40'); svg.setAttribute('width', '40'); svg.setAttribute('height', '40'); svg.setAttribute('aria-hidden', 'true'); svg.classList.add('adv-bust');
     const add = (tag, attrs) => { const n = document.createElementNS(ns, tag); for (const [a, v] of Object.entries(attrs)) n.setAttribute(a, v); svg.append(n); return n; };
@@ -176,8 +188,8 @@
     (document.querySelector('dialog[open]') || window.app?.engine?.stage || document.body).append(el); cur = { el, i: 0 };
     const next = () => {
       clearTimeout(cur.timer); const line = list[cur.i++]; if (!line) { stop(); return; }
-      const w = who[line.who]; el.replaceChildren(bust(line.who)); const t = document.createElement('p'), n = document.createElement('strong');
-      n.textContent = w.name[lang()]; t.append(n, document.createTextNode(' ' + line.text[lang()])); el.append(t); markSeen(id + '.' + kind + '.' + (cur.i - 1)); el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
+      el.replaceChildren(bust(line.who)); const t = document.createElement('p'), n = document.createElement('strong');
+      n.dir = 'auto'; n.textContent = speakerName(line.who, lang()); t.append(n, document.createTextNode(' ' + line.text[lang()])); el.append(t); markSeen(id + '.' + kind + '.' + (cur.i - 1)); el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
       cur.timer = setTimeout(next, 3600);
     };
     el.addEventListener('pointerdown', next); next(); return true;
@@ -185,11 +197,11 @@
   // Journal: every line already seen, in story order.
   function journal() {
     const seen = seenSet(), out = [];
-    for (const id of [...order, ...legacy]) for (const kind of Object.keys(lines[id] || {})) (lines[id]?.[kind] || []).forEach((l, i) => { if (seen.includes(id + '.' + kind + '.' + i)) out.push({ id, kind, who: l.who, name: who[l.who].name[lang()], text: l.text[lang()] }); });
+    for (const id of [...order, ...legacy]) for (const kind of Object.keys(lines[id] || {})) (lines[id]?.[kind] || []).forEach((l, i) => { if (seen.includes(id + '.' + kind + '.' + i)) out.push({ id, kind, who: l.who, name: speakerName(l.who, lang()), text: l.text[lang()] }); });
     return out;
   }
   // A line said somewhere else (a skill game's own screen) goes into the journal too.
   const mark = (id, kind, i = 0) => markSeen(id + '.' + kind + '.' + i);
-  const api = { pick, legacy, who, beats, order, beatOf, lines, show, stop, journal, bust, mark, seen: seenSet, reset: () => { try { localStorage.removeItem(KEY); } catch { /* optional */ } } };
+  const api = { pick, legacy, who, speakerName, beats, order, beatOf, lines, show, stop, journal, bust, mark, seen: seenSet, reset: () => { try { localStorage.removeItem(KEY); } catch { /* optional */ } } };
   if (typeof module !== 'undefined') module.exports = api; else window.AdventureStory = api;
 })();

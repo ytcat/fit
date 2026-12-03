@@ -69,6 +69,42 @@
   const ottoText=()=>({en:{title:'Otto Boxing Shop',leave:'Back to the street'},he:{title:'חנות האיגרוף של אוטו',leave:'חזרה לרחוב'},ru:{title:'Боксёрский магазин Отто',leave:'Вернуться на улицу'}}[app.lang]||{title:'Otto Boxing Shop',leave:'Back to the street'});
   function openOttoShop(onReturn){if(!current())return false;open('club',{outlet:{id:'otto',onReturn:typeof onReturn==='function'?onReturn:null}});return modal?.dataset.outlet==='otto';}
   function homePin(){const O=window.AdventureOldTown,A=window.AdventureProgress,g=game();let n=1;if(O?.CH&&A&&g)while(O.CH[n+1]&&A.chapterOpen(g,n+1,false))n++;return O?.CH?.[n]?.pin||'oldtown';}
+  let paidBagResume=null;
+  function resumePaidBag(F){
+   const pid=current()?.id;
+   if(!pid||F?.storyWalk?.()?.step!=='bag_drill'||!window.GameDomain?.ownsGear?.(game(),'heavy_bag'))return false;
+   if(paidBagResume?.pid===pid)return true;
+   const request=paidBagResume={pid,panel:null};
+   const same=()=>paidBagResume===request&&current()?.id===pid&&window.gotrBoot?.mode()!=='train';
+   const discard=()=>{request.panel?.close();request.panel?.remove();if(paidBagResume===request)paidBagResume=null;};
+   const attempt=async()=>{
+    if(!same()||F.storyWalk()?.step!=='bag_drill')return false;
+    try{return !!await F.open({walk:'bag_drill',start:'resume',resumePosition:true,resumePaidBag:true});}
+    catch(error){console.warn('paid bag walk resume',error);return false;}
+   };
+   void (async()=>{
+    if(await attempt()){discard();return;}
+    if(!same()){discard();return;}
+    // Only one automatic retry of the same saved walk and rendering settings.
+    // Neither doing so nor displaying the choices below spends or marks arrival.
+    await new Promise(resolve=>setTimeout(resolve,180));
+    if(await attempt()){discard();return;}
+    if(!same()||F.storyWalk()?.step!=='bag_drill'){discard();return;}
+    const text={
+     en:['Adventure','The city did not load. Your bag and progress are still saved.','Retry','Main menu'],
+     he:['הרפתקה','העיר לא נטענה. השק וההתקדמות שלך נשמרו.','נסה שוב','תפריט ראשי'],
+     ru:['Приключение','Город не загрузился. Мешок и прогресс сохранены.','Повторить','Главное меню']
+    },words=text[app.lang]||text.en;
+    const box=request.panel=el('dialog','game-dialog otto-walk-recovery');
+    box.lang=app.lang;box.dir='auto';box.setAttribute('aria-label',words[0]);box.addEventListener('cancel',ev=>ev.preventDefault());
+    const retry=button(words[2],async()=>{retry.disabled=menu.disabled=true;if(await attempt()||!same()){discard();return;}retry.disabled=menu.disabled=false;},'game-button game-primary');
+    const menu=button(words[3],()=>{discard();window.GameMainMenu?.show();},'game-button');
+    const status=el('p','',words[1]);status.setAttribute('role','status');
+    box.append(el('h2','',words[0]),status,retry,menu);
+    document.body.append(box);box.showModal();
+   })();
+   return true;
+  }
   function home(options={}){if(!current()){window.GameMainMenu?.show();return;}window.gotrBoot?.mode('adventure');window.gotrBoot?.adventure?.(current().id);
    // A free-roam arrival offers a way back to the native quest card, never a way to launch a step.
    const oldStoryHash=window.location.hash==='#chapter1-story',chapter1Return=oldStoryHash&&!options.freshAdventure;
@@ -89,6 +125,7 @@
        }
      }
    }});
+   if(options.resumePosition&&!options.story&&!chapter1Return&&!first&&resumePaidBag(F))return;
    if(options.story||chapter1Return||first||!F?.available()||F.busy()&&!F.playing){renderStory();return;}
    if(window.AdventureOldTown?.resumePreWalkFilm?.())return;
    activity=false;F.open({start:'resume',resumePosition:options.resumePosition===true}).then(ok=>{if(!ok&&!activity&&!window.StoryScenes?.playing){F.close('quiet');renderStory();}},()=>{if(!activity&&!window.StoryScenes?.playing){F.close('quiet');renderStory();}});}

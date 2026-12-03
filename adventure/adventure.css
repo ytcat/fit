@@ -85,13 +85,49 @@
 .adv-goal-line{margin:0;font-size:12px;line-height:1.2;color:var(--gr-text-muted,#9aa7bb)}
 .adv-recap{margin:0;font-size:12px;line-height:1.25;color:var(--gr-text,#f3f6fb);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .adv-primary{min-height:40px;font-size:14px;width:100%}
-/* Chapter intertitle stays over the map while the film is waiting to start. */
-dialog.adv-title-card[open]{position:fixed;inset:0;margin:0;border:0;width:100vw;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;display:grid;align-content:center;justify-items:center;gap:24px;text-align:center;padding:24px;background:radial-gradient(ellipse at center,#252534,#11121c 69%,#0c0e17);color:#fff0d5}
-.story-chapter-heading{position:absolute;inset:0;z-index:8;pointer-events:none;display:grid;place-items:center;padding:24px;text-align:center;box-sizing:border-box;color:#fff0d5;background:radial-gradient(ellipse at center,#151421dc,#10121aca 68%,#10121acc)}
+/* Cinematic chapter intertitle: a warm ring-light treatment without covering movie controls
+   or loading another asset. The fallback shares the same two-level typography. */
+dialog.adv-title-card[open]{position:fixed;inset:0;margin:0;border:0;width:100vw;height:100dvh;max-width:none;max-height:none}
+.adv-title-card[open],.story-chapter-heading{
+  box-sizing:border-box;display:grid;place-items:center;text-align:center;
+  padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right))
+    max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));
+  color:#fff3db;
+  background:radial-gradient(ellipse at 50% 43%,#37241eef,#18151cee 59%,#0c0e14f7);
+}
+.story-chapter-heading{position:absolute;inset:0;z-index:8;pointer-events:none}
 .story-chapter-heading[hidden]{display:none}
-.adv-title-card::backdrop{background:#0d0f17}
-.adv-title-heading{font-size:clamp(32px,7vw,60px);font-weight:800;line-height:1.2;text-wrap:balance;letter-spacing:.012em;margin:0;text-shadow:0 3px 18px #0d0f37;animation:adv-title-in .28s ease-out}
-.adv-title-heading::after{content:'';display:block;width:64px;height:2px;margin:20px auto 0;background:#d9a557}
+.adv-title-card::backdrop{background:#0c0e14}
+.adv-title-heading{
+  display:grid;justify-items:center;gap:clamp(11px,2.8vw,18px);
+  min-inline-size:0;max-inline-size:min(100%,44rem);margin:0;
+  text-shadow:0 5px 22px #0c0e14;animation:adv-title-in .28s ease-out;
+}
+.adv-title-kicker{
+  display:flex;align-items:center;gap:clamp(9px,3vw,17px);
+  color:#f3c881;font:700 clamp(12px,2.8vw,15px)/1.25 system-ui,sans-serif;
+  text-transform:uppercase;letter-spacing:.2em;
+}
+.adv-title-kicker::before,.adv-title-kicker::after{
+  content:'';flex:none;width:clamp(15px,5vw,38px);height:1px;background:#ca9a5a;
+}
+.adv-title-name{
+  font:700 clamp(36px,12vw,88px)/1.06 Georgia,"Times New Roman",serif;
+  max-inline-size:100%;letter-spacing:-.028em;text-wrap:balance;overflow-wrap:anywhere;
+}
+/* English reads like a fight-film title, not the book-cover face used by default. */
+[lang="en"] .adv-title-name{
+  font:850 clamp(35px,11.5vw,84px)/1.04 system-ui,Arial,sans-serif;
+  text-transform:uppercase;letter-spacing:.035em;
+}
+:lang(he)>.adv-title-name,[lang="he"] .adv-title-name{
+  font-family:system-ui,"Arial Hebrew",Arial,sans-serif;font-weight:850;letter-spacing:-.035em;
+}
+[lang="he"] .adv-title-kicker{letter-spacing:.1em}
+.adv-title-heading::after{
+  content:'';display:block;width:clamp(38px,13vw,78px);height:2px;
+  margin-block-start:2px;background:linear-gradient(90deg,transparent,#e4b572 50%,transparent);
+}
 @keyframes adv-title-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.adv-title-heading{animation:none}}
 .adv-card:not(.open){overflow:hidden;overflow:clip}

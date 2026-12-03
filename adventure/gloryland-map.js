@@ -561,6 +561,49 @@ function withClouds(mat, u) {
   mat.customProgramCacheKey = () => 'cl|' + key;
   return mat;
 }
+// One tiny placeholder keeps the textured program warm without decoding or
+// uploading the actual paintings during a walk that may never reach the fair.
+function deferredChampionArt(THREE, material, entrance, scale, aniso) {
+  if (!entrance || typeof document.createElementNS !== 'function') return null;
+  const anchorX = entrance.x * scale, anchorZ = entrance.frontZ * scale;
+  const preloadRadius2 = 30 * 30;  // starts well before the doorway, outside the art sightline
+  let disposed = false, requested = false, imageReady = null, art = null, applied = false;
+  const backing = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  backing.encoding = THREE.sRGBEncoding;
+  backing.needsUpdate = true;
+  material.map = backing;
+  return {
+    prepare(player, renderer) {
+      if (disposed || applied || !player) return;
+      const dx = player.x - anchorX, dz = player.z - anchorZ;
+      if (!Number.isFinite(dx) || !Number.isFinite(dz) || dx * dx + dz * dz > preloadRadius2) return;
+      if (!requested) {
+        requested = true;
+        art = new THREE.TextureLoader().load('./assets/adventure/champion-gallery.webp?v=20261201ChampionGallery1', texture => {
+          if (!disposed) imageReady = texture;
+        });
+        art.encoding = THREE.sRGBEncoding;
+        art.anisotropy = aniso;
+      }
+      if (!imageReady || renderer?.getContext?.()?.isContextLost?.()) return;
+      // Only warm on a subsequent active town update. The network callback
+      // can run while the town is parked and a film owns the shared renderer.
+      try { renderer?.initTexture?.(imageReady); } catch { /* normal draw can upload it */ }
+      material.map = imageReady;
+      material.color.set(0xffffff);
+      backing.dispose();
+      applied = true;
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      if (!applied) backing.dispose();
+      art?.dispose();
+      art = imageReady = null;
+    }
+  };
+}
+
 function build(scene, opts = {}) {
   const TIME = GRADES[opts.time] ? opts.time : 'day', GR = GRADES[TIME], LOW = opts.quality === 'low';
   const NIGHT = TIME === 'night';
@@ -613,18 +656,13 @@ function build(scene, opts = {}) {
     m.name='Kai campaign: city print atlas';m.userData.fwSolid=false;
     m.userData.locations=W.kaiLocations;disposables.push(mat.map);
   }
+  let galleryArt = null;
   if(W.championArt?.tris){
     const mat=new THREE.MeshBasicMaterial({color:0x281d23,side:THREE.DoubleSide,toneMapped:false});
     const art=add(new THREE.Mesh(W.championArt.geometry(),mat),false,false);
     art.name='Champion gallery: four originals';art.userData.fwSolid=false;
-    // Geometry-only fixtures do not have an image DOM. On a slow or offline
-    // connection the velvet backing, first belt and statuary still render.
-    if(typeof document.createElementNS==='function'){
-      const tex=new THREE.TextureLoader().load('./assets/adventure/champion-gallery.webp?v=20261201ChampionGallery1',texture=>{
-        mat.color.set(0xffffff);mat.map=texture;mat.needsUpdate=true;
-      });
-      tex.encoding=THREE.sRGBEncoding;tex.anisotropy=aniso;disposables.push(tex);
-    }
+    galleryArt = deferredChampionArt(THREE, mat, W.fairTentEntrance, SCALE, aniso);
+    if (galleryArt) disposables.push(galleryArt);
   }
   if(W.parkTrim.tris){
     const trim=add(new THREE.Mesh(W.parkTrim.geometry(),new THREE.MeshStandardMaterial({
@@ -781,6 +819,7 @@ function build(scene, opts = {}) {
       marina: W.marina && { boats: W.marina.boats, sailboats: W.marina.sailboats },
       sidewalkCrossings: W.sidewalkCrossings || [], inst: W.instMeshes || {}, marketFrame: W.marketFrame, fairCirculation: W.fairCirculation, fairTentEntrance: W.fairTentEntrance, fairMaze: W.fairMaze, fairAttractions: W.fairAttractions, fairAttendants: W.fairAttendants, fairOperatingHours: W.fairOperatingHours, landmarks: { homeGym: W.homeGym, marketHall: W.marketHall, hangar: W.hangar, boxingClub: W.boxingClub, dome: W.dome, arena: W.arena, fort: W.fort, cove: W.cove, tech: W.tech, fair: W.fair, neonSign: W.neonSign } },
     meshes: Object.fromEntries(group.children.filter(o => o.name).map(o => [o.name, o])),
+    prepareGalleryArt(player, renderer) { galleryArt?.prepare(player, renderer); },
     animate: step => W.animated.push(step),
     dispose() { scene.remove(group); for (const d of disposables) d && d.dispose && d.dispose(); }
   };

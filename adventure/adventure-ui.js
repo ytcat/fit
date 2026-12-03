@@ -3,7 +3,7 @@
  * buttons that open the matching existing activity. The map script is loaded and built only when the
  * tab opens, and everything (renderer, GPU memory, listeners) is released when the dialog closes. */
 (() => {
-  const MAP_SRC = './adventure/gloryland-map.js?v=20261201CH1Film';
+  const MAP_SRC = './adventure/gloryland-map.js?v=20261202KAI2208';
   const L = (en, he, ru) => ({ en, he, ru });
   const copy = {
     en: { loading: 'Building Gloryland…', failed: 'The map could not start on this device.', chapter: 'Chapter', side: 'Side zone', place: 'Chapter 4 place', coach: 'Coach', boss: 'Boss', entry: 'entry level', soon: 'Missions are coming next. For now everything is open: train or fight here freely.', sideSoon: 'Side missions come later. You can still fight a free bout.', train: 'Train', fight: 'Fight', day: 'Day', night: 'Night', all: 'Whole city', hint: 'Tap a place to travel there.', close: 'Back to map', more: 'Details', sq: 'Side quest', sqNote: 'Optional bonus zone' },
@@ -241,7 +241,7 @@
       for (let k = 1; k <= count; k++) { const d = total * k / (count + 1); let i = 1; while (i < seg.length - 1 && seg[i] < d) i++; const f = (d - seg[i - 1]) / ((seg[i] - seg[i - 1]) || 1); out.push([pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i][1] + (pts[i][1] - pts[i - 1][1]) * f]); }
       return out;
     }
-    let routeTimers = [], routeGroup = null, routeMarks = [];
+    let routeTimers = [], routeGroup = null, routeMarks = [], focusPending = false;
     const navigationCssHeight={value:1};
     function readableGroundDots(material){
       material.onBeforeCompile=shader=>{
@@ -280,7 +280,7 @@
       selectedMission=point&&step?{id,step}:null;
       const found=point&&navigation?.preview(point);
       previewRoute=found?{...found,id,story:!!step,step,requested:{x:point.x,z:point.z}}:null;
-      previewError=!previewRoute;repaintNavigation();drawPreview(true);
+      previewError=!previewRoute;focusPending=!!previewRoute&&!map;repaintNavigation();drawPreview(true);
     }
     function repaintNavigation(){
       if(!navigation)return;
@@ -330,7 +330,26 @@
         const x0=Math.min(...x),x1=Math.max(...x),z0=Math.min(...z),z1=Math.max(...z);
         const aspect=Math.max(.39,stage.clientWidth/Math.max(1,stage.clientHeight));
         const span=Math.max((x1-x0)/aspect,z1-z0);
-        fly({x:(x0+x1)/2,z:(z0+z1)/2,dist:Math.max(50,Math.min(330,32+span/.46))});
+        const focus={x:(x0+x1)/2,z:(z0+z1)/2,dist:Math.max(50,Math.min(330,32+span/.46))};
+        if(navigation&&camera){
+          // Fit the actual ground path in the oblique camera, not a flat
+          // bounding box at an arbitrary zoom cap. On narrow phones, long
+          // trips otherwise pan to the right area but cut off both ends.
+          const sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw),sp=Math.sin(cam.pitch),cp=Math.cos(cam.pitch);
+          const tanHalf=Math.tan(camera.fov*Math.PI/360);
+          const frameWidth=tanHalf*Math.max(.20,stage.clientWidth/Math.max(1,stage.clientHeight))*.84;
+          const frameHeight=tanHalf*.78;
+          let dist=50;
+          for(const [px,pz] of positions){
+            const dx=px/S-focus.x,dz=pz/S-focus.z;
+            const h=heightAt?.(px,pz),dy=(Number.isFinite(h)?h/S:map.layout.blockY)+.08;
+            const along=dx*sy+dz*cy, side=dx*cy-dz*sy;
+            const up=dy*cp-along*sp,toward=along*cp+dy*sp;
+            dist=Math.max(dist,toward+Math.abs(side)/frameWidth,toward+Math.abs(up)/frameHeight);
+          }
+          focus.dist=dist;
+        }
+        fly(focus);
       }
       dirty=true;
     }
@@ -587,7 +606,11 @@
       stage.prepend(renderer.domElement);
       scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(30, 1, 2, 1600);
       Object.assign(cam, home());
-      setTime(time); resize(); status.remove();
+      setTime(time); resize();
+      // Reopening the map shows the same city overview, so the player can
+      // still browse other pins. Only a new, early selection asks us to fit.
+      if(focusPending){focusPending=false;drawPreview(true);}
+      status.remove();
       window.addEventListener('resize', resize);
       // Owner rule: the map is never stretched. Re-fit whenever the map box changes size (sheet expand/collapse, rotation, browser bars).
       if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(() => resize()); ro.observe(stage); stage.__ro = ro; }

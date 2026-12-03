@@ -1,0 +1,45 @@
+name: Chapter One finale ring sign
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'adventure/story/dream-sets.js'
+      - 'qa/gym-ring-clearance/chapter-end.cjs'
+      - '.github/workflows/finale-ring-sign.yml'
+permissions:
+  contents: read
+jobs:
+  matched-frames:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Use the exact PR predecessor in the before scene
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --depth=1 origin "$BASE_SHA"
+          echo "GOTR_RING_BASE=$BASE_SHA" >> "$GITHUB_ENV"
+      - name: Install pinned Chromium
+        run: |
+          tools="$RUNNER_TEMP/fit-playwright"
+          npm install --prefix "$tools" --no-save playwright@1.56.1
+          "$tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$tools/node_modules" >> "$GITHUB_ENV"
+      - name: Match the real finale before and after
+        run: node qa/gym-ring-clearance/chapter-end.cjs "$RUNNER_TEMP/ring-proof"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ring-before-after-phone-size
+          path: ${{ runner.temp }}/ring-proof/
+          if-no-files-found: ignore
+          retention-days: 7

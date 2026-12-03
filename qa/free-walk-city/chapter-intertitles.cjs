@@ -34,10 +34,25 @@ const {chromium}=require('playwright'),{serve}=require('./serve.cjs');
    document.querySelector('#underlying').showModal();
   });
   const card=p.locator('.story-scene .story-chapter-heading');
+  async function assertCard(scope, label, chapter, title, direction) {
+   const heading=scope.getByRole('heading',{name:label,exact:true});
+   await heading.waitFor();
+   const kicker=heading.locator('.adv-title-kicker'), name=heading.locator('.adv-title-name');
+   assert.equal(await kicker.textContent(),chapter);
+   assert.equal(await name.textContent(),title);
+   assert.equal(await name.evaluate(e=>getComputedStyle(e).direction),direction);
+   const layout=await heading.evaluate(e=>{
+    const name=e.querySelector('.adv-title-name'), kicker=e.querySelector('.adv-title-kicker'), box=name.getBoundingClientRect();
+    return {big:parseFloat(getComputedStyle(name).fontSize),small:parseFloat(getComputedStyle(kicker).fontSize),
+      inset:Math.min(box.left,innerWidth-box.right),top:box.top,bottom:innerHeight-box.bottom,
+      wraps:name.scrollWidth<=name.clientWidth+1};
+   });
+   assert.ok(layout.big>=layout.small*2&&layout.inset>=23&&layout.top>0&&layout.bottom>0&&layout.wraps,JSON.stringify(layout));
+  }
+
   assert.equal(await p.evaluate(()=>fixture.open()),true);
   await p.evaluate(()=>fixture.select('dream_arrival'));
-  await card.waitFor();assert.equal(await card.locator('h2').innerText(),'פרק ראשון: החלום');
-  assert.equal(await card.locator('h2').evaluate(e=>getComputedStyle(e).direction),'rtl');
+  await assertCard(card,'פרק ראשון: החלום','פרק ראשון','החלום','rtl');
   assert.equal(await card.getByRole('button').count(),0);
   assert.equal(await p.locator('#advTitleCard').count(),0);
   assert.deepEqual(await p.evaluate(()=>routeLog),[['dream_opening','פרק ראשון: החלום',false]]);
@@ -45,20 +60,23 @@ const {chromium}=require('playwright'),{serve}=require('./serve.cjs');
   await card.waitFor({state:'hidden',timeout:4000});
   assert.equal(await p.evaluate(()=>StoryScenes.playing),'dream_opening');
   await p.evaluate(()=>{fixture.closeFilm();app.lang='ru';fixture.select('curb_footwork');});
-  await card.waitFor();assert.equal(await card.locator('h2').innerText(),'Глава 2: Юниорская лига');
+  await p.setViewportSize({width:320,height:568});
+  await assertCard(card,'Глава 2: Юниорская лига','Глава 2','Юниорская лига','ltr');
   assert.equal((await p.evaluate(()=>routeLog)).length,2);
   await card.waitFor({state:'hidden',timeout:4000});
   assert.equal(await p.evaluate(()=>localStorage.getItem('gotr-scene-test-lion:chapter-card-2')),'1');
   await p.emulateMedia({reducedMotion:'reduce'});
   await p.evaluate(()=>{fixture.closeFilm();app.lang='en';fixture.useProfile('second-lion');fixture.select('curb_footwork');});
-  await card.waitFor();assert.equal(await card.locator('h2').innerText(),'Chapter 2: Junior League');
+  await assertCard(card,'Chapter 2: Junior League','Chapter 2','Junior League','ltr');
   assert.equal(await card.locator('h2').evaluate(e=>getComputedStyle(e).animationName),'none');
   await card.waitFor({state:'hidden',timeout:4000});
   assert.equal(await p.evaluate(()=>StoryScenes.playing),'vix_intro');
   // Text-only fallback also advances on its own.
-  await p.evaluate(()=>{fixture.closeFilm();AdventureOldTown.titleCard('No movie',90,()=>routeLog.push('fallback'));});
+  await p.evaluate(()=>{fixture.closeFilm();AdventureOldTown.titleCard('No movie',375,()=>routeLog.push('fallback'));});
   const fill=p.locator('#advTitleCard');
   await fill.waitFor();assert.equal(await fill.getByRole('button').count(),0);
+  assert.equal(await fill.getByRole('heading',{name:'No movie',exact:true}).count(),1);
+  assert.equal(await fill.locator('.adv-title-kicker').count(),0);
   await fill.waitFor({state:'detached'});assert.equal(await p.evaluate(()=>routeLog.at(-1)),'fallback');
   assert.deepEqual(errors,[]);
   console.log('PASS portrait chapter title EN/HE/RU: no controls, no separate modal over films, automatic fade, fresh chapter per profile, automatic text-only fallback');

@@ -833,6 +833,9 @@
       const firstPass = at?.stars > 0 && !snaps[id]?.done;
       if(firstPass && (id==='fight_prep'||id==='advanced_training') && walkOn()) return;
       if(firstPass && id==='morning_prep' && before(gameCtx(),'brick',{walked:true})) return;
+      // Shadowboxing and the old bag are both in Bruno's gym. The result
+      // belongs over the current gym, not behind an unrequested map load.
+      if(id==='night_shadow'){cleanup();run=null;afterBeat(id,{...at,inGym:true});return;}
       openMap(CH[chapterOfId(id)]?.pin, () => afterBeat(id, at));
     };
     pendingAfter = true; setTimeout(() => { if (first) { rg()?.close?.(); mark(film); S.play(film, { onDone: go }); } else go(); }, first ? 700 : 1600);
@@ -1120,12 +1123,29 @@
     return title ? lead+': '+title : lead;
   }
   const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* optional */ } };
+  function buildChapterHeading(text) {
+    const heading=mk('h2','adv-title-heading');
+    heading.dir='auto';
+    heading.setAttribute('aria-label',text);
+    // The first punctuation separates the existing localized ordinal from its title.
+    // Keep the cinematic's text API unchanged and isolate direction on the text only.
+    const separator=text.indexOf(': ');
+    if(separator>0){
+      const lead=mk('span','adv-title-kicker',text.slice(0,separator));
+      lead.dir='auto';
+      heading.append(lead);
+    }
+    const title=mk('span','adv-title-name',separator>0?text.slice(separator+2):text);
+    title.dir='auto';
+    heading.append(title);
+    return heading;
+  }
   // A chapter title is an overlay of the cinematic itself, not a second
   // dialog and never an input gate. Artwork/motion run underneath as usual.
   function mountChapterHeading(parent,text) {
     if(!text)return null;
     const veil=mk('div','story-chapter-heading');
-    const title=mk('h2','adv-title-heading',text);title.dir='auto';veil.append(title);
+    veil.lang=lang();veil.append(buildChapterHeading(text));
     veil.hidden=true;parent.append(veil);
     return elapsed=>{
       veil.hidden=elapsed<0||elapsed>=2;
@@ -1136,7 +1156,7 @@
   function titleCard(text,ms=1900,done) {
     if(document.getElementById('advTitleCard'))return;
     const el=mk('dialog','adv-title-card');el.id='advTitleCard';el.lang=lang();
-    const title=mk('h2','adv-title-heading',text);title.id='advChapterHeading';title.dir='auto';
+    const title=buildChapterHeading(text);title.id='advChapterHeading';
     el.setAttribute('aria-labelledby',title.id);el.append(title);document.body.append(el);
     let fin=false;
     const end=()=>{
@@ -1215,7 +1235,7 @@
       const cur = st.current, gt = cur.boss ? F.gate(g, chap) : null, m = A_.missions.find(x => x.id === cur.id);
       // GOTR-0078: the panel leads with the picture (who is in the scene), then ONE short line and the goal. No reward essay.
       if (cur.who && window.AdventureStory?.who[cur.who]) {
-        const pic = mk('div', 'sf-pic'), St = window.AdventureStory; pic.append(St.bust(cur.who), mk('strong', 'sf-pic-name', T(St.who[cur.who].name)));
+        const pic = mk('div', 'sf-pic'), St = window.AdventureStory; pic.append(St.bust(cur.who), Object.assign(mk('strong', 'sf-pic-name', St.speakerName?.(cur.who, lang()) ?? T(St.who[cur.who].name)), { dir: 'auto' }));
         quest.append(pic);
       }
       // GOTR-0100 follow-up (phones): the paws of the coming scene start building in the background while the panel is read

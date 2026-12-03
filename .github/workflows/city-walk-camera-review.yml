@@ -6,7 +6,12 @@ on:
       - 'main-menu.css'
       - 'qa/free-walk-city/one-stick-follow.cjs'
       - 'qa/free-walk-city/stick-precision.cjs'
+      - 'qa/perf/street-context-native.cjs'
       - 'qa/approved-city/bruno-frontage-*.cjs'
+      - 'qa/approved-city/bruno-cold-handoff.cjs'
+      - 'qa/approved-city/paid-otto-continue.cjs'
+      - 'qa/approved-city/chapter-one-venue-handoff.cjs'
+      - 'game-shell.js'
       - '.github/workflows/city-walk-camera-review.yml'
 permissions:
   contents: read
@@ -22,6 +27,12 @@ jobs:
           - node qa/free-walk-city/stick-precision.cjs candidate "$RUNNER_TEMP/lateral-touch.json"
           - node qa/approved-city/bruno-frontage-entry.cjs
           - node qa/approved-city/bruno-frontage-entry.cjs --high
+          - node qa/perf/street-context-native.cjs
+          - GOTR_SNAPSHOT_ONLY=1 node qa/approved-city/bruno-cold-handoff.cjs --high
+          - node qa/approved-city/paid-otto-continue.cjs
+          - node qa/approved-city/paid-otto-continue.cjs --persistent
+          - GOTR_SNAPSHOT_ONLY=1 node qa/approved-city/chapter-one-venue-handoff.cjs docks_fight --high
+          - GOTR_SNAPSHOT_ONLY=1 node qa/approved-city/chapter-one-venue-handoff.cjs advanced_training --high
           - GOTR_SNAPSHOT_ONLY=1 node qa/approved-city/bruno-frontage-camera.cjs "$RUNNER_TEMP/fit-bruno-follow" --follow
     steps:
       - uses: actions/checkout@v6

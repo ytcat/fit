@@ -124,8 +124,8 @@
     if (ui.lineKey === key) return; ui.lineKey = key; ui.lineBox.replaceChildren(); ui.lineBox.dataset.who = l ? l.who : '';
     if (!l) return;
     const bust = window.AdventureStory?.bust?.(l.who); if (bust) { bust.classList.add('story-face'); ui.lineBox.append(bust); }
-    const box = el('div', 'story-words'), name = (window.AdventureStory?.who?.[l.who]?.name || {})[lang()] || '';
-    box.append(el('strong', 'story-name', name), el('p', 'story-text', l.text[lang()] || l.text.en)); ui.lineBox.append(box);
+    const box = el('div', 'story-words'), name = window.AdventureStory?.speakerName?.(l.who, lang()) || '';
+    box.append(Object.assign(el('strong', 'story-name', name), { dir: 'auto' }), el('p', 'story-text', l.text[lang()] || l.text.en)); ui.lineBox.append(box);
     ui.lineBox.classList.remove('in'); void ui.lineBox.offsetWidth; ui.lineBox.classList.add('in');
   }
 
@@ -617,7 +617,7 @@
     /** One spoken line inside the tutorial or the result (portrait, name, words): never a box over the scene. */
     function said(l) {
       const p = el('p', 'story-say'); p.dataset.who = l.who; const bust = window.AdventureStory?.bust?.(l.who); if (bust) { bust.classList.add('story-face'); p.append(bust); }
-      const name = (window.AdventureStory?.who?.[l.who]?.name || {})[L] || ''; p.append(el('strong', 'story-name', name), el('span', 'story-text', l.text[L] || l.text.en));
+      const name = window.AdventureStory?.speakerName?.(l.who, L) || ''; p.append(Object.assign(el('strong', 'story-name', name), { dir: 'auto' }), el('span', 'story-text', l.text[L] || l.text.en));
       try { if (l.kind) window.AdventureStory?.mark?.(l.id || id, l.kind, 0); } catch { /* journal is optional */ }
       return p;
     }

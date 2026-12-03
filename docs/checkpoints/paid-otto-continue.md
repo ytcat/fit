@@ -1,0 +1,4 @@
+# Paid Otto Continue recovery
+Reported by the owner on physical iPhone: after Otto’s paid bag film, a saved city walk repeatedly showed the gloves and returned to Home. A scoped Chromium fixture reproduced a transient failed town startup falling back to the Adventure map. The exact failed-device cause is not established.
+A paid bag_drill Continue uses the same walk and graphics settings, retries startup once, then offers explicit Retry/Main menu without replacing the current profile, spending, marking arrival or discarding the saved bag. The recovery prompt supports EN/HE/RU. The separate Otto cinematic handoff is unchanged.
+Scoped native tests inject one and two failed builds, assert zero map/home fallback and unchanged profile, paid receipt, wallet, pending mission and saved coordinates, then verify the bag is carried, Bruno navigation and a real joystick movement. This does not modify or inspect the owner’s game save or establish a physical iPhone result.
