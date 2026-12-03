@@ -239,3 +239,6 @@
 .fw-fair-choice button{min-height:44px;color:#ffeaca;background:#322839;border:1px solid #a2794f;border-radius:8px;font-weight:700}
 .fw-fair-choice button{width:min(260px,100%);font-size:1rem}
 .fw-fair-choice button:first-of-type{background:#efc67b;color:#1e1523;border-color:#ffe9a4}
+
+/* Test shortcut; stays in the controls column, off the route/status text. */
+.fw-view-actions .fw-dev-skip{max-width:46vw;padding:5px 9px;font-size:12px;line-height:1.15;background:#473657;border-color:#b398cc}

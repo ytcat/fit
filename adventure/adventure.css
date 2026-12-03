@@ -156,18 +156,35 @@ dialog.adv-title-card[open]{position:fixed;inset:0;margin:0;border:0;width:100vw
 
 /* The shared 3D map also serves as the walking navigation view. Only its
    small route controls sit outside the established stage. */
-.fw-city-map.adv-live-map{display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--gr-bg,#0a0e14)}
-.adv-live-map .adv-stage{min-height:0;flex:1 1 auto}
-.adv-live-map .adv-tools{z-index:3}
-.adv-live-nav{padding:2px 3px max(4px,env(safe-area-inset-bottom));flex:0 0 auto;display:grid;gap:4px}
-.adv-live-caption{font-size:13px;color:var(--gr-text,#f1e9db);min-height:1em;margin:0;overflow-wrap:anywhere}
-.adv-live-actions{display:flex;gap:5px}
-.adv-live-actions .adv-chip{flex:1 1 0;min-width:0;min-height:44px}
-.adv-live-map .adv-map-zoom{width:44px;min-height:44px;font-weight:800;font-size:19px}
-.adv-live-actions .adv-chip{white-space:normal;overflow-wrap:anywhere;line-height:1.14;height:auto}
-.adv-live-actions .adv-live-go{background:#a1e2ce;color:#102630;border-color:#c7ffe9}
-.adv-live-actions .adv-live-direct{background:#223947;color:#d8fbf1;border-color:#78b6a7}
-.adv-live-actions .adv-chip[hidden]{display:none}
+/* Glass HUD: keep the map dominant, with 44px hit areas around smaller
+   game-style pills. No fill-width blocks when a route is not selected. */
+.fw-city-map.adv-live-map{display:flex;flex-direction:column;gap:3px;padding:0;background:#111c23}
+.adv-live-map .adv-stage{min-height:0;flex:1 1 auto;border-radius:0}
+.adv-live-map .adv-tools{z-index:3;bottom:10px;inset-inline-start:max(9px,env(safe-area-inset-left));gap:1px;padding:2px;border-radius:999px;background:#0b171dd9;border:1px solid #b8e3d827;box-shadow:0 3px 15px #0004}
+.adv-live-nav{padding:0 max(7px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-left));flex:0 0 auto;display:grid;gap:2px;background:linear-gradient(180deg,#13222c,#0e171e)}
+.adv-live-caption{font-size:12px;line-height:1.25;color:#c0d4d7;min-height:1em;margin:2px 6px 0;overflow-wrap:anywhere}
+.adv-live-actions{display:flex;align-items:stretch;gap:1px}
+.adv-live-map .adv-live-actions .adv-chip,.adv-live-map .adv-tools .adv-map-zoom{
+  position:relative;isolation:isolate;display:grid;place-items:center;box-sizing:border-box;
+  border:0;border-radius:999px;min-width:44px;min-height:44px;height:auto;padding:4px 7px;
+  background:none;color:#e4f4f1;box-shadow:none;white-space:normal;overflow-wrap:anywhere;
+  font:700 12px/1.12 system-ui,sans-serif
+}
+.adv-live-map .adv-live-actions .adv-chip::before{
+  position:absolute;z-index:-1;content:"";inset:6px 1px;border-radius:999px;
+  border:1px solid #b8e3d82b;background:#253643;
+}
+.adv-live-map .adv-live-actions .adv-live-back{width:44px;flex:0 0 44px}
+.adv-live-map .adv-live-actions .adv-live-back::before{inset:6px}
+.adv-live-map .adv-live-actions .adv-live-next::before{background:#243b47}
+.adv-live-map .adv-live-actions .adv-live-next[aria-pressed=true]::before{border-color:#d6c586;background:#3a3c36}
+.adv-live-map .adv-live-actions .adv-live-go{color:#122922}
+.adv-live-map .adv-live-actions .adv-live-go::before{background:#9fe3cd;border-color:#d5ffeb}
+.adv-live-map .adv-live-actions .adv-live-jump{color:#eee5ff}
+.adv-live-map .adv-live-actions .adv-live-jump::before{background:#3c2d50;border-color:#be9ce989}
+.adv-live-map .adv-tools .adv-map-zoom{width:44px;font-size:21px;color:#e4f4f1}
+.adv-live-map .adv-live-actions .adv-chip:active,.adv-live-map .adv-tools .adv-map-zoom:active{opacity:.74}
+.adv-live-map .adv-live-actions .adv-chip[hidden]{display:none}
 .adv-live-map .adv-nav-pin{width:46px;height:46px;min-height:46px;display:grid;place-items:center;border:0;padding:0;background:transparent;box-shadow:none;border-radius:50%;color:#effbf7}
 .adv-nav-pin .adv-pin-icon{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#172c3a99;border:0;box-shadow:0 2px 5px #0d182655;pointer-events:none}
 .adv-nav-pin .adv-pin-icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}

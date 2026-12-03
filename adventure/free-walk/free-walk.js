@@ -387,6 +387,21 @@
     };
     const topTools = el('div', 'fw-view-top'); topTools.append(zoomBox, exit, options);
     const actionTools = el('div', 'fw-view-actions'); actionTools.append(runButton);
+    const streetSkipAllowed=id=>!!(id&&run===R&&!R.closed&&!R.busy&&!R.lost&&!R.launched
+      &&!R.cityMap&&!R.shopOpen&&!R.arcade?.active&&!R.arcade?.busy&&!R.maze?.active&&!R.maze?.pending
+      &&!R.fairChoiceOpen&&!R.opts.arrivalReplay&&!R.manualFinished&&(!R.userNav||R.userNav.story)
+      &&(R.walk?.step===id||R.ticket?.step===id)&&storyNow()?.step===id);
+    let streetSkip=null,streetSkipKey='';
+    R.updateStreetSkip=()=>{
+      const step=R.ticket?.step||R.walk?.step;
+      const key=streetSkipAllowed(step)?step+'/'+lang():'';
+      if(key===streetSkipKey)return;
+      streetSkipKey=key;streetSkip?.remove();streetSkip=null;
+      if(key){
+        streetSkip=window.AdventureOldTown?.devSkipButton?.(step,{inStreet:true,allowed:()=>streetSkipAllowed(step)});
+        if(streetSkip){streetSkip.classList.add('fw-dev-skip');actionTools.prepend(streetSkip);}
+      }
+    };
     const viewTools = el('div', 'fw-view-tools'); viewTools.append(topTools, actionTools);
     const shop = el('button', 'fw-otto-door', t('ottoEnter'));shop.type='button';shop.hidden=true;
     function atOtto() {
@@ -515,7 +530,7 @@
       d.lang = lang(); options.setAttribute('aria-label',window.GameMainMenu?.optionLabel()||'Options'); runWord.textContent = t('runButton'); mapWord.textContent = t('exit'); exit.setAttribute('aria-label', t('exitLabel'));
       goal.textContent = goalOf(); help.textContent = t(plan.target ? 'walkHelp' : 'help'); keysHint.textContent = t('keysHint'); lookPad.setAttribute('aria-label', t('lookStick')); back.textContent = storyActionLabel(); shop.textContent=t('ottoEnter');
       stick.setAttribute('aria-label', t('stick')); plus.setAttribute('aria-label', t('zoomIn')); minus.setAttribute('aria-label', t('zoomOut'));
-      updateGoal();paintRouteHelp();labelThought();gateLabels();R.cityMap?.paint();
+      updateGoal();paintRouteHelp();labelThought();gateLabels();R.updateStreetSkip();R.cityMap?.paint();
       if (!notice.hidden) {
         noticeTitle.textContent = noticeText(noticeKind);
         progress.setAttribute('aria-label', loadingTitle());
@@ -586,11 +601,37 @@
         if(R.routeHelp)R.routeHelp.hidden=true;
         hideCityMap(false);place(true);resetRoute();save();
       };
+      const mapTarget=id=>(id==='docks'?T.targets.docks_quay:T.targets[id])||T.places.find(p=>p.id===id)?.spawn;
+      const mayJump=()=>window.APP_VERSION?.channel==='dev'&&run===R&&!R.closed&&!R.busy&&!R.lost&&!R.launched
+        &&!R.opts.arrivalReplay&&profileId()===R.profile;
+      const findLanding=route=>window.FreeWalkNav.jumpLanding(T.grid,route,Object.values(T.targets),T.blocked,Core().ARRIVE+1);
+      const jumpNearby=route=>{
+        if(!mayJump()||!R.cityMap)return;
+        // Reject an obsolete Next Mission preview; ordinary pins do not change the story ticket.
+        const next=nextMission();
+        if(route.story&&(route.id!==next?.id||route.step!==next?.step))return;
+        const at=findLanding(route);
+        if(!at)return;
+        const isArrival=route.id===R.destination
+          || (route.id==='docks'&&R.destination==='docks_quay');
+        const continueStory=isArrival&&!!(R.ticket||R.walk);
+        const nearby=continueStory?null:R.cityPlan.find(at,route.target,{snap:0});
+        if(!continueStory&&!nearby)return;
+        const heading=Math.atan2(route.target.x-at.x,route.target.z-at.z);
+        Object.assign(R.s,{...at,ry:heading,walking:false});
+        R.turn=heading;R.camVX=R.camVZ=0;R.groundY=T.grid.height(at.x,at.z);
+        R.yaw=R.camYaw=openYaw(T,R.s,heading+Math.PI);
+        R.userNav=nearby?{...route,...nearby,story:false,step:null}:null;
+        R.manualFinished=false;R.prevD=null;
+        if(R.routeHelp)R.routeHelp.hidden=true;
+        hideCityMap(true);place(true);resetRoute();save();
+      };
       const city=window.AdventureUI?.mountNavigation?.({store:game()?.store,app:app(),navigation:{
         player:R.s,scale:T.S,active:R.userNav,
-        target:id=>T.targets[id]||T.places.find(p=>p.id===id)?.spawn,
+        target:mapTarget,
         preview:point=>R.cityPlan.find(R.s,point),
         height:(x,z)=>T.grid.top(x,z),
+        jump:mayJump()?jumpNearby:null, canJump:route=>mayJump()&&!!findLanding(route),
         metres:n=>t('metres',{n}),label:targetName,nextMission,direct:['fair_kai','fair_back_gym'].includes(plan.step)?null:goDirect,
         go:route=>{
           if(route.story){const next=nextMission();if(!next||route.id!==next.id||route.step!==next.step)return;}
@@ -602,7 +643,7 @@
       }});
       if(!city){window.gotrBoot?.checkpoint?.(null);return;}
       R.cityMap=city;d.dataset.map='on';d.append(city.box);city.paint();city.focus();
-      const at=preset?.story?nextMission():preset?.id?T.targets[preset.id]:preset;
+      const at=preset?.story?nextMission():preset?.id?mapTarget(preset.id):preset;
       if(at&&Number.isFinite(at.x)&&Number.isFinite(at.z))city.select(at,preset.id||at.id||null,preset.story?at.step:null);
     }
     // the story ticket: entering the ring of the current step's place opens that step once (re-checked live). A story walk
@@ -1305,7 +1346,7 @@
     R.showThought(next.id,next.copy);
   }
   function guide(ms) {
-    run?.updateOtto?.();
+    run?.updateOtto?.();run?.updateStreetSkip?.();
     const R = run, town = R.town, at = R.destination && town.targets[R.destination], C = Core();
     if(R.userNav){manualGuide(R,ms);return;}
     if(R.manualFinished)return;
