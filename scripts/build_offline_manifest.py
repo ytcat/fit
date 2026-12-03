@@ -14,11 +14,13 @@ urls+=['./assets/venues/'+name+'.png?v=2026110905' for name in ['default','neon_
 # authored character heads (< 1 MB each, unlike the ~19 MB street models): offline play keeps them; same URL as the page requests
 urls+=['./assets/characters/fang/fang-head.glb?v=2026112402','./assets/characters/hazel/hazel-head.glb?v=2026112502','./assets/characters/bruno/bruno-head.glb?v=2026112604','./assets/characters/brick/brick-head.glb?v=20261130brick1']
 urls+=['./assets/characters/rourke/rourke-fit.bin.gz?v=2026120303','./assets/adventure/delivery/lion-stocktake-rear.webp','./assets/adventure/champion-gallery.webp?v=20261201ChampionGallery1','./assets/adventure/kai-roo-campaign.webp?v=20261201Kai1']
+# Compact Blender-baked Fair controls use the same URLs as the game UI.
+urls+=['./assets/adventure/fair-controls/boxing-back.webp','./assets/adventure/fair-controls/boxing-power.webp','./assets/fair/high-striker-medallion.webp']
 # Approved stalls are part of the optional offline pack. Larger city assets stay on-demand.
 urls+=['./'+str(p.relative_to(root)) for p in sorted((root/'assets/street/city-review/market-stalls-v1').glob('*.glb'))]
 urls=list(dict.fromkeys(urls))
 for url in urls:
     if not (root/url.split('?')[0]).is_file():
         raise SystemExit('Missing offline asset: '+url)
-(root/'offline-manifest.json').write_text(json.dumps({'version':'v2225-20261203BUSBASKET2225','urls':urls},indent=2)+'\n')
+(root/'offline-manifest.json').write_text(json.dumps({'version':'v2226-20261203FAIR2226','urls':urls},indent=2)+'\n')
 print(len(urls),'offline assets',sum((root/x.split('?')[0]).stat().st_size for x in urls),'bytes')
