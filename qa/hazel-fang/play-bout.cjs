@@ -114,7 +114,13 @@ async function playBout(page, {out, timeoutMs = 1800000}) {
         result.reward = reward;
         if (won) assert.ok(reward.frames && reward.maxTime >= reward.duration - .06 && !reward.skipped, 'reward film reached its authored end');
         else assert.equal(reward.frames, 0, 'non-winning result should not play the reward');
-        result.checkpoint = 'returned to Hazel’s market'; result.status = 'PASS'; break;
+        const street = page.locator('dialog.free-walk[open]');
+        const zoomBefore = await page.evaluate(() => FreeWalk.snapshot().zoom);
+        await street.locator('.fw-zoom button').first().tap();
+        await page.waitForFunction(z => Math.abs(FreeWalk.snapshot().zoom-z) > .01, zoomBefore, {timeout:30000});
+        result.streetInput = { control:'zoom', before:zoomBefore, after:await page.evaluate(() => FreeWalk.snapshot().zoom) };
+        assert.deepEqual(await page.evaluate(readSave), result.after, 'street input preserves earned progress');
+        result.checkpoint = 'returned to Hazel’s market and delivered street touch'; result.status = 'PASS'; break;
       } else if (m?.phase === 'round' && !m.result && !f && m.queued < 2) {
         assert.equal(m.name, 'Fang');
         const choices = ['straight','straight','hook','uppercut'];
