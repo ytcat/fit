@@ -154,20 +154,38 @@ dialog.adv-title-card[open]{position:fixed;inset:0;margin:0;border:0;width:100vw
 .adv-tools .adv-route-tool[aria-pressed=true]{background:#a1e2ce;color:#102630;border-color:#c7ffe9}
 .adv-route-hint{top:8px;bottom:auto}
 
-/* The shared 3D map also serves as the walking navigation view. Only its
-   small route controls sit outside the established stage. */
-.fw-city-map.adv-live-map{display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--gr-bg,#0a0e14)}
-.adv-live-map .adv-stage{min-height:0;flex:1 1 auto}
-.adv-live-map .adv-tools{z-index:3}
-.adv-live-nav{padding:2px 3px max(4px,env(safe-area-inset-bottom));flex:0 0 auto;display:grid;gap:4px}
-.adv-live-caption{font-size:13px;color:var(--gr-text,#f1e9db);min-height:1em;margin:0;overflow-wrap:anywhere}
-.adv-live-actions{display:flex;gap:5px}
-.adv-live-actions .adv-chip{flex:1 1 0;min-width:0;min-height:44px}
-.adv-live-map .adv-map-zoom{width:44px;min-height:44px;font-weight:800;font-size:19px}
-.adv-live-actions .adv-chip{white-space:normal;overflow-wrap:anywhere;line-height:1.14;height:auto}
-.adv-live-actions .adv-live-go{background:#a1e2ce;color:#102630;border-color:#c7ffe9}
-.adv-live-actions .adv-live-direct{background:#223947;color:#d8fbf1;border-color:#78b6a7}
-.adv-live-actions .adv-chip[hidden]{display:none}
+/* Atlas controls sit on the original 3D map. No footer or full-width chrome. */
+.fw-city-map.adv-live-map{display:flex;flex-direction:column;gap:0;padding:0;background:#101c24}
+.adv-live-map .adv-stage{min-height:0;flex:1 1 auto;border-radius:0;touch-action:none}
+.adv-live-map .adv-live-nav{position:absolute;inset:0;z-index:4;pointer-events:none}
+.adv-live-map .adv-tools{z-index:5;inset-inline-start:10px;bottom:10px}
+.adv-live-map .adv-tools .adv-map-zoom:not(:focus-visible){position:absolute;width:1px;height:1px;min-width:1px;min-height:1px;padding:0;clip-path:inset(50%);overflow:hidden;pointer-events:none}
+.adv-live-map .adv-tools .adv-map-zoom:focus-visible{border-radius:50%}
+.adv-live-map .adv-live-caption{display:none;position:absolute;left:var(--atlas-x,50%);top:calc(var(--atlas-y,62px) - 38px);transform:translateX(-50%);margin:0;color:#ffefc2;white-space:nowrap;max-width:95%;text-overflow:ellipsis;overflow:hidden;font:750 12px/1.25 system-ui,sans-serif;text-shadow:0 1px 2px #05080b,0 0 5px #05080b,0 0 9px #05080b}
+.adv-live-map .adv-live-caption.adv-atlas-callout{display:block}
+.adv-live-map .adv-live-actions{position:absolute;left:var(--atlas-x,50%);top:var(--atlas-y,62px);transform:translate(-50%,-50%);display:flex;gap:3px;direction:ltr}
+.adv-live-map .adv-live-nav .adv-chip{
+  width:47px;height:47px;min-width:47px;min-height:47px;box-sizing:border-box;
+  border:0;padding:0;border-radius:50%;color:#ffe4a1;background:none;box-shadow:none;
+  display:grid;place-items:center;pointer-events:auto;position:relative;touch-action:manipulation
+}
+.adv-live-map .adv-live-nav .adv-chip[hidden],.adv-live-map .adv-live-actions[hidden]{display:none}
+.adv-live-map .adv-live-nav .adv-chip:focus-visible{outline:2px dashed #fff1c5;outline-offset:2px}
+.adv-live-map .adv-live-nav .adv-live-back{position:absolute;inset-inline-end:max(9px,env(safe-area-inset-right));top:max(9px,env(safe-area-inset-top))}
+.adv-live-map .adv-live-nav .adv-live-next{position:absolute;transform:translate(-50%,-50%)}
+.adv-live-map .adv-live-nav .adv-live-next[aria-pressed=true]{background:none;color:#fff2bb}
+.adv-live-map .adv-atlas-medal{width:39px;height:39px;box-sizing:border-box;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle at 35% 22%,#304b53 0%,#172b34 45%,#0b161f 100%);border:1px solid #ffdc89;
+  box-shadow:0 2px 9px #000b,inset 0 0 0 3px #142630,inset 0 0 0 4px #c39a546e;pointer-events:none}
+.adv-live-map .adv-atlas-medal svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.adv-live-map .adv-live-go .adv-atlas-medal{background:radial-gradient(circle at 35% 22%,#47725d,#1d4437 62%,#142f2e)}
+.adv-live-map .adv-live-jump .adv-atlas-medal{background:radial-gradient(circle at 35% 22%,#69568c,#393052 62%,#25233d);border-color:#dbccff;color:#f0e6ff;box-shadow:0 2px 9px #000b,inset 0 0 0 3px #292540,inset 0 0 0 4px #c7b5fa5c}
+.adv-live-map .adv-live-next .adv-atlas-medal{width:29px;height:29px;border-color:#e9c477}
+.adv-live-map .adv-live-next .adv-atlas-medal svg{width:15px;height:15px}
+.adv-live-map .adv-live-back .adv-atlas-medal{width:34px;height:34px}
+.adv-live-map .adv-live-nav .adv-chip:active .adv-atlas-medal{filter:brightness(1.22)}
+.adv-live-map .adv-atlas-legend{position:absolute;top:42px;left:50%;transform:translateX(-50%);font:750 10px/1 system-ui,sans-serif;white-space:nowrap;color:#fff3cb;text-shadow:0 1px 2px #000,0 0 6px #000,0 0 10px #000;pointer-events:none}
+.adv-live-map .adv-live-direct .adv-atlas-legend{white-space:normal;max-width:47px;text-align:center}
 .adv-live-map .adv-nav-pin{width:46px;height:46px;min-height:46px;display:grid;place-items:center;border:0;padding:0;background:transparent;box-shadow:none;border-radius:50%;color:#effbf7}
 .adv-nav-pin .adv-pin-icon{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#172c3a99;border:0;box-shadow:0 2px 5px #0d182655;pointer-events:none}
 .adv-nav-pin .adv-pin-icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}

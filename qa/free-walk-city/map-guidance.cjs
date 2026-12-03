@@ -72,7 +72,7 @@ const {chromium}=require('playwright'),{serve,boot}=require('./serve.cjs');
    await exit.tap();await board.waitFor();assert.equal(await map.count(),1);assert.ok(await go.isDisabled());
    const open=await page.evaluate(()=>FreeWalk.snapshot());
    assert.deepEqual(open.s,a.s);assert.ok(open.mapOpen);
-   const badControls=await page.evaluate(()=>[...document.querySelectorAll('.fw-city-map .adv-live-actions button:not([hidden]),.fw-city-map .adv-map-zoom')].flatMap(b=>{const r=b.getBoundingClientRect();
+   const badControls=await page.evaluate(()=>[...document.querySelectorAll('.fw-city-map .adv-live-actions button:not([hidden]),.fw-city-map .adv-live-back,.fw-city-map .adv-live-next:not([hidden])')].flatMap(b=>{const r=b.getBoundingClientRect();
     return r.width>=43.9&&r.height>=43.9&&r.left>=-.1&&r.right<=innerWidth+1&&r.top>=-.1&&r.bottom<=innerHeight+1?[]:[{text:b.textContent,rect:r.toJSON(),view:[innerWidth,innerHeight]}];}));
    if(badControls.length&&out)await page.screenshot({path:path.join(out,'layout-failed-'+lang+'.png')});
    assert.deepEqual(badControls,[],'phone-safe map controls in '+lang);
@@ -81,7 +81,7 @@ const {chromium}=require('playwright'),{serve,boot}=require('./serve.cjs');
     for(let i=0;i<6;i++){
      const a=await fair.boundingBox(),b=await board.boundingBox();
      if(a&&b&&a.x+a.width/2>b.x&&a.x+a.width/2<b.x+b.width&&a.y+a.height/2>b.y&&a.y+a.height/2<b.y+b.height)return;
-     await map.locator('.adv-map-zoom').last().tap();await page.waitForTimeout(170);
+     await map.locator('.adv-map-zoom').last().press('Enter');await page.waitForTimeout(170);
     }
    };
    await revealFair();await fair.tap();

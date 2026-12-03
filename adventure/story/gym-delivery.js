@@ -7,7 +7,7 @@
     ru: ['Доставка Бруно', 'Откройте две коробки. Сложите одинаковые вещи на полку.', 'Коробка', 'Пара!', 'Это разные вещи.', 'Всё снаряжение разложено.', 'Заработано монет:', 'Далее', 'Выйти', 'Результат не сохранён. Повторите.', 'Сохранить', 'Не удалось запустить трёхмерную сцену.']
   };
   let active = null;
-  function open({ lang, onSave, onDone }) {
+  function open({ lang, onSave, onDone, devSkip }) {
     if (active) return false;
     const T=root.THREE, words=copy[lang]||copy.en;
     const [title,intro,cartonWord,matchWord,missWord,doneWord,wageWord,nextWord,leaveWord,saveError,saveWord,graphicsError]=words;
@@ -27,7 +27,7 @@
       renderer=new T.WebGLRenderer({alpha:false,antialias:true,powerPreference:'low-power'});
     } catch {
       document.body.append(d);d.showModal();status.textContent=graphicsError;
-      const close=()=>{d.remove();onDone?.({skipped:true});};leave.onclick=close;d.oncancel=e=>{e.preventDefault();close();};return true;
+      const close=(silent=false)=>{d.remove();if(silent!==true)onDone?.({skipped:true});};const skip=devSkip?.({dispose:()=>close(true)});if(skip)head.append(skip);leave.onclick=()=>close();d.oncancel=e=>{e.preventDefault();close();};return true;
     }
     const seed=root.crypto?.getRandomValues?.(new Uint32Array(1))?.[0] ?? Date.now();
     const game=new root.GymDeliveryCore.Delivery(seed), art=root.GymDeliveryArt.kit(T),
@@ -198,14 +198,15 @@
       renderer.render(scene,camera);drawInspection();if(animating)ensureDraw();
     }
     const resize=new ResizeObserver(layout);
-    function finish(skip){
+    function finish(skip,silent=false){
       if(closed||busy)return;
       closed=true; active=null;clearTimeout(deadline);cancelAnimationFrame(frame);resize.disconnect();
       renderer.dispose();art.dispose();audio?.close().catch(()=>{});d.remove();
-      onDone?.(skip?{skipped:true}:{skipped:false,mission:{stars:saved.stars,pay:saved.pay},saved});
+      if(!silent)onDone?.(skip?{skipped:true}:{skipped:false,mission:{stars:saved.stars,pay:saved.pay},saved});
     }
     next.onclick=()=>saved?finish(false):save();
     leave.onclick=()=>finish(!saved);d.oncancel=e=>{e.preventDefault();finish(!saved);};
+    const skip=devSkip?.({allowed:()=>!busy&&!closed&&!saved,dispose:()=>finish(true,true)});if(skip){skip.classList.add('sf-dev-delivery');head.append(skip);}
     active=d;document.body.append(d);d.showModal();resize.observe(viewport);layout();return true;
   }
   root.GymDelivery={open};

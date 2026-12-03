@@ -73,7 +73,7 @@ const {chromium}=require('playwright'),{serve,boot}=require('./serve.cjs');
    await page.locator('.fw-exit').tap();
    await map.locator('canvas.adv-canvas').waitFor();
    const otto=map.locator('.adv-pin[data-place=otto]');
-   for(let k=0;k<5&&!(await otto.isVisible());k++) await map.locator('.adv-map-zoom').last().tap();
+   for(let k=0;k<5&&!(await otto.isVisible());k++) await map.locator('.adv-map-zoom').last().press('Enter');
    await otto.tap();await go.tap();
    await page.waitForFunction(()=>FreeWalk.snapshot()?.manual?.id==='otto'&&!document.querySelector('.fw-arrow')?.hidden);
    const chosen=await page.evaluate(()=>{
