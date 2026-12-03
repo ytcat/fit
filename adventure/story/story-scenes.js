@@ -476,9 +476,9 @@
       if (run.closed) return; run.closed = true; if (current === run) current = null;
       try { cleanup(); } catch (x) { console.warn('story', x); }
       ui.d.close?.(); ui.d.remove(); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey);
-      done({ id, ...result });
+      if(!result.devSilent)done({ id, ...result });
     };
-    run.finish = finish; Object.defineProperty(run, 'sim', { get: () => sim }); Object.defineProperty(run, 'rigs', { get: () => rigs }); Object.defineProperty(run, 'memo', { get: () => memo }); // read-only, for QA probes
+    run.finish = finish; window.AdventureOldTown?.mountDevSceneSkip(ui.d,id,()=>!finished); Object.defineProperty(run, 'sim', { get: () => sim }); Object.defineProperty(run, 'rigs', { get: () => rigs }); Object.defineProperty(run, 'memo', { get: () => memo }); // read-only, for QA probes
     function cleanup() {
       directInput?.dispose(); directInput = null;
       if (e.fightIQDemo === run) e.fightIQDemo = null;
@@ -724,7 +724,7 @@
     get ids() { return [...this.sceneIds, ...this.gameIds]; },
     get playing() { return current ? current.id : window.DreamScenes?.playing || window.BagBreak?.playing || null; },
     /** Ends the current scene as skipped. */
-    stop() { current?.finish({ skipped: true }); window.DreamScenes?.stop(); window.BagBreak?.stop(); },
+    stop(options={}) { current?.finish({ skipped:true,...(options.devSilent&&window.GameDomain?.freeMode?.()?{devSilent:true}:{}) }); window.DreamScenes?.stop(options); window.BagBreak?.stop(options); },
     /** Last rendered frame: draw calls, triangles, the set's own meshes/triangles, frame edge (QA, performance report). */
     stats: () => window.DreamScenes?.playing ? window.DreamScenes.stats() : lastStats,
     /** QA: the running scene or mini-game (read-only use). */

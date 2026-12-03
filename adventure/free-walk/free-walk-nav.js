@@ -103,6 +103,32 @@
     }
     return {find};
   }
+  // Take a point on the proven walking route, never inside a city story
+  // trigger. If the player is already near the pin, try a short connected
+  // stretch of street facing it instead of choosing a point across a wall.
+  function jumpLanding(g,route,forbidden,blocked,min=5) {
+    const goal=route?.target,requested=route?.requested||goal,pts=route?.points;
+    if(!finitePoint(goal)||!finitePoint(requested)||!pts?.length)return null;
+    const safe=p=>len(p,goal)>=min&&len(p,requested)<=18&&g.allowed(p.x,p.z)&&
+      !blocked(p.x,p.z)&&forbidden.every(q=>!finitePoint(q)||len(p,q)>=min)&&
+      [[.25,0],[-.25,0],[0,.25],[0,-.25]].every(([x,z])=>g.allowed(p.x+x,p.z+z)&&!blocked(p.x+x,p.z+z));
+    let tail=0;
+    for(let i=pts.length-1;i>0&&tail<22;i--){
+      const a=pts[i],b=pts[i-1],n=len(a,b);
+      for(let d=.35;d<=n+.001;d+=.35){
+        const p=key(a.x+(b.x-a.x)*d/n,a.z+(b.z-a.z)*d/n);
+        if(safe(p))return p;
+      }
+      if(safe(b))return key(b.x,b.z);
+      tail+=n;
+    }
+    for(let r=min+.25;r<=13;r+=.75)
+      for(let i=0;i<24;i++){
+        const a=2*Math.PI*i/24,p=key(goal.x+r*Math.sin(a),goal.z+r*Math.cos(a));
+        if(safe(p)&&visible(g,p,goal))return p;
+      }
+    return null;
+  }
   function guide(g,path,at) {
     if(!path?.points?.length)return null;
     const pts=path.points, goal=path.target;
@@ -122,6 +148,7 @@
   const WORD={
     title:['City map','מפת העיר','Карта города'], you:['You','אתה כאן','Вы здесь'], tap:['Tap a place or a street','בחרו מקום או רחוב במפה','Нажмите на место или улицу'],
     next:['Next mission','המשימה הבאה','Следующее задание'], direct:['Go directly','הגעה ישירה','Сразу туда'],
+    jump:['Jump nearby (DEV)','קפיצה ליעד (פיתוח)','Прыжок к цели (DEV)'],
     story:['Story','סיפור','Сюжет'], go:['Go','צא','В путь'], close:['Back','חזרה','Назад'], menu:['Main menu','תפריט ראשי','Главное меню'],
     place:['Picked point','נקודה במפה','Выбранная точка'], no:['No walkable route to that point','אין מעבר רגלי לנקודה הזאת','К этой точке нет прохода'],
     closeBy:['Nearest walkable point','הנקודה הנגישה הקרובה','Ближайшая доступная точка'],
@@ -151,7 +178,7 @@
     }
     return {dots,distance};
   }
-  const api={planner,guide,text:txt,title,visible,mapDots};
+  const api={planner,jumpLanding,guide,text:txt,title,visible,mapDots};
   if(typeof module!=='undefined')module.exports=api;
   else root.FreeWalkNav=api;
 })(typeof window!=='undefined'?window:globalThis);
