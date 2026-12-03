@@ -31,10 +31,9 @@
   const autoLow = { street: false, look: false };
   const BOX = [['jab', .5], ['cross', .58], ['guard', .4], ['jab', .46], ['hook', .6], ['guard', .8]], BOX_T = BOX.reduce((n, x) => n + x[1], 0);
 
-  function speaker(id, e) {
+  function speaker(id) {
     if (id !== 'fighter') return Cast().names[id]?.[lang()] || window.AdventureStory?.who?.[id]?.name?.[lang()] || id;
-    let name = ''; try { name = e.career?.store?.current?.()?.name || ''; } catch { /* no profile */ }
-    return name && !/^guest$/i.test(name.trim()) ? name : W[lang()].you;
+    return window.AdventureStory?.speakerName?.('fighter', lang(), W[lang()].you) ?? W[lang()].you;
   }
   const borrow = c => ({ c, parent: c.root.parent, pos: c.root.position.clone(), q: c.root.quaternion.clone(), scale: c.root.scale.clone(), visible: c.root.visible });
   function giveBack(b) { const r = b.c.root; r.parent?.remove(r); if (b.parent) b.parent.add(r); r.position.copy(b.pos); r.quaternion.copy(b.q); r.scale.copy(b.scale); r.visible = b.visible; b.c.maneInitialized = false; }
@@ -333,7 +332,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       run.shot = s.camera.shot; run.lineIndex = s.lineIndex;
       // lines
       const l = s.line, key = l ? s.lineIndex + '|' + lang() : '';
-      if (key !== lineKey) { d.lang=lang(); lineKey = key; lineAt = run.clock; sub.dataset.who = l ? l.who : ''; name.textContent = l ? speaker(l.who, e) : ''; text.textContent = l ? l.text[lang()] || l.text.en : ''; sub.classList.remove('in'); if (l) { void sub.offsetWidth; sub.classList.add('in'); } }
+      if (key !== lineKey) { d.lang=lang(); lineKey = key; lineAt = run.clock; sub.dataset.who = l ? l.who : ''; name.dir = 'auto'; name.textContent = l ? speaker(l.who) : ''; text.textContent = l ? l.text[lang()] || l.text.en : ''; sub.classList.remove('in'); if (l) { void sub.offsetWidth; sub.classList.add('in'); } }
       sub.dataset.wait = String(run.waiting);
       const talking = l && run.clock - lineAt < Math.min(3, .6 + (l.text[lang()] || l.text.en).length * .055) ? l.who : null;
       // actors

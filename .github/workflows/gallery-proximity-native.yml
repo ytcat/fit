@@ -1,0 +1,44 @@
+name: Kai gallery phone-size proximity and speaker review
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'adventure/free-walk/free-walk.js'
+      - 'adventure/free-walk/free-walk-core.js'
+      - 'adventure/story.js'
+      - 'qa/free-walk-city/gallery-anchor-ground.cjs'
+      - 'qa/free-walk-city/fair-story-handoff-fixture.cjs'
+      - '.github/workflows/gallery-proximity-native.yml'
+permissions:
+  contents: read
+jobs:
+  gallery:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [floor, en, he, ru]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Install pinned Chromium
+        run: |
+          tools="$RUNNER_TEMP/fit-playwright"
+          npm install --prefix "$tools" --no-save playwright@1.56.1
+          "$tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$tools/node_modules" >> "$GITHUB_ENV"
+      - name: Check production town floor or localized touch fixture
+        env:
+          SAMPLE: ${{ matrix.case }}
+        run: |
+          if [[ "$SAMPLE" == floor ]]; then
+            node qa/free-walk-city/gallery-anchor-ground.cjs
+          else
+            GALLERY_LANG="$SAMPLE" node qa/free-walk-city/fair-story-handoff-fixture.cjs
+          fi

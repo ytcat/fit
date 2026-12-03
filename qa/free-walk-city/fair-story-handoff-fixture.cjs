@@ -17,7 +17,7 @@ try {
  await p.goto(url+'/isolated-fair.html');
  for(const f of ['assets/vendor/three.min.js','arena-sets.js','adventure-progress.js','adventure/story-flow.js','adventure/story.js','adventure/oldtown.js','adventure/kai-campaign.js','adventure/gloryland-map.js','adventure/free-walk/free-walk-core.js','adventure/free-walk/venue-attendants.js','adventure/free-walk/free-walk-town.js'])await p.addScriptTag({url:url+'/'+f});
  let f=fs.readFileSync(repo+'/adventure/free-walk/free-walk.js','utf8');
- f=f.replace(/\}\)\(\);\s*$/, `window.sim=(x,z)=>{if(!FreeWalk.qa.teleport(x,z))throw Error('collision '+x+' '+z);const ms=performance.now()+300;step(1/60,ms,true);};})();`);
+ f=f.replace(/\}\)\(\);\s*$/, `window.galleryPoints=()=>run?.pavilionView?.anchors||[];window.sim=(x,z)=>{if(!FreeWalk.qa.teleport(x,z))throw Error('collision '+x+' '+z);const ms=performance.now()+300;step(1/60,ms,true);};})();`);
  await p.addScriptTag({content:f});
  await p.evaluate(async ({lang,failFilms})=>{
    const root=new THREE.Group(), c=document.createElement('canvas'), stage=document.getElementById('stageContainer');
@@ -68,8 +68,13 @@ try {
  await p.evaluate(q=>{sim(q.x,q.front+3.6);sim(q.x,q.front+1.08);},q);
  await gate.getByRole('button',{name:text('fairGateContinue')}).tap();
  await p.evaluate(q=>sim(q.x,q.z+1),q);
- for(const id of ['poster','belt','photo','gouache','portrait','trophiesA','trophiesB','statueA','statueB']){
-  await p.locator('.fw-exhibit-list [data-exhibit='+id+']').tap();
+ const anchors=await p.evaluate(()=>galleryPoints());
+ assert.equal(anchors.length,9,'one distinct aisle caption anchor for each exhibit');
+ for(const e of anchors){
+  const {id}=e;
+  await p.evaluate(({e,q})=>sim(q.x+e.x*3,q.z+e.z*3),{e,q});
+  assert.equal(await panel.locator('.fw-exhibit-speaker').textContent(),'Fixture');
+  assert.equal(await panel.getByRole('button').count(),0);
   assert.equal(await p.locator('dialog.free-walk').getAttribute('data-thought'),'fair_'+id);
   if(id==='belt')assert.equal(await panel.locator('p').innerText(),text('championLine'));
  }

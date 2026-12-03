@@ -595,7 +595,41 @@
     }
     return { ...spec, heights, triangle };
   }
-  const api = { COPY, LANGS, text, langOf, voicePoint, walkGrid, blockDiscs, keepConnected, grid, velocity, SAVE_PREFIX, LEGACY_KEY, saveKey, serialize, restore, savedWaypoint, legacyPlace,
+  // Walkable caption anchors stand on the aisle side of every physical prop.
+  const GALLERY_EXHIBITS=Object.freeze([
+    ['belt','championLine',-.54,-.87],['poster','fair_posterLine',.02,-.93],
+    ['photo','fair_photoLine',.71,-.69],['gouache','fair_gouacheLine',.91,-.26],
+    ['portrait','fair_portraitLine',.85,.52],['trophiesA','fair_trophiesALine',-.84,-.34],
+    ['trophiesB','fair_trophiesBLine',-.65,.62],['statueA','fair_statueALine',.38,-.43],
+    ['statueB','fair_statueBLine',.56,.87]
+  ].map(([id,copy,x,z])=>Object.freeze({id,copy,x,z})));
+  function galleryAnchors(allowed=()=>true){
+    const result=[];
+    const offsets=[0,-.08,.08,-.16,.16,-.24,.24,-.32,.32];
+    for(const e of GALLERY_EXHIBITS){
+      let best=null;
+      for(const dx of offsets)for(const dz of offsets){
+        const x=e.x+dx,z=e.z+dz,cost=dx*dx+dz*dz;
+        if((best&&cost>=best.cost)||!allowed(x,z)||result.some(p=>Math.hypot(p.x-x,p.z-z)<.22))continue;
+        best={id:e.id,copy:e.copy,x,z,cost};
+        if(!cost)break;
+      }
+      if(best)result.push(best);
+    }
+    return result;
+  }
+  function galleryExhibit(x,z,active=null,anchors=GALLERY_EXHIBITS){
+    if(!Number.isFinite(x)||!Number.isFinite(z))return null;
+    let choice=null,nearest=Infinity,current=null,held=Infinity;
+    for(const e of anchors){
+      const d=Math.hypot(e.x-x,e.z-z);
+      if(e.id===active){current=e;held=d;}
+      if(d<nearest){choice=e;nearest=d;}
+    }
+    if(current&&held<=.40&&(held<=nearest+.045||nearest>.30))return current;
+    return nearest<=.30?choice:null;
+  }
+  const api = { GALLERY_EXHIBITS, galleryAnchors, galleryExhibit, COPY, LANGS, text, langOf, voicePoint, walkGrid, blockDiscs, keepConnected, grid, velocity, SAVE_PREFIX, LEGACY_KEY, saveKey, serialize, restore, savedWaypoint, legacyPlace,
     district, STORY_TARGETS, storyTarget, storyMission, ARRIVE, storyWalk, STORY_WALKS, walkFor, walkDue, WALK_PREFIX, walkKey, parseWalk, STEP_TIME, storyTime, busStop, TICKET_KEY, CAR, FLEET, trafficSize, bumperSpacing, laneOffset, roadFits, footprint, carStep, carHits, roadGraph, lanePose, nextEdge, junctionPath, junctionPose, junctionRoom, junctionInsideRoad, overlapsPoint, heightRaster, SPEED: 2.22 };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.FreeWalkCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

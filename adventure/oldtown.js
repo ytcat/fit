@@ -1235,7 +1235,7 @@
       const cur = st.current, gt = cur.boss ? F.gate(g, chap) : null, m = A_.missions.find(x => x.id === cur.id);
       // GOTR-0078: the panel leads with the picture (who is in the scene), then ONE short line and the goal. No reward essay.
       if (cur.who && window.AdventureStory?.who[cur.who]) {
-        const pic = mk('div', 'sf-pic'), St = window.AdventureStory; pic.append(St.bust(cur.who), mk('strong', 'sf-pic-name', T(St.who[cur.who].name)));
+        const pic = mk('div', 'sf-pic'), St = window.AdventureStory; pic.append(St.bust(cur.who), Object.assign(mk('strong', 'sf-pic-name', St.speakerName?.(cur.who, lang()) ?? T(St.who[cur.who].name)), { dir: 'auto' }));
         quest.append(pic);
       }
       // GOTR-0100 follow-up (phones): the paws of the coming scene start building in the background while the panel is read
