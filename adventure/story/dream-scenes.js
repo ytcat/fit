@@ -346,10 +346,27 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
         // turn in place: the body comes round over a few steps of time instead of snapping to the new direction
         let ry = a.ry; const prev = turn.get(c); if (prev != null && dt > 0) { let d = a.ry - prev; d = Math.atan2(Math.sin(d), Math.cos(d)); ry = prev + d * (1 - Math.exp(-dt * (a.walking ? 9 : 5))); } turn.set(c, ry);
         c.root.position.set(a.x, a.y || 0, a.z); c.root.rotation.set(0, ry, 0); c.root.updateMatrixWorld(true);
-        const fitHands = scene0.gymHanging && window.GymReturnCore?.handTargets(run.t, k, s.actors);
-        const fitReach = fitHands?.length ? Object.fromEntries(fitHands.map(({side,at,w}) =>
-          [side, { at: rig => rig.root.worldToLocal(new THREE.Vector3(...at)).toArray(), w,
-            pole: [side === 'L' ? -.82 : .82,-.47,-.12], palm: [side === 'L' ? 1 : -1,.12,0], turn: .62, paw:'grip' }])) : null;
+        const gym = scene0.gymHanging && window.GymReturnCore;
+        const lionBag = gym && rigs.fighter?.species === 'lion';
+        const fitHands = gym && (lionBag ? gym.handTargets : gym.legacyHandTargets)(run.t, k, s.actors);
+        const fitReach = fitHands?.length ? Object.fromEntries(fitHands.map(h => {
+          const side = h.side;
+          if (!lionBag) return [side, { at: rig => rig.root.worldToLocal(V(...h.at)).toArray(), w:h.w,
+            pole: [side === 'L' ? -.82 : .82,-.47,-.12], palm: [side === 'L' ? 1 : -1,.12,0], turn: .62, paw:'grip' }];
+          const target = {w:h.w,pole:h.pole,turn:.85,paw:'open',rest:true};
+          target.at = rig => {
+            const shoulder = h.dynamic ? rig.joints['arm'+side].getWorldPosition(V()).toArray() : null;
+            const {point,normal} = window.GymReturnCore.support(h,shoulder);
+            target.palm = new THREE.Vector3(...normal).applyAxisAngle(new THREE.Vector3(0,1,0),-ry).multiply(rig.root.scale).toArray();
+            const grip = rig.root.worldToLocal(new THREE.Vector3(...point));
+            if (h.approach < 1) {
+              const v = h.approach, arc = Math.sin(Math.PI*v);
+              grip.lerp(V(-.36,1.10,-.24),1-v).add(V(-.10*arc,-.045*arc,-.10*arc));
+            }
+            return grip.toArray();
+          };
+          return [side,target];
+        })) : null;
         const gymPunch = scene0.gymStrikes && window.GymReturnCore?.punch(k, run.t);
         if (gymPunch) {
           c.update(gymPunch.phase * 1.22, gymPunch.move, 'one_two', { simulationTime: run.clock, keepFaceClear: true, guardCover: 1, power: 1.15, recoil: 0, advance: 0, contactDrive: 0 });
