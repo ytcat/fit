@@ -21,7 +21,7 @@
 .fair-punch-best{color:#ffe5aa;font:780 clamp(16px,4.7vw,23px)/1 ui-monospace,monospace}
 .fair-punch-machine{display:block;width:100%;height:auto;aspect-ratio:720/570;max-height:53dvh;object-fit:contain;
  background:#192d30;border:0;border-block:1px solid #a77a54;margin:0}
-.fair-punch-score-line{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:13px;padding:5px 24px 4px}.fair-punch .fair-punch-instructions{margin:0;color:#ffe8b9;text-align:start;font-size:.72rem}
+.fair-punch-score-line{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:13px;padding:5px 24px 4px}.fair-punch .fair-punch-instructions{margin:0;color:#ffe8b9;text-align:left;font-size:.72rem}
 /* The ring and inset pointer are live; only the metalwork and sculpted
    glove are baked. Two decorative sprites, no extra canvas/renderer. */
 .fair-punch .fair-punch-info{margin:4px 3px 0;min-height:1.15em;text-align:center;color:#e5c88d;font-size:.72rem}

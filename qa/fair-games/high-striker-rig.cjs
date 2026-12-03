@@ -12,6 +12,11 @@ try{
  await p.route('**/fair-striker-rig',r=>r.fulfill({contentType:'text/html',body:'<meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:8px;background:#223339}canvas[data-only]{display:none}</style><canvas id="shot" width="720" height="630" style="width:100%"></canvas>'+scripts.map(s=>'<script src="'+s+'"></script>').join('')}));
  const errors=[];p.on('pageerror',e=>errors.push(e.message));
  await p.goto(url+'fair-striker-rig',{waitUntil:'domcontentloaded'});
+ // Production streams real paw geometry on a worker. The initial idle/fist
+ // stand-in is not the reviewed bare-paw mallet hold. Wait for the exact
+ // Lion grip mesh so the render and contact assertions use matching assets.
+ await p.evaluate(()=>Paws.prefetch([{who:'lion',wraps:false}],{prio:0,shapes:['grip']}));
+ await p.waitForFunction(()=>Paws.isReady('lion','grip',false),null,{polling:100,timeout:120000});
  await p.evaluate(async()=>{
    const load=async id=>{const r=await fetch('assets/models/'+id+'.json');if(!r.ok)throw Error(id);return r.json();};
    const [data,equip,shoulder]=await Promise.all(['coach-surface-v2','equipment-surfaces-r76','shoulder-correctives-v2'].map(load));
@@ -22,7 +27,6 @@ try{
    renderer.setScissorTest(false);renderer.shadowMap.enabled=true;renderer.domElement.dataset.only='1';document.body.append(renderer.domElement);
    window.app={engine:{renderer,roster:{data}}};
    const orig=renderer.render;renderer.render=function(scene,cam){window.__frame={scene,cam};return orig.call(this,scene,cam);};
-   Paws.prefetch([{who:'lion',wraps:false}],{prio:0,shapes:['grip']});
    window.stage=FairStrikerGame.strikerStage(window,document.querySelector('#shot'));
    if(!stage)throw Error('No 3D High Striker stage');
  });
@@ -37,7 +41,7 @@ try{
    const rig=__frame.scene.getObjectByName('Lion boxing coach');
    const right=rig.getObjectByName('handR').getWorldPosition(new THREE.Vector3());
    const m=stage.measure(),cam=m.cam;delete m.cam;
-   // Glove wrist bones and the skin-shader uniforms must follow in the same
+   // Paw wrist bones and the skin-shader uniforms must follow in the same
    // frame. In the rejected rig the move in the scene graph looked correct to
    // an anchor-only check, but the GPU still rendered the forearms in guard.
    const body=rig.children.find(o=>o.isSkinnedMesh);
@@ -53,7 +57,7 @@ try{
   assert.ok(metrics.skinGap<1e-5,'the rendered arms drifted away from the solved grip');
   assert.ok(metrics.fullGear,'the shot cropped the lion or equipment');
   assert.ok(metrics.m.gaps.every(v=>v<.039),'mallet grip lost the constrained palm');
-  if(!process.env.STRIKER_R3_DIAG) assert.ok(metrics.m.surface.every(x=>x.ring>0&&x.near<.005),'glove leather is not next to the wrapped shaft');
+  if(!process.env.STRIKER_R3_DIAG) assert.ok(metrics.m.surface.every(x=>x.ring>0&&x.near<.005),'bare paw surface is not next to the wrapped shaft');
   const {actorClear,obstacles,headCenter}=metrics.m;
   if(!process.env.STRIKER_R3_DIAG) assert.ok(actorClear.skullToShaft>.024&&actorClear.skullToHead>.055,'visible mane/face touched the shaft or mallet');
   if(!process.env.STRIKER_R3_DIAG) assert.ok(obstacles.every(x=>x.boot>.19&&x.glove>.15&&Math.abs(x.soleY)<.014),'boot or glove entered the cabinet/plinth or the foot left its planted deck');
