@@ -211,9 +211,9 @@
       if (run.closed) return; run.closed = true; if (current === run) current = null;
       try { cleanup(); } catch (x) { console.warn('bag break', x); }
       d.close?.(); d.remove(); window.removeEventListener('keydown', onKey);
-      done({ id, skipped: false, ...result });
+      if(!result.devSilent)done({ id, skipped: false, ...result });
     };
-    run.finish = finish;
+    run.finish = finish; window.AdventureOldTown?.mountDevSceneSkip(d,id);
     function cleanup() {
       if (e.fightIQDemo === run) e.fightIQDemo = null;
       if (c) { Cast().bag(c, 'off'); Cast().outfit(c, 'kit'); Cast().talk(c, 0); Pose().reset(c); c.root.position.y = 0; }
@@ -347,7 +347,7 @@
     get playing() { return current ? current.id : null; },
     get force() { return force; }, set force(v) { force = v || null; },
     filmFor: step => step === 'night_bag' && Core() ? Core().ID : null,
-    stop() { current?.finish({ skipped: true }); },
+    stop(options={}) { current?.finish({ skipped: true,...(options.devSilent&&window.GameDomain?.freeMode?.()?{devSilent:true}:{}) }); },
     stats: () => lastStats,
     seek(t, hold) { current?.seek?.(t, hold); },
     get debug() { return current; }

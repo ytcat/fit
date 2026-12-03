@@ -5,6 +5,9 @@ on:
       - '.github/workflows/dev-mission-review.yml'
       - 'qa/free-walk-city/dev-missions.cjs'
       - 'qa/free-walk-city/dev-mission-entry.cjs'
+      - 'qa/free-walk-city/contextual-dev-skip.cjs'
+      - 'qa/free-walk-city/dev-map-jump.cjs'
+      - 'tests/dev-map-jump.test.cjs'
       - 'tests/dev-mission-confirm.test.cjs'
 permissions:
   contents: read
@@ -28,3 +31,42 @@ jobs:
           echo "NODE_PATH=$tools/node_modules" >> "$GITHUB_ENV"
       - run: node qa/free-walk-city/dev-missions.cjs
       - run: node qa/free-walk-city/dev-mission-entry.cjs
+      - run: node --test tests/dev-map-jump.test.cjs
+  native-dev-tools:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [mission-skip, map-jump]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Install pinned Chromium
+        run: |
+          tools="$RUNNER_TEMP/fit-playwright"
+          npm install --prefix "$tools" --no-save playwright@1.56.1
+          "$tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$tools/node_modules" >> "$GITHUB_ENV"
+      - name: Verify phone-sized development controls
+        env:
+          LANE: ${{ matrix.lane }}
+        run: |
+          if [[ "$LANE" == mission-skip ]]; then
+            export GOTR_SKIP_EVIDENCE="$RUNNER_TEMP/dev-skip-captures"
+            node qa/free-walk-city/contextual-dev-skip.cjs
+          else
+            node qa/free-walk-city/dev-map-jump.cjs
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.lane == 'mission-skip'
+        with:
+          name: dev-contextual-skip-phone
+          path: ${{ runner.temp }}/dev-skip-captures/
+          if-no-files-found: ignore
+          retention-days: 7

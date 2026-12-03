@@ -155,3 +155,14 @@ body dialog.sf-gym-result{box-sizing:border-box;padding:0;position:fixed;inset:0
 body dialog.sf-gym-transition::backdrop{background:#141d24;backdrop-filter:none}
 body dialog.sf-gym-result::backdrop{backdrop-filter:none;background:linear-gradient(#101823b0,#10182335 45%,#101823d9)}
 .sf-gym-result .sf-beat{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+
+/* Development mission skip: an explicit text action, distinct from film Skip or Close. */
+.sf-dev-skip{box-sizing:border-box;min-height:44px;max-width:100%;padding:5px 10px;border:1px solid #e5bb68;border-radius:999px;background:#262119;color:#ffe3a2;font:700 12px/1.15 system-ui,sans-serif;cursor:pointer;pointer-events:auto;text-align:center}
+.sf-dev-skip:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.sf-step:has(>.sf-dev-skip){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px}.sf-step .sf-dev-skip{max-width:9em}
+.sf-dev-live{position:absolute;top:100%;left:0;z-index:20;margin-top:3px}
+.sf-dev-cinematic{position:absolute;top:max(4px,env(safe-area-inset-top));left:max(6px,env(safe-area-inset-left));z-index:12}
+.gym-delivery .gym-delivery-head:has(.sf-dev-delivery){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;position:relative;z-index:1}.gym-delivery-head .sf-dev-delivery{grid-column:1/-1;justify-self:end;white-space:normal}
+.sf-dev-skip-dialog{box-sizing:border-box;width:min(380px,calc(100vw - 30px));padding:17px;border:1px solid #806a49;border-radius:13px;background:#151a23;color:#fff;font-family:system-ui,sans-serif}
+.sf-dev-skip-dialog::backdrop{background:#050709b8}.sf-dev-skip-dialog h2{margin:0;font-size:18px}.sf-dev-skip-dialog p{margin:12px 0}.sf-dev-skip-dialog p:empty{display:none}
+.sf-dev-skip-actions{display:flex;gap:8px;justify-content:flex-end}.sf-dev-skip-actions button{min-height:44px}

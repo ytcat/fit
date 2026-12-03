@@ -130,6 +130,7 @@
     const go=navButton(navigation?label('go'):'',()=>previewRoute&&navigation?.go(previewRoute),'adv-chip adv-live-go');
     const next=navButton(navigation?label('next'):'',()=>{const p=navigation?.nextMission();if(p)routeFrom({story:true});},'adv-chip adv-live-next');
     const direct=navButton(navigation?label('direct'):'',()=>{if(selectedMission)navigation?.direct?.(selectedMission);},'adv-chip adv-live-direct');
+    const jump=navButton(navigation?label('jump'):'',()=>{if(previewRoute)navigation?.jump?.(previewRoute);},'adv-chip adv-live-jump');
     const back=navButton(navigation?label('close'):'',()=>navigation?.close(),'adv-chip adv-live-back');
     const zoom=(factor,sign,key)=>{
       const b=navButton(sign,()=>{if(!camera||lost)return;goal=null;cam.dist*=factor;clamp();apply();},'adv-chip adv-map-zoom');
@@ -138,10 +139,10 @@
     const actions=el('div','adv-live-actions');
     if(navigation){
       stage.dataset.routing='on';
-      caption.setAttribute('role','status');go.disabled=go.hidden=direct.disabled=direct.hidden=true;
+      caption.setAttribute('role','status');go.disabled=go.hidden=direct.disabled=direct.hidden=jump.disabled=jump.hidden=true;
       next.hidden=!navigation.nextMission();
       tools.append(zoom(.80,'+','more'),zoom(1.25,'−','less'));
-      actions.append(back,next,go,direct);navTools.append(caption,actions);
+      actions.append(back,next,go,direct);if(navigation.jump)actions.append(jump);navTools.append(caption,actions);
     }
     stage.append(status,pinsEl,marker,routeHint,tools);
     function setRouting(on){
@@ -181,6 +182,24 @@
         const b=map?.bounds||{x0:-108,x1:108,z0:-74,z1:66},aspect=stage.clientWidth/Math.max(1,stage.clientHeight);
         const span=Math.max((b.x1-b.x0)/Math.max(.42,aspect),b.z1-b.z0);
         return {x:(b.x0+b.x1)/2,z:(b.z0+b.z1)/2,dist:Math.max(282,span/.52)};
+      }
+      // Frame the actual major story destinations on the single live map.
+      // Width, not an arbitrary world-space zoom, is the limit on narrow phones.
+      if(navigation&&portrait()){
+        const scale=navigation.scale||3, locations=['bruno','otto','docks'].map(id=>navigation.target(id)).filter(Boolean);
+        if(locations.length>1){
+          const sx=locations.map(p=>p.x/scale),sz=locations.map(p=>p.z/scale);
+          const x=(Math.min(...sx)+Math.max(...sx))/2,z=(Math.min(...sz)+Math.max(...sz))/2;
+          const sy=Math.sin(VIEW.yaw),cy=Math.cos(VIEW.yaw),sp=Math.sin(VIEW.pitch),cp=Math.cos(VIEW.pitch);
+          const t=Math.tan(30*Math.PI/360),ratio=stage.clientWidth/Math.max(1,stage.clientHeight);
+          const h=Math.max(.13,ratio)*t*.78,v=t*.69;
+          let dist=300;
+          for(let i=0;i<sx.length;i++){
+            const dx=sx[i]-x,dz=sz[i]-z,along=dx*sy+dz*cy,side=dx*cy-dz*sy;
+            dist=Math.max(dist,along*cp+Math.abs(side)/h,along*cp+Math.abs(along*sp)/v);
+          }
+          return{x,z,dist:Math.min(1020,dist)};
+        }
       }
       return portrait() ? { x: 34, z: -14, dist: 250 } : { x: -2, z: 12, dist: 282 };
     };
@@ -288,6 +307,10 @@
       const current=!!mission&&selectedMission?.id===mission.id&&selectedMission?.step===mission.step;
       next.hidden=!mission;next.setAttribute('aria-pressed',String(current));
       direct.hidden=direct.disabled=!navigation.direct||!current;
+      if(navigation.jump){
+        jump.hidden=jump.disabled=!previewRoute||!navigation.canJump?.(previewRoute);
+        jump.textContent=N.text(app.lang,'jump');
+      }
       const name=previewRoute?N.title(previewRoute.id,lang,navigation.label):'';
       caption.textContent=previewError?label('no'):previewRoute?name+' · '+navigation.metres(Math.round(previewRoute.distance))+(previewRoute.snapped?' · '+label('closeBy'):''):label('tap');
       go.hidden=go.disabled=!previewRoute;go.dataset.dots=String(previewRoute?.points?.length||0);
@@ -395,7 +418,11 @@
         return q?{id,kind,anchor:new THREE.Vector3(q.x/S,map.layout.blockY+.2,q.z/S)}:null;
       };
       const gym=custom('bruno','gym'),otto=custom('otto','shop');
-      const list=map.places.map(p=>p.id==='oldtown'&&gym?gym:p);
+      const list=map.places.map(p=>{
+        if(p.id==='oldtown'&&gym)return gym;
+        const quay=navigation&&p.id==='docks'&&navigation.target('docks');
+        return quay?{...p,anchor:new THREE.Vector3(quay.x/S,map.layout.blockY+.2,quay.z/S)}:p;
+      });
       if(otto)list.push(otto);
       for(const p of list){
         const info=PLACES[p.id],name=navigation?N.title(p.id,lang,navigation.label):T(info?.name);

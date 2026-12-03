@@ -119,6 +119,7 @@
   // GOTR-0071: a round is framed by the ring bell (one strike at the start, three at the final second) and announced as an event
   // (`ringfighter-round`) so the stage can explain it in plain text; reason 'time' = the clock ran out, 'stop' = the timer tapped again.
   function round(detail){try{window.dispatchEvent(new CustomEvent('ringfighter-round',{detail}));}catch{}}
+  function discardSession(){if(!active||!window.GameDomain?.freeMode?.())return false;active=null;e.isPlaying=false;recap='';paint(true);return true;}
   function finish(reason){if(!active)return;const a=active;active=null;return done(submitAward(a),award=>{if(award){recap=fill(t().session,{xp:award.xp,quality:award.quality,accuracy:award.accuracy});if(a.mode==='rope')recap=fill(t().rope,{xp:award.xp,jumps:a.jumps});}else recap=pending.has(a.id)?t().pending:a.seconds<10?t().short:t().empty;round({phase:'end',reason:reason||'left',mode:a.mode,duration:a.duration,seconds:a.seconds,hits:a.hits,jumps:a.jumps,control:a.control,xp:award?.xp||0,recap});paint(true);return award;});}
   function opportunityEvidence(mode){const op=store.game()?.world?.opportunity,rules=window.GameWorld;if(!op||!rules)return {};let rivalId,eventId;
    if(op.kind==='rival'&&mode==='fight')rivalId=op.id;
@@ -163,7 +164,7 @@
    const data={id:entry.id,profileId:entry.profileId,species:entry.species,mode:'fight',control:entry.watchSeen?'watch':'play',seconds:(m.round-1)*m.roundSeconds+Math.min(m.roundSeconds,m.roundTime),hits:t.landed,attempts:t.thrown,defences:t.blocked+t.evaded,jumps:0,result:m.result.winner?(m.result.winner===entry.species?'win':'loss'):'draw',evidence};
    return done(submitAward(data,view),award=>{if(award){recap=fill((words[app.lang]||words.en).bout,{xp:award.xp,rank:rankName(award.rank)});}else if(pending.has(data.id))recap=(words[app.lang]||words.en).pending;paint(true);});
   }
-  e.career={store,onFrame,onFight,fightOptions,startSession,startTraining:startSession,finish,retryAwards,get pendingAwards(){return JSON.parse(JSON.stringify([...pending.values()]));},paint,profileDialog,backupControls,ensureBootProfile,activateProfile,createAdventure,forkAdventure,editPlayerName,get active(){return active;}};profileButton.onclick=profileDialog;start.onclick=()=>{if(!active&&e.coach&&e.targetMode!=='fight'&&e.player&&!e.player.enabled){e.player.setEnabled(true);window.fighterPad?.paint?.();}return startSession();};
+  e.career={store,onFrame,onFight,fightOptions,startSession,startTraining:startSession,finish,discardSession,retryAwards,get pendingAwards(){return JSON.parse(JSON.stringify([...pending.values()]));},paint,profileDialog,backupControls,ensureBootProfile,activateProfile,createAdventure,forkAdventure,editPlayerName,get active(){return active;}};profileButton.onclick=profileDialog;start.onclick=()=>{if(!active&&e.coach&&e.targetMode!=='fight'&&e.player&&!e.player.enabled){e.player.setEnabled(true);window.fighterPad?.paint?.();}return startSession();};
   if(store.atomic)try{
    for(let i=0;i<storage.length;i++){
     const k=storage.key(i);if(!k?.startsWith(awardKey('')))continue;
