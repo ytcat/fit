@@ -12,10 +12,15 @@ const {chromium}=require('playwright'),{serve}=require('./serve.cjs'),{CareerSto
     p.on('console',m=>{if(m.type()==='error'||m.type()==='warning')messages.push(m.text());});
     p.on('requestfailed',r=>messages.push(r.url().split('/').slice(-2).join('/')+' '+r.failure()?.errorText));
     async function state(){
-      return p.evaluate(()=>({scene:window.StoryScenes?.playing, film:window.DreamScenes?.debug, walk:window.FreeWalk?.snapshot(),
-        planned:window.FreeWalk?.storyWalk?.()?.step, towns:window.fairBuilds,
-        gpuLost:app.engine.renderer.getContext().isContextLost(),
-        dialogs:[...document.querySelectorAll('dialog[open]')].map(d=>[d.className,d.dataset.state])}));
+      return p.evaluate(()=>{
+        const d=window.DreamScenes?.debug,s=window.FreeWalk?.snapshot();
+        return {scene:typeof window.StoryScenes?.playing==='string'?StoryScenes.playing:null,
+          film:d&&{id:d.id,phase:d.phase,t:d.t,clock:d.clock,waiting:d.waiting,ack:d.ack},
+          walk:s&&{step:s.walk,busy:s.busy,hasTown:!!window.FreeWalk?.qa?.town,goal:s.goal,mapOpen:s.mapOpen},
+          planned:window.FreeWalk?.storyWalk?.()?.step,towns:[...(window.fairBuilds||[])],
+          gpuLost:!!app.engine.renderer.getContext().isContextLost(),
+          dialogs:[...document.querySelectorAll('dialog[open]')].map(d=>[d.className,d.dataset.state||null])};
+      });
     }
     const data=new Map(),profile=new CareerStore({getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)});
     await profile.withWrite(()=>profile.create('Disposable fair handoff'));
@@ -49,7 +54,7 @@ const {chromium}=require('playwright'),{serve}=require('./serve.cjs'),{CareerSto
      await retry.getByRole('button',{name:'Retry',exact:true}).tap();
     }
     await p.waitForFunction(()=>FreeWalk.snapshot()?.walk==='fair_kai'&&!FreeWalk.snapshot()?.busy&&FreeWalk.qa.town&&document.querySelector('dialog.free-walk[open]'),null,{timeout:240000}).catch(async error=>{
-      console.error('Fair handoff diagnostic',JSON.stringify(await state()).slice(0,12000),messages.slice(-40));
+      try{console.error('Fair handoff diagnostic',JSON.stringify(await state()),messages.slice(-40));}catch(diagnosticError){console.error('Fair handoff diagnostic failed',diagnosticError?.stack||String(diagnosticError));}
       throw error;
     });
     assert.equal(await retry.count(),0);
