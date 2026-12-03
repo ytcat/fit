@@ -46,6 +46,16 @@ const {chromium}=require('playwright'),{serve}=require('./serve.cjs'),{CareerSto
     await p.waitForFunction(()=>StoryScenes.playing==='dream_fair_invite'&&document.querySelector('dialog.dream-scene[open]'),null,{timeout:180000});
     await p.evaluate(()=>{window.fairInviteSeen=true;});
     console.log('Bruno evening film entered, controlled failure='+failFirst, JSON.stringify(await state()));
+    // The authored film has two held lines. Tap both as a player would; never use Skip or a fake clock.
+    for(const i of [0,1]){
+      await p.waitForFunction(i=>{
+        const v=DreamScenes.debug;
+        return v?.id==='dream_fair_invite'&&v.phase==='play'&&v.waiting&&v.lineIndex===i&&v.ack<i;
+      },i,{timeout:120000});
+      await p.touchscreen.tap(196,398);
+      await p.waitForFunction(i=>DreamScenes.debug?.ack===i||StoryScenes.playing!=='dream_fair_invite',i,{timeout:10000});
+      console.log('Acknowledged Bruno subtitle by touch',i);
+    }
     const retry=p.locator('dialog.sf-fair-walk-retry[open]');
     if(failFirst){
      await retry.waitFor({state:'visible',timeout:240000});
