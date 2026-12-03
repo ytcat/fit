@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { chromium, webkit } = require('playwright');
+const { clockSummary } = require('./clock-summary.cjs');
 const { serve } = require('../free-walk-city/serve.cjs');
 const { CareerStore } = require('../../career-progress.js');
 const progress = require('../../adventure-progress.js');
@@ -107,10 +108,10 @@ function observe() {
     await page.addInitScript(observe);
     await page.goto('http://127.0.0.1:'+server.address().port+'/',{waitUntil:'domcontentloaded',timeout:120000});
     const persist = async () => {report.audit=await page.evaluate(()=>window.hazelAudit());save();};
-    async function wait(fn, timeout=180000) {
+    async function wait(fn, timeout=180000, arg=null) {
       const start=Date.now(); let saved=0;
       while(Date.now()-start<timeout) {
-        if(await page.evaluate(fn))return;
+        if(await page.evaluate(fn,arg))return;
         if(Date.now()-saved>5000){await persist();saved=Date.now();}
         await new Promise(r=>setTimeout(r,200));
       }
@@ -130,6 +131,10 @@ function observe() {
     await page.locator('.first-menu [data-adventure-action=continue]').tap();
     await wait(()=>window.DreamScenes?.debug?.id==='dream_market_robbery'&&DreamScenes.debug.phase==='play',300000);
     await frame('robbery');
+    for (const second of [6,12]) {
+      await wait(second=>window.DreamScenes?.debug?.t>=second || window.AdventureOldTown?.run?.id==='market_robber',900000,second);
+      await frame('robbery-'+second);
+    }
     await wait(()=>window.DreamScenes?.debug?.t>=17 || window.AdventureOldTown?.run?.id==='market_robber',900000);
     await frame('robbery-ending');
     await wait(()=>window.AdventureOldTown?.run?.id==='market_robber'&&app.engine.arena?.fightView?.match.phase==='round'&&app.engine.isPlaying&&window.fighterPad?.shown);
@@ -145,13 +150,22 @@ function observe() {
     await persist();
     assert.equal(report.audit.unexpectedSurface,false,'unrequested Home or map');
     assert.deepEqual(report.errors,[]);
-    report.outcome='PASS';
+    assert.equal(report.afterBout.status,'PASS',report.afterBout.reason);
+    report.outcome=report.afterBout.status;
   } catch(e) {
     report.outcome='FAIL'; report.error=String(e);
     if(page&&!page.isClosed())report.audit=await page.evaluate(()=>window.hazelAudit()).catch(()=>report.audit);
     throw e;
   } finally {
-    save();console.log(JSON.stringify({outcome:report.outcome,checkpoints:report.checkpoints,peaks:report.audit?.peaks,afterBout:report.afterBout,error:report.error}));
+    if(report.audit)report.clockSummary=clockSummary(report.audit);
+    save();console.log(JSON.stringify({sha:report.sha,browser:report.browser,outcome:report.outcome,checkpoints:report.checkpoints,
+      firstPunch:report.firstPunch,clocks:report.clockSummary,context:report.audit?.losses,
+      homeOrMap:report.audit?.unexpectedSurface,bout:report.afterBout && {
+        status:report.afterBout.status,outcome:report.afterBout.outcome,checkpoint:report.afterBout.checkpoint,
+        reason:report.afterBout.reason,touches:report.afterBout.touches.length,returnTo:report.afterBout.timeline.at(-1),
+        receipts:report.afterBout.after?.receipts.length,walletBefore:report.afterBout.before?.wallet.coins,
+        walletAfter:report.afterBout.after?.wallet.coins,rewardPeak:report.afterBout.reward?.maxTime
+      },error:report.error}));
     await browser?.close();server.closeAllConnections();server.close();
   }
 })().catch(e=>{console.error(e);process.exitCode=1;});
