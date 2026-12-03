@@ -70,7 +70,7 @@
   function openOttoShop(onReturn){if(!current())return false;open('club',{outlet:{id:'otto',onReturn:typeof onReturn==='function'?onReturn:null}});return modal?.dataset.outlet==='otto';}
   function homePin(){const O=window.AdventureOldTown,A=window.AdventureProgress,g=game();let n=1;if(O?.CH&&A&&g)while(O.CH[n+1]&&A.chapterOpen(g,n+1,false))n++;return O?.CH?.[n]?.pin||'oldtown';}
   let paidBagResume=null;
-  function resumePaidBag(F){
+  function resumePaidBag(F,resumePosition=true){
    const pid=current()?.id;
    if(!pid||F?.storyWalk?.()?.step!=='bag_drill'||!window.GameDomain?.ownsGear?.(game(),'heavy_bag'))return false;
    if(paidBagResume?.pid===pid)return true;
@@ -79,7 +79,7 @@
    const discard=()=>{request.panel?.close();request.panel?.remove();if(paidBagResume===request)paidBagResume=null;};
    const attempt=async()=>{
     if(!same()||F.storyWalk()?.step!=='bag_drill')return false;
-    try{return !!await F.open({walk:'bag_drill',start:'resume',resumePosition:true,resumePaidBag:true});}
+    try{return !!await F.open({walk:'bag_drill',start:'resume',resumePosition,resumePaidBag:true});}
     catch(error){console.warn('paid bag walk resume',error);return false;}
    };
    void (async()=>{
@@ -227,7 +227,7 @@
    wrap.append(grid);modal.append(wrap);}
   function reward(event){if(transitioning)return;const a=event.detail;if(a&&!a.data)a.data=a.event;if(!a?.award||!a.data)return;station?.capture(a.data);if(!a.data.evidence?.cupId&&window.AdventureOldTown?.reward(a))return;/* GOTR-0052: toasts + Next bar, no full-screen card */open(a.data.evidence?.cupId?'cup':'world');const s=section(w().earned);s.classList.add('game-reward');const L=rowWords();s.append(el('strong','',`+${a.award.xp} ${L.xp} · +${a.award.coins} ${w().coins}`),el('p','',`${a.data.hits}/${a.data.attempts} · ${Math.round(a.data.seconds)}${L.sec}`));for(const id of a.award.unlocks||[])s.append(el('p','',`✓ ${comboName(id)}`));modal.children[0].after(s);window.FightIQUI?.tip({modal,e,store,app,el,button},a.data);}
   function paint(force=false){station?.observe();let g=game();if(!g)return;const tickKey=current().id+'|'+Math.floor(Date.now()/86400000);if(window.GameWorld&&tickKey!==worldTickKey){worldTickKey=tickKey;(store.actionAsync??store.gameAction).call(store,{type:'world',action:'tick',day:Math.floor(Date.now()/86400000)});g=game();}const key=[page,e.coach?.root.uuid,current()?.id,app.lang,store.wallet().coins,JSON.stringify(g.equipment),JSON.stringify(g.combos),g.venue,e.arena?.fightView?.ring?.uuid,e.targetMode,e.player?.enabled].join('|');if(!force&&key===last)return;last=key;wallet.replaceChildren(el('span','game-wallet-icon','🛒'),el('span','game-wallet-label',w().shop),el('span','game-wallet-coins',`${store.wallet().coins} ◈`));wallet.setAttribute('aria-label',`${w().shop} · ${w().wallet} ${store.wallet().coins}`);learn.textContent=window.FightIQUI?.copy[app.lang]?.title||'Fight Academy';window.GameModes?.paint();loadout.replaceChildren();const mode=e.targetMode==='fight'?'fight':'training';loadout.hidden=!e.player?.enabled||['speed','rope'].includes(e.targetMode);for(const id of g.combos[mode].slice(0,3)){const c=GameDomain.combos.find(c=>c.id===id);const b=button(t(c.id,c.name),()=>{if(e.player.pressCombo(c.controllerId))e.isPlaying=true;},'game-combo-button');loadout.append(b);}apply();}
-  const learn=button(window.FightIQUI?.copy[app.lang]?.title||'Fight Academy',()=>open('learn'),'game-button iq-entry');document.querySelector('.ringside-toolbar')?.append(learn);window.addEventListener('ringfighter-award',reward);window.addEventListener('shadowbox-character',()=>paint(true));window.addEventListener('shadowbox-ready',()=>paint(true));setInterval(paint,350);paint(true);window.ringfighterGame={open,openOttoShop,close,home,quick,apply,store,startFight,startTraining,station,moveName,comboName,get isModalOpen(){return !!modal;},get modalTab(){return modal?.dataset.tab||null;},get activity(){return activity;},set activity(v){activity=!!v;}};window.GameModes?.attach();
+  const learn=button(window.FightIQUI?.copy[app.lang]?.title||'Fight Academy',()=>open('learn'),'game-button iq-entry');document.querySelector('.ringside-toolbar')?.append(learn);window.addEventListener('ringfighter-award',reward);window.addEventListener('shadowbox-character',()=>paint(true));window.addEventListener('shadowbox-ready',()=>paint(true));setInterval(paint,350);paint(true);window.ringfighterGame={open,openOttoShop,close,home,retryPaidBagWalk:()=>resumePaidBag(window.FreeWalk,false),quick,apply,store,startFight,startTraining,station,moveName,comboName,get isModalOpen(){return !!modal;},get modalTab(){return modal?.dataset.tab||null;},get activity(){return activity;},set activity(v){activity=!!v;}};window.GameModes?.attach();
   // A fresh tab still starts on Home. A browser recovery during a map or
   // cinema handoff may resume the same tab and same player once, with no writes
   // to story progression or wallet and without recreating the expensive map.
