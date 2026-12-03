@@ -5,8 +5,10 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm'), path = require('node:path');
 process.chdir(path.join(__dirname, '..'));
 global.THREE = require('../assets/vendor/three.min.js'); global.window = global; global.self = global;
-const ctx2d = () => new Proxy({}, { get: (_, k) => k === 'createImageData' ? ((w, h) => ({ data: new Uint8ClampedArray(w * h * 4) })) : k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {} });
-global.document = { createElement: () => ({ getContext: ctx2d }) };
+const ctx2d = () => new Proxy({}, { get: (_, k) => /^(create|get)ImageData$/.test(k) ? ((...a) => ({ data: new Uint8ClampedArray(a.at(-2) * a.at(-1) * 4) })) : /^create(Linear|Radial)Gradient$/.test(k) ? () => ({ addColorStop() {} }) : () => {} });
+global.document = { createElement: () => ({ getContext: ctx2d }), createElementNS: () => {
+  const events = {}; return { addEventListener: (k, f) => events[k] = f, removeEventListener: () => {}, set src(_) { setTimeout(() => events.load?.(), 0); } };
+} };
 const run = f => vm.runInThisContext(fs.readFileSync(f, 'utf8'), { filename: f });
 run('assets/vendor/GLTFLoader.js');
 const parse = f => new Promise((ok, err) => { const b = fs.readFileSync(f); new THREE.GLTFLoader().parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), './', ok, err); });
@@ -81,10 +83,59 @@ const parse = f => new Promise((ok, err) => { const b = fs.readFileSync(f); new 
   const read = f => fs.readFileSync(f, 'utf8'), dream = read('adventure/story/dream-sets.js'), market = read('adventure/story/market-sets.js'), story = read('adventure/story/story-sets.js');
   assert.ok(!/tree\(-6\.4, -5\.4\)/.test(dream), 'the round tree is not planted unconditionally any more');
   assert.match(dream, /if \(!window\.CityAssets\?\.dresses\(city, site\)\) tree\(site\.x, site\.z, site\.h, site\.form === 'broad' \? 'broad' : 'upright'\)/);
-  assert.match(dream, /for \(const \[x, color\] of \[\[-16, '#3b7dd8'\], \[8\.4, '#f4f1ea'\]\]\) if \(!city\?\.car\) car\(x, -2\.45, color, -lane\); else c\.shade\(x, -2\.45, 4\.5, 2\.1, true\)/);
-  assert.equal((dream.match(/car\(-16/g) || []).length, 0, 'no second, unconditional blue car');
-  const carLine = dream.split('\n').find(l => l.includes("[[-16, '#3b7dd8'], [8.4, '#f4f1ea']]"));
-  assert.match(carLine.split('//')[0], /car\(35\.5, -2\.45, '#45b39d', -lane\); car\(30, 2\.45, '#d9473b', lane\); car\(44, 2\.45, '#f2b632', lane\);/, 'the other parked cars are still built (not in a comment)');
+  // Build the real batches rather than matching how car() calls are laid out in source.
+  global.ArenaSets = require('../arena-sets.js');
+  for (const f of ['adventure/gloryland-map.js', 'adventure/story/story-sets.js', 'adventure/story/opening-bus.js']) run(f);
+  let bakedCars = [];
+  const register = StorySets.register;
+  StorySets.register = (id, builder) => register(id, id !== 'dream_street' ? builder : c => builder({
+    ...c, car(...args) {
+      const start = c.S.p.length;
+      c.car(...args);
+      const hull = new THREE.Box3(), p = new THREE.Vector3(), rgb = c.C(args[2]).toArray();
+      let painted = 0;
+      for (let i = start; i < c.S.p.length; i += 3) {
+        hull.expandByPoint(p.fromArray(c.S.p, i));
+        if (rgb.every((ch, j) => Math.abs(ch - c.S.c[i + j]) < 1e-6)) painted++;
+      }
+      bakedCars.push({ args, hull, painted });
+    },
+  }));
+  run('adventure/story/dream-sets.js');
+  const bus = await parse(CA.FILES.bus.split('?')[0]), parking = [];
+  for (const city of [null, { car, bus }]) for (const openingBus of [true, false]) {
+    const label = (city ? 'authored' : 'fallback') + (openingBus ? ' opening' : ' ordinary');
+    const scene = new THREE.Scene(), lane = city ? -1 : 1, parkedZ = openingBus ? -2.45 : 2.45;
+    bakedCars = [];
+    const built = StorySets.build('dream_street', scene, { city, openingBus, lang: 'en' });
+    try {
+      const procedural = [
+        ...(city ? [] : [[-16, -2.45, '#3b7dd8', -lane], [8.4, -2.45, '#f4f1ea', -lane]]),
+        [35.5, -2.45, '#45b39d', -lane],
+        [30, parkedZ, '#d9473b', openingBus ? -lane : lane],
+        [44, parkedZ, '#f2b632', openingBus ? -lane : lane],
+      ];
+      const byX = a => a.slice().sort((a, b) => a[0] - b[0]);
+      assert.deepEqual(byX(bakedCars.map(o => o.args)), byX(procedural), label + ': exact stations, paint, direction, no duplicate/fallback cars');
+      for (const { args: [x, z, color], hull, painted } of bakedCars) {
+        const size = hull.getSize(new THREE.Vector3()), center = hull.getCenter(new THREE.Vector3());
+        assert.ok(painted >= 36 && size.x > 4 && size.y > 1 && size.z > 1.5, label + ': real painted geometry for ' + color);
+        assert.ok(Math.abs(center.x - x) < .15 && Math.abs(center.z - z) < .25 && hull.min.y >= -.16, label + ': painted geometry sits on the intended lane');
+      }
+      scene.updateMatrixWorld(true);
+      const modeled = built.objects.city?.cars || [];
+      assert.equal(modeled.length, city ? 2 : 0, label + ': authored pair replaces only the first two cars');
+      assert.equal(bakedCars.length + modeled.length, 5, label + ': exactly five parked cars');
+      if (openingBus) {
+        const coach = new THREE.Box3().setFromObject(built.objects.bus);
+        const limits = [...bakedCars.map(o => o.hull), ...modeled.map(o => new THREE.Box3().setFromObject(o.full))];
+        // The coach travels only along x: a persistent lateral gap clears its entire street sweep.
+        const minGap = Math.min(...limits.map(o => coach.min.z - o.max.z));
+        assert.ok(minGap > 1.3, label + ': real parked-body geometry cannot pass through the coach: ' + minGap);
+        parking.push({ label, cars: limits.length, clearance: +minGap.toFixed(3) });
+      }
+    } finally { built.dispose(); }
+  }
   assert.match(market, /if \(!city\?\.tree\) tree\(x, z, h, 'upright'\)/); assert.match(market, /tree\(x, z, h, 'upright'\); \/\/ Market Row/); assert.match(market, /tree\(-6\.2, -1\.2, 4\.2, 'upright'\); tree\(15\.5, -1\.2, 4\.4, 'upright'\)/);
   assert.match(story, /tree\(x, z, h, 'upright'\); \/\* Market Row/, 'the evening market alley is Market Row too');
   assert.match(story, /const tree = \(x, z, h = 4\.6, form = 'broad'\) => \{\n\s+if \(window\.CityTrees\) CityTrees\.add\(S, treeLeaves, form, \{ x, z, h \}\);\n\s+else \{/, 'one tree or the other, never both');
@@ -98,5 +149,5 @@ const parse = f => new Promise((ok, err) => { const b = fs.readFileSync(f); new 
   const html = read('index.html'), manifest = JSON.parse(read('offline-manifest.json'));
   assert.ok(html.indexOf('adventure/story/city-trees.js?v=') > 0 && html.indexOf('adventure/story/city-trees.js?v=') < html.indexOf('adventure/story/dream-sets.js?v='));
   assert.ok(manifest.urls.some(u => /adventure\/story\/city-trees\.js\?v=/.test(u)), 'city-trees.js is in the offline pack');
-  console.log('arrival-background: ok', JSON.stringify({ broad: T.triangles('broad'), upright: T.triangles('upright'), carDraws: blue.children.length, carModelMeshes: srcMeshes }));
+  console.log('arrival-background: ok', JSON.stringify({ broad: T.triangles('broad'), upright: T.triangles('upright'), carDraws: blue.children.length, carModelMeshes: srcMeshes, parking }));
 })().catch(e => { console.error(e); process.exit(1); });
