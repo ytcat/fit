@@ -132,6 +132,7 @@
       txt.dir = 'auto';
       progress.append(count, bar); root.append(txt, progress, quit);
     } else root.append(txt, bar, quit);
+    const dev=devSkipButton(r.id,{ctx:r.ctx,allowed:()=>run===r&&!r.ended&&!r.fightDone});if(dev){dev.classList.add('sf-dev-live');root.append(dev);}
     (window.app?.engine?.stage || document.body).append(root); r.ui = { root, txt, count, fillBar, quit };
     if (count) window.GameModes?.place();
   }
@@ -487,6 +488,7 @@
     for (const t of o.info || []) if (t) foot.append(mk('p', 'sf-beat-info' + (t.cls ? ' ' + t.cls : ''), t.text ?? t));
     const row = mk('div', 'sf-beat-acts');
     for (const [label, fn, main, keep] of o.buttons || []) row.append(btn(label, () => { if(!keep)closeBeat(); fn(); }, 'game-button adv-go ' + (main ? 'sf-beat-main' : 'adv-alt')));
+    const dev=o.mission&&devSkipButton(o.mission);if(dev)row.append(dev);
     foot.append(row); el.append(top, foot); host.append(el);
     document.querySelector('.adv-card.open')?.classList.remove('open');
     if(gym){
@@ -648,7 +650,7 @@
     const label = d?.kind === 'talk' ? FW().cont : d?.kind === 'story_fight' || s.boss ? FW().fight : FW().go;
     // a finished step that ended with a film can show it again (GOTR-0087)
     const again = d?.after && SF().doneOf(g, s) && S && (S.sceneIds || []).includes(d.after) ? [[T(L('Watch the scene ▶', 'לצפות בסצנה ◀', 'Смотреть сцену ▶')), () => { rg()?.close?.(); S.play(d.after, { onDone: () => openMap(CH[chapterOfId(id)]?.pin) }); }]] : [];
-    beat({ kicker: kickerOf(g, s), title: T(s.title), lines, info: [goalLine(s), standLine(s)], buttons: [[label, go, true], ...again, [FW().back, () => {}]] });
+    beat({ kicker: kickerOf(g, s), title: T(s.title), lines, info: [goalLine(s), standLine(s)], mission:id, buttons: [[label, go, true], ...again, [FW().back, () => {}]] });
     return true;
   }
   // Records a story event (film, talk, story fight, purchase) in the save. Returns the action result.
@@ -765,7 +767,7 @@
     const short = !free && have < price, info = [goalLine(s), { text: fill(w.have, { c: have }) }, short ? { text: fill(w.short, { k: price - have }), cls: 'sf-beat-gate' } : null, standLine(s)];
     const buy = async () => { const res = await recordStory(ctx, id); if (res.ok) afterBeat(id, { ok: true, bought: true }); else shop(ctx, id); };
     const buttons = short ? [[`${T(SF().find('clean_gym').title)} ▶`, () => before(ctx, 'clean_gym'), true], [w.back, () => {}]] : [[fill(w.buy, { p: price }), buy, true], [w.back, () => {}]];
-    beat({ kicker: kickerOf(g, s), title: T(s.title), lines: said(id, 'intro'), info, buttons });
+    beat({ kicker: kickerOf(g, s), title: T(s.title), lines: said(id, 'intro'), info, buttons, mission:id });
   }
   // Starts the step itself (no beat). Remembers the state before, so the AFTER beat can say what changed.
   async function launch(ctx, id, o = {}) {
@@ -785,7 +787,7 @@
     if (d0?.kind === 'story_fight') return storyFightStart(ctx, id);
     if (id === 'clean_gym' && window.GymDelivery) {
       const play = (g?.adventure?.missions?.clean_gym?.plays || 0) + 1;
-      window.GymDelivery.open({ lang: lang(), async onSave(pairs) {
+      window.GymDelivery.open({ lang: lang(), devSkip:options=>devSkipButton(id,{ctx,...options}), async onSave(pairs) {
         const saved = await careerAction(ctx.store,{type:'adventure', adventure:'gym-delivery', pairs, play});
         if (saved.ok) rg()?.apply?.();
         return saved;
@@ -901,7 +903,7 @@
     // The boss hits a little harder than a regular; each Fighter Level above his entry level softens his hits 3% and slows his reactions 3%.
     foe.power *= cfg.power * edge.damage; foe.tempo *= cfg.tempo / edge.reaction; foe.skill = Math.min(.99, foe.skill + cfg.skill);
     const strip2 = mk('div', 'adv-goal'); strip2.id = 'advGoal'; strip2.dir = document.documentElement.dir || 'ltr';
-    const txt = mk('span', 'adv-goal-text', bossId==='brick'&&A().storyRematchReady(ctx.store.game()) ? T(b.names) : `${T(b.names)} · ${W().entry} ${b.entry}`), quit = btn('×', () => abort(), 'adv-goal-quit'); quit.title = W().quit; quit.setAttribute('aria-label', W().quit); strip2.append(txt, quit); (window.app?.engine?.stage || document.body).append(strip2); run.ui = { root: strip2, txt };
+    const txt = mk('span', 'adv-goal-text', bossId==='brick'&&A().storyRematchReady(ctx.store.game()) ? T(b.names) : `${T(b.names)} · ${W().entry} ${b.entry}`), quit = btn('×', () => abort(), 'adv-goal-quit'); quit.title = W().quit; quit.setAttribute('aria-label', W().quit); strip2.append(txt, quit); const active=run,dev=devSkipButton(bossId,{ctx,allowed:()=>run===active&&!active.ended&&!active.fightDone});if(dev){dev.classList.add('sf-dev-live');strip2.append(dev);} (window.app?.engine?.stage || document.body).append(strip2); run.ui = { root: strip2, txt };
   }
   async function bossDone(view) {
     const r = run; if (!r || r.ended || view !== r.view) return; r.ended = true; r.ui?.root.remove(); restoreCast(r);
@@ -957,6 +959,84 @@
     he:{title:'כלי בדיקת משימות לפיתוח',back:'חזרה לרחוב',hint:'אפשר לבדוק משימות מחוץ לסדר או לסמן אותן כהושלמו. הפעולות משפיעות על השמירה הנבחרת.',pick:'בחירת משימה',play:'לשחק במשימה שנבחרה',done:'לסמן כהושלמה',cancel:'ביטול',confirm:'לאשר השלמה',ask:'לסמן את {t} כהושלמה בשמירה של {p}? הפעולה עשויה לפתוח שלבים. לא יתווספו מטבעות.',saved:'המשימה סומנה כהושלמה.',error:'השמירה הנבחרת השתנתה או שלא ניתן היה לעדכן את המשימה.',pendingGym:'קודם סיימו את משמרת המחסן או סמנו אותה כהושלמה.',needBrick:'קודם סיימו את הקרב הראשון מול בריק או סמנו אותו כהושלם.',missing:'המשימה עדיין לא זמינה למשחק.',scratch:'לבדוק בשמירת בדיקה נפרדת',scratchName:'שמירת בדיקה לפיתוח',scratchOn:'אתם בשמירת בדיקה נפרדת.',original:'לחזור לשמירה המקורית'},
     ru:{title:'Инструменты проверки заданий',back:'Вернуться на улицу',hint:'Проверяйте задания вне очереди или отмечайте их пройденными. Действия относятся к выбранному сохранению.',pick:'Выберите задание',play:'Играть в выбранное задание',done:'Отметить пройденным',cancel:'Отмена',confirm:'Подтвердить прохождение',ask:'Отметить «{t}» пройденным в сохранении {p}? Это может открыть следующие этапы. Монеты не начисляются.',saved:'Задание отмечено пройденным.',error:'Выбранное сохранение изменилось или задание не удалось обновить.',pendingGym:'Сначала завершите или отметьте пройденной смену на складе.',needBrick:'Сначала завершите или отметьте пройденным первый бой с Бриком.',missing:'Это задание пока недоступно для игры.',scratch:'Проверить в отдельном сохранении',scratchName:'Тестовое сохранение',scratchOn:'Вы в отдельном тестовом сохранении.',original:'Вернуться к исходному сохранению'}
   };
+  // The DEV UI uses the same gated transaction as the mission-tools panel.
+  // The active scene is retired only after the selected profile saves the skip;
+  // normal completion handlers are not called, so skips never pay a wage or a win.
+  let devConfirm=null;
+  function finishDevSkip(id, ctx, options) {
+    const r=run, p=ctx.store.current?.();
+    if(!p||p.id!==options.profile)return;
+    if(options.dispose)options.dispose();
+    if(options.scene && window.StoryScenes?.playing===options.scene)
+      window.StoryScenes.stop({devSilent:true});
+    if(options.inStreet && FWalk()?.playing)FWalk().close('quiet');
+    if(r?.id===id && run===r) {
+      r.ended=true;
+      restoreCast(r);
+      if(r.def.kind==='lesson')window.AcademyStage?.stop();
+      cleanup();run=null;pendingAfter=false;
+      const e=window.app?.engine;
+      if(e){
+        e.career?.discardSession?.();
+        if(e.arena?.fightView)window.trainingControls?.chooseTarget?.('none');
+        e.isPlaying=false;
+      }
+      window.BagBreak?.training?.(false);
+    }
+    closeBeat();rg()?.close?.();
+    const s=SF().find(id), g=ctx.store.game(), next=SF().state(g,s.chapter).current;
+    if(next && before(ctx,next.id))return;
+    const first=SF().chapters[s.chapter+1]?.steps?.find(x=>!x.side);
+    if(!next && first && before(ctx,first.id))return;
+    rg()?.home?.({resumePosition:true});
+  }
+  function devSkipButton(id,options={}) {
+    const ctx=options.ctx || (rg()?.store&&gameCtx()), source=ctx?.store.current?.(), s=SF()?.find(id);
+    if(!devMode()||!source||!s||devBlock(ctx.store.game(),id)||SF().doneOf(ctx.store.game(),s))return null;
+    const c=DEV_COPY[lang()]||DEV_COPY.en;
+    const eligible=()=>devMode()&&ctx.store.current?.()?.id===source.id&&!devBlock(ctx.store.game(),id)&&
+      !SF().doneOf(ctx.store.game(),s)&&(!options.allowed||options.allowed());
+    const b=btn(FW().devSkip,()=>{
+      if(devConfirm||!b.isConnected||!eligible())return;
+      const dlg=devConfirm=mk('dialog','sf-dev-skip-dialog'), heading=mk('h2','',FW().devSkip);
+      const detail=mk('p','',fill(c.ask,{t:T(s.title),p:source.name}));
+      const row=mk('div','sf-dev-skip-actions'), status=mk('p','');
+      dlg.lang=lang();detail.dir='auto';status.setAttribute('role','status');
+      dlg.setAttribute('aria-label',FW().devSkip);
+      const close=()=>{if(devConfirm===dlg)devConfirm=null;dlg.remove();};
+      let committing=false;
+      const no=btn(c.cancel,close,'game-button adv-go adv-alt'),
+        yes=btn(c.confirm,async()=>{
+          if(committing)return;
+          if(!b.isConnected||!eligible()){close();return;}
+          committing=true;no.disabled=yes.disabled=true;
+          let ok=false;
+          try { ok=await devSkip(ctx,id,true,source.id); }
+          catch(error){console.warn('development mission skip',error);}
+          if(!ok){committing=false;no.disabled=yes.disabled=false;status.textContent=c.error;return;}
+          close();finishDevSkip(id,ctx,{...options,profile:source.id});
+        });
+      row.append(no,yes);dlg.append(heading,detail,row,status);document.body.append(dlg);
+      dlg.addEventListener('keydown',ev=>ev.stopPropagation());
+      dlg.addEventListener('cancel',ev=>{ev.preventDefault();if(!committing)close();});
+      dlg.addEventListener('close',close,{once:true});
+      try{dlg.showModal();no.focus({preventScroll:true});}catch{close();}
+    },'sf-dev-skip');
+    b.dataset.devSkipMission=id;
+    b.addEventListener('pointerdown',ev=>ev.stopPropagation());
+    b.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' ')ev.stopPropagation();});
+    return b;
+  }
+  function mountDevSceneSkip(host,scene,allowed) {
+    if(!devMode()||!host)return;
+    const aliases={dream_market_robbery:'market_robber',dream_docks:'docks_fight',dream_new_bag:'bag_drill',dream_advanced_training:'advanced_training',dream_fight_night:'brick'};
+    const id=aliases[scene]||Object.keys(walkFilms).find(x=>walkFilms[x]===scene)||
+      Object.keys(DEFS).find(x=>DEFS[x].scene===scene||DEFS[x].film===scene)||
+      Object.values(SF()?.chapters||{}).flatMap(c=>c.steps||[]).find(x=>x.scene===scene)?.id||
+      Object.keys(BOSS_SCENE).find(x=>BOSS_SCENE[x][0]===scene);
+    const b=id&&devSkipButton(id,{scene,allowed:()=>window.StoryScenes?.playing===scene&&(!allowed||allowed())});
+    if(b){b.classList.add('sf-dev-cinematic');host.append(b);}
+  }
   function devMissionPanel(ctx,chap,refresh,expand){
     if(!devMode()||!ctx.store.current?.())return null;
     const c=DEV_COPY[lang()]||DEV_COPY.en, panel=mk('details','sf-dev-tools'), summary=mk('summary','',c.title), label=mk('label','',''), picker=mk('select','sf-dev-select');
@@ -1048,6 +1128,7 @@
     const goal = mk('div', 'adv-goal'); goal.id = 'advGoal'; goal.dir = 'ltr'; goal.setAttribute('role', 'status');
     const txt = mk('span', 'adv-goal-text'), quit = btn('×', () => abort(), 'adv-goal-quit');
     txt.dir = 'auto'; goal.append(txt, quit);
+    const active=run,dev=devSkipButton(s.id,{allowed:()=>run===active&&!active?.ended&&!active?.fightDone});if(dev){dev.classList.add('sf-dev-live');goal.append(dev);}
     let current = '';
     function refresh() {
       if (current === lang()) return;
@@ -1258,7 +1339,7 @@
         if (more.children.length) quest.append(more);
       } else if (FWalk()?.storyWalk?.()?.step === cur.id && window.FreeWalkCore) { quest.append(primary(`${window.FreeWalkCore.text(lang(), 'goal_' + cur.id)} ▶`, () => before(ctx, cur.id))); // GOTR-0122
       } else { const k = DEFS[cur.id]?.kind; quest.append(primary(k === 'film' ? w.watch : k === 'story_fight' || cur.boss ? w.fight : st.doneCount === 0 && !st.side.some(s => s.done) ? w.start : w.cont, () => before(ctx, cur.id))); }
-      // Owner (development build only): skip the current step with its minimum passing result, to reach every task quickly.
+      const skip=devSkipButton(cur.id,{ctx});if(skip)quest.append(skip);
 
     }
     const dev=devMissionPanel(ctx,chap,opts.select?()=>opts.select(F.chapters[chap].pin):null,opts.expand);if(dev)quest.append(dev);
@@ -1273,7 +1354,7 @@
       const state = s.status === 'done' ? (s.boss ? W0.won : s.event ? w.done : starsText(s.stars)) : s.status === 'locked' ? w.locked : s.status === 'current' ? '▶' : s.status === 'optional' ? T(L('Optional','לא חובה','По желанию')) : w.side;
       b.append(mk('span', 'sf-mark', markTxt), mk('span', 'sf-name', `${s.side ? w.side + ' · ' : s.n + '. '}${T(s.title)}`), mk('span', 'sf-state', state));
       if (can) b.setAttribute('aria-label', `${s.side ? w.side : s.n}. ${T(s.title)} · ${state}`);
-      row.append(b); list.append(row);
+      row.append(b); const skip=devSkipButton(s.id,{ctx});if(skip)row.append(skip); list.append(row);
     }
     rest.push(list);
     // Story so far: one line per finished step, every chapter
@@ -1283,5 +1364,5 @@
     rest.push(sofar);
     return { tiles: [], rest, quest, goal: null, primary: null, recap: null };
   }
-  window.AdventureOldTown = { resumePreWalkFilm(){const w=FWalk()?.storyWalk?.(); return !!(w && needsWalkFilm(w.step) && walkGate(w.step));}, devSkipAction, devSkip, devMode, recordStory, storyFightStart, storyFightDone, playFilm, shop, before, resumeFirstBrickGym, resumeGymAfterFilm, afterBeat, chapterSummary, launch, closeBeat, onOpen, chapterIntro, titleCard, chapterTitle, mountChapterHeading, SHORT, CH, BOSS, toastLog, reward, render, start, startFromStreet, bossStart, goalText, leave, defs: DEFS, get run() { return run; }, copy };
+  window.AdventureOldTown = { resumePreWalkFilm(){const w=FWalk()?.storyWalk?.(); return !!(w && needsWalkFilm(w.step) && walkGate(w.step));}, devSkipAction, devSkip, devSkipButton, mountStreetMissionControl:devSkipButton, mountDevSceneSkip, devMode, recordStory, storyFightStart, storyFightDone, playFilm, shop, before, resumeFirstBrickGym, resumeGymAfterFilm, afterBeat, chapterSummary, launch, closeBeat, onOpen, chapterIntro, titleCard, chapterTitle, mountChapterHeading, SHORT, CH, BOSS, toastLog, reward, render, start, startFromStreet, bossStart, goalText, leave, defs: DEFS, get run() { return run; }, copy };
 })();
