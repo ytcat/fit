@@ -7,7 +7,7 @@ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-san
 try{
  const p=await b.newPage({viewport:{width:393,height:852},deviceScaleFactor:2,isMobile:true,hasTouch:true,serviceWorkers:'block'});
  const scripts=['assets/vendor/three.min.js','boxing-routines.js','boxing-input.js','avatar-anatomy.js','avatar-detail.js','avatar-shoulder.js','boxing-footwear.js','padding-deformation.js','boxing-pose.js','boxing-coach-v2.js','adventure/story/story-cast.js','adventure/story/street-wear.js','adventure/free-walk/fair-boxing-game.js'];
- await p.route('**/fair-boxing-rig',r=>r.fulfill({contentType:'text/html',body:'<meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:8px;background:#223339}canvas[data-only]{display:none}</style><canvas id="shot" width="720" height="570" style="width:100%"></canvas>'+scripts.map(s=>'<script src="'+s+'"></script>').join('')}));
+ await p.route('**/fair-boxing-rig',r=>r.fulfill({contentType:'text/html',body:'<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:8px;background:#223339}canvas[data-only]{display:none}</style><canvas id="shot" width="720" height="570" style="width:100%"></canvas>'+scripts.map(s=>'<script src="'+s+'"></script>').join('')}));
  const errors=[];p.on('pageerror',e=>errors.push(e.message));
  await p.goto(url+'fair-boxing-rig',{waitUntil:'domcontentloaded'});
  await p.evaluate(async()=>{
@@ -41,7 +41,8 @@ try{
    const {scene,cam}=__frame,check=scene.userData.boxerChecks;
    const rig=scene.getObjectByName('Midnight Bell Lion'),pear=scene.getObjectByName('Soft leather pear'),hinge=scene.getObjectByName('Pear swivel');
    const shell=scene.getObjectByName('Boxer upright solid shell'),rim=scene.getObjectByName('Broad hood rim • real open return cavity');
-   if(!rig||!check||!pear||!hinge||!shell||!rim)throw Error('Missing the stock boxer or physical cabinet pieces');
+   const missing=Object.entries({rig,check,pear,hinge,shell,rim}).filter(([,node])=>!node).map(([name])=>name);
+   if(missing.length)throw Error('Missing Boxing fixture nodes: '+missing.join(', '));
    const gloveBoxes=check.gloves.map(g=>new THREE.Box3().setFromObject(g)),pos=pear.geometry.attributes.position;
    let near=Infinity;
    for(let i=0;i<pos.count;i++)if(Math.abs(pos.getX(i))<.06&&Math.abs(pos.getY(i))<.025)near=Math.min(near,pos.getZ(i));
