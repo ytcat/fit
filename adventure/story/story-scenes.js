@@ -450,7 +450,7 @@
     // restores the document. Checkpoint the handoff, not the film or its rewards.
     const onDone=opts.onDone;
     if(typeof onDone==='function' && !games[id])opts={...opts,onDone(result){
-      if(result?.replaced!==true)window.gotrBoot?.checkpoint?.(id==='dream_opening'?'arrival':id==='dream_after_brick'?'brick':id==='dream_market_reward'?'market':id==='dream_new_bag'?'bag':id==='dream_mitts_intro'?'prep':'film');
+      if(result?.replaced!==true)window.gotrBoot?.checkpoint?.(id==='dream_opening'?'arrival':id==='dream_after_brick'?'brick':id==='dream_market_reward'?'market':id==='dream_new_bag'?'bag':id==='dream_mitts_intro'?'prep':id==='dream_fair_invite'?'fair':'film');
       return onDone(result);
     }};
     if (window.DreamScenes?.has(id)) return window.DreamScenes.play(id, opts); // Chapter 1 "The Dream" (GOTR-0078): dream-scenes.js
