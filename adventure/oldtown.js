@@ -529,6 +529,29 @@
     }
     return startStoryWalk(id);
   }
+  function showFairWalkRetry(F, id, profile) {
+    if (document.querySelector('dialog.sf-fair-walk-retry[open]')) return;
+    const copy = T(L('The city could not open. Retry the walk or return to the main menu.',
+      'לא הצלחנו לפתוח את העיר. אפשר לנסות שוב או לחזור לתפריט הראשי.',
+      'Не удалось открыть город. Попробуйте снова или вернитесь в главное меню.'));
+    const label = T(L('Adventure','הרפתקה','Приключение'));
+    const dlg = mk('dialog','game-dialog sf-fair-walk-retry'), title = mk('h2','',label);
+    const retry = mk('button','game-button adv-go',T(L('Retry','ניסיון נוסף','Повторить')));
+    const menu = mk('button','game-button adv-go adv-alt',T(L('Main menu','תפריט ראשי','Главное меню')));
+    dlg.dir='ltr'; dlg.lang=lang(); dlg.setAttribute('aria-label',label);
+    retry.type=menu.type='button';
+    const close=()=>{dlg.close?.();dlg.remove();};
+    menu.onclick=()=>{close();window.gotrBoot?.adventure?.(null);rg()?.home?.();};
+    retry.onclick=async()=>{
+      if(rg()?.store.current()?.id!==profile || F.storyWalk?.()?.step!==id){close();return;}
+      retry.disabled=menu.disabled=true;
+      let ok=false;try{ok=!!await F.open({walk:id,quality:'low'});}catch(error){console.warn('retry fair walk',error);}
+      if(ok || rg()?.store.current()?.id!==profile){close();return;}
+      retry.disabled=menu.disabled=false;
+    };
+    dlg.addEventListener('cancel',ev=>{ev.preventDefault();if(!menu.disabled)menu.onclick();});
+    dlg.append(title,mk('p','',copy),retry,menu);document.body.append(dlg);dlg.showModal();
+  }
   function startStoryWalk(id) {
     const F = FWalk(), w = F?.storyWalk?.(); if (!w || w.step !== id || !F.available?.()) return false;
     closeBeat(); cleanup();
@@ -539,7 +562,7 @@
     const direct = () => {
       if (!profile || rg()?.store.current()?.id!==profile || F.storyWalk?.()?.step!==id) return;
       // A failed town renderer never silently completes the exhibition. Keep its active map route retryable.
-      if(id==='fair_kai' || id==='fair_back_gym'){openMap(CH[1].pin);return;}
+      if(id==='fair_kai' || id==='fair_back_gym'){showFairWalkRetry(F,id,profile);return;}
       try { F.arrive?.(id); } catch { /* the save of the walk is optional */ }
       before(gameCtx(), id, { walked: true });
     };

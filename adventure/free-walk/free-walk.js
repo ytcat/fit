@@ -333,7 +333,7 @@
     const e = engine(), C = Core(), id = profileId();
     if (!e?.renderer || !e.coach?.root || !window.FreeWalkTown || !C || e.fightIQDemo || window.StoryScenes?.playing) return false;
     if (!id) { game()?.home?.(); return false; }
-    if ((opts.arrivalStart || opts.arrivalReplay || opts.fromGymFight || opts.resumePaidBag) && contextLost(e.renderer)) {
+    if ((opts.walk === 'fair_kai' || opts.walk === 'fair_back_gym' || opts.arrivalStart || opts.arrivalReplay || opts.fromGymFight || opts.resumePaidBag) && contextLost(e.renderer)) {
       if (!await waitForGraphics(e.renderer) || run || profileId() !== id || e.fightIQDemo || window.StoryScenes?.playing) return false;
     }
     const plan = opts.arrivalReplay ? { time: 'morning', target: null, walk: null, done: false } : storyPlan();
