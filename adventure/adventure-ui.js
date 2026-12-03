@@ -109,11 +109,14 @@
     let navTouchEcho=null;
     const rememberNavTouch=ev=>{navTouchEcho={x:ev.clientX,y:ev.clientY};};
     const isNavEcho=ev=>navTouchEcho&&ev&&(ev.detail||ev.pointerType==='touch')&&Math.hypot(ev.clientX-navTouchEcho.x,ev.clientY-navTouchEcho.y)<6;
-    const navButton=(text,act,cls)=>{
+    const navButton=(text,act,cls,clickOnly=false)=>{
       let down=null;
       const b=button(text,ev=>{
         if(!b.disabled&&!isNavEcho(ev))act();
       },cls);
+      // Do not remove the overlay on pointerup: the synthetic click could then
+      // hit an unrelated control on the street underneath it.
+      if(clickOnly)return b;
       // A touch after dragging/capturing the map may deliver pointer events
       // without a compatibility click. Handle one true tap, not both events.
       b.addEventListener('pointerdown',ev=>{navTouchEcho=null;if(ev.pointerType==='touch'&&!b.disabled)down={id:ev.pointerId,x:ev.clientX,y:ev.clientY};});
@@ -127,23 +130,36 @@
       return b;
     };
     const navTools=el('div','adv-live-nav'),caption=el('p','adv-live-caption');
-    const go=navButton(navigation?label('go'):'',()=>previewRoute&&navigation?.go(previewRoute),'adv-chip adv-live-go');
+    const go=navButton(navigation?label('go'):'',()=>previewRoute&&navigation?.go(previewRoute),'adv-chip adv-live-go',true);
     const next=navButton(navigation?label('next'):'',()=>{const p=navigation?.nextMission();if(p)routeFrom({story:true});},'adv-chip adv-live-next');
-    const direct=navButton(navigation?label('direct'):'',()=>{if(selectedMission)navigation?.direct?.(selectedMission);},'adv-chip adv-live-direct');
-    const back=navButton(navigation?label('close'):'',()=>navigation?.close(),'adv-chip adv-live-back');
+    const direct=navButton(navigation?label('direct'):'',()=>{if(selectedMission)navigation?.direct?.(selectedMission);},'adv-chip adv-live-direct',true);
+    const jump=navButton(navigation?label('jump'):'',()=>{if(previewRoute)navigation?.jump?.(previewRoute);},'adv-chip adv-live-jump',true);
+    const back=navButton(navigation?label('close'):'',()=>navigation?.close(),'adv-chip adv-live-back',true);
+    const stamp=(b,key,art,legend='')=>{
+      const name=label(key);b.setAttribute('aria-label',name);b.title=name;
+      b.innerHTML='<span class="adv-atlas-medal" aria-hidden="true"><svg viewBox="0 0 24 24">'+art+'</svg></span>';
+      if(legend)b.append(el('span','adv-atlas-legend',legend));
+    };
     const zoom=(factor,sign,key)=>{
       const b=navButton(sign,()=>{if(!camera||lost)return;goal=null;cam.dist*=factor;clamp();apply();},'adv-chip adv-map-zoom');
       b.setAttribute('aria-label',label(key));return b;
     };
     const actions=el('div','adv-live-actions');
     if(navigation){
+      stamp(back,'close','<path d="m14 5-7 7 7 7M7 12h13"/>');
+      stamp(next,'next','<path d="M12 2.5 14.6 9.4 21.5 12 14.6 14.6 12 21.5 9.4 14.6 2.5 12 9.4 9.4Z"/><circle cx="12" cy="12" r="1.5"/>');
+      stamp(go,'go','<path d="M4 11.3 20 4l-6.6 16-2.2-7z"/><path d="m11.2 13 5.5-5.7"/>',label('go'));
+      stamp(jump,'jump','<path d="M14 2.8 6 13h5l-1 8.2L18 11h-5z"/>',L('Jump','קפיצה','Прыжок')[lang]);
+      stamp(direct,'direct','<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',label('direct'));
       stage.dataset.routing='on';
-      caption.setAttribute('role','status');go.disabled=go.hidden=direct.disabled=direct.hidden=true;
+      caption.setAttribute('role','status');go.disabled=go.hidden=direct.disabled=direct.hidden=jump.disabled=jump.hidden=true;
       next.hidden=!navigation.nextMission();
       tools.append(zoom(.80,'+','more'),zoom(1.25,'−','less'));
-      actions.append(back,next,go,direct);navTools.append(caption,actions);
+      actions.append(go);if(navigation.jump)actions.append(jump);if(navigation.direct)actions.append(direct);
+      navTools.append(caption,actions,next,back);
     }
     stage.append(status,pinsEl,marker,routeHint,tools);
+    if(navigation)stage.append(navTools);
     function setRouting(on){
       routing=on;stage.dataset.routing=on?'on':'off';routeB.setAttribute('aria-pressed',String(on));routeHint.hidden=!on;
       if(on)card.hidden=true;dirty=pinsDirty=true;
@@ -170,7 +186,7 @@
     }
     const playerAt=navigation?.player||savedPlayer();
 
-    if(navigation)modal.append(stage,navTools);else modal.append(stage, card, el('p', 'adv-hint', w.hint));
+    if(navigation)modal.append(stage);else modal.append(stage, card, el('p', 'adv-hint', w.hint));
     let alive = true, renderer = null, scene = null, camera = null, map = null, raf = 0, goal = null, time = store.game()?.adventureTime === 'night' ? 'night' : 'day', last = 0, dirty = true, idleAt = performance.now();
     const cam = { x: 0, z: 0, dist: 280, ...VIEW };
     let pinsDirty=true, shadowsDirty=true, lastShadow=-Infinity, lost=false, boxW=0, boxH=0, boxRatio=0;
@@ -181,6 +197,24 @@
         const b=map?.bounds||{x0:-108,x1:108,z0:-74,z1:66},aspect=stage.clientWidth/Math.max(1,stage.clientHeight);
         const span=Math.max((b.x1-b.x0)/Math.max(.42,aspect),b.z1-b.z0);
         return {x:(b.x0+b.x1)/2,z:(b.z0+b.z1)/2,dist:Math.max(282,span/.52)};
+      }
+      // Frame the actual major story destinations on the single live map.
+      // Width, not an arbitrary world-space zoom, is the limit on narrow phones.
+      if(navigation&&portrait()){
+        const scale=navigation.scale||3, locations=['bruno','otto','docks'].map(id=>navigation.target(id)).filter(Boolean);
+        if(locations.length>1){
+          const sx=locations.map(p=>p.x/scale),sz=locations.map(p=>p.z/scale);
+          const x=(Math.min(...sx)+Math.max(...sx))/2,z=(Math.min(...sz)+Math.max(...sz))/2;
+          const sy=Math.sin(VIEW.yaw),cy=Math.cos(VIEW.yaw),sp=Math.sin(VIEW.pitch),cp=Math.cos(VIEW.pitch);
+          const t=Math.tan(30*Math.PI/360),ratio=stage.clientWidth/Math.max(1,stage.clientHeight);
+          const h=Math.max(.13,ratio)*t*.78,v=t*.69;
+          let dist=300;
+          for(let i=0;i<sx.length;i++){
+            const dx=sx[i]-x,dz=sz[i]-z,along=dx*sy+dz*cy,side=dx*cy-dz*sy;
+            dist=Math.max(dist,along*cp+Math.abs(side)/h,along*cp+Math.abs(along*sp)/v);
+          }
+          return{x,z,dist:Math.min(1020,dist)};
+        }
       }
       return portrait() ? { x: 34, z: -14, dist: 250 } : { x: -2, z: 12, dist: 282 };
     };
@@ -288,15 +322,19 @@
       const current=!!mission&&selectedMission?.id===mission.id&&selectedMission?.step===mission.step;
       next.hidden=!mission;next.setAttribute('aria-pressed',String(current));
       direct.hidden=direct.disabled=!navigation.direct||!current;
+      if(navigation.jump){
+        jump.hidden=jump.disabled=!previewRoute||!navigation.canJump?.(previewRoute);
+      }
       const name=previewRoute?N.title(previewRoute.id,lang,navigation.label):'';
       caption.textContent=previewError?label('no'):previewRoute?name+' · '+navigation.metres(Math.round(previewRoute.distance))+(previewRoute.snapped?' · '+label('closeBy'):''):label('tap');
+      actions.hidden=!previewRoute;caption.classList.toggle('adv-atlas-callout',!!previewRoute||previewError);
       go.hidden=go.disabled=!previewRoute;go.dataset.dots=String(previewRoute?.points?.length||0);
       for(const pin of pins)if(pin.icon){
         const selected=previewRoute?.id===pin.p.id;
         pin.el.setAttribute('aria-pressed',String(selected));
         if(pin.sprite){pin.sprite.material.map=selected?pin.on:pin.off;pin.sprite.renderOrder=selected?1002:1001;}
       }
-      dirty=true;
+      dirty=pinsDirty=true;
     }
     function drawPreview(center) {
       if(!navigation)return;
@@ -395,7 +433,11 @@
         return q?{id,kind,anchor:new THREE.Vector3(q.x/S,map.layout.blockY+.2,q.z/S)}:null;
       };
       const gym=custom('bruno','gym'),otto=custom('otto','shop');
-      const list=map.places.map(p=>p.id==='oldtown'&&gym?gym:p);
+      const list=map.places.map(p=>{
+        if(p.id==='oldtown'&&gym)return gym;
+        const quay=navigation&&p.id==='docks'&&navigation.target('docks');
+        return quay?{...p,anchor:new THREE.Vector3(quay.x/S,map.layout.blockY+.2,quay.z/S)}:p;
+      });
       if(otto)list.push(otto);
       for(const p of list){
         const info=PLACES[p.id],name=navigation?N.title(p.id,lang,navigation.label):T(info?.name);
@@ -439,6 +481,26 @@
         marker.hidden=!(v3.z<1);
         const x=Math.max(31,Math.min(W-31,(v3.x+1)*W/2)),y=Math.max(20,Math.min(H-32,(1-v3.y)*H/2));
         if(!marker.hidden)marker.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-50%)';
+      }
+      if(navigation&&map&&W&&H){
+        const scale=navigation.scale||3;
+        const q=navigation.nextMission();
+        if(q){
+          v3.set(q.x/scale,map.layout.blockY+.2,q.z/scale).project(camera);
+          const x=Math.max(38,Math.min(W-38,(v3.x+1)*W/2+26));
+          const y=Math.max(74,Math.min(H-31,(1-v3.y)*H/2-26));
+          next.style.left=x+'px';next.style.top=y+'px';
+        }
+        if(previewRoute){
+          const pin=pins.find(item=>item.p.id===previewRoute.id);
+          if(pin)v3.copy(pin.p.anchor).project(camera);
+          else {const q=previewRoute.requested||previewRoute.target;v3.set(q.x/scale,map.layout.blockY+.2,q.z/scale).project(camera);}
+          const gx=(v3.x+1)*W/2,gy=(1-v3.y)*H/2;
+          const side=gx>W/2?-1:1,half=(direct.hidden?jump.hidden?1:2:3)*25;
+          const x=Math.max(half+11,Math.min(W-half-11,gx+side*(half+32)));
+          const y=Math.max(75,Math.min(H-49,gy+(gy<105?49:0)));
+          navTools.style.setProperty('--atlas-x',x+'px');navTools.style.setProperty('--atlas-y',y+'px');
+        }else{navTools.style.setProperty('--atlas-x','50%');navTools.style.setProperty('--atlas-y','62px');}
       }
       for (const { p, el: b, tag, sprite } of pins) {
         v3.copy(p.anchor).project(camera);

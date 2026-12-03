@@ -175,9 +175,9 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       if (run.closed) return; run.closed = true; if (current === run) current = null;
       try { cleanup(); } catch (x) { console.warn('dream', x); }
       d.close?.(); d.remove(); window.removeEventListener('keydown', onKey);
-      done({ id, skipped: false, ...(scene0.outcome ? { outcome: scene0.outcome } : {}), ...(scene0.buy ? { bought: run.bought } : {}), ...result });
+      if(!result.devSilent)done({ id, skipped: false, ...(scene0.outcome ? { outcome: scene0.outcome } : {}), ...(scene0.buy ? { bought: run.bought } : {}), ...result });
     };
-    run.finish = finish;
+    run.finish = finish; window.AdventureOldTown?.mountDevSceneSkip(d,id,()=>!run.buying);
     function cleanup() {
       if (e.fightIQDemo === run) e.fightIQDemo = null;
       canvas.removeEventListener('webglcontextlost', onGraphicsLost);
@@ -518,7 +518,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
     play, prefetch, warm: warmUp, has: id => !!Core()?.scenes[id],
     get ids() { return Core()?.ids || []; },
     get playing() { return current ? current.id : null; },
-    stop() { current?.finish({ skipped: true }); },
+    stop(options={}) { current?.finish({ skipped: true,...(options.devSilent&&window.GameDomain?.freeMode?.()?{devSilent:true}:{}) }); },
     stats: () => lastStats,
     /** Street film picture quality: 'auto' | 'high' | 'low' (kept per device); no argument = the current setting. */
     quality(q) { if (QUALITIES.includes(q)) { quality = q; try { localStorage.setItem(QKEY, q); } catch { /* private mode */ } } return quality; },

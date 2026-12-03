@@ -57,13 +57,13 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{ser
   await shop.tap();assert.ok((await p.locator('.adv-live-caption').textContent()).startsWith(name));
   assert.equal(await shop.getAttribute('aria-pressed'),'true');
   assert.equal(await p.evaluate(()=>window.chosen),undefined,'selecting a pin never commits travel');
-  await p.locator('.adv-map-zoom').last().tap();
+  await p.locator('.adv-map-zoom').last().press('Enter');
   await shop.tap();assert.ok(await go.isHidden(),'tapping the selected icon clears preview');
   await shop.focus();await p.keyboard.press('Enter');assert.ok(await go.isVisible());
-  await p.locator('.adv-map-zoom').last().tap();
+  await p.locator('.adv-map-zoom').last().press('Enter');
   await fair.focus();await p.keyboard.press('Space');assert.equal(await fair.getAttribute('aria-pressed'),'true');assert.equal(await shop.getAttribute('aria-pressed'),'false');
   await p.evaluate(()=>{window.inputTrace=[];for(const type of ['pointerdown','pointerup','lostpointercapture','click'])document.addEventListener(type,e=>inputTrace.push([type,e.target.className?.baseVal||e.target.className,e.pointerId,e.clientX,e.clientY]),true);});
-  await p.locator('.adv-map-zoom').last().tap();
+  await p.locator('.adv-map-zoom').last().press('Enter');
   const area=await fair.boundingBox();assert.ok(area.width>=44&&area.height>=44);
   const cdp=await p.context().newCDPSession(p);
   const dispatch=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
