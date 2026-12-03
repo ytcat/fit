@@ -1,5 +1,5 @@
 {
-  "version": "v22012-20261203BOXING2212",
+  "version": "v22013-20261203CHAIR2213",
   "urls": [
     "./index.html",
     "./fight-iq-content.json",
@@ -59,7 +59,7 @@
     "./occlusion-guard.js?v=2026111302",
     "./club-world.js?v=20261123lang",
     "./club-interface.css?v=20261124lang",
-    "./version.js?v=20261203BOXING2212",
+    "./version.js?v=20261203CHAIR2213",
     "./club-interface.js?v=20261124lang",
     "./ringfighter-controls.css?v=2026111012",
     "./ringfighter-controls.js?v=2026111112",
@@ -127,7 +127,7 @@
     "./adventure/story/dream-pose.js?v=20261201FairBrickRun1",
     "./adventure/story/bag-break-core.js?v=2026111318",
     "./adventure/story/gym-return-core.js?v=20261201CH1Film",
-    "./adventure/story/docks-core.js?v=20261201CH1Film",
+    "./adventure/story/docks-core.js?v=20261203CHAIR2213",
     "./adventure/story/bag-break.js?v=20261125pcs",
     "./adventure/story/city-trees.js?v=20261130StreetPass212",
     "./adventure/story/opening-bus.js?v=20261130rd205",
@@ -135,7 +135,7 @@
     "./adventure/kai-campaign.js?v=20261201CH1Film",
     "./adventure/story/dream-sets.js?v=20261203RINGSIGN2210",
     "./adventure/story/market-sets.js?v=20261201CH1Film",
-    "./adventure/story/docks-sets.js?v=20261201CH1Film",
+    "./adventure/story/docks-sets.js?v=20261203CHAIR2213",
     "./adventure/story/dog-walker.js?v=20261130rd205",
     "./adventure/story/street-life.js?v=20261130StreetPass212",
     "./adventure/story/street-walk.js?v=20261125sw1",

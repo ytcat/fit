@@ -1,0 +1,51 @@
+name: Chapter One finale chair contact and carry
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'adventure/story/docks-core.js'
+      - 'adventure/story/docks-sets.js'
+      - 'qa/gym-ring-clearance/chair.cjs'
+      - 'tests/chapter-finale-poses.test.cjs'
+      - '.github/workflows/chapter-finale-chair-review.yml'
+permissions:
+  contents: read
+jobs:
+  chair-motion:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Use exact PR predecessor
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --depth=1 origin "$BASE_SHA"
+          echo "GOTR_RING_BASE=$BASE_SHA" >> "$GITHUB_ENV"
+      - name: Install pinned Chromium
+        run: |
+          tools="$RUNNER_TEMP/fit-playwright"
+          npm install --prefix "$tools" --no-save playwright@1.56.1
+          "$tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$tools/node_modules" >> "$GITHUB_ENV"
+      - name: Check the exact rig and matched actual scene
+        env:
+          GOTR_CHAIR_EXPECT_BROKEN_BASE: ${{ startsWith(github.head_ref, 'wip/dev-2213-') && '1' || '0' }}
+        run: |
+          node --test tests/chapter-finale-poses.test.cjs
+          node qa/gym-ring-clearance/chair.cjs "$RUNNER_TEMP/chair-proof"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: finale-chair-matched-phone-size-frames
+          path: ${{ runner.temp }}/chair-proof/
+          if-no-files-found: ignore
+          retention-days: 7

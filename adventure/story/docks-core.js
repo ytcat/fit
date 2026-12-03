@@ -213,8 +213,13 @@
         { t: 9.35, x: -4.46, y: TOP, z: -5.18, face: [-5.7,-7.5], look: [-5.7,2.55,-7.41], jump: true },
         { t: 12.2, face:'bruno', look: 'bruno' },
         { t: 16.91, x: .25, y: 0, z: 1.43, jump: true, face: [.25,.82], look: [.25,.81,.82] },
-        { t: 18.45, lean: .36, drop: .14 }, { t: 19.5, lean: .02, drop: .01 },
-        { t: 21.5, x: 1.23, z: 1.45, face: [1.28,1.45], look: [1.4,1.25,1.45] }
+        { t: 17.97, lean: .30, drop: .13, face: Math.PI },
+        { t: 18.33, lean: .46, drop: .22, face: Math.PI },
+        { t: 18.96, lean: .24, drop: .12 }, { t: 19.43, lean: .08, drop: .04 },
+        { t: 19.70, lean: .02, drop: .01, face: Math.PI },
+        { t: 19.87, face: 2.84 }, { t: 20.06, face: 2.23 },
+        { t: 20.28, face: Math.PI/2, look: [1.4,1.25,1.45] },
+        { t: 21.5, x: 1.23, z: 1.45, face: Math.PI/2, look: [1.4,1.25,1.45] }
       ] },
       brick: { rig: 'brick', keys: [
         { t: 0, x: RX + .68, y: TOP, z: RZ + .22, face: 'fighter', look: 'fighter', lean: .045 },
