@@ -17,12 +17,12 @@
      function onDone(fn){if(off)fn();else subscribers.push(fn);}
      var A='gotr.active.adventure', H='gotr.adventure.handoff';
      function checkpoint(kind){
-      try{var id=sessionStorage.getItem(A);if(!kind){sessionStorage.removeItem(H);return;}if(id&&/^(map|film|arrival|brick|market|bag|prep)$/.test(kind))sessionStorage.setItem(H,JSON.stringify({id:id,kind:kind,at:Date.now()}));}catch(e){}
+      try{var id=sessionStorage.getItem(A);if(!kind){sessionStorage.removeItem(H);return;}if(id&&/^(map|film|arrival|brick|market|bag|prep|fair)$/.test(kind))sessionStorage.setItem(H,JSON.stringify({id:id,kind:kind,at:Date.now()}));}catch(e){}
      }
      function recover(id){
       try{var raw=sessionStorage.getItem(H);sessionStorage.removeItem(H);if(!raw||!id||sessionStorage.getItem(A)!==id)return null;
        var nav=performance.getEntriesByType('navigation')[0],v=JSON.parse(raw),age=Date.now()-v.at;
-       return (document.wasDiscarded||nav&&/^(reload|back_forward)$/.test(nav.type))&&v.id===id&&age>=0&&age<600000&&/^(map|film|arrival|brick|market|bag|prep)$/.test(v.kind)?v.kind:null;
+       return (document.wasDiscarded||nav&&/^(reload|back_forward)$/.test(nav.type))&&v.id===id&&age>=0&&age<600000&&/^(map|film|arrival|brick|market|bag|prep|fair)$/.test(v.kind)?v.kind:null;
       }catch(e){return null;}
      }
      function adventure(id){try{if(id===null){sessionStorage.removeItem(A);checkpoint(null);}else if(id)sessionStorage.setItem(A,id);return sessionStorage.getItem(A);}catch(e){return null;}}
