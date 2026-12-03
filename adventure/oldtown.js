@@ -1364,5 +1364,5 @@
     rest.push(sofar);
     return { tiles: [], rest, quest, goal: null, primary: null, recap: null };
   }
-  window.AdventureOldTown = { resumePreWalkFilm(){const w=FWalk()?.storyWalk?.(); return !!(w && needsWalkFilm(w.step) && walkGate(w.step));}, devSkipAction, devSkip, devSkipButton, mountDevSceneSkip, devMode, recordStory, storyFightStart, storyFightDone, playFilm, shop, before, resumeFirstBrickGym, resumeGymAfterFilm, afterBeat, chapterSummary, launch, closeBeat, onOpen, chapterIntro, titleCard, chapterTitle, mountChapterHeading, SHORT, CH, BOSS, toastLog, reward, render, start, startFromStreet, bossStart, goalText, leave, defs: DEFS, get run() { return run; }, copy };
+  window.AdventureOldTown = { resumePreWalkFilm(){const w=FWalk()?.storyWalk?.(); return !!(w && needsWalkFilm(w.step) && walkGate(w.step));}, devSkipAction, devSkip, devSkipButton, mountStreetMissionControl:devSkipButton, mountDevSceneSkip, devMode, recordStory, storyFightStart, storyFightDone, playFilm, shop, before, resumeFirstBrickGym, resumeGymAfterFilm, afterBeat, chapterSummary, launch, closeBeat, onOpen, chapterIntro, titleCard, chapterTitle, mountChapterHeading, SHORT, CH, BOSS, toastLog, reward, render, start, startFromStreet, bossStart, goalText, leave, defs: DEFS, get run() { return run; }, copy };
 })();

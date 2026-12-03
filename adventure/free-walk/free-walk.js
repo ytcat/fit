@@ -398,7 +398,7 @@
       if(key===streetSkipKey)return;
       streetSkipKey=key;streetSkip?.remove();streetSkip=null;
       if(key){
-        streetSkip=window.AdventureOldTown?.devSkipButton?.(step,{inStreet:true,allowed:()=>streetSkipAllowed(step)});
+        streetSkip=window.AdventureOldTown?.mountStreetMissionControl?.(step,{inStreet:true,allowed:()=>streetSkipAllowed(step)});
         if(streetSkip){streetSkip.classList.add('fw-dev-skip');actionTools.prepend(streetSkip);}
       }
     };

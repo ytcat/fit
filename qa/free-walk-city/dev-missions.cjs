@@ -58,8 +58,16 @@ try{
  await p.waitForFunction(()=>AdventureProgress.dreamDone(ringfighterGame.store.game(),'clean_gym'));
  assert.equal(await p.evaluate(()=>ringfighterGame.store.wallet().coins),0);
  await panel.locator('select').selectOption('night_shadow');await panel.getByRole('button',{name:'Play selected mission'}).tap();
- await p.getByRole('button',{name:/Let's go/}).tap();
- await p.waitForFunction(()=>AdventureOldTown.run?.id==='night_shadow'&&!!app.engine.career.active);
+ // The first play opens the night-training film directly. On a repeat play,
+ // the real prelude instead offers the normal start control. Do not tap DEV
+ // mission Skip here: this check must still start the selected actual drill.
+ const entry=await p.waitForFunction(()=>{
+  if(StoryScenes.playing==='dream_night_training')return 'film';
+  if(document.querySelector('#sfBeat .sf-beat-main'))return 'prelude';
+ },null,{timeout:90000});
+ if(await entry.jsonValue()==='film')await p.locator('dialog.dream-scene[open] .dream-skip').tap();
+ else await p.locator('#sfBeat').getByRole('button',{name:/Let.s go/}).tap();
+ await p.waitForFunction(()=>AdventureOldTown.run?.id==='night_shadow'&&!!app.engine.career.active,null,{timeout:90000});
  await ctx.close();
  const prod=await mk(true);
  assert.equal(await prod.p.locator('.sf-dev-tools').count(),0);
