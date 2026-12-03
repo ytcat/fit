@@ -109,11 +109,25 @@
       return g;
     }
     const chairs={
-      fighter:{prop:chair(.25,.84,Math.PI),x:.25,z:.84,delay:0},
-      bruno:{prop:chair(2.08,1.27,Math.PI+.12),x:2.08,z:1.27,delay:.55}
+      fighter:{prop:chair(.25,.84,Math.PI),x:.25,z:.84,yaw:Math.PI,delay:0},
+      bruno:{prop:chair(2.08,1.27,Math.PI+.12),x:2.08,z:1.27,yaw:Math.PI+.12,delay:.55}
     };
     const wrist=(rig,s)=>rig.joints['hand'+s].getWorldPosition(V());
     const loc=(rig,world)=>rig.root.worldToLocal(world.clone()).toArray();
+    function poseChair(ctl,rig,u){
+      const f=smooth(18.62,19.70,u),turn=u>19.70;
+      const yaw=turn?rig.root.rotation.y:ctl.yaw;
+      const r=rig.root.position;
+      // The chair leaves the ground while it still faces the same way.
+      // After that, both hands and the chair follow the player's turn together.
+      ctl.prop.rotation.set(0,yaw,0);
+      ctl.prop.position.set(
+        ctl.x+(r.x+Math.sin(yaw)*.502-ctl.x)*f,
+        .245*f,
+        ctl.z+(r.z+Math.cos(yaw)*.502-ctl.z)*f
+      );
+      ctl.prop.updateWorldMatrix(true,false);
+    }
     function reach(k,t) {
       const rig=rigs[k]; if(!rig)return null;
       if (k==='brick' && t>=.25 && t<1.92) {
@@ -132,9 +146,10 @@
       }
       const ctl=chairs[k], u=t-(ctl?.delay||0);
       if(ctl&&u>=17.5){
-        const w=smooth(17.5,18.60,u);
-        const atop=V(ctl.x,.91,ctl.z+.13), to=V(rig.root.position.x,.98+.05*Math.sin(t*4),rig.root.position.z-.34).lerp(atop,1-smooth(18.6,19.75,u));
-        return {R:{at:loc(rig,to.clone().add(V(-.13,0,0))),w,paw:'grip',rest:true},L:{at:loc(rig,to.clone().add(V(.13,0,0))),w,paw:'grip',rest:true}};
+        poseChair(ctl,rig,u);
+        const w=smooth(17.70,18.60,u);
+        const grip=x=>({at:loc(rig,ctl.prop.localToWorld(V(x,.904,-.132))),w,paw:'grip',pole:[-Math.sign(x)*.72,-.65,.14],palm:[0,0,-1],turn:.52,rest:true});
+        return {R:grip(-.131),L:grip(.131)};
       }
       return null;
     }
@@ -148,13 +163,7 @@
       if(glove.visible){const j=rigs.brick.joints.handL; glove.position.copy(j.getWorldPosition(V())); glove.quaternion.copy(j.getWorldQuaternion(new T.Quaternion())); glove.translateY(-.09);}
       wraps.visible=t>=5.60&&t<9.35;
       if(wraps.visible){const k=t<7.58?'pip':'fighter'; wraps.position.copy(wrist(rigs[k],'R')).add(V(0,.054,.025));}
-      for(const [k,ctl] of Object.entries(chairs)){
-        const u=t-ctl.delay;
-        if(u>=18.6){
-          const f=smooth(18.6,19.75,u), h=wrist(rigs[k],'R').add(wrist(rigs[k],'L')).multiplyScalar(.5);
-          ctl.prop.position.copy(V(ctl.x,0,ctl.z).lerp(V(h.x,h.y-.88,h.z-.115),f)); ctl.prop.rotation.x=-.16*f;
-        }else{ctl.prop.position.set(ctl.x,0,ctl.z);ctl.prop.rotation.x=0;}
-      }
+      for(const [k,ctl] of Object.entries(chairs))poseChair(ctl,rigs[k],t-ctl.delay);
     }
     function cleanup(){
       for(const {glove,flags,added} of Object.values(rigsMade)){
