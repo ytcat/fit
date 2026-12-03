@@ -187,9 +187,24 @@
         const span=Math.max((b.x1-b.x0)/Math.max(.42,aspect),b.z1-b.z0);
         return {x:(b.x0+b.x1)/2,z:(b.z0+b.z1)/2,dist:Math.max(282,span/.52)};
       }
-      // Keep the quay and city center in the opening phone view; players
-      // shouldn't have to pan around simply to find the Docks pin.
-      if(navigation&&portrait())return { x: 5, z: 4, dist: 335 };
+      // Frame the actual major story destinations on the single live map.
+      // Width, not an arbitrary world-space zoom, is the limit on narrow phones.
+      if(navigation&&portrait()){
+        const scale=navigation.scale||3, locations=['bruno','otto','docks'].map(id=>navigation.target(id)).filter(Boolean);
+        if(locations.length>1){
+          const sx=locations.map(p=>p.x/scale),sz=locations.map(p=>p.z/scale);
+          const x=(Math.min(...sx)+Math.max(...sx))/2,z=(Math.min(...sz)+Math.max(...sz))/2;
+          const sy=Math.sin(VIEW.yaw),cy=Math.cos(VIEW.yaw),sp=Math.sin(VIEW.pitch),cp=Math.cos(VIEW.pitch);
+          const t=Math.tan(30*Math.PI/360),ratio=stage.clientWidth/Math.max(1,stage.clientHeight);
+          const h=Math.max(.13,ratio)*t*.78,v=t*.69;
+          let dist=300;
+          for(let i=0;i<sx.length;i++){
+            const dx=sx[i]-x,dz=sz[i]-z,along=dx*sy+dz*cy,side=dx*cy-dz*sy;
+            dist=Math.max(dist,along*cp+Math.abs(side)/h,along*cp+Math.abs(along*sp)/v);
+          }
+          return{x,z,dist:Math.min(1020,dist)};
+        }
+      }
       return portrait() ? { x: 34, z: -14, dist: 250 } : { x: -2, z: 12, dist: 282 };
     };
     function cleanup() {
