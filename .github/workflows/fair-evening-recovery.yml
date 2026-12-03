@@ -1,0 +1,30 @@
+name: Fair evening cinematic handoff recovery
+on:
+  pull_request:
+    paths:
+      - 'qa/free-walk-city/fair-evening-recovery-native.cjs'
+      - '.github/workflows/fair-evening-recovery.yml'
+      - 'adventure/free-walk/free-walk.js'
+      - 'adventure/oldtown.js'
+      - 'adventure/story/story-scenes.js'
+      - 'game-shell.js'
+jobs:
+  fair-evening:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install Chromium test dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/gotr-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/gotr-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/gotr-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Play the Bruno evening film, test normal city and retry once
+        run: node qa/free-walk-city/fair-evening-recovery-native.cjs
