@@ -36,13 +36,6 @@
   const MAZE_VIEW = {...VENUE_VIEW,distance:9.7,min:7.4,max:11.5,step:1.05};
   const PAVILION_VIEW = {...VENUE_VIEW,distance:8.8,min:6.4,max:11.2,step:.8};
   const lockedView = R => (R.maze?.active && R.mazeView) ? R.mazeView : R.pavilionView;
-  const EXHIBITS=[
-    ['belt','championLine',-.55,.40,-1.30],['poster','fair_posterLine',.02,.71,-1.45],
-    ['photo','fair_photoLine',.90,.71,-1.01],['gouache','fair_gouacheLine',1.36,.71,-.27],
-    ['portrait','fair_portraitLine',1.22,.71,.62],['trophiesA','fair_trophiesALine',-1.27,.51,-.38],
-    ['trophiesB','fair_trophiesBLine',-1.12,.51,.62],['statueA','fair_statueALine',.51,.91,-.87],
-    ['statueB','fair_statueBLine',.98,.72,.92]
-  ];
   const fairStory = R => R.plan?.step==='fair_kai'&&!R.opts?.arrivalReplay;
   function inExhibit(R,x,z,margin=0){
     const T=R.town,a=T?.map?.layout?.fairTentEntrance;if(!a)return false;
@@ -475,60 +468,25 @@
       const {id,copy}=R.thoughtBeat;
       const label=id.startsWith('fair_')?t(id):targetName(id);
       thoughtTitle.textContent=label;thought.setAttribute('aria-label',label);
-      thoughtSpeaker.textContent=t('championSpeaker');thoughtSpeech.textContent=t(copy);
+      const fallback=t('championSpeaker');
+      thoughtSpeaker.textContent=window.AdventureStory?.speakerName?.('fighter',lang(),fallback) ?? fallback;thoughtSpeech.textContent=t(copy);
       thoughtClose.setAttribute('aria-label',t('championClose'));
     }
     R.showThought=(id,copy)=>{
       R.thoughtBeat={id,copy};labelThought();thought.hidden=false;
       d.dataset.thought=id;
+      if(id.startsWith('fair_'))thought.dataset.caption='gallery';else delete thought.dataset.caption;
     };
-    R.hideThought=()=>{thought.hidden=true;R.thoughtBeat=null;delete d.dataset.thought;};
+    R.hideThought=()=>{thought.hidden=true;R.thoughtBeat=null;delete d.dataset.thought;delete thought.dataset.caption;};
     thoughtClose.onclick=R.hideThought;
-    const exhibitList=el('section','fw-exhibit-list');exhibitList.hidden=true;
-    const exhibitTitle=el('strong','fw-exhibit-list-title',t('championGallery'));
-    const exhibitItems=el('div','fw-exhibit-items');
-    const chooseExhibit=(item)=>{
-      if(!R.pavilionView||R.fairChoiceOpen)return;
-      const [id,copy]=item;R.showThought('fair_'+id,copy);
-      for(const b of exhibitItems.children)b.setAttribute('aria-pressed',String(b.dataset.exhibit===id));
-    };
-    for(const item of EXHIBITS){
-      const b=el('button','',t('fair_'+item[0]));b.type='button';b.dataset.exhibit=item[0];b.setAttribute('aria-pressed','false');
-      b.onclick=()=>chooseExhibit(item);exhibitItems.append(b);
-    }
-    exhibitList.append(exhibitTitle,exhibitItems);
-    R.setExhibits=on=>{
-      exhibitList.hidden=!on;
-      if(!on){for(const b of exhibitItems.children)b.setAttribute('aria-pressed','false');}
-    };
-    // Direct taps on display pieces select the same accessible exhibit controls.
-    let exhibitTap=null;
-    host.addEventListener('pointerdown',ev=>{exhibitTap=R.pavilionView?[ev.pointerId,ev.clientX,ev.clientY]:null;});
-    host.addEventListener('pointerup',ev=>{
-      if(!exhibitTap||exhibitTap[0]!==ev.pointerId||Math.hypot(ev.clientX-exhibitTap[1],ev.clientY-exhibitTap[2])>10||!R.pavilionView)return;
-      const T=R.town,a=T.map.layout.fairTentEntrance,S=T.S,box=host.getBoundingClientRect();
-      R.camera.updateMatrixWorld();
-      const point=new THREE.Vector3(),y=T.grid.height(a.x*S,a.z*S);
-      let best=null,dist=33;
-      for(const item of EXHIBITS){
-        const [,,dx,dy,dz]=item;
-        point.set((a.x+dx)*S,y+dy*S,(a.z+dz)*S).project(R.camera);
-        if(point.z< -1||point.z>1)continue;
-        const d=Math.hypot(ev.clientX-box.left-(point.x*.5+.5)*box.width,ev.clientY-box.top-(.5-point.y*.5)*box.height);
-        if(d<dist){best=item;dist=d;}
-      }
-      if(best)chooseExhibit(best);
-    });
     const fairGate=el('section','fw-fair-choice');fairGate.hidden=true;fairGate.setAttribute('role','dialog');fairGate.setAttribute('aria-modal','true');
     const gateTitle=el('p','',''),gateContinue=el('button','',''),gateStay=el('button','','');
     gateContinue.type=gateStay.type='button';fairGate.append(gateTitle,gateContinue,gateStay);
     function gateLabels(){
       gateTitle.textContent=t('fairGateQuestion');fairGate.setAttribute('aria-label',gateTitle.textContent);
       gateContinue.textContent=t('fairGateContinue');gateStay.textContent=t('fairGateStay');
-      exhibitTitle.textContent=t('championGallery');
-      for(const b of exhibitItems.children)b.textContent=t('fair_'+b.dataset.exhibit);
     }
-    const gateParts=[host,viewTools,nav,routeHelp,pad,keysHint,lookPad,shop,back,thought,exhibitList];
+    const gateParts=[host,viewTools,nav,routeHelp,pad,keysHint,lookPad,shop,back,thought];
     R.offerFairChoice=()=>{
       if(R.fairChoiceOpen||R.fairAccepted||R.busy||R.lost||R.cityMap||R.shopOpen||R.arcade?.active||R.arcade?.busy||R.maze?.active||R.maze?.pending)return;
       clear();release(null,true);setRun(false);R.s.walking=false;R.camVX=R.camVZ=0;
@@ -548,7 +506,7 @@
     });
     gateLabels();
     R.heard=new Set();
-    d.append(host, viewTools, nav, routeHelp, pad, keysHint, lookPad, shop, back, thought, exhibitList, fairGate, fade, notice); document.body.append(d);
+    d.append(host, viewTools, nav, routeHelp, pad, keysHint, lookPad, shop, back, thought, fairGate, fade, notice); document.body.append(d);
     d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.focus({ preventScroll: true });
     d.addEventListener('cancel', ev => { ev.preventDefault(); if(R.fairChoiceOpen)answerFairChoice(false);else if(R.cityMap)hideCityMap(true);else close('map'); });
     Object.assign(R, { d, host, goal, nav, arrow, dist, back, notice, fade, stick, thumb, glow, pad });
@@ -990,7 +948,6 @@
     if(!inside)return;
     roofVisible(R,inside.roof,true);R.pavilionView=null;
     if(R.thoughtBeat?.id.startsWith('fair_'))R.hideThought?.();
-    R.setExhibits?.(false);
     Object.assign(R,inside.prior);R.highCamera=0;R.camCandidateTime=0;
     if(!R.maze?.active)R.onPavilionView?.(false);
   }
@@ -1019,12 +976,26 @@
       return;
     }
     if(R.s.z<(a.z+.70)*S)R.fairVisited=true;
-    R.setExhibits?.(R.fairVisited&&!R.opts.arrivalReplay);
-    if(existing)return;
+    if(existing){
+      const next=R.fairVisited&&!R.opts.arrivalReplay&&!R.fairChoiceOpen&&!R.shopOpen&&!R.cityMap
+        ? Core().galleryExhibit(R.s.x/S-a.x,R.s.z/S-a.z,existing.activeCaption,existing.anchors) : null;
+      const id=next?.id??null;
+      if(id!==existing.activeCaption){
+        existing.activeCaption=id;
+        if(next)R.showThought?.('fair_'+id,next.copy);
+        else if(R.thoughtBeat?.id.startsWith('fair_'))R.hideThought?.();
+      }
+      return;
+    }
     const roof=T.map.group.getObjectByName('Crimson Big Top cutaway roof');
     if(!roof)return;
     const prior={yaw:R.yaw,camYaw:R.camYaw,camD:R.camD,camP:R.camP,camOffset:R.camOffset};
-    R.pavilionView={spec:PAVILION_VIEW,roof,prior,distance:PAVILION_VIEW.distance,target:PAVILION_VIEW.distance};
+    const anchors=Core().galleryAnchors((x,z)=>{
+      const px=(a.x+x)*S,pz=(a.z+z)*S;
+      return inExhibit(R,px,pz,-.10)&&T.grid.allowed(px,pz);
+    });
+    R.hideThought?.();
+    R.pavilionView={spec:PAVILION_VIEW,roof,prior,anchors,activeCaption:null,distance:PAVILION_VIEW.distance,target:PAVILION_VIEW.distance};
     R.releaseLook?.();R.keys.delete('KeyQ');R.keys.delete('KeyE');
     roofVisible(R,roof,false);R.onPavilionView?.(true);
   }
