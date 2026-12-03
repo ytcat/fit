@@ -42,3 +42,7 @@
 
 /* The subtitle text follows Hebrew without mirroring any film controls. */
 .dream-scene:lang(he) .dream-name,.dream-scene:lang(he) .dream-text{width:min(620px,100%);text-align:right}
+
+/* Recovery replaces the subtitle within the black bar; it never covers an actor. */
+.dream-scene[data-graphics-lost] .dream-sub{visibility:hidden}
+.dream-context-status:not([hidden]){position:absolute;z-index:2;inset-inline:16px;bottom:0;display:grid;place-items:center;box-sizing:border-box;height:var(--dream-bottom);max-width:34rem;margin:auto;padding:0 0 env(safe-area-inset-bottom);color:#f3f6fb;text-align:center;font-size:clamp(13px,3.7vw,17px);line-height:1.3}

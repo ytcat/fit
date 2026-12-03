@@ -667,7 +667,7 @@
     if (!e.fightIQDemo) e.fightIQDemo = R.hold = { frame() {} }; // walk-town-look: the arena is not drawn behind the loading cover
     R.camera = new THREE.PerspectiveCamera(FOV, 1, .1, 520);
     R.onLost = ev => { ev.preventDefault?.(); blur(); save(); paintNotice('lost'); R.lost = true; };
-    R.onRestored = () => { if (R.closed || !R.lost) return; R.lost = false; hideNotice(); e.lastPoseStamp = null; e.lastRenderStamp = null; window.dispatchEvent(new Event('resize')); };
+    R.onRestored = () => { if (R.closed || !R.lost) return; R.lost = false; if (R.busy && walk?.step === 'bag_drill') paintNotice('loading'); else hideNotice(); e.lastPoseStamp = null; e.lastRenderStamp = null; window.dispatchEvent(new Event('resize')); };
     e.renderer.domElement.addEventListener('webglcontextlost', R.onLost);
     e.renderer.domElement.addEventListener('webglcontextrestored', R.onRestored);
     window.dispatchEvent(new Event('resize'));
@@ -776,6 +776,26 @@
       takeCarry(town);
       R.center = new THREE.Vector3(R.s.x, R.groundY + .9, R.s.z); place(true);
       ring();
+      if (walk?.step === 'bag_drill') {
+        // Warm-up uses a one-pixel viewport and can leave the rest of the
+        // canvas blank. After Otto, submit a full street frame under the
+        // opaque cover and let it present before uncovering the controls.
+        // Keep movement, saves and arrival checks paused during this draw.
+        paintNotice('loading', 1);
+        const paint = () => new Promise(resolve => requestAnimationFrame(resolve));
+        const stillLoading = () => run === R && !R.closed && !R.lost && !contextLost(e.renderer);
+        await paint();
+        if (!stillLoading()) return false;
+        // The normal game step also sets the skinned street pose. Do that
+        // here without stepping movement, the clock or mission tickets.
+        try {
+          paintWalkerPose(R, 0);
+          R.blob.position.set(R.s.x, R.groundY + .03, R.s.z);
+          frame(0);
+        } catch (error) { console.warn('first street frame', error); return false; }
+        await paint();
+        if (!stillLoading()) return false;
+      }
       hideNotice(); fade.classList.remove('active'); R.busy = false; R.last.hud = -1; R.last.guide = -1; R.route = null;
       return true;
     }
@@ -1387,7 +1407,7 @@
       R.walkAmt = (R.walkAmt || 0) + ((R.s.walking ? 1 : 0) - (R.walkAmt || 0)) * (1 - Math.exp(-dt * 8));
       // The street duffel is supported by its skinned crossbody strap; both arms use the normal gait.
       // Otto's heavy bag still uses its explicit grip target and cinematics retain authored hand poses.
-      if (pose) { c.root.updateMatrixWorld(true); window.DreamPose?.civil?.(c, { t: R.poseT, dt, plant: true, dist: R.s.dist, walk: R.s.walking ? 1 : 0, streetRunning: R.autoRun || R.runOn || K.has('ShiftLeft') || K.has('ShiftRight'), ground: (x, z) => town.grid.height(x, z), reach: R.props?.reach?.('fighter', 100) || undefined, look: { yaw: 0, pitch: 0 } }); R.props?.frame(100, dt); }
+      if (pose) paintWalkerPose(R, dt);
       R.blob.position.set(R.s.x, R.groundY + .03, R.s.z);
       if (R.ringMesh) { const k = .5 + .5 * Math.sin(R.poseT * 4); R.ringMesh.material.opacity = .55 + .4 * k; R.ringMesh.scale.setScalar(1 + .08 * k); }
       place(false, dt);
@@ -1396,6 +1416,15 @@
       else if (!R.maze?.active && R.arrowPoint && R.arrow && !R.arrow.hidden) paintArrow(R);
       if (ms - R.last.save > 1000) { R.last.save = ms; save(); }
     }
+  }
+  function paintWalkerPose(R, dt) {
+    const c = R.rig, K = R.keys;
+    c.root.updateMatrixWorld(true);
+    window.DreamPose?.civil?.(c, { t: R.poseT, dt, plant: true, dist: R.s.dist, walk: R.s.walking ? 1 : 0,
+      streetRunning: R.autoRun || R.runOn || K.has('ShiftLeft') || K.has('ShiftRight'),
+      ground: (x, z) => R.town.grid.height(x, z), reach: R.props?.reach?.('fighter', 100) || undefined,
+      look: { yaw: 0, pitch: 0 } });
+    R.props?.frame(100, dt);
   }
   /** QA: walk with the stick held at (h, v) for the given seconds of game time, in 1/30 s steps, without drawing. */
   function qaWalk(h, v, seconds) {
