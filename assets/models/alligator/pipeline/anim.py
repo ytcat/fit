@@ -97,9 +97,11 @@ clip('Hit', [(1, G), (4, hit), (8, hit), (18, G)])
 # talk: jaw + small head motion, on the standing pose
 tk = []
 for f, a, h in ((1, 0, 0), (4, 16, 2), (7, 4, 0), (10, 20, -2), (14, 6, 1), (17, 24, 3), (21, 3, 0), (24, 14, -2), (28, 18, 1), (32, 2, 0), (36, 10, 2), (40, 0, 0)):
-    tk.append((f, {'Jaw': (a, 0, 0), 'Head': (h, 0, h * 1.5)}))
+    tk.append((f, {'Jaw': (a * 0.9, 0, 0), 'Head': (-a * 0.28 + h, 0, h * 1.5), 'Neck': (-a * 0.08, 0, 0)}))
 clip('Talk', tk)
-clip('Roar', [(1, REST), (8, {'Jaw': (34, 0, 0), 'Head': (-14, 0, 0), 'Neck': (-8, 0, 0), 'Chest': (-6, 0, 0)}), (30, {'Jaw': (30, 0, 0), 'Head': (-12, 0, 4), 'Neck': (-8, 0, 0), 'Chest': (-6, 0, 0)}), (40, REST)])
+ROAR = {'Jaw': (30, 0, 0), 'Head': (-20, 0, 0), 'Neck': (-9, 0, 0), 'Chest': (-5, 0, 0)}
+clip('Roar', [(1, REST), (4, {'Jaw': (3, 0, 0), 'Head': (4, 0, 0)}), (11, ROAR), (30, {'Jaw': (27, 0, 0), 'Head': (-18, 0, 4), 'Neck': (-9, 0, 0), 'Chest': (-5, 0, 0)}), (42, REST)])
+TALKP = {'Jaw': (17, 0, 0), 'Head': (-5, 0, 0)}
 apply(REST, 1, key=False)
 # blink morph clip
 key = o.data.shape_keys; key.animation_data_create()
@@ -123,11 +125,15 @@ if RDIR:
         cam.location = loc; d = Vector(tgt) - Vector(loc); cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
         sc.render.filepath = os.path.join(RDIR, name + '.png'); bpy.ops.render.render(write_still=True)
     F = ((2.6, -4.6, 1.5), (0, 0, 1.0)); S = ((-5.2, -0.6, 1.3), (0, -0.1, 1.0))
-    shot('guard', *F, G); shot('guard_side', *S, G); shot('jab', *S, jab); shot('jab_f', *F, jab); shot('cross', *F, cross); shot('cross_s', *S, cross); shot('hook', *F, hook); shot('block', *F, block)
+    if not os.environ.get('MOUTHONLY'):
+        shot('guard', *F, G); shot('guard_side', *S, G); shot('jab', *S, jab); shot('jab_f', *F, jab); shot('cross', *F, cross); shot('cross_s', *S, cross); shot('hook', *F, hook); shot('block', *F, block)
     if os.environ.get('POSEONLY'):
         sys.exit()
     HS = ((-1.6, -1.0, 1.9), (0, -0.45, 1.84))
-    shot('mouth_closed', *HS); shot('mouth_open', *HS, {'Jaw': (26, 0, 0)}); shot('blink', (-0.9, -1.2, 2.15), (-0.09, -0.41, 1.93), None, 1.0); shot('eye_open', (-0.9, -1.2, 2.15), (-0.09, -0.41, 1.93))
+    shot('mouth_closed', *HS); shot('mouth_talk', *HS, TALKP); shot('mouth_roar', (-1.7, -1.1, 1.95), (0, -0.45, 1.88), ROAR); shot('mouth_front', (0.55, -2.3, 1.72), (0, -0.5, 1.86), ROAR); shot('mouth_34', (-1.0, -2.0, 2.0), (0, -0.5, 1.87), ROAR); shot('closed_below', (-1.0, -1.7, 1.55), (0, -0.5, 1.8)); shot('closed_front', (0.5, -2.3, 1.85), (0, -0.5, 1.82))
+    if os.environ.get('MOUTHONLY'):
+        sys.exit()
+    shot('blink', (-0.9, -1.2, 2.15), (-0.09, -0.41, 1.93), None, 1.0); shot('eye_open', (-0.9, -1.2, 2.15), (-0.09, -0.41, 1.93))
     apply(REST, 1, key=False); kb.value = 0
 for ob in list(bpy.data.objects):
     if ob.type in ('LIGHT', 'CAMERA'):

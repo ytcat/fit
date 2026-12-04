@@ -12,7 +12,7 @@ for v in me.vertices:
     v.co.x += XC
 _eyes = [Vector((sg * 0.095, -0.41, 1.95)) for sg in (1, -1)]
 dg = o.vertex_groups.new(name='dec')
-keep = [v.index for v in me.vertices if min((v.co - c).length for c in _eyes) < 0.07 or (v.co.y < -0.27 and 1.74 < v.co.z < 1.90)]
+keep = [v.index for v in me.vertices if min((v.co - c).length for c in _eyes) < 0.07 or (v.co.y < -0.27 and 1.74 < v.co.z < 1.92)]
 dg.add([v.index for v in me.vertices], 1.0, 'REPLACE'); dg.add(keep, 0.0, 'REPLACE')
 d = o.modifiers.new('d', 'DECIMATE'); d.ratio = TRIS / len(me.polygons); d.vertex_group = 'dec'; d.vertex_group_factor = 1000.0; bpy.ops.object.modifier_apply(modifier='d')
 o.vertex_groups.clear()
@@ -34,107 +34,58 @@ mm = bpy.data.materials.new('mouth'); mm.use_nodes = True
 mb = mm.node_tree.nodes['Principled BSDF']; mb.inputs['Base Color'].default_value = (0.30, 0.07, 0.07, 1); mb.inputs['Roughness'].default_value = 0.45
 me.materials.append(mm)
 
-# ---------- mouth cut ----------
-P0 = Vector((0, -0.50, 1.817)); PN = Vector((0, -0.025, 0.41)).normalized()      # mouth plane (from the side-view teeth line)
-HINGE_Y = -0.30
+
+# ---------- mouth atlas texture ----------
+from PIL import Image as PImage
+_rng = np.random.default_rng(3); _T = 512
+_bands = [((0.62, 0.36, 0.33), (0.86, 0.66, 0.58)),      # 0 gum
+          ((0.36, 0.10, 0.11), (0.80, 0.45, 0.43)),      # 1 palate / floor
+          ((0.05, 0.01, 0.01), (0.36, 0.09, 0.10)),      # 2 throat
+          ((0.62, 0.30, 0.30), (0.88, 0.60, 0.55)),      # 3 tongue
+          ((0.62, 0.50, 0.32), (0.97, 0.95, 0.88))]      # 4 teeth (root -> tip)
+_im = np.zeros((_T, _T, 3), np.float32); _vv = np.linspace(0, 1, _T)[:, None, None]
+for _b, (_c0, _c1) in enumerate(_bands):
+    _x0, _x1 = int(_b * _T / 5), int((_b + 1) * _T / 5)
+    _im[:, _x0:_x1] = np.array(_c0) * (1 - _vv) + np.array(_c1) * _vv
+_im += _rng.normal(0, 0.012, (_T, _T, 1)).astype(np.float32)
+PImage.fromarray((np.clip(_im, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)[::-1]).save(W + 'mouth.png')
+mtx = mm.node_tree.nodes.new('ShaderNodeTexImage'); mtx.image = bpy.data.images.load(W + 'mouth.png')
+mm.node_tree.links.new(mtx.outputs['Color'], mb.inputs['Base Color']); mb.inputs['Roughness'].default_value = 0.32
+mm.use_backface_culling = False
+
+
+def MUV(band, v):
+    return ((band + 0.5) / 5.0, float(np.clip(v, 0.02, 0.98)))
+
+
+# ---------- mouth cut along the real lip line ----------
+KY = np.array([-0.76, -0.60, -0.575, -0.545, -0.50, -0.45, -0.40, -0.37])     # traced from the side-view texture
+KZ = np.array([1.787, 1.783, 1.795, 1.818, 1.824, 1.834, 1.850, 1.865])
+HINGE_Y = float(KY[-1]); PIVOT = Vector((0, -0.30, 1.86))
 EYES = [Vector((s * 0.095, -0.41, 1.95)) for s in (1, -1)]
+UP = Vector((0, 0, 1))
+fz = lambda y: float(np.interp(y, KY, KZ))
+sd = lambda p: p.z - fz(p.y)
 bm = bmesh.new(); bm.from_mesh(me)
-reg = [f for f in bm.faces if f.calc_center_median().y < HINGE_Y and 1.70 < f.calc_center_median().z < 1.93]
-geom = list({e for f in reg for e in f.edges}) + list({v for f in reg for v in f.verts}) + reg
-r = bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-6, plane_co=P0, plane_no=PN, clear_inner=False, clear_outer=False)
-cut = [e for e in r['geom_cut'] if isinstance(e, bmesh.types.BMEdge)]
+
+
+def region(ya, yb):
+    fs = [f for f in bm.faces if ya < f.calc_center_median().y < yb and abs(sd(f.calc_center_median())) < 0.05]
+    return list({e for f in fs for e in f.edges}) + list({v for f in fs for v in f.verts}) + fs
+
+
+for y in list(KY[1:]):
+    bmesh.ops.bisect_plane(bm, geom=region(y - 0.03, y + 0.03), dist=1e-6, plane_co=(0, float(y), 0), plane_no=(0, 1, 0), clear_inner=False, clear_outer=False)
+cut = []
+for i in range(len(KY) - 1):
+    dy, dz = KY[i + 1] - KY[i], KZ[i + 1] - KZ[i]
+    r = bmesh.ops.bisect_plane(bm, geom=region(KY[i], KY[i + 1]), dist=1e-6, plane_co=(0, float(KY[i]), float(KZ[i])), plane_no=Vector((0, -dz, dy)).normalized(), clear_inner=False, clear_outer=False)
+    cut += [e for e in r['geom_cut'] if isinstance(e, bmesh.types.BMEdge)]
+cut = [e for e in set(cut) if e.is_valid and all(abs(sd(v.co)) < 2e-4 for v in e.verts) and max(v.co.y for v in e.verts) <= HINGE_Y + 1e-5]
 print('cut edges', len(cut))
 bmesh.ops.split_edges(bm, edges=cut)
-bm.verts.ensure_lookup_table(); bm.edges.ensure_lookup_table(); bm.faces.ensure_lookup_table()
-sd = lambda p: (p - P0).dot(PN)
-lower_v, upper_v = set(), set()
-for f in bm.faces:
-    c = f.calc_center_median()
-    if c.y < HINGE_Y + 0.02 and 1.66 < c.z < 1.95:
-        (lower_v if sd(c) < 0 else upper_v).update(v.index for v in f.verts)
-caps = {}
-for side in (1, -1):
-    be = [e for e in bm.edges if e.is_boundary and all(abs(sd(v.co)) < 1e-4 for v in e.verts) and (sd(e.link_faces[0].calc_center_median()) > 0) == (side > 0)]
-    vs = list({v for e in be for v in e.verts})
-    cen = sum((v.co for v in vs), Vector()) / len(vs)
-    cv = bm.verts.new(cen + PN * (0.012 * side))        # palate / floor slightly domed away from the gap
-    newf = []
-    for e in be:
-        try:
-            newf.append(bm.faces.new((cv, e.verts[0], e.verts[1])))
-        except ValueError:
-            pass
-    ends = sorted(vs, key=lambda v: -v.co.y)[:40]
-    a = max(ends, key=lambda v: v.co.x); b = min(ends, key=lambda v: v.co.x)
-    try:
-        newf.append(bm.faces.new((cv, a, b)))
-    except ValueError:
-        pass
-    for f in newf:
-        f.material_index = 1; f.smooth = True
-    caps[side] = (cv, newf); print('cap', side, len(be), 'edges, hinge x', round(a.co.x, 3), round(b.co.x, 3), 'y', round(a.co.y, 3))
-bm.verts.index_update()
-lower_v.add(caps[-1][0].index); upper_v.add(caps[1][0].index)
-cap_faces = set(f for s in caps for f in caps[s][1])
-# local refinement around the eyes so the blink has vertices to move
-ee = [e for e in bm.edges if any((0.5 * (e.verts[0].co + e.verts[1].co) - c).length < 0.065 for c in EYES)]
 bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
-bm.faces.ensure_lookup_table()
-other = [f for f in bm.faces if f.material_index == 0]
-bmesh.ops.recalc_face_normals(bm, faces=other)
-# cap normals: upper cap faces look down (-PN), lower look up (+PN)
-for f in bm.faces:
-    if f.material_index == 1:
-        up = f.normal.dot(PN) > 0
-        is_upper = sd(f.calc_center_median()) > 0
-        if up == is_upper:
-            f.normal_flip()
-lower_idx = np.zeros(len(bm.verts), bool); upper_idx = np.zeros(len(bm.verts), bool)
-lay = bm.verts.layers.int.new('jawside')
-bm.verts.ensure_lookup_table()
 bm.to_mesh(me); bm.free(); me.update()
-print('tris after cut', len(me.polygons), 'verts', len(me.vertices))
-co = np.array([v.co[:] for v in me.vertices])
-# re-derive jaw side geometrically from faces (indices changed by subdivide)
-low = np.zeros(len(co), bool); upp = np.zeros(len(co), bool)
-for p in me.polygons:
-    c = Vector(p.center)
-    if c.y < HINGE_Y + 0.02 and 1.66 < c.z < 1.95:
-        (low if (sd(c) < 0) else upp)[list(p.vertices)] = True
-low &= ~upp | (np.abs((co - np.array(P0)) @ np.array(PN)) < 1e-4)
-# vertices exactly on the plane belong to the side of their non-cap faces
-onpl = np.abs((co - np.array(P0)) @ np.array(PN)) < 1e-4
-side_acc = np.zeros(len(co))
-for p in me.polygons:
-    if p.material_index == 0:
-        s = 1 if sd(Vector(p.center)) > 0 else -1
-        for vi in p.vertices:
-            if onpl[vi]:
-                side_acc[vi] += s
-for p in me.polygons:           # cap centre vertices
-    if p.material_index == 1:
-        for vi in p.vertices:
-            if not onpl[vi]:
-                side_acc[vi] = 1 if sd(Vector(me.vertices[vi].co)) > 0 else -1; onpl[vi] = True
-low[onpl] = side_acc[onpl] < 0; upp[onpl] = side_acc[onpl] > 0
-
-# ---------- blink morph ----------
-o.shape_key_add(name='Basis'); kb = o.shape_key_add(name='Blink'); kb.value = 0
-nv = np.array([v.normal[:] for v in me.vertices])
-RT, RL, RO = 0.016, 0.030, 0.050
-moved = 0
-for c in EYES:
-    i0 = np.argmin(np.linalg.norm(co - np.array(c), axis=1)); e = co[i0]; n = nv[np.linalg.norm(co - e, axis=1) < 0.03].mean(0); n /= np.linalg.norm(n)
-    u = np.array((0, 0, 1.0)) - n * n[2]; u /= np.linalg.norm(u); v = np.cross(n, u)
-    dl = co - e; t = dl @ u; s = np.abs(dl @ v); near = (np.linalg.norm(dl, axis=1) < 0.075) & (co[:, 2] > 1.85)
-    t2 = np.where(t < -RT, t, np.where(t < RT, -RT + (t + RT) * 0.06, -RT + 0.12 * RT + (t - RT) * (RO + RT - 0.12 * RT) / (RO - RT)))
-    t2 = np.where(t > RO, t, t2)
-    w = np.clip((RO - s) / (RO - RL), 0, 1); w = w * w * (3 - 2 * w)
-    disp = ((t2 - t) * w)[:, None] * u[None]
-    for i in np.nonzero(near & (np.abs(t2 - t) * w > 1e-5))[0]:
-        kb.data[i].co = Vector(co[i] + disp[i]); moved += 1
-    print('eye at', e.round(3), 'normal', n.round(2))
-print('blink verts', moved)
 
 # ---------- skeleton ----------
 J = {
@@ -143,7 +94,7 @@ J = {
     'Chest': ((0, -0.12, 1.38), (0, -0.10, 1.58), 'Spine'),
     'Neck': ((0, -0.10, 1.58), (0, -0.15, 1.72), 'Chest'),
     'Head': ((0, -0.15, 1.72), (0, -0.25, 1.98), 'Neck'),
-    'Jaw': ((0, -0.29, 1.83), (0, -0.68, 1.79), 'Head'),
+    'Jaw': ((0, -0.30, 1.86), (0, -0.68, 1.78), 'Head'),
 }
 for s, n in ((1, 'L'), (-1, 'R')):
     J['Shoulder.' + n] = ((s * 0.10, -0.10, 1.55), (s * 0.36, -0.10, 1.53), 'Chest')
@@ -206,27 +157,198 @@ if not ok:
         for k, w in zip(top[i], ws):
             if w > 0.01:
                 o.vertex_groups[names[k]].add([i], float(w), 'REPLACE')
-# jaw / head override in the snout
+
+# ---------- jaw / head weights in the snout ----------
+co = np.array([v.co[:] for v in me.vertices])
+SD = co[:, 2] - np.interp(co[:, 1], KY, KZ)
+low = np.zeros(len(co), bool); upp = np.zeros(len(co), bool)
+for p in me.polygons:
+    c = Vector(p.center)
+    if c.y < -0.32 and 1.70 < c.z < 1.96:
+        (low if sd(c) < 0 else upp)[list(p.vertices)] = True
+both = low & upp
 vg = {g.name: g for g in o.vertex_groups}
-snout = np.nonzero(low | upp)[0]
-for i in snout:
-    y = co[i, 1]; t = np.clip((HINGE_Y - y) / 0.10, 0, 1); wj = float(t * t * (3 - 2 * t)) if low[i] else 0.0
-    blend = float(np.clip((HINGE_Y + 0.02 - y) / 0.06, 0, 1))        # fade the override in behind the hinge
-    if blend <= 0:
-        continue
+ji, hi = vg['Jaw'].index, vg['Head'].index
+for i in np.nonzero(low | upp)[0]:
+    y = co[i, 1]; t = float(np.clip((-0.34 - y) / 0.07, 0, 1)); t = t * t * (3 - 2 * t)
+    wj = t * (0.5 if both[i] else (1.0 if low[i] else 0.0))
+    blend = float(np.clip((-0.32 - y) / 0.05, 0, 1))
     old = {g.group: g.weight for g in me.vertices[i].groups}
     for gi, w in old.items():
         o.vertex_groups[gi].add([int(i)], w * (1 - blend), 'REPLACE')
-    vg['Jaw'].add([int(i)], wj * blend + (old.get(vg['Jaw'].index, 0) * (1 - blend) if low[i] else 0), 'REPLACE')
-    vg['Head'].add([int(i)], (1 - wj) * blend + old.get(vg['Head'].index, 0) * (1 - blend), 'REPLACE')
-ji, hi = vg['Jaw'].index, vg['Head'].index
+    oj = old.get(ji, 0) if low[i] else 0.0
+    vg['Jaw'].add([int(i)], wj * blend + oj * (1 - blend), 'REPLACE')
+    vg['Head'].add([int(i)], (1 - wj) * blend + (old.get(hi, 0) + old.get(ji, 0) - oj) * (1 - blend), 'REPLACE')
 for v in me.vertices:          # bone heat leaks jaw weight onto the upper head (eyes, snout top): give it back to the head
     if not low[v.index]:
         w = {g.group: g.weight for g in v.groups}
         if w.get(ji, 0) > 0:
             vg['Head'].add([v.index], w.get(hi, 0) + w[ji], 'REPLACE'); vg['Jaw'].remove([v.index])
+
+# ---------- mouth interior: gums, palate, floor, throat, tongue, teeth ----------
+bm = bmesh.new(); bm.from_mesh(me)
+dl = bm.verts.layers.deform.verify(); uvl = bm.loops.layers.uv.verify()
+bm.verts.ensure_lookup_table(); bm.edges.ensure_lookup_table()
+Y_TIP = min(v.co.y for v in bm.verts if v.co.z > 1.7)
+
+
+def NV(p, bone):
+    v = bm.verts.new(p); v[dl][bone] = 1.0; return v
+
+
+def NF(vs, band, vvals, want):
+    vs = list(vs)
+    if len(set(vs)) < 3:
+        return
+    vv = [vvals[i] for i, x in enumerate(vs) if x not in vs[:i]]; vs = [x for i, x in enumerate(vs) if x not in vs[:i]]
+    try:
+        f = bm.faces.new(vs)
+    except ValueError:
+        return
+    f.normal_update()
+    if f.normal.dot(want) < 0:
+        f.normal_flip(); 
+    f.material_index = 1; f.smooth = True
+    m = {x: val for x, val in zip(vs, vv)}
+    for l in f.loops:
+        l[uvl].uv = MUV(band, m[l.vert])
+
+
+chains = {}
+for side in (1, -1):
+    be = [e for e in bm.edges if e.is_boundary and all(abs(sd(v.co)) < 3e-4 for v in e.verts) and (sd(e.link_faces[0].calc_center_median()) > 0) == (side > 0)]
+    adj = {}
+    for e in be:
+        a, b = e.verts; adj.setdefault(a, []).append(b); adj.setdefault(b, []).append(a)
+    ends = [v for v, n in adj.items() if len(n) == 1]
+    best = []
+    for st in ends:
+        ch = [st]; prev = None
+        while True:
+            nx = [n for n in adj[ch[-1]] if n is not prev and n not in ch[-3:]]
+            if not nx:
+                break
+            prev = ch[-1]; ch.append(nx[0])
+            if len(ch) > len(adj) + 5:
+                break
+        if len(ch) > len(best):
+            best = ch
+    if best[0].co.x < best[-1].co.x:
+        best.reverse()                      # start at +x hinge end
+    chains[side] = best; print('lip chain', side, len(best), 'of', len(adj), 'ends', len(ends), [round(c, 3) for c in best[0].co], [round(c, 3) for c in best[-1].co])
+
+
+def inward(p):
+    c = Vector((0, min(max(p.y, Y_TIP + 0.045), HINGE_Y + 0.05), p.z)); d = c - p; d.z = 0
+    L = d.length; return (d / L if L > 1e-6 else Vector((0, 1, 0))), L
+
+
+back = {}
+tooth_sites = {}
+for side in (1, -1):
+    bone = hi if side > 0 else ji
+    ch = chains[side]; N = len(ch)
+    DEPTH = 0.022 if side > 0 else 0.026
+    r0 = ch; r1, r2, r3 = [], [], []; FL = 1.0 if side > 0 else 0.62
+    for v in ch:
+        p = v.co; d, L = inward(p); k = float(np.clip(L / 0.035, 0, 1))
+        hfade = float(np.clip((HINGE_Y - p.y) / 0.03, 0.25, 1))
+        r1.append(NV(p + d * min(0.013, 0.40 * L), bone))
+        r2.append(NV(p + d * min(0.022, 0.62 * L) + UP * (side * DEPTH * k * hfade), bone))
+        r3.append(NV(p + d * min(0.045, 0.80 * L) + UP * (side * DEPTH * 1.25 * k * hfade), bone))
+    want_c = lambda a: (inward(a.co)[0] * 0.6 - UP * side).normalized()
+    for k in range(N - 1):
+        NF((r0[k], r0[k + 1], r1[k + 1], r1[k]), 0, (0.75, 0.75, 0.9, 0.9), -UP * side)
+        NF((r1[k], r1[k + 1], r2[k + 1], r2[k]), 1 if True else 0, (0.95, 0.95, 0.6 * FL, 0.6 * FL), want_c(r1[k]))
+        NF((r2[k], r2[k + 1], r3[k + 1], r3[k]), 1, (0.6 * FL, 0.6 * FL, 0.42 * FL, 0.42 * FL), want_c(r2[k]))
+    for k in range(N // 2):
+        a, b, c, d_ = r3[k], r3[k + 1], r3[N - 2 - k], r3[N - 1 - k]
+        dark = lambda v: 0.42 * FL * float(np.clip((HINGE_Y + 0.03 - v.co.y) / 0.24, 0.2, 1))
+        NF((a, b, c, d_), 1, (dark(a), dark(b), dark(c), dark(d_)), -UP * side)
+    back[side] = [r0[0], r1[0], r2[0], r3[0], r3[N - 1], r2[N - 1], r1[N - 1], r0[N - 1]]
+    # tooth sites: resample the lip chain by arc length
+    P = np.array([v.co[:] for v in ch]); seg = np.linalg.norm(np.diff(P, axis=0), axis=1); s = np.concatenate([[0], np.cumsum(seg)])
+    SP = 0.021
+    sv = np.arange(0.035 + (0 if side > 0 else SP / 2), s[-1] - 0.035, SP)
+    tooth_sites[side] = [(Vector(np.array([np.interp(x, s, P[:, j]) for j in range(3)])), x / s[-1]) for x in sv]
+# throat: joins the back edges of palate and floor
+ub, lb = back[1], back[-1]
+for k in range(len(ub) - 1):
+    NF((ub[k], ub[k + 1], lb[k + 1], lb[k]), 2, (0.5, 0.5, 0.2, 0.2), Vector((0, -1, 0)))
+# tongue (broad, flat, attached to the floor like a real alligator's)
+lowP = np.array([v.co[:] for v in chains[-1]]); o_ = np.argsort(lowP[:, 1]); hw_y = lowP[o_, 1]; hw_x = np.abs(lowP[o_, 0])
+hwf = lambda y: float(np.interp(y, hw_y, np.maximum.accumulate(hw_x)))
+ys = np.linspace(HINGE_Y - 0.005, Y_TIP + 0.085, 12); rings = []
+for i, y in enumerate(ys):
+    t = i / (len(ys) - 1); taper = float(np.sin(np.pi * np.clip(0.12 + 0.88 * t, 0, 1)) ** 0.5) if t > 0.75 else 1.0
+    w = max(0.012, (hwf(y) - 0.030) * 0.78 * taper); h = 0.027 * (1 - 0.5 * t)
+    zf = fz(y) - 0.026 * 1.25 * float(np.clip((HINGE_Y - y) / 0.03, 0.25, 1)) - 0.002
+    ring = []
+    for a in np.linspace(0, np.pi, 9):
+        groove = 1 - 0.18 * np.exp(-((a - np.pi / 2) / 0.25) ** 2)
+        ring.append(NV(Vector((w * np.cos(a), y, zf + h * np.sin(a) * groove)), ji))
+    rings.append(ring)
+for i in range(len(rings) - 1):
+    for k in range(8):
+        a, b, c, d_ = rings[i][k], rings[i][k + 1], rings[i + 1][k + 1], rings[i + 1][k]
+        cen = (a.co + c.co) / 2; want = Vector((cen.x, 0, 0.03)).normalized()
+        sh = lambda v: 0.35 + 0.6 * float(np.clip((v.co.z - (fz(v.co.y) - 0.035)) / 0.02, 0, 1))
+        NF((a, b, c, d_), 3, (sh(a), sh(b), sh(c), sh(d_)), want)
+tipc = NV(sum((v.co for v in rings[-1]), Vector()) / 9 + Vector((0, -0.006, 0)), ji)
+for k in range(8):
+    NF((rings[-1][k], rings[-1][k + 1], tipc), 3, (0.6, 0.6, 0.6), Vector((0, -1, 0.3)).normalized())
+# teeth: cones rooted in the gum shelf just inside the lip, pointing into the gap, slightly inward
+ntooth = 0
+for side in (1, -1):
+    bone = hi if side > 0 else ji
+    for n, (p, u) in enumerate(tooth_sites[side]):
+        d, L = inward(p)
+        if L < 0.012:
+            continue
+        front = float(np.exp(-((u - 0.5) / 0.16) ** 2))                      # chain midpoint = snout tip
+        big = 1.0 + 0.55 * (n % 4 == 1) + 0.35 * front
+        h = (0.0125 if side > 0 else 0.0105) * big * (0.85 + 0.3 * _rng.random())
+        rad = 0.0034 + 0.16 * h
+        base = p + d * min(0.0085, 0.45 * L) + UP * (side * 0.002)
+        ax = (-UP * side + d * 0.22).normalized()
+        t1 = ax.cross(Vector((0.3, 0.9, 0.1))).normalized(); t2 = ax.cross(t1)
+        K = 7
+        rb = [NV(base + (t1 * np.cos(a) + t2 * np.sin(a)) * rad, bone) for a in np.linspace(0, 2 * np.pi, K, endpoint=False)]
+        rm = [NV(base + ax * (h * 0.55) + d * (h * 0.04) + (t1 * np.cos(a) + t2 * np.sin(a)) * rad * 0.62, bone) for a in np.linspace(0, 2 * np.pi, K, endpoint=False)]
+        tip = NV(base + ax * h + d * (h * 0.12), bone)
+        for k in range(K):
+            k2 = (k + 1) % K
+            wdir = (rb[k].co + rb[k2].co) / 2 - base
+            NF((rb[k], rb[k2], rm[k2], rm[k]), 4, (0.05, 0.05, 0.6, 0.6), wdir.normalized())
+            NF((rm[k], rm[k2], tip), 4, (0.6, 0.6, 0.97), wdir.normalized())
+        ntooth += 1
+print('teeth', ntooth)
+bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+bm.to_mesh(me); bm.free(); me.update()
+co = np.array([v.co[:] for v in me.vertices])
+print('tris with mouth', len(me.polygons), 'mouth tris', sum(1 for p in me.polygons if p.material_index == 1))
+
+# ---------- blink morph ----------
+o.shape_key_add(name='Basis'); kb = o.shape_key_add(name='Blink'); kb.value = 0
+nv = np.array([v.normal[:] for v in me.vertices])
+RT, RL, RO = 0.016, 0.030, 0.050
+moved = 0
+for c in EYES:
+    i0 = np.argmin(np.linalg.norm(co - np.array(c), axis=1)); e = co[i0]; n = nv[np.linalg.norm(co - e, axis=1) < 0.03].mean(0); n /= np.linalg.norm(n)
+    u = np.array((0, 0, 1.0)) - n * n[2]; u /= np.linalg.norm(u); v = np.cross(n, u)
+    dl = co - e; t = dl @ u; s = np.abs(dl @ v); near = (np.linalg.norm(dl, axis=1) < 0.075) & (co[:, 2] > 1.85)
+    t2 = np.where(t < -RT, t, np.where(t < RT, -RT + (t + RT) * 0.06, -RT + 0.12 * RT + (t - RT) * (RO + RT - 0.12 * RT) / (RO - RT)))
+    t2 = np.where(t > RO, t, t2)
+    w = np.clip((RO - s) / (RO - RL), 0, 1); w = w * w * (3 - 2 * w)
+    disp = ((t2 - t) * w)[:, None] * u[None]
+    for i in np.nonzero(near & (np.abs(t2 - t) * w > 1e-5))[0]:
+        kb.data[i].co = Vector(co[i] + disp[i]); moved += 1
+    print('eye at', e.round(3), 'normal', n.round(2))
+print('blink verts', moved)
+
+
 o.name = 'Alligator'
 for p in me.polygons:
     p.use_smooth = True
 bpy.ops.wm.save_as_mainfile(filepath=W + 'rig.blend')
-print('saved rig', len(me.polygons), 'tris', len(arm.data.bones), 'bones', 'jaw verts', int(low.sum()))
+print('saved rig', len(me.polygons), 'tris', len(arm.data.bones), 'bones')

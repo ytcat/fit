@@ -76,6 +76,7 @@ Claude adds one line per task: date, what was done, branch@SHA, the checks run, 
 - **2026-12-04** — Alligator boxer character assets added in `assets/models/alligator/` on `claude/kind-wright-xjli0v` (rigged GLB + FBX, static GLB, pose sheet, build scripts; see its README).
   - Checks: GLB parsed (10 animations, 26 joints, `Blink` morph, 61k triangles); poses rendered. Not imported into the game or an engine; no game code changed.
   - Status: assets only, for the owner to try with ChatGPT. Known limits are listed in the README.
+  - Update, same day: mouth rebuilt after owner feedback (lip-line cut, hollow interior, tongue, 71 teeth, jaw + head-lift opening). Checked by parsing the GLB and by close-up renders (`mouth.jpg`).
 - **2026-11-28** — Handoff to ChatGPT.
   - Merged `main` (v1.99) into `claude/ecstatic-clarke-9as2ak`.
   - Added GOTR-0132…0139 to the backlog; set GOTR-0128/0130/0131 to live in v1.99 and GOTR-0129 to WIP.
