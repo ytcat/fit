@@ -7,6 +7,8 @@ v1.0 is the build found on 2026-11-10 before this series (`180ecef`). Times are 
 
 | Version | Published | Commit | What changed |
 |---|---|---|---|
+| v2.22.13 | 2026-12-04 (DEV) | Docks cinematic | Sculpted Rourke with an animated, connected jaw and cheek in the Docks introduction. The fight and reward scenes are unchanged. |
+| v2.22.12 | 2026-12-04 (DEV, live) | `47c9884` | City movement and turn improvements. |
 | v2.22.11 | 2026-12-04 (DEV, live) | [PR #120](https://github.com/ytcat/fit/pull/120) `7a8e2bf` | Prevent stale fight and training overlays over the story prompts before and after Brick and before Old Bag. [Public opening](https://github.com/ytcat/fit/actions/runs/47269377398/job/144827939933) passed. |
 | v2.22.10 | 2026-12-04 (DEV, live) | [PR #119](https://github.com/ytcat/fit/pull/119) `43dc389` | Recover the same city return after the Market reward film with a safe retry and preserved wallet/goal. [Public Retry](https://github.com/ytcat/fit/actions/runs/47265268395/job/144814234137) passed. |
 | v2.22.9 | 2026-12-04 (DEV, live) | [PR #118](https://github.com/ytcat/fit/pull/118) `af8b2de0` | Retain a manually set camera pitch while walking, soften small joystick movements, and show the selected name in street dialogue. [Public opening and touch](https://github.com/ytcat/fit/actions/runs/47245780940/job/144750706804) passed after an unchanged menu resource recovered from HTTP 503. |
