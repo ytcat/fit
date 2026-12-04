@@ -61,12 +61,12 @@ const settle = p=>p.waitForFunction(()=>DreamScenes.debug?.phase==='play'&&Dream
   await p.unroute('**/rourke-docks.glb*');
   await p.evaluate(()=> {
     const g=ringfighterGame, ctx={store:g.store,startTraining:g.startTraining,startFight:g.startFight,
-      change:a=>{const r=g.store.gameAction(a);if(r.ok)g.apply?.();return r.ok;}};
+      change:async a=>{const r=await (g.store.actionAsync?.(a)??g.store.gameAction(a));if(r.ok)g.apply?.();return r.ok;}};
     const started=AdventureOldTown.before(ctx,'docks_fight',{force:true,walked:true,chapterShown:true});
     if(!started)throw Error('Cannot start Docks story path');
   });
   await settle(p);
-  await p.evaluate(()=>{const r=DreamScenes.debug,step=r.frame;r.frame=()=>{};r.seek(24);step(.016);});
+  await p.evaluate(()=>{const r=DreamScenes.debug,step=r.frame;r.frame=()=>{};r.seek(24);step(.016);window.doRourkeDraw=true;});
   await p.waitForFunction(()=>AdventureOldTown.run?.id==='docks_fight' && app.engine.arena?.fightView?.storyFight,null,{timeout:130000});
   assert.equal(await p.evaluate(()=>!!DreamScenes.debug),false);
   assert.equal(errors.length,0);
