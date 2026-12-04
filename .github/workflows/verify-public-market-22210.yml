@@ -1,0 +1,32 @@
+name: Public DEV Market recovery check
+on:
+  push:
+    branches: [wip/verify-public-market-22210]
+permissions:
+  contents: read
+jobs:
+  public-market:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: |
+          dir="$RUNNER_TEMP/gotr-tools"
+          npm install --prefix "$dir" --no-save playwright@1.56.1
+          "$dir/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$dir/node_modules" >> "$GITHUB_ENV"
+      - name: Verify exact 2.22.10 public recovery using a disposable touch profile
+        run: |
+          mkdir -p "$RUNNER_TEMP/market-proof"
+          QA_PROOF_DIR="$RUNNER_TEMP/market-proof" node qa/free-walk-city/_public-market.cjs --reload-fault
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-22210-market-retry
+          path: ${{ runner.temp }}/market-proof
+          retention-days: 7
