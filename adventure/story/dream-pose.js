@@ -237,6 +237,14 @@
         else { // walk-gait: in the last third of the swing the spot it comes down on moves with the body but no longer turns with it (a sharp turn swung it round the body: the foot swept sideways as it touched down)
           let dd = d; if (k > .66) { const ry = worldYaw(0); if (S.fy == null) S.fy = ry; const da = wrapA(ry - S.fy) * smooth((k - .66) / .34); if (Math.abs(da) > 1e-4) { const ox = d.x - o.x, oz = d.z - o.z, cs = Math.cos(-da), sn = Math.sin(-da); dd = V(o.x + ox * cs + oz * sn, d.y, o.z - ox * sn + oz * cs); } }
           const e = 1 - smooth((k - .12) / .88); F.A.copy(dd).addScaledVector(S.O0, e); F.yaw = dy + S.Y0 * e; }
+        if (S.kind === 'gait' && GP.street > .55 && Number.isFinite(st.streetTravelYaw)) {
+          // The new direction can lead the hips on a joystick turn. Keep the
+          // loaded shoe where it is; turn the released shoe toward real
+          // travel during swing rather than dragging its old heading to landing.
+          const ahead = clamp(wrapA(st.streetTravelYaw - worldYaw(0)), -.36, .36);
+          const swing = smooth((k - .10) / .29);
+          F.yaw += ahead * swing;
+        }
         if (S.kind === 'gait' && GP.street > .55 && k > .66) {
           // Pick a world-space landing point once, while the shoe is still
           // airborne. Settle into that mark rather than chasing the moving
@@ -246,6 +254,19 @@
             const target = step(0, p.s, GP);
             S.land = R.localToWorld(V(p.x, 0, target.z + remain));
             S.land.y = 0;
+            // A long forward reach projected along the lagging model yaw
+            // can put an outside shoe across the other leg as travel curves.
+            // Aim its existing step footprint along measured city travel
+            // before locking the landing; never relocate it once loaded.
+            if (Number.isFinite(st.streetTravelYaw)) {
+              const lag = wrapA(st.streetTravelYaw - worldYaw(0)), speedTurn = m.streetYawRate || 0;
+              const lead = Math.sign(lag) === Math.sign(speedTurn) ? clamp(speedTurn * .065, -.28, .28) : 0;
+              const bend = clamp(lag + lead, -.66, .66);
+              if (Math.abs(bend) > .001) {
+                const x = S.land.x - o.x, z = S.land.z - o.z, a = Math.cos(bend), b = Math.sin(bend);
+                S.land.x = o.x + x * a + z * b; S.land.z = o.z + z * a - x * b;
+              }
+            }
           }
           F.A.lerp(S.land, smooth((k - .66) / .25));
         }
@@ -373,6 +394,10 @@
       }
       plans.push({ side, s, off, x: lerp(sx, g.x, w), y: lerp(sy, g.y, w) + off, z: lerp(sz, g.z, w), pitch: g.pitch * w, yaw: yawF, planted: g.planted || w < .5, u: g.u });
     }
+    if (P.street > .55 && Number.isFinite(st.streetTravelYaw)) {
+      m.streetYawRate = dt > 0 && m.streetYaw != null ? clamp(wrapA(st.streetTravelYaw - m.streetYaw) / dt, -7, 7) : 0;
+      m.streetYaw = st.streetTravelYaw;
+    } else { m.streetYaw = undefined; m.streetYawRate = 0; }
     const support = st.plant ? plant(c, st, m, plans, w, gnd) : 0;
     // turning and speeding up (walk-gait): the body leans into a turn (centripetal, tan = v * yaw rate / g) and forward as it
     // speeds up, back as it slows; the head looks a little into the turn

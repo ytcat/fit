@@ -23,6 +23,7 @@ jobs:
           - node qa/free-walk-city/neon-docks-route.cjs
           - GOTR_FAIR_INPUT_ONLY=1 node qa/free-walk-city/neon-docks-route-native.cjs
           - GOTR_RUN_TURN=1 node qa/free-walk-city/running-gait-native.cjs candidate "$RUNNER_TEMP/running-gait"
+          - GOTR_RUN_TURN=1 GOTR_RUN_SIDE=left node qa/free-walk-city/running-gait-native.cjs candidate "$RUNNER_TEMP/running-gait-left"
           - BRICK_DRAW_SAMPLE=1 node qa/character-art/brick/brick-body-native.cjs "$RUNNER_TEMP/brick-body"
           - node qa/stage-hud/brick-fight-mobile.cjs "$RUNNER_TEMP/brick-hud" after
     steps:

@@ -1464,6 +1464,7 @@
     c.root.updateMatrixWorld(true);
     window.DreamPose?.civil?.(c, { t: R.poseT, dt, plant: true, dist: R.s.dist, walk: R.s.walking ? 1 : 0,
       streetRunning: R.autoRun || R.runOn || K.has('ShiftLeft') || K.has('ShiftRight'),
+      streetTravelYaw: Math.hypot(R.camVX || 0, R.camVZ || 0) > .3 ? Math.atan2(R.camVX, R.camVZ) : undefined,
       ground: (x, z) => R.town.grid.height(x, z), reach: R.props?.reach?.('fighter', 100) || undefined,
       look: { yaw: 0, pitch: 0 } });
     R.props?.frame(100, dt);
