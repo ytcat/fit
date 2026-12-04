@@ -65,7 +65,22 @@ const { serve } = require('./serve.cjs');
       await page.reload({waitUntil:'domcontentloaded',timeout:90000});
       await page.locator('.first-menu [data-entry=adventure]').tap({timeout:60000});
       await page.locator('.first-menu [data-adventure-action=continue]').tap({timeout:60000});
-      await page.waitForFunction(() => DreamScenes.playing==='dream_opening' && DreamScenes.debug?.phase==='play',null,{timeout:35000});
+      // A fresh renderer after reload has its own asset/shader warmup. A short
+      // bound for opening the actual dialog catches failed Continue separately
+      // from software-renderer startup time. Never advance or Skip this replay.
+      const mountedAt=Date.now();
+      try{
+        await page.waitForFunction(() => window.DreamScenes?.playing==='dream_opening',null,{timeout:35000});
+        console.log('Continue mounted the same opening film',Date.now()-mountedAt,'ms');
+        await page.waitForFunction(() => window.DreamScenes?.playing==='dream_opening' && DreamScenes.debug?.phase==='play',null,{timeout:180000});
+      }catch(error){
+        const details=await page.evaluate(()=>({
+          version:window.APP_VERSION?.number,film:window.DreamScenes?.playing,phase:window.DreamScenes?.debug?.phase,
+          time:window.DreamScenes?.debug?.t,loss:window.app?.engine?.renderer?.getContext?.()?.isContextLost?.(),
+          dialogs:[...document.querySelectorAll('dialog[open]')].map(d=>d.className)
+        }));
+        throw new Error('Opening after Continue: '+JSON.stringify({elapsed:Date.now()-mountedAt,details,errors}),{cause:error});
+      }
       assert.equal(await page.evaluate(()=>ringfighterGame.store.current().id),player,'Continue keeps the same player');
     }
     const snap = () => page.evaluate(() => ({
