@@ -135,6 +135,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
     let overnightStage = null;
     let finale = null, scenic = null, set = null, scene = null, camera = null, borrowed = [], rigs = {}, stageMove = null, oldFit = null, blobs = [], floorBag = null, map = null, mapScene = null, mapCam = null, lineKey = '', lineAt = 0, ended = false, props = null, gymBagBase = null;
     let ottoVisual = null, ottoWasDrawn = false, ratioWas = null;
+    let rourkeVisual = null;
     const canvas = e.renderer.domElement, lostContext = () => e.renderer.getContext?.()?.isContextLost?.() === true;
     let waitOnGraphics = null, endTimer = null, firstFrameAfterRestore = false;
     function setGraphicsPaused(paused) {
@@ -186,6 +187,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       waitOnGraphics?.(); waitOnGraphics = null;
 
       releaseOtto();
+      rourkeVisual?.dispose(); rourkeVisual = null;
       finale?.dispose?.(); finale = null;
       scenic?.dispose(); scenic = null;
       props?.dispose(); props = null;
@@ -243,12 +245,13 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
     const nextWait = !city ? null : id === 'dream_apology' ? city.ready(undefined, MARKET_MODELS) : /^dream_gym/.test(scene0.set) ? city.ready(undefined, ['ringProps']) : null;
     // the authored heads (cast-market.js: Fang, Mrs. Hazel): waited for (at most 5 s) when they are in the film or in the next one
     const heads = headIds(scene0, id), headWait = heads.length ? Promise.all(heads.map(r => window.StoryCast.market.heads[r].ready(5000))).catch(() => null) : null;
-    Promise.all([window.StorySets.ready(), cityWait, headWait, nextWait && nextWait.catch(() => null)]).then(([, city]) => new Promise(r => requestAnimationFrame(() => r(city)))).then(async city => {
+    const rourkeArt = id === "dream_docks" ? window.RourkeDocksVisual?.ready() : null;
+    Promise.all([window.StorySets.ready(), cityWait, headWait, nextWait && nextWait.catch(() => null), rourkeArt]).then(([, city, , , art]) => new Promise(r => requestAnimationFrame(() => r([city, art])))).then(async ([city, art]) => {
       if (!run.closed && (run.graphicsLost || lostContext())) {
         setGraphicsPaused(true);
         await new Promise(resolve => { waitOnGraphics = resolve; });
       }
-      if (run.closed) return;
+      if (run.closed) { window.RourkeDocksVisual?.releaseUnused(art); return; }
       scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(36, 1, .1, 260);
       const street = scene0.set === 'dream_street' && !!e.renderer.shadowMap; const kind = run.kind = street ? 'street' : 'look', wasLow = quality === 'auto' && autoLow[kind]; hi = street && quality !== 'low' && !wasLow; if (wasLow) run.quality = 'low (auto)';
       if (street) { const sm = e.renderer.shadowMap; shadowWas = { enabled: sm.enabled, type: sm.type, autoUpdate: sm.autoUpdate }; sm.enabled = hi; if (hi) sm.type = THREE.PCFSoftShadowMap; }
@@ -265,6 +268,11 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
         borrowed.push(borrow(c)); scene.add(c.root); c.root.visible = true; c.root.rotation.set(0, 0, 0); c.root.scale.set(-1, 1, 1); c.maneInitialized = false; rigs[key] = c; // always the mirrored root (GOTR-0074): a rig taken out of a bout has scale 1 inside the mirrored ring cast and would tear (GOTR-0085) Pose().reset(c);
         if (scene0.outfit?.[key]) Cast().outfit(c, scene0.outfit[key]);
         if (c.castFight) Cast().market?.wear(c, 'jacket'); // Fang starts in his jacket
+      }
+      if (art) {
+        try { rourkeVisual = window.RourkeDocksVisual.attach(art, rigs.hook, scene); }
+        catch (x) { console.warn('Rourke art unavailable; keeping stock rig', x); }
+        if (!rourkeVisual) window.RourkeDocksVisual.releaseUnused(art);
       }
       // Otto's alternate artwork is default only where the owner reviewed it.
       if (rigs.otto && (id === 'dream_otto_shop' || id === 'dream_market_reward')) {
@@ -513,7 +521,19 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       // iPhone — swapping a skinned mesh's index after it was drawn is not reliable on every GPU. Bodies are never re-indexed now.)
       for (const b of blobs) { const r = b.c.root, small = b.c.small; b.mesh.visible = r.visible; b.mesh.position.set(r.position.x - .16, (small ? 0 : r.position.y) + .014, r.position.z - .2); b.mesh.rotation.y = .7; b.mesh.scale.set(small ? .95 : 1.75, 1, small ? .6 : 1.05); } // shadows lie on the ground the actor stands on (bus floor, road)
       if (e.renderer.shadowMap?.enabled) e.renderer.shadowMap.needsUpdate = true;
-      e.renderer.render(scene, camera);
+      const hook = rigs.hook?.root;
+      const useSculpt = !!(rourkeVisual && hook?.visible);
+      if (rourkeVisual) {
+        const speech = l?.who === 'hook' ? Math.min(3, .6 + (l.text[lang()] || l.text.en).length * .055) : 0;
+        try {
+          rourkeVisual.update(useSculpt, speech > 0 ? Math.max(run.clock - lineAt, run.t - l.t) : -1, run.clock, speech);
+          run.rourke = { mode: 'sculpted', time: rourkeVisual.poseTime, angle: rourkeVisual.mouth };
+        } catch (x) { console.warn('Rourke art unavailable; keeping stock rig', x); rourkeVisual?.dispose(); rourkeVisual = null; run.rourke = null; }
+      }
+      const hideHook = useSculpt && rourkeVisual;
+      if (hideHook) hook.visible = false;
+      try { e.renderer.render(scene, camera); }
+      finally { if (hideHook) hook.visible = true; }
       const info = e.renderer.info.render; lastStats = { phase: 'play', calls: info.calls, triangles: info.triangles, set: set.stats(), shot: run.shot, quality: run.quality || quality, shadows: !!(hi && set.sun?.castShadow), ...(life ? { life: life.stats() } : {}), ...(o.city ? { city: o.city.stats() } : {}) };
       if (s.done && !ended) {
         ended = true;
