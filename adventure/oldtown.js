@@ -618,7 +618,9 @@
     for(let i=0;i<2&&F?.available?.();i++){
       if(!currentBout(r)||window.StoryScenes?.playing)return;
       try{
-        if(await F?.open?.({start:'market_stall',...(i?{quality:'low'}:{})})){
+        // Unlike manual free roam, a failed story return must release the
+        // incomplete city run before the low-graphics fallback tries to open it.
+        if(await F?.open?.({start:'market_stall',marketReturn:true,...(i?{quality:'low'}:{})})){
           if(currentBout(r)){run=null;pendingAfter=false;rg().activity=false;}
           return;
         }
