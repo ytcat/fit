@@ -1,0 +1,40 @@
+name: Gym story panel controls
+on:
+  push:
+    branches: ['wip/verify-gym-hud-only']
+  pull_request:
+    paths:
+      - 'adventure/oldtown.js'
+      - 'adventure/oldtown.css'
+      - 'qa/brick-postfight/continuity.cjs'
+      - '.github/workflows/gym-story-panel-hud.yml'
+permissions:
+  contents: read
+jobs:
+  native-phone:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install pinned Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/gotr-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/gotr-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/gotr-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Play the first gym flow with native touches and verify Old Bag starts
+        run: |
+          GOTR_BRICK_RENDER=full node qa/brick-postfight/continuity.cjs "$RUNNER_TEMP/gym-hud" first-hud
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gym-story-panel-phone
+          path: ${{ runner.temp }}/gym-hud/
+          if-no-files-found: ignore
+          retention-days: 7

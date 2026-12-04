@@ -477,6 +477,8 @@
   function beat(o) {
     closeBeat();
     const gym = o.inGym || o.inShop ? mk('dialog',o.inShop ? 'sf-gym-result sf-otto-counter' : 'sf-gym-result') : null;
+    if (gym && (o.gymPrompt || o.firstBrickResult)) gym.classList.add('sf-gym-clean-hud');
+    if (gym && o.gymPrompt) gym.dataset.gymPrompt = o.gymPrompt;
     const host = gym || beatHost(), el = mk('div', 'sf-beat'); el.id = 'sfBeat'; el.dir = document.documentElement.dir || 'ltr'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
     const top = mk('div', 'sf-beat-top'), foot = mk('div', 'sf-beat-foot');
     if (o.kicker) top.append(mk('p', 'sf-beat-kicker', o.kicker)); if (o.title) top.append(mk('p', 'sf-beat-title', o.title));
@@ -675,7 +677,12 @@
     const label = d?.kind === 'talk' ? FW().cont : d?.kind === 'story_fight' || s.boss ? FW().fight : FW().go;
     // a finished step that ended with a film can show it again (GOTR-0087)
     const again = d?.after && SF().doneOf(g, s) && S && (S.sceneIds || []).includes(d.after) ? [[T(L('Watch the scene ▶', 'לצפות בסצנה ◀', 'Смотреть сцену ▶')), () => { rg()?.close?.(); S.play(d.after, { onDone: () => openMap(CH[chapterOfId(id)]?.pin) }); }]] : [];
-    beat({ kicker: kickerOf(g, s), title: T(s.title), lines, info: [goalLine(s), standLine(s)], mission:id, buttons: [[label, go, true], ...again, [FW().back, () => {}]] });
+    // These two gym prompts can appear directly over a still-mounted arena.
+    // Keep their taps inside the prompt, without hiding controls in a real bout.
+    const gymPrompt = ['first_brick','night_bag'].includes(id) && !FWalk()?.playing &&
+      beatHost() === window.app?.engine?.stage ? id : null;
+    beat({ kicker: kickerOf(g, s), title: T(s.title), lines, info: [goalLine(s), standLine(s)], mission:id,
+      inGym:!!gymPrompt, gymPrompt, buttons: [[label, go, true], ...again, [FW().back, () => {}]] });
     return true;
   }
   // Records a story event (film, talk, story fight, purchase) in the save. Returns the action result.
@@ -908,7 +915,7 @@
     } else buttons.push([w.again, () => before(ctx, id), true]);
     if(at.inGym)buttons.push([window.GameMainMenu.optionLabel(),()=>window.GameMainMenu.options(),false,true]);
     else buttons.push([w.back, () => {}]);
-    return beat({ kicker: `${fill(w.chapter, { n: s.chapter, c: T(SF().titles[s.chapter]) })} — ${s.side ? w.side : stepLabel(id)}`, lines, info, buttons, inGym:at.inGym });
+    return beat({ kicker: `${fill(w.chapter, { n: s.chapter, c: T(SF().titles[s.chapter]) })} — ${s.side ? w.side : stepLabel(id)}`, lines, info, buttons, inGym:at.inGym, firstBrickResult: id === 'first_brick' });
   }
   // Chapter end: the boss's outro scene has played; summary (stars, level), what opens, and Next to the new chapter's first step.
   function chapterSummary(n, withOutro = true) {
