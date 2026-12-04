@@ -1,0 +1,28 @@
+name: Native city manual camera pitch and accuracy
+on:
+  pull_request:
+    paths:
+      - 'adventure/free-walk/free-walk.js'
+      - 'adventure/free-walk/free-walk-core.js'
+      - 'qa/free-walk-city/manual-pitch-native.cjs'
+      - '.github/workflows/manual-pitch-native.yml'
+jobs:
+  phone-touch:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: node --test tests/walk-stick-precision.test.cjs tests/player-dialogue-name.test.cjs
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/gotr-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/gotr-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/gotr-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Continue to the real city, look down behind the player, and walk
+        run: node qa/free-walk-city/manual-pitch-native.cjs
