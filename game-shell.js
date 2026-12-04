@@ -110,7 +110,7 @@
    const oldStoryHash=window.location.hash==='#chapter1-story',chapter1Return=oldStoryHash&&!options.freshAdventure;
    if(oldStoryHash)try{window.history.replaceState(window.history.state,'',window.location.pathname+window.location.search);}catch{ /* history unavailable */ }
    const left=window.AdventureOldTown?.leave?.(),pin=chapter1Return?'oldtown':left||homePin(),intro=(()=>{try{return localStorage.getItem('gotr.adv.intro.'+current().id)!=='1';}catch{return false;}})();
-   const F=window.FreeWalk, first=intro&&!window.AdventureProgress?.dreamDone(game(),'dream_arrival');
+   const F=window.FreeWalk, first=!window.AdventureProgress?.dreamDone(game(),'dream_arrival')&&(intro||window.AdventureOldTown?.openingPending?.({store}));
    // The opening film supplies its own map shot. On entry don't also start the separate
    // story-map renderer; the phone needs the film/desktop renderer for the handoff.
    if(first&&!options.story&&!chapter1Return&&window.AdventureOldTown?.onOpen?.({store})){activity=false;close();return;}
