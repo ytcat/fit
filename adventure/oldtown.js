@@ -648,6 +648,7 @@
     const d = DEFS[id];
     if (d?.kind === 'film') { launch(ctx, id, o); return true; }
     if (d?.kind === 'buy') { shop(ctx, id); return true; }
+    if(id==='docks_fight')void window.RourkeCombatVisual?.prepare();
     const S=window.StoryScenes, marketPrelude=id==='market_robber'&&!SF().doneOf(g,s);
     const sc=!o.missingFilm&&s.scene&&S&&(marketPrelude||!seen(s.scene))&&(S.sceneIds || []).includes(s.scene)?s.scene:null;
     const heading=!o.chapterShown&&chapterEntry(ctx,s,g);
@@ -1188,6 +1189,7 @@
   }
   async function storyFightStart(ctx, id) {
     const e = window.app.engine, d = DEFS[id], s = SF().find(id);
+    let rourkeAsset=id==='docks_fight'?window.RourkeCombatVisual?.prepare():null;
     cleanup(); closeBeat();
     const r=run={ id, def: d, ctx, profileId: ctx.store.current()?.id, ended: false, mission: { titles: s.title, metric: 'wins' }, value: 0, target: 1 };
     hook();
@@ -1200,9 +1202,16 @@
       if(currentBout(r)){run=null;return false;}
       return;
     }
+    if(rourkeAsset){
+      let timer;
+      try{rourkeAsset=await Promise.race([rourkeAsset,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),6500);})]);}
+      finally{clearTimeout(timer);}
+      if(!currentBout(r))return;
+    }
     if (d.brick || d.cast) castBrick(r, d.cast || 'brick');
     try { ctx.startFight({ preset: 'quick', rounds: d.rounds, roundSeconds: d.roundSeconds, restSeconds: d.restSeconds, ...(id === 'first_brick' ? { scriptFirstBrick: true } : {}), ...(d.place ? { place: d.place } : {}) }); } catch (x) { console.warn('adventure', x); } // place 'gym': on the gym floor, Bruno referees (GOTR-0083)
     const view = e.arena?.fightView; if (!view) { restoreCast(run); run = null; toast(W().noStart, 'bad'); return false; }
+    if(rourkeAsset)window.RourkeCombatVisual?.attach(view,rourkeAsset);
     run.view = view; view.storyFight = true; const entry = view.careerEntry, foe = view.match.fighters[entry?.species === 'lion' ? 'rabbit' : 'lion'];
     if (entry && d.opponent) entry.opponentName = T(d.opponent);
     if (foe && d.foe) { foe.power *= d.foe.power; foe.tempo *= d.foe.tempo; foe.skill = Math.min(.95, foe.skill + d.foe.skill); } // skill below the cap: a skilled player can still win
