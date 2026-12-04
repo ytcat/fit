@@ -1,0 +1,18 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const get=p=>fs.readFileSync(path.resolve(__dirname,'..',p));
+const runtime=get('adventure/story/rourke-combat-visual.js').toString();
+const routes=get('adventure/oldtown.js').toString();
+const html=get('index.html').toString();
+const model=get('assets/characters/rourke/rourke-combat.glb');
+assert.equal(model.subarray(0,4).toString(),'glTF');
+assert.equal(model.readUInt32LE(8),model.length);
+assert.equal(crypto.createHash('sha256').update(model).digest('hex'),'707772d227d827701e02676ef0fa44320602f1abd540713bb9084b3200326943');
+assert(html.includes('./adventure/story/rourke-combat-visual.js?v=20261204SCUTES22214'));
+assert(routes.includes("if(id==='docks_fight')void window.RourkeCombatVisual?.prepare()"));
+assert(routes.includes("let rourkeAsset=id==='docks_fight'?window.RourkeCombatVisual?.prepare():null"));
+assert(runtime.includes("mode:'hybrid-scutes'")&&runtime.includes('graft.dorsalPlates(true)'));
+assert(runtime.includes('view.update=oldUpdate;view.dispose=oldDispose;')&&runtime.includes('graft.dispose();look.set(false);balance.apply(false);'));
+assert(runtime.includes('dynamicVertices:dynamic.reduce')&&runtime.includes('geom.setIndex(outIdx)'));
+assert(!get('adventure/story/rourke-docks-visual.js').includes('rourke-combat.glb'));
+console.log('Rourke combat: exact approved asset, story-only scope, indexed mesh, detach and independent cinematic.');
