@@ -939,7 +939,6 @@
     if (bossId === 'brick') castBrick(run);
     ctx.startFight({ preset: 'quick', rounds: 2, roundSeconds: 30, restSeconds: 8, ...(cfg.place ? { place: cfg.place } : {}) });
     const view = e.arena?.fightView; if (!view) { restoreCast(run); run = null; return; }
-    if(rourkeAsset)window.RourkeCombatVisual?.attach(view,rourkeAsset);
     run.view = view; view.storyFight = true; const entry = view.careerEntry, m = view.match, foe = m.fighters[entry.species === 'lion' ? 'rabbit' : 'lion'];
     if (entry) entry.opponentName = cfg.name[lang()];
     // The boss hits a little harder than a regular; each Fighter Level above his entry level softens his hits 3% and slows his reactions 3%.
