@@ -120,7 +120,22 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
       return town;
     };
   });
-  if(!fault)await p.locator('dialog.dream-scene .dream-skip').evaluate(e=>e.click());
+  if(fault){
+    // The Market reward is a conversation: play all six held lines
+    // using actual touchscreen taps before its authored outro.
+    const scene=require('../../adventure/story/market-core.js').scenes.dream_market_reward;
+    const holds=scene.lines.flatMap((line,i)=>line.hold?[i]:[]);
+    assert.equal(holds.length,6);
+    for(const i of holds){
+      await p.waitForFunction(i=>{
+        const state=DreamScenes.debug;
+        return state?.id==='dream_market_reward'&&state.phase==='play'&&state.waiting&&state.lineIndex===i&&state.ack<i;
+      },i,{timeout:95000});
+      await p.touchscreen.tap(196,398);
+      await p.waitForFunction(i=>DreamScenes.debug?.ack===i,i,{timeout:12000});
+      console.log('Acknowledged Market reward subtitle by touch',i);
+    }
+  }else await p.locator('dialog.dream-scene .dream-skip').evaluate(e=>e.click());
   try{await wait(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy,fault?85000:120000);}
   catch(error){
     const actual=await p.evaluate(()=>({

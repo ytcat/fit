@@ -80,7 +80,7 @@ const src = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
   assert.match(fw, /destination: walk \? walk\.to : plan\.target/, 'the destination comes from the story');
   assert.match(fw, /if \(R\.walk\?\.step === tk\.step\) \{ R\.walkDone = true; arrive\(tk\.step\); \}/, 'walked in: the walk is done before the step opens');
   assert.match(fw, /tickets\(\)\.consume\(R\.ticket\.nonce\)/, 'one launch per ticket');
-  assert.match(fw, /if \(opts\.walk \|\| walk \|\| opts\.arrivalStart \|\| opts\.arrivalReplay(?: \|\| opts\.fromGymFight)?\) \{ close\('quiet'\); return false; \}/, 'a story walk that cannot start leaves nothing open');
+  assert.match(fw, /if \(opts\.walk \|\| walk \|\| opts\.arrivalStart \|\| opts\.arrivalReplay \|\| opts\.fromGymFight \|\| opts\.marketReturn\) \{ close\('quiet'\); return false; \}/, 'a story walk that cannot start leaves nothing open');
   assert.match(fw, /const pause = \(\) => \{ blur\(\); save\(\); \};/, 'pausing releases input and preserves the walking position');
   assert.match(fw, /const pagehide=\(\)=>\{pause\(\);R\.maze\?\.pagehide\(\);R\.arcade\?\.pagehide\(\);\};/);
   assert.match(fw, /window\.addEventListener\('pagehide', pagehide\)/, 'leaving the page runs the pause-and-save handler');
