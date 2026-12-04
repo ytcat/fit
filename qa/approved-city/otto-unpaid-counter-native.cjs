@@ -40,13 +40,15 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   const before=await read();assert.equal(before.kit,false);
   await page.locator('.first-menu [data-entry=adventure]').tap();
   await page.locator('.first-menu [data-adventure-action=continue]').tap();
-  const buy=page.locator('#sfBeat .sf-beat-main').filter({hasText:/buy/i});
+  const counter=page.locator('dialog.sf-otto-counter[open]');
+  const buy=counter.locator('#sfBeat .sf-beat-main').filter({hasText:/buy/i});
   await buy.waitFor({state:'visible',timeout:180000}).catch(async error=>{console.error('Otto counter diagnostic',await read());throw error;});
   const at=await read();
   assert.deepEqual(at.q,{reported:1,map:0,nextFilm:false});
   assert.equal(at.id,before.id);assert.equal(at.kit,false);assert.equal(at.coins,before.coins);assert.deepEqual(at.pay,before.pay);
   await buy.tap();
   await wait(()=>FreeWalk.snapshot()?.carry==='heavybag'&&FreeWalk.snapshot()?.destination==='bruno'&&!FreeWalk.snapshot()?.busy&&!!FreeWalk.qa.town).catch(async error=>{console.error('Otto walk diagnostic',await read());throw error;});
+  assert.equal(await counter.count(),0,'counter no longer overlays the new city walk');
   const after=await read();assert.deepEqual(after.q,at.q);
   assert.equal(after.id,before.id);assert.equal(after.kit,true);assert.equal(after.pay.length,1);assert.equal(after.mission,null);
   const {price,free}=await page.evaluate(()=>({price:GameDomain.gear.find(item=>item.id==='heavy_bag').price,free:GameDomain.freeMode()}));
