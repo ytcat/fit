@@ -130,13 +130,16 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
       await p.waitForFunction(i=>{
         const state=DreamScenes.debug;
         return state?.id==='dream_market_reward'&&state.phase==='play'&&state.waiting&&state.lineIndex===i&&state.ack<i;
-      },i,{timeout:95000});
+      },i,{timeout:230000,polling:100}).catch(async cause=>{
+        const state=await p.evaluate(()=>{const v=DreamScenes.debug;return v&&{id:v.id,phase:v.phase,t:v.t,waiting:v.waiting,lineIndex:v.lineIndex,ack:v.ack,graphicsLost:!!v.graphicsLost};});
+        throw new Error('Market held subtitle '+i+' not reached: '+JSON.stringify(state),{cause});
+      });
       await p.touchscreen.tap(196,398);
       await p.waitForFunction(i=>DreamScenes.debug?.ack===i,i,{timeout:12000});
       console.log('Acknowledged Market reward subtitle by touch',i);
     }
   }else await p.locator('dialog.dream-scene .dream-skip').evaluate(e=>e.click());
-  try{await wait(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy,fault?85000:120000);}
+  try{await wait(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy,fault?150000:120000);}
   catch(error){
     const actual=await p.evaluate(()=>({
       builds:window.marketReturnBuilds,

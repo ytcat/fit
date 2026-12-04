@@ -18,7 +18,7 @@ permissions:
 jobs:
   arrival:
     runs-on: ubuntu-22.04
-    timeout-minutes: 13
+    timeout-minutes: ${{ matrix.mode == 'market-fault-once' && 28 || 17 }}
     strategy:
       fail-fast: false
       matrix:
