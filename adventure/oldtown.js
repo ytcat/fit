@@ -1205,13 +1205,14 @@
     }
     if(rourkeAsset){
       let timer;
-      try{rourkeAsset=await Promise.race([rourkeAsset,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),2400);})]);}
+      try{rourkeAsset=await Promise.race([rourkeAsset,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),6500);})]);}
       finally{clearTimeout(timer);}
       if(!currentBout(r))return;
     }
     if (d.brick || d.cast) castBrick(r, d.cast || 'brick');
     try { ctx.startFight({ preset: 'quick', rounds: d.rounds, roundSeconds: d.roundSeconds, restSeconds: d.restSeconds, ...(id === 'first_brick' ? { scriptFirstBrick: true } : {}), ...(d.place ? { place: d.place } : {}) }); } catch (x) { console.warn('adventure', x); } // place 'gym': on the gym floor, Bruno referees (GOTR-0083)
     const view = e.arena?.fightView; if (!view) { restoreCast(run); run = null; toast(W().noStart, 'bad'); return false; }
+    if(rourkeAsset)window.RourkeCombatVisual?.attach(view,rourkeAsset);
     run.view = view; view.storyFight = true; const entry = view.careerEntry, foe = view.match.fighters[entry?.species === 'lion' ? 'rabbit' : 'lion'];
     if (entry && d.opponent) entry.opponentName = T(d.opponent);
     if (foe && d.foe) { foe.power *= d.foe.power; foe.tempo *= d.foe.tempo; foe.skill = Math.min(.95, foe.skill + d.foe.skill); } // skill below the cap: a skilled player can still win

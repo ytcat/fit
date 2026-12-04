@@ -11,6 +11,7 @@ assert.equal(crypto.createHash('sha256').update(model).digest('hex'),'707772d227
 assert(html.includes('./adventure/story/rourke-combat-visual.js?v=20261204SCUTES22214'));
 assert(routes.includes("if(id==='docks_fight')void window.RourkeCombatVisual?.prepare()"));
 assert(routes.includes("let rourkeAsset=id==='docks_fight'?window.RourkeCombatVisual?.prepare():null"));
+assert(routes.includes('if(rourkeAsset)window.RourkeCombatVisual?.attach(view,rourkeAsset);'));
 assert(runtime.includes("mode:'hybrid-scutes'")&&runtime.includes('graft.dorsalPlates(true)'));
 assert(runtime.includes('view.update=oldUpdate;view.dispose=oldDispose;')&&runtime.includes('graft.dispose();look.set(false);balance.apply(false);'));
 assert(runtime.includes('dynamicVertices:dynamic.reduce')&&runtime.includes('geom.setIndex(outIdx)'));

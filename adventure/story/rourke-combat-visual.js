@@ -570,7 +570,7 @@ const matchCrocBody=function(rig,donor){
    view.rourkeCombatVisual={mode:'hybrid-scutes',head:graft.head,triangles:graft.triangles,verticesUpdated:graft.dynamicVertices,detach:release};
    view.update=function(...args){
      const result=oldUpdate.apply(this,args);
-     if(this.tick!==lastTick){lastTick=this.tick;
+     if(!detached&&this.tick!==lastTick){lastTick=this.tick;
        try{graft.setMode(true);graft.update();}catch(error){release();console.warn('Rourke combat pose fallback',error);}
      }
      return result;
