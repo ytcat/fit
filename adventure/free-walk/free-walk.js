@@ -334,7 +334,7 @@
     const e = engine(), C = Core(), id = profileId();
     if (!e?.renderer || !e.coach?.root || !window.FreeWalkTown || !C || e.fightIQDemo || window.StoryScenes?.playing) return false;
     if (!id) { game()?.home?.(); return false; }
-    if ((opts.walk === 'fair_kai' || opts.walk === 'fair_back_gym' || opts.arrivalStart || opts.arrivalReplay || opts.fromGymFight || opts.resumePaidBag) && contextLost(e.renderer)) {
+    if ((opts.walk === 'fair_kai' || opts.walk === 'fair_back_gym' || opts.arrivalStart || opts.arrivalReplay || opts.fromGymFight || opts.resumePaidBag || opts.marketReturn) && contextLost(e.renderer)) {
       if (!await waitForGraphics(e.renderer) || run || profileId() !== id || e.fightIQDemo || window.StoryScenes?.playing) return false;
     }
     const plan = opts.arrivalReplay ? { time: 'morning', target: null, walk: null, done: false } : storyPlan();
@@ -728,7 +728,7 @@
     return true;
 
     // A story walk that cannot start leaves nothing open: the story goes on without it (the caller's direct transition).
-    function fail() { if (R.closed) return false; if (opts.walk || walk || opts.arrivalStart || opts.arrivalReplay || opts.fromGymFight) { close('quiet'); return false; } paintNotice('failed'); fade.classList.remove('active'); return false; }
+    function fail() { if (R.closed) return false; if (opts.walk || walk || opts.arrivalStart || opts.arrivalReplay || opts.fromGymFight || opts.marketReturn) { close('quiet'); return false; } paintNotice('failed'); fade.classList.remove('active'); return false; }
     async function buildTown() {
       R.busy = true; fade.classList.add('active'); notice.hidden = false; paintNotice('loading'); clear();
       await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));

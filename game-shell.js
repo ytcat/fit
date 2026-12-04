@@ -241,7 +241,7 @@
      if(repair==='brick'&&window.AdventureOldTown?.resumeFirstBrickGym?.())return true;
      if((repair==='bag'||repair==='prep')&&await window.AdventureOldTown?.resumeGymAfterFilm?.(repair))return true;
      if(repair==='fair'&&F?.storyWalk?.()?.step==='fair_kai')return !!await F.open({walk:'fair_kai',quality:'low'});
-     return !!await F?.open(bus?{arrivalStart:true,quality:'low'}:repair==='brick'?{start:'bruno',fromGymFight:true,quality:'low'}:repair==='market'?{start:'market_stall',quality:'low'}:{start:'resume',resumePosition:true,quality:'low'});
+     return !!await F?.open(bus?{arrivalStart:true,quality:'low'}:repair==='brick'?{start:'bruno',fromGymFight:true,quality:'low'}:repair==='market'?{start:'market_stall',marketReturn:true,quality:'low'}:{start:'resume',resumePosition:true,quality:'low'});
     }catch{return false;}
    };
    const keepAdventure=()=>{

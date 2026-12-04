@@ -17,6 +17,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   mem.set(person.scopedStory?'gotr-scene-'+person.id+':dream_market_robbery':'gotr-scene-dream_market_robbery','1');
   const p=await b.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,serviceWorkers:'block'}),errors=[];
   p.on('pageerror',err=>errors.push(err.message));
+  p.on('console',m=>{if(/market-return QA|free walk|Market street return/.test(m.text())) console.log(m.text());});
   await p.addInitScript(data=>{for(const [k,v] of data)if(localStorage.getItem(k)===null)localStorage.setItem(k,v);localStorage.setItem('shadowbox-language','en');},[...mem]);
   await p.goto('http://127.0.0.1:'+s.address().port+'/?gfx=low',{waitUntil:'domcontentloaded',timeout:75000});
   const wait=(fn,to=90000)=>p.waitForFunction(fn,null,{timeout:to,polling:100});
@@ -64,8 +65,134 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await wait(()=>AdventureOldTown.run?.id==='market_robber'&&!!app.engine.arena.fightView);
   await p.evaluate(()=>{const v=app.engine.arena.fightView;v.match.finish(v.careerEntry.species,'KO',true);});
   await wait(()=>DreamScenes.playing==='dream_market_reward'&&DreamScenes.debug?.phase==='play',120000);
-  await p.locator('dialog.dream-scene .dream-skip').evaluate(e=>e.click());
-  await wait(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy,120000);
+  const fault=process.argv.includes('--fault-once');
+  const reload=process.argv.includes('--reload-fault');
+  if(reload){
+    const reward=await p.evaluate(()=>({
+      profile:ringfighterGame.store.current().id, coins:ringfighterGame.store.wallet().coins,
+      checkpoint:JSON.parse(sessionStorage.getItem('gotr.adventure.handoff')||'null')
+    }));
+    assert.equal(reward.checkpoint?.kind,'market');
+    await p.addInitScript(()=>{
+      if(performance.getEntriesByType('navigation')[0]?.type!=='reload')return;
+      Object.defineProperty(window,'FreeWalkTown',{configurable:true,set(townApi){
+        Object.defineProperty(window,'FreeWalkTown',{configurable:true,writable:true,value:townApi});
+        window.marketBootBuilds=[];
+        const build=townApi.build;
+        townApi.build=options=>{
+          const town=build(options);window.marketBootBuilds.push(options.quality);
+          if(window.marketBootBuilds.length===1)town.ready=async()=>false;
+          return town;
+        };
+      }});
+    });
+    await p.reload({waitUntil:'domcontentloaded',timeout:75000});
+    const dialog=p.getByRole('dialog',{name:'Adventure',exact:true});
+    await dialog.getByText('The city view could not restart. Your progress is saved.').waitFor({timeout:125000});
+    assert.equal(await p.locator('dialog.free-walk[open]').count(),0,'no failed city dialog behind Retry');
+    await dialog.getByRole('button',{name:'Retry',exact:true}).tap();
+    await wait(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy,120000);
+    await dialog.waitFor({state:'hidden',timeout:15000});
+    const actual=await p.evaluate(()=>{
+      const store=ringfighterGame.store,a=store.game().adventure;
+      return {profile:store.current().id,coins:store.wallet().coins,builds:window.marketBootBuilds,
+        next:FreeWalk.storyPlan().step,winCount:a.story.done.filter(x=>x==='market_robber').length,
+        home:!!document.querySelector('.first-menu[open]'),
+        map:!!document.querySelector('.adv-live-map,dialog.game-home[open]')};
+    });
+    assert.deepEqual(actual,{profile:reward.profile,coins:reward.coins,builds:['low','low'],
+      next:'buy_heavy_bag',winCount:1,home:false,map:false});
+    assert.deepEqual(errors,[]);
+    console.log('PASS native Retry after same-tab reload during Market reward, same wallet and Otto objective');
+    return;
+  }
+  const paid=await p.evaluate(()=>({
+    coins:ringfighterGame.store.wallet().coins,
+    checkpoint:JSON.parse(sessionStorage.getItem('gotr.adventure.handoff')||'null')
+  }));
+  // Inject one realistic town warm-up failure at the native market-return edge,
+  // not a fake successful open or direct story transition.
+  if(fault)await p.evaluate(sampleSoftwareFrames=>{
+    window.marketReturnBuilds=[];
+    window.marketReturnMarks=[];
+    const mark=step=>{window.marketReturnMarks.push([step, Math.round(performance.now())]);console.log('market-return QA '+step);};
+    const old=FreeWalkTown.build, prepare=FreeWalkTown.prepare;
+    FreeWalkTown.prepare=(...args)=>{
+      mark('prepare start');
+      return Promise.resolve(prepare(...args)).finally(()=>mark('prepare settled'));
+    };
+    FreeWalkTown.build=(options)=>{
+      window.marketReturnBuilds.push(options.quality);
+      mark('build start '+options.quality);
+      const town=old(options);
+      mark('build returned '+options.quality);
+      const ready=town.ready.bind(town);
+      town.ready=async(...args)=>{
+        mark('ready start '+options.quality);
+        if(window.marketReturnBuilds.length===1){mark('first warm-up failed (fixture)');return false;}
+        return Promise.resolve(ready(...args)).finally(()=>mark('ready settled '+options.quality));
+      };
+      return town;
+    };
+    if(sampleSoftwareFrames){
+      // Render a real reward-film frame at a capped frame interval on the software runner only.
+      // Do not change its clock, hold/advance/touch semantics, any offscreen warm-up,
+      // or any rendering from the moment the reward film is released.
+      const renderer=app.engine.renderer, render=renderer.render;
+      let frame=0;
+      renderer.render=function(scene,camera){
+        if(DreamScenes.playing==='dream_market_reward'&&DreamScenes.debug?.phase==='play'&&!this.getRenderTarget()){
+          if(frame++%6!==0)return;
+        }
+        return render.call(this,scene,camera);
+      };
+    }
+  },process.env.GOTR_MARKET_SAMPLE_SOFTWARE==='1');
+  if(fault){
+    // The Market reward is a conversation: play all six held lines
+    // using actual touchscreen taps before its authored outro.
+    const scene=require('../../adventure/story/market-core.js').scenes.dream_market_reward;
+    const holds=scene.lines.flatMap((line,i)=>line.hold?[i]:[]);
+    assert.equal(holds.length,6);
+    for(const i of holds){
+      await p.waitForFunction(i=>{
+        const state=DreamScenes.debug;
+        return state?.id==='dream_market_reward'&&state.phase==='play'&&state.waiting&&state.lineIndex===i&&state.ack<i;
+      },i,{timeout:230000,polling:100}).catch(async cause=>{
+        const state=await p.evaluate(()=>{const v=DreamScenes.debug;return v&&{id:v.id,phase:v.phase,t:v.t,waiting:v.waiting,lineIndex:v.lineIndex,ack:v.ack,graphicsLost:!!v.graphicsLost};});
+        throw new Error('Market held subtitle '+i+' not reached: '+JSON.stringify(state),{cause});
+      });
+      await p.touchscreen.tap(196,398);
+      await p.waitForFunction(i=>DreamScenes.debug?.ack===i,i,{timeout:12000});
+      console.log('Acknowledged Market reward subtitle by touch',i);
+    }
+  }else await p.locator('dialog.dream-scene .dream-skip').evaluate(e=>e.click());
+  try{await wait(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy,fault?150000:120000);}
+  catch(error){
+    const actual=await p.evaluate(()=>({
+      builds:window.marketReturnBuilds, marks:window.marketReturnMarks,
+      film:DreamScenes.playing, visibility:document.visibilityState,
+      loader:document.querySelector('.fw-notice')?.textContent,
+      mapLoaded:!!window.GlorylandMap?.build,
+      contextLost:app.engine.renderer.getContext().isContextLost(),
+      city:FreeWalk.snapshot(),
+      dialog:[...document.querySelectorAll('dialog[open]')].map(d=>d.className)
+    }));
+    throw new Error('Market did not reopen: '+JSON.stringify(actual),{cause:error});
+  }
+  if(fault){
+    const actual=await p.evaluate(()=>({
+      builds:window.marketReturnBuilds, coins:ringfighterGame.store.wallet().coins,
+      checkpoint:sessionStorage.getItem('gotr.adventure.handoff'),
+      cityCount:document.querySelectorAll('dialog.free-walk[open]').length
+    }));
+    assert.equal(paid.checkpoint?.kind,'market','real same-tab market recovery checkpoint exists during the reward film');
+    assert.equal(actual.builds.length,2,'the failed run must close before the one low-graphics retry');
+    assert.equal(actual.builds[1],'low');
+    assert.equal(actual.coins,paid.coins,'the Market reward is not paid twice');
+    assert.equal(actual.checkpoint,null,'clear the recovery marker only on a playable city');
+    assert.equal(actual.cityCount,1);
+  }
   const a=await p.evaluate(()=>({where:FreeWalk.snapshot().s,next:FreeWalk.storyPlan().step,profile:ringfighterGame.store.current().id,market:FreeWalk.qa.town.targets.market_stall,openedMap:window.mapDuringMarket,home:!!document.querySelector('.first-menu[open]'),done:ringfighterGame.store.game().adventure.story.done.filter(x=>x==='market_robber')}));
   assert.equal(a.profile,person.id);assert.equal(a.next,'buy_heavy_bag');assert.equal(a.openedMap,false);assert.equal(a.home,false);assert.ok(Math.hypot(a.where.x-a.market.x,a.where.z-a.market.z)<6);assert.deepEqual(a.done,['market_robber']);assert.deepEqual(errors,[]);
   console.log('PASS actual Market walk -> robbery film -> Fang -> reward film -> direct Market walk to Otto',JSON.stringify(a));
