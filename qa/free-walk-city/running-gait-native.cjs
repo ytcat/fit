@@ -33,19 +33,27 @@ const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
          step(1/30,ms+=1000/30,true);this.t+=1/30;
          const r=grab(R.rig,THREE,+this.t.toFixed(4)), g=R.town.grid;
          r.v=Math.hypot(R.camVX,R.camVZ);r.run=R.runOn; r.pose=R.rig.gaitDebug?.plans;
+         const h0 = r.v > .3 ? Math.atan2(R.camVX,R.camVZ) : r.fwd;
+         const coords=part=>R.rig.joints[part].getWorldPosition(V(THREE));
+         r.turnAngles=['L','R'].map((side,k)=>{
+          const ankle=coords('foot'+side), knee=coords('knee'+side), shin=ankle.sub(knee), {heel,ball}=r.feet[k];
+          return { lateralShin: Math.atan2(shin.x*Math.cos(h0)-shin.z*Math.sin(h0), -shin.y),
+            soleYaw: Math.atan2(ball[0]-heel[0],ball[2]-heel[2]), heading: h0 };
+         });
          for(const f of r.feet){f.gh=g.height(f.heel[0],f.heel[2]);f.gb=g.height(f.ball[0],f.ball[2]);}
          rows.push(r);
       }
       this.ms=ms;return rows;
     },
-    shot(){
+    shot(view='side'){
       const R=run, rig=R.rig,t=R.town;
       // Real borrowed runtime rig, camera at player height; a stand-alone
       // render prevents the software browser's compositor affecting captures.
       this.renderer??=new THREE.WebGLRenderer({antialias:false,preserveDrawingBuffer:true});
       const v=this.renderer;v.setSize(393,852,false);v.outputEncoding=THREE.sRGBEncoding;
-      const c=new THREE.PerspectiveCamera(43,393/852,.07,75), a=R.turn+Math.PI*.43;
-      c.position.set(R.s.x+4.3*Math.sin(a),R.groundY+1.65,R.s.z+4.3*Math.cos(a));c.lookAt(R.s.x,R.groundY+1.04,R.s.z);
+      const c=new THREE.PerspectiveCamera(43,393/852,.07,75);
+      const a=R.turn+Math.PI*(view==='side'?.5:view==='high'?1.28:1);
+      c.position.set(R.s.x+4.3*Math.sin(a),R.groundY+(view==='high'?3.9:1.65),R.s.z+4.3*Math.cos(a));c.lookAt(R.s.x,R.groundY+1.04,R.s.z);
       rig.root.traverse(o=>{if(o.isSkinnedMesh){o.skeleton.frame=-1;o.skeleton.update();}});
       v.render(t.scene,c);return v.domElement.toDataURL('image/webp',.90);
     }
@@ -120,27 +128,47 @@ const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
   await record(20);
   let turning=null;
   if(process.env.GOTR_RUN_TURN==='1'){
-   const corner=await page.evaluate(()=>{
+   const sign=process.env.GOTR_RUN_SIDE==='left'?-1:1;
+   const corner=await page.evaluate(sign=>{
     const t=FreeWalk.qa.town,g=t.grid,p=t.targets.fair;
     const ok=(x,z,y)=>g.allowed(x,z)&&!t.blocked(x,z)&&g.top(x,z)<g.height(x,z)+.35&&Math.abs(g.height(x,z)-y)<.05;
     for(let dz=-24;dz<=24;dz+=2)for(let dx=-24;dx<=24;dx+=2){
      const x=p.x+dx,z=p.z+dz,y=g.height(x,z);
      if(Array.from({length:15},(_,k)=>k*.5).every(d=>ok(x,z-d,y))&&
-       Array.from({length:16},(_,k)=>k*.5).every(d=>[-.35,0,.35].every(lane=>ok(x+(d+lane)*.7071,z-6.2-(d-lane)*.7071,y)))){
+       Array.from({length:16},(_,k)=>k*.5).every(d=>[-.35,0,.35].every(lane=>ok(x+sign*(d+lane)*.7071,z-6.2-(d-lane)*.7071,y)))){
        runningProbe.reset(x,z,0);return {x,z};
      }
     }
-   });
+   },sign);
    assert.ok(corner,'actual city permits audited 45-degree turn');
    const series=await tick(14), rec=n=>tick(n).then(q=>series.push(...q));
    await send('touchStart',[left()]);hold=left(0,-54);await send('touchMove',[hold]);
    await rec(30);
    const change=series.at(-1).t;
-   hold=left(39,-39);await send('touchMove',[hold]);await rec(28);
+   hold=left(sign*39,-39);await send('touchMove',[hold]);
+   for(let k=1;k<=28;k++){
+    await rec(1);
+    if(out&&process.env.GOTR_RUN_DRAW==='1'&&[2,4,6,9,13,18].includes(k)){
+     for(const view of ['rear','high','side']){
+      const d=await page.evaluate(v=>runningProbe.shot(v),view);
+      const b=Buffer.from(d.split(',')[1],'base64');
+      if(b.length>5000)fs.writeFileSync(path.join(out,'turn-'+view+'-'+k+'.webp'),b);
+     }
+    }
+   }
    const turnEnd=series.at(-1).t;
-   await throwTo(27,-27);await rec(15);await send('touchEnd',[]);await rec(19);
+   await throwTo(sign*27,-27);await rec(15);await send('touchEnd',[]);await rec(19);
    turning={corner,change,turnEnd,straight:gait(series,{from:.85,to:change}),turn:gait(series,{from:change,to:turnEnd}),end:gait(series,{from:turnEnd})};
    assert.ok(turning.turn.speed>5.9,'gesture remained a deliberate full-rate diagonal while turning');
+   // The outside foot cannot sweep far across the body's midline during
+   // the first touchdown. Check the actual ankle target as well as speed.
+   const outside=sign>0?1:0;
+   const placement=series.filter(r=>r.t-change>=.16&&r.t-change<=.24)
+     .map(r=>(sign>0?1:-1)*r.pose[outside].x);
+   turning.outsideFootMinM=Math.min(...placement);
+   assert.ok(placement.length>=3,'sample the same early turning phase');
+   if(!baseline)assert.ok(turning.outsideFootMinM>-.14,'outside foot crossed too far in the turn: '+turning.outsideFootMinM);
+
    if(out)fs.writeFileSync(path.join(out,'turn-metrics.json'),JSON.stringify({...turning,rows:series},null,1));
   }
   const report={baseline,path0,turning,walk:gait(rows,{from:.83,to:1.39}),run:gait(rows,{from:steadyStart,to:steadyEnd}),end:gait(rows,{from:steadyEnd,to:rows.at(-1).t})};
