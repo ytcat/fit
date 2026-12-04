@@ -1,0 +1,42 @@
+name: Verify exact public DEV 2.22.8 and play Adventure
+on:
+  push:
+    branches: [wip/verify-2228-public]
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 0929d04e323d999caf4897bc4c70263c0bfdf13e
+          persist-credentials: false
+      - name: Confirm tested tree and exact public runtime files
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse 'HEAD^{tree}')" = '611702e5d928d7517109d5b0448558c4fbc9b274'
+          tmp="$(mktemp)"
+          trap 'rm -f "$tmp"' EXIT
+          for f in version.js index.html offline-worker.js offline-manifest.json adventure/oldtown.js; do
+            ok=0
+            for i in {1..35}; do
+              if curl -fsS --max-time 10 "https://ytcat.github.io/fit/$f?verify=$GITHUB_RUN_ID-$i" -o "$tmp" && cmp -s "$f" "$tmp"; then ok=1; break; fi
+              sleep 10
+            done
+            test "$ok" = 1
+            echo "Verified exact served bytes: $f"
+          done
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/gotr-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/gotr-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/gotr-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Play public Adventure in a disposable touch profile
+        run: |
+          node .agents/skills/gotr-qa/scripts/probe.cjs --url 'https://ytcat.github.io/fit/?v=2.22.8' --engine chromium --width 393 --height 852 --arrival natural --sha '0929d04e323d999caf4897bc4c70263c0bfdf13e' --out "$RUNNER_TEMP/gotr-public"
+          node -e 'const r=require(process.argv[1]); if(r.version.number!=="2.22.8")process.exit(1)' "$RUNNER_TEMP/gotr-public/report.json"
