@@ -37,7 +37,7 @@ async function seed(rematch){
       return {modal:d.matches(':modal'),controls:[...d.querySelectorAll('.sf-beat-acts button')].map(b=>{
         const r=b.getBoundingClientRect(), hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
         return visible(b)&&b.contains(hit);
-      }),hud:[...document.querySelectorAll('#gameModes .gm-tool,#gameModes .gm-fab,#fighterPad,#fightKnockout,#manualControls,#camLock,#playBtn')].filter(visible).map(x=>x.id||x.className)};
+      }),hud:[...document.querySelectorAll('#gameModes .gm-tool,#gameModes .gm-fab,#fighterPad,#fightKnockout,#fightResults,#manualControls,#camLock,#playBtn')].filter(visible).map(x=>x.id||x.className)};
     });
     assert.deepEqual(actual,{modal:true,controls:Array(buttons).fill(true),hud:[]});
     if(mode!=='logic')await p.screenshot({path:path.join(out,image)});

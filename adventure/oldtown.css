@@ -157,7 +157,7 @@ body dialog.sf-gym-result::backdrop{backdrop-filter:none;background:linear-gradi
 .sf-gym-result .sf-beat{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 /* The visible story panel owns the controls. Keep the shared 3D gym visible,
    but do not show arena/training buttons or a second result under it. */
-body:has(dialog.sf-gym-clean-hud[open]) :is(#gameModes,#stageContainer :is(#fighterPad,#manualControls,#camLock,#playBtn,#fightHealth,#fightHud,#fightKnockout,.bout-announcement,.fp-guard-tip,.burst-tip,.career-drill-cue,.gr-power-gauge)) {
+body:has(dialog.sf-gym-clean-hud[open]) :is(#gameModes,#fightResults,#stageContainer :is(#fighterPad,#manualControls,#camLock,#playBtn,#fightHealth,#fightHud,#fightKnockout,.bout-announcement,.fp-guard-tip,.burst-tip,.career-drill-cue,.gr-power-gauge)) {
   visibility:hidden!important;
   pointer-events:none!important;
 }
