@@ -73,6 +73,7 @@ The full rules are in AGENTS.md:
 
 Claude adds one line per task: date, what was done, branch@SHA, the checks run, and the status.
 
+- **2026-12-04** — Alligator boxing clips rebuilt from the lion's own solver motion (16 clips retargeted from `LionCoach.update`, feet and hands IK-placed on the lion's positions) on `claude/kind-wright-xjli0v`; checked by pose renders, foot-travel printout and a Docks-scene playback video; asset only, not wired into the fight.
 - **2026-12-04** — Alligator boxer character assets added in `assets/models/alligator/` on `claude/kind-wright-xjli0v` (rigged GLB + FBX, static GLB, pose sheet, build scripts; see its README).
   - Checks: GLB parsed (10 animations, 26 joints, `Blink` morph, 61k triangles); poses rendered. Not imported into the game or an engine; no game code changed.
   - Status: assets only, for the owner to try with ChatGPT. Known limits are listed in the README.

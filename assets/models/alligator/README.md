@@ -5,7 +5,7 @@ Not wired into the game yet: these are source assets only.
 
 | File | Contents |
 |---|---|
-| `alligator_rigged.glb` | Game version: 69k triangles, 26-bone skeleton, 2K textures (base colour, normal, ORM) + small mouth texture, 10 clips |
+| `alligator_rigged.glb` | Game version: 69k triangles, 26-bone skeleton, 2K textures (base colour, normal, ORM) + small mouth texture, 20 clips |
 | `alligator_rigged.fbx` | Same, FBX. Exported but not test-imported into an engine |
 | `alligator_static.glb` | High-detail static version, 300k triangles, no skeleton |
 | `poses.jpg` | Check renders of the boxing poses (made before the mouth rebuild) |
@@ -14,7 +14,14 @@ Not wired into the game yet: these are source assets only.
 
 Orientation in glTF: Y up, character faces +Z, 2.0 units tall, feet at Y = 0.
 
-Clips: `Idle_Stand`, `Guard_Idle`, `Jab`, `Cross`, `Hook`, `Block`, `Hit`, `Talk`, `Roar`, `Blink`.
+Boxing clips (30 fps, each starts and ends in guard): `Guard_Idle`, `Jab`, `Cross`, `Hook`, `Rear_Hook`, `Uppercut`, `Rear_Uppercut`,
+`Slip_Left`, `Slip_Right`, `Roll`, `Step`, `Block`, `Hit_Head`, `Hit_Body`, `Combo_One_Two`, `Combo_One_Two_Hook`.
+Other clips: `Idle_Stand`, `Talk`, `Roar`, `Blink`. (The old hand-keyed `Hit` clip is replaced by `Hit_Head` / `Hit_Body`.)
+
+The boxing clips are not hand-keyed: `pipeline/sample_lion_motion.cjs` samples the game's own lion solver
+(`LionCoach.update` in `boxing-coach.js`) per joint, and `pipeline/anim2.py` retargets it to this skeleton. Joint rotations
+come from the lion; ankles and wrists are then IK-placed on the lion's own (scaled) positions, so feet stay planted and
+step/pivot exactly as the lion's do. Same stance side as the lion (the lead hand is the hand at -X).
 `Blink` animates the morph target `Blink` (weight 0 to 1); all others animate bones.
 
 Bones: `Hips`, `Spine`, `Chest`, `Neck`, `Head`, `Jaw`, `Shoulder.L/R`, `UpperArm.L/R`, `Forearm.L/R`, `Hand.L/R`,
@@ -29,4 +36,4 @@ Known limits:
 - Back and straight-on face are inferred, not photographed.
 - Teeth are simple cones; the old painted teeth are still on the skin texture next to them.
 - Texture under the lower jaw is stretched (never visible in the photos).
-- No walk or footwork clips; feet are not IK-locked. Clips are hand-keyed poses.
+- No walk clip (only the boxing `Step`). No finger bones: hands stay open, not fists.
