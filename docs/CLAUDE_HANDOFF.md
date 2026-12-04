@@ -73,6 +73,7 @@ The full rules are in AGENTS.md:
 
 Claude adds one line per task: date, what was done, branch@SHA, the checks run, and the status.
 
+- **2026-12-04** — Alligator: fists now wrapped in white hand bands (material `wraps` with band texture), finger ends in skin, on `claude/kind-wright-xjli0v`; checked by close-up renders and Docks-scene frames; asset only.
 - **2026-12-04** — Alligator: greener skin grade, texture repairs (wrap-white on arms, pale patches on joggers, red smear on crown), wrist cut capped, guard fists kept clear of the snout, on `claude/kind-wright-xjli0v`; checked by renders and Docks-scene frames; asset only.
 - **2026-12-04** — Alligator: fists remodelled (curled fingers, knuckles, thumb, scaly skin material `hands`), wrist locked straight in boxing clips, on `claude/kind-wright-xjli0v`; checked by close-up renders and Docks-scene frames; asset only.
 - **2026-12-04** — Alligator: hands replaced by wrapped fist meshes (material `wraps`), colour map sharpened, README notes for lighting/anisotropy/shadow, on `claude/kind-wright-xjli0v`; checked by close-up renders and Docks-scene frames; asset only.

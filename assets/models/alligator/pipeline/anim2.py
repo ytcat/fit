@@ -23,8 +23,12 @@ tn = nt.nodes.new('ShaderNodeTexImage'); tn.image = bpy.data.images.load(W + 'ha
 nm_ = nt.nodes.new('ShaderNodeNormalMap'); nm_.inputs['Strength'].default_value = 1.0; nt.links.new(tn.outputs['Color'], nm_.inputs['Color']); nt.links.new(nm_.outputs['Normal'], bs.inputs['Normal'])
 
 
-wm = bpy.data.materials.new('wraps'); wm.use_nodes = True
-wb = wm.node_tree.nodes['Principled BSDF']; wb.inputs['Base Color'].default_value = (.66, .65, .61, 1); wb.inputs['Roughness'].default_value = .9
+wm = bpy.data.materials.new('wraps'); wm.use_nodes = True; nt = wm.node_tree
+wb = nt.nodes['Principled BSDF']; wb.inputs['Roughness'].default_value = .9
+ti = nt.nodes.new('ShaderNodeTexImage'); ti.image = bpy.data.images.load(W + 'wrap_band.png'); nt.links.new(ti.outputs['Color'], wb.inputs['Base Color'])
+tn = nt.nodes.new('ShaderNodeTexImage'); tn.image = bpy.data.images.load(W + 'wrap_nrm.png'); tn.image.colorspace_settings.name = 'Non-Color'
+nm_ = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(tn.outputs['Color'], nm_.inputs['Color']); nt.links.new(nm_.outputs['Normal'], wb.inputs['Normal'])
+WRAPX = float(os.environ.get('WRAPX', .034))
 
 
 def capsule(bm, A, B, r):
@@ -69,8 +73,21 @@ for S in 'LR':
     md = fo.modifiers.new('r', 'REMESH'); md.mode = 'VOXEL'; md.voxel_size = .0035; md.use_smooth_shade = True; bpy.ops.object.modifier_apply(modifier='r')
     md = fo.modifiers.new('s', 'SMOOTH'); md.factor = .5; md.iterations = 3; bpy.ops.object.modifier_apply(modifier='s')
     md = fo.modifiers.new('d', 'DECIMATE'); md.ratio = 2600 / max(1, len(fo.data.polygons) * 2); bpy.ops.object.modifier_apply(modifier='d')
-    me = fo.data; me.materials.append(hm)
+    me = fo.data; me.materials.append(hm); me.materials.append(wm)
+    # hand wraps: everything on the back-of-hand side of a clean cut plane (back of hand, knuckles, front of the
+    # first finger joints, thumb base) is bandage; the curled finger ends and thumb tip stay skin
+    pc = M @ V(WRAPX, 0, 0); pn = (R3 @ Vector((p, 0, 0))).normalized()
+    b2 = bmesh.new(); b2.from_mesh(me); bmesh.ops.bisect_plane(b2, geom=b2.verts[:] + b2.edges[:] + b2.faces[:], plane_co=pc, plane_no=pn, dist=1e-5)
+    for f in b2.faces:
+        f.material_index = 1 if (f.calc_center_median() - pc).dot(pn) < 0 else 0
+    b2.to_mesh(me); b2.free()
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.cube_project(cube_size=.11); bpy.ops.object.mode_set(mode='OBJECT')
+    uvd = me.uv_layers.active.data
+    for pl in me.polygons:
+        if pl.material_index == 1:
+            for li in pl.loop_indices:
+                c = Mi @ me.vertices[me.loops[li].vertex_index].co; ang = math.atan2(c.z - rc.z, p * (c.x - rc.x) - .01)
+                uvd[li].uv = (ang / (2 * math.pi) * 3.0, (c.y + .10 * ang * .03) / .105)
     for pl in me.polygons:
         pl.use_smooth = True
     fo.vertex_groups.new(name='Hand.' + S).add(list(range(len(me.vertices))), 1.0, 'REPLACE'); parts.append(fo)
