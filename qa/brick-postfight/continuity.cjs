@@ -28,7 +28,24 @@ async function seed(rematch){
   for(const kase of cases){
    const rematch=kase.startsWith('rematch'),won=kase.endsWith('win'),cancel=kase.endsWith('cancel'),fallback=kase.endsWith('fallback'),reload=kase.endsWith('reload'),step=rematch?'brick':'first_brick';
    const scene=rematch?'dream_chapter_end':'dream_after_brick',p=await b.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,serviceWorkers:'block',deviceScaleFactor:1}),errors=[];
-   const lang=process.env.GOTR_BRICK_LANG||'en';p.setDefaultTimeout(35000);
+   const lang=process.env.GOTR_BRICK_LANG||'en', cleanHud=kase==='first-hud';p.setDefaultTimeout(35000);
+   const checkPanel=async(selector,buttons,image)=>{
+    const panel=p.locator(selector);
+    await panel.waitFor({state:'visible',timeout:90000});
+    const actual=await panel.evaluate(d=>{
+      const visible=e=>e&&!e.hidden&&e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0&&getComputedStyle(e).visibility==='visible';
+      return {modal:d.matches(':modal'),controls:[...d.querySelectorAll('.sf-beat-acts button')].map(b=>{
+        const r=b.getBoundingClientRect(), hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+        return visible(b)&&b.contains(hit);
+      }),hud:[...document.querySelectorAll('#gameModes .gm-tool,#gameModes .gm-fab,#fighterPad,#fightKnockout,#fightResults,#manualControls,#camLock,#playBtn')].filter(visible).map(x=>x.id||x.className)};
+    });
+    assert.deepEqual(actual,{modal:true,controls:Array(buttons).fill(true),hud:[]});
+    if(mode!=='logic')await p.screenshot({path:path.join(out,image)});
+   };
+   const devSkip=async id=>{
+    await p.locator('[data-dev-skip-mission='+id+']:visible').tap();
+    await p.getByRole('button',{name:'Confirm completion',exact:true}).tap();
+   };
    p.on('pageerror',e=>{errors.push(e.message);log(kase,'pageerror',e.stack);});
    p.on('console',m=>{if(m.type()==='warning'&&/Brick street return|free walk|dream/.test(m.text()))log(kase,'warning',m.text());});
    await p.addInitScript(({kv,lang})=>{if(!localStorage.getItem(kv.key))localStorage.setItem(kv.key,kv.value);localStorage.setItem('shadowbox-language',lang);Object.defineProperty(Navigator.prototype,'deviceMemory',{get:()=>2,configurable:true});},{kv:await seed(rematch),lang});
@@ -77,12 +94,16 @@ async function seed(rematch){
     await wait(()=>StoryScenes.playing==='dream_gym_talk');
     // Force time for browser paints during the actual save; a slow phone
     // must have the opaque transition rather than bare Training.
-    await p.evaluate(()=>{
+    await p.evaluate(cleanHud=>{
       const store=ringfighterGame.store,action=store.actionAsync.bind(store);
       let release;const gate=new Promise(resolve=>{release=resolve;});
       window.qaGymSaveRelease=release;
-      store.actionAsync=(a,...rest)=>a.step==='dream_gym_talk'?gate.then(()=>action(a,...rest)):action(a,...rest);
-    });
+      let blocked=false;
+      store.actionAsync=(a,...rest)=>{
+        if(cleanHud&&a.type==='venue'&&!blocked){blocked=true;return Promise.resolve({ok:false,error:'controlled venue interruption'});}
+        return a.step==='dream_gym_talk'?gate.then(()=>action(a,...rest)):action(a,...rest);
+      };
+    },cleanHud);
     await p.locator('dialog.dream-scene .dream-skip').tap();
    }
    if(!rematch&&process.env.GOTR_LEGACY!=='1'){
@@ -95,6 +116,10 @@ async function seed(rematch){
     log(kase,'opaque loading cover during held save',cover);
    }
    if(!rematch)await p.evaluate(()=>window.qaGymSaveRelease());
+   if(cleanHud){
+    await checkPanel('dialog[data-gym-prompt=first_brick][open]',3,'brick-ready.png');
+    await p.locator('dialog[data-gym-prompt=first_brick] .sf-beat-main').tap();
+   }
    if(rematch){await wait(()=>StoryScenes.playing==='dream_fight_night');await p.locator('dialog.dream-scene .dream-skip').tap();}
    await wait(id=>AdventureOldTown.run?.id===id&&!!app.engine.arena?.fightView?.gymFight,step);
    const pre=await p.evaluate(()=>({mode:app.engine.targetMode,group:app.engine.arena.fightView.gymFight.ring,profile:ringfighterGame.store.current().id,history:ringfighterGame.store.game().history.length}));
@@ -118,7 +143,18 @@ async function seed(rematch){
     log(kase,'explicit Home stays Home after old timer');await p.close();continue;
    }
    if(!rematch||won){
-    await wait(id=>StoryScenes.playing===id,scene);
+    await wait(id=>StoryScenes.playing===id,scene,cleanHud?180000:60000).catch(async error=>{
+      if(cleanHud){
+        const state=await p.evaluate(()=>{
+          const e=app.engine,m=e.arena?.fightView?.match;
+          return {playing:e.isPlaying,phase:m?.phase,phaseTime:m?.phaseTime,result:m?.result?.winner??null,
+            first:AdventureOldTown.run?.id,ended:AdventureOldTown.run?.ended,scene:StoryScenes.playing,
+            dialogs:[...document.querySelectorAll('dialog[open]')].map(d=>d.className)};
+        });
+        log(kase,'post-bout diagnostic',state);
+      }
+      throw error;
+    });
     if(mode!=='logic'){await wait(()=>DreamScenes.debug?.phase==='play');await draw('film','film');}
     if(process.env.GOTR_BRICK_NATURAL==='1'){
      // Advance holds with the same actual pointer target; the film finishes by itself.
@@ -142,6 +178,7 @@ async function seed(rematch){
    }
    if(!rematch){
     await wait(()=>!!document.querySelector('.sf-gym-result[open] #sfBeat .sf-beat-main'));
+    if(cleanHud)await checkPanel('dialog.sf-gym-clean-hud[open]:not([data-gym-prompt])',2,'brick-result.png');
     const state=await p.evaluate(()=>{
      const g=ringfighterGame.store.game();
      return {title:!!document.querySelector('.first-menu[open]'),street:FreeWalk.playing,map:ringfighterGame.modalTab,
@@ -157,6 +194,33 @@ async function seed(rematch){
     assert.equal(await p.locator('.sf-gym-result').count(),0);
     await wait(()=>!!document.querySelector('dialog[open].gym-delivery'));
     assert.equal(await p.evaluate(()=>ringfighterGame.store.game().adventure.missions.clean_gym??null),null);
+    if(cleanHud){
+     const wallet=await p.evaluate(()=>ringfighterGame.store.wallet().coins);
+     await devSkip('clean_gym');
+     await wait(()=>StoryScenes.playing==='dream_night_training');
+     await p.locator('dialog.dream-scene .dream-skip').tap();
+     await wait(()=>AdventureOldTown.run?.id==='night_shadow'&&!!app.engine.career.active);
+     await devSkip('night_shadow');
+     await checkPanel('dialog[data-gym-prompt=night_bag][open]',3,'old-bag-ready.png');
+     assert.equal(await p.evaluate(()=>ringfighterGame.store.wallet().coins),wallet,'DEV skips add no wage or coins');
+     await p.locator('dialog[data-gym-prompt=night_bag] .sf-beat-main').tap();
+     await wait(()=>AdventureOldTown.run?.id==='night_bag'&&!!app.engine.career.active&&!document.querySelector('dialog.sf-gym-clean-hud[open]'));
+     const punch=p.locator('#fighterPad [data-pad=straight]');
+     await punch.waitFor({state:'visible',timeout:12000}).catch(async cause=>{
+      const state=await p.evaluate(()=>{
+       const e=app.engine,pad=document.getElementById('fighterPad');
+       return {mode:e.targetMode,enabled:e.player?.enabled,playing:e.isPlaying,
+        showPad:window.fighterPad?.shown,padHidden:pad?.hidden,padDisplay:pad&&getComputedStyle(pad).display,
+        manualHidden:document.getElementById('manualControls')?.hidden,demo:!!e.fightIQDemo,
+        stageClass:e.stage.className,openDialogs:[...document.querySelectorAll('dialog[open]')].map(d=>d.className)};
+      });
+      throw Error('Training controls did not restore after entering Old Bag '+JSON.stringify(state),{cause});
+     });
+     const oldLog=await p.evaluate(()=>fighterPad.log.length);
+     await punch.tap();
+     await wait(n=>window.fighterPad.log.slice(n).some(r=>r.control==='straight'&&r.ok),oldLog,8000);
+     if(mode!=='logic')await p.screenshot({path:path.join(out,'old-bag-practice.png')});
+    }
     assert.deepEqual(errors,[]);results.push({kase,...state});log(kase,'stayed in gym; next opened real delivery');await p.close();continue;
    }
    if(fallback){
