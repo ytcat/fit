@@ -44,6 +44,12 @@ for S in 'LR':
     hb = arm.data.bones['Hand.' + S]; M = hb.matrix_local.copy(); Mi = M.inverted(); gi = o.vertex_groups['Hand.' + S].index
     sel = [(v.index, Mi @ v.co) for v in o.data.vertices if any(g.group == gi and g.weight > 0 for g in v.groups)]
     kill.update(i for i, c in sel if c.y > KC and c.length < .30)
+    for i, c in sel:                                   # square off the ragged cut edge onto the wrist plane
+        if KC - .014 < c.y <= KC and c.length < .30:
+            d = M @ Vector((c.x, KC, c.z)) - o.data.vertices[i].co
+            for kb in o.data.shape_keys.key_blocks:
+                kb.data[i].co = kb.data[i].co + d
+            o.data.vertices[i].co = o.data.vertices[i].co + d
     ring = [c for i, c in sel if KC - .025 < c.y <= KC]; rc = sum(ring, Vector()) / len(ring)
     R3 = M.to_3x3()
     p = (1 if (R3 @ Vector((1, 0, 0))).x < 0 else -1) * (1 if S == 'L' else -1)     # +1: palm on local +x
@@ -68,17 +74,37 @@ for S in 'LR':
     for pl in me.polygons:
         pl.use_smooth = True
     fo.vertex_groups.new(name='Hand.' + S).add(list(range(len(me.vertices))), 1.0, 'REPLACE'); parts.append(fo)
-    bm = bmesh.new(); block(bm, Vector((rc.x, KC - .028, rc.z)), (.056, .036, .096), 2.6)      # wrap cuff over the wrist cut / hand base
-    for v in bm.verts:
-        v.co = M @ v.co
-    me = bpy.data.meshes.new('cuff' + S); bm.to_mesh(me); bm.free(); me.materials.append(wm); me.uv_layers.new(name='UVMap')
-    for pl in me.polygons:
-        pl.use_smooth = True
-    co = bpy.data.objects.new('cuff' + S, me); sc.collection.objects.link(co)
-    co.vertex_groups.new(name='Hand.' + S).add(list(range(len(me.vertices))), 1.0, 'REPLACE'); parts.append(co)
-    print('fist', S, 'palm', p, 'thumb', t, 'tris', sum(len(pl.vertices) - 2 for pl in me.polygons))
 bm = bmesh.new(); bm.from_mesh(o.data); bm.verts.ensure_lookup_table()
-bmesh.ops.delete(bm, geom=[bm.verts[i] for i in kill], context='VERTS'); bm.to_mesh(o.data); bm.free()
+bmesh.ops.delete(bm, geom=[bm.verts[i] for i in kill], context='VERTS')
+dl = bm.verts.layers.deform.active; hg = {o.vertex_groups['Hand.L'].index, o.vertex_groups['Hand.R'].index}; uvl = bm.loops.layers.uv.active
+hh = [arm.data.bones['Hand.L'].head_local, arm.data.bones['Hand.R'].head_local]
+be = [e for e in bm.edges if e.is_boundary and min((e.verts[0].co - h).length for h in hh) < .16]
+nf = []                                                          # cap the wrist cut (fan, no new vertices) so no hole shows
+for S in 'LR':
+    hbn = arm.data.bones['Hand.' + S]; ax = (hbn.tail_local - hbn.head_local).normalized()
+    es = [e for e in be if (e.verts[0].co - hbn.head_local).length < .16]
+    if not es:
+        continue
+    v0 = es[0].verts[0]
+    for e in es:
+        if v0 in e.verts:
+            continue
+        try:
+            f = bm.faces.new((v0, e.verts[0], e.verts[1]))
+        except ValueError:
+            continue
+        f.normal_update()
+        if f.normal.dot(ax) < 0:
+            f.normal_flip()
+        nf.append(f)
+for f in nf:
+    for lp in f.loops:
+        src = [l for l in lp.vert.link_loops if l.face not in nf]
+        if src:
+            lp[uvl].uv = src[0][uvl].uv
+    f.smooth = True
+print('wrist caps', len(nf), 'from', len(be), 'edges')
+bm.normal_update(); bm.to_mesh(o.data); bm.free()
 bpy.ops.object.select_all(action='DESELECT')
 for fo in parts:
     fo.select_set(True)
@@ -133,6 +159,7 @@ LEN = lambda a, b: (HEAD[b] - HEAD[a]).length
 ARM_R = (LEN('UpperArm.L', 'Forearm.L') + LEN('Forearm.L', 'Hand.L')) / (Vector((.24, .26)).length + Vector((.11, .29)).length)
 FOOT_X = abs(HEAD['Foot.L'].x) / .19
 LSIDE = {'L': 'R', 'R': 'L'}   # my side -> lion side
+SNR = float(os.environ.get('SNR', .31))
 SH_AIM = float(os.environ.get('SH_AIM', .22)); HAND_UP = float(os.environ.get('HAND_UP', 0))
 
 
@@ -152,6 +179,11 @@ def solve(frame, extra=None, yaws=None, k=0):
     Wd = {}; basis = {}; pos = {}; forced = {}
     P3 = lambda j: Vector(frame[j][4:7])
     dh = cv((P3('hips') - HIP_REST) * HSCALE)
+    # head / snout capsule in armature space, to keep the fists clear of the long jaw
+    cp = HEAD['Hips'] + dh; chain = ['Hips', 'Spine', 'Chest', 'Neck', 'Head']
+    for a_, b_ in zip(chain, chain[1:]):
+        cp = cp + (cq(frame[SRC[a_]]) @ REST[a_]) @ (REST[a_].inverted() @ (HEAD[b_] - HEAD[a_]))
+    hq = cq(frame['head']); SN0 = cp + hq @ (Vector((0, -.34, 1.86)) - HEAD['Head']); SN1 = cp + hq @ (Vector((0, -.74, 1.80)) - HEAD['Head'])
     for n in ORDER:
         p = PARENT[n]; rel = (REST[p].inverted() @ REST[n]) if p else REST[n]
         Pw = Wd[p] if p else Quaternion()
@@ -179,6 +211,10 @@ def solve(frame, extra=None, yaws=None, k=0):
             else:
                 T = pos[n] + cv(P3('hand' + ls) - P3('arm' + ls)) * ARM_R + Vector((0, 0, HAND_UP))
                 pole = cv(P3('elbow' + ls) - P3('arm' + ls))
+                sa = SN1 - SN0; tt = max(0, min(1, (T - SN0).dot(sa) / sa.length_squared)); cpt = SN0 + sa * tt; dv = T - cpt
+                if dv.length < SNR:
+                    sd = 1 if side == 'L' else -1; dv = dv + Vector((sd * .08, 0, -.05))     # prefer out to its own side and down
+                    T = cpt + dv.normalized() * (SNR - (SNR - min(SNR, dv.length)) * .15) if dv.length > 1e-4 else T
             K, T2 = two_bone(pos[n], T, LEN(n, c1), LEN(c1, c2), pole)
             cur = Wn @ (REST[n].inverted() @ (HEAD[c1] - HEAD[n])); Wn = cur.rotation_difference(K - pos[n]) @ Wn
             Wl = cq(frame[SRC[c1]]) @ ALIGN[c1] @ REST[c1]
