@@ -37,5 +37,5 @@ Known limits:
 - Teeth are simple cones; the old painted teeth are still on the skin texture next to them.
 - Texture under the lower jaw is stretched (never visible in the photos).
 - No walk clip (only the boxing `Step`).
-- Hands are permanent wrapped fists (clean fist meshes on the `Hand` bones, material `wraps`); there are no finger bones, so they cannot open.
+- Hands are permanent fists: modelled fist meshes (curled fingers, knuckles, thumb) in scaly skin (material `hands`, tileable texture in `pipeline/tex/`) with a small wrap cuff (material `wraps`), rigid on the `Hand` bones; see `fists.jpg`. No finger bones, so they cannot open. The wrist is locked straight in the boxing clips.
 - For a crisp look in the game: light him with a directional key light (he is PBR, the crowd is flat-shaded), set texture anisotropy to the renderer maximum, give him a ground shadow, and do not render below pixel ratio 1.5. The colour map is pre-sharpened.
