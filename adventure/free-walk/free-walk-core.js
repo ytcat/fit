@@ -21,7 +21,7 @@
     exit: L('Map', 'מפה', 'Карта'),
     championGallery: L('Kai Roo Exhibition Tent', 'אוהל תצוגה של קאי רו', 'Выставочный шатёр Кая Ру'),
     kai_tent: L('Kai Roo Exhibition Tent', 'אוהל תצוגה של קאי רו', 'Выставочный шатёр Кая Ру'),
-    championSpeaker: L('Lion', 'האריה', 'Лев'),
+    championSpeaker: L('You', 'אתם', 'Ты'),
     championLine: L('Kai’s first championship belt. I must’ve watched that fight twenty times.',
       'החגורה הראשונה של קאי. ראיתי את הקרב הזה איזה עשרים פעם.', 'Первый чемпионский пояс Кая. Я этот бой раз двадцать смотрел.'),
     fairGateQuestion: L('Continue the story or stay at the fair?', 'להמשיך בסיפור או להישאר ביריד?', 'Продолжить историю или остаться на ярмарке?'),

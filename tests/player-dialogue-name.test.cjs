@@ -28,3 +28,12 @@ test('market thoughts, films and dialogue use text and the same resolver',()=>{
  assert.match(read('adventure/story/story-scenes.js'),/speakerName\?\.\(l\.who, lang\(\)\)/);
  assert.match(read('adventure/story.js'),/n\.textContent = speakerName/);
 });
+
+test('street dialogue uses the same localized fallback as films without replacing custom names',()=>{
+ const {text}=require('../adventure/free-walk/free-walk-core.js');
+ for(const lang of ['en','he','ru']){
+  const anon=text(lang,'championSpeaker');
+  assert.equal(anon,speakerName('fighter',lang,undefined,{guest:true,name:'Guest 2'}));
+  assert.equal(speakerName('fighter',lang,anon,{guest:false,name:'נועה / Noa'}),'נועה / Noa');
+ }
+});

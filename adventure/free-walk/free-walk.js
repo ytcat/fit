@@ -116,7 +116,7 @@
 
   // Small cardinal correction removes thumb jitter without quantizing intended diagonals.
   function touchInput(dx, dy, radius, walking = false) {
-    const len = Math.hypot(dx, dy), dead = radius * (walking ? .16 : .18);
+    const len = Math.hypot(dx, dy), dead = radius * .18;
     if (len <= dead) return [0, 0];
     const a = Math.atan2(dx, -dy), axis = Math.round(a / (Math.PI / 2)) * (Math.PI / 2);
     // Give forward/back drags more protection against accidental horizontal
@@ -132,7 +132,7 @@
     // Keep the steering angle; only ease the amount of drive. Short forward and
     // backward drags gain precision too; diagonals and side drags get extra easing.
     const side = (h / g) ** 2;
-    const soft = g ** 1.22, k = (soft / g) * (1 - .84 * (1 - g) * side);
+    const soft = g ** 1.24, k = (soft / g) * (1 - .84 * (1 - g) * side);
     return [h * k, v * k];
   }
   // Remember the wall offset for deliberate two-thumb orbit. Walking uses a
@@ -160,6 +160,7 @@
     tiltLook(R,-rate[1]*1.24*dt);
   }
   function tiltLook(R, amount) {
+    if(Math.abs(amount)>.0007)R.manualPitch=true;
     R.pitchTarget = Math.max(PITCH_UP, Math.min(PITCH_DOWN, (R.pitchTarget ?? PITCH) + amount));
   }
   function bindMovement(R, host, pad, stick, thumb, glow, lookPad, lookThumb) {
@@ -942,7 +943,7 @@
     return { free: distance, kind: 0, cover: leaves / n, eyeCover };
   }
 
-  function cameraView(town, x, y, z, base, d, previous = 0, basePitch = PITCH) {
+  function cameraView(town, x, y, z, base, d, previous = 0, basePitch = PITCH, allowRise = true) {
     let best = null; const rises = [];
     const consider = (off, pitch, hit) => {
       const score = hit.free / d - Math.abs(off) * .13 - (pitch - basePitch) * .65
@@ -960,7 +961,7 @@
       consider(off, basePitch, cameraRay(town, x, y, z, base + off, basePitch, d));
     // Only a real walkable incline can lift the camera. Try level side routes first; trees and
     // walls never request elevation. Keep the added pitch modest to preserve a readable horizon.
-    if (best.free < d * .88) for (const off of rises) for (const lift of [.12, .24, .36]) {
+    if (allowRise && best.free < d * .88) for (const off of rises) for (const lift of [.12, .24, .36]) {
       const raised = Math.min(1.18, basePitch + lift);
       const hit = cameraRay(town, x, y, z, base + off, raised, d);
       consider(off, raised, hit);
@@ -1121,7 +1122,7 @@
     const selected = resume?.free >= Math.min(d,9)
       ? {...resume,yaw:resumeYaw,off:angleDelta(resumeYaw,R.yaw),pitch:orbitPitch}
       : lock === undefined
-      ? cameraView(R.town, x, y, z, R.yaw, d, snap ? 0 : R.camOffset, orbitPitch)
+      ? cameraView(R.town, x, y, z, R.yaw, d, snap ? 0 : R.camOffset, orbitPitch, !R.manualPitch)
       : { ...cameraRay(R.town, x, y, z, R.yaw + lock, orbitPitch, d), yaw: R.yaw + lock, off: lock, pitch: orbitPitch };
     let best = selected;
     if (!snap && lock === undefined && R.camOffset && selected.off !== R.camOffset) {
@@ -1144,7 +1145,7 @@
     const sightLine=!R.maze?.active && (streetWalk || !!R.highCamera);
     const atAngle=(x,y,z,yaw,p,d)=>cameraRay(R.town,x,y,z,yaw,p,d,false,p>=1.18,sightLine);
     let pitch = easy || R.camP === undefined ? reference : R.camP + (reference - R.camP) * (1 - Math.exp(-dt * 10));
-    const overhead = 1.565, useHigh = !easy && !R.maze?.active && dolly < .2 && (reference >= .30 || streetWalk);
+    const overhead = 1.565, useHigh = !R.manualPitch && !easy && !R.maze?.active && dolly < .2 && (reference >= .30 || streetWalk);
     let occluded = false, threatX=x, threatZ=z, threatYaw=yaw;
     // Preflight the actual sweep as the follow bearing moves, not just its
     // final good heading. A building, booth or gatepost along that arc can
