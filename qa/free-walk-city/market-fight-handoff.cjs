@@ -17,6 +17,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   mem.set(person.scopedStory?'gotr-scene-'+person.id+':dream_market_robbery':'gotr-scene-dream_market_robbery','1');
   const p=await b.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,serviceWorkers:'block'}),errors=[];
   p.on('pageerror',err=>errors.push(err.message));
+  p.on('console',m=>{if(/market-return QA|free walk|Market street return/.test(m.text())) console.log(m.text());});
   await p.addInitScript(data=>{for(const [k,v] of data)if(localStorage.getItem(k)===null)localStorage.setItem(k,v);localStorage.setItem('shadowbox-language','en');},[...mem]);
   await p.goto('http://127.0.0.1:'+s.address().port+'/?gfx=low',{waitUntil:'domcontentloaded',timeout:75000});
   const wait=(fn,to=90000)=>p.waitForFunction(fn,null,{timeout:to,polling:100});
@@ -111,15 +112,42 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   }));
   // Inject one realistic town warm-up failure at the native market-return edge,
   // not a fake successful open or direct story transition.
-  if(fault)await p.evaluate(()=>{
+  if(fault)await p.evaluate(sampleSoftwareFrames=>{
     window.marketReturnBuilds=[];
-    const old=FreeWalkTown.build;
+    window.marketReturnMarks=[];
+    const mark=step=>{window.marketReturnMarks.push([step, Math.round(performance.now())]);console.log('market-return QA '+step);};
+    const old=FreeWalkTown.build, prepare=FreeWalkTown.prepare;
+    FreeWalkTown.prepare=(...args)=>{
+      mark('prepare start');
+      return Promise.resolve(prepare(...args)).finally(()=>mark('prepare settled'));
+    };
     FreeWalkTown.build=(options)=>{
-      const town=old(options);window.marketReturnBuilds.push(options.quality);
-      if(window.marketReturnBuilds.length===1)town.ready=async()=>false;
+      window.marketReturnBuilds.push(options.quality);
+      mark('build start '+options.quality);
+      const town=old(options);
+      mark('build returned '+options.quality);
+      const ready=town.ready.bind(town);
+      town.ready=async(...args)=>{
+        mark('ready start '+options.quality);
+        if(window.marketReturnBuilds.length===1){mark('first warm-up failed (fixture)');return false;}
+        return Promise.resolve(ready(...args)).finally(()=>mark('ready settled '+options.quality));
+      };
       return town;
     };
-  });
+    if(sampleSoftwareFrames){
+      // Render a real reward-film frame at a capped frame interval on the software runner only.
+      // Do not change its clock, hold/advance/touch semantics, any offscreen warm-up,
+      // or any rendering from the moment the reward film is released.
+      const renderer=app.engine.renderer, render=renderer.render;
+      let frame=0;
+      renderer.render=function(scene,camera){
+        if(DreamScenes.playing==='dream_market_reward'&&DreamScenes.debug?.phase==='play'&&!this.getRenderTarget()){
+          if(frame++%6!==0)return;
+        }
+        return render.call(this,scene,camera);
+      };
+    }
+  },process.env.GOTR_MARKET_SAMPLE_SOFTWARE==='1');
   if(fault){
     // The Market reward is a conversation: play all six held lines
     // using actual touchscreen taps before its authored outro.
@@ -142,8 +170,11 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   try{await wait(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy,fault?150000:120000);}
   catch(error){
     const actual=await p.evaluate(()=>({
-      builds:window.marketReturnBuilds,
-      film:DreamScenes.playing,
+      builds:window.marketReturnBuilds, marks:window.marketReturnMarks,
+      film:DreamScenes.playing, visibility:document.visibilityState,
+      loader:document.querySelector('.fw-notice')?.textContent,
+      mapLoaded:!!window.GlorylandMap?.build,
+      contextLost:app.engine.renderer.getContext().isContextLost(),
       city:FreeWalk.snapshot(),
       dialog:[...document.querySelectorAll('dialog[open]')].map(d=>d.className)
     }));
