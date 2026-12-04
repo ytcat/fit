@@ -7,6 +7,54 @@ OUT = os.path.abspath(sys.argv[1]); RDIR = sys.argv[2] if len(sys.argv) > 2 else
 bpy.ops.wm.open_mainfile(filepath=W + 'rig.blend')
 sc = bpy.context.scene; sc.render.fps = 30
 arm = bpy.data.objects['Armature']; o = bpy.data.objects['Alligator']
+for im in bpy.data.images:
+    if im.filepath and os.path.basename(im.filepath) == 'col.png':
+        im.filepath = W + 'col_sharp.png'; im.reload(); print('sharpened colour map in use')
+# ---- fists: the generated hand is one fused open slab. Cut it off past the wrist and fit a clean wrapped fist
+# (rounded block + knuckle row + finger grooves + thumb), skinned 100% to the Hand bone, material "wraps".
+import bmesh
+KC = float(os.environ.get('KC', .03)); RX, RY, RZ, NP = .060, .070, .088, 3.4
+sm = lambda e0, e1, x: (lambda t: t * t * (3 - 2 * t))(min(1, max(0, (x - e0) / (e1 - e0))))
+wm = bpy.data.materials.new('wraps'); wm.use_nodes = True
+bs = wm.node_tree.nodes['Principled BSDF']; bs.inputs['Base Color'].default_value = (.62, .60, .56, 1); bs.inputs['Roughness'].default_value = .85
+kill = set(); parts = []
+for S in 'LR':
+    hb = arm.data.bones['Hand.' + S]; M = hb.matrix_local.copy(); Mi = M.inverted(); gi = o.vertex_groups['Hand.' + S].index
+    sel = [(v.index, Mi @ v.co) for v in o.data.vertices if any(g.group == gi and g.weight > 0 for g in v.groups)]
+    far = [(i, c) for i, c in sel if c.y > KC and c.length < .30]
+    kill.update(i for i, c in far)
+    c0 = sum((c for i, c in far), Vector()) / len(far)
+    ring = [c for i, c in sel if KC - .025 < c.y <= KC]; rc = sum(ring, Vector()) / len(ring)
+    palm = (1 if (M.to_3x3() @ Vector((1, 0, 0))).x < 0 else -1) * (1 if S == 'L' else -1)   # +1: palm on local +x
+    cf = Vector((rc.x, KC + RY * .62, rc.z))
+    bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=40, v_segments=24, radius=1)
+    for v in bm.verts:
+        w = v.co.normalized(); k = (abs(w.x) ** NP + abs(w.y) ** NP + abs(w.z) ** NP) ** (-1 / NP); r = 1.0
+        zz = w.z * k / .92                                   # -1..1 across the four fingers
+        if w.y > .1:
+            if w.x * palm < .25:                              # knuckle row along the back / front edge
+                r += .075 * (.5 + .5 * math.cos(zz * 4 * math.pi)) * sm(.1, .45, w.y) * sm(-.25, .1, -w.x * palm + .25)
+            r -= .035 * (.5 - .5 * math.cos(zz * 4 * math.pi)) ** 5 * sm(.1, .4, w.y)   # grooves between fingers
+        v.co = cf + Vector((RX * w.x, RY * w.y, RZ * w.z)) * k * r
+    th = bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=12, radius=1)['verts']
+    tc = cf + Vector((palm * RX * .80, RY * .18, RZ * .30))
+    for v in th:
+        w = v.co.copy(); q = Vector((.030 * w.x, .034 * w.y + .018 * w.z, .062 * w.z)); v.co = tc + q
+    for v in bm.verts:
+        v.co = M @ v.co
+    me = bpy.data.meshes.new('fist' + S); bm.to_mesh(me); bm.free()
+    for pl in me.polygons:
+        pl.use_smooth = True
+    fo = bpy.data.objects.new('fist' + S, me); sc.collection.objects.link(fo); me.materials.append(wm)
+    fo.vertex_groups.new(name='Hand.' + S).add(list(range(len(me.vertices))), 1.0, 'REPLACE'); parts.append(fo)
+bm = bmesh.new(); bm.from_mesh(o.data); bm.verts.ensure_lookup_table()
+bmesh.ops.delete(bm, geom=[bm.verts[i] for i in kill], context='VERTS'); bm.to_mesh(o.data); bm.free()
+bpy.ops.object.select_all(action='DESELECT')
+for fo in parts:
+    fo.select_set(True)
+o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.join()
+o = bpy.data.objects['Alligator']; print('fists fitted, cut', len(kill), 'verts; tris', sum(len(p.vertices) - 2 for p in o.data.polygons), 'keys', [k.name for k in o.data.shape_keys.key_blocks])
+FISTB = {}
 for pb in arm.pose.bones:
     pb.rotation_mode = 'QUATERNION'
 R = math.radians
@@ -82,7 +130,7 @@ def solve(frame, extra=None, yaws=None, k=0):
         if n in SRC:
             Wn = cq(frame[SRC[n]]) @ (ALIGN[n] @ REST[n] if n in ALIGN else REST[n])
         else:
-            b = Quaternion()
+            b = FISTB[n].copy() if n in FISTB else Quaternion()
             if extra and n in extra:
                 B = REST[n]; b = B.inverted() @ extra[n] @ B
             Wn = Pw @ rel @ b
@@ -210,9 +258,10 @@ if RDIR:
         cam.location = loc; d = Vector(tgt) - Vector(loc); cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
         sc.render.filepath = os.path.join(RDIR, tag + '.png'); bpy.ops.render.render(write_still=True)
     F = ((2.4, -5.2, 1.5), (0, -0.2, 1.0)); S = ((-5.6, -0.6, 1.3), (0, -0.3, 1.0))
-    for tag, c, fr in (('guard', 'Guard_Idle', 0), ('jab', 'Jab', .40), ('cross', 'Cross', .42), ('hook', 'Hook', .44), ('rear_hook', 'Rear_Hook', .44), ('uppercut', 'Uppercut', .44),
-                       ('slip', 'Slip_Left', .42), ('roll', 'Roll', .45), ('block', 'Block', .40), ('hit_head', 'Hit_Head', .15), ('step', 'Step', .3)):
+    for tag, c, fr in (('guard', 'Guard_Idle', 0), ('jab', 'Jab', .40), ('cross', 'Cross', .42)):
         shot(tag + '_f', c, fr, *F); shot(tag + '_s', c, fr, *S)
+    cam.data.lens = 110
+    shot('fist_a', 'Guard_Idle', 0, (-1.1, -2.6, 1.75), (-0.05, -0.5, 1.6)); shot('fist_b', 'Jab', .40, (-2.6, -1.0, 1.7), (-0.2, -0.9, 1.6)); shot('fist_c', 'Guard_Idle', 0, (1.6, -2.2, 1.9), (0.1, -0.5, 1.6))
     set_pose({n: Quaternion() for n in ORDER}, Vector((0, 0, 0)))
     bpy.data.objects.remove(flo)
     if os.environ.get('POSEONLY'):
