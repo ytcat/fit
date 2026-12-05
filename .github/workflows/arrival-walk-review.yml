@@ -11,6 +11,7 @@ on:
       - 'qa/free-walk-city/arrival-main-menu.cjs'
       - 'qa/free-walk-city/town-loader.cjs'
       - 'qa/brick-postfight/continuity.cjs'
+      - 'qa/brick-postfight/first-start-recovery.cjs'
       - 'qa/free-walk-city/market-fight-handoff.cjs'
       - '.github/workflows/arrival-walk-review.yml'
 permissions:
@@ -22,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [normal, transient, continue, reload-map, reload-film, interrupt-opening, opening-graphics-recovery, reload-brick, market, market-natural-intro, market-fault-once, market-reload-fault, market-entry-reload, market-entry-legacy, bag, town-loader, town-loader-reduced, town-loader-fallback]
+        mode: [normal, transient, continue, reload-map, reload-film, interrupt-opening, opening-graphics-recovery, reload-brick, brick-start-recovery, market, market-natural-intro, market-fault-once, market-reload-fault, market-entry-reload, market-entry-legacy, bag, town-loader, town-loader-reduced, town-loader-fallback]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -40,6 +41,8 @@ jobs:
         run: node qa/free-walk-city/arrival-main-menu.cjs --${{ matrix.mode }}
       - if: matrix.mode == 'reload-brick'
         run: node qa/brick-postfight/continuity.cjs "$RUNNER_TEMP/brick-return" first-reload
+      - if: matrix.mode == 'brick-start-recovery'
+        run: node qa/brick-postfight/first-start-recovery.cjs legacy,reload,continue,before-bruno
       - if: matrix.mode == 'market'
         run: GOTR_MARKET_FAST=1 node qa/free-walk-city/market-fight-handoff.cjs
       - if: matrix.mode == 'market-natural-intro'

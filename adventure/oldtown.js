@@ -645,6 +645,16 @@
     // fight prompt instead of re-entering the heavyweight film or moving the save.
     return before(ctx,'market_robber',{walked:true,missingFilm:true});
   }
+  function resumeFirstBrickStart() {
+    const ctx=gameCtx(),g=ctx.store.game(),flow=SF();
+    // A completed Bruno introduction is the only state that may bypass town
+    // here. Neither interrupted dialogue nor a saved bout result may re-enter.
+    if(!g||!flow?.doneOf(g,flow.find('dream_gym_talk'))||
+       flow.state(g,1)?.current?.id!=='first_brick'||flow.firstBrick(g)||
+       window.StoryScenes?.playing||FWalk()?.playing||run)return false;
+    window.gotrBoot?.checkpoint?.('first-brick-start');
+    return before(ctx,'first_brick',{walked:true,chapterShown:true,brickRecovery:true});
+  }
   function resumeFirstBrickGym() {
     const ctx=gameCtx(),g=ctx?.store.game(),outcome=g&&SF()?.firstBrick(g);
     if(!outcome)return false;
@@ -701,7 +711,16 @@
     const go=async()=>{
       if(d?.kind==='talk'){const r=await recordStory(ctx,id);afterBeat(id,{ok:r.ok});return;}
       if(!sc){
-        if(marketPrelude)await coverWhile(async()=>{
+        if(o.brickRecovery){
+          const profile=ctx.store.current()?.id;
+          await coverWhile(async()=>{
+            const ready=await launch(ctx,id,{walked:true,chapterShown:true}).catch(()=>false);
+            if(ctx.store.current()?.id!==profile)return;
+            if(ready===true)await arenaPaint();
+            else resumeFirstBrickStart();
+          });
+        }
+        else if(marketPrelude)await coverWhile(async()=>{
           const ready=await launch(ctx,id,o);
           if(ready===false)before(ctx,id,{...o,walked:true,missingFilm:true});
           else if(ready===true){await arenaPaint();window.gotrBoot?.checkpoint?.(null);}
@@ -739,7 +758,7 @@
     const gymPrompt = ['first_brick','night_bag'].includes(id) && !FWalk()?.playing &&
       beatHost() === window.app?.engine?.stage ? id : null;
     beat({ kicker: kickerOf(g, s), title: T(s.title), lines, info: [goalLine(s), standLine(s)], mission:id,
-      inGym:!!gymPrompt, gymPrompt, buttons: [[label, go, true], ...again, [FW().back, () => {}]] });
+      inGym:!!gymPrompt, gymPrompt, buttons: [[label, go, true], ...again, [o.brickRecovery?T(L('Main menu','תפריט ראשי','Главное меню')):FW().back, () => { if(o.brickRecovery){window.gotrBoot?.adventure?.(null);window.GameMainMenu?.show?.();} }]] });
     return true;
   }
   // Records a story event (film, talk, story fight, purchase) in the save. Returns the action result.
@@ -772,6 +791,7 @@
           if(!r.ok){openMap(CH[1].pin);return;}
         }
         if(ctx.store.current()?.id!==profile) return;
+        if(firstFight)window.gotrBoot?.checkpoint?.('first-brick-start');
         if(fresh&&id==='dream_arrival'&&res?.reloadArrival){
           // The ordinary user-requested skip is saved above. The existing
           // same-profile arrival recovery consumes this token after reload.
@@ -1485,5 +1505,5 @@
     rest.push(sofar);
     return { tiles: [], rest, quest, goal: null, primary: null, recap: null };
   }
-  window.AdventureOldTown = { coverHandoff, resumeMarketEntry, resumePreWalkFilm(){const w=FWalk()?.storyWalk?.(); return !!(w && needsWalkFilm(w.step) && walkGate(w.step));}, devSkipAction, devSkip, devSkipButton, mountStreetMissionControl:devSkipButton, mountDevSceneSkip, devMode, recordStory, storyFightStart, storyFightDone, playFilm, shop, before, resumeFirstBrickGym, resumeGymAfterFilm, afterBeat, chapterSummary, launch, closeBeat, onOpen, openingPending, chapterIntro, titleCard, chapterTitle, mountChapterHeading, SHORT, CH, BOSS, toastLog, reward, render, start, startFromStreet, bossStart, goalText, leave, defs: DEFS, get run() { return run; }, copy };
+  window.AdventureOldTown = { coverHandoff, resumeMarketEntry, resumeFirstBrickStart, resumePreWalkFilm(){const w=FWalk()?.storyWalk?.(); return !!(w && needsWalkFilm(w.step) && walkGate(w.step));}, devSkipAction, devSkip, devSkipButton, mountStreetMissionControl:devSkipButton, mountDevSceneSkip, devMode, recordStory, storyFightStart, storyFightDone, playFilm, shop, before, resumeFirstBrickGym, resumeGymAfterFilm, afterBeat, chapterSummary, launch, closeBeat, onOpen, openingPending, chapterIntro, titleCard, chapterTitle, mountChapterHeading, SHORT, CH, BOSS, toastLog, reward, render, start, startFromStreet, bossStart, goalText, leave, defs: DEFS, get run() { return run; }, copy };
 })();
