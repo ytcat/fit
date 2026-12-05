@@ -7,6 +7,7 @@ v1.0 is the build found on 2026-11-10 before this series (`180ecef`). Times are 
 
 | Version | Published | Commit | What changed |
 |---|---|---|---|
+| v2.22.22 | 2026-12-05 (DEV candidate) | East Quay materials | Approved Blender-baked pier boards, localized animated ripples and edge foam. No story, collision or vessel-route changes. |
 | v2.22.21 | 2026-12-05 (DEV candidate) | Bus aisle clearance | The story coach mounts its real handrails along the seat edges. Aryeh and the camera clear the poles at the same walking pace. |
 | v2.22.20 | 2026-12-05 (DEV) | [PR #129](https://github.com/ytcat/fit/pull/129) `3dd022f` | Aryeh stands after the coach stops and walks calmly along the aisle. The existing ground path and city handoff are kept. |
 | v2.22.19 | 2026-12-05 (DEV) | [PR #128](https://github.com/ytcat/fit/pull/128) `18b8d40` | Continue or reload after the saved Bruno introduction offers the actual first Brick fight rather than dropping the player back in town. The existing fight, scripted result, profile and wallet are unchanged. |

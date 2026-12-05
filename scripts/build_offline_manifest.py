@@ -18,9 +18,10 @@ urls+=['./assets/characters/rourke/rourke-fit.bin.gz?v=2026120303','./assets/adv
 urls+=['./assets/adventure/fair-controls/boxing-back.webp','./assets/adventure/fair-controls/boxing-power.webp','./assets/fair/high-striker-medallion.webp']
 # Approved stalls are part of the optional offline pack. Larger city assets stay on-demand.
 urls+=['./'+str(p.relative_to(root)) for p in sorted((root/'assets/street/city-review/market-stalls-v1').glob('*.glb'))]
+urls+=['./assets/adventure/dock-weathered-pine.webp']
 urls=list(dict.fromkeys(urls))
 for url in urls:
     if not (root/url.split('?')[0]).is_file():
         raise SystemExit('Missing offline asset: '+url)
-(root/'offline-manifest.json').write_text(json.dumps({'version':'v22221-20261205BUSPOLES22221','urls':urls},indent=2)+'\n')
+(root/'offline-manifest.json').write_text(json.dumps({'version':'v22222-20261205EASTQUAY22222','urls':urls},indent=2)+'\n')
 print(len(urls),'offline assets',sum((root/x.split('?')[0]).stat().st_size for x in urls),'bytes')
