@@ -4,7 +4,7 @@ import bpy, sys, os, math, json
 from mathutils import Euler, Quaternion, Vector
 W = '/home/user/wolf/ai/work/'
 OUT = os.path.abspath(sys.argv[1]); RDIR = sys.argv[2] if len(sys.argv) > 2 else None
-bpy.ops.wm.open_mainfile(filepath=W + 'rig.blend')
+bpy.ops.wm.open_mainfile(filepath=W + 'outfit.blend')
 sc = bpy.context.scene; sc.render.fps = 30
 arm = bpy.data.objects['Armature']; o = bpy.data.objects['Wolf']
 FISTB = {}
@@ -160,6 +160,18 @@ def tail_extra(frames, k):
     return ex
 
 
+HAX = json.load(open(W + 'hand_axes.json'))
+FINGERS = [n for n in ORDER if n in HAX]
+A_OPEN = {'Fingers1': 4, 'Fingers2': 5, 'Fingers3': 4, 'Thumb1': 0, 'Thumb2': 3}; A_FIST = {'Fingers1': 82, 'Fingers2': 98, 'Fingers3': 62, 'Thumb1': 50, 'Thumb2': 55}
+
+
+def curlq(n, f):
+    b = n.split('.')[0]; ang = A_OPEN[b] + f * (A_FIST[b] - A_OPEN[b]); B = REST[n]
+    return B.inverted() @ Quaternion(Vector(HAX[n]), math.radians(ang)) @ B
+
+
+for n in FINGERS:
+    FISTB[n] = curlq(n, 1.0)
 POSES = {}
 for name, frames in LION['clips'].items():
     act = new_action(name); prev = {}
@@ -179,6 +191,8 @@ solve(POSES['Guard_Idle'][0]); print('guard hand R', tuple(round(v, 2) for v in 
 
 
 exec(open('/home/user/lion/ai/clips.py').read())
+keyed('Hands_Fist', [(1, mix(both(UpperArm=(-30, 6, 0), Forearm=(-70, 0, 0)), {'_fist': 0.0})), (12, mix(both(UpperArm=(-30, 6, 0), Forearm=(-70, 0, 0)), {'_fist': 1.0})), (24, mix(both(UpperArm=(-30, 6, 0), Forearm=(-70, 0, 0)), {'_fist': 1.0})), (36, mix(both(UpperArm=(-30, 6, 0), Forearm=(-70, 0, 0)), {'_fist': 0.0})), (44, mix(both(UpperArm=(-30, 6, 0), Forearm=(-70, 0, 0)), {'_fist': 0.25}))])
+exec(open('/home/user/lion/ai/anim_extra.py').read())
 set_pose({n: Quaternion() for n in ORDER}, Vector((0, 0, 0)))
 key = o.data.shape_keys; key.animation_data_create()
 act = bpy.data.actions.new('Blink'); key.animation_data.action = act
@@ -193,7 +207,7 @@ for ob in list(bpy.data.objects):
     if ob.type in ('LIGHT', 'CAMERA'):
         bpy.data.objects.remove(ob)
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_image_format='JPEG', export_image_quality=93, export_yup=True, export_animations=True,
-                          export_animation_mode='NLA_TRACKS', export_morph=True, export_skins=True, export_frame_range=False, export_force_sampling=True)
+                          export_animation_mode='NLA_TRACKS', export_morph=True, export_morph_normal=False, export_skins=True, export_frame_range=False, export_force_sampling=True)
 print('exported glb', os.path.getsize(OUT) / 1e6, 'MB')
 try:
     bpy.ops.export_scene.fbx(filepath=OUT[:-4] + '.fbx', add_leaf_bones=False, bake_anim=True, bake_anim_use_nla_strips=True, bake_anim_use_all_actions=False, path_mode='COPY', embed_textures=True)

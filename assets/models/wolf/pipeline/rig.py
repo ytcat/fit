@@ -11,7 +11,7 @@ bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.vi
 for v in me.vertices:
     v.co.x += XC
 import os
-EYE = eval(os.environ.get('EYE', '(0.045, -0.20, 1.815)'))
+EYE = eval(os.environ.get('EYE', '(0.051, -0.178, 1.815)'))
 _eyes = [Vector((sg * EYE[0], EYE[1], EYE[2])) for sg in (1, -1)]
 dg = o.vertex_groups.new(name='dec')
 keep = [v.index for v in me.vertices if min((v.co - c).length for c in _eyes) < 0.07 or (v.co.y < -0.13 and 1.60 < v.co.z < 1.92 and abs(v.co.x) < 0.14)]
@@ -19,14 +19,15 @@ dg.add([v.index for v in me.vertices], 1.0, 'REPLACE'); dg.add(keep, 0.0, 'REPLA
 d = o.modifiers.new('d', 'DECIMATE'); d.ratio = TRIS / len(me.polygons); d.vertex_group = 'dec'; d.vertex_group_factor = 1000.0; bpy.ops.object.modifier_apply(modifier='d')
 o.vertex_groups.clear()
 print('decimated', len(me.polygons))
+SOFT_Z = 1.52; SOFT_IT = int(os.environ.get('SOFT_IT', 6)); exec(open('/home/user/lion/ai/soften.py').read())
 
 # ---------- materials ----------
 mat = me.materials[0]; mat.name = 'wolf'; nt = mat.node_tree; nt.nodes.clear()
 bs = nt.nodes.new('ShaderNodeBsdfPrincipled'); outn = nt.nodes.new('ShaderNodeOutputMaterial'); nt.links.new(bs.outputs[0], outn.inputs['Surface'])
-ci = bpy.data.images.load(W + 'col.png'); oi = bpy.data.images.load(W + 'orm.png'); oi.colorspace_settings.name = 'Non-Color'
+ci = bpy.data.images.load(W + 'col_g.png'); oi = bpy.data.images.load(W + 'orm.png'); oi.colorspace_settings.name = 'Non-Color'
 ni = bpy.data.images.load(W + 'nrm.png'); ni.colorspace_settings.name = 'Non-Color'
 tc = nt.nodes.new('ShaderNodeTexImage'); tc.image = ci; to = nt.nodes.new('ShaderNodeTexImage'); to.image = oi; tnn = nt.nodes.new('ShaderNodeTexImage'); tnn.image = ni
-sep = nt.nodes.new('ShaderNodeSeparateColor'); nm = nt.nodes.new('ShaderNodeNormalMap')
+sep = nt.nodes.new('ShaderNodeSeparateColor'); nm = nt.nodes.new('ShaderNodeNormalMap'); nm.inputs['Strength'].default_value = 0.45
 nt.links.new(tc.outputs['Color'], bs.inputs['Base Color']); nt.links.new(to.outputs['Color'], sep.inputs['Color'])
 nt.links.new(sep.outputs['Green'], bs.inputs['Roughness']); nt.links.new(sep.outputs['Blue'], bs.inputs['Metallic'])
 nt.links.new(tnn.outputs['Color'], nm.inputs['Color']); nt.links.new(nm.outputs['Normal'], bs.inputs['Normal'])
@@ -362,28 +363,15 @@ for side in (1, -1):
             NF((rm[k], rm[k2], tip), 4, (0.6, 0.6, 0.97), wdir.normalized())
         ntooth += 1
 print('teeth', ntooth)
+CORN = [tuple(chains[1][0].co), tuple(chains[1][-1].co)]
 bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
 bm.to_mesh(me); bm.free(); me.validate(); me.update()
 co = np.array([v.co[:] for v in me.vertices])
 print('tris with mouth', len(me.polygons), 'mouth tris', sum(1 for p in me.polygons if p.material_index == 1))
 
-# ---------- blink morph ----------
-o.shape_key_add(name='Basis'); kb = o.shape_key_add(name='Blink'); kb.value = 0
-nv = np.array([v.normal[:] for v in me.vertices])
-RT, RL, RO = 0.011, 0.020, 0.036
-moved = 0
-for c in EYES:
-    i0 = np.argmin(np.linalg.norm(co - np.array(c), axis=1)); e = co[i0]; n = nv[np.linalg.norm(co - e, axis=1) < 0.02].mean(0); n /= np.linalg.norm(n)
-    u = np.array((0, 0, 1.0)) - n * n[2]; u /= np.linalg.norm(u); v = np.cross(n, u)
-    dl = co - e; t = dl @ u; s = np.abs(dl @ v); near = (np.linalg.norm(dl, axis=1) < 0.056) & (co[:, 2] > 1.74)
-    t2 = np.where(t < -RT, t, np.where(t < RT, -RT + (t + RT) * 0.06, -RT + 0.12 * RT + (t - RT) * (RO + RT - 0.12 * RT) / (RO - RT)))
-    t2 = np.where(t > RO, t, t2)
-    w = np.clip((RO - s) / (RO - RL), 0, 1); w = w * w * (3 - 2 * w)
-    disp = ((t2 - t) * w)[:, None] * u[None]
-    for i in np.nonzero(near & (np.abs(t2 - t) * w > 1e-5))[0]:
-        kb.data[i].co = Vector(co[i] + disp[i]); moved += 1
-    print('eye at', e.round(3), 'normal', n.round(2))
-print('blink verts', moved)
+LID = (0.0225, 0.0150); LIDFUR = (0.051, 1.788); LIDUV = 0.25
+FRIEND = {'smile': 0.6, 'inner': 0.8, 'wide': 0.6, 'browup': 0.4, 'scale': 0.8}
+exec(open('/home/user/lion/ai/face.py').read())
 
 
 o.name = 'Wolf'

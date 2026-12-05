@@ -5,7 +5,7 @@ from PIL import Image
 src, out = sys.argv[1], sys.argv[2]; res = int(sys.argv[3]) if len(sys.argv) > 3 else 560
 V = {'front': ((0, -5.2, 1.0), (0, 0, 1.0), 50), 'side': ((-5.2, 0, 1.0), (0, 0, 1.0), 50), 'back': ((0, 5.2, 1.0), (0, 0, 1.0), 50),
      'f34': ((-2.9, -4.2, 1.5), (0, 0, 1.0), 50), 'b34': ((3.0, 4.0, 1.6), (0, 0, 1.0), 50),
-     'mouth': ((-.5, -1.3, 1.62), (0, -.2, 1.68), 110), 'mouthf': ((0, -1.5, 1.6), (0, -.2, 1.68), 120), 'head': ((-.25, -2.2, 1.78), (0, 0, 1.72), 85), 'headside': ((-2.2, -.3, 1.75), (0, -.1, 1.72), 85), 'head34': ((-1.3, -1.7, 1.85), (0, -.1, 1.72), 85),
+     'eyes': ((-.08, -1.2, 1.83), (0, -.2, 1.80), 200), 'mouth': ((-.5, -1.3, 1.62), (0, -.2, 1.68), 110), 'mouthf': ((0, -1.5, 1.6), (0, -.2, 1.68), 120), 'head': ((-.25, -2.2, 1.78), (0, 0, 1.72), 85), 'headside': ((-2.2, -.3, 1.75), (0, -.1, 1.72), 85), 'head34': ((-1.3, -1.7, 1.85), (0, -.1, 1.72), 85),
      'torso': ((-.6, -2.6, 1.35), (0, 0, 1.3), 60), 'btorso': ((.6, 2.6, 1.45), (0, 0, 1.3), 60), 'storso': ((-2.6, -.4, 1.4), (0, 0, 1.3), 60), 'hands': ((-1.6, -2.2, 1.0), (-.3, 0, .95), 70), 'legs': ((-.8, -2.8, .6), (0, 0, .5), 60)}
 names = sys.argv[4].split(',') if len(sys.argv) > 4 else ['front', 'side', 'back', 'f34', 'head', 'headside']
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
@@ -41,6 +41,11 @@ if os.environ.get('CLIP') and arm:
 if os.environ.get('BLINK'):
     for ob in bpy.data.objects:
         if ob.type == 'MESH' and ob.data.shape_keys and 'Blink' in ob.data.shape_keys.key_blocks: ob.data.shape_keys.key_blocks['Blink'].value = float(os.environ['BLINK'])
+if os.environ.get('KEYS'):
+    for ob in bpy.data.objects:
+        if ob.type == 'MESH' and ob.data.shape_keys:
+            for k_, v_ in eval(os.environ['KEYS']).items():
+                if k_ in ob.data.shape_keys.key_blocks: ob.data.shape_keys.key_blocks[k_].value = v_
 if os.environ.get('HIDE'):
     for n in os.environ['HIDE'].split(','):
         if n in bpy.data.objects: bpy.data.objects[n].hide_render = True
