@@ -81,13 +81,13 @@
       return w ? { step: now.step, ...w, record: record && record.step === now.step ? record : null } : null;
     } catch { return null; }
   }
-  // Older versions already persisted arrival before switching to the Market
-  // movie; this is enough to safely resume it even when there is no new token.
-  function marketArrived() {
-    if(storyNow()?.step!=='market_robber')return false;
+  // Older versions already persisted venue arrival before the cinematic.
+  function storyArrived(step) {
+    if(storyNow()?.step!==step)return false;
     const record=walkRead();
-    return record?.step==='market_robber' && record.phase==='arrived';
+    return record?.step===step && record.phase==='arrived';
   }
+  const marketArrived=()=>storyArrived('market_robber');
   /** Will finishing the step before `step` lead into its walk? (the arrival film is cut short when it does) */
   function willWalk(step) {
     try { const g = game()?.store?.game?.(); return available() && !!Core().walkDue(step, walkRead(), !!g?.adventure?.missions?.[step]); } catch { return false; }
@@ -1578,5 +1578,5 @@
   }
   const boot = () => { mountEntry(); fromHash(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();
-  window.FreeWalk = { open, close, storyDestination, storyNow, storyWalk, marketArrived, storyPlan, willWalk, arrive, available, busy, tickets, snapshot, qa: { walk: qaWalk, set yaw(v) { if (run) { run.yaw = v; run.camYaw = v; } }, view() { if (!run?.town) return null; const g = run.town.grid, s = run.s, y = g.height(s.x, s.z); let best = 0, bd = -1; for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; let d = 0; while (d < 80 && g.top(s.x - Math.sin(a) * (d + 1), s.z - Math.cos(a) * (d + 1)) < y + 2.5) d++; if (d > bd) { bd = d; best = a; } } run.yaw = run.camYaw = best; return { yaw: best, open: bd }; }, teleport(x, z) { if (run?.town?.grid.allowed(x, z)) { run.s.x = x; run.s.z = z; return true; } return false; }, get town() { return run?.town || null; }, get camera() { return run?.camera || null; } }, get playing() { return !!run; }, STORY_IDS, PLACE_IDS, MAP_SRC };
+  window.FreeWalk = { open, close, storyDestination, storyNow, storyWalk, storyArrived, marketArrived, storyPlan, willWalk, arrive, available, busy, tickets, snapshot, qa: { walk: qaWalk, set yaw(v) { if (run) { run.yaw = v; run.camYaw = v; } }, view() { if (!run?.town) return null; const g = run.town.grid, s = run.s, y = g.height(s.x, s.z); let best = 0, bd = -1; for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; let d = 0; while (d < 80 && g.top(s.x - Math.sin(a) * (d + 1), s.z - Math.cos(a) * (d + 1)) < y + 2.5) d++; if (d > bd) { bd = d; best = a; } } run.yaw = run.camYaw = best; return { yaw: best, open: bd }; }, teleport(x, z) { if (run?.town?.grid.allowed(x, z)) { run.s.x = x; run.s.z = z; return true; } return false; }, get town() { return run?.town || null; }, get camera() { return run?.camera || null; } }, get playing() { return !!run; }, STORY_IDS, PLACE_IDS, MAP_SRC };
 })();
