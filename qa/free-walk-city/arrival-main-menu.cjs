@@ -8,7 +8,8 @@ const { serve } = require('./serve.cjs');
   const server = await serve();
   const browser = await chromium.launch({ executablePath: process.env.GOTR_CHROMIUM_EXECUTABLE, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
   const transient = process.argv.includes('--transient'), reloadMap=process.argv.includes('--reload-map'),
-    reloadFilm=process.argv.includes('--reload-film'), resume = reloadMap||process.argv.includes('--continue');
+    reloadFilm=process.argv.includes('--reload-film'),
+    interruptedOpening=process.argv.includes('--interrupt-opening'), resume = reloadMap||process.argv.includes('--continue');
   try {
     const page = await browser.newPage({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
     const data = new Map();
@@ -53,13 +54,42 @@ const { serve } = require('./serve.cjs');
     }, {transient,reloadFilm});
     await page.locator('.first-menu [data-entry=adventure]').tap({timeout: 60000});
     await page.locator(resume?'.first-menu [data-adventure-action=continue]':'.first-menu [data-adventure-action=new]').tap({timeout: 60000});
+    if(interruptedOpening){
+      await page.waitForFunction(() => DreamScenes.debug?.phase==='play' && DreamScenes.debug.t>.25, null, {timeout:120000});
+      const player=await page.evaluate(()=>{
+        const id=ringfighterGame.store.current().id;
+        localStorage.setItem('gotr.adv.intro.'+id,'1'); // displaced-2.22.14 marker, intentionally still present
+        if (AdventureProgress.dreamDone(ringfighterGame.store.game(),'dream_arrival')) throw Error('Opening already done before simulated interruption');
+        return id;
+      });
+      await page.reload({waitUntil:'domcontentloaded',timeout:90000});
+      await page.locator('.first-menu [data-entry=adventure]').tap({timeout:60000});
+      await page.locator('.first-menu [data-adventure-action=continue]').tap({timeout:60000});
+      // A fresh renderer after reload has its own asset/shader warmup. A short
+      // bound for opening the actual dialog catches failed Continue separately
+      // from software-renderer startup time. Never advance or Skip this replay.
+      const mountedAt=Date.now();
+      try{
+        await page.waitForFunction(() => window.DreamScenes?.playing==='dream_opening',null,{timeout:35000});
+        console.log('Continue mounted the same opening film',Date.now()-mountedAt,'ms');
+        await page.waitForFunction(() => window.DreamScenes?.playing==='dream_opening' && DreamScenes.debug?.phase==='play',null,{timeout:180000});
+      }catch(error){
+        const details=await page.evaluate(()=>({
+          version:window.APP_VERSION?.number,film:window.DreamScenes?.playing,phase:window.DreamScenes?.debug?.phase,
+          time:window.DreamScenes?.debug?.t,loss:window.app?.engine?.renderer?.getContext?.()?.isContextLost?.(),
+          dialogs:[...document.querySelectorAll('dialog[open]')].map(d=>d.className)
+        }));
+        throw new Error('Opening after Continue: '+JSON.stringify({elapsed:Date.now()-mountedAt,details,errors}),{cause:error});
+      }
+      assert.equal(await page.evaluate(()=>ringfighterGame.store.current().id),player,'Continue keeps the same player');
+    }
     const snap = () => page.evaluate(() => ({
       scene:window.StoryScenes?.playing, phase:window.DreamScenes?.debug?.phase, time:window.DreamScenes?.debug?.t,
       city:window.FreeWalk?.snapshot(), map:!!document.querySelector('dialog.game-home[open]'), trace:window.arrivalTrace,
       step:window.FreeWalk?.storyNow()
     }));
     try {
-      if (!resume) {
+      if (!resume && !interruptedOpening) {
         await page.waitForFunction(() => DreamScenes.playing==='dream_opening' && DreamScenes.debug?.phase==='play', null, {timeout: 140000});
         await page.evaluate(() => DreamScenes.seek(14.85)); // advance to the visible exit, do not bypass the actual cut
       }
@@ -71,7 +101,7 @@ const { serve } = require('./serve.cjs');
     } catch (error) { throw new Error('New Game bus handoff: '+JSON.stringify(await snap()),{cause:error}); }
     const state=await snap();
     assert.equal(state.map,false);
-    if(!reloadFilm)assert.equal(state.trace.storyMaps,0,'no detached story map before or after the opening');
+    if(!reloadFilm&&!interruptedOpening)assert.equal(state.trace.storyMaps,0,'no detached story map before or after the opening');
     assert.equal(await page.locator('dialog.first-menu[open]').count(),0,'adventure stays active');
     if(resume){assert.equal(state.trace.tries[0].resumePosition,true);assert.equal(state.trace.tries[0].arrivalStart,undefined);}
     assert.equal(state.city.destination,'bruno');
@@ -106,7 +136,7 @@ const { serve } = require('./serve.cjs');
       await page.reload({waitUntil:'domcontentloaded',timeout:75000});
       await page.locator('dialog.first-menu[open]').waitFor({timeout:120000}); // the recovery token is one-shot
     }
-    if(!reloadFilm)assert.deepEqual(state.trace.tries.map(o=>o.quality||'default'),transient?['default','low']:['default']);
+    if(!reloadFilm&&!interruptedOpening)assert.deepEqual(state.trace.tries.map(o=>o.quality||'default'),transient?['default','low']:['default']);
     assert.deepEqual(errors,[]);
     console.log(resume?'PASS Continue with completed opening':'PASS real New Game bus-to-street',transient?'with one late warmup failure and disposal':'normally',{fromStop,tries:state.trace?.tries??[],recoveredFilmReload:reloadFilm});
   } finally { await browser.close(); server.close(); }

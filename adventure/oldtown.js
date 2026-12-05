@@ -1313,13 +1313,27 @@
   }
   // First open of Adventure for this profile (GOTR-0078): pictures first. The opening film (beat 0) chains into the gym
   // conversation (beat 1) and the first fight vs Brick (beat 2); each part can be skipped and always advances.
+  let pendingOpening = null;
+  function openingPending(ctx) {
+    const g = ctx.store.game(), first = SF()?.find('dream_arrival');
+    return !!(ctx.store.current()?.id && g && first && lsGet('gotr.adv.nointro') !== '1'
+      && !A().missions.some(m => starsOf(g, m.id)) && !A().bossWon(g, 'brick') && !SF().doneOf(g, first));
+  }
   function onOpen(ctx) {
-    const g = ctx.store.game(), pid = ctx.store.current()?.id, key = 'gotr.adv.intro.' + pid, first = SF()?.find('dream_arrival');
-    if (!g || !first || lsGet(key) === '1' || lsGet('gotr.adv.nointro') === '1' /* QA scripts */ || A().missions.some(m => starsOf(g, m.id)) || A().bossWon(g, 'brick') || SF().doneOf(g, first)) return resumeWalk();
-    lsSet(key, '1');
-    window.CityAssets?.preload(); // GOTR-0089: the street models download while the rig gets ready (never blocks the film)
-    // The film needs the Fighter's rig: on a cold start wait for it (up to 60 s) instead of skipping the film.
-    const play = (k = 0) => { if (!window.app?.engine?.coach?.anatomy && k < 120) { setTimeout(() => play(k + 1), 500); return; } launch(gameCtx(), 'dream_arrival'); };
+    if (!openingPending(ctx)) return resumeWalk();
+    const player = ctx.store.current().id;
+    if (pendingOpening === player || window.StoryScenes?.playing === 'dream_opening') return true;
+    pendingOpening = player;
+    window.CityAssets?.preload(); // Downloads alongside the rig; not a prerequisite to show the film.
+    // Only the completed story step says the film is done. A browser killed mid-film
+    // must keep the same profile eligible to replay it when the player chooses Continue.
+    const play = (k = 0) => {
+      if (pendingOpening !== player) return;
+      if (ctx.store.current()?.id !== player || !openingPending(ctx)) { pendingOpening = null; return; }
+      if (!window.app?.engine?.coach?.anatomy && k < 120) { setTimeout(() => play(k + 1), 500); return; }
+      pendingOpening = null;
+      launch(gameCtx(), 'dream_arrival');
+    };
     play();
     return true;
   }
@@ -1413,5 +1427,5 @@
     rest.push(sofar);
     return { tiles: [], rest, quest, goal: null, primary: null, recap: null };
   }
-  window.AdventureOldTown = { resumePreWalkFilm(){const w=FWalk()?.storyWalk?.(); return !!(w && needsWalkFilm(w.step) && walkGate(w.step));}, devSkipAction, devSkip, devSkipButton, mountStreetMissionControl:devSkipButton, mountDevSceneSkip, devMode, recordStory, storyFightStart, storyFightDone, playFilm, shop, before, resumeFirstBrickGym, resumeGymAfterFilm, afterBeat, chapterSummary, launch, closeBeat, onOpen, chapterIntro, titleCard, chapterTitle, mountChapterHeading, SHORT, CH, BOSS, toastLog, reward, render, start, startFromStreet, bossStart, goalText, leave, defs: DEFS, get run() { return run; }, copy };
+  window.AdventureOldTown = { resumePreWalkFilm(){const w=FWalk()?.storyWalk?.(); return !!(w && needsWalkFilm(w.step) && walkGate(w.step));}, devSkipAction, devSkip, devSkipButton, mountStreetMissionControl:devSkipButton, mountDevSceneSkip, devMode, recordStory, storyFightStart, storyFightDone, playFilm, shop, before, resumeFirstBrickGym, resumeGymAfterFilm, afterBeat, chapterSummary, launch, closeBeat, onOpen, openingPending, chapterIntro, titleCard, chapterTitle, mountChapterHeading, SHORT, CH, BOSS, toastLog, reward, render, start, startFromStreet, bossStart, goalText, leave, defs: DEFS, get run() { return run; }, copy };
 })();

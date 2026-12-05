@@ -367,15 +367,22 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
     function frame(delta) {
       if (run.closed || run.graphicsLost || lostContext()) return;
       if (firstFrameAfterRestore) { firstFrameAfterRestore = false; delta = 0; }
-      const realtime = Math.min(Math.max(delta || 0, 0), .05), dt = realtime * (opts.timeScale || 1); run.clock += dt;
+      const elapsed = Math.max(delta || 0, 0), rate = opts.timeScale || 1;
+      // Only the non-interactive bus arrival is sampled from elapsed playback
+      // time. The old 50 ms cap stretched one second to several seconds on
+      // slow devices. Keep pose integrators bounded, and still cap stalls so
+      // a backgrounded tab or one expensive frame cannot skip a whole shot.
+      const dt = Math.min(elapsed, .05) * rate;
+      const step = id === 'dream_opening' && cut ? Math.min(elapsed, .25) * rate : dt;
+      run.clock += step;
       paintChapter?.(run.skipping||run.t>2?-1:run.clock);
-      if (run.phase === 'map') return mapFrame(dt);
-      if (run.fadeIn > 0) { run.fadeIn -= dt; fade.style.opacity = String(clamp(run.fadeIn / .7)); }
+      if (run.phase === 'map') return mapFrame(step);
+      if (run.fadeIn > 0) { run.fadeIn -= step; fade.style.opacity = String(clamp(run.fadeIn / .7)); }
       // the timeline: runs on, except that a conversation waits at each line for a tap
       let limit = scene0.duration; run.waiting = false;
       if (scene0.tap) for (let i = run.ack + 1; i < scene0.lines.length; i++) if (scene0.lines[i].hold) { limit = Math.min(limit, scene0.lines[i].t + C.SETTLE); break; }
       const atBuy = !!scene0.buy && !run.bought && scene0.buy.t <= limit; if (atBuy) limit = scene0.buy.t; // the shop waits for the purchase
-      run.t = Math.min(run.t + dt, limit);
+      run.t = Math.min(run.t + step, limit);
       if (cut && run.t > scene0.duration - .6) fade.style.opacity = String(clamp((run.t - (scene0.duration - .6)) / .6)); // GOTR-0122: the film hands over to the town walk
       if (scene0.tap && run.t >= limit && limit < scene0.duration && !atBuy) run.waiting = true;
       buyBtn.hidden = !(atBuy && run.t >= limit && !run.closed); sub.style.paddingBottom = buyBtn.hidden ? '' : '52px'; // the line sits above the Buy button

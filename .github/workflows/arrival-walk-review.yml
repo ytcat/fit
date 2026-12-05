@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [normal, transient, continue, reload-map, reload-film, reload-brick, market, market-fault-once, market-reload-fault, bag, town-loader, town-loader-reduced, town-loader-fallback]
+        mode: [normal, transient, continue, reload-map, reload-film, interrupt-opening, reload-brick, market, market-fault-once, market-reload-fault, bag, town-loader, town-loader-reduced, town-loader-fallback]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -36,7 +36,7 @@ jobs:
           npm install --prefix "$tools" --no-save playwright@1.56.1
           "$tools/node_modules/.bin/playwright" install --with-deps chromium
           echo "NODE_PATH=$tools/node_modules" >> "$GITHUB_ENV"
-      - if: contains(fromJSON('["normal","transient","continue","reload-map","reload-film"]'), matrix.mode)
+      - if: contains(fromJSON('["normal","transient","continue","reload-map","reload-film","interrupt-opening"]'), matrix.mode)
         run: node qa/free-walk-city/arrival-main-menu.cjs --${{ matrix.mode }}
       - if: matrix.mode == 'reload-brick'
         run: node qa/brick-postfight/continuity.cjs "$RUNNER_TEMP/brick-return" first-reload
