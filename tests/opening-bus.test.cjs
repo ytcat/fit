@@ -144,7 +144,8 @@ const near=(a,b,e,msg)=>assert.ok(Math.abs(a-b)<=e,msg||a+' vs '+b);
   const railGap=Math.min(...duck.rows.map(r=>r.probe.stagedRailGap));
   assert.ok(railGap>.22,'also clear the earlier mounted ceiling grab rail by real geometric separation');
   assert.ok(fallback.high<2.31-.030,'physical buffer under the actual generated header: '+fallback.high);
-  near(duck.summary.fighter.slideMax,regular.summary.fighter.slideMax,.012,'same foot grip through the step');
+  // Less sliding is a valid outcome. Do not allow a worse contact than stock.
+  assert.ok(duck.summary.fighter.slideMax<=regular.summary.fighter.slideMax+.012, 'no increased foot sliding through the step');
   near(duck.summary.fighter.dropMax,regular.summary.fighter.dropMax,.008,'no increased drop spike');
   const testReport={actors:art.occupants.marks,triangles:count,lookouts,gripContactM:distance,seatY:heights,authoredRoofThresholdM:header,
     oldPeakM:regular.high,stagedPeakM:duck.high,clearanceM:header-duck.high,railGapM:railGap,formerlyClippedFrames:formerlyClipped.length,fallbackPeakM:fallback.high,bothModesFrames:[duck.rows.length,fallback.rows.length],

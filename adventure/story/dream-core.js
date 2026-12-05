@@ -106,7 +106,8 @@
       const along = Math.atan2(keys[3].x-keys[2].x,keys[3].z-keys[2].z);
       const intoAisle=yawMix(seatYaw,toAisle,(t-BUS_WALK_START)/.080);
       const faceAlong=yawMix(intoAisle,along,(t-keys[2].t+.035)/.10);
-      const yaw=yawMix(faceAlong,0,(t-keys[3].t+.06)/.15);
+      const turnToDoor=Math.min(keys[3].t-.06,7.01);
+      const yaw=yawMix(faceAlong,0,(t-turnToDoor)/Math.min(.18,7.19-turnToDoor));
       Object.assign(a,{x:q.x+bx-stop,y:q.y,z:q.z,walking:q.walking,dir:yaw,dist:q.dist+ride.phaseOrigin,speed:q.speed/ride.stretch,
         face:yaw,act:'idle',look:{yaw:0,pitch:-.04},arms:w>.01?{}:{R:'strap'},
         lean:.06+.04*w+.11*Math.sin(Math.PI*w),
