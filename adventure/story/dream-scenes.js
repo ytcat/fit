@@ -384,12 +384,13 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       if (run.closed || run.graphicsLost || lostContext()) return;
       if (firstFrameAfterRestore) { firstFrameAfterRestore = false; delta = 0; }
       const elapsed = Math.max(delta || 0, 0), rate = opts.timeScale || 1;
-      // Only the non-interactive bus arrival is sampled from elapsed playback
+      // The non-interactive bus arrival and Market robbery use elapsed playback
       // time. The old 50 ms cap stretched one second to several seconds on
       // slow devices. Keep pose integrators bounded, and still cap stalls so
       // a backgrounded tab or one expensive frame cannot skip a whole shot.
       const dt = Math.min(elapsed, .05) * rate;
-      const step = id === 'dream_opening' && cut ? Math.min(elapsed, .25) * rate : dt;
+      const wallTimed = (id === 'dream_opening' && cut) || id === 'dream_market_robbery';
+      const step = wallTimed ? Math.min(elapsed, .25) * rate : dt;
       run.clock += step;
       paintChapter?.(run.skipping||run.t>2?-1:run.clock);
       if (run.phase === 'map') return mapFrame(step);
