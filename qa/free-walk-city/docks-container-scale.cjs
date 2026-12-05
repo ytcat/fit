@@ -22,7 +22,14 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
    const p=await b.newPage({viewport:{width:393,height:852},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'}), errors=[];
    p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error'&&/GLSL|Shader Error|WebGLProgram/i.test(m.text()))errors.push(m.text());});
    const when=(fn,arg,t=85000)=>p.waitForFunction(fn,arg,{timeout:t,polling:100});
-   await p.addInitScript(({key,val})=>{localStorage.setItem(key,val);Object.defineProperty(Navigator.prototype,'deviceMemory',{get:()=>2,configurable:true});},{key:s.key,val:data.get(s.key)});
+   // This geometry/route check starts after the saved Dock offer movie.
+   const player=s.current();
+   await p.addInitScript(({key,val,id,scopedStory})=>{
+    localStorage.setItem(key,val);
+    localStorage.setItem('gotr.adv.intro.'+id,'1');
+    localStorage.setItem(scopedStory?'gotr-scene-'+id+':dream_offer':'gotr-scene-dream_offer','1');
+    Object.defineProperty(Navigator.prototype,'deviceMemory',{get:()=>2,configurable:true});
+   },{key:s.key,val:data.get(s.key),id:player.id,scopedStory:player.scopedStory});
    await p.route('**/assets/vendor/three.min.js*',async q=>{
     const response=await q.fetch(),src=await response.text();
     await q.fulfill({response,body:src+`;{
