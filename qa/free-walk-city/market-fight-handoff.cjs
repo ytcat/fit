@@ -6,6 +6,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
  try {
   const mem=new Map(), store=new CareerStore({getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,String(v)),removeItem:k=>mem.delete(k)});
   const bag=process.argv.includes('--bag');
+  const naturalIntro=process.argv.includes('--natural-intro');
   const person=await store.withWrite(()=>store.create('Disposable Market Handoff'));
   for(const step of ['dream_arrival','dream_gym_talk','first_brick','clean_gym','night_shadow','night_bag','dream_apology',...(bag?['market_robber','buy_heavy_bag']:[])]){
     const m=A.missions.find(v=>v.id===step);
@@ -16,8 +17,8 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   // A legacy "seen" bit did not certify the movie completed. Old saves still need the story before the first Fang bout.
   mem.set(person.scopedStory?'gotr-scene-'+person.id+':dream_market_robbery':'gotr-scene-dream_market_robbery','1');
   const p=await b.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,serviceWorkers:'block'}),errors=[];
-  p.on('pageerror',err=>errors.push(err.message));
-  p.on('console',m=>{if(/market-return QA|free walk|Market street return/.test(m.text())) console.log(m.text());});
+  p.on('pageerror',err=>{errors.push(err.message);if(naturalIntro)console.error('Market browser error:',err.stack||err.message);});
+  p.on('console',m=>{if(/market-return QA|free walk|Market street return/.test(m.text()) || naturalIntro && /dream|adventure venue|adventure|THREE.WebGL/.test(m.text()) && ['warning','error'].includes(m.type())) console.log(m.text());});
   await p.addInitScript(data=>{for(const [k,v] of data)if(localStorage.getItem(k)===null)localStorage.setItem(k,v);localStorage.setItem('shadowbox-language','en');},[...mem]);
   await p.goto('http://127.0.0.1:'+s.address().port+'/?gfx=low',{waitUntil:'domcontentloaded',timeout:75000});
   const wait=(fn,to=90000)=>p.waitForFunction(fn,null,{timeout:to,polling:100});
@@ -61,17 +62,33 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   });
   await wait(()=>DreamScenes.playing==='dream_market_robbery'&&DreamScenes.debug?.phase==='play',120000);
   assert.equal(await p.evaluate(()=>!!AdventureOldTown.run||window.mapDuringMarket),false,'start with the movie; never open a map or start the bout under it');
-  const naturalIntro=process.argv.includes('--natural-intro');
   const introAt=Date.now();
+  if(naturalIntro)await p.evaluate(()=>{
+    const state=window.marketNaturalTrace={start:performance.now(),checkpoints:[]};
+    const dialog=document.querySelector('dialog.dream-scene[open]');
+    new MutationObserver((events,observe)=>{
+      if(dialog?.isConnected&&dialog.open)return;
+      state.checkpoints.push({atMs:Math.round(performance.now()-state.start),hook:'cinematic-closed'});
+      observe.disconnect();
+    }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open']});
+    for(const event of ['error','unhandledrejection'])window.addEventListener(event,e=>{
+      state.checkpoints.push({atMs:Math.round(performance.now()-state.start),hook:event,message:String(e.message||e.reason?.stack||e.reason)});
+    },{once:true});
+  });
   if(!naturalIntro)await p.locator('dialog.dream-scene .dream-skip').evaluate(e=>e.click());
   try{await wait(()=>AdventureOldTown.run?.id==='market_robber'&&!!app.engine.arena.fightView,naturalIntro?180000:90000);}
   catch(error){
     if(!naturalIntro)throw error;
     const playback=await p.evaluate(()=>({
       film:DreamScenes.playing,phase:DreamScenes.debug?.phase,t:DreamScenes.debug?.t,
-      graphicsLost:app.engine.renderer.getContext().isContextLost(),visible:document.visibilityState
+      graphicsLost:app.engine.renderer.getContext().isContextLost(),visible:document.visibilityState,
+      trace:window.marketNaturalTrace,mode:app.engine.targetMode,bout:AdventureOldTown.run?.id||null,
+      venue:ringfighterGame.store.game().venue,matchPhase:app.engine.arena?.fightView?.match?.phase??null,
+      next:FreeWalk.storyPlan()?.step,walk:FreeWalk.snapshot()?.walk??null,map:!!window.mapDuringMarket,
+      dialogs:[...document.querySelectorAll('dialog[open]')].map(d=>[d.className,d.querySelector('h1,h2,h3')?.textContent]),
+      notice:document.querySelector('.game-toast,.adv-toast,.fw-notice')?.textContent
     }));
-    throw new Error('Natural Market film did not reach Fang: '+JSON.stringify(playback),{cause:error});
+    throw new Error('Natural Market film did not reach Fang: '+JSON.stringify({playback,errors}),{cause:error});
   }
   if(naturalIntro)console.log('Natural Market film reached native Fang bout',Date.now()-introAt,'ms');
   await p.evaluate(()=>{const v=app.engine.arena.fightView;v.match.finish(v.careerEntry.species,'KO',true);});
