@@ -207,8 +207,7 @@ async function seed(rematch){
     fs.writeFileSync(path.join(out,'legacy.json'),JSON.stringify(old,null,2));log(kase,'baseline legacy Adventure-home',old);await p.close();continue;
    }
    if(!rematch){
-    await wait(()=>!!document.querySelector('.sf-gym-result[open] #sfBeat .sf-beat-main'));
-    if(cleanHud)await checkPanel('dialog.sf-gym-clean-hud[open]:not([data-gym-prompt])',2,'brick-result.png');
+    await wait(()=>!!document.querySelector('dialog[open].gym-delivery'));
     const state=await p.evaluate(()=>{
      const g=ringfighterGame.store.game();
      return {title:!!document.querySelector('.first-menu[open]'),street:FreeWalk.playing,map:ringfighterGame.modalTab,
@@ -217,10 +216,6 @@ async function seed(rematch){
     });
     assert.deepEqual(state,{title:false,street:false,map:null,next:'clean_gym',first:'lost',dones:1,wage:0,profile:pre.profile});
     if(mode!=='logic')await p.screenshot({path:path.join(out,kase+'-gym-next.png')});
-    await p.locator('.sf-gym-result .sf-beat-acts .adv-alt').tap();
-    await p.locator('.game-player-options [data-option=resume]').tap();
-    assert.equal(await p.locator('.sf-gym-result[open]').count(),1);
-    await p.locator('#sfBeat .sf-beat-main').tap();
     assert.equal(await p.locator('.sf-gym-result').count(),0);
     await wait(()=>!!document.querySelector('dialog[open].gym-delivery'));
     assert.equal(await p.evaluate(()=>ringfighterGame.store.game().adventure.missions.clean_gym??null),null);

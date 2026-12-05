@@ -13,11 +13,11 @@ const {serve,root}=require('../free-walk-city/serve.cjs');
    const [data,corr,equip]=await Promise.all(['coach-surface-v2','shoulder-correctives-v2','equipment-surfaces-r76'].map(n=>fetch('./assets/models/'+n+'.json').then(r=>r.json())));
    data.shoulderCorrectives=corr;window.EQUIPMENT_SURFACES=equip;
    const rig=new LionCoach(data,{species:'lion'});rig.root.scale.set(-1,1,1);StoryCast.outfit(rig,'street');
-   const T=THREE,s=new T.Scene(),r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true}),cam=new T.OrthographicCamera(-.79,.79,1.053,-1.053,.01,40);
+   const T=THREE,s=new T.Scene(),r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true}),cam=new T.OrthographicCamera(-.867,.867,1.156,-1.156,.01,40);
    const w=192,h=256,frames=24,sheet=document.createElement('canvas');sheet.width=w*frames;sheet.height=h;
    const ctx=sheet.getContext('2d');r.setSize(w,h);r.setClearColor(0,0);r.outputEncoding=T.sRGBEncoding;
    s.add(rig.root,new T.HemisphereLight(0xfff1dc,0xceaca1,.95));const light=new T.DirectionalLight(0xffdfac,1.2);light.position.set(-2,4,3);s.add(light);
-   cam.position.set(-2.04,5.62,-5.60);cam.lookAt(0,1.06,0);DreamPose.reset(rig);
+   cam.position.set(5.55,5.32,3.45);cam.lookAt(0,1.03,0);DreamPose.reset(rig);
    const feet={L:[-.118,0,.026,-.10],R:[.118,0,-.019,.11]};
    let firstFeet,minHips=Infinity,maxHips=-Infinity,maxSlip=0;
    for(let i=0;i<frames;i++){const a=i*2*Math.PI/frames,b=(1-Math.cos(a))*.5;
@@ -42,7 +42,7 @@ const {serve,root}=require('../free-walk-city/serve.cjs');
    }
    r.dispose();return {encoded:sheet.toDataURL('image/webp',.91).split(',')[1],stats:{minHips,maxHips,maxSlip,first:bounds[0],peak:bounds[12]}};
   });
-  fs.writeFileSync(path.join(root,'assets/adventure/delivery/lion-stocktake-rear.webp'),Buffer.from(img.encoded,'base64'));
+  fs.writeFileSync(path.join(root,'assets/adventure/delivery/lion-stocktake-inward.webp'),Buffer.from(img.encoded,'base64'));
   console.log(JSON.stringify(img.stats));
  } finally {await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

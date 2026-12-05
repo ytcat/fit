@@ -128,8 +128,18 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     assert.ok(jacketDone < rob.duration, 'the jacket is removed before the robbery film ends');
     const checkJacket = async (t, wear, label) => {
       await p.evaluate(t => DreamScenes.seek(t), t);
+      let actual;
       try {
-        await p.waitForFunction(t => DreamScenes.playing === 'dream_market_robbery' && DreamScenes.debug.t > t, t, { timeout: 15000, polling: 100 });
+        // Retain the rendered frame's values in the same browser turn that
+        // finds it. The 18.3-second sample is only 0.5 s before the film ends;
+        // a separate Playwright round trip can return after the rig is released.
+        const sample=await p.waitForFunction(t=>{
+          const d=DreamScenes.debug;
+          if(DreamScenes.playing!=='dream_market_robbery'||!(d?.t>t))return false;
+          return {playing:DreamScenes.playing,t:d.t,attire:d.rigs?.fang?.castWear,
+            activeRig:d.rigs?.fang===StoryCast.rig('fang',app.engine)};
+        },t,{timeout:15000});
+        actual=await sample.jsonValue();await sample.dispose();
       } catch (err) {
         const state = await p.evaluate(() => ({
           playing: DreamScenes.playing, phase: DreamScenes.debug?.phase, t: DreamScenes.debug?.t,
@@ -137,10 +147,7 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
         }));
         throw new Error(label + ': no rendered frame after seek ' + t + ' ' + JSON.stringify({ state, errors }), { cause: err });
       }
-      const actual = await p.evaluate(() => ({
-        playing: DreamScenes.playing, t: DreamScenes.debug?.t, attire: DreamScenes.debug?.rigs?.fang?.castWear,
-        activeRig: DreamScenes.debug?.rigs?.fang === StoryCast.rig('fang', app.engine)
-      }));
+      assert.equal(actual.activeRig,true,label+': active on-screen Fang');
       assert.equal(actual.attire, wear, label + ': ' + JSON.stringify({ actual, errors }));
     };
     await checkJacket(jacketDone, 'fight', 'the jacket is off before the fight');

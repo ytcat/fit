@@ -28,7 +28,16 @@ const { serve } = require('./serve.cjs');
     await page.goto('http://localhost:' + server.address().port + '/', { timeout: 90000 });
     await page.waitForFunction(() => !!window.FreeWalk && window.app?.engine?.coach?.anatomy, null, {timeout: 120000});
     await page.evaluate(({transient,reloadFilm}) => {
-      const trace = window.arrivalTrace={tries:[],storyMaps:0,builds:[],discarded:0};
+      const trace = window.arrivalTrace={tries:[],storyMaps:0,builds:[],discarded:0,firstStreetDraw:null};
+      const renderer=app.engine.renderer,draw=renderer.render.bind(renderer);
+      renderer.render=(scene,camera)=>{
+        if(!trace.firstStreetDraw&&FreeWalk.qa.town?.scene===scene&&camera===FreeWalk.qa.camera){
+          const cover=document.querySelector('dialog.free-walk[open] .fw-fade');
+          trace.firstStreetDraw={covered:cover?.classList.contains('active')===true,busy:FreeWalk.snapshot().busy,
+            progress:document.querySelector('.fw-town-progress')?.value};
+        }
+        return draw(scene,camera);
+      };
       const observer = new MutationObserver(events => {
         for (const ev of events) for (const n of ev.addedNodes) if (n.matches?.('dialog.game-home')) trace.storyMaps++;
       });
@@ -119,6 +128,11 @@ const { serve } = require('./serve.cjs');
     } catch (error) { throw new Error('New Game bus handoff: '+JSON.stringify(await snap()),{cause:error}); }
     const state=await snap();
     assert.equal(state.map,false);
+    if(!reloadFilm&&!interruptedOpening&&!lostGraphics){
+      assert.equal(state.trace.firstStreetDraw?.covered,true,'first real street frame must be behind the cover');
+      assert.equal(state.trace.firstStreetDraw.busy,true,'street inputs must wait for its first frame');
+      assert.ok(state.trace.firstStreetDraw.progress<100,'loading cannot say 100% before the first street draw');
+    }
     if(!reloadFilm&&!interruptedOpening&&!lostGraphics)assert.equal(state.trace.storyMaps,0,'no detached story map before or after the opening');
     assert.equal(await page.locator('dialog.first-menu[open]').count(),0,'adventure stays active');
     if(resume){assert.equal(state.trace.tries[0].resumePosition,true);assert.equal(state.trace.tries[0].arrivalStart,undefined);}

@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [normal, transient, continue, reload-map, reload-film, interrupt-opening, opening-graphics-recovery, reload-brick, market, market-natural-intro, market-fault-once, market-reload-fault, bag, town-loader, town-loader-reduced, town-loader-fallback]
+        mode: [normal, transient, continue, reload-map, reload-film, interrupt-opening, opening-graphics-recovery, reload-brick, market, market-natural-intro, market-fault-once, market-reload-fault, market-entry-reload, market-entry-legacy, bag, town-loader, town-loader-reduced, town-loader-fallback]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -49,6 +49,10 @@ jobs:
         run: GOTR_MARKET_SAMPLE_SOFTWARE=1 node qa/free-walk-city/market-fight-handoff.cjs --fault-once
       - if: matrix.mode == 'market-reload-fault'
         run: node qa/free-walk-city/market-fight-handoff.cjs --reload-fault
+      - if: contains(fromJSON('["market-entry-reload","market-entry-legacy"]'), matrix.mode)
+        run: GOTR_MARKET_FAST=1 node qa/free-walk-city/market-fight-handoff.cjs --${MODE#market-}
+        env:
+          MODE: ${{ matrix.mode }}
       - if: matrix.mode == 'bag'
         run: GOTR_MARKET_FAST=1 node qa/free-walk-city/market-fight-handoff.cjs --bag
       - if: matrix.mode == 'town-loader'

@@ -13,7 +13,7 @@ urls+=['./'+str(p.relative_to(root))+'?v=2026111130' for p in sorted((root/'asse
 urls+=['./assets/venues/'+name+'.png?v=2026110905' for name in ['default','neon_strip','harbor_dome','street','boxing_club','underground','docks','regional','championship']]
 # authored character heads (< 1 MB each, unlike the ~19 MB street models): offline play keeps them; same URL as the page requests
 urls+=['./assets/characters/fang/fang-head.glb?v=2026112402','./assets/characters/hazel/hazel-head.glb?v=2026112502','./assets/characters/bruno/bruno-head.glb?v=2026112604','./assets/characters/brick/brick-head.glb?v=20261130brick1']
-urls+=['./assets/characters/rourke/rourke-fit.bin.gz?v=2026120303','./assets/adventure/delivery/lion-stocktake-rear.webp','./assets/adventure/champion-gallery.webp?v=20261201ChampionGallery1','./assets/adventure/kai-roo-campaign.webp?v=20261201Kai1']
+urls+=['./assets/characters/rourke/rourke-fit.bin.gz?v=2026120303','./assets/adventure/delivery/lion-stocktake-inward.webp','./assets/adventure/champion-gallery.webp?v=20261201ChampionGallery1','./assets/adventure/kai-roo-campaign.webp?v=20261201Kai1']
 # Compact Blender-baked Fair controls use the same URLs as the game UI.
 urls+=['./assets/adventure/fair-controls/boxing-back.webp','./assets/adventure/fair-controls/boxing-power.webp','./assets/fair/high-striker-medallion.webp']
 # Approved stalls are part of the optional offline pack. Larger city assets stay on-demand.
@@ -22,5 +22,5 @@ urls=list(dict.fromkeys(urls))
 for url in urls:
     if not (root/url.split('?')[0]).is_file():
         raise SystemExit('Missing offline asset: '+url)
-(root/'offline-manifest.json').write_text(json.dumps({'version':'v22217-20261205MARKETCLOCK22217','urls':urls},indent=2)+'\n')
+(root/'offline-manifest.json').write_text(json.dumps({'version':'v22218-20261205CONTINUITY22218','urls':urls},indent=2)+'\n')
 print(len(urls),'offline assets',sum((root/x.split('?')[0]).stat().st_size for x in urls),'bytes')

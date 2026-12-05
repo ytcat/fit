@@ -81,6 +81,13 @@
       return w ? { step: now.step, ...w, record: record && record.step === now.step ? record : null } : null;
     } catch { return null; }
   }
+  // Older versions already persisted arrival before switching to the Market
+  // movie; this is enough to safely resume it even when there is no new token.
+  function marketArrived() {
+    if(storyNow()?.step!=='market_robber')return false;
+    const record=walkRead();
+    return record?.step==='market_robber' && record.phase==='arrived';
+  }
   /** Will finishing the step before `step` lead into its walk? (the arrival film is cut short when it does) */
   function willWalk(step) {
     try { const g = game()?.store?.game?.(); return available() && !!Core().walkDue(step, walkRead(), !!g?.adventure?.missions?.[step]); } catch { return false; }
@@ -709,7 +716,7 @@
     if (!e.fightIQDemo) e.fightIQDemo = R.hold = { frame() {} }; // walk-town-look: the arena is not drawn behind the loading cover
     R.camera = new THREE.PerspectiveCamera(FOV, 1, .1, 520);
     R.onLost = ev => { ev.preventDefault?.(); blur(); save(); paintNotice('lost'); R.lost = true; };
-    R.onRestored = () => { if (R.closed || !R.lost) return; R.lost = false; if (R.busy && walk?.step === 'bag_drill') paintNotice('loading'); else hideNotice(); e.lastPoseStamp = null; e.lastRenderStamp = null; window.dispatchEvent(new Event('resize')); };
+    R.onRestored = () => { if (R.closed || !R.lost) return; R.lost = false; if (R.busy) paintNotice('loading'); else hideNotice(); e.lastPoseStamp = null; e.lastRenderStamp = null; window.dispatchEvent(new Event('resize')); };
     e.renderer.domElement.addEventListener('webglcontextlost', R.onLost);
     e.renderer.domElement.addEventListener('webglcontextrestored', R.onRestored);
     window.dispatchEvent(new Event('resize'));
@@ -748,7 +755,7 @@
         if (R.closed || R.lost || contextLost(e.renderer)) return false;
         pending = window.FreeWalkTown.build({ renderer: e.renderer, time: R.opts.look || R.time, quality: R.opts.quality === 'low' || lowTier() ? 'low' : 'high', lang: lang(), defer: true });
         R.buildMs = Math.round(performance.now() - t0);
-        say(.4); const ready = await pending.ready?.(f => say(.4 + f * .6), () => !R.closed && !R.lost && !contextLost(e.renderer));
+        say(.4); const ready = await pending.ready?.(f => say(.4 + f * .54), () => !R.closed && !R.lost && !contextLost(e.renderer));
         if (ready === false || R.closed || R.lost || contextLost(e.renderer)) { discard(); return false; }
         R.town = pending; pending = null;
       } catch (x) { discard(); console.warn('free walk', x); R.town = null; R.busy = false; return false; } // the map button still leaves cleanly
@@ -818,12 +825,11 @@
       takeCarry(town);
       R.center = new THREE.Vector3(R.s.x, R.groundY + .9, R.s.z); place(true);
       ring();
-      if (walk?.step === 'bag_drill') {
+      {
         // Warm-up uses a one-pixel viewport and can leave the rest of the
-        // canvas blank. After Otto, submit a full street frame under the
+        // canvas blank. On every entry, submit a full street frame under the
         // opaque cover and let it present before uncovering the controls.
         // Keep movement, saves and arrival checks paused during this draw.
-        paintNotice('loading', 1);
         const paint = () => new Promise(resolve => requestAnimationFrame(resolve));
         const stillLoading = () => run === R && !R.closed && !R.lost && !contextLost(e.renderer);
         await paint();
@@ -834,6 +840,7 @@
           paintWalkerPose(R, 0);
           R.blob.position.set(R.s.x, R.groundY + .03, R.s.z);
           frame(0);
+          paintNotice('loading', 1);
         } catch (error) { console.warn('first street frame', error); return false; }
         await paint();
         if (!stillLoading()) return false;
@@ -1279,6 +1286,7 @@
     R.ticket = null;
     if (R.walk?.step === tk.step) { R.walkDone = true; arrive(tk.step); }
     R.launched = tk.step;
+    if(tk.step==='market_robber')window.gotrBoot?.checkpoint?.('market-entry');
     setTimeout(() => { if (run === R) close(how, tk); }, 0);
     return true;
   }
@@ -1570,5 +1578,5 @@
   }
   const boot = () => { mountEntry(); fromHash(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();
-  window.FreeWalk = { open, close, storyDestination, storyNow, storyWalk, storyPlan, willWalk, arrive, available, busy, tickets, snapshot, qa: { walk: qaWalk, set yaw(v) { if (run) { run.yaw = v; run.camYaw = v; } }, view() { if (!run?.town) return null; const g = run.town.grid, s = run.s, y = g.height(s.x, s.z); let best = 0, bd = -1; for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; let d = 0; while (d < 80 && g.top(s.x - Math.sin(a) * (d + 1), s.z - Math.cos(a) * (d + 1)) < y + 2.5) d++; if (d > bd) { bd = d; best = a; } } run.yaw = run.camYaw = best; return { yaw: best, open: bd }; }, teleport(x, z) { if (run?.town?.grid.allowed(x, z)) { run.s.x = x; run.s.z = z; return true; } return false; }, get town() { return run?.town || null; }, get camera() { return run?.camera || null; } }, get playing() { return !!run; }, STORY_IDS, PLACE_IDS, MAP_SRC };
+  window.FreeWalk = { open, close, storyDestination, storyNow, storyWalk, marketArrived, storyPlan, willWalk, arrive, available, busy, tickets, snapshot, qa: { walk: qaWalk, set yaw(v) { if (run) { run.yaw = v; run.camYaw = v; } }, view() { if (!run?.town) return null; const g = run.town.grid, s = run.s, y = g.height(s.x, s.z); let best = 0, bd = -1; for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; let d = 0; while (d < 80 && g.top(s.x - Math.sin(a) * (d + 1), s.z - Math.cos(a) * (d + 1)) < y + 2.5) d++; if (d > bd) { bd = d; best = a; } } run.yaw = run.camYaw = best; return { yaw: best, open: bd }; }, teleport(x, z) { if (run?.town?.grid.allowed(x, z)) { run.s.x = x; run.s.z = z; return true; } return false; }, get town() { return run?.town || null; }, get camera() { return run?.camera || null; } }, get playing() { return !!run; }, STORY_IDS, PLACE_IDS, MAP_SRC };
 })();
