@@ -49,6 +49,23 @@ async function seed(rematch){
    p.on('pageerror',e=>{errors.push(e.message);log(kase,'pageerror',e.stack);});
    p.on('console',m=>{if(m.type()==='warning'&&/Brick street return|free walk|dream/.test(m.text()))log(kase,'warning',m.text());});
    await p.addInitScript(({kv,lang})=>{if(!localStorage.getItem(kv.key))localStorage.setItem(kv.key,kv.value);localStorage.setItem('shadowbox-language',lang);Object.defineProperty(Navigator.prototype,'deviceMemory',{get:()=>2,configurable:true});},{kv:await seed(rematch),lang});
+   // Capture whether a visible Skip gets actual native input while the film
+   // warms up. Diagnosis must not retry the tap, extend its deadline, or
+   // mask a failed release gate.
+   if(cleanHud)await p.addInitScript(()=>{
+    const trace=window.qaGymEarlyTap={input:[],longTasks:[]};
+    try{
+     new PerformanceObserver(entries=>{
+      for(const e of entries.getEntries())trace.longTasks.push([Math.round(e.startTime),Math.round(e.duration)]);
+      trace.longTasks.sort((a,b)=>b[1]-a[1]);trace.longTasks.length=Math.min(8,trace.longTasks.length);
+     }).observe({type:'longtask',buffered:true});
+    }catch{}
+    for(const type of ['pointerdown','pointerup','touchstart','touchend','click']){
+     document.addEventListener(type,e=>{
+      if(e.target.closest?.('dialog.dream-scene'))trace.input.push([Math.round(performance.now()),type,e.target.className]);
+     },{capture:true,passive:true});
+    }
+   });
    if(mode==='logic')await p.route('**/assets/vendor/three.min.js*',async q=>{
     const res=await q.fetch();await q.fulfill({response:res,body:await res.text()+`;window.THREE.WebGLRenderer=class {
      constructor(o={}){this.domElement=o.canvas||document.createElement('canvas');this.shadowMap={};this.capabilities={getMaxAnisotropy:()=>1};this.info={render:{calls:0,triangles:0,frame:0},programs:[]};this.width=this.height=this.ratio=1;this.viewport=new THREE.Vector4(0,0,1,1);}
@@ -104,7 +121,20 @@ async function seed(rematch){
         return a.step==='dream_gym_talk'?gate.then(()=>action(a,...rest)):action(a,...rest);
       };
     },cleanHud);
-    await p.locator('dialog.dream-scene .dream-skip').tap();
+    await p.locator('dialog.dream-scene .dream-skip').tap().catch(async error=>{
+     if(cleanHud){
+      try{
+       const state=await Promise.race([p.evaluate(()=>{
+        const d=DreamScenes.debug,renderer=app.engine.renderer,button=document.querySelector('dialog.dream-scene .dream-skip'),box=button?.getBoundingClientRect();
+        return {scene:d?.id,phase:d?.phase,t:d?.t,warm:d?.warm,graphicsLost:d?.graphicsLost,
+          contextLost:renderer.getContext()?.isContextLost?.(),sampledAt:Math.round(performance.now()),hit:box&&document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)?.className,
+          dialogs:[...document.querySelectorAll('dialog[open]')].map(x=>x.className),...window.qaGymEarlyTap};
+       }),new Promise(r=>setTimeout(()=>r({rendererUnresponsive:true}),5000))]);
+       log(kase,'early native Skip diagnostic',state);
+      }catch(cause){log(kase,'early native Skip diagnostic unavailable',String(cause));}
+     }
+     throw error;
+    });
    }
    if(!rematch&&process.env.GOTR_LEGACY!=='1'){
     await wait(()=>!!document.querySelector('.sf-gym-transition[open]'));

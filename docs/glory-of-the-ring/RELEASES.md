@@ -7,7 +7,8 @@ v1.0 is the build found on 2026-11-10 before this series (`180ecef`). Times are 
 
 | Version | Published | Commit | What changed |
 |---|---|---|---|
-| v2.22.15 | 2026-12-04 (DEV candidate) | Opening interruption recovery | Continue restarts the unfinished bus film on the same profile instead of treating its start as completion. Natural arrival, the prior completion checkpoint, and wallet/story rules remain unchanged. |
+| v2.22.16 | 2026-12-05 (DEV candidate) | Bus graphics recovery | If rendering is lost during the opening, an explicit Skip and reload opens the city at the bus stop with the same profile and route to Bruno. Normal playback and automatic restoration are unchanged. |
+| v2.22.15 | 2026-12-05 (DEV) | Opening interruption recovery | Continue restarts the unfinished bus film on the same profile instead of treating its start as completion. The opening clock also keeps moving on slow frames. The prior completion checkpoint and wallet/story rules remain unchanged. |
 | v2.22.14 | 2026-12-04 (DEV) | Docks combat appearance | Approved Rourke hybrid in the Docks bout: recut head and jaw, matched skin tone, and back scutes continuing into the nape. Original fight rig, contact rules, moves, clothes, cinematics and progression remain. If the optional combat asset cannot load, the stock Rourke remains playable. |
 | v2.22.13 | 2026-12-04 (DEV) | Docks cinematic | Sculpted Rourke with an animated, connected jaw and cheek in the Docks introduction. The fight and reward scenes are unchanged. |
 | v2.22.12 | 2026-12-04 (DEV, live) | `47c9884` | City movement and turn improvements. |
