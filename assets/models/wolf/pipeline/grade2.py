@@ -59,6 +59,9 @@ st = noise3(P * np.array((520, 520, 70), np.float32), 1) * 0.6 + noise3(P * np.a
 cl = noise3(P * np.array((60, 60, 22), np.float32), 3)
 syn = 1 + 0.40 * (st - 0.5) + 0.20 * (cl - 0.5)
 kc = np.where(gold, 0, np.clip(conf, 0, 1))
+# the sculpt and photo detail are broken on the chest / throat and on the back of the head and neck: synthetic fur only there
+RG = np.maximum(ss(Y, -0.02, 0.04) * ss(Z, 1.34, 1.40) * ss(1.84 - Z, 0, 0.04), ss(-Y, 0.0, 0.05) * ss(Z, 1.28, 1.32) * ss(1.62 - Z, 0, 0.04) * ss(0.24 - ax, 0, 0.04))
+det = 1 + (det - 1) * (1 - RG); kc = kc * (1 - RG)
 det = (det ** 1.2) * (1 + (0.35 + 0.65 * (1 - kc)) * (syn - 1))
 # ---- colour zones (3D)
 front = ss(-NY, 0.05, 0.6)
@@ -114,6 +117,7 @@ orm[..., 1] = to_img(0.92 - 0.5 * kb[:, 0]); orm[..., 2] = 0
 Image.fromarray((orm * 255 + 0.5).astype(np.uint8)[::-1]).save(W + 'orm.png'); del orm
 nm = np.asarray(Image.open(W + 'nrm_v1.png').convert('RGB'))[::-1].astype(np.float32) / 255
 kg = ndimage.gaussian_filter(to_img(gold.astype(np.float32), False), 6)[..., None]
+kg = np.maximum(kg, 0.9 * ndimage.gaussian_filter(to_img(RG.astype(np.float32), False), 4)[..., None])
 nm = nm * (1 - kg) + np.array((0.5, 0.5, 1.0), np.float32)[None, None] * kg
 Image.fromarray((nm * 255 + 0.5).astype(np.uint8)[::-1]).save(W + 'nrm.png'); del nm, kg
 print('graded wolf v2')
@@ -163,7 +167,8 @@ for cx, cz, w, h, rot in ((0.175, 0.83, 0.090, 0.066, 0.12), (-0.155, 0.615, 0.0
     thr = 0.5 + 0.5 * np.sin(v * 2 * np.pi / 0.0052 + 3 * noise3(P * 90, 12))
     gap = ss(noise3(P * np.array((70, 70, 260), np.float32), 13), 0.55, 0.7)
     pc = np.array((0.74, 0.77, 0.80), np.float32)[None] * (0.55 + 0.45 * thr)[:, None] * (1 - 0.55 * gap)[:, None] + np.array((0.05, 0.06, 0.09), np.float32)[None] * (0.55 * gap)[:, None]
-    den = den * (1 - 0.35 * edge[:, None]) ; den = den + (pc - den) * inside[:, None]
+    inside = ss(-box, -0.012, 0.014) * fr; pc = np.clip(den * 1.75 + 0.05, 0, 1) * (0.93 + 0.07 * thr)[:, None]   # worn, faded denim instead of a pasted patch
+    den = den + (pc - den) * inside[:, None]
 # belt (sculpted in the trousers): dark leather, steel buckle
 belt = ss(Z, 1.070, 1.076) * ss(1.118 - Z, 0.0, 0.004)
 bc = np.array((0.07, 0.05, 0.04), np.float32)[None] * (0.7 + 0.6 * np.clip(lum / np.maximum(vox_mean(lum, np.ones(len(lum), bool), 0.03), 0.02), 0.5, 1.8))[:, None]

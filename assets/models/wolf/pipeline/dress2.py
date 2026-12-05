@@ -151,7 +151,7 @@ def fur_hands(hands, fur):
     Image.fromarray((np.clip(im, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)).save(W + 'handfur.png')
     me = hands.data; mat = me.materials[0]; tx = [n_ for n_ in mat.node_tree.nodes if n_.type == 'TEX_IMAGE'][0]; tx.image = bpy.data.images.load(W + 'handfur.png')
     mat.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.92
-    me.materials.append(flat('wolf_pad', (0.03, 0.03, 0.033), 0.55)); me.materials.append(flat('wolf_claw', (0.17, 0.12, 0.09), 0.35))
+    me.materials.append(flat('wolf_pad', (0.10, 0.10, 0.11), 0.8)); me.materials.append(flat('wolf_claw', (0.17, 0.12, 0.09), 0.35))
     ul = me.uv_layers.active.data; ax = {}
     for S, sg in (('L', 1), ('R', -1)):
         fb = arm.data.bones['Forearm.' + S]; a = np.array((fb.tail_local - fb.head_local).normalized()[:]); b = np.cross(a, (0, 1, 0)); b /= np.linalg.norm(b); ax[sg] = (a, b, np.cross(a, b))
@@ -228,7 +228,7 @@ def chain():
     V = []; F = []
     for ob in (o, Tp):
         base = len(V); V += [v.co[:] for v in ob.data.vertices]; F += [[base + i for i in p.vertices] for p in ob.data.polygons]
-    bvh = BVHTree.FromPolygons(V, F); C = np.array((0.0, 0.075)); zb, zf = 1.585, 1.415; pts = []; N_ = 360
+    bvh = BVHTree.FromPolygons(V, F); C = np.array((0.0, 0.075)); zb, zf = 1.585, 1.455; pts = []; N_ = 360
     from scipy.ndimage import gaussian_filter1d
     ph = np.linspace(0, 2 * np.pi, N_, endpoint=False); zc = zb + (zf - zb) * ((1 + np.cos(ph)) / 2) ** 1.15
     el = np.radians(22) * (1 - np.cos(ph)) / 2 + np.radians(30) * np.abs(np.sin(ph)) ** 1.2
@@ -259,7 +259,7 @@ def chain():
     for p in m.polygons:
         p.use_smooth = True
     Pb, Wm, names, ws = GM.body_arrays(o)
-    GM.skin(ob, arm, Pb, Wm, names, np.ones(len(Pb), bool), ['Chest', 'Neck', 'Spine', 'Shoulder'], k=6, smooth=0)
+    GM.skin(ob, arm, Pb, Wm, names, np.ones(len(Pb), bool), ['Chest', 'Neck', 'Spine'], k=6, smooth=0)
     # each link moves as one piece: give all its vertices the weights of its centre
     per = NU * NVv; names_ = [g.name for g in ob.vertex_groups]; Wt = np.zeros((len(verts), len(names_)))
     for v in m.vertices:
@@ -286,6 +286,11 @@ if os.path.exists(W + 'jacket_part.blend') and not os.environ.get('NOJK'):
     Jk = dst.objects[0]; bpy.context.scene.collection.objects.link(Jk)
     # the cut edges of the generated jacket are stepped: trim the ears, then relax the border and the ring next to it
     bm = bmesh.new(); bm.from_mesh(Jk.data)
+    # the generated left front panel was a bent flap and the hem carried belt ends: keep the flat half, cut the hem clean, mirror it
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5, plane_co=(0, 0, 0), plane_no=(1, 0, 0), clear_outer=True)
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5, plane_co=(0, 0, 1.085), plane_no=(0, 0, -1), clear_outer=True)
+    bmesh.ops.mirror(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], axis='X', merge_dist=0.003)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     for _ in range(5):
         ears = [f for f in bm.faces if sum(e.is_boundary for e in f.edges) >= 2]
         if not ears:
@@ -308,7 +313,7 @@ if os.path.exists(W + 'jacket_part.blend') and not os.environ.get('NOJK'):
             v.co = c
     # nothing worn or grown under the jacket may come through it
     V_ = []; F_ = []
-    for ob in (o, hands, Tp):
+    for ob in (o, hands, Tp, Ch):
         base = len(V_); V_ += [v.co[:] for v in ob.data.vertices]; F_ += [[base + i for i in p.vertices] for p in ob.data.polygons]
     bv = BVHTree.FromPolygons(V_, F_); moved = 0
     for _ in range(2):
@@ -317,7 +322,7 @@ if os.path.exists(W + 'jacket_part.blend') and not os.environ.get('NOJK'):
             if loc is not None and (dist < 0.008 or ((v.co - loc).dot(nrm) < 0 and dist < 0.05)):
                 v.co = loc + nrm * 0.009; moved += 1
     print('jacket pushed clear at', moved, 'vertices')
-    bm.to_mesh(Jk.data); bm.free(); Jk.data.update()
+    bm.to_mesh(Jk.data); bm.free(); Jk.data.validate(); Jk.data.update()
     Pb, Wm, names, ws = GM.body_arrays(o)
     aw = ws('UpperArm', 'Forearm', 'Hand', 'Fingers', 'Thumb'); hw = ws('Head', 'Jaw'); lw = ws('UpLeg', 'LowLeg', 'Foot')
     GM.skin(Jk, arm, Pb, Wm, names, (hw < 0.5) & (lw < 0.6), ['Hips', 'Spine', 'Chest', 'Neck', 'Shoulder', 'UpperArm', 'Forearm'], k=8, smooth=8)
@@ -352,7 +357,7 @@ for coll in (hm.polygons, hm.edges, hm.vertices):
     for x in coll:
         x.select = False
 for p_ in hm.polygons:
-    p_.select = any(hc[i] for i in p_.vertices)
+    p_.select = all(hc[i] for i in p_.vertices)
 if any(p_.select for p_ in hm.polygons):
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_mode(type='FACE'); bpy.ops.mesh.separate(type='SELECTED'); bpy.ops.object.mode_set(mode='OBJECT')
     piece = [x for x in bpy.context.selected_objects if x != hands][0]

@@ -56,16 +56,22 @@ Every clip carries its own face track (morphs + jaw), so the face matches the bo
 Morphs on the body mesh: Blink, Smile, Frown, MouthWide, MouthO, BrowUp, BrowInnerUp, BrowDown, EyeWide. Bone `Jaw` opens the mouth.
 `expressions.json` holds 19 ready presets with the game situation each is for (neutral, smile, laugh, 3 talking shapes, shock, hit to head, hit to body, angry, shout, focus, punch effort, sad, worried, tired, dizzy, knocked out, blink).
 
-## Known weak spots (seen in the version 5 frames)
+## Version 5.1 (second pass, same day)
 
-- Not at the alligator's level. The base sculpt comes from one front picture: the back of the head, neck and shoulders is lumpy and melted-looking (`checks/fight_chain_back.jpg`), and there is no tail.
-- Fur is a painted texture with a relief map, not strands. Chest and throat show broken, flaky relief (`checks/chain_collar_front.jpg`).
-- Mouth wide open: the opening is boxy from the front, the tongue is a flat banded slab, the two upper canines differ in size, and a small dark flap shows at the mouth corner in 3/4 view. The nose is black only at the tip when seen from the side.
-- Hands: one mesh per hand with a bulky wrist, palm fully black, fingers bend together on shared bones.
-- Jacket: no collar at the neck, dimples on the back of the shoulders, the belt end sticks out at the hem, surface is plain black leather with little stitching. Sleeve cuffs are loose tubes.
-- Chain: rigid links, no physics. In guard it passes through the forearms; with the jacket it bridges over the shoulders instead of lying under the collar.
-- Jeans hem is slightly wavy; shoes are simple rounded shapes without laces.
-- Top: the back neckline has a notch.
-- Belt buckle is a plain grey plate.
-- Jab check frame (frame 8) is close to the guard pose; full extension, Cross, Hook, Run, Knockout and Get_Up were not rendered in this round.
-- Eyelids are flat round caps when blinking (unchanged).
+- Jacket: the bent left panel is gone (the flat half is mirrored), hem cut clean above the belt ends, sleeves no longer show torn hand edges. Nothing sticks through it at rest, in guard or in the Jab.
+- Jeans: the striped patches are replaced by soft worn, faded areas (no rips with fur behind).
+- Chest, throat and the back of head and neck: geometry relaxed, relief map flattened, fur repainted there.
+- Chain: shorter, skinned to chest / neck / spine only; it stays on the chest in guard.
+- Palms dark grey instead of black; canines matched in height; lighter tongue.
+- `checks/` now holds only frames of this state.
+
+## Known weak spots (version 5.1)
+
+- Jacket still has no collar (two attempts made a shelf across the shoulders and were removed); the mesh reports as not valid at export (it loads and renders); dimples remain on the sleeves; it is short (cropped at the belt).
+- Chain lies on top of the jacket's shoulders, not under a collar; it is rigid.
+- Mouth wide open: lining still faceted with colour steps, tongue a flat slab, dark flap at the mouth corner. A full smoothing pass tore the tongue and was reverted.
+- Wrist is still bulky; hands are simple.
+- Back of the head is smoother but plain; no tail.
+- Shoes are simple rounded shapes; jeans hem wavy; top neckline notch at the back; plain buckle.
+- Cross, Hook and Talk frames were rendered but not all viewed; Run, Knockout, Get_Up not rendered.
+- Eyelids are flat round caps when blinking.
