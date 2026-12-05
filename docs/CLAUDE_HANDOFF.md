@@ -73,6 +73,7 @@ The full rules are in AGENTS.md:
 
 Claude adds one line per task: date, what was done, branch@SHA, the checks run, and the status.
 
+- **2026-12-05** — Wolf avatar, first version, added in `assets/models/wolf/` (rigged GLB/FBX, lion clip set + Blink, talking mouth) on `claude/kind-wright-xjli0v`; checked by join close-ups, clip overview and a Docks-scene video (`checks/`); asset only. Weak: back guessed from one front picture, open hands without fingers, no jacket, no tail.
 - **2026-12-05** — Lion main-character avatar added in `assets/models/lion/` (rigged GLB/FBX, 34 clips + Blink, ring and street outfits switched by node visibility) on `claude/kind-wright-xjli0v`; checked by join close-ups at rest and in motion and two Docks-scene videos (`checks/`); asset only, not wired into the game. Weak: hand bands are a mitt shape, plain top, ragged shorts hem.
 - **2026-12-04** — Alligator: fists now wrapped in white hand bands (material `wraps` with band texture), finger ends in skin, on `claude/kind-wright-xjli0v`; checked by close-up renders and Docks-scene frames; asset only.
 - **2026-12-04** — Alligator: greener skin grade, texture repairs (wrap-white on arms, pale patches on joggers, red smear on crown), wrist cut capped, guard fists kept clear of the snout, on `claude/kind-wright-xjli0v`; checked by renders and Docks-scene frames; asset only.
