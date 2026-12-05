@@ -127,7 +127,7 @@
      }
    }});
    if(options.resumePosition&&!options.story&&!chapter1Return&&!first){
-     if(window.AdventureOldTown?.resumeMarketEntry?.() || resumePaidBag(F))return;
+     if(window.AdventureOldTown?.resumeFirstBrickStart?.() || window.AdventureOldTown?.resumeMarketEntry?.() || resumePaidBag(F))return;
    }
    if(options.story||chapter1Return||first||!F?.available()||F.busy()&&!F.playing){renderStory();return;}
    if(window.AdventureOldTown?.resumePreWalkFilm?.())return;
@@ -241,6 +241,8 @@
     for(let i=0;i<35&&!e.coach?.anatomy;i++)await new Promise(resolve=>setTimeout(resolve,150));
     if(current()?.id!==pid)return false;
     try{
+     if((repair==='first-brick-start'||repair==='film')&&window.AdventureOldTown?.resumeFirstBrickStart?.())return true;
+     if(repair==='first-brick-start'&&window.AdventureOldTown?.resumeFirstBrickGym?.())return true;
      if(repair==='market-entry'&&window.AdventureOldTown?.resumeMarketEntry?.())return true;
      if(repair==='brick'&&window.AdventureOldTown?.resumeFirstBrickGym?.())return true;
      if((repair==='bag'||repair==='prep')&&await window.AdventureOldTown?.resumeGymAfterFilm?.(repair))return true;
