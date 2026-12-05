@@ -25,7 +25,12 @@ try {
    const g={adventure:AdventureProgress.fresh()}, profile={id:'fair-fixture',name:'Fixture'};
    g.adventure.story.done=AdventureProgress.dreamSteps.slice(0,AdventureProgress.dreamSteps.indexOf('fair_kai'));g.adventure.story.firstBrick='lost';
    g.adventure.missions.clean_gym={stars:3,plays:1,value:75};
-   window.app={lang,engine:{renderer:{domElement:c,capabilities:{getMaxAnisotropy:()=>1}},stage,coach:{root}}};
+   window.firstCityFrames=[];
+   const renderer={
+     domElement:c, capabilities:{getMaxAnisotropy:()=>1}, info:{render:{calls:0,triangles:0}},
+     render(){firstCityFrames.push({covered:document.querySelector('dialog.free-walk[open] .fw-fade')?.classList.contains('active'),busy:FreeWalk.snapshot()?.busy});}
+   };
+   window.app={lang,engine:{renderer,stage,coach:{root}}};
    window.ringfighterGame={startTraining(options){window.trainingOptions=options;app.engine.career={active:{}};},store:{current:()=>profile,game:()=>g,actionAsync:async action=>{
       if(action.type==='venue')return {ok:true};
       try{const out=AdventureProgress.recordStory(g,action.step,action.outcome);return {ok:true,...out};}
@@ -90,6 +95,7 @@ try {
   await p.waitForFunction(()=>window.trainingOptions?.mode==='pads');
   assert.deepEqual(await p.evaluate(()=>[FreeWalk.storyPlan().step,films.at(-1)]),['morning_prep','dream_morning_rematch']);
  }
+ assert.deepEqual(await p.evaluate(()=>firstCityFrames),[{covered:true,busy:true},{covered:true,busy:true}]);
  assert.deepEqual(errors,[]);
  console.log('PASS '+lang+' 393×852 touch: invite Skip → walk from Bruno, both fair choices, every exhibit, one departure, return walk to Bruno (fixture stage)'+(failFilms?' with both film renderers failing and recoverable morning warm-up':''));
 }finally{await b.close();s.closeAllConnections();s.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
