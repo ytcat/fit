@@ -137,7 +137,7 @@
     model.updateMatrixWorld(true);
     const from=new TH.Matrix4().copy(model.matrixWorld).invert().multiply(rail.matrixWorld),to=from.clone().invert(),p=new TH.Vector3();
     const mesh=rail.geometry.clone(),P=mesh.attributes.position;
-    const stockZ=.35, seatSideZ=.68;
+    const stockZ=.35, seatSideZ=.80;
     let n=0, aisleVertices=0;
     for(let i=0;i<P.count;i++){
       p.fromBufferAttribute(P,i).applyMatrix4(from);

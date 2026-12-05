@@ -43,13 +43,23 @@ const dest=path.resolve(process.argv[2]||'/tmp/gotr-bus-walk');
          const v=new V(), box=new THREE.Box3();
          root.traverseVisible(o=>{
            const g=o.geometry,pp=g?.attributes?.position;if(!pp||!o.isMesh)return;
-           g.computeBoundingBox();box.copy(g.boundingBox).applyMatrix4(o.matrixWorld);
-           for(const q of poles){
-             if(box.min.x>q.x+.024||box.max.x<q.x-.024||box.min.z>q.z+.024||box.max.z<q.z-.024||box.max.y<q.min||box.min.y>q.max)continue;
-             for(let i=0;i<pp.count;i++){
-               v.fromBufferAttribute(pp,i).applyMatrix4(o.matrixWorld);
-               if(v.y>=q.min&&v.y<=q.max&&(v.x-q.x)**2+(v.z-q.z)**2<.023**2){bodyHits.push({mesh:o.name,pole:[q.x,q.z]});break;}
+           if(!g.boundingBox)g.computeBoundingBox();
+           box.copy(g.boundingBox).applyMatrix4(o.matrixWorld);
+           // Bound a posed mesh conservatively, then check its deformed vertices.
+           // Testing bind-pose vertices reads outstretched arms that aren't there.
+           if(o.isSkinnedMesh)box.expandByScalar(.62);
+           const nearby=poles.filter(q=>box.min.x<=q.x+.044&&box.max.x>=q.x-.044&&
+             box.min.z<=q.z+.044&&box.max.z>=q.z-.044&&box.max.y>=q.min&&box.min.y<=q.max);
+           if(!nearby.length)return;
+           const meshHits=new Set();
+           for(let i=0;i<pp.count;i++){
+             v.fromBufferAttribute(pp,i);
+             if(o.isSkinnedMesh)o.boneTransform(i,v);
+             v.applyMatrix4(o.matrixWorld);
+             for(const q of nearby)if(!meshHits.has(q)&&v.y>=q.min&&v.y<=q.max&&(v.x-q.x)**2+(v.z-q.z)**2<(poleLine===.35?.023:.043)**2){
+               meshHits.add(q);bodyHits.push({mesh:o.name||o.parent?.name||o.type,pole:[q.x,q.z]});
              }
+             if(meshHits.size===nearby.length)break;
            }
          });
        }
@@ -57,7 +67,7 @@ const dest=path.resolve(process.argv[2]||'/tmp/gotr-bus-walk');
      return {t:r.t,clock:r.clock,x:a.x,y:a.y,z:a.z,cabin:!!a.cabin,walking:a.walking,ride:a.ride,bodyHits,cameraHits,
       authored:!!r.set.objects.city?.bus,visible:r.rigs.fighter.root.visible,
       img:app.engine.renderer.domElement.toDataURL('image/webp',.89).split(',')[1]};
-   },{fps,poleLine:expectClip?.35:.68});
+   },{fps,poleLine:expectClip ? .35 : .80});
    const {img,...details}=row;
    assert.equal(row.authored,true,'uses the real bus GLB');
    if(row.cabin&&row.walking&&last?.cabin)peak=Math.max(peak,Math.hypot(row.x-last.x,row.z-last.z)*fps);
@@ -70,9 +80,9 @@ const dest=path.resolve(process.argv[2]||'/tmp/gotr-bus-walk');
   assert.ok(rows.at(-1).t>9.43&&rows.at(-1).y===0&&rows.at(-1).visible,'reaches the pavement');
   assert.deepEqual(errors,[]);
   const hitFrames=rows.filter(v=>v.bodyHits.length||v.cameraHits.length);
+  fs.writeFileSync(path.join(dest,'frames.json'),JSON.stringify({fps,peak,rows},null,2));
   if(expectClip)assert.ok(hitFrames.length,'reproduce mesh or camera collision in the old cabin');
   else assert.equal(hitFrames.length,0,JSON.stringify(hitFrames.slice(0,4)));
-  fs.writeFileSync(path.join(dest,'frames.json'),JSON.stringify({fps,peak,rows},null,2));
   console.log(JSON.stringify({fps,peak,count:rows.length,hitFrames:hitFrames.length}));
  }finally{await browser.close();s.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -49,7 +49,7 @@ const near=(a,b,e,msg)=>assert.ok(Math.abs(a-b)<=e,msg||a+' vs '+b);
   };
   base.model.updateMatrixWorld(true);
   near(cap(base.model,-.35),4.55,.004,'stock bus ceiling rail in the real model and untouched in cache');
-  near(cap(local,-.68),3.73,.004,'opening-only rail ends at the final supporting pole');
+  near(cap(local,-.80),3.73,.004,'opening-only rail ends at the final supporting pole');
   assert.notEqual(link(base.model).geometry,link(local).geometry);
   assert.ok(art.rail.aisleVertices>300,'replace the narrow rail rows and all uprights only in the opening');
   const throughDeck=(m,z)=>{
@@ -60,7 +60,7 @@ const near=(a,b,e,msg)=>assert.ok(Math.abs(a-b)<=e,msg||a+' vs '+b);
   for(const side of [-1,1]){
     assert.ok(throughDeck(base.model,side*.35).length>=45,'stock aisle has five uprights each side');
     assert.equal(throughDeck(local,side*.35).length,0,'old pole bases no longer occupy the aisle');
-    assert.ok(throughDeck(local,side*.68).length>=45,'same uprights fixed to the seat line');
+    assert.ok(throughDeck(local,side*.80).length>=45,'same uprights fixed to the seat line');
   }
 
   const pale=local.getObjectByName('Body').children.find(o=>/warm ivory/.test(o.material?.name)), inv=local.matrixWorld.clone().invert(),P=pale.geometry.attributes.position;
