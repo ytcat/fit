@@ -75,7 +75,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   const arrived=await p.evaluate(()=>({q:deliveryQA,film:DreamScenes.playing,t:DreamScenes.debug?.t}));
   console.log('Gym door handoff:',arrived);
   assert.equal(arrived.film,'dream_morning_rematch');
-  assert.deepEqual(arrived.q,{maps:0,films:1,drills:0,home:false});
+  assert.deepEqual(arrived.q,{maps:0,films:1,home:false});
   if(reload){
    await p.reload({waitUntil:'domcontentloaded',timeout:90000});
    await wait(()=>window.app?.engine?.coach?.anatomy&&window.ringfighterGame?.store?.current());
