@@ -75,6 +75,7 @@
    if(!pid||F?.storyWalk?.()?.step!=='bag_drill'||!window.GameDomain?.ownsGear?.(game(),'heavy_bag'))return false;
    if(paidBagResume?.pid===pid)return true;
    const request=paidBagResume={pid,panel:null};
+   const reveal=window.AdventureOldTown?.coverHandoff?.();
    const same=()=>paidBagResume===request&&current()?.id===pid&&window.gotrBoot?.mode()!=='train';
    const discard=()=>{request.panel?.close();request.panel?.remove();if(paidBagResume===request)paidBagResume=null;};
    const attempt=async()=>{
@@ -102,7 +103,7 @@
     const status=el('p','',words[1]);status.setAttribute('role','status');
     box.append(el('h2','',words[0]),status,retry,menu);
     document.body.append(box);box.showModal();
-   })();
+   })().finally(()=>reveal?.());
    return true;
   }
   function home(options={}){if(!current()){window.GameMainMenu?.show();return;}window.gotrBoot?.mode('adventure');window.gotrBoot?.adventure?.(current().id);

@@ -122,7 +122,7 @@
     pawsFor(scene0, e, 1); // GOTR-0100 follow-up: the film's paws first in the worker queue, while its set and city models load
     const reduced = opts.reducedMotion ?? !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, w = W[lang()];
     // ---- overlay: bars, subtitle in the bottom bar, Skip
-    const d = el('dialog', 'story-scene dream-scene'); d.dir = 'ltr'; d.lang=lang(); d.dataset.kind = 'dream'; d.dataset.tap = String(!!scene0.tap);
+    const d = el('dialog', 'story-scene dream-scene'); d.dir = 'ltr'; d.lang=lang(); d.dataset.kind = 'dream'; if(cut)d.dataset.streetCut='true'; d.dataset.tap = String(!!scene0.tap);
     const host = el('div', 'story-host'), busy = el('div', 'story-busy', '…'), fade = el('div', 'dream-fade'), sub = el('div', 'dream-sub'), name = el('strong', 'dream-name'), text = el('p', 'dream-text'), more = el('span', 'dream-more', '▸'), skip = el('button', 'dream-skip', w.skip + ' ▸▸');
     name.dir=text.dir='auto';
     sub.setAttribute('role', 'status'); sub.setAttribute('aria-live', 'polite'); skip.type = 'button'; more.setAttribute('aria-label', w.next); sub.append(name, text, more);

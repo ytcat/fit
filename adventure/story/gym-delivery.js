@@ -36,7 +36,7 @@
     scene.background=new T.Color(0x151313);
     scene.add(angular,new T.HemisphereLight(0xfff2dd,0x795541,.92));art.stage(scene);
     renderer.setPixelRatio(Math.min(1.6,root.devicePixelRatio||1));renderer.outputEncoding=T.sRGBEncoding;
-    renderer.domElement.setAttribute('aria-hidden','true');
+    renderer.domElement.setAttribute('aria-hidden','true');renderer.domElement.style.visibility='hidden';
     // Pre-rendered poses of the actual street player, not a second full skinned rig or a second GL context.
     const handler=el('div','gym-delivery-handler');handler.setAttribute('aria-hidden','true');
     const inspect=el('div','gym-delivery-inspect'),inspectLabels=el('div','gym-delivery-labels');
@@ -152,7 +152,7 @@
       for(let i=0;i<22;i++){const m=(lo+hi)/2;if(screen(0,.02,m)[1]<height*.934)lo=m;else hi=m;}
       const groundZ=(lo+hi)/2, unit=screen(1,.02,groundZ)[0]-width/2, groundX=.362*width/unit;
       art.setHandlerGround(groundX,groundZ);
-      const [fx,fy]=screen(groundX,.02,groundZ),hh=Math.min(width*.421,height*.250);
+      const [fx,fy]=screen(groundX,.02,groundZ),hh=Math.min(width*.464,height*.273);
       Object.assign(handler.style,{left:(fx-hh*.375)+'px',top:(fy-hh*238/256)+'px',width:(hh*.75)+'px',height:hh+'px'});
       const [il,it]=screen(-1.51+art.rackOffset,2.08,-5.36),[ir,ib]=screen(2.94+art.rackOffset,.02,-3.69);
       inspectionRect={x:Math.round(il),y:Math.max(1,Math.round(it)),w:Math.round(ir-il),h:Math.round(ib-it)};
@@ -195,7 +195,7 @@
           if(t===1)b.travel=null;else animating=true;
         }
       }
-      renderer.render(scene,camera);drawInspection();if(animating)ensureDraw();
+      renderer.render(scene,camera);renderer.domElement.style.visibility='';drawInspection();if(animating)ensureDraw();
     }
     const resize=new ResizeObserver(layout);
     function finish(skip,silent=false){
