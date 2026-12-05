@@ -238,7 +238,7 @@ if WHO == 'lion':
     shell(Tk, 0.007, 3, 0.4, thick=0.004); setmat(Tk, fabric('top', (0.55, 0.04, 0.04), 0.75, bump=0.25))
     bpy.data.objects.remove(Jn)
     Jn = HN.tube_pants(arm, o, 'Lion_Jeans', fabric('jeans', (0.045, 0.10, 0.26), 0.8, tile=44, bump=0.6, weave=48), 1.215, 0.13, margin=0.006, blend=0.035, extra=(0.0, 0.0), RCAP=(0.15, 0.15, 0.148, 0.142, 0.125, 0.12, 0.118, 0.11, 0.10, 0.105))
-    Pn = HN.tube_pants(arm, o, 'Lion_Pants', fabric('joggers', (0.030, 0.032, 0.040), 0.85, tile=30, bump=0.4), 1.215, 0.30, margin=0.012)
+    Pn = HN.tube_pants(arm, o, 'Lion_Pants', fabric('joggers', (0.030, 0.032, 0.040), 0.85, tile=30, bump=0.4), 1.215, 0.30, margin=0.008, blend=0.045, extra=(0.010, 0.022), guard=0.012, RCAP=(0.15, 0.15, 0.148, 0.142, 0.125, 0.12, 0.118, 0.11, 0.10, 0.105))
     cuts(Sn, [((0, 0, 0.30), (0, 0, 1))])
     shell(Sn, 0.005, 1, 0.3, thick=0.004); setmat(Sn, fabric('sneakers', (0.80, 0.80, 0.78), 0.55, tile=20, bump=0.2))
     parts = [hands, bands, Gl, Sh, Hd, Tk, Jn, Pn, Sn]
