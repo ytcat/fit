@@ -370,7 +370,7 @@ co = np.array([v.co[:] for v in me.vertices])
 print('tris with mouth', len(me.polygons), 'mouth tris', sum(1 for p in me.polygons if p.material_index == 1))
 
 LID = (0.0225, 0.0150); LIDFUR = (0.051, 1.788); LIDUV = 0.25
-FRIEND = {'smile': 0.6, 'inner': 0.8, 'wide': 0.6, 'browup': 0.4, 'scale': 0.8}
+FRIEND = {'smile': 0.6, 'inner': 0.1, 'wide': 0.6, 'browup': 0.4, 'scale': 0.8}
 exec(open('/home/user/lion/ai/face.py').read())
 
 
