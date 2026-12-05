@@ -79,7 +79,7 @@ def gait(name, N, A, KN, ARM, FORE, LEAN, BOB, YAW, step=2, DROP=0.0, FIST=0.25)
     keyed(name, keys)
 
 
-gait('Walk', 32, A=24, KN=52, ARM=16, FORE=-14, LEAN=3, BOB=0.012, YAW=5, step=1, DROP=0.045)
+gait('Walk', 32, A=24, KN=52, ARM=16, FORE=-14, LEAN=3, BOB=0.012, YAW=5, step=1, DROP=0.032)
 gait('Run', 20, A=38, KN=88, ARM=38, FORE=-82, LEAN=11, BOB=0.03, YAW=8, step=1, DROP=0.07, FIST=0.7)
 
 # speech: (frame, jaw, head pitch, head yaw) - syllables with pauses; mouth shapes come from the face track

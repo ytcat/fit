@@ -167,7 +167,7 @@ def bone(arm, n):
     b = arm.data.bones[n]; return np.array(b.head_local[:]), np.array(b.tail_local[:])
 
 
-def upper(arm, body, name, material, hem=1.03, neck=1.565, margin=0.028, cuff=0.90, open_front=False, rib=True, armz=None, hood=True, collar=0.0):
+def upper(arm, body, name, material, hem=1.03, neck=1.565, margin=0.028, cuff=0.90, open_front=False, rib=True, armz=None, hood=True, collar=0.0, scoop=0.0):
     """hoodie / jacket: straight body from the shoulders to the hem, set-in sleeves, ribbed hem and cuffs"""
     P, Wm, names, ws = body_arrays(body); armw = ws('UpperArm', 'Forearm', 'Hand', 'Fingers', 'Thumb'); headw = ws('Head', 'Jaw'); tailw = ws('Tail'); neckw = ws('Neck')
     sh, _ = bone(arm, 'UpperArm.L'); armz = armz or sh[2] - 0.10
@@ -192,6 +192,8 @@ def upper(arm, body, name, material, hem=1.03, neck=1.565, margin=0.028, cuff=0.
         R[i] = np.maximum(R[i], floor * (0.95 if zs[i] > hem + 0.05 else 0.90 if rib else 0.95))
     R = gaussian_filter(R, (1.2, 1.0), mode=('nearest', 'wrap'))
     X = rings_xyz(zs, C, R, th)
+    if scoop:                                                 # neckline: low in front, rising over the shoulders to the back of the neck
+        wv = np.clip((1 + np.sin(th)) / 2 + 0.25 * np.abs(np.cos(th)), 0, 1) ** 0.7; X[..., 2] = np.minimum(X[..., 2], (neck - scoop + scoop * wv)[None])
     if collar:                                                # stand collar / rolled neck edge
         top = X[-1].copy(); cc = top.mean(0); X = np.concatenate([X, (cc + (top - cc) * 0.96 + (0, 0, collar * 0.5))[None], (cc + (top - cc) * 0.98 + (0, 0, collar))[None]])
     if open_front:                                            # jacket: open down the front, the two edges folded back a little

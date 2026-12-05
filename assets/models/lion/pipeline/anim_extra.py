@@ -58,7 +58,7 @@ def plant(name, f0=1, f1=None, fade=6):
     return miss
 
 
-def gait_ik(name, L, stance, lift, toe=30.0, width=0.85):
+def gait_ik(name, L, stance, lift, toe=30.0, width=0.72):
     """walk / run in place with a true stance phase: the planted foot travels straight back at constant speed L/(stance*N)"""
     act, N, smp = sample(name); N -= 1; out = []; miss = 0
     sm = lambda x: x * x * (3 - 2 * x)
@@ -93,7 +93,7 @@ for nm in STAND:
 for nm, a, b in (('Knockout', 1, 12), ('Faint', 1, 50), ('Get_Up', 50, 58)):
     plant(nm, a, b); print('planted %-12s frames %d-%d, drift %.4f m' % (nm, a, b, foot_report(nm, a, b)))
 SPEED = {}
-for nm, L, st, lift in (('Walk', 0.60, 0.60, 0.07), ('Run', 0.74, 0.38, 0.17)):
+for nm, L, st, lift in (('Walk', 0.50, 0.60, 0.06), ('Run', 0.74, 0.38, 0.17)):
     v, miss = gait_ik(nm, L, st, lift); SPEED[nm] = v; print('%s: move the character at %.2f m/s (30 fps) for zero foot slide; unreachable %.3f' % (nm, v, miss))
 json.dump(SPEED, open(W + 'speeds.json', 'w'))
 for nm in ('Guard_Idle', 'Jab', 'Cross', 'Hook', 'Uppercut', 'Block', 'Slip_Left', 'Roll', 'Hit_Head'):

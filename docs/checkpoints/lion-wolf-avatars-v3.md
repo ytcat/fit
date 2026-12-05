@@ -9,3 +9,10 @@ Branch `claude/kind-wright-xjli0v`. Supersedes `lion-wolf-avatars-v2.md`; the ow
 - Remains: clothes are plain and puffy (no pocket, zip, folds), hoodie collar open, baggy street trousers, flat-colour hands, tail through clothes. See README "Known weak spots".
 - Rule: judge avatars only from full-size frames in the game scene.
 - Rebuild: `cd lion/ai && python3 dress.py lion && python3 anim.py ../out/lion_rigged.glb` (same for wolf).
+
+## Version 4 (same day)
+
+- Watched the videos fully: crowd crossed the camera, face shot mis-framed, head sat in a tube collar, resting face worried, walk crouched.
+- Fixed: recorder camera (near plane, face framing), `garment.py` scoop neckline, `rig.py` FRIEND inner brows 0.8 -> 0.1, `face.py` stronger Smile, `clips.py`/`anim_extra.py` Walk step 0.50 m (0.78 m/s).
+- Media: `checks/v4_casual.mp4`, `v4_face.mp4`, `v4_*_frames.jpg` (lion); `v4_casual.mp4` (wolf). Street/ring/bare videos are still the v3 recordings.
+- Open: stiff walk/run, rough open mouth on both, plain clothes, small fur spot on the lion's shoulder top.

@@ -36,7 +36,7 @@ Every clip carries its own face track (morphs + jaw), so the face matches the bo
 ## Feet and movement speed
 
 - Standing, talking and reaction clips: both feet are locked to the floor (measured drift 0 mm; Surprised up to 5 mm).
-- Walk and Run are in-place loops with a real planted phase. Move the character at exactly **Walk 0.94 m/s** and **Run 2.92 m/s** (at 2.0 m height; scale with the model) and the planted foot does not slide.
+- Walk and Run are in-place loops with a real planted phase. Move the character at exactly **Walk 0.78 m/s** and **Run 2.92 m/s** (at 2.0 m height; scale with the model) and the planted foot does not slide.
 - Fight clips keep the original boxing footwork (small steps), not locked.
 
 ## Face
@@ -52,4 +52,6 @@ Morphs on the body mesh: Blink, Smile, Frown, MouthWide, MouthO, BrowUp, BrowInn
 - Eyelids are flat round caps, visible as discs in close-up when blinking.
 - Jacket (version 3, cut garment from the lion's `pipeline/garment.py`): plain surface, no zip, pockets or stitching; a little puffy at the shoulders.
 - Hands: palms and claws are flat colours.
+- Talking: a pale slab shows in the open mouth.
+- Version 4: base face no longer raises the inner brows; Walk more upright (0.78 m/s). `checks/v4_casual.mp4` is current; `checks/v3_street|bare` predate it.
 - Fingers bend together on shared bones.

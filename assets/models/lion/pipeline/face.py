@@ -58,7 +58,7 @@ for e, C in zip(EP, sorted(CORN, key=lambda c: -c[0])):
     e = co[np.argmin(np.linalg.norm(co[:len(co) - sum(len(g) for g in LIDI)] - e, axis=1))]
     sx = 1.0 if e[0] > 0 else -1.0; C = np.array(C)
     g = G_(C, 0.032 * FS)
-    K['Smile'] += g * np.array((sx * 0.005, 0.007, 0.012)) * FS + G_(C + np.array((sx * 0.015, 0, 0.035)) * FS, 0.035 * FS) * np.array((sx * 0.002, -0.002, 0.004)) * FS
+    K['Smile'] += G_(C, 0.038 * FS) * np.array((sx * 0.008, 0.008, 0.021)) * FS + G_(C + np.array((sx * 0.015, 0, 0.035)) * FS, 0.035 * FS) * np.array((sx * 0.002, -0.002, 0.004)) * FS
     K['Frown'] += g * np.array((0, 0.002, -0.010)) * FS
     K['MouthWide'] += g * np.array((sx * 0.009, 0.006, 0.001)) * FS
     K['MouthO'] += G_(C, 0.030 * FS) * np.array((-sx * 0.013, -0.008, 0)) * FS

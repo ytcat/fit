@@ -233,7 +233,7 @@ if WHO == 'lion':
     hands, bands = HN.make_hands(arm, o, NAME, W, tuple(fur), (0.10, 0.055, 0.04), holes=holes)
     GM.EXTRA = [Sh]
     bpy.data.objects.remove(Hd); hm = fabric('hoodie', (0.33, 0.34, 0.36), 0.9, tile=30, bump=0.5)
-    Hd = GM.upper(arm, o, 'Lion_Hoodie', hm, hem=0.93, cuff=1.22, neck=1.61)
+    Hd = GM.upper(arm, o, 'Lion_Hoodie', hm, hem=0.93, cuff=1.22, neck=1.61, scoop=0.12)
     cuts(Tk, [((0, 0, 1.075), (0, 0, -1)), ((0, 0, 1.50), (0, 0, 1)), ((0.205, 0, 1.50), (1.0, 0, 0.30)), ((-0.205, 0, 1.50), (-1.0, 0, 0.30))])
     shell(Tk, 0.007, 3, 0.4, thick=0.004); setmat(Tk, fabric('top', (0.55, 0.04, 0.04), 0.75, bump=0.25))
     bpy.data.objects.remove(Jn)
