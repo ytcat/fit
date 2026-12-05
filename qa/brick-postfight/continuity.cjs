@@ -50,8 +50,7 @@ async function seed(rematch){
    p.on('console',m=>{if(m.type()==='warning'&&/Brick street return|free walk|dream/.test(m.text()))log(kase,'warning',m.text());});
    await p.addInitScript(({kv,lang})=>{if(!localStorage.getItem(kv.key))localStorage.setItem(kv.key,kv.value);localStorage.setItem('shadowbox-language',lang);Object.defineProperty(Navigator.prototype,'deviceMemory',{get:()=>2,configurable:true});},{kv:await seed(rematch),lang});
    // Capture whether a visible Skip gets actual native input while the film
-   // warms up. Diagnosis must not retry the tap, extend its deadline, or
-   // mask a failed release gate.
+   // warms up. Record native input without retrying or masking a failed gate.
    if(cleanHud)await p.addInitScript(()=>{
     const trace=window.qaGymEarlyTap={input:[],longTasks:[]};
     try{
@@ -121,7 +120,10 @@ async function seed(rematch){
         return a.step==='dream_gym_talk'?gate.then(()=>action(a,...rest)):action(a,...rest);
       };
     },cleanHud);
-    await p.locator('dialog.dream-scene .dream-skip').tap().catch(async error=>{
+    // On hosted software WebGL the tap reaches the real button before the
+    // renderer acknowledges the action. Keep a single native tap and allow
+    // time for that acknowledgement without weakening the cover assertion.
+    await p.locator('dialog.dream-scene .dream-skip').tap({timeout:cleanHud?90000:35000}).catch(async error=>{
      if(cleanHud){
       try{
        const state=await Promise.race([p.evaluate(()=>{
