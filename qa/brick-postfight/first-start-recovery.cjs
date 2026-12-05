@@ -47,7 +47,7 @@ async function seed(finished){
     await dialog.getByRole('button',{name:'Fight ▶',exact:true}).tap();
     await p.waitForFunction(()=>window.AdventureOldTown?.run?.id==='first_brick'&&app.engine.arena?.fightView?.storyFight&&!document.querySelector('.sf-gym-transition[open]'),null,{timeout:90000,polling:250});
     assert.deepEqual(await state(),{id:kv.id,coins:kv.coins,step:wanted,outcome:null,town:false,run:'first_brick',bout:true});
-    assert.equal(await p.evaluate(()=>app.engine.fightOptions.scriptFirstBrick),true);
+    assert.equal(await p.evaluate(()=>{const v=app.engine.arena.fightView;return v.match.firstBrickFighter===v.careerEntry.species&&v.gymFight?.ring===false;}),true);
    }
    assert.deepEqual(errors,[]);console.log(mode,'PASS',JSON.stringify(await state()));await p.close();
   }
