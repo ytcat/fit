@@ -645,6 +645,12 @@
     // fight prompt instead of re-entering the heavyweight film or moving the save.
     return before(ctx,'market_robber',{walked:true,missingFilm:true});
   }
+  function resumeBagEntry() {
+    const F=FWalk(),ctx=gameCtx(),g=ctx?.store.game();
+    if(!g||F?.playing||!F?.storyArrived?.('bag_drill')||
+       !window.GameDomain?.ownsGear(g,'heavy_bag')||window.StoryScenes?.playing)return false;
+    return before(ctx,'bag_drill',{walked:true,resumeBag:true});
+  }
   function resumeFirstBrickStart() {
     const ctx=gameCtx(),g=ctx.store.game(),flow=SF();
     // A completed Bruno introduction is the only state that may bypass town
@@ -701,7 +707,8 @@
     if (d?.kind === 'film') { launch(ctx, id, o); return true; }
     if (d?.kind === 'buy') { shop(ctx, id); return true; }
     if(id==='docks_fight')void window.RourkeCombatVisual?.prepare();
-    const S=window.StoryScenes, marketPrelude=id==='market_robber'&&!SF().doneOf(g,s);
+    const S=window.StoryScenes, marketPrelude=id==='market_robber'&&!SF().doneOf(g,s),
+      bagPrelude=id==='bag_drill'&&!SF().doneOf(g,s), profile=bagPrelude?ctx.store.current()?.id:null;
     const sc=!o.missingFilm&&s.scene&&S&&(marketPrelude||!seen(s.scene))&&(S.sceneIds || []).includes(s.scene)?s.scene:null;
     const heading=!o.chapterShown&&chapterEntry(ctx,s,g);
     if(heading&&!sc){
@@ -728,26 +735,37 @@
         else launch(ctx,id,o);
         return;
       }
-      if(!marketPrelude)mark(sc);
+      if(!marketPrelude&&!bagPrelude)mark(sc);
       if(heading&&!heading.mark())return;
       if(marketPrelude)window.gotrBoot?.checkpoint?.('market-entry');
+      if(bagPrelude&&FWalk()?.storyArrived?.(id))window.gotrBoot?.checkpoint?.('bag-entry');
       S.play(sc,{chapterHeading:heading?.text,outcome: SF().firstBrick(g) || undefined,onDone:result=>{
-        if(result?.replaced)return;
+        if(result?.replaced||(bagPrelude&&rg()?.store.current()?.id!==profile))return;
         if(marketPrelude&&result?.error){
           // If the cinematic renderer cannot start, show the story lines
           // and an explicit Fight button instead of silently auto-starting.
           before(ctx,id,{...o,walked:true,missingFilm:true});return;
         }
-        if(marketPrelude)mark(sc);
+        if(marketPrelude||bagPrelude&&!result?.error)mark(sc);
         void coverWhile(async()=>{
           const ready=await launch(ctx,id,o);
           if(marketPrelude&&ready===true)window.gotrBoot?.checkpoint?.(null);
-          if(ready===false && (marketPrelude||d?.kind==='story_fight')) before(ctx,id,{...o,walked:true,missingFilm:true});
+          if(ready===false && (marketPrelude||bagPrelude||d?.kind==='story_fight')) before(ctx,id,{...o,resumeBag:false,walked:true,missingFilm:true});
           else if(d?.kind==='story_fight'||d?.kind==='training'||s.boss) await arenaPaint();
         });
       }});
     };
     if (sc && !o.lead) { go(); return true; }
+    if(bagPrelude&&o.resumeBag){
+      // Older saves marked the film when it opened. A completed/seen film
+      // should not force another walk or require confirmation before the drill.
+      window.gotrBoot?.checkpoint?.('bag');
+      void coverWhile(async()=>{
+        if(await launch(ctx,id,{walked:true,chapterShown:true})===false&&rg()?.store.current()?.id===profile)
+          before(ctx,id,{walked:true,missingFilm:true});
+      });
+      return true;
+    }
     const lines = []; if (o.lead) lines.push({ text: T(o.lead) });
     if (!sc) lines.push(...said(id, 'intro', SF().firstBrick(g)).slice(0,id==='bag_drill'?7:2));
     const label = d?.kind === 'talk' ? FW().cont : d?.kind === 'story_fight' || s.boss ? FW().fight : FW().go;
@@ -907,7 +925,7 @@
       }, onDone: res => { if(!res?.replaced) void coverWhile(()=>sceneDone(id,res)); } });
       return;
     }
-    if (d0 && d0.kind === 'scene') { if (S) S.play(d0.scene, { onDone: res => { if(!res?.replaced) void coverWhile(()=>sceneDone(id,res)); } }); return; }
+    if (d0 && d0.kind === 'scene') { return S ? S.play(d0.scene, { onDone: res => { if(!res?.replaced&&!(id==='bag_drill'&&res?.error)) void coverWhile(()=>sceneDone(id,res)); } }) : false; }
     if (!begin(ctx, id)) return;
     const d = run.def, e = window.app.engine;
     try {
@@ -1505,5 +1523,5 @@
     rest.push(sofar);
     return { tiles: [], rest, quest, goal: null, primary: null, recap: null };
   }
-  window.AdventureOldTown = { coverHandoff, resumeMarketEntry, resumeFirstBrickStart, resumePreWalkFilm(){const w=FWalk()?.storyWalk?.(); return !!(w && needsWalkFilm(w.step) && walkGate(w.step));}, devSkipAction, devSkip, devSkipButton, mountStreetMissionControl:devSkipButton, mountDevSceneSkip, devMode, recordStory, storyFightStart, storyFightDone, playFilm, shop, before, resumeFirstBrickGym, resumeGymAfterFilm, afterBeat, chapterSummary, launch, closeBeat, onOpen, openingPending, chapterIntro, titleCard, chapterTitle, mountChapterHeading, SHORT, CH, BOSS, toastLog, reward, render, start, startFromStreet, bossStart, goalText, leave, defs: DEFS, get run() { return run; }, copy };
+  window.AdventureOldTown = { coverHandoff, resumeMarketEntry, resumeBagEntry, resumeFirstBrickStart, resumePreWalkFilm(){const w=FWalk()?.storyWalk?.(); return !!(w && needsWalkFilm(w.step) && walkGate(w.step));}, devSkipAction, devSkip, devSkipButton, mountStreetMissionControl:devSkipButton, mountDevSceneSkip, devMode, recordStory, storyFightStart, storyFightDone, playFilm, shop, before, resumeFirstBrickGym, resumeGymAfterFilm, afterBeat, chapterSummary, launch, closeBeat, onOpen, openingPending, chapterIntro, titleCard, chapterTitle, mountChapterHeading, SHORT, CH, BOSS, toastLog, reward, render, start, startFromStreet, bossStart, goalText, leave, defs: DEFS, get run() { return run; }, copy };
 })();

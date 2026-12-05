@@ -7,6 +7,7 @@ v1.0 is the build found on 2026-11-10 before this series (`180ecef`). Times are 
 
 | Version | Published | Commit | What changed |
 |---|---|---|---|
+| v2.22.23 | DEV candidate | Bruno delivery recovery | Reload or Continue after delivering the paid bag returns to the gym film or the unlocked drill, not the street. No extra purchase, progress credit or change to animation. |
 | v2.22.22 | 2026-12-05 (DEV candidate) | East Quay materials | Approved Blender-baked pier boards, localized animated ripples and edge foam. No story, collision or vessel-route changes. |
 | v2.22.21 | 2026-12-05 (DEV candidate) | Bus aisle clearance | The story coach mounts its real handrails along the seat edges. Aryeh and the camera clear the poles at the same walking pace. |
 | v2.22.20 | 2026-12-05 (DEV) | [PR #129](https://github.com/ytcat/fit/pull/129) `3dd022f` | Aryeh stands after the coach stops and walks calmly along the aisle. The existing ground path and city handoff are kept. |
