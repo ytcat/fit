@@ -21,11 +21,15 @@ const out=path.resolve(process.argv[2]||'qa/free-walk-city/out-marina');
   const p=await b.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block'});
   const errors=[];p.on('pageerror',e=>errors.push(e.message));
   p.on('console',m=>{if(/THREE.WebGLProgram.*Error/.test(m.text()))errors.push(m.text());});
-  await p.addInitScript(({key,data,id})=>{
+  await p.addInitScript(({key,data,id,scopedStory})=>{
    Object.defineProperty(Navigator.prototype,'deviceMemory',{value:2,configurable:true});
    localStorage.setItem(key,data);localStorage.setItem('shadowbox-language','en');localStorage.setItem('gotr.adv.nointro','1');
+   // This disposable save resumes the walk after Bruno's offer, not at the
+   // beginning of the still-unseen movie. Continue itself remains a native tap.
+   localStorage.setItem('gotr.adv.intro.'+id,'1');
+   localStorage.setItem(scopedStory?'gotr-scene-'+id+':dream_offer':'gotr-scene-dream_offer','1');
    localStorage.setItem('gotr.freewalk.v1.'+id,JSON.stringify({x:-33,z:155,ry:-1.34,t:Date.now()}));
-  },{key:store.key,data:mem.get(store.key),id:store.current().id});
+  },{key:store.key,data:mem.get(store.key),id:store.current().id,scopedStory:store.current().scopedStory});
   await p.goto(url+'/?gfx=low&marinaQA=1',{waitUntil:'domcontentloaded',timeout:80000});
   await p.waitForFunction(()=>window.ringfighterGame?.store.current()&&window.app?.engine.coach?.anatomy&&window.FreeWalk,null,{timeout:100000,polling:200});
   await p.evaluate(()=>{
