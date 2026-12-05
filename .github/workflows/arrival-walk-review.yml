@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [normal, transient, continue, reload-map, reload-film, interrupt-opening, opening-graphics-recovery, reload-brick, market, market-fault-once, market-reload-fault, bag, town-loader, town-loader-reduced, town-loader-fallback]
+        mode: [normal, transient, continue, reload-map, reload-film, interrupt-opening, opening-graphics-recovery, reload-brick, market, market-natural-intro, market-fault-once, market-reload-fault, bag, town-loader, town-loader-reduced, town-loader-fallback]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -42,6 +42,8 @@ jobs:
         run: node qa/brick-postfight/continuity.cjs "$RUNNER_TEMP/brick-return" first-reload
       - if: matrix.mode == 'market'
         run: GOTR_MARKET_FAST=1 node qa/free-walk-city/market-fight-handoff.cjs
+      - if: matrix.mode == 'market-natural-intro'
+        run: node qa/free-walk-city/market-fight-handoff.cjs --natural-intro
       - if: matrix.mode == 'market-fault-once'
         # Only throttle the reward film's displayed frames on this software-rendered CI host.
         run: GOTR_MARKET_SAMPLE_SOFTWARE=1 node qa/free-walk-city/market-fight-handoff.cjs --fault-once
