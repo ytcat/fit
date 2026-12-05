@@ -60,39 +60,53 @@
   const visible = (lines, t) => { let n = -1; for (let i = 0; i < (lines || []).length; i++) if (lines[i].t <= t && t < (lines[i].t + Math.max(lines[i].dur ?? 1e9, lines[i].hold ? SETTLE+.035 : 0)) && (i + 1 >= lines.length || t < lines[i + 1].t)) n = i; return n; };
   // The opening uses the same player rig from the moving seat to the street.
   // Everything before the ground-path join is authored in the coach's frame.
+  const BUS_WALK_START = 5.86, BUS_WALK_END = 7.30, BUS_WALK_PACE = 1.22; // metres per second on the deck
   const busRide = new WeakMap();
-  function openingRider(scene, t, a, bx, cam) {
+  function busRideFor(scene) {
     let ride = busRide.get(scene);
-    if (!ride) {
-      const city = !!scene.cityCut, stop = city ? BUS_STOP : -1, dir = city ? -1 : 1;
-      const src = scene.actors.fighter, end = actor(src.keys, 7.30, src.ramp);
-      const seat = { x: stop+(city?2.40:2.35), z:city?2.43:2.52, y:city?.57:.93 };
-      const mid = city ? 1.84 : 2.06;
-      const keys = [
-        { t:0, ...seat }, { t:5.86, ...seat },
-        { t:6.24, x:seat.x+dir*.32, z:city?2.08:2.05, y:seat.y },
-        { t:6.95, x:2.75, z:mid, y:city?.57:.48 },
-        { t:7.30, x:end.x, z:end.z, y:end.y }
-      ];
-      const arc = actor(keys, 7.30, .18).dist;
-      const offset = Math.ceil((arc-end.dist)/1.30)*1.30;
-      ride = { city, stop, dir, keys, seat, offset, ratio:(end.dist+offset)/Math.max(.0001,arc) };
-      busRide.set(scene, ride);
-    }
-    const { city, stop, dir, seat } = ride;
-    if (t < 7.30) {
-      const q = actor(ride.keys,t,.18), w = 1-EASE.smooth((t-5.22)/.64);
-      let yaw = dir*1.39*(1-EASE.smooth((t-6.73)/.57));
-      if(q.walking){
-        const walkingYaw=lerp(q.dir,0,EASE.smooth((t-7.09)/.21));
-        yaw=lerp(yaw,walkingYaw,EASE.smooth((t-5.87)/.25));
-      }
-      const foot = q.y;
-      Object.assign(a,{x:q.x+bx-stop,y:q.y,z:q.z,walking:q.walking,dir:yaw,dist:q.dist*ride.ratio,
+    if (ride) return ride;
+    const city = !!scene.cityCut, stop = city ? BUS_STOP : -1, dir = city ? -1 : 1;
+    const src = scene.actors.fighter, end = actor(src.keys, BUS_WALK_END, src.ramp);
+    const seat = { x: stop+(city?2.40:2.35), z:city?2.43:2.52, y:city?.57:.93 };
+    const points = [seat,
+      { x:seat.x+dir*.32, z:city?2.08:2.05, y:seat.y },
+      { x:2.75, z:city?1.84:2.06, y:city?.57:.48 },
+      { x:end.x, z:end.z, y:end.y }];
+    const distances = [0];
+    for (let i=1;i<points.length;i++) distances.push(distances[i-1]+Math.hypot(points[i].x-points[i-1].x,points[i].z-points[i-1].z));
+    const total = distances.at(-1), span = BUS_WALK_END - BUS_WALK_START;
+    const duration = total/BUS_WALK_PACE + .30; // ease in from the seat and into the doorway
+    const keys = [{ t:0, ...seat }, ...points.map((p,i)=>({ t:BUS_WALK_START+span*distances[i]/total, ...p }))];
+    ride = { city, stop, dir, keys, seat, offset:total-end.dist, stretch:duration/span, ramp:.30*span/duration };
+    busRide.set(scene, ride);
+    return ride;
+  }
+  // Give the cabin crossing real walking time without moving any of the door,
+  // curb, music or game-handoff cues relative to the rest of the film.
+  function advanceOpening(scene, t, elapsed) {
+    if (!scene.busEntrance || t >= BUS_WALK_END) return t + elapsed;
+    const lead = Math.max(0, BUS_WALK_START-t);
+    if (elapsed <= lead) return t+elapsed;
+    t+=lead; elapsed-=lead;
+    const stretch=busRideFor(scene).stretch, remain=(BUS_WALK_END-t)*stretch;
+    return elapsed < remain ? t+elapsed/stretch : BUS_WALK_END+elapsed-remain;
+  }
+  function openingRider(scene, t, a, bx, cam) {
+    const ride=busRideFor(scene), { city, stop, dir, seat }=ride;
+    if (t < BUS_WALK_END) {
+      const q = actor(ride.keys,t,ride.ramp), w = 1-EASE.smooth((t-5.22)/.64);
+      const seatYaw=dir*1.39, yawMix=(from,to,x)=>from+Math.atan2(Math.sin(to-from),Math.cos(to-from))*EASE.smooth(x);
+      const {keys}=ride;
+      const toAisle = Math.atan2(keys[2].x-keys[1].x,keys[2].z-keys[1].z);
+      const along = Math.atan2(keys[3].x-keys[2].x,keys[3].z-keys[2].z);
+      const intoAisle=yawMix(seatYaw,toAisle,(t-BUS_WALK_START)/.080);
+      const faceAlong=yawMix(intoAisle,along,(t-keys[2].t+.035)/.10);
+      const yaw=yawMix(faceAlong,0,(t-keys[3].t+.06)/.15);
+      Object.assign(a,{x:q.x+bx-stop,y:q.y,z:q.z,walking:q.walking,dir:yaw,dist:q.dist,speed:q.speed/ride.stretch,
         face:yaw,act:'idle',look:{yaw:0,pitch:-.04},arms:w>.01?{}:{R:'strap'},
         lean:.06+.04*w+.11*Math.sin(Math.PI*w),
         drop:lerp(city?.16:.23,city?.50:.41,w)*(1-EASE.smooth((t-6.80)/.50)),
-        ride:w, cabin:true, footOffset:foot-q.y});
+        ride:w, cabin:true, footOffset:0});
     } else a.dist+=ride.offset;
     // Hold the map-to-street dive. Then cut into the cabin and back out
     // through the window; the final curb shot remains the original one.
@@ -109,11 +123,14 @@
       cam.pos=[x-1.29,1.49+.24*lift,z-1.18];
       cam.look=[x-.10,1.51+.245*lift,z-.05]; cam.fov=lerp(55,58,lift); cam.shot+=30;
     } else if (t >= 6.26 && t < 7.18) {
-      const z=EASE.smooth((t-6.45)/.68);
-      const follow=EASE.smooth((t-5.88)/.62), seeX=lerp(px,a.x,follow);
-      cam.pos=mix([seeX-1.53,1.98,5.0],[city?8.60:8.2,1.69,city?8.94:9.4],z);
-      cam.look=mix([seeX-.16,lerp(1.48,1.70,EASE.smooth((t-5.20)/.95)),2.25],[3.50,1.45,3.22],z);
-      cam.fov=lerp(43,36,z);cam.shot+=31;
+      // Follow the walk from the aisle. The older pavement sweep let the stop
+      // sign cover the rider for much of the now longer interior beat.
+      // Cut back to the wide exterior once he turns to the entrance.
+      const inside=t<7.06, lead=city?-1:1;
+      cam.pos=inside?[a.x+lead*1.44,1.71,a.z-.40]:[city?8.60:8.2,1.69,city?8.94:9.4];
+      cam.look=inside?[a.x+lead*.14,1.52,a.z-.03]:[3.50,1.45,3.22];
+      cam.fov=inside?64:36;
+      cam.shot+=inside?31:32;
     } else if(city && t>=4.36 && t<5.05) {
       const old = prop(scene.props.bus,t)[0], delta=bx-old;
       cam.pos[0]+=delta;
@@ -453,6 +470,6 @@
       lean: .026 + .027 * beat, nod: .18 * beat
     };
   }
-  const api = { scenes, variant, withCity, groundAt, BUS_STOP, sample, validate, holdAfter, camera, actor, prop, brickTalkPose, EASE, SETTLE, RIGS, register, get ids() { return Object.keys(scenes); }, places: { DOOR, GYM, F, B, K } };
+  const api = { scenes, variant, withCity, groundAt, BUS_STOP, advanceOpening, sample, validate, holdAfter, camera, actor, prop, brickTalkPose, EASE, SETTLE, RIGS, register, get ids() { return Object.keys(scenes); }, places: { DOOR, GYM, F, B, K } };
   if (typeof module !== 'undefined') module.exports = api; else window.DreamCore = api;
 })();
