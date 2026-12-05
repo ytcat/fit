@@ -10,12 +10,19 @@ Goal: bring the photo-built lion and wolf (`assets/models/lion`, `assets/models/
 - 30 bones and all 36 clips kept; GLB 20.7 MB, FBX 51 MB.
 - Checks: `assets/models/wolf/checks/*.jpg` (full size). Faults: `assets/models/wolf/README.md`, "Known weak spots".
 
-## Lion: see the status line at the end of this file
+## Lion: partly done (version 5)
+
+- Done: ring shorts retextured and rebuilt (navy, pale waistband, gold stripes, rolled hems; smear and fur patches gone), mouth lining fixed (no tan slab, dark lips), fur-textured hands. 35 bones, 36 clips kept; GLB 15.5 MB.
+- Not done: street outfit (hoodie drawstrings and pocket, jeans seams, sneakers), track-pants stripe, navy boots with white laces, shin fur band, forearm patch above the wraps, tail join. Two attempts (boot recolour, face-based pants stripe) looked worse and were removed.
+- Checks: `assets/models/lion/checks/v5_*.jpg`. Faults: `assets/models/lion/README.md`.
 
 ## How to rebuild the wolf
 
 Work folder outside the repo (`wolf/ai/work`, holds the owner's source pictures, never committed). `rig.py 60000` -> `grade2.py` -> `jacket.py` (needs the generated jacket mesh) -> `dress2.py` -> `anim.py ../out/wolf_rigged.glb`. Views: `view2.py <blend> <out> 700 <views>` with `SHOW=`, `CLIP=`, `FRAME=`.
 
-## Lion status
+## Next steps
 
-Not started in this checkpoint.
+1. Lion street and wraps garments: build them the wolf's way (own textures with seams and folds in the garment's UVs, rolled edges, real drawstrings and pocket geometry).
+2. Lion boots: a separate boot mesh or a careful texture pass (the quick recolour failed).
+3. Both: a tongue that reads as a tongue, smooth-shaded mouth lining, softer jaw-corner weights.
+4. Wolf: better base head/back (a second generation from side and back pictures), tail, jacket collar.

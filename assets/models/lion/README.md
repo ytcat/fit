@@ -44,20 +44,23 @@ Every clip carries its own face track (morphs + jaw), so the face matches the bo
 Morphs on the body mesh: Blink, Smile, Frown, MouthWide, MouthO, BrowUp, BrowInnerUp, BrowDown, EyeWide. Bone `Jaw` opens the mouth.
 `expressions.json` holds 19 ready presets with the game situation each is for (neutral, smile, laugh, 3 talking shapes, shock, hit to head, hit to body, angry, shout, focus, punch effort, sad, worried, tired, dizzy, knocked out, blink).
 
-## Known weak spots (version 3, 2026-12-05)
+## Version 5 (2026-12-05): ring shorts, mouth, hands
 
-Version 2 clothes and hands were rejected by the owner (tight muscle top, balloon trousers, spiky hands). Version 3 replaces them with cut garments (`pipeline/garment.py`) and thicker, shorter hands. Checked at full size in the game scene, at rest and in motion.
+- `Lion_Shorts`: no longer textured from the photo (white smear at the hip, fur patches at the hem). Own texture: navy satin with folds, pale gathered waistband with stitch rows and a gold label, gold side stripes. Cut at one height, lifted 4 mm off the legs, rolled gold hem and a rolled pale top edge as real geometry. The strip of photographed waistband left on the body is repainted as belly fur.
+- Mouth: lip rim is near black and runs into dark pink gums; lower gum wall is shallower; the inside of the lower lip and jowl is lined with dark lip skin (it was the pale fur skin seen from behind: a tan slab in the open mouth).
+- `Lion_Hands`: fur texture instead of one flat colour; pads and claws are separate flat materials.
+- 35 bones and all 36 clips unchanged. GLB 15.5 MB.
+- New frames: `checks/v5_*.jpg` (full size, 700x910). Older `checks/` files predate these changes.
+- Rebuild: `pipeline/grade2_lion.py` -> `rig.py 60000` -> `dress.py lion` (reads the wolf's `pipeline/dress2.py` for the edge-roll and hand-fur helpers) -> `anim.py`.
 
-Version 4 (same day, after the owner asked for the videos to be looked at): hoodie has a V neckline instead of a tube collar; the base face no longer raises the inner brows (it read as worried) and the Smile shape is stronger; Walk is more upright (step 0.50 m, move at 0.78 m/s). `checks/v4_*` are recorded with the fixed camera (no crowd in front, face centred). `checks/v3_street|ring|bare` are from before these face and walk changes.
+## Known weak spots (version 5, seen in the `v5_*` frames)
 
-- Clothes are plain: no pocket, drawstrings, zip, stitching or folds; the hoodie reads as a roll-neck sweatshirt and looks puffy.
-- Street trousers are baggy at the hip and thigh.
-- A small spot of fur can show on top of the shoulder through the hoodie in the run.
-- Tail passes through the back of the hoodie hem and the trousers (no tail hole).
-- Hands: four fingers bend together on shared bones; palms and nails are flat colours; the forearm below the old glove line is a plain colour.
-- Walk and Run are still a little crouched and stiff.
-- Talking: the open mouth shows a rough block of teeth and lining.
-- Speech is generic open/close/round shapes, not matched to real words.
-- Mouth corner shows a little lining when the jaw is wide open (Roar).
+- Street and wraps clothes were NOT redone: hoodie, jeans and track pants are still plain smooth tubes with no drawstrings, pocket, seams, folds or side stripe (`checks/v5_street_rest_34.jpg`). A face-based white stripe on the pants was tried and removed (it came out stair-stepped).
+- Boots are still the photo's black boots, not navy with white laces; a recolour was tried and removed (blotchy). The pale fur band above the boots is still there.
+- Shorts: the gold stripe is wide and reads yellow rather than metallic gold; the waistband-to-navy border is soft and wavy; a few dark spikes show on the top edge of the waistband; the label has rough edges.
+- Mouth wide open (Roar): the lining is faceted with visible colour bands, no tongue is visible, the jaw drops like a hinged block, and a pale lining flap shows under the far side of the chin (`checks/v5_mouth_roar_34.jpg`). A small dark fleck can show on the mane beside the jaw.
+- Hand wraps are a plain white shape with painted lines; the forearm above them has a plain-colour patch (`checks/v5_wraps_hand_cuff.jpg`).
+- Tail comes through a hole in the shorts with a dark smear on the tail texture; it still passes through the hoodie hem and trousers.
+- Hands: four fingers bend together on shared bones.
 - Eyelids are flat caps; plain in extreme close-up.
-- Shorts hem is slightly ragged.
+- Not rendered in this round: Cross, Hook, Run, Knockout, Get_Up, the street look in motion.

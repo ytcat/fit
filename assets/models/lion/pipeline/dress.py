@@ -202,6 +202,26 @@ def hood(material):
 
 
 if WHO == 'lion':
+    # the inside of the lower lip was the fur skin seen from behind (a tan slab in the open mouth): line it with dark lip skin
+    _KY = np.array([-0.33, -0.292, -0.282, -0.268, -0.25, -0.225, -0.20]); _KZ = np.array([1.702, 1.702, 1.692, 1.668, 1.656, 1.650, 1.646])
+    _bm = bmesh.new(); _bm.from_mesh(me); _dl = _bm.verts.layers.deform.verify(); _uvl = _bm.loops.layers.uv.verify(); _ji = o.vertex_groups['Jaw'].index
+    _sel = []
+    for _f in _bm.faces:
+        _c = _f.calc_center_median(); _lz = float(np.interp(_c.y, _KY, _KZ))
+        if _f.material_index == 0 and -0.36 < _c.y < -0.10 and abs(_c.x) < 0.095 and _lz - 0.05 < _c.z < _lz + 0.004 and (all(_v[_dl].get(_ji, 0) > 0.5 for _v in _f.verts) or _c.y > -0.26):
+            _sel.append(_f)
+    _r = bmesh.ops.duplicate(_bm, geom=_sel); _nf = [g for g in _r['geom'] if isinstance(g, bmesh.types.BMFace)]; _nv = [g for g in _r['geom'] if isinstance(g, bmesh.types.BMVert)]
+    _sk = [_bm.verts.layers.shape[k] for k in _bm.verts.layers.shape.keys()]
+    for _v in _nv:
+        _d = -_v.normal * 0.0025; _v.co += _d
+        for _k in _sk:
+            _v[_k] = _v[_k] + _d
+    for _f in _nf:
+        _f.material_index = 1; _f.normal_flip()
+        for _l in _f.loops:
+            _lz = float(np.interp(_l.vert.co.y, _KY, _KZ)); _l[_uvl].uv = (0.1, float(np.clip(0.05 + (_lz - _l.vert.co.z) / 0.035 * 0.25, 0.05, 0.3)))
+    _bm.to_mesh(me); _bm.free(); me.update(); print('lower lip lined with', len(_nf), 'faces'); arrays()
+    headw = wsum('Head', 'Neck', 'Jaw'); armw = wsum('UpperArm', 'Forearm', 'Hand'); tailw = wsum('Tail'); legw = wsum('UpLeg', 'LowLeg', 'Foot')
     red = (vc[:, 0] - np.maximum(vc[:, 1], vc[:, 2])) > 0.2
     white = (sat < 0.16) & (lum > 0.5)
     glovecol = (red | white) & (geo < 0.45) & ~mouth
@@ -220,6 +240,8 @@ if WHO == 'lion':
     arrays()
     wht = (sat < 0.16) & (lum > 0.5)
     shorts = smooth_mask(((vc[:, 2] > vc[:, 0] + 0.03) & (lum < 0.45) | wht & (co[:, 2] > 0.98)) & (co[:, 2] > 0.55) & (co[:, 2] < 1.185) & (np.abs(co[:, 0]) < 0.36) & (wsum('Tail') < 0.93) & (wsum('UpperArm', 'Forearm', 'Hand') < 0.2), 2)
+    _nz = co[shorts, 2]; _zh = float(np.percentile(_nz, 4)); print('shorts hem z', round(_zh, 3))
+    shorts = smooth_mask((co[:, 2] > _zh) & (co[:, 2] < 1.185) & (np.abs(co[:, 0]) < 0.42) & (wsum('Tail') < 0.93) & (wsum('UpperArm', 'Forearm', 'Hand') < 0.2) & ~mouth, 2)
     Sh = split(shorts, 'Lion_Shorts', False)
     arrays()
     # what is left of the waistband on the body is tucked in so trousers and shorts always cover it
@@ -241,6 +263,18 @@ if WHO == 'lion':
     Pn = GM.trousers(arm, o, 'Lion_Pants', fabric('joggers', (0.030, 0.032, 0.040), 0.85, tile=30, bump=0.4), 1.215, 0.30, margin=0.018, straight=0.80, taper=0.80, cuffed=True)
     cuts(Sn, [((0, 0, 0.30), (0, 0, 1))])
     shell(Sn, 0.005, 1, 0.3, thick=0.004); setmat(Sn, fabric('sneakers', (0.80, 0.80, 0.78), 0.55, tile=20, bump=0.2))
+    # ring shorts: own clean texture (navy satin, gold side stripes, pale gathered waistband), lifted off the legs, rolled gold hems
+    _w2 = open('/home/user/wolf/ai2/dress2.py').read(); exec('import math\ndef piping' + _w2.split('def piping')[1].split('# ---------- hands:')[0], globals())
+    shell(Sh, 0.004, 2, 0.4, thick=0.003)
+    setmat(Sh, texmat('lion_shorts', W + 'shorts_col.png', 0.5))
+    _nv0 = len(Sh.data.vertices); piping(Sh, 0.006, smooth=6)
+    Sh.data.materials.append(flat('shorts_gold', (0.62, 0.34, 0.03), 0.4)); Sh.data.materials.append(flat('shorts_band', (0.72, 0.68, 0.56), 0.7))
+    for p in Sh.data.polygons:
+        if min(p.vertices) >= _nv0:
+            p.material_index = 2 if p.center[2] > 1.05 else 1
+    # fur on the hands instead of one flat colour
+    exec('def fur_hands' + _w2.split('def fur_hands')[1].split('fur_hands(hands, fur)')[0], globals())
+    fur_hands(hands, fur)
     parts = [hands, bands, Gl, Sh, Hd, Tk, Jn, Pn, Sn]
 else:
     # --- cut the sculpted hands off at the wrist: they are replaced by the shared rigged hands
