@@ -5,6 +5,8 @@ on:
       - 'adventure/oldtown.js'
       - 'adventure/story/dream-core.js'
       - 'adventure/story/dream-scenes.js'
+      - 'adventure/story/opening-bus.js'
+      - 'qa/opening-bus/walk-review.cjs'
       - 'adventure/free-walk/free-walk.js'
       - 'game-shell.js'
       - 'loading-gloves.js'
@@ -25,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [normal, transient, continue, reload-map, reload-film, interrupt-opening, opening-graphics-recovery, reload-brick, brick-start-recovery, market, market-natural-intro, market-fault-once, market-reload-fault, market-entry-reload, market-entry-legacy, bag, town-loader, town-loader-reduced, town-loader-fallback]
+        mode: [normal, bus-pole-review, transient, continue, reload-map, reload-film, interrupt-opening, opening-graphics-recovery, reload-brick, brick-start-recovery, market, market-natural-intro, market-fault-once, market-reload-fault, market-entry-reload, market-entry-legacy, bag, town-loader, town-loader-reduced, town-loader-fallback]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -41,6 +43,8 @@ jobs:
           echo "NODE_PATH=$tools/node_modules" >> "$GITHUB_ENV"
       - if: contains(fromJSON('["normal","transient","continue","reload-map","reload-film","interrupt-opening","opening-graphics-recovery"]'), matrix.mode)
         run: node qa/free-walk-city/arrival-main-menu.cjs --${{ matrix.mode }}
+      - if: matrix.mode == 'bus-pole-review'
+        run: node qa/opening-bus/walk-review.cjs "$RUNNER_TEMP/bus-pole-review"
       - if: matrix.mode == 'reload-brick'
         run: node qa/brick-postfight/continuity.cjs "$RUNNER_TEMP/brick-return" first-reload
       - if: matrix.mode == 'brick-start-recovery'

@@ -7,7 +7,8 @@ v1.0 is the build found on 2026-11-10 before this series (`180ecef`). Times are 
 
 | Version | Published | Commit | What changed |
 |---|---|---|---|
-| v2.22.20 | 2026-12-05 (DEV candidate) | Calm bus exit | Aryeh stands after the coach stops and walks calmly along the aisle. The existing ground path and city handoff are kept. |
+| v2.22.21 | 2026-12-05 (DEV candidate) | Bus aisle clearance | The story coach mounts its real handrails along the seat edges. Aryeh and the camera clear the poles at the same walking pace. |
+| v2.22.20 | 2026-12-05 (DEV) | [PR #129](https://github.com/ytcat/fit/pull/129) `3dd022f` | Aryeh stands after the coach stops and walks calmly along the aisle. The existing ground path and city handoff are kept. |
 | v2.22.19 | 2026-12-05 (DEV) | [PR #128](https://github.com/ytcat/fit/pull/128) `18b8d40` | Continue or reload after the saved Bruno introduction offers the actual first Brick fight rather than dropping the player back in town. The existing fight, scripted result, profile and wallet are unchanged. |
 | v2.22.17 | 2026-12-05 (DEV candidate) | Market robbery film pacing | The non-interactive robbery uses a bounded playback clock instead of running several times too slowly when frames take longer. The same cinematic leads into Fang’s fight; the later reward dialogue and touch rules are unchanged. |
 | v2.22.16 | 2026-12-05 (DEV) | Bus graphics recovery | If rendering is lost during the opening, an explicit Skip and reload opens the city at the bus stop with the same profile and route to Bruno. Normal playback and automatic restoration are unchanged. |

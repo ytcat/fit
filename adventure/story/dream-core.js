@@ -126,14 +126,14 @@
       // the exterior camera and this window while the stopped bus is here.
       const lift=EASE.smooth((t-5.22)/.66), follow=EASE.smooth((t-5.87)/.39);
       const x=lerp(px,a.x,follow), z=lerp(seat.z,a.z,follow);
-      cam.pos=[x-1.29,1.49+.24*lift,z-1.18];
-      cam.look=[x-.10,1.51+.245*lift,z-.05]; cam.fov=lerp(55,58,lift); cam.shot+=30;
+      cam.pos=[x-1.29-(city?.14*lift:0),1.49+.24*lift,city?1.46:z-1.18];
+      cam.look=[x-.10,1.51+.245*lift,z-.05]; cam.fov=lerp(55,city?64:58,lift); cam.shot+=30;
     } else if (t >= 6.26 && t < 7.18) {
       // Follow the walk from the aisle. The older pavement sweep let the stop
       // sign cover the rider for much of the now longer interior beat.
       // Cut back to the wide exterior once he turns to the entrance.
       const inside=t<7.06, lead=city?-1:1;
-      cam.pos=inside?[a.x+lead*1.44,1.71,a.z-.40]:[city?8.60:8.2,1.69,city?8.94:9.4];
+      cam.pos=inside?[a.x+lead*1.44,1.71,city?Math.max(1.54,a.z-.34):a.z-.40]:[city?8.60:8.2,1.69,city?8.94:9.4];
       cam.look=inside?[a.x+lead*.14,1.52,a.z-.03]:[3.50,1.45,3.22];
       cam.fov=inside?64:36;
       cam.shot+=inside?31:32;

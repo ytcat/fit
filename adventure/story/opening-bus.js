@@ -137,18 +137,22 @@
     model.updateMatrixWorld(true);
     const from=new TH.Matrix4().copy(model.matrixWorld).invert().multiply(rail.matrixWorld),to=from.clone().invert(),p=new TH.Vector3();
     const mesh=rail.geometry.clone(),P=mesh.attributes.position;
-    let n=0;
+    const stockZ=.35, seatSideZ=.68;
+    let n=0, aisleVertices=0;
     for(let i=0;i<P.count;i++){
       p.fromBufferAttribute(P,i).applyMatrix4(from);
-      // Shorten just the last cap and matching vertices of the original near-side
-      // overhead tube. Its other cap and the last upright at x=3.7 m are kept.
-      if(p.x<4.41||p.x>4.57||Math.abs(p.y-2.51)>.026||Math.abs(p.z+.35)>.026)continue;
-      p.x=3.73;p.applyMatrix4(to);P.setXYZ(i,p.x,p.y,p.z);n++;
+      // Move the two connected aisle rails and their uprights as a unit,
+      // to the inner seat edges. Seat grips, doors and step trim stay put.
+      if(p.y<.71||p.y>2.65||Math.abs(Math.abs(p.z)-stockZ)>.026)continue;
+      if(p.x>=4.41&&p.x<=4.57&&Math.abs(p.y-2.51)<=.026&&p.z<0){
+        p.x=3.73;n++; // retain head clearance above the front curb door
+      }
+      p.z+=Math.sign(p.z)*(seatSideZ-stockZ);p.applyMatrix4(to);P.setXYZ(i,p.x,p.y,p.z);aisleVertices++;
     }
     if(!n){mesh.dispose();return null;}
     P.needsUpdate=true;mesh.computeBoundingBox();mesh.computeBoundingSphere();
     rail.geometry=mesh;disposables.push(mesh);
-    return {capX:3.73,curbZ:-.35,centerY:2.51,radius:.022,changedVertices:n};
+    return {capX:3.73,curbZ:-seatSideZ,centerY:2.51,radius:.022,changedVertices:n,aisleVertices};
   }
   function mount(group,opts={}) {
     const kind=opts.kind==='authored'?'authored':'fallback',lang=opts.lang||'en',disposables=opts.disposables||[];
