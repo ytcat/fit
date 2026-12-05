@@ -20,6 +20,9 @@
 (function (root) {
 'use strict';
 const THREE = root.THREE;
+const dockPilotWood = typeof document !== 'undefined' && document.currentScript?.src
+  ? new URL('../assets/adventure/dock-weathered-pine.webp', document.currentScript.src).href
+  : null;
 
 /* ------------------------------------------------------------------ small math */
 const TAU = Math.PI * 2;
@@ -454,6 +457,10 @@ function waterMaterial(distTex, rect, night, scale = 1, surf = false) {
 varying vec2 vWW; uniform sampler2D wDist; uniform vec4 wRect; uniform float wTime;
 uniform vec3 wShallow, wMid, wDeep, wAbyss, wFoam;
 ${surf ? coastShader : ''}
+${surf ? `float dockPilotMask(vec2 p) {
+  return smoothstep(22.75,23.07,p.x) * (1.0-smoothstep(33.0,39.0,p.x))
+    * smoothstep(38.0,41.0,p.y) * (1.0-smoothstep(52.0,58.0,p.y));
+}` : ''}
 float wHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float wNoise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.0-2.0*f);
   return mix(mix(wHash(i), wHash(i+vec2(1,0)), u.x), mix(wHash(i+vec2(0,1)), wHash(i+vec2(1,1)), u.x), u.y); }`)
@@ -473,6 +480,26 @@ wc *= 0.95 + 0.1 * n2;
 float band = sin(dNat * 2.4 - wTime * 1.6 + n1 * 5.0);
 float foam = smoothstep(0.62, 0.0, dist) * mix(0.45, 0.9, 1.0 - smoothstep(0.0, 2.0, dNat)) + smoothstep(0.82, 0.98, band) * (1.0 - smoothstep(0.4, 3.4, dNat)) * 0.55;
 diffuseColor.rgb = mix(wc, wFoam, clamp(foam, 0.0, 1.0));
+${surf ? `float dm = dockPilotMask(vWW);
+if (dm > .001) {
+  float t = wTime;
+  vec2 p = vWW;
+  float run = sin(p.y * 2.7 + p.x * .6 - .82*t + 1.3*sin(p.x*.74 + p.y*.44));
+  float chop = sin(p.x * 2.1 - p.y * 1.56 + .63*t + run*.28);
+  float high = sin(p.y*7.8 - p.x*1.7 + t*.78 + 1.3*chop);
+  vec3 blue = wAbyss * mix(.92, 1.25, smoothstep(0.7, 6.4, dist));
+  vec3 green = mix(wMid, wShallow, .25) * (.65 + .14*n1);
+  vec3 sea = mix(blue, green, .52*(1.0-smoothstep(1.2,7.5,dist)));
+  sea *= .93 + .10*run + .075*chop + .045*high;
+  float crest = sin(p.y*13.5 - p.x*2.6 + .84*t + 1.8*chop + .6*run);
+  float glint = smoothstep(.80,.99,crest) * smoothstep(.06,.72,.58*run+.42*chop);
+  sea += mix(wShallow,wFoam,.30) * glint * (1.0-smoothstep(4.0,14.0,dist)) * .17;
+  float wall = (1.0-smoothstep(.10,.58,p.x-23.12))*smoothstep(22.97,23.20,p.x);
+  wall *= smoothstep(.29,.92,.50+.28*run+.15*chop+.07*high);
+  float eddy = pow(max(0.0,sin((p.x-23.0)*11.5 + .8*sin(p.y*3.3) - .95*t)),5.0);
+  eddy *= (1.0-smoothstep(.22,1.06,p.x-23.0)) * smoothstep(.25,.88,n1+.20*chop);
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(sea,wFoam,wall*.52+eddy*.10),dm);
+}` : ''}
 ${surf ? `if (inside > .5 && dTex.a > .01 && dist < 16.0) {
   vec3 wave = coastWave(vWW, dTex.ba, wTime);
   float d = max(0.0, wave.z);
@@ -488,11 +515,20 @@ ${surf ? `if (inside > .5 && dTex.a > .01 && dist < 16.0) {
   float crest = wave.y * mix(.99, .45, smoothstep(1.2, 8.5, d));
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(sea, wFoam, crest), coverage);
 }` : ''}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+${surf ? 'roughnessFactor = mix(roughnessFactor, .58, dockPilotMask(vWW));' : ''}`)
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
 { vec2 q = vWW; float t = wTime;
   vec3 wn = vec3(0.0, 1.0, 0.0);
   wn.x += 0.05 * sin(q.x * 0.33 + q.y * 0.19 + t * 1.1) + 0.03 * sin(q.x * 0.71 - q.y * 0.41 + t * 1.7);
   wn.z += 0.05 * sin(q.y * 0.29 - q.x * 0.17 + t * 0.9) + 0.03 * sin(q.y * 0.79 + q.x * 0.27 - t * 1.3);
+  ${surf ? `float dm = dockPilotMask(q);
+  if (dm > .001) {
+    float swell = sin(q.y*2.7 + .6*q.x - .82*t + 1.3*sin(q.x*.74 + q.y*.44));
+    float chop = sin(q.x*2.1 - q.y*1.56 + .63*t);
+    wn.x += dm*(.083*chop + .026*swell);
+    wn.z += dm*(.094*swell - .051*chop);
+  }` : ''}
   normal = normalize((viewMatrix * vec4(normalize(wn), 0.0)).xyz); }`);
   };
   mat.customProgramCacheKey = () => 'gl-water' + (night ? 'n' : 'd') + (surf ? '|walk-coast' : '');
@@ -709,6 +745,18 @@ function build(scene, opts = {}) {
   if (W.ao.tris) { const m = add(new THREE.Mesh(W.ao.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.MultiplyBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })), false, false); m.name = 'contact shadows'; m.renderOrder = 2; }
   buildWater(W, add, disposables);
   if (W.walk) withCoastWash(solidMat, W.waterMat.userData.u);
+  if (W.marina?.deck?.tris && typeof document.createElementNS === 'function') {
+    // Finish the original floating finger; never change its colliders or height.
+    const wood = new THREE.TextureLoader().load(dockPilotWood);
+    wood.encoding = THREE.sRGBEncoding;
+    wood.anisotropy = aniso;
+    wood.name = 'East Quay baked pine';
+    const deck = add(new THREE.Mesh(W.marina.deck.geometry(), new THREE.MeshStandardMaterial({ map: wood, vertexColors: true, roughness: .91 })), false, true);
+    delete W.marina.deck;
+    deck.name = 'East Quay pier finish';
+    deck.userData.fwSolid = false;
+    disposables.push(wood);
+  }
   if (W.marina?.art.tris) {
     const m = add(new THREE.Mesh(marinaGeometry(W.marina.art), new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: .63
@@ -1952,7 +2000,7 @@ function waterfront(W) {
   // alongside the east quay are close enough to need walking-scale detail.
   const berth = (kind, spec) => {
     if (!W.walk) return addInst(W, kind, spec);
-    (W.marina ||= { boats: [], sailboats: [], art: new Batch() })[kind].push(spec);
+    (W.marina ||= { boats: [], sailboats: [], art: new Batch(), deck: dockPilotWood && new Batch({ uv: true }) })[kind].push(spec);
   };
   for (let z = 41.5; z < 52; z += 1.6) berth('boats', { x: 24.6 + rnd(-.1, .2), y: 0, z, s: rnd(.8, 1), ry: Math.PI / 2 + rnd(-.05, .05), color: pick(['#ffffff', '#f2efe6', '#e4eef5', '#ffffff']) });
   for (let z = 42; z < 51; z += 2.1) berth('sailboats', { x: 27.5, y: 0, z, s: rnd(.85, 1), ry: Math.PI / 2 + rnd(-.1, .1), color: pick(['#ffffff', '#f1ece2']) });
@@ -5750,7 +5798,11 @@ function authorMarina(m) {
   // Small deck boards and pilings explain what the wood span is attached to.
   for(let j=0;j<56;j++){
     const z=41.096+j*.202,a=z-.0955,d=z+.0955,u=25.855,v=26.345,h=.544,w=.51,c=C(deckTones[(j*7+2)%5]);
-    B.quadF([u,h,a],[u,h,d],[v,h,d],[v,h,a],c,c,[0,1,0]);
+    if(m.deck){
+      const i = ((j*5 + Math.floor(j/8)*3)%8)/8;
+      const lo=i+.001,hi=i+.124,white=C('#ffffff');
+      m.deck.quadF([u,h,a],[u,h,d],[v,h,d],[v,h,a],white,white,[0,1,0],[0,lo,0,hi,1,hi,1,lo]);
+    }else B.quadF([u,h,a],[u,h,d],[v,h,d],[v,h,a],c,c,[0,1,0]);
     B.quadF([u,w,a],[u,w,d],[u,h,d],[u,h,a],c,shade(c,.75),[-1,0,0]);
     B.quadF([v,w,a],[v,w,d],[v,h,d],[v,h,a],c,shade(c,.75),[1,0,0]);
   }
