@@ -8,7 +8,7 @@ Built from one front reference picture. 2.0 m tall, 30 bones, about 63k triangle
 | `wolf_rigged.fbx` | Same, for Blender / Unity |
 | `wolf_static.glb` | Unrigged textured sculpt (version 1 colours) |
 | `expressions.json` | Face presets and where to use them |
-| `checks/` | `v2_*.jpg` picture sheets and `v2_*.mp4` Docks-scene videos (older files are version 1) |
+| `checks/` | `v3_*.jpg` full-size game-scene frames and `v3_*.mp4` Docks-scene videos (older files are version 1) |
 | `pipeline/` | Build scripts; shared ones live in `../lion/pipeline/` |
 
 ## Outfits (show / hide nodes by name; `Wolf` is always visible: black tank, leather pants, chain)
@@ -42,7 +42,7 @@ Every clip carries its own face track (morphs + jaw), so the face matches the bo
 ## Face
 
 Morphs on the body mesh: Blink, Smile, Frown, MouthWide, MouthO, BrowUp, BrowInnerUp, BrowDown, EyeWide. Bone `Jaw` opens the mouth.
-`expressions.json` holds 19 ready presets with the game situation each is for (neutral, smile, laugh, 3 talking shapes, shock, hit to head, hit to body, angry, shout, focus, punch effort, sad, worried, tired, dizzy, knocked out, blink). Sheet: `checks/v2_faces.jpg`.
+`expressions.json` holds 19 ready presets with the game situation each is for (neutral, smile, laugh, 3 talking shapes, shock, hit to head, hit to body, angry, shout, focus, punch effort, sad, worried, tired, dizzy, knocked out, blink).
 
 ## Known weak spots
 
@@ -50,5 +50,6 @@ Morphs on the body mesh: Blink, Smile, Frown, MouthWide, MouthO, BrowUp, BrowInn
 - The tank top and leather pants are painted on the body, so the street outfit is not bare-chested and the ring trunks sit over the painted pants.
 - The chain lost most of its gold in the colour pass (reads silver-grey).
 - Eyelids are flat round caps, visible as discs in close-up when blinking.
-- Jacket shoulders are a little lumpy; sleeves end in wide cuffs.
+- Jacket (version 3, cut garment from the lion's `pipeline/garment.py`): plain surface, no zip, pockets or stitching; a little puffy at the shoulders.
+- Hands: palms and claws are flat colours.
 - Fingers bend together on shared bones.

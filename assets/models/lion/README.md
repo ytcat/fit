@@ -8,7 +8,7 @@ Lion boxer, 2.0 m tall, 35 bones, about 64k triangles for the body plus outfit p
 | `lion_rigged.fbx` | Same, for Blender / Unity |
 | `lion_static.glb` | Unrigged textured sculpt (version 1 colours) |
 | `expressions.json` | Face presets and where to use them |
-| `checks/` | `v2_*.jpg` picture sheets and `v2_*.mp4` Docks-scene videos (older files are version 1) |
+| `checks/` | `v3_*.jpg` full-size game-scene frames and `v3_*.mp4` Docks-scene videos (older files are version 1) |
 | `pipeline/` | Scripts that built it |
 
 ## Outfits (show / hide nodes by name; `Lion` is always visible)
@@ -42,14 +42,19 @@ Every clip carries its own face track (morphs + jaw), so the face matches the bo
 ## Face
 
 Morphs on the body mesh: Blink, Smile, Frown, MouthWide, MouthO, BrowUp, BrowInnerUp, BrowDown, EyeWide. Bone `Jaw` opens the mouth.
-`expressions.json` holds 19 ready presets with the game situation each is for (neutral, smile, laugh, 3 talking shapes, shock, hit to head, hit to body, angry, shout, focus, punch effort, sad, worried, tired, dizzy, knocked out, blink). Sheet: `checks/v2_faces.jpg`.
+`expressions.json` holds 19 ready presets with the game situation each is for (neutral, smile, laugh, 3 talking shapes, shock, hit to head, hit to body, angry, shout, focus, punch effort, sad, worried, tired, dizzy, knocked out, blink).
 
-## Known weak spots
+## Known weak spots (version 3, 2026-12-05)
 
-- Hoodie: a visible step where the lower body panel meets the chest, and at the sleeve cuffs; no drawstrings or pocket.
-- Tail passes through the back of jeans and joggers (no tail hole modelled).
-- Fingers are simple (four fingers bend together on shared bones); no separate finger spread.
+Version 2 clothes and hands were rejected by the owner (tight muscle top, balloon trousers, spiky hands). Version 3 replaces them with cut garments (`pipeline/garment.py`) and thicker, shorter hands. Checked at full size in the game scene, at rest and in motion (`checks/v3_*`).
+
+- Clothes are plain: no pocket, drawstrings, zip, stitching or folds; the hoodie reads as a roll-neck sweatshirt and looks puffy.
+- Street trousers are baggy at the hip and thigh.
+- Hoodie collar stands away from the neck: from above you see into it.
+- A small spot of fur can show on top of the shoulder through the hoodie in the run.
+- Tail passes through the back of the hoodie hem and the trousers (no tail hole).
+- Hands: four fingers bend together on shared bones; palms and nails are flat colours; the forearm below the old glove line is a plain colour.
 - Speech is generic open/close/round shapes, not matched to real words.
 - Mouth corner shows a little lining when the jaw is wide open (Roar).
-- Eyelids are flat caps; fine at game distance, plain in extreme close-up.
+- Eyelids are flat caps; plain in extreme close-up.
 - Shorts hem is slightly ragged.

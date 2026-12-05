@@ -6,10 +6,10 @@ from mathutils import Vector
 from skimage import measure
 from PIL import Image
 
-A1, A2, A3, A4 = 0.122, 0.162, 0.191, 0.215          # knuckle / joint lines along the hand
-FB = [0.041, 0.0137, -0.0137, -0.041]                # finger positions across the palm (index first)
+A1, A2, A3, A4 = 0.122, 0.158, 0.184, 0.204          # knuckle / joint lines along the hand
+FB = [0.0465, 0.0155, -0.0155, -0.0465]                # finger positions across the palm (index first)
 FL = [0.96, 1.06, 1.0, 0.84]                         # finger length factors
-FR = 0.0122
+FR = 0.0158
 TH0 = np.array((0.050, 0.046, 0.004)); THD = np.array((0.62, 0.76, 0.18)); THD /= np.linalg.norm(THD); TL1, TL2 = 0.044, 0.036
 
 
@@ -31,7 +31,7 @@ def rbox(P, c, h, r):
 
 def parts(P, p0, r0):
     """signed distances of the hand parts in hand space (a along hand, b toward thumb, c toward palm)"""
-    palm = rbox(P, np.array((0.072, 0.0, 0.0)), (0.056, 0.056, 0.0225), 0.02)
+    palm = rbox(P, np.array((0.072, 0.0, 0.0)), (0.056, 0.064, 0.027), 0.022)
     wrist = capsule(P, np.array(p0), np.array((0.03, 0, 0)), r0, 0.041)
     base = smin(palm, wrist, 0.02)
     fing = np.full(P.shape[:-1], 9.0); claw = np.full(P.shape[:-1], 9.0)
@@ -39,10 +39,10 @@ def parts(P, p0, r0):
         tip = A1 + (A4 - A1) * l
         f = capsule(P, np.array((A1 - 0.012, b, -0.002)), np.array((tip, b * 1.04, -0.002)), FR * 1.06, FR * 0.9)
         fing = np.minimum(fing, f)
-        claw = np.minimum(claw, capsule(P, np.array((tip + 0.004, b * 1.04, -0.006)), np.array((tip + 0.02, b * 1.04, 0.0)), 0.0058, 0.0018))
+        claw = np.minimum(claw, capsule(P, np.array((tip + 0.004, b * 1.04, -0.005)), np.array((tip + 0.013, b * 1.04, -0.002)), 0.0062, 0.0032))
     j = TH0 + THD * TL1; tt = j + THD * TL2
-    th1 = capsule(P, TH0 - THD * 0.012, j, 0.0165, 0.0145); th2 = capsule(P, j, tt, 0.0145, 0.0125)
-    claw = np.minimum(claw, capsule(P, tt + THD * 0.006 - np.array((0, 0, 0.004)), tt + THD * 0.022, 0.0058, 0.0018))
+    th1 = capsule(P, TH0 - THD * 0.012, j, 0.0195, 0.0175); th2 = capsule(P, j, tt, 0.0175, 0.0150)
+    claw = np.minimum(claw, capsule(P, tt + THD * 0.006 - np.array((0, 0, 0.004)), tt + THD * 0.014, 0.0062, 0.0032))
     return base, fing, th1, th2, claw
 
 
@@ -53,7 +53,7 @@ def hand_sdf(P, p0, r0):
 
 
 def band_sdf(P):
-    palm = rbox(P, np.array((0.068, 0.0, 0.0)), (0.060, 0.0595, 0.026), 0.022)
+    palm = rbox(P, np.array((0.068, 0.0, 0.0)), (0.060, 0.068, 0.031), 0.024)
     wrist = capsule(P, np.array((-0.05, 0, 0)), np.array((0.03, 0, 0)), 0.046, 0.044)
     return smin(palm, wrist, 0.02)
 
@@ -65,7 +65,7 @@ def mc_mesh(fn, lo, hi, h=0.002):
     return v + np.array(lo), f
 
 
-def make_hands(arm, body, prefix, W, fur, pad, band_rgb=(0.86, 0.85, 0.80), holes=None, claw_rgb=(0.06, 0.05, 0.05), SC=1.45):
+def make_hands(arm, body, prefix, W, fur, pad, band_rgb=(0.86, 0.85, 0.80), holes=None, claw_rgb=(0.17, 0.12, 0.09), SC=1.22):
     sc = bpy.context.scene; ad = arm.data
     frames = {}; axes = {}
     bpy.ops.object.select_all(action='DESELECT'); arm.select_set(True); bpy.context.view_layer.objects.active = arm
@@ -109,7 +109,7 @@ def make_hands(arm, body, prefix, W, fur, pad, band_rgb=(0.86, 0.85, 0.80), hole
         for S, sg in (('L', 1), ('R', -1)):
             H, M = frames[S]
             p0, r0 = holes[S]; p0 = tuple(np.array(p0) / SC); r0 = r0 / SC
-            p0 = tuple(np.array(p0) * 1.12)                              # reach a little further up inside the forearm
+            p0 = tuple(np.array(p0) * 1.22); r0 = r0 + 0.009 / SC                              # reach a little further up inside the forearm
             fn = (lambda G: sdf(G, p0, r0)) if kind == 'hand' else sdf
             lo2 = list(lo); hi2 = list(hi)
             if kind == 'hand':

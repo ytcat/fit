@@ -7,6 +7,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra
 sys.path.insert(0, '/home/user/lion/ai')
 import hands as HN
+import garment as GM
 WHO = sys.argv[1]; NAME = WHO.capitalize(); W = '/home/user/%s/ai/work/' % WHO
 bpy.ops.wm.open_mainfile(filepath=W + 'rig.blend')
 o = bpy.data.objects[NAME]; me = o.data; arm = bpy.data.objects['Armature']
@@ -230,15 +231,14 @@ if WHO == 'lion':
     arrays()
     holes, fur = wrist_holes()
     hands, bands = HN.make_hands(arm, o, NAME, W, tuple(fur), (0.10, 0.055, 0.04), holes=holes)
-    shell(Hd, 0.026, 30, 0.5, rounds=4); cuts(Hd, [((0, 0, 1.20), (0, 0, -1))]); shell(Hd, 0.0, 0, thick=0.006); hm = fabric('hoodie', (0.33, 0.34, 0.36), 0.9, tile=30, bump=0.5); setmat(Hd, hm)
-    join(Hd, HN.make_hands.sleeve('_slv', hm))
-    join(Hd, HN.tube_pants(arm, o, '_hem', hm, 1.33, 1.00, margin=0.03, tris=3000, legs=False, extra=(0.046, 0.03), guard=0.02))      # straight boxy body down over the hips
-    join(Hd, hood(hm))
+    GM.EXTRA = [Sh]
+    bpy.data.objects.remove(Hd); hm = fabric('hoodie', (0.33, 0.34, 0.36), 0.9, tile=30, bump=0.5)
+    Hd = GM.upper(arm, o, 'Lion_Hoodie', hm, hem=0.93, cuff=1.22, neck=1.61)
     cuts(Tk, [((0, 0, 1.075), (0, 0, -1)), ((0, 0, 1.50), (0, 0, 1)), ((0.205, 0, 1.50), (1.0, 0, 0.30)), ((-0.205, 0, 1.50), (-1.0, 0, 0.30))])
     shell(Tk, 0.007, 3, 0.4, thick=0.004); setmat(Tk, fabric('top', (0.55, 0.04, 0.04), 0.75, bump=0.25))
     bpy.data.objects.remove(Jn)
-    Jn = HN.tube_pants(arm, o, 'Lion_Jeans', fabric('jeans', (0.045, 0.10, 0.26), 0.8, tile=44, bump=0.6, weave=48), 1.215, 0.13, margin=0.006, blend=0.035, extra=(0.0, 0.0), RCAP=(0.15, 0.15, 0.148, 0.142, 0.125, 0.12, 0.118, 0.11, 0.10, 0.105))
-    Pn = HN.tube_pants(arm, o, 'Lion_Pants', fabric('joggers', (0.030, 0.032, 0.040), 0.85, tile=30, bump=0.4), 1.215, 0.30, margin=0.008, blend=0.045, extra=(0.010, 0.022), guard=0.012, RCAP=(0.15, 0.15, 0.148, 0.142, 0.125, 0.12, 0.118, 0.11, 0.10, 0.105))
+    Jn = GM.trousers(arm, o, 'Lion_Jeans', fabric('jeans', (0.035, 0.07, 0.19), 0.8, tile=44, bump=0.6, weave=48), 1.215, 0.12, margin=0.014, straight=0.80, taper=0.80)
+    Pn = GM.trousers(arm, o, 'Lion_Pants', fabric('joggers', (0.030, 0.032, 0.040), 0.85, tile=30, bump=0.4), 1.215, 0.30, margin=0.018, straight=0.80, taper=0.80, cuffed=True)
     cuts(Sn, [((0, 0, 0.30), (0, 0, 1))])
     shell(Sn, 0.005, 1, 0.3, thick=0.004); setmat(Sn, fabric('sneakers', (0.80, 0.80, 0.78), 0.55, tile=20, bump=0.2))
     parts = [hands, bands, Gl, Sh, Hd, Tk, Jn, Pn, Sn]
@@ -259,11 +259,8 @@ else:
     holes, fur = wrist_holes()
     hands, bands = HN.make_hands(arm, o, NAME, W, tuple(fur), (0.02, 0.02, 0.022), band_rgb=(0.50, 0.05, 0.06), holes=holes)
     # leather jacket, open at the front
-    bm = bmesh.new(); bm.from_mesh(Jk.data)
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if abs(f.calc_center_median().x) < 0.055 and f.calc_center_median().y < 0.0], context='FACES')
-    bm.to_mesh(Jk.data); bm.free()
-    cuts(Jk, [((0, 0, 1.03), (0, 0, -1)), ((0, 0, 1.585), (0, 0, 1))])
-    jm = fabric('jacket', (0.040, 0.026, 0.020), 0.42, tile=18, bump=0.3, weave=11); shell(Jk, 0.020, 22, 0.5, thick=0.008, rounds=3); setmat(Jk, jm); join(Jk, HN.make_hands.sleeve('_slv', jm))
+    bpy.data.objects.remove(Jk); jm = fabric('jacket', (0.040, 0.026, 0.020), 0.42, tile=18, bump=0.3, weave=11)
+    Jk = GM.upper(arm, o, 'Wolf_Jacket', jm, hem=1.0, neck=1.56, margin=0.024, cuff=1.12, open_front=True, rib=False, hood=False, collar=0.035)
     cuts(Tr, [((0, 0, 1.10), (0, 0, 1)), ((0, 0, 0.64), (0, 0, -1))])
     shell(Tr, 0.014, 6, 0.5, thick=0.006); setmat(Tr, fabric('trunks', (0.42, 0.02, 0.03), 0.5, tile=30, bump=0.25))
     cuts(Lf, [((0, 0, 0.66), (0, 0, 1)), ((0, 0, 0.28), (0, 0, -1))])
