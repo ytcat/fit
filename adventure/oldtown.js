@@ -645,6 +645,11 @@
     // fight prompt instead of re-entering the heavyweight film or moving the save.
     return before(ctx,'market_robber',{walked:true,missingFilm:true});
   }
+  function resumeFairHome() {
+    const F=FWalk(),ctx=gameCtx();
+    if(!ctx||F?.playing||!F?.storyArrived?.('fair_back_gym')||window.StoryScenes?.playing)return false;
+    return before(ctx,'fair_back_gym',{walked:true});
+  }
   function resumeBagEntry() {
     const F=FWalk(),ctx=gameCtx(),g=ctx?.store.game();
     if(!g||F?.playing||!F?.storyArrived?.('bag_drill')||
@@ -830,6 +835,7 @@
     if (S && (S.sceneIds || []).includes(d.scene)) {
       if(window.StoryScenes?.playing===d.scene)return;
       rg()?.close?.();mark(d.scene);
+      if(fresh&&id==='fair_back_gym'&&FWalk()?.storyArrived?.(id))window.gotrBoot?.checkpoint?.('fair-home');
       S.play(d.scene,{onDone:result=>{
         if (result?.error && (id==='fair_kai'||id==='fair_back_gym')) fallback();
         else finish(result);
@@ -1523,5 +1529,5 @@
     rest.push(sofar);
     return { tiles: [], rest, quest, goal: null, primary: null, recap: null };
   }
-  window.AdventureOldTown = { coverHandoff, resumeMarketEntry, resumeBagEntry, resumeFirstBrickStart, resumePreWalkFilm(){const w=FWalk()?.storyWalk?.(); return !!(w && needsWalkFilm(w.step) && walkGate(w.step));}, devSkipAction, devSkip, devSkipButton, mountStreetMissionControl:devSkipButton, mountDevSceneSkip, devMode, recordStory, storyFightStart, storyFightDone, playFilm, shop, before, resumeFirstBrickGym, resumeGymAfterFilm, afterBeat, chapterSummary, launch, closeBeat, onOpen, openingPending, chapterIntro, titleCard, chapterTitle, mountChapterHeading, SHORT, CH, BOSS, toastLog, reward, render, start, startFromStreet, bossStart, goalText, leave, defs: DEFS, get run() { return run; }, copy };
+  window.AdventureOldTown = { coverHandoff, resumeMarketEntry, resumeBagEntry, resumeFairHome, resumeFirstBrickStart, resumePreWalkFilm(){const w=FWalk()?.storyWalk?.(); return !!(w && needsWalkFilm(w.step) && walkGate(w.step));}, devSkipAction, devSkip, devSkipButton, mountStreetMissionControl:devSkipButton, mountDevSceneSkip, devMode, recordStory, storyFightStart, storyFightDone, playFilm, shop, before, resumeFirstBrickGym, resumeGymAfterFilm, afterBeat, chapterSummary, launch, closeBeat, onOpen, openingPending, chapterIntro, titleCard, chapterTitle, mountChapterHeading, SHORT, CH, BOSS, toastLog, reward, render, start, startFromStreet, bossStart, goalText, leave, defs: DEFS, get run() { return run; }, copy };
 })();
