@@ -19,6 +19,11 @@
     he: 'התצוגה נעצרה. הסצנה תמשיך כשהתמונה תחזור. אם המסך נשאר ריק, רעננו את הדף.',
     ru: 'Изображение приостановлено. Сцена продолжится, когда оно вернётся. Если экран остаётся пустым, обновите страницу.'
   };
+  const OPENING_RECOVERY = {
+    en: ['Graphics paused. Wait for the picture, or skip the opening and reload at the bus stop.', 'Skip and reload'],
+    he: ['התצוגה נעצרה. אפשר לחכות שהתמונה תחזור, או לדלג על הפתיחה ולהיטען בתחנת האוטובוס.', 'דילוג וטעינה מחדש'],
+    ru: ['Изображение приостановлено. Подождите или пропустите вступление и загрузитесь у остановки.', 'Пропустить и загрузить']
+  };
   const W = { en: { skip: 'Skip', next: 'Tap to continue', you: 'Fighter', buy: 'Buy · {p} ◈' }, he: { skip: 'דילוג', next: 'הקישו להמשך', you: 'הלוחם', buy: 'לקנות · {p} ◈' }, ru: { skip: 'Пропустить', next: 'Нажмите, чтобы продолжить', you: 'Боец', buy: 'Купить · {p} ◈' } };
   const lang = () => W[window.app?.lang] ? window.app.lang : 'en';
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -125,7 +130,8 @@
     const buyBtn = el('button', 'dream-buy', w.buy.replace('{p}', price)); buyBtn.type = 'button'; buyBtn.hidden = true;
     Object.assign(buyBtn.style, { position: 'absolute', insetInlineStart: '50%', transform: 'translateX(-50%)', bottom: 'max(10px, env(safe-area-inset-bottom))', minHeight: '44px', padding: '0 22px', border: '0', borderRadius: '22px', background: 'var(--gr-gold,#f4c152)', color: '#16120a', font: 'inherit', fontSize: '16px', fontWeight: '800', letterSpacing: '.02em', cursor: 'pointer', zIndex: '2', touchAction: 'manipulation' });
     d.append(host, el('div', 'story-vignette'), el('div', 'dream-bar dream-bar-top'), el('div', 'dream-bar dream-bar-bottom'), fade, busy, sub, skip, buyBtn); document.body.append(d);
-    const graphicsNote = el('p', 'dream-context-status', GRAPHICS_PAUSED[lang()]);
+    const recovery = id === 'dream_opening' && opts.recoverOpeningGraphics === true ? OPENING_RECOVERY[lang()] : null;
+    const graphicsNote = el('p', 'dream-context-status', recovery?.[0] || GRAPHICS_PAUSED[lang()]);
     graphicsNote.hidden = true; graphicsNote.dir = 'auto'; graphicsNote.setAttribute('role','status'); d.append(graphicsNote);
     const paintChapter=window.AdventureOldTown?.mountChapterHeading(d,opts.chapterHeading);
 d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.focus({ preventScroll: true });
@@ -142,7 +148,9 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       run.graphicsLost = paused;
       graphicsNote.hidden = !paused;
       d.toggleAttribute('data-graphics-lost', paused);
-      skip.disabled = buyBtn.disabled = paused;
+      skip.disabled = paused && !recovery;
+      buyBtn.disabled = paused;
+      if(recovery)skip.textContent=paused?recovery[1]:w.skip+' ▸▸';
       if (paused && endTimer !== null) { clearTimeout(endTimer); endTimer = null; ended = false; }
     }
     function onGraphicsLost(ev) { ev.preventDefault(); if (!run.closed) setGraphicsPaused(true); }
@@ -220,7 +228,15 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
     const onKey = ev => { if (ev.key === 'Escape') { ev.preventDefault(); if(!run.buying&&!run.graphicsLost&&!lostContext())finish({ skipped: true }); } else if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); advance(); } };
     window.addEventListener('keydown', onKey);
     d.addEventListener('cancel', ev => { ev.preventDefault(); if(!run.buying&&!run.graphicsLost&&!lostContext())finish({ skipped: true }); });
-    skip.addEventListener('click', ev => { ev.stopPropagation(); if(!run.buying&&!run.graphicsLost&&!lostContext())skipNow(); }); skip.addEventListener('pointerdown', ev => ev.stopPropagation());
+    skip.addEventListener('click', ev => {
+      ev.stopPropagation();
+      if(run.closed||run.buying)return;
+      if(run.graphicsLost||lostContext()){
+        if(recovery&&run.graphicsLost)finish({skipped:true,reloadArrival:true});
+        return;
+      }
+      skipNow();
+    }); skip.addEventListener('pointerdown', ev => ev.stopPropagation());
     d.addEventListener('pointerdown', advance);
     buyBtn.addEventListener('pointerdown', ev => ev.stopPropagation());
     buyBtn.addEventListener('click', async ev => {

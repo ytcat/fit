@@ -723,6 +723,13 @@
           if(!r.ok){openMap(CH[1].pin);return;}
         }
         if(ctx.store.current()?.id!==profile) return;
+        if(fresh&&id==='dream_arrival'&&res?.reloadArrival){
+          // The ordinary user-requested skip is saved above. The existing
+          // same-profile arrival recovery consumes this token after reload.
+          window.gotrBoot?.checkpoint?.('arrival');
+          window.location.reload();
+          return;
+        }
         await filmDone(ctx, id, res, fresh);
       } finally { curtain?.close();curtain?.remove(); }
     };
@@ -739,7 +746,7 @@
       S.play(d.scene,{onDone:result=>{
         if (result?.error && (id==='fair_kai'||id==='fair_back_gym')) fallback();
         else finish(result);
-      },until,chapterHeading});return;
+      },until,chapterHeading,recoverOpeningGraphics:!!(streetCut&&fresh)});return;
     }
     if(chapterHeading)titleCard(chapterHeading,1900,fallback);else fallback();
   }
