@@ -50,17 +50,23 @@ Morphs on the body mesh: Blink, Smile, Frown, MouthWide, MouthO, BrowUp, BrowInn
 - Mouth: lip rim is near black and runs into dark pink gums; lower gum wall is shallower; the inside of the lower lip and jowl is lined with dark lip skin (it was the pale fur skin seen from behind: a tan slab in the open mouth).
 - `Lion_Hands`: fur texture instead of one flat colour; pads and claws are separate flat materials.
 - 35 bones and all 36 clips unchanged. GLB 15.5 MB.
-- New frames: `checks/v5_*.jpg` (full size, 700x910). Older `checks/` files predate these changes.
+- New frames: `checks/v51_*.jpg` (full size, 700x910). Older `checks/` files predate these changes.
 - Rebuild: `pipeline/grade2_lion.py` -> `rig.py 60000` -> `dress.py lion` (reads the wolf's `pipeline/dress2.py` for the edge-roll and hand-fur helpers) -> `anim.py`.
+## Version 5.1 (second pass, same day)
 
-## Known weak spots (version 5, seen in the `v5_*` frames)
+- Gloves: own texture, clean red leather with a white ribbed cuff (photo smear gone).
+- Shorts waistband: hard edge with a stitched seam, no label blob.
+- Boots recoloured navy from the photo's shading; the pale fur band above them is repainted as leg fur.
+- Hoodie: kangaroo pocket panel and two drawstrings as geometry. Jeans: stitched side seam. Track pants: white side stripe as a laid-on ribbon.
+- Canines matched in height, lighter tongue.
 
-- Street and wraps clothes were NOT redone: hoodie, jeans and track pants are still plain smooth tubes with no drawstrings, pocket, seams, folds or side stripe (`checks/v5_street_rest_34.jpg`). A face-based white stripe on the pants was tried and removed (it came out stair-stepped).
-- Boots are still the photo's black boots, not navy with white laces; a recolour was tried and removed (blotchy). The pale fur band above the boots is still there.
-- Shorts: the gold stripe is wide and reads yellow rather than metallic gold; the waistband-to-navy border is soft and wavy; a few dark spikes show on the top edge of the waistband; the label has rough edges.
-- Mouth wide open (Roar): the lining is faceted with visible colour bands, no tongue is visible, the jaw drops like a hinged block, and a pale lining flap shows under the far side of the chin (`checks/v5_mouth_roar_34.jpg`). A small dark fleck can show on the mane beside the jaw.
-- Hand wraps are a plain white shape with painted lines; the forearm above them has a plain-colour patch (`checks/v5_wraps_hand_cuff.jpg`).
-- Tail comes through a hole in the shorts with a dark smear on the tail texture; it still passes through the hoodie hem and trousers.
-- Hands: four fingers bend together on shared bones.
-- Eyelids are flat caps; plain in extreme close-up.
-- Not rendered in this round: Cross, Hook, Run, Knockout, Get_Up, the street look in motion.
+## Known weak spots (version 5.1, seen in the `v51_*` frames)
+
+- Mouth wide open is not fixed: lining still faceted with colour bands, tongue not readable, jaw drops like a block, pale lining flap under the far side of the chin (`checks/v51_mouth_roar_34.jpg`).
+- Street look from behind in the walk: a patch of jeans shows through the back of the hoodie, elbow fur shows through a sleeve, the tail passes through the hoodie hem and jeans (`checks/v51_street_walk_back34.jpg`). No tail hole.
+- Hoodie, jeans and pants are still smooth with no folds; the pocket is a flat panel; the jeans seam and the pants stripe have a break near the hip.
+- Boots: navy is blotchy on the toe and side, laces are not white.
+- Glove cuff edge is jagged and short; shorts side stripe reads yellow, not gold.
+- Hand wraps are a plain white shape with painted lines.
+- Cross, Hook and Talk frames were rendered but not viewed; Run, Knockout, Get_Up not rendered.
+- Hands: four fingers bend together. Eyelids are flat caps.

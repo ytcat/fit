@@ -56,15 +56,13 @@ gold = np.array((0.78, 0.55, 0.12), np.float32); stripe = 1 - ss(sx, 0.030, 0.03
 col = col * (1 - stripe[:, None]) + gold[None] * (0.8 + 0.4 * fold)[:, None] * stripe[:, None]
 edge = (ss(sx, 0.037, 0.039) - ss(sx, 0.041, 0.043)); col *= (1 - 0.5 * edge)[:, None]                           # stitch shadow beside the stripe
 # pale waistband: gathered elastic with vertical ribs and two stitch rows
-wb = ss(Z, zw - 0.004, zw + 0.004); rib = 0.5 + 0.5 * np.sin(ang * 95 + 6 * noise3(np.stack([X * 30, Y * 30, Z * 30], 1), 8))
+wb = (Z > zw).astype(np.float32); rib = 0.5 + 0.5 * np.sin(ang * 95 + 6 * noise3(np.stack([X * 30, Y * 30, Z * 30], 1), 8))
 pale = np.array((0.86, 0.83, 0.74), np.float32)[None] * (0.72 + 0.28 * rib)[:, None]
 for zz in (zw + 0.018, zw + 0.052):
     pale *= (1 - 0.35 * np.exp(-((Z - zz) / 0.0022) ** 2))[:, None]
 pale = pale * (1 - 0.25 * np.exp(-((Z - zw) / 0.006) ** 2))[:, None]
 col = col * (1 - wb[:, None]) + pale * wb[:, None]
-# gold label in the middle of the waistband front
-lab = wb * (1 - ss(np.abs(X), 0.045, 0.05)) * (Y < cy) * ss(Z, zw + 0.012, zw + 0.016)
-col = col * (1 - lab[:, None]) + gold[None] * 0.95 * lab[:, None]
+col *= (1 - 0.75 * np.exp(-((Z - zw + 0.001) / 0.0022) ** 2))[:, None]                    # stitched seam where band meets satin
 im = np.zeros(valid.shape + (3,), np.float32); im[vi] = np.clip(col, 0, 1) ** (1 / 2.2)
 # the body keeps a strip of the photographed waistband above the shorts: repaint it as belly fur in col_g.png
 gim = np.asarray(Image.open(W + 'col_g.png').convert('RGB'))[::-1].astype(np.float32) / 255; G = gim[vi].copy()
@@ -80,6 +78,17 @@ lz = np.interp(Y, KY, KZ); lipm = (Y > -0.35) & (Y < -0.17) & (ax < 0.10) & (Z <
 wl = lipm * ss(NZ, 0.25, 0.55) * ss(lz + 0.003 - Z, 0.0, 0.004)
 lipc = np.array((0.11, 0.07, 0.075), np.float32)[None] * (0.8 + 0.4 * noise3(np.stack([X * 300, Y * 300, Z * 300], 1), 4))[:, None]
 G = G * (1 - wl[:, None]) + lipc * wl[:, None]; print('lower lip top darkened:', int((wl > 0.5).sum()), 'texels')
+# boots: the photo's black leather -> navy (same shading, new hue); the pale fur band above them -> the leg's fur colour
+gl = G @ np.array((.3, .59, .11), np.float32); gs = (G.max(1) - G.min(1)) / np.maximum(G.max(1), 1e-3)
+legs = (ax > 0.05) & (ax < 0.34)
+boot = legs & (Z < 0.40) & (gl < 0.30) & (gs < 0.5)
+G[boot] = np.array((0.10, 0.15, 0.36), np.float32)[None] * np.clip(gl[boot] / 0.13, 0.45, 1.6)[:, None]
+ref = legs & (ax > 0.09) & (Z > 0.50) & (Z < 0.62) & (G[:, 0] > 1.5 * G[:, 2]) & (gl > 0.25)
+patch = legs & (Z > 0.26) & (Z < 0.52) & ~boot
+if patch.sum() and ref.sum():
+    mu = G[ref].mean(0); wsk = ss(0.52 - Z, 0.0, 0.05) * patch; glp = gl / max(float(gl[patch].mean()), 1e-3)
+    G = G * (1 - wsk[:, None]) + (mu[None] * np.clip(glp, 0.8, 1.2)[:, None]) * wsk[:, None]
+    print('boots navy', int(boot.sum()), 'shin band', int(patch.sum()), 'fur ref', mu.round(2))
 gim2 = gim.copy(); gim2[vi] = G
 if not os.path.exists(W + 'col_g_v4.png'):
     Image.open(W + 'col_g.png').save(W + 'col_g_v4.png')

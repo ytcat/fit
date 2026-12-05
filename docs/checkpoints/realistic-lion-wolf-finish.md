@@ -26,3 +26,7 @@ Work folder outside the repo (`wolf/ai/work`, holds the owner's source pictures,
 2. Lion boots: a separate boot mesh or a careful texture pass (the quick recolour failed).
 3. Both: a tongue that reads as a tongue, smooth-shaded mouth lining, softer jaw-corner weights.
 4. Wolf: better base head/back (a second generation from side and back pictures), tail, jacket collar.
+
+## Second pass (versions 5.1)
+
+Done and still open: see "Version 5.1" and "Known weak spots" in both READMEs. Tried and removed: wolf collar (twice: it became a shelf across the shoulders), full mouth-lining subdivision (tore the tongue), lion lower-lip liner filtered by normal (brought the tan slab back).

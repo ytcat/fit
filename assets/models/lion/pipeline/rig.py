@@ -44,7 +44,7 @@ _rng = np.random.default_rng(3); _T = 512
 _bands = [((0.012, 0.010, 0.012), (0.46, 0.17, 0.19)),      # 0 gum / dark lip lining
           ((0.10, 0.025, 0.03), (0.56, 0.24, 0.25)),      # 1 palate / floor
           ((0.02, 0.004, 0.005), (0.20, 0.05, 0.06)),      # 2 throat
-          ((0.42, 0.12, 0.15), (0.80, 0.36, 0.40)),      # 3 tongue
+          ((0.55, 0.17, 0.21), (0.90, 0.46, 0.50)),      # 3 tongue
           ((0.62, 0.50, 0.32), (0.97, 0.95, 0.88))]      # 4 teeth (root -> tip)
 _im = np.zeros((_T, _T, 3), np.float32); _vv = np.linspace(0, 1, _T)[:, None, None]
 for _b, (_c0, _c1) in enumerate(_bands):
@@ -349,8 +349,8 @@ for side in (1, -1):
         if L < 0.012:
             continue
         can = float(np.exp(-((abs(u - 0.5) - (0.105 if side > 0 else 0.075)) / 0.022) ** 2))   # canines either side of the incisors
-        big = 0.55 + 1.9 * can
-        h = (0.0125 if side > 0 else 0.0105) * big * (0.9 + 0.2 * _rng.random())
+        big = 0.6 + 1.5 * can
+        h = (0.0125 if side > 0 else 0.0105) * big * (0.95 + 0.1 * np.cos(37 * abs(u - 0.5)))
         rad = 0.0034 + 0.16 * h
         base = p + d * min(0.0105, 0.45 * L) + UP * (side * 0.0035)
         ax = (-UP * side + d * 0.22).normalized()
@@ -368,6 +368,11 @@ for side in (1, -1):
 print('teeth', ntooth)
 CORN = [tuple(chains[1][0].co), tuple(chains[1][-1].co)]
 bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+# the lining was a coarse cage (facets, colour steps): subdivide and round it
+_uvl2 = bm.loops.layers.uv.verify()
+_mf = set(f for f in bm.faces if f.material_index != 0 and 0.6 < sum(l[_uvl2].uv[0] for l in f.loops) / len(f.loops) < 0.8)   # tongue only
+_E = [e for e in bm.edges if e.link_faces and all(f in _mf for f in e.link_faces)]
+bmesh.ops.subdivide_edges(bm, edges=_E, cuts=1, smooth=0.6, use_grid_fill=True)
 bm.to_mesh(me); bm.free(); me.validate(); me.update()
 co = np.array([v.co[:] for v in me.vertices])
 print('tris with mouth', len(me.polygons), 'mouth tris', sum(1 for p in me.polygons if p.material_index == 1))

@@ -275,6 +275,90 @@ if WHO == 'lion':
     # fur on the hands instead of one flat colour
     exec('def fur_hands' + _w2.split('def fur_hands')[1].split('fur_hands(hands, fur)')[0], globals())
     fur_hands(hands, fur)
+    # ---------- gloves: clean red leather with a white ribbed cuff (the photo texture was smeared at the cuff)
+    _d = np.load(W + 'maps.npz'); _valid = _d['valid']; _vi = np.nonzero(_valid); _P = _d['pos'][_vi].astype(np.float32); del _d
+    _ph = np.asarray(Image.open(W + 'col.png').convert('RGB'))[::-1].astype(np.float32)[_vi] / 255; _lm = _ph @ np.array((.3, .59, .11), np.float32)
+    _out = np.tile(np.array((0.45, 0.03, 0.04), np.float32), (len(_P), 1)); _gco = np.array([v.co[:] for v in Gl.data.vertices])
+    for S, sg in (('L', 1), ('R', -1)):
+        fb = arm.data.bones['Forearm.' + S]; f = np.array((fb.tail_local - fb.head_local).normalized()[:], np.float32); H = np.array(arm.data.bones['Hand.' + S].head_local[:], np.float32)
+        gs_ = _gco[_gco[:, 0] * sg > 0]; tmin = float(((gs_ - H) @ f).min()); m = (_P[:, 0] * sg > 0.15) & (np.linalg.norm(_P - H, axis=1) < 0.36)
+        t = (_P[m] - H) @ f; red = (_ph[m, 0] > 1.6 * _ph[m, 1]) & (_ph[m, 0] > 0.25); mr = float(_lm[m][red].mean()) if red.sum() else 0.3
+        sh = np.where(red, np.clip(_lm[m] / mr, 0.55, 1.6), 1.0); c = np.array((0.50, 0.025, 0.035), np.float32)[None] * sh[:, None]
+        cuff = t < tmin + 0.06; rib = 0.88 + 0.12 * np.sin((t - tmin) * 2 * np.pi / 0.007)
+        c[cuff] = np.array((0.80, 0.79, 0.74), np.float32)[None] * rib[cuff, None]
+        c *= (1 - 0.7 * np.exp(-((t - tmin - 0.06) / 0.0025) ** 2))[:, None]; _out[m] = c
+    _im = np.zeros(_valid.shape + (3,), np.float32); _im[_vi] = np.clip(_out, 0, 1) ** (1 / 2.2)
+    Image.fromarray((_im * 255 + 0.5).astype(np.uint8)[::-1]).resize((2048, 2048), Image.LANCZOS).save(W + 'gloves_col.png'); del _im, _P, _ph, _out
+    setmat(Gl, texmat('lion_gloves', W + 'gloves_col.png', 0.38))
+
+    # ---------- cloth details as real geometry laid on the garments: stripe, seams, pocket, drawstrings
+    from mathutils.bvhtree import BVHTree
+    def _bvh(ob):
+        return BVHTree.FromPolygons([v.co[:] for v in ob.data.vertices], [list(q.vertices) for q in ob.data.polygons])
+    def _attach(name, verts, faces, mat, target, allow):
+        m_ = bpy.data.meshes.new(name); m_.from_pydata([tuple(v) for v in verts], [], faces); m_.update(); m_.uv_layers.new(name='UVMap'); m_.materials.append(mat)
+        ob = bpy.data.objects.new(name, m_); bpy.context.scene.collection.objects.link(ob); GM.recalc(ob)
+        for q in m_.polygons:
+            q.use_smooth = True
+        Pb_, Wm_, names_, ws_ = GM.body_arrays(o); GM.skin(ob, arm, Pb_, Wm_, names_, np.ones(len(Pb_), bool), allow, k=6, smooth=2)
+        bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); target.select_set(True); bpy.context.view_layer.objects.active = target; bpy.ops.object.join()
+    def _side_strip(target, width, mat, name, ztop, zbot, lift=0.0025):
+        bv_ = _bvh(target); V_ = []; F_ = []
+        for sg in (1, -1):
+            rows = []
+            for z in np.arange(ztop, zbot, -0.015):
+                best = None
+                for y in np.linspace(-0.16, 0.22, 20):
+                    h = bv_.ray_cast(Vector((sg * 1.0, y, z)), Vector((-sg, 0, 0)))
+                    if h[0] is not None and h[0].x * sg > 0.05 and (best is None or h[0].x * sg > best[0].x * sg):
+                        best = h
+                if best is None:
+                    continue
+                yc = best[0].y; row = []
+                for yy in (yc - width / 2, yc, yc + width / 2):
+                    h = bv_.ray_cast(Vector((sg * 1.0, yy, z)), Vector((-sg, 0, 0)))
+                    row.append(np.array(h[0]) + np.array((sg * lift, 0, 0)) if h[0] is not None else None)
+                if all(r is not None for r in row):
+                    rows.append(row)
+            R = np.array(rows)
+            if len(R) < 3:
+                continue
+            from scipy.ndimage import gaussian_filter1d as _g1
+            R = _g1(R, 2, axis=0, mode='nearest'); b0 = len(V_); V_ += [p_ for row in R for p_ in row]
+            for i in range(len(R) - 1):
+                for k in range(2):
+                    F_.append((b0 + i * 3 + k, b0 + i * 3 + k + 1, b0 + (i + 1) * 3 + k + 1, b0 + (i + 1) * 3 + k))
+        _attach(name, V_, F_, mat, target, ['Hips', 'UpLeg', 'LowLeg'])
+    _side_strip(Pn, 0.038, flat('pants_stripe', (0.82, 0.82, 0.80), 0.85), '_stripe', 1.17, 0.34)
+    _side_strip(Jn, 0.007, flat('jeans_stitch', (0.50, 0.33, 0.12), 0.8), '_seam', 1.17, 0.16, lift=0.002)
+    # hoodie: kangaroo pocket (a lifted panel with slanted hand openings) and two drawstrings
+    bvh_ = _bvh(Hd); V_ = []; F_ = []; zs = np.linspace(1.150, 0.975, 9); nx = 13
+    for z in zs:
+        hw = 0.105 + 0.055 * (1.150 - z) / 0.175
+        for x in np.linspace(-hw, hw, nx):
+            h = bvh_.ray_cast(Vector((x, -1.0, z)), Vector((0, 1, 0))); V_.append(np.array(h[0]) + np.array((0, -0.007, 0)) if h[0] is not None else np.array((x, -0.2, z)))
+    for i in range(len(zs) - 1):
+        for k in range(nx - 1):
+            F_.append((i * nx + k, i * nx + k + 1, (i + 1) * nx + k + 1, (i + 1) * nx + k))
+    _attach('_pocket', V_, F_, flat('hoodie_pocket', (0.27, 0.28, 0.30), 0.9), Hd, ['Hips', 'Spine', 'Chest'])
+    V_ = []; F_ = []; K_ = 6
+    for sg in (1, -1):
+        path = []
+        for i, z in enumerate(np.linspace(1.50, 1.30, 12)):
+            x = sg * (0.035 + 0.012 * i / 11); h = bvh_.ray_cast(Vector((x, -1.0, z)), Vector((0, 1, 0)))
+            if h[0] is not None:
+                path.append(np.array(h[0]) + np.array((0, -0.006, 0)))
+        if len(path) < 4:
+            continue
+        b0 = len(V_)
+        for i, p_ in enumerate(path):
+            r_ = 0.0042 if i < len(path) - 1 else 0.0075
+            V_ += [p_ + r_ * np.array((np.cos(a_), np.sin(a_) * 0.8, 0)) for a_ in np.linspace(0, 2 * np.pi, K_, endpoint=False)]
+        for i in range(len(path) - 1):
+            for k in range(K_):
+                F_.append((b0 + i * K_ + k, b0 + i * K_ + (k + 1) % K_, b0 + (i + 1) * K_ + (k + 1) % K_, b0 + (i + 1) * K_ + k))
+    if V_:
+        _attach('_strings', V_, F_, flat('hoodie_string', (0.80, 0.80, 0.78), 0.8), Hd, ['Spine', 'Chest', 'Neck'])
     parts = [hands, bands, Gl, Sh, Hd, Tk, Jn, Pn, Sn]
 else:
     # --- cut the sculpted hands off at the wrist: they are replaced by the shared rigged hands
