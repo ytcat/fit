@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'adventure/oldtown.js'
+      - 'adventure/story/dream-core.js'
+      - 'adventure/story/dream-scenes.js'
       - 'adventure/free-walk/free-walk.js'
       - 'game-shell.js'
       - 'loading-gloves.js'

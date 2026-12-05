@@ -399,7 +399,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       let limit = scene0.duration; run.waiting = false;
       if (scene0.tap) for (let i = run.ack + 1; i < scene0.lines.length; i++) if (scene0.lines[i].hold) { limit = Math.min(limit, scene0.lines[i].t + C.SETTLE); break; }
       const atBuy = !!scene0.buy && !run.bought && scene0.buy.t <= limit; if (atBuy) limit = scene0.buy.t; // the shop waits for the purchase
-      run.t = Math.min(run.t + step, limit);
+      run.t = Math.min(id === 'dream_opening' ? C.advanceOpening(scene0,run.t,step) : run.t+step, limit);
       if (cut && run.t > scene0.duration - .6) fade.style.opacity = String(clamp((run.t - (scene0.duration - .6)) / .6)); // GOTR-0122: the film hands over to the town walk
       if (scene0.tap && run.t >= limit && limit < scene0.duration && !atBuy) run.waiting = true;
       buyBtn.hidden = !(atBuy && run.t >= limit && !run.closed); sub.style.paddingBottom = buyBtn.hidden ? '' : '52px'; // the line sits above the Buy button
@@ -465,7 +465,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
           if (id === 'dream_opening' && k === 'fighter' && a.cabin) {
             // x/z already follow the coach's deck. The ordinary ground lookup
             // would otherwise plant his feet on the road before the door well.
-            state.ground = null; state.plant = false;
+            state.ground = null; state.plant = false; state.speed = a.speed;
           }
           if (id === 'dream_opening' && k === 'fighter' && a.ride > 0) {
             const w = a.ride, floor = a.footOffset || 0;
