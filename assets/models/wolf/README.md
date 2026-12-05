@@ -1,26 +1,38 @@
 # Wolf avatar
 
-Built from one front reference picture. 2.0 m tall, 30 bones, about 63k triangles plus outfit parts. Version 2 (2026-12-05): dark grey fur, clear amber eyes, softer scowl, hands with fingers, three outfits, face expressions, feet locked to the floor.
+Built from one front reference picture. 2.0 m tall, 30 bones. Version 5 (2026-12-05): grey fur with pale muzzle, throat and chest (game Fang colours), rebuilt mouth, and Fang's clothes as separate 3D garments. About 144k triangles with every part loaded, 20.7 MB GLB.
 
 | File | What |
 |---|---|
 | `wolf_rigged.glb` | Game file: skinned model, all outfit parts, 36 clips, 9 face morphs |
 | `wolf_rigged.fbx` | Same, for Blender / Unity |
-| `wolf_static.glb` | Unrigged textured sculpt (version 1 colours) |
+| `wolf_static.glb` | Old unrigged sculpt (version 1 colours, not updated) |
 | `expressions.json` | Face presets and where to use them |
-| `checks/` | `v3_*.jpg` full-size game-scene frames and `v3_*.mp4` Docks-scene videos (older files are version 1) |
-| `pipeline/` | Build scripts; shared ones live in `../lion/pipeline/` |
+| `checks/` | Version 5 full-size frames only (700x910): rest, mouth, chain, cuffs, ankles, guard / jab / walk in both looks |
+| `pipeline/` | Build scripts; `dress2.py` reuses `../lion/pipeline/dress.py`, `garment.py`, `hands.py`. Order: `rig.py` -> `grade2.py` -> `jacket.py` (once) -> `dress2.py` -> `../lion/pipeline/anim.py` |
 
-## Outfits (show / hide nodes by name; `Wolf` is always visible: black tank, leather pants, chain)
+## Outfits (show / hide nodes by name)
 
-| Scene | Visible nodes besides `Wolf` |
+`Wolf` (head, neck, chest fur), `Wolf_Top`, `Wolf_Jeans`, `Wolf_Shoes`, `Wolf_Chain`, `Wolf_Hands` are always visible. The body under the top, jeans and shoes is deleted, so nothing can poke through.
+
+| Look | Add |
 |---|---|
-| Ring fight | `Wolf_Gloves`, `Wolf_Trunks`, `Wolf_LegFur` |
-| Street fight (bands) | `Wolf_Hands`, `Wolf_Bands` |
-| Casual city | `Wolf_Hands`, `Wolf_Jacket` |
-| Bare hands, no bands | `Wolf_Hands` only |
+| Fight (no jacket) | `Wolf_Arms` |
+| Casual city | `Wolf_Jacket` (hide `Wolf_Arms`: it is the arms, shoulders and wrists the jacket covers) |
+| Optional | `Wolf_Gloves` (then hide `Wolf_Hands`), `Wolf_Bands` |
 
-Never show `Wolf_Gloves` together with `Wolf_Hands`/`Wolf_Bands`.
+Never show `Wolf_Arms` together with `Wolf_Jacket`. `Wolf_Trunks` and `Wolf_LegFur` no longer exist.
+
+- `Wolf_Top`: dark tank cut from the sculpt along a smooth line, 4.5 mm thick, rolled binding on neck and armholes.
+- `Wolf_Jeans`: cut the same way, straight lower leg, own denim texture: side and inner seams with topstitching, fly, front pocket arcs, back pockets, hem stitch, four ripped patches, leather belt with buckle.
+- `Wolf_Chain`: 102 separate gold links, each rigid, weighted to chest / neck / shoulders. The painted chain is removed from the fur texture and its ridge flattened.
+- `Wolf_Jacket`: a generated biker-jacket mesh (lapel, belt, zip side) fitted over the body, rolled edges.
+- `Wolf_Shoes`: black leather shoes with a sole and welt.
+- `Wolf_Hands`: fur texture (was flat grey), black pads, claws.
+
+## Mouth
+
+Cut along the lip line, hollow inside: black lip rim, pink gums, ridged palate, dark throat, tongue, 37 modelled teeth, driven by bone `Jaw`. See `checks/mouth_*.jpg`.
 
 ## Clips (36, 30 fps)
 
@@ -44,14 +56,16 @@ Every clip carries its own face track (morphs + jaw), so the face matches the bo
 Morphs on the body mesh: Blink, Smile, Frown, MouthWide, MouthO, BrowUp, BrowInnerUp, BrowDown, EyeWide. Bone `Jaw` opens the mouth.
 `expressions.json` holds 19 ready presets with the game situation each is for (neutral, smile, laugh, 3 talking shapes, shock, hit to head, hit to body, angry, shout, focus, punch effort, sad, worried, tired, dizzy, knocked out, blink).
 
-## Known weak spots
+## Known weak spots (seen in the version 5 frames)
 
-- Back and sides are guessed from the front picture: flat colour, no tail.
-- The tank top and leather pants are painted on the body, so the street outfit is not bare-chested and the ring trunks sit over the painted pants.
-- The chain lost most of its gold in the colour pass (reads silver-grey).
-- Eyelids are flat round caps, visible as discs in close-up when blinking.
-- Jacket (version 3, cut garment from the lion's `pipeline/garment.py`): plain surface, no zip, pockets or stitching; a little puffy at the shoulders.
-- Hands: palms and claws are flat colours.
-- Talking: a pale slab shows in the open mouth.
-- Version 4: base face no longer raises the inner brows; Walk more upright (0.78 m/s). `checks/v4_casual.mp4` is current; `checks/v3_street|bare` predate it.
-- Fingers bend together on shared bones.
+- Not at the alligator's level. The base sculpt comes from one front picture: the back of the head, neck and shoulders is lumpy and melted-looking (`checks/fight_chain_back.jpg`), and there is no tail.
+- Fur is a painted texture with a relief map, not strands. Chest and throat show broken, flaky relief (`checks/chain_collar_front.jpg`).
+- Mouth wide open: the opening is boxy from the front, the tongue is a flat banded slab, the two upper canines differ in size, and a small dark flap shows at the mouth corner in 3/4 view. The nose is black only at the tip when seen from the side.
+- Hands: one mesh per hand with a bulky wrist, palm fully black, fingers bend together on shared bones.
+- Jacket: no collar at the neck, dimples on the back of the shoulders, the belt end sticks out at the hem, surface is plain black leather with little stitching. Sleeve cuffs are loose tubes.
+- Chain: rigid links, no physics. In guard it passes through the forearms; with the jacket it bridges over the shoulders instead of lying under the collar.
+- Jeans hem is slightly wavy; shoes are simple rounded shapes without laces.
+- Top: the back neckline has a notch.
+- Belt buckle is a plain grey plate.
+- Jab check frame (frame 8) is close to the guard pose; full extension, Cross, Hook, Run, Knockout and Get_Up were not rendered in this round.
+- Eyelids are flat round caps when blinking (unchanged).

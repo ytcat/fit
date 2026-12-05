@@ -21,6 +21,28 @@ o.vertex_groups.clear()
 print('decimated', len(me.polygons))
 SOFT_Z = 1.52; SOFT_IT = int(os.environ.get('SOFT_IT', 6)); exec(open('/home/user/lion/ai/soften.py').read())
 
+# ---------- the painted chain left a ridge in the sculpt: relax it away (a real chain is added in dress2.py)
+from PIL import Image as _PI
+from scipy import ndimage as _ndi
+_c0 = np.asarray(_PI.open(W + 'col.png').convert('RGB'))[::-1].astype(np.float32) / 255; _TR = _c0.shape[0]
+_gm = (_c0[..., 0] > _c0[..., 2] + 0.07) & (_c0[..., 1] > _c0[..., 2] + 0.03) & (_c0 @ np.array((.3, .59, .11), np.float32) > 0.22)
+_gm = _ndi.binary_dilation(_gm, iterations=22)
+_uv = np.zeros((len(me.vertices), 2)); _ul = me.uv_layers[0].data
+for _l in me.loops:
+    _uv[_l.vertex_index] = _ul[_l.index].uv[:]
+_co = np.array([v.co[:] for v in me.vertices]); _ed = np.array([e.vertices[:] for e in me.edges])
+_w = _gm[np.clip((_uv[:, 1] * _TR).astype(int), 0, _TR - 1), np.clip((_uv[:, 0] * _TR).astype(int), 0, _TR - 1)] & (_co[:, 2] > 1.30) & (_co[:, 2] < 1.66) & (np.abs(_co[:, 0]) < 0.26)
+_w = _w.astype(np.float32)
+for _ in range(3):
+    _a = np.zeros(len(_co)); _n = np.zeros(len(_co)); np.add.at(_a, _ed[:, 0], _w[_ed[:, 1]]); np.add.at(_a, _ed[:, 1], _w[_ed[:, 0]]); np.add.at(_n, _ed[:, 0], 1); np.add.at(_n, _ed[:, 1], 1); _w = np.maximum(_w, 0.6 * _a / np.maximum(_n, 1))
+_P = _co.copy()
+for _ in range(30):
+    _acc = np.zeros_like(_P); _cnt = np.zeros(len(_P)); np.add.at(_acc, _ed[:, 0], _P[_ed[:, 1]]); np.add.at(_acc, _ed[:, 1], _P[_ed[:, 0]]); np.add.at(_cnt, _ed[:, 0], 1); np.add.at(_cnt, _ed[:, 1], 1)
+    _P = _P + 0.5 * _w[:, None] * (_acc / np.maximum(_cnt, 1)[:, None] - _P)
+for i, v in enumerate(me.vertices):
+    v.co = Vector(_P[i])
+me.update(); print('chain ridge relaxed on', int((_w > 0.3).sum()), 'verts')
+
 # ---------- materials ----------
 mat = me.materials[0]; mat.name = 'wolf'; nt = mat.node_tree; nt.nodes.clear()
 bs = nt.nodes.new('ShaderNodeBsdfPrincipled'); outn = nt.nodes.new('ShaderNodeOutputMaterial'); nt.links.new(bs.outputs[0], outn.inputs['Surface'])
@@ -41,10 +63,10 @@ me.materials.append(mm)
 # ---------- mouth atlas texture ----------
 from PIL import Image as PImage
 _rng = np.random.default_rng(3); _T = 512
-_bands = [((0.62, 0.36, 0.33), (0.86, 0.66, 0.58)),      # 0 gum
-          ((0.36, 0.10, 0.11), (0.80, 0.45, 0.43)),      # 1 palate / floor
-          ((0.05, 0.01, 0.01), (0.36, 0.09, 0.10)),      # 2 throat
-          ((0.50, 0.13, 0.15), (0.86, 0.40, 0.42)),      # 3 tongue
+_bands = [((0.012, 0.010, 0.012), (0.50, 0.20, 0.21)),      # 0 lip (black) -> gum
+          ((0.10, 0.025, 0.03), (0.56, 0.24, 0.25)),      # 1 palate / floor
+          ((0.02, 0.004, 0.005), (0.20, 0.05, 0.06)),      # 2 throat
+          ((0.42, 0.12, 0.15), (0.80, 0.36, 0.40)),      # 3 tongue
           ((0.62, 0.50, 0.32), (0.97, 0.95, 0.88))]      # 4 teeth (root -> tip)
 _im = np.zeros((_T, _T, 3), np.float32); _vv = np.linspace(0, 1, _T)[:, None, None]
 for _b, (_c0, _c1) in enumerate(_bands):
@@ -53,7 +75,7 @@ for _b, (_c0, _c1) in enumerate(_bands):
 _im += _rng.normal(0, 0.012, (_T, _T, 1)).astype(np.float32)
 PImage.fromarray((np.clip(_im, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)[::-1]).save(W + 'mouth.png')
 mtx = mm.node_tree.nodes.new('ShaderNodeTexImage'); mtx.image = bpy.data.images.load(W + 'mouth.png')
-mm.node_tree.links.new(mtx.outputs['Color'], mb.inputs['Base Color']); mb.inputs['Roughness'].default_value = 0.32
+mm.node_tree.links.new(mtx.outputs['Color'], mb.inputs['Base Color']); mb.inputs['Roughness'].default_value = 0.28
 mm.use_backface_culling = False
 
 
@@ -298,12 +320,12 @@ for side in (1, -1):
         r3.append(NV(p + d * min(0.045, 0.80 * L) + UP * (side * DEPTH * 1.25 * k * hfade), bone))
     want_c = lambda a: (inward(a.co)[0] * 0.6 - UP * side).normalized()
     for k in range(N - 1):
-        NF((r0[k], r0[k + 1], r1[k + 1], r1[k]), 0, (0.75, 0.75, 0.9, 0.9), -UP * side)
-        NF((r1[k], r1[k + 1], r2[k + 1], r2[k]), 1 if True else 0, (0.95, 0.95, 0.6 * FL, 0.6 * FL), want_c(r1[k]))
-        NF((r2[k], r2[k + 1], r3[k + 1], r3[k]), 1, (0.6 * FL, 0.6 * FL, 0.42 * FL, 0.42 * FL), want_c(r2[k]))
+        NF((r0[k], r0[k + 1], r1[k + 1], r1[k]), 0, (0.03, 0.03, 0.45, 0.45), -UP * side)
+        NF((r1[k], r1[k + 1], r2[k + 1], r2[k]), 0, (0.45, 0.45, 0.95, 0.95), want_c(r1[k]))
+        NF((r2[k], r2[k + 1], r3[k + 1], r3[k]), 1, (0.95 * FL, 0.95 * FL, 0.5 * FL, 0.5 * FL), want_c(r2[k]))
     for k in range(N // 2):
         a, b, c, d_ = r3[k], r3[k + 1], r3[N - 2 - k], r3[N - 1 - k]
-        dark = lambda v: 0.42 * FL * float(np.clip((HINGE_Y + 0.03 - v.co.y) / 0.24, 0.2, 1))
+        dark = lambda v: 0.5 * FL * float(np.clip((HINGE_Y + 0.03 - v.co.y) / 0.24, 0.2, 1))
         NF((a, b, c, d_), 1, (dark(a), dark(b), dark(c), dark(d_)), -UP * side)
     back[side] = [r0[0], r1[0], r2[0], r3[0], r3[N - 1], r2[N - 1], r1[N - 1], r0[N - 1]]
     # tooth sites: resample the lip chain by arc length
@@ -321,7 +343,7 @@ hwf = lambda y: float(np.interp(y, hw_y, np.maximum.accumulate(hw_x)))
 ys = np.linspace(HINGE_Y + 0.02, Y_TIP + 0.028, 10); rings = []
 for i, y in enumerate(ys):
     t = i / (len(ys) - 1); taper = float(np.sin(np.pi * np.clip(0.12 + 0.88 * t, 0, 1)) ** 0.5) if t > 0.75 else 1.0
-    w = max(0.010, (hwf(y) - 0.016) * 0.80 * taper); h = 0.007 * (1 - 0.5 * t)
+    w = max(0.010, (hwf(y) - 0.013) * 0.86 * taper); h = 0.013 * (1 - 0.45 * t)
     zf = fz(y) - 0.005 * 1.25 * float(np.clip((HINGE_Y - y) / 0.03, 0.25, 1)) - 0.002
     ring = []
     for a in np.linspace(0, np.pi, 9):
@@ -349,7 +371,7 @@ for side in (1, -1):
         big = 0.55 + 1.9 * can
         h = (0.0125 if side > 0 else 0.0105) * big * (0.9 + 0.2 * _rng.random())
         rad = 0.0034 + 0.16 * h
-        base = p + d * min(0.0085, 0.45 * L) + UP * (side * 0.002)
+        base = p + d * min(0.0105, 0.45 * L) + UP * (side * 0.0035)
         ax = (-UP * side + d * 0.22).normalized()
         t1 = ax.cross(Vector((0.3, 0.9, 0.1))).normalized(); t2 = ax.cross(t1)
         K = 7
