@@ -638,6 +638,13 @@
     const panel=afterBeat('first_brick',{...at,inGym:true});
     return !!panel;
   }
+  function resumeMarketEntry() {
+    if(!FWalk()?.marketArrived?.() || window.StoryScenes?.playing)return false;
+    const ctx=gameCtx();
+    // The story has not recorded a win. Resume at the existing interactive
+    // fight prompt instead of re-entering the heavyweight film or moving the save.
+    return before(ctx,'market_robber',{walked:true,missingFilm:true});
+  }
   function resumeFirstBrickGym() {
     const ctx=gameCtx(),g=ctx?.store.game(),outcome=g&&SF()?.firstBrick(g);
     if(!outcome)return false;
@@ -693,9 +700,18 @@
     }
     const go=async()=>{
       if(d?.kind==='talk'){const r=await recordStory(ctx,id);afterBeat(id,{ok:r.ok});return;}
-      if(!sc){launch(ctx,id,o);return;}
+      if(!sc){
+        if(marketPrelude)await coverWhile(async()=>{
+          const ready=await launch(ctx,id,o);
+          if(ready===false)before(ctx,id,{...o,walked:true,missingFilm:true});
+          else if(ready===true){await arenaPaint();window.gotrBoot?.checkpoint?.(null);}
+        });
+        else launch(ctx,id,o);
+        return;
+      }
       if(!marketPrelude)mark(sc);
       if(heading&&!heading.mark())return;
+      if(marketPrelude)window.gotrBoot?.checkpoint?.('market-entry');
       S.play(sc,{chapterHeading:heading?.text,outcome: SF().firstBrick(g) || undefined,onDone:result=>{
         if(result?.replaced)return;
         if(marketPrelude&&result?.error){
@@ -706,6 +722,7 @@
         if(marketPrelude)mark(sc);
         void coverWhile(async()=>{
           const ready=await launch(ctx,id,o);
+          if(marketPrelude&&ready===true)window.gotrBoot?.checkpoint?.(null);
           if(ready===false && (marketPrelude||d?.kind==='story_fight')) before(ctx,id,{...o,walked:true,missingFilm:true});
           else if(d?.kind==='story_fight'||d?.kind==='training'||s.boss) await arenaPaint();
         });
@@ -1468,5 +1485,5 @@
     rest.push(sofar);
     return { tiles: [], rest, quest, goal: null, primary: null, recap: null };
   }
-  window.AdventureOldTown = { coverHandoff, resumePreWalkFilm(){const w=FWalk()?.storyWalk?.(); return !!(w && needsWalkFilm(w.step) && walkGate(w.step));}, devSkipAction, devSkip, devSkipButton, mountStreetMissionControl:devSkipButton, mountDevSceneSkip, devMode, recordStory, storyFightStart, storyFightDone, playFilm, shop, before, resumeFirstBrickGym, resumeGymAfterFilm, afterBeat, chapterSummary, launch, closeBeat, onOpen, openingPending, chapterIntro, titleCard, chapterTitle, mountChapterHeading, SHORT, CH, BOSS, toastLog, reward, render, start, startFromStreet, bossStart, goalText, leave, defs: DEFS, get run() { return run; }, copy };
+  window.AdventureOldTown = { coverHandoff, resumeMarketEntry, resumePreWalkFilm(){const w=FWalk()?.storyWalk?.(); return !!(w && needsWalkFilm(w.step) && walkGate(w.step));}, devSkipAction, devSkip, devSkipButton, mountStreetMissionControl:devSkipButton, mountDevSceneSkip, devMode, recordStory, storyFightStart, storyFightDone, playFilm, shop, before, resumeFirstBrickGym, resumeGymAfterFilm, afterBeat, chapterSummary, launch, closeBeat, onOpen, openingPending, chapterIntro, titleCard, chapterTitle, mountChapterHeading, SHORT, CH, BOSS, toastLog, reward, render, start, startFromStreet, bossStart, goalText, leave, defs: DEFS, get run() { return run; }, copy };
 })();

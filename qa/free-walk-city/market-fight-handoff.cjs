@@ -7,6 +7,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   const mem=new Map(), store=new CareerStore({getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,String(v)),removeItem:k=>mem.delete(k)});
   const bag=process.argv.includes('--bag');
   const naturalIntro=process.argv.includes('--natural-intro');
+  const resumeEntry=process.argv.includes('--entry-reload')||process.argv.includes('--entry-legacy');
   const person=await store.withWrite(()=>store.create('Disposable Market Handoff'));
   for(const step of ['dream_arrival','dream_gym_talk','first_brick','clean_gym','night_shadow','night_bag','dream_apology',...(bag?['market_robber','buy_heavy_bag']:[])]){
     const m=A.missions.find(v=>v.id===step);
@@ -62,6 +63,30 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   });
   await wait(()=>DreamScenes.playing==='dream_market_robbery'&&DreamScenes.debug?.phase==='play',120000);
   assert.equal(await p.evaluate(()=>!!AdventureOldTown.run||window.mapDuringMarket),false,'start with the movie; never open a map or start the bout under it');
+  if(resumeEntry){
+    const evidence=await p.evaluate(()=>({id:ringfighterGame.store.current().id,coins:ringfighterGame.store.wallet().coins,
+      entry:FreeWalk.marketArrived(),kind:JSON.parse(sessionStorage.getItem('gotr.adventure.handoff')||'null')?.kind}));
+    assert.deepEqual(evidence,{id:person.id,coins:store.wallet().coins,entry:true,kind:'market-entry'});
+    const legacy=process.argv.includes('--entry-legacy');
+    if(legacy)await p.evaluate(()=>sessionStorage.removeItem('gotr.adventure.handoff'));
+    await p.reload({waitUntil:'domcontentloaded',timeout:75000});
+    if(legacy){
+      await p.locator('.first-menu [data-entry=adventure]').tap();
+      await p.locator('.first-menu [data-adventure-action=continue]').tap();
+    }
+    const fight=p.locator('#sfBeat .sf-beat-main');
+    await fight.waitFor({timeout:125000});
+    assert.equal(await p.evaluate(()=>StoryScenes.playing),null,'Continue cannot auto-replay the interrupted film');
+    await fight.tap();
+    await wait(()=>AdventureOldTown.run?.id==='market_robber'&&!!app.engine.arena.fightView,120000);
+    const saved=await p.evaluate(()=>({id:ringfighterGame.store.current().id,coins:ringfighterGame.store.wallet().coins,
+      wins:ringfighterGame.store.game().adventure.story.done.filter(x=>x==='market_robber').length,
+      home:!!document.querySelector('.first-menu[open],dialog.game-home[open]')}));
+    assert.deepEqual(saved,{id:person.id,coins:store.wallet().coins,wins:0,home:false});
+    assert.deepEqual(errors,[]);
+    console.log('PASS Market ring -> interrupted film -> same saved career and playable Fang',legacy?'legacy Continue':'reload checkpoint');
+    return;
+  }
   const introAt=Date.now();
   if(naturalIntro)await p.evaluate(()=>{
     const state=window.marketNaturalTrace={start:performance.now(),checkpoints:[]};

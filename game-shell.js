@@ -126,7 +126,9 @@
        }
      }
    }});
-   if(options.resumePosition&&!options.story&&!chapter1Return&&!first&&resumePaidBag(F))return;
+   if(options.resumePosition&&!options.story&&!chapter1Return&&!first){
+     if(window.AdventureOldTown?.resumeMarketEntry?.() || resumePaidBag(F))return;
+   }
    if(options.story||chapter1Return||first||!F?.available()||F.busy()&&!F.playing){renderStory();return;}
    if(window.AdventureOldTown?.resumePreWalkFilm?.())return;
    activity=false;F.open({start:'resume',resumePosition:options.resumePosition===true}).then(ok=>{if(!ok&&!activity&&!window.StoryScenes?.playing){F.close('quiet');renderStory();}},()=>{if(!activity&&!window.StoryScenes?.playing){F.close('quiet');renderStory();}});}
@@ -239,6 +241,7 @@
     for(let i=0;i<35&&!e.coach?.anatomy;i++)await new Promise(resolve=>setTimeout(resolve,150));
     if(current()?.id!==pid)return false;
     try{
+     if(repair==='market-entry'&&window.AdventureOldTown?.resumeMarketEntry?.())return true;
      if(repair==='brick'&&window.AdventureOldTown?.resumeFirstBrickGym?.())return true;
      if((repair==='bag'||repair==='prep')&&await window.AdventureOldTown?.resumeGymAfterFilm?.(repair))return true;
      if(repair==='fair'&&F?.storyWalk?.()?.step==='fair_kai')return !!await F.open({walk:'fair_kai',quality:'low'});
