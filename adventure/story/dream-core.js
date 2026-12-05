@@ -61,6 +61,7 @@
   // The opening uses the same player rig from the moving seat to the street.
   // Everything before the ground-path join is authored in the coach's frame.
   const BUS_WALK_START = 5.86, BUS_WALK_END = 7.30, BUS_WALK_PACE = 1.22; // metres per second on the deck
+  const DOOR_STRIDE = 1.30; // keep the vetted tread/curb contact phase at the end of the aisle
   const busRide = new WeakMap();
   function busRideFor(scene) {
     let ride = busRide.get(scene);
@@ -77,7 +78,11 @@
     const total = distances.at(-1), span = BUS_WALK_END - BUS_WALK_START;
     const duration = total/BUS_WALK_PACE + .30; // ease in from the seat and into the doorway
     const keys = [{ t:0, ...seat }, ...points.map((p,i)=>({ t:BUS_WALK_START+span*distances[i]/total, ...p }))];
-    ride = { city, stop, dir, keys, seat, offset:total-end.dist, stretch:duration/span, ramp:.30*span/duration };
+    // Choose an origin for the real walked distance, not a multiplier. Its
+    // derivative remains the deck pace, and at the doorway the original
+    // floor/tread/curb sequence receives exactly its authored gait phase.
+    const offset = Math.ceil((total-end.dist)/DOOR_STRIDE)*DOOR_STRIDE;
+    ride = { city, stop, dir, keys, seat, offset, phaseOrigin:end.dist+offset-total, stretch:duration/span, ramp:.30*span/duration };
     busRide.set(scene, ride);
     return ride;
   }
@@ -102,7 +107,7 @@
       const intoAisle=yawMix(seatYaw,toAisle,(t-BUS_WALK_START)/.080);
       const faceAlong=yawMix(intoAisle,along,(t-keys[2].t+.035)/.10);
       const yaw=yawMix(faceAlong,0,(t-keys[3].t+.06)/.15);
-      Object.assign(a,{x:q.x+bx-stop,y:q.y,z:q.z,walking:q.walking,dir:yaw,dist:q.dist,speed:q.speed/ride.stretch,
+      Object.assign(a,{x:q.x+bx-stop,y:q.y,z:q.z,walking:q.walking,dir:yaw,dist:q.dist+ride.phaseOrigin,speed:q.speed/ride.stretch,
         face:yaw,act:'idle',look:{yaw:0,pitch:-.04},arms:w>.01?{}:{R:'strap'},
         lean:.06+.04*w+.11*Math.sin(Math.PI*w),
         drop:lerp(city?.16:.23,city?.50:.41,w)*(1-EASE.smooth((t-6.80)/.50)),
