@@ -137,7 +137,7 @@
     if (count) window.GameModes?.place();
   }
   // The coach's call (call-core.js): the moves as big chips in order, done ones filled, a bar for the time left; ✓ / ✕ after each call.
-  const CALL_WORD = { straight: L('Straight', 'ישרה', 'Прямой'), hook: 'Hook', uppercut: 'Uppercut', slip: 'Slip', duck: L('Duck', 'התכופפות', 'Нырок') };
+  const CALL_WORD = { jab:L('Jab','Jab','Джеб'),cross:L('Cross','Cross','Кросс'),high_guard:L('High guard','הגנת ראש','Защита головы'),body_guard:L('Low guard','הגנת גוף','Защита корпуса'),straight: L('Straight', 'ישרה', 'Прямой'), hook: 'Hook', uppercut: 'Uppercut', slip: 'Slip', duck: L('Duck', 'התכופפות', 'Нырок') };
   // This is a contact requirement for the last displayed punch, not a fourth
   // input. The real touch pad never has a Power button or a charge gesture.
   const BAG_CALL = {
@@ -160,7 +160,7 @@
     box.dataset.key = key; box.replaceChildren(); box.dir = 'ltr';
     if (v.seq) {
       const row = mk('div', 'adv-calls-row');
-      v.seq.forEach((m, i) => { const w = CALL_WORD[m], c = mk('span', `adv-call adv-call-${m}${i < v.at ? ' adv-call-done' : i === v.at ? ' adv-call-now' : ''}`, (m === 'slip' ? '↑ ' : m === 'duck' ? '↓ ' : '') + (typeof w === 'string' ? term(w) : T(w))); row.append(c); }); // Slip/Duck chips carry the D-pad arrow that does them
+      v.seq.forEach((m, i) => { const w = CALL_WORD[m], c = mk('span', `adv-call adv-call-${m}${i < v.at ? ' adv-call-done' : i === v.at ? ' adv-call-now' : ''}`, (['slip','high_guard'].includes(m) ? '↑ ' : ['duck','body_guard'].includes(m) ? '↓ ' : '') + (typeof w === 'string' ? term(w) : T(w))); row.append(c); }); // Slip/Duck chips carry the D-pad arrow that does them
       const bar = mk('div', 'adv-calls-bar'), fill = mk('i'); fill.style.width = share; bar.append(fill); box.append(row, bar);
     } else if (v.flash) box.append(mk('div', 'adv-calls-flash ' + (v.flash.ok ? 'ok' : 'bad'), v.flash.ok ? '✓' : '✕'));
     if (v.power) {

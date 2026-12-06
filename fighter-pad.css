@@ -58,8 +58,8 @@
 .fp-btn[data-pad=uppercut]{width:calc(56px*var(--u));height:calc(56px*var(--u));right:calc(60px*var(--u));bottom:calc(66px*var(--u))}
 /* Each punch button has its own colour, the same as the coach's combo chips (adventure/story/story.css .adv-call-*):
    Straight red (filled), Hook orange, Uppercut yellow (ring, pressed fill and glow). */
-.fp-btn[data-pad=hook]{--fp-c:#ff8a1f;--fp-c2:#c45a00;--fp-line:rgb(255 138 31/.7)}
-.fp-btn[data-pad=uppercut]{--fp-c:#f5c02e;--fp-c2:#b07d00;--fp-line:rgb(245 192 46/.7)}
+.fp-btn[data-pad=hook]{--fp-c:#ff9f45;--fp-c2:#c45a00;--fp-line:rgb(255 138 31/.7)}
+.fp-btn[data-pad=uppercut]{--fp-c:#ffcf57;--fp-c2:#b07d00;--fp-line:rgb(245 192 46/.7)}
 .fp-btn[data-pad=hook],.fp-btn[data-pad=uppercut]{box-shadow:inset 0 0 0 calc(2.5px*var(--u)) var(--fp-line),inset 0 2px 1px rgb(255 255 255/.12),inset 0 -5px 10px rgb(0 0 0/.4),0 calc(6px*var(--u)) calc(16px*var(--u)) rgb(0 0 0/.5)}
 .fp-btn[data-pad=guard]{width:calc(56px*var(--u));height:calc(56px*var(--u));right:calc(3.5px*var(--u));bottom:calc(82.5px*var(--u));font-size:calc(10px*var(--u));gap:calc(1px*var(--u));
  box-shadow:inset 0 0 0 calc(2px*var(--u)) var(--gr-info-line,rgb(59 130 246/.55)),inset 0 2px 1px rgb(255 255 255/.12),inset 0 -5px 10px rgb(0 0 0/.4),0 calc(6px*var(--u)) calc(16px*var(--u)) rgb(0 0 0/.5)}
@@ -146,3 +146,122 @@ body.fighter-pad-on[data-fighter-pad=portrait] #burstTip,body.fighter-pad-on[dat
 .fp-btn[data-pad=hook]:not([data-pressed=true]) .fp-hands i[data-hand],.fp-btn[data-pad=uppercut]:not([data-pressed=true]) .fp-hands i[data-hand]{--gr-accent-text:var(--fp-c)}
 /* Slip (up) and Duck (down) are the defences: blue like their combo chips and the pressed D-pad */
 .fp-arrow[data-dir=up]:not([data-pressed=true]) .fp-ink svg,.fp-arrow[data-dir=down]:not([data-pressed=true]) .fp-ink svg,.fp-arrow[data-dir=up]:not([data-pressed=true]) .fp-cap,.fp-arrow[data-dir=down]:not([data-pressed=true]) .fp-cap{color:#5b9bff}
+
+/* Matched gamepad clusters: a compact cross and an equally sized diamond. */
+.fp-btn[hidden]{display:none}
+.fp-strike-face,.fp-strike-ink{display:contents}
+.fp-strike-glyph{display:none}
+.fighter-pad[data-split=true] {
+ --cluster:clamp(136px,41.6vw,172px);--button:clamp(60px,17.8vw,74px);
+ --hardware-edge:#626c79;--hardware-shadow:0 4px 7px rgb(0 0 0/.56),inset 0 1px 0 rgb(255 255 255/.20),inset 0 -3px #11151d;
+}
+.fighter-pad[data-split=true] :is(.fp-dpad,.fp-arc) {
+ width:var(--cluster);height:var(--cluster);
+ border:0;border-radius:0;background:none;box-shadow:none;
+}
+.fighter-pad[data-split=true] .fp-dpad::before,.fighter-pad[data-split=true] .fp-hub{display:none}
+.fighter-pad[data-split=true] :is(.fp-face,.fp-strike-face) {
+ position:absolute;inset:0;display:block;transform:none;
+}
+.fighter-pad[data-split=true] :where(.fp-face .fp-arrow,.fp-strike-face .fp-btn:not([hidden])) {
+ position:absolute;inset:auto;display:block;width:var(--button);height:var(--button);
+ box-sizing:border-box;margin:0;padding:0;min-width:0;min-height:0;
+ transform:none;overflow:hidden;border:1px solid var(--hardware-edge);
+ background:linear-gradient(158deg,#454c58,#2c333d 53%,#242a34);
+ box-shadow:var(--hardware-shadow);touch-action:none;
+}
+.fighter-pad[data-split=true] :is(.fp-face .fp-arrow,.fp-strike-face .fp-btn):focus-visible {
+ outline:0;box-shadow:inset 0 0 0 2px #fff,var(--hardware-shadow);
+}
+/* Real Blender bevels, faces and shadows, baked to small transparent WebPs.
+   These are merely the artwork: all semantic controls and hit targets stay native. */
+.fighter-pad[data-split=true] .fp-face [data-dir=up]{top:1px;left:50%;translate:-50% 0;--fp-key-art:url('./assets/controls/fight/up.webp')}
+.fighter-pad[data-split=true] .fp-face [data-dir=right]{right:1px;top:50%;translate:0 -50%;--fp-key-art:url('./assets/controls/fight/right.webp')}
+.fighter-pad[data-split=true] .fp-face [data-dir=left]{left:1px;top:50%;translate:0 -50%;--fp-key-art:url('./assets/controls/fight/left.webp')}
+.fighter-pad[data-split=true] .fp-face [data-dir=down]{bottom:1px;left:50%;translate:-50% 0;--fp-key-art:url('./assets/controls/fight/down.webp')}
+.fighter-pad[data-split=true] .fp-face .fp-ink{z-index:1;transform:translate(-50%,-52%);gap:1px}
+.fighter-pad[data-split=true] .fp-face .fp-arrow[data-dir=down] .fp-ink{flex-direction:column}
+.fighter-pad[data-split=true] .fp-face .fp-ink svg{width:calc(var(--button) * .35);height:calc(var(--button) * .35)}
+.fighter-pad[data-split=true] .fp-face .fp-arrow .fp-cap{color:#fff;font-size:clamp(9px,calc(var(--button) * .18),12px);text-shadow:0 1px 2px #0a0d13,0 0 3px #0a0d13}
+.fighter-pad[data-split=true] .fp-dpad[data-dir]{transform:none}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=uppercut]{top:1px;left:50%;translate:-50% 0;--fp-c:#ffe085;--fp-key-art:url('./assets/controls/fight/uppercut.webp')}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=cross]{right:1px;top:50%;translate:0 -50%;--fp-c:#ede0ff;--fp-key-art:url('./assets/controls/fight/cross.webp')}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=jab]{left:1px;top:50%;translate:0 -50%;--fp-c:#aaffdf;--fp-key-art:url('./assets/controls/fight/jab.webp')}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=hook]{bottom:1px;left:50%;translate:-50% 0;--fp-c:#ffd0b3;--fp-key-art:url('./assets/controls/fight/hook.webp')}
+.fighter-pad[data-split=true] :is(.fp-face .fp-arrow,.fp-strike-face .fp-btn:not([hidden])){
+ border:0;border-radius:0;background:none;overflow:visible;box-shadow:none;
+}
+.fighter-pad[data-split=true] .fp-strike-face .fp-btn:not([hidden]){color:var(--fp-c)}
+.fighter-pad[data-split=true] :is(.fp-face .fp-arrow,.fp-strike-face .fp-btn)::before{
+ content:"";position:absolute;inset:-4px -4px -5px;pointer-events:none;
+ background:var(--fp-key-art) center/100% 100% no-repeat;
+ filter:drop-shadow(0 2px 2px rgb(0 0 0/.68));transition:transform .08s,filter .10s;
+}
+.fighter-pad[data-split=true] :is(.fp-face .fp-arrow,.fp-strike-face .fp-btn)[data-pressed=true]:not([hidden]){transform:none;background:none;filter:none;box-shadow:none}
+.fighter-pad[data-split=true] :is(.fp-face .fp-arrow,.fp-strike-face .fp-btn)[data-pressed=true]::before{transform:translateY(2px) scale(.97);filter:brightness(1.26) drop-shadow(0 1px 1px #090c10)}
+.fighter-pad[data-split=true] .fp-strike-face .fp-btn[data-pressed=true] .fp-strike-ink{transform:translateY(2px)}
+.fighter-pad[data-split=true] .fp-face .fp-arrow[data-pressed=true] .fp-ink{transform:translate(-50%,-44%)}
+.fighter-pad[data-split=true] :is(.fp-face .fp-arrow,.fp-strike-face .fp-btn):is([data-active=true],[data-blocked=true])::before{filter:brightness(1.28) drop-shadow(0 1px 2px #090c10)}
+.fighter-pad[data-split=true] :is(.fp-face .fp-arrow,.fp-strike-face .fp-btn):focus-visible{outline:2px solid #fff;outline-offset:0;box-shadow:none}
+.fighter-pad[data-split=true] .fp-strike-ink {
+ display:flex;position:absolute;z-index:1;inset:2px 0 5px;align-items:center;justify-content:center;
+ flex-direction:column;gap:1px;pointer-events:none;
+}
+.fighter-pad[data-split=true] .fp-strike-glyph{display:block;width:calc(var(--button) * .36);height:calc(var(--button) * .36);flex:none;filter:drop-shadow(0 1px 1px #090c10)}
+.fp-strike-glyph svg{display:block;width:100%;height:100%}
+.fighter-pad[data-split=true] .fp-strike-ink .fp-label{
+ max-width:100%;color:#f9f6ff;font-size:clamp(10px,calc(var(--button) * .19),12px);font-weight:800;line-height:1;letter-spacing:-.025em;text-shadow:0 1px 2px #05070b,0 0 2px #05070b;
+}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=uppercut] .fp-label{font-size:clamp(9px,calc(var(--button) * .17),11px)}
+.fighter-pad[data-split=true] .fp-strike-ink .fp-hands{display:none}
+.fighter-pad[data-split=true] .fp-strike-ink .fp-key{position:absolute;top:0;right:0;min-width:12px;height:12px;font-size:8px;line-height:10px;opacity:.85}
+@media (prefers-reduced-motion:reduce){.fighter-pad[data-split=true] :is(.fp-face .fp-arrow,.fp-strike-face .fp-btn)::before{transition:none}}
+/* Give Burst/Super their own lane above the gap, not between the bigger
+   lateral keys. Landscape retains the compact controls for vertical room. */
+@media (max-width:555px) and (orientation:portrait){
+ .fighter-pad[data-split=true] .fp-skills{position:absolute;width:114px;right:calc(50vw - 8px*var(--u) - env(safe-area-inset-right,0px) - 57px);bottom:calc(var(--cluster) * .79);gap:4px}
+ .fighter-pad[data-split=true] .fp-burst-slot .burst-control{min-height:48px;font-size:11px}
+ .fighter-pad[data-split=true] .fp-finisher{min-height:46px}
+}
+.fighter-pad[data-split=true][data-layout=short]{--cluster:160px;--button:55px}
+.fp-arrow[data-blocked=true]{box-shadow:inset 0 0 0 2px #9fd3ff,0 0 12px rgb(159 211 255/.75)}
+
+/* A continuous cast-metal backplate. Two nested surfaces create the
+   same visible, cut outline at left and right; there is no square housing. */
+.fighter-pad[data-split=true] :is(.fp-face,.fp-strike-face){
+ --fp-backplate:polygon(37% 3%,63% 3%,72% 14%,73% 27%,86% 29%,98% 38%,98% 62%,86% 72%,73% 73%,72% 86%,63% 97%,37% 97%,28% 86%,27% 73%,14% 72%,2% 62%,2% 38%,14% 29%,27% 27%,28% 14%);
+}
+.fighter-pad[data-split=true] :is(.fp-face,.fp-strike-face)::before,
+.fighter-pad[data-split=true] :is(.fp-face,.fp-strike-face)::after{
+ content:"";position:absolute;pointer-events:none;z-index:0;clip-path:var(--fp-backplate);
+}
+.fighter-pad[data-split=true] :is(.fp-face,.fp-strike-face)::before{
+ inset:2.8%;
+ background:linear-gradient(138deg,#a3b1bf,#5c6b7e 41%,#253344 67%,#73849a 90%,#1c2736);
+}
+.fighter-pad[data-split=true] :is(.fp-face,.fp-strike-face)::after{
+ inset:4.1%;
+ background:radial-gradient(circle at 50% 50%,#425774 0 9%,transparent 9.4%),linear-gradient(138deg,#536781,#35465f 42%,#2a364b 64%,#364e66 92%,#293549);
+}
+.fighter-pad[data-split=true] :is(.fp-face .fp-arrow,.fp-strike-face .fp-btn){z-index:1}
+.fighter-pad[data-split=true] .fp-strike-face .fp-btn{clip-path:circle(50%)}
+.fighter-pad[data-split=true] .fp-face .fp-arrow{clip-path:polygon(12% 6%,88% 6%,100% 18%,100% 82%,88% 94%,12% 94%,0 82%,0 18%)}
+.fighter-pad[data-split=true] :is(.fp-face .fp-arrow,.fp-strike-face .fp-btn)::before{inset:-3px -3px -4px}
+.fighter-pad[data-split=true] .fp-face .fp-ink svg{width:calc(var(--button) * .41);height:calc(var(--button) * .38);transform:none}
+.fighter-pad[data-split=true] .fp-face [data-dir=up] .fp-ink svg,.fighter-pad[data-split=true] .fp-face [data-dir=down] .fp-ink svg{color:#dbedff}
+.fighter-pad[data-split=true] .fp-strike-glyph{width:calc(var(--button) * .49);height:calc(var(--button) * .43)}
+.fighter-pad[data-split=true] .fp-strike-ink{inset:0 3px 3px;gap:1px}
+.fighter-pad[data-split=true] .fp-face .fp-ink{width:93%;gap:2px}
+.fighter-pad[data-split=true] :is(.fp-cap,.fp-label){font-weight:850;text-align:center;letter-spacing:0}
+.fighter-pad[data-split=true] .fp-face .fp-arrow .fp-cap{max-width:100%;white-space:normal;font-size:clamp(9px,calc(var(--button) * .158),12px);line-height:1.05}
+.fighter-pad[data-split=true] .fp-strike-ink .fp-label{font-size:clamp(11px,calc(var(--button) * .188),14px)}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=uppercut] .fp-label{font-size:clamp(10px,calc(var(--button) * .165),13px)}
+@media (max-width:555px) and (orientation:portrait){
+ .fighter-pad[data-split=true]{--controller-inset:clamp(10px,calc(10px + (100vw - 320px) * .13),22px)}
+ .fighter-pad[data-split=true] .fp-left{left:calc(var(--controller-inset) + env(safe-area-inset-left,0px))}
+ .fighter-pad[data-split=true] .fp-right{right:calc(var(--controller-inset) + env(safe-area-inset-right,0px))}
+ .fighter-pad[data-split=true] .fp-skills{bottom:calc(var(--cluster) + 4px);right:calc(50vw - var(--controller-inset) - env(safe-area-inset-right,0px) - 57px)}
+}
+.fighter-pad[data-split=true][data-layout=short]{--cluster:161px;--button:60px}
+
+.fighter-pad[data-split=true] .fp-face :is([data-dir=up],[data-dir=down]) .fp-cap{max-width:78%;font-size:clamp(9px,calc(var(--button) * .148),11px)}
