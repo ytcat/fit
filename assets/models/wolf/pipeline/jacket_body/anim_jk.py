@@ -80,7 +80,7 @@ def solve(frame, extra=None, yaws=None, k=0):
     cp = HEAD['Hips'] + dh; chain = ['Hips', 'Spine', 'Chest', 'Neck', 'Head']
     for a_, b_ in zip(chain, chain[1:]):
         cp = cp + (cq(frame[SRC[a_]]) @ REST[a_]) @ (REST[a_].inverted() @ (HEAD[b_] - HEAD[a_]))
-    hq = cq(frame['head']); SN0 = cp + hq @ (Vector((0, -.16, 1.74)) - HEAD['Head']); SN1 = cp + hq @ (Vector((0, -.28, 1.74)) - HEAD['Head'])
+    hq = cq(frame['head']); SN0 = cp + hq @ (Vector((0, -.16, 1.75)) - HEAD['Head']); SN1 = cp + hq @ (Vector((0, -.32, 1.72)) - HEAD['Head'])
     for n in ORDER:
         p = PARENT[n]; rel = (REST[p].inverted() @ REST[n]) if p else REST[n]
         Pw = Wd[p] if p else Quaternion()
@@ -115,9 +115,24 @@ def solve(frame, extra=None, yaws=None, k=0):
                 pole = cv(P3('elbow' + ls) - P3('arm' + ls))
                 sa = SN1 - SN0; tt = max(0, min(1, (T - SN0).dot(sa) / sa.length_squared)); cpt = SN0 + sa * tt; dv = T - cpt
                 if dv.length < SNR:
-                    sd = 1 if side == 'L' else -1; dv = dv + Vector((sd * .08, 0, -.05))     # prefer out to its own side and down
+                    sd = 1 if side == 'L' else -1; dv = dv + Vector((sd * float(os.environ.get('SN_SIDE', .08)), 0, -.05))     # prefer out to its own side and down
                     T = cpt + dv.normalized() * (SNR - (SNR - min(SNR, dv.length)) * .15) if dv.length > 1e-4 else T
             K, T2 = two_bone(pos[n], T, LEN(n, c1), LEN(c1, c2), pole)
+            if base == 'UpperArm':                            # keep forearm + fist (not only the wrist) clear of the snout
+                sa = SN1 - SN0; sd = 1 if side == 'L' else -1
+                for _it in range(6):
+                    fd = (T2 - K).normalized(); worst = None
+                    for s_ in [i / 8 for i in range(4, 9)] + [1.04, 1.08, 1.12]:
+                        q = K + (T2 - K) * s_ if s_ <= 1 else T2 + fd * (s_ - 1) / .12 * float(os.environ.get('FIST_L', .10))
+                        tt = max(0, min(1, (q - SN0).dot(sa) / sa.length_squared)); d = q - (SN0 + sa * tt)
+                        if worst is None or d.length < worst[0]:
+                            worst = (d.length, d)
+                    need = float(os.environ.get('CLR', .085)) - worst[0]
+                    if need <= 0:
+                        break
+                    dv = worst[1] + Vector((sd * .06, 0, -.03))
+                    T = T + dv.normalized() * (need + .01)
+                    K, T2 = two_bone(pos[n], T, LEN(n, c1), LEN(c1, c2), pole)
             cur = Wn @ (REST[n].inverted() @ (HEAD[c1] - HEAD[n])); Wn = cur.rotation_difference(K - pos[n]) @ Wn
             Wl = cq(frame[SRC[c1]]) @ ALIGN[c1] @ REST[c1]
             cur = Wl @ (REST[c1].inverted() @ (HEAD[c2] - HEAD[c1])); forced[c1] = cur.rotation_difference(T2 - K) @ Wl

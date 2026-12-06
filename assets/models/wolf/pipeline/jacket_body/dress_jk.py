@@ -1,17 +1,29 @@
-"""bpy: jacket wolf - tail bones + tail on the rigged dressed body. reads jk/rig.blend, writes jk/outfit.blend"""
-import bpy, bmesh, numpy as np, json
+"""bpy: jacket wolf v9 - jointed black leather gloves (finger bones), real gold chains, tail coming out from under the jacket hem.
+reads jk/rig.blend, writes jk/outfit.blend and jk/hand_axes.json"""
+import bpy, bmesh, numpy as np, json, sys
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 from PIL import Image
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import dijkstra
+from scipy.spatial import cKDTree
+from scipy.ndimage import gaussian_filter1d
+sys.path.insert(0, '/home/user/lion/ai')
+import hands as HN
 W = '/home/user/wolf/ai/jk/'
 bpy.ops.wm.open_mainfile(filepath=W + 'rig.blend')
-o = bpy.data.objects['Wolf']; arm = bpy.data.objects['Armature']
-N = 512; rng = np.random.default_rng(3); fy = np.fft.fftfreq(N)[:, None]; fx = np.fft.fftfreq(N)[None, :]
-def noise(su, sv):
-    F = np.fft.fft2(rng.standard_normal((N, N))) * np.exp(-2 * np.pi ** 2 * ((fx * su) ** 2 + (fy * sv) ** 2)); n = np.real(np.fft.ifft2(F)); return n / n.std()
-n = 0.55 * noise(16, 1.3) + 0.35 * noise(45, 7) + 0.25 * noise(4, 0.9)
-fur = np.array((0.20, 0.196, 0.196)) ** 2.2
-im = fur[None, None] * (1 + 0.22 * n[..., None])
-Image.fromarray((np.clip(im, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)).save(W + 'handfur.png')
+sc = bpy.context.scene
+o = bpy.data.objects['Wolf']; me = o.data; arm = bpy.data.objects['Armature']
+ss = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+
+
+def flat(name, rgb, rough, metallic=0.0):
+    m = bpy.data.materials.new(name); m.use_nodes = True; bs = m.node_tree.nodes['Principled BSDF']
+    bs.inputs['Base Color'].default_value = (*rgb, 1); bs.inputs['Roughness'].default_value = rough; bs.inputs['Metallic'].default_value = metallic
+    m.use_backface_culling = False
+    return m
+
+
 def texmat(name, colpng, rough, nrmpng=None, bump=1.0, metallic=0.0):
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; bs = nt.nodes['Principled BSDF']; bs.inputs['Roughness'].default_value = rough; bs.inputs['Metallic'].default_value = metallic
     tc = nt.nodes.new('ShaderNodeTexImage'); tc.image = bpy.data.images.load(colpng); nt.links.new(tc.outputs['Color'], bs.inputs['Base Color'])
@@ -22,8 +34,165 @@ def texmat(name, colpng, rough, nrmpng=None, bump=1.0, metallic=0.0):
     return m
 
 
+def hand_frame(S):
+    sg = 1 if S == 'L' else -1; hb = arm.data.bones['Hand.' + S]; H = hb.head_local.copy(); u = (hb.tail_local - H).normalized()
+    v = Vector((0, -1, 0)); v = (v - u * v.dot(u)).normalized(); n = Vector((-sg, 0, 0)); n = (n - u * n.dot(u) - v * n.dot(v)).normalized()
+    return np.array(H[:]), np.array([u[:], v[:], n[:]]).T
+
+
+# ---------- 1. the sculpted open gloves are cut off with a clean plane just above the wrist
+co = np.array([v.co[:] for v in me.vertices]); ed = np.array([e.vertices[:] for e in me.edges])
+w_ = np.linalg.norm(co[ed[:, 0]] - co[ed[:, 1]], axis=1)
+G = coo_matrix((np.r_[w_, w_], (np.r_[ed[:, 0], ed[:, 1]], np.r_[ed[:, 1], ed[:, 0]])), shape=(len(co), len(co))).tocsr()
+CUT = float(__import__('os').environ.get('CUT', 0.012))
+for S, sg in (('L', 1), ('R', -1)):
+    cand = np.nonzero((co[:, 0] * sg > 0.33) & (co[:, 2] < 1.0) & (co[:, 2] > 0.66))[0]; seed = cand[np.argmin(co[cand, 2])]
+    geo = dijkstra(G, indices=int(seed))
+    fb = arm.data.bones['Forearm.' + S]; f = (fb.tail_local - fb.head_local).normalized(); pco = arm.data.bones['Hand.' + S].head_local - f * CUT
+    bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table()
+    near = {v for v in bm.verts if geo[v.index] < 0.62 and v.co.x * sg > 0.25}
+    g = [x for x in bm.faces if all(v in near for v in x.verts)]
+    g = list({e for x in g for e in x.edges}) + list({v for x in g for v in x.verts}) + g
+    bmesh.ops.bisect_plane(bm, geom=g, dist=1e-5, plane_co=pco, plane_no=f, clear_outer=True, clear_inner=False)
+    # loose bits below the plane that were not reached (fingers touching nothing else): remove by connectivity
+    bm.verts.ensure_lookup_table(); seen = set(); comps = []
+    for v in bm.verts:
+        if v in seen: continue
+        st = [v]; comp = []; seen.add(v)
+        while st:
+            x = st.pop(); comp.append(x)
+            for e in x.link_edges:
+                y = e.other_vert(x)
+                if y not in seen: seen.add(y); st.append(y)
+        comps.append(comp)
+    comps.sort(key=len)
+    bmesh.ops.delete(bm, geom=[v for c in comps[:-1] for v in c if len(c) < 5000 and not any(fc.material_index == 1 for fc in v.link_faces)], context='VERTS')
+    bm.to_mesh(me); bm.free(); me.update()
+    co = np.array([v.co[:] for v in me.vertices]); ed = np.array([e.vertices[:] for e in me.edges])
+    w_ = np.linalg.norm(co[ed[:, 0]] - co[ed[:, 1]], axis=1)
+    G = coo_matrix((np.r_[w_, w_], (np.r_[ed[:, 0], ed[:, 1]], np.r_[ed[:, 1], ed[:, 0]])), shape=(len(co), len(co))).tocsr()
+
+# cuff: turn the cut edge inward (a lining band), so the open sleeve end has a rolled edge, not a paper-thin rim
+bm = bmesh.new(); bm.from_mesh(me); holes = {}
+for S, sg in (('L', 1), ('R', -1)):
+    fb = arm.data.bones['Forearm.' + S]; f = (fb.tail_local - fb.head_local).normalized(); H = arm.data.bones['Hand.' + S].head_local
+    be = [e for e in bm.edges if e.is_boundary and all((v.co - H).length < 0.16 for v in e.verts)]
+    vs = list({v for e in be for v in e.verts}); P = np.array([v.co[:] for v in vs]); c = P.mean(0)
+    r = float(np.percentile(np.linalg.norm(P - c, axis=1), 95))
+    ex = bmesh.ops.extrude_edge_only(bm, edges=be); nv = [x for x in ex['geom'] if isinstance(x, bmesh.types.BMVert)]
+    for v in nv:
+        d = Vector(c) - v.co; v.co = v.co + d * 0.22 - f * 0.018
+    Hh, M = hand_frame(S); fn = np.array(f[:])
+    p0 = (c - fn * 0.012 - Hh) @ M
+    holes[S] = (tuple(p0), r * 0.62)
+    print('cuff', S, 'centre', np.round(c, 3), 'r', round(r, 3), 'boundary edges', len(be))
+bm.to_mesh(me); bm.free(); me.update()
+
+# ---------- 2. jointed gloves: shared procedural hand (finger bones Fingers1-3 / Thumb1-2), black leather
+glove = (0.016, 0.016, 0.018)
+hands, bands = HN.make_hands(arm, o, 'Wolf', W, glove, (0.026, 0.026, 0.029), band_rgb=(0.05, 0.05, 0.05), holes=holes, claw_rgb=(0.20, 0.19, 0.18), SC=float(__import__('os').environ.get('HSC', 1.12)))
+bpy.data.objects.remove(bands)
+hands.name = 'Wolf_Gloves'; hands.data.name = 'Wolf_Gloves'
+# leather: fine pebble grain normal map in the hands' UV, low roughness
+N = 512; rng = np.random.default_rng(9)
+from scipy import ndimage
+peb = np.abs(ndimage.gaussian_filter(rng.standard_normal((N, N)), 1.3, mode='wrap')); peb = (peb - peb.mean()) / peb.std()
+wr = ndimage.gaussian_filter(rng.standard_normal((N, N)), (2, 14), mode='wrap'); wr /= wr.std()
+hh = -0.6 * peb + 0.5 * wr
+gx = np.roll(hh, -1, 1) - np.roll(hh, 1, 1); gy = np.roll(hh, -1, 0) - np.roll(hh, 1, 0)
+nm = np.stack([-gx * 0.25, -gy * 0.25, np.ones_like(hh)], -1); nm /= np.linalg.norm(nm, axis=-1, keepdims=True)
+Image.fromarray(((nm * .5 + .5) * 255).astype(np.uint8)).save(W + 'glove_nrm.png')
+im = np.asarray(Image.open(W + 'hands.png').convert('RGB')).astype(np.float32) / 255
+gl = np.asarray(Image.open(W + 'hands.png').convert('RGB')).copy()
+T_ = 64; at = np.zeros((T_, T_, 3), np.float32)
+for k_, c_ in enumerate((glove, (0.022, 0.022, 0.025), (0.20, 0.19, 0.18), glove)):
+    at[:, k_ * T_ // 4:(k_ + 1) * T_ // 4] = np.array(c_)
+Image.fromarray((np.clip(at, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)).save(W + 'gloves.png')
+mat = texmat('wolf_gloves', W + 'gloves.png', 0.40, W + 'glove_nrm.png', 0.35)
+nt = mat.node_tree; tc = [n_ for n_ in nt.nodes if n_.type == 'TEX_IMAGE' and 'nrm' in n_.image.name][0]
+uvn = nt.nodes.new('ShaderNodeTexCoord'); mp = nt.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (6, 6, 1)
+nt.links.new(uvn.outputs['UV'], mp.inputs['Vector']); nt.links.new(mp.outputs['Vector'], tc.inputs['Vector'])
+hands.data.materials.clear(); hands.data.materials.append(mat)
+print('gloves', len(hands.data.polygons), 'tris')
+
+# ---------- 3. gold chains: two curb chains on the tank, under the lapels at the sides, under the collar at the back
+fb_ = [list(p.vertices) for p in me.polygons if p.material_index == 0]
+bvh = BVHTree.FromPolygons([v.co[:] for v in me.vertices], fb_)
+gold = flat('gold', (1.0, 0.72, 0.30), 0.22, 1.0)
+kd = cKDTree(co); names = [g.name for g in o.vertex_groups]
+allow = [i for i, n in enumerate(names) if n.split('.')[0] in ('Chest', 'Neck', 'Spine')]
+Wv = np.zeros((len(me.vertices), len(names)), np.float32)
+for v in me.vertices:
+    for g in v.groups:
+        Wv[v.index, g.group] = g.weight
+
+
+def chain(name, zb, zf, pitch, a_, b_, r_, lift):
+    C = np.array((0.0, 0.03)); N_ = 360; ph = np.linspace(0, 2 * np.pi, N_, endpoint=False)
+    zc = zb + (zf - zb) * ((1 + np.cos(ph)) / 2) ** 1.15
+    el = np.radians(20) * (1 - np.cos(ph)) / 2 + np.radians(28) * np.abs(np.sin(ph)) ** 1.2
+    pts = []; push = []
+    for i in range(N_):
+        dd = Vector((np.sin(ph[i]) * np.cos(el[i]), -np.cos(ph[i]) * np.cos(el[i]), np.sin(el[i])))
+        org = Vector((C[0], C[1], zc[i] - 0.05 * np.abs(np.sin(ph[i])))); hit = bvh.ray_cast(org, dd)
+        pts.append(np.array(hit[0]) + np.array(dd) * lift if hit[0] is not None else np.full(3, np.nan))
+    Pp = np.array(pts); ok = ~np.isnan(Pp[:, 0])
+    rr = np.linalg.norm(Pp[:, :2] - C[None], axis=1); far = ok & (rr > 0.16)
+    Pp[far, :2] = C[None] + (Pp[far, :2] - C[None]) * (0.16 / rr[far])[:, None]
+    for j in range(3):
+        Pp[:, j] = gaussian_filter1d(np.interp(np.arange(N_), np.nonzero(ok)[0], Pp[ok, j], period=N_), 4, mode='wrap')
+    # hidden where the lapels or the collar lie on top: sink those parts into the body
+    sink = np.maximum(ss(np.abs(Pp[:, 0]), 0.080, 0.110), ss(Pp[:, 1], 0.0, 0.05))
+    radial = np.stack([np.sin(ph), -np.cos(ph), np.zeros(N_)], 1)
+    Pp = Pp - radial * (0.016 * sink)[:, None]
+    seg = np.linalg.norm(np.roll(Pp, -1, 0) - Pp, axis=1); s = np.r_[0, np.cumsum(seg)]; L = s[-1]; n = int(round(L / pitch)); n += n % 2
+    sv = np.arange(n) * L / n; Pc = np.stack([np.interp(sv, s, np.r_[Pp[:, j], Pp[0, j]]) for j in range(3)], 1); phc = np.interp(sv, s, np.r_[ph, 2 * np.pi])
+    verts = []; faces = []; NU, NVv = 12, 6
+    for i in range(n):
+        T = Pc[(i + 1) % n] - Pc[i - 1]; T /= np.linalg.norm(T); Nn = np.array((np.sin(phc[i]), -np.cos(phc[i]), 0.25)); Nn -= T * Nn.dot(T); Nn /= np.linalg.norm(Nn); B = np.cross(T, Nn)
+        M = B if i % 2 == 0 else Nn; O = Nn if i % 2 == 0 else -B; cen = Pc[i] + Nn * (0.0 if i % 2 == 0 else r_ * 1.3); base = len(verts)
+        for u in np.linspace(0, 2 * np.pi, NU, endpoint=False):
+            c = T * a_ * np.cos(u) + M * b_ * np.sin(u); rad = T * b_ * np.cos(u) + M * a_ * np.sin(u); rad /= np.linalg.norm(rad)
+            for v_ in np.linspace(0, 2 * np.pi, NVv, endpoint=False):
+                verts.append(tuple(cen + c + r_ * (np.cos(v_) * rad + np.sin(v_) * O)))
+        for u in range(NU):
+            for v_ in range(NVv):
+                a0 = base + u * NVv + v_; a1 = base + u * NVv + (v_ + 1) % NVv; b0 = base + ((u + 1) % NU) * NVv + v_; b1 = base + ((u + 1) % NU) * NVv + (v_ + 1) % NVv
+                faces.append((a0, b0, b1, a1))
+    m = bpy.data.meshes.new(name); m.from_pydata(verts, [], faces); m.update(); m.uv_layers.new(name='UVMap')
+    ob = bpy.data.objects.new(name, m); sc.collection.objects.link(ob); m.materials.append(gold)
+    for p in m.polygons: p.use_smooth = True
+    # each link moves as one piece with the weights of the body under its centre (chest / neck / spine only)
+    per = NU * NVv; _, ii = kd.query(Pc, k=6); wl = Wv[ii].mean(1)[:, allow]; wl /= np.maximum(wl.sum(1, keepdims=True), 1e-6)
+    gs = [ob.vertex_groups.new(name=names[a]) for a in allow]
+    for li in range(n):
+        for k, g in enumerate(gs):
+            if wl[li, k] > 0.005: g.add(list(range(li * per, (li + 1) * per)), float(wl[li, k]), 'REPLACE')
+    ob.parent = arm; ob.modifiers.new('Armature', 'ARMATURE').object = arm
+    print(name, 'links', n, 'length', round(L, 3))
+    return ob
+
+
+ch1 = chain('Wolf_Chain', 1.665, 1.540, 0.0150, 0.0112, 0.0062, 0.0024, 0.0085)
+ch2 = chain('Wolf_Chain2', 1.650, 1.505, 0.0128, 0.0096, 0.0054, 0.0021, 0.0090)
+bpy.ops.object.select_all(action='DESELECT'); ch2.select_set(True); ch1.select_set(True); bpy.context.view_layer.objects.active = ch1; bpy.ops.object.join()
+
+# ---------- 4. tail: comes out from under the jacket hem (no hole in the trousers needed)
+N = 512; rng = np.random.default_rng(3); fy = np.fft.fftfreq(N)[:, None]; fx = np.fft.fftfreq(N)[None, :]
+def noise(su, sv):
+    F = np.fft.fft2(rng.standard_normal((N, N))) * np.exp(-2 * np.pi ** 2 * ((fx * su) ** 2 + (fy * sv) ** 2)); n = np.real(np.fft.ifft2(F)); return n / n.std()
+n = 0.55 * noise(16, 1.3) + 0.35 * noise(45, 7) + 0.25 * noise(4, 0.9)
+fur = np.array((0.17, 0.168, 0.172)) ** 2.2
+im = fur[None, None] * (1 + 0.30 * n[..., None])
+Image.fromarray((np.clip(im, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)).save(W + 'handfur.png')
+hgt = 0.5 + 0.5 * np.tanh(0.8 * (0.6 * noise(40, 1.1) + 0.4 * noise(90, 3)))
+gx = np.roll(hgt, -1, 1) - np.roll(hgt, 1, 1); gy = np.roll(hgt, -1, 0) - np.roll(hgt, 1, 0)
+tn_ = np.stack([-gx * 2, -gy * 2, np.ones_like(hgt)], -1); tn_ /= np.linalg.norm(tn_, axis=-1, keepdims=True)
+Image.fromarray(((tn_ * .5 + .5) * 255).astype(np.uint8)).save(W + 'tailfur_nrm.png')
+
+
 def wolf_tail():
-    TP = [Vector(p) for p in ((0, 0.205, 1.00), (0, 0.320, 0.935), (0, 0.420, 0.845), (0, 0.495, 0.735), (0, 0.540, 0.615), (0, 0.555, 0.50))]
+    TP = [Vector(p) for p in ((0, 0.200, 1.065), (0, 0.300, 1.000), (0, 0.400, 0.900), (0, 0.475, 0.780), (0, 0.520, 0.660), (0, 0.535, 0.545))]
     bpy.ops.object.select_all(action='DESELECT'); arm.select_set(True); bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode='EDIT')
     for i in range(5):
         b = arm.data.edit_bones.new('Tail%d' % (i + 1)); b.head = TP[i]; b.tail = TP[i + 1]; b.roll = 0; b.parent = arm.data.edit_bones['Hips' if i == 0 else 'Tail%d' % i]; b.use_connect = i > 0
@@ -34,7 +203,7 @@ def wolf_tail():
     for i in range(NS + 1):
         t = i / NS; s_ = -0.03 + t * (LEN + 0.03); k = int(np.clip(np.searchsorted(cum, s_) - 1, 0, 4)); f = (s_ - cum[k]) / (cum[k + 1] - cum[k])
         c = TP[k] + (TP[k + 1] - TP[k]) * f; ax = (TP[k + 1] - TP[k]).normalized()
-        if 0 < k < 4 or (k == 0 and f > 0.5) or (k == 4 and f < 0.5):       # round the corners of the bone chain
+        if 0 < k < 4 or (k == 0 and f > 0.5) or (k == 4 and f < 0.5):
             k2 = k + (1 if f > 0.5 else -1); ax = (ax * (1 - abs(f - 0.5)) + (TP[min(k2, 4) + 1] - TP[min(k2, 4)]).normalized() * abs(f - 0.5)).normalized() if 0 <= k2 <= 4 else ax
         r = 0.030 + 0.050 * float(np.sin(np.pi * min(1.0, t / 0.62) * 0.5)) if t < 0.62 else 0.080 * float(np.cos(0.5 * np.pi * (t - 0.62) / 0.38) ** 0.75) + 0.002
         e1 = ax.cross(Vector((1, 0, 0))).normalized(); e2 = ax.cross(e1); ring = []
@@ -42,7 +211,7 @@ def wolf_tail():
             a = 2 * np.pi * j / NA
             clump = 1 + 0.10 * np.sin(5 * a + ph[0] + 9 * t) * np.sin(13 * t + ph[1]) + 0.07 * np.sin(9 * a + ph[2] - 17 * t) + 0.05 * np.sin(3 * a + ph[3] + 5 * t)
             ring.append(bm.verts.new(c + (e1 * np.cos(a) + e2 * np.sin(a)) * r * clump * (0.86 if abs(np.sin(a)) > 0.7 else 1.0)))
-        rings.append(ring); w = np.zeros(5); w[k] = 1 - max(0.0, f - 0.5); 
+        rings.append(ring); w = np.zeros(5); w[k] = 1 - max(0.0, f - 0.5)
         if f > 0.5 and k < 4: w[k + 1] = f - 0.5
         if f < 0.5 and k > 0: w[k - 1] = 0.5 - f; w[k] = 0.5 + f
         W8.append(w / w.sum())
@@ -57,8 +226,8 @@ def wolf_tail():
             fc = bm.faces.new((ring[j], ring[(j + 1) % NA], cv)); fc.smooth = True
             for l in fc.loops: l[uvl].uv = (LEN / 0.14 * max(sgn, 0), 0.5)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); bmesh.ops.triangulate(bm, faces=bm.faces[:])
-    m = bpy.data.meshes.new('Wolf_Tail'); bm.to_mesh(m); bm.free(); T = bpy.data.objects.new('Wolf_Tail', m); bpy.context.scene.collection.objects.link(T)
-    m.materials.append(texmat('wolf_tail', W + 'handfur.png', 0.92))
+    m = bpy.data.meshes.new('Wolf_Tail'); bm.to_mesh(m); bm.free(); T = bpy.data.objects.new('Wolf_Tail', m); sc.collection.objects.link(T)
+    m.materials.append(texmat('wolf_tail', W + 'handfur.png', 0.9, W + 'tailfur_nrm.png', 0.8))
     gs = [T.vertex_groups.new(name='Tail%d' % (i + 1)) for i in range(5)]
     for i, ring in enumerate(rings):
         for j in range(NA):
@@ -68,7 +237,8 @@ def wolf_tail():
         gs[b].add([(NS + 1) * NA + (0 if b == 0 else 1)], 1.0, 'REPLACE')
     T.parent = arm; T.modifiers.new('Armature', 'ARMATURE').object = arm
     return T
+
+
 Tl = wolf_tail()
-json.dump({}, open(W + 'hand_axes.json', 'w'))
 for p in o.data.polygons: p.use_smooth = True
 bpy.ops.wm.save_as_mainfile(filepath=W + 'outfit.blend'); print('saved outfit', len(arm.data.bones), 'bones')

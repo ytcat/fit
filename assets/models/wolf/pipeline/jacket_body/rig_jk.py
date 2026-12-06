@@ -4,12 +4,36 @@ from mathutils import Vector
 W = '/home/user/wolf/ai/jk/'
 TRIS = int(sys.argv[1]) if len(sys.argv) > 1 else 60000
 XC = 0.018                                   # generated mesh is off-centre in x
-bpy.ops.wm.open_mainfile(filepath=W + 'stage.blend')
+bpy.ops.wm.open_mainfile(filepath=W + 'stage9.blend')
 sc = bpy.context.scene
-o = bpy.data.objects['body']; me = o.data
+o = bpy.data.objects['body']; me = o.data; h7 = bpy.data.objects['head7']
 bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
 for v in me.vertices:
     v.co.x += XC
+for v in h7.data.vertices:
+    v.co.x += XC
+# ---------- the painted chain left lumps in the sculpt: relax them away (a real chain is added in dress_jk.py)
+from PIL import Image as _PI
+from scipy import ndimage as _ndi
+_c0 = np.asarray(_PI.open(W + 'col_proj.png').convert('RGB'))[::-1].astype(np.float32) / 255; _TR = _c0.shape[0]
+_gm = (_c0[..., 0] > _c0[..., 2] + 0.07) & (_c0[..., 1] > _c0[..., 2] + 0.03) & (_c0 @ np.array((.3, .59, .11), np.float32) > 0.22)
+_gm = _ndi.binary_dilation(_gm, iterations=10)
+_uv = np.zeros((len(me.vertices), 2)); _ul = me.uv_layers[0].data
+for _l in me.loops:
+    _uv[_l.vertex_index] = _ul[_l.index].uv[:]
+_co = np.array([v.co[:] for v in me.vertices]); _ed = np.array([e.vertices[:] for e in me.edges])
+_w = (_gm[np.clip((_uv[:, 1] * _TR).astype(int), 0, _TR - 1), np.clip((_uv[:, 0] * _TR).astype(int), 0, _TR - 1)] & (_co[:, 2] > 1.38) & (_co[:, 2] < 1.70) & (np.abs(_co[:, 0]) < 0.24) & (_co[:, 1] < 0.02)).astype(np.float32)
+for _ in range(4):
+    _a = np.zeros(len(_co)); _n = np.zeros(len(_co)); np.add.at(_a, _ed[:, 0], _w[_ed[:, 1]]); np.add.at(_a, _ed[:, 1], _w[_ed[:, 0]]); np.add.at(_n, _ed[:, 0], 1); np.add.at(_n, _ed[:, 1], 1); _w = np.maximum(_w, 0.7 * _a / np.maximum(_n, 1))
+_P = _co.copy()
+for _ in range(40):
+    _acc = np.zeros_like(_P); _cnt = np.zeros(len(_P)); np.add.at(_acc, _ed[:, 0], _P[_ed[:, 1]]); np.add.at(_acc, _ed[:, 1], _P[_ed[:, 0]]); np.add.at(_cnt, _ed[:, 0], 1); np.add.at(_cnt, _ed[:, 1], 1)
+    _P = _P + 0.5 * _w[:, None] * (_acc / np.maximum(_cnt, 1)[:, None] - _P)
+for i, v in enumerate(me.vertices):
+    v.co = Vector(_P[i])
+me.update(); print('chain lumps relaxed on', int((_w > 0.3).sum()), 'verts')
+for p in me.polygons: p.use_smooth = True
+hi = o.copy(); hi.data = me.copy(); hi.name = 'hi'; sc.collection.objects.link(hi)
 import os
 EYE = eval(os.environ.get('EYE', '(0.051, -0.178, 1.815)'))
 _eyes = [Vector((sg * EYE[0], EYE[1], EYE[2])) for sg in (1, -1)]
@@ -19,15 +43,43 @@ dg.add([v.index for v in me.vertices], 1.0, 'REPLACE'); dg.add(keep, 0.0, 'REPLA
 d = o.modifiers.new('d', 'DECIMATE'); d.ratio = TRIS / len(me.polygons); d.vertex_group = 'dec'; d.vertex_group_factor = 1000.0; bpy.ops.object.modifier_apply(modifier='d')
 o.vertex_groups.clear()
 print('decimated', len(me.polygons))
+# ---------- bake the full-resolution shape + leather / seam relief (height map) into the decimated body's normal map
+for p in me.polygons: p.use_smooth = True
+BUMP = float(os.environ.get('BUMP', 0.003))
+_h = np.load(W + 'h.npy'); _R = _h.shape[0]
+himg = bpy.data.images.new('h', _R, _R, alpha=False, float_buffer=True); himg.colorspace_settings.name = 'Non-Color'
+_buf = np.ones((_R, _R, 4), np.float32); _buf[..., :3] = _h[..., None]; himg.pixels.foreach_set(_buf.ravel())
+hm = bpy.data.materials.new('hi'); hm.use_nodes = True; _nt = hm.node_tree; _bs = _nt.nodes['Principled BSDF']
+_ht = _nt.nodes.new('ShaderNodeTexImage'); _ht.image = himg; _ht.interpolation = 'Cubic'
+_bp = _nt.nodes.new('ShaderNodeBump'); _bp.inputs['Distance'].default_value = BUMP
+_nt.links.new(_ht.outputs['Color'], _bp.inputs['Height']); _nt.links.new(_bp.outputs['Normal'], _bs.inputs['Normal'])
+hi.data.materials.clear(); hi.data.materials.append(hm)
+_lm = me.materials[0]; _ln = _lm.node_tree
+nimg = bpy.data.images.new('nrm9', _R, _R, alpha=False); nimg.colorspace_settings.name = 'Non-Color'
+_tn = _ln.nodes.new('ShaderNodeTexImage'); _tn.image = nimg; _ln.nodes.active = _tn
+sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = 1
+sc.render.bake.use_selected_to_active = True; sc.render.bake.cage_extrusion = 0.012; sc.render.bake.max_ray_distance = 0.03
+sc.render.bake.margin = 8; sc.render.bake.use_clear = True
+bpy.ops.object.select_all(action='DESELECT'); hi.select_set(True); o.select_set(True); bpy.context.view_layer.objects.active = o
+import time as _t; _t0 = _t.time()
+bpy.ops.object.bake(type='NORMAL', normal_space='TANGENT')
+nimg.filepath_raw = W + 'nrm9.png'; nimg.file_format = 'PNG'; nimg.save(); print('baked high->low normal', round(_t.time() - _t0), 's')
+bpy.data.objects.remove(hi)
+# ORM: AO from the bakes, roughness / metal from texfix9
+from PIL import ImageFilter as _IF
+_ao = np.load(W + 'maps.npz')['ao']
+_ao = np.asarray(_PI.fromarray((np.clip(_ao, 0, 1) * 255).astype(np.uint8)).resize((_R, _R), _PI.BICUBIC).filter(_IF.GaussianBlur(_R / 1024)), np.float32) / 255
+_r = np.load(W + 'r.npy'); _m = np.load(W + 'm.npy') if os.path.exists(W + 'm.npy') else np.zeros_like(_r)
+_PI.fromarray((np.clip(np.stack([0.35 + 0.65 * _ao, _r, _m], -1), 0, 1) * 255 + 0.5).astype(np.uint8)[::-1]).save(W + 'orm.png')
 SOFT_Z = 1.52; SOFT_IT = int(os.environ.get('SOFT_IT', 0)); exec(open('/home/user/lion/ai/soften.py').read())
 
 # ---------- materials ----------
 mat = me.materials[0]; mat.name = 'wolf'; nt = mat.node_tree; nt.nodes.clear()
 bs = nt.nodes.new('ShaderNodeBsdfPrincipled'); outn = nt.nodes.new('ShaderNodeOutputMaterial'); nt.links.new(bs.outputs[0], outn.inputs['Surface'])
 ci = bpy.data.images.load(W + 'col.png'); oi = bpy.data.images.load(W + 'orm.png'); oi.colorspace_settings.name = 'Non-Color'
-ni = bpy.data.images.load(W + 'nrm.png'); ni.colorspace_settings.name = 'Non-Color'
+ni = bpy.data.images.load(W + 'nrm9.png'); ni.colorspace_settings.name = 'Non-Color'
 tc = nt.nodes.new('ShaderNodeTexImage'); tc.image = ci; to = nt.nodes.new('ShaderNodeTexImage'); to.image = oi; tnn = nt.nodes.new('ShaderNodeTexImage'); tnn.image = ni
-sep = nt.nodes.new('ShaderNodeSeparateColor'); nm = nt.nodes.new('ShaderNodeNormalMap'); nm.inputs['Strength'].default_value = 0.45
+sep = nt.nodes.new('ShaderNodeSeparateColor'); nm = nt.nodes.new('ShaderNodeNormalMap'); nm.inputs['Strength'].default_value = 1.0
 nt.links.new(tc.outputs['Color'], bs.inputs['Base Color']); nt.links.new(to.outputs['Color'], sep.inputs['Color'])
 nt.links.new(sep.outputs['Green'], bs.inputs['Roughness']); nt.links.new(sep.outputs['Blue'], bs.inputs['Metallic'])
 nt.links.new(tnn.outputs['Color'], nm.inputs['Color']); nt.links.new(nm.outputs['Normal'], bs.inputs['Normal'])
@@ -36,6 +88,12 @@ grp = nt.nodes.new('ShaderNodeGroup'); grp.node_tree = g; nt.links.new(sep.outpu
 mm = bpy.data.materials.new('mouth'); mm.use_nodes = True
 mb = mm.node_tree.nodes['Principled BSDF']; mb.inputs['Base Color'].default_value = (0.30, 0.07, 0.07, 1); mb.inputs['Roughness'].default_value = 0.45
 me.materials.append(mm)
+# ---------- join the transplanted v7 head (material slot 2)
+if h7.data.uv_layers[0].name != me.uv_layers[0].name:
+    h7.data.uv_layers[0].name = me.uv_layers[0].name
+bpy.ops.object.select_all(action='DESELECT'); h7.select_set(True); o.select_set(True); bpy.context.view_layer.objects.active = o
+bpy.ops.object.join(); me = o.data
+HEADMAT = [m.name for m in me.materials].index('wolf_head'); print('joined head, material slot', HEADMAT, 'faces', len(me.polygons))
 
 
 # ---------- mouth atlas texture ----------
@@ -64,7 +122,7 @@ def MUV(band, v):
 # ---------- mouth cut along the real lip line ----------
 KY = np.array(eval(os.environ.get('KY', '[-0.32, -0.284, -0.26, -0.23, -0.20, -0.175]')))
 KZ = np.array(eval(os.environ.get('KZ', '[1.716, 1.716, 1.712, 1.708, 1.706, 1.706]')))
-HINGE_Y = float(KY[-1]); PIVOT = Vector((0, -0.11, 1.715))
+HINGE_Y = float(KY[-1]); PIVOT = Vector((0, -0.110, 1.696))
 EYES = _eyes
 UP = Vector((0, 0, 1))
 fz = lambda y: float(np.interp(y, KY, KZ))
@@ -371,9 +429,9 @@ bm.to_mesh(me); bm.free(); me.validate(); me.update()
 co = np.array([v.co[:] for v in me.vertices])
 print('tris with mouth', len(me.polygons), 'mouth tris', sum(1 for p in me.polygons if p.material_index == 1))
 
-LID = (0.0225, 0.0150); LIDFUR = (0.051, 1.788); LIDUV = 0.25
+LID = (0.0243, 0.0162); LIDFUR = (0.055, 1.775); LIDUV = 0.25
 FRIEND = {'smile': 0.6, 'inner': 0.1, 'wide': 0.6, 'browup': 0.4, 'scale': 0.8}
-exec(open('/home/user/lion/ai/face.py').read())
+exec(open(W + 'face_jk.py').read())
 
 
 o.name = 'Wolf'

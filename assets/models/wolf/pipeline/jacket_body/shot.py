@@ -11,7 +11,7 @@ V = {'F': ((0, -5.2, 1.0), (0, 0, 1.0), 78), 'B': ((0, 5.2, 1.0), (0, 0, 1.0), 7
      'waist': ((-.5, -1.9, 1.15), (0, 0, 1.0), 70), 'bwaist': ((.5, 1.9, 1.15), (0, .05, 1.0), 70),
      'ankles': ((-.9, -1.6, .35), (0, 0, .12), 60), 'bankles': ((.9, 1.7, .35), (0, .05, .12), 60),
      'mouth': ((-.5, -1.3, 1.62), (0, -.2, 1.68), 110), 'mouthf': ((0, -1.5, 1.62), (0, -.2, 1.68), 120), 'mouthside': ((-1.4, -.25, 1.70), (0, -.24, 1.70), 110),
-     'head': ((-.25, -2.2, 1.78), (0, 0, 1.72), 85)}
+     'head': ((-.25, -2.2, 1.78), (0, 0, 1.72), 85), 'headS': ((-2.2, -.1, 1.75), (0, -.05, 1.72), 85), 'headB': ((.6, 2.1, 1.85), (0, 0, 1.72), 85), 'headQ': ((-1.4, -1.7, 1.85), (0, -.05, 1.72), 85)}
 if src.endswith('.blend'):
     bpy.ops.wm.open_mainfile(filepath=src)
 else:
@@ -19,7 +19,7 @@ else:
 sc = bpy.context.scene
 for ob in list(bpy.data.objects):
     if ob.type in ('LIGHT', 'CAMERA'): bpy.data.objects.remove(ob)
-w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; bg = w.node_tree.nodes['Background']; bg.inputs[0].default_value = (.75, .76, .78, 1); bg.inputs[1].default_value = .55
+w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; bg = w.node_tree.nodes['Background']; bg.inputs[0].default_value = (.75, .76, .78, 1); bg.inputs[1].default_value = float(os.environ.get('WORLD', .55))
 def area(loc, e, s):
     l = bpy.data.lights.new('l', 'AREA'); l.energy = e; l.size = s; o = bpy.data.objects.new('l', l); sc.collection.objects.link(o); o.location = loc
     o.rotation_euler = (Vector((0, 0, 1.1)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
@@ -34,6 +34,11 @@ if os.environ.get('CLIP') and arm:
     try: arm.animation_data.action_slot = arm.animation_data.action.slots[0]
     except Exception: pass
 sc.frame_set(int(os.environ.get('FRAME', 1)))
+if os.environ.get('REST') and arm:
+    arm.animation_data.action = None
+    for pb in arm.pose.bones:
+        pb.location = (0, 0, 0); pb.rotation_quaternion = (1, 0, 0, 0); pb.rotation_euler = (0, 0, 0); pb.scale = (1, 1, 1)
+    bpy.context.view_layer.update()
 if os.environ.get('KEYS'):
     for ob in bpy.data.objects:
         if ob.type == 'MESH' and ob.data.shape_keys:

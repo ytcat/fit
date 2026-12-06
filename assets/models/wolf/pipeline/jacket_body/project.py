@@ -89,7 +89,7 @@ def zbuf(px, py, depth, shape, r=2):
 
 
 def sample(img, x, y):
-    return np.stack([ndimage.map_coordinates(img[..., c], [y, x], order=1, mode='nearest') for c in range(img.shape[-1])], 1)
+    return np.stack([ndimage.map_coordinates(img[..., c], [y, x], order=3, mode='nearest') for c in range(img.shape[-1])], 1)
 
 
 views = []
