@@ -847,7 +847,7 @@
     const again = d?.after && SF().doneOf(g, s) && S && (S.sceneIds || []).includes(d.after) ? [[T(L('Watch the scene ▶', 'לצפות בסצנה ◀', 'Смотреть сцену ▶')), () => { rg()?.close?.(); S.play(d.after, { onDone: () => openMap(CH[chapterOfId(id)]?.pin) }); }]] : [];
     // These two gym prompts can appear directly over a still-mounted arena.
     // Keep their taps inside the prompt, without hiding controls in a real bout.
-    const gymPrompt = ['first_brick','night_bag'].includes(id) && !FWalk()?.playing &&
+    const gymPrompt = ['first_brick','night_bag','clean_gym'].includes(id) && !FWalk()?.playing &&
       beatHost() === window.app?.engine?.stage ? id : null;
     beat({ kicker: kickerOf(g, s), title: T(s.title), lines, info: [goalLine(s), standLine(s)], mission:id,
       inGym:!!gymPrompt, gymPrompt, buttons: [[label, go, true], ...again, [o.brickRecovery?T(L('Main menu','תפריט ראשי','Главное меню')):FW().back, () => { if(o.brickRecovery){window.gotrBoot?.adventure?.(null);window.GameMainMenu?.show?.();} }]] });
@@ -1059,6 +1059,12 @@
     if(id==='clean_gym'&&options.autoAdvance&&got>0){
       const continued=continueNightGym(id,'night_shadow');
       if(continued)return continued;
+    }
+    if(id==='clean_gym'){
+      // A cancelled/legacy shift never leaves Bruno's gym or races its retry
+      // against an opening city renderer. Only the completed stockroom path
+      // above continues automatically.
+      return afterBeat(id,{stars:got||0,coins:res?.mission?.pay||0,inGym:true});
     }
     if(id==='bag_drill'){
       const ctx=gameCtx(),next=SF()?.nextAfter(g,id);
