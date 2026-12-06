@@ -645,6 +645,26 @@
     // fight prompt instead of re-entering the heavyweight film or moving the save.
     return before(ctx,'market_robber',{walked:true,missingFilm:true});
   }
+  function resumeMorningGym() {
+    const F=FWalk(),ctx=gameCtx(),g=ctx?.store.game(),flow=SF();
+    if(!g||F?.playing||window.StoryScenes?.playing||
+       flow?.state(g,1)?.current?.id!=='morning_prep'||!A().dreamDone(g,'fair_back_gym'))return false;
+    const profile=ctx.store.current()?.id;
+    void coverWhile(async()=>{
+      await launch(ctx,'morning_prep',{walked:true,chapterShown:true});
+      if(rg()?.store.current()?.id===profile&&(run?.id!=='morning_prep'||!window.app?.engine?.career?.active))
+        before(ctx,'morning_prep',{walked:true});
+    });
+    return true;
+  }
+  function resumeReadyRematch() {
+    const F=FWalk(),ctx=gameCtx(),g=ctx?.store.game(),flow=SF();
+    if(!g||F?.playing||window.StoryScenes?.playing||
+       flow?.state(g,1)?.current?.id!=='brick'||!A().storyRematchReady(g)||A().bossWon(g,'brick'))return false;
+    // Passing the morning pads leaves Aryeh inside this gym. Continue should
+    // offer the existing rematch prelude at that venue, not stream the city.
+    return before(ctx,'brick',{walked:true});
+  }
   function resumeFairHome() {
     const F=FWalk(),ctx=gameCtx();
     if(!ctx||F?.playing||!F?.storyArrived?.('fair_back_gym')||window.StoryScenes?.playing)return false;
@@ -713,7 +733,9 @@
     if (d?.kind === 'buy') { shop(ctx, id); return true; }
     if(id==='docks_fight')void window.RourkeCombatVisual?.prepare();
     const S=window.StoryScenes, marketPrelude=id==='market_robber'&&!SF().doneOf(g,s),
-      bagPrelude=id==='bag_drill'&&!SF().doneOf(g,s), profile=bagPrelude?ctx.store.current()?.id:null;
+      bagPrelude=id==='bag_drill'&&!SF().doneOf(g,s),
+      rematchPrelude=id==='brick'&&s.boss&&A().storyRematchReady(g)&&!A().bossWon(g,'brick'),
+      profile=bagPrelude||rematchPrelude?ctx.store.current()?.id:null;
     const sc=!o.missingFilm&&s.scene&&S&&(marketPrelude||!seen(s.scene))&&(S.sceneIds || []).includes(s.scene)?s.scene:null;
     const heading=!o.chapterShown&&chapterEntry(ctx,s,g);
     if(heading&&!sc){
@@ -740,18 +762,20 @@
         else launch(ctx,id,o);
         return;
       }
-      if(!marketPrelude&&!bagPrelude)mark(sc);
+      if(!marketPrelude&&!bagPrelude&&!rematchPrelude)mark(sc);
       if(heading&&!heading.mark())return;
       if(marketPrelude)window.gotrBoot?.checkpoint?.('market-entry');
       if(bagPrelude&&FWalk()?.storyArrived?.(id))window.gotrBoot?.checkpoint?.('bag-entry');
       S.play(sc,{chapterHeading:heading?.text,outcome: SF().firstBrick(g) || undefined,onDone:result=>{
-        if(result?.replaced||(bagPrelude&&rg()?.store.current()?.id!==profile))return;
+        if(result?.replaced||((bagPrelude||rematchPrelude)&&rg()?.store.current()?.id!==profile))return;
         if(marketPrelude&&result?.error){
           // If the cinematic renderer cannot start, show the story lines
           // and an explicit Fight button instead of silently auto-starting.
           before(ctx,id,{...o,walked:true,missingFilm:true});return;
         }
-        if(marketPrelude||bagPrelude&&!result?.error)mark(sc);
+        // An interrupted opening remains unseen, so Continue can replay
+        // the existing film instead of replacing it with a new Fight prompt.
+        if(marketPrelude||(bagPrelude||rematchPrelude)&&!result?.error)mark(sc);
         void coverWhile(async()=>{
           const ready=await launch(ctx,id,o);
           if(marketPrelude&&ready===true)window.gotrBoot?.checkpoint?.(null);
@@ -1529,5 +1553,5 @@
     rest.push(sofar);
     return { tiles: [], rest, quest, goal: null, primary: null, recap: null };
   }
-  window.AdventureOldTown = { coverHandoff, resumeMarketEntry, resumeBagEntry, resumeFairHome, resumeFirstBrickStart, resumePreWalkFilm(){const w=FWalk()?.storyWalk?.(); return !!(w && needsWalkFilm(w.step) && walkGate(w.step));}, devSkipAction, devSkip, devSkipButton, mountStreetMissionControl:devSkipButton, mountDevSceneSkip, devMode, recordStory, storyFightStart, storyFightDone, playFilm, shop, before, resumeFirstBrickGym, resumeGymAfterFilm, afterBeat, chapterSummary, launch, closeBeat, onOpen, openingPending, chapterIntro, titleCard, chapterTitle, mountChapterHeading, SHORT, CH, BOSS, toastLog, reward, render, start, startFromStreet, bossStart, goalText, leave, defs: DEFS, get run() { return run; }, copy };
+  window.AdventureOldTown = { coverHandoff, resumeMarketEntry, resumeBagEntry, resumeFairHome, resumeMorningGym, resumeReadyRematch, resumeFirstBrickStart, resumePreWalkFilm(){const w=FWalk()?.storyWalk?.(); return !!(w && needsWalkFilm(w.step) && walkGate(w.step));}, devSkipAction, devSkip, devSkipButton, mountStreetMissionControl:devSkipButton, mountDevSceneSkip, devMode, recordStory, storyFightStart, storyFightDone, playFilm, shop, before, resumeFirstBrickGym, resumeGymAfterFilm, afterBeat, chapterSummary, launch, closeBeat, onOpen, openingPending, chapterIntro, titleCard, chapterTitle, mountChapterHeading, SHORT, CH, BOSS, toastLog, reward, render, start, startFromStreet, bossStart, goalText, leave, defs: DEFS, get run() { return run; }, copy };
 })();
