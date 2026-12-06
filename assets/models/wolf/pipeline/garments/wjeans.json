@@ -1,0 +1,30 @@
+{
+ "raw": "/home/user/garm/raw/wjeans.glb",
+ "ref": "/home/user/garm/ref/wjeans_cut.png",
+ "ref_back": "/home/user/garm/ref/wjeansb_cut.png",
+ "frame": "/home/user/garm/px/wjeans.json",
+ "body_blend": "/home/user/wolf/ai/work/rig.blend",
+ "body": [
+  "Wolf"
+ ],
+ "proxy_blend": "/home/user/wolf/ai/work/anim.blend",
+ "proxy": [
+  "Wolf_Jeans"
+ ],
+ "name": "Wolf_Jeans",
+ "out": "/home/user/wolf/ai/work/jeans_gen.blend",
+ "col": "/home/user/wolf/ai/work/jeans_gen_col.png",
+ "tris": 30000,
+ "margin": 0.008,
+ "rough": 0.85,
+ "gamma": 0.95,
+ "gain": 1.0,
+ "tint": [
+  0.7,
+  0.9,
+  1.3
+ ],
+ "out0": -0.35,
+ "grain": 0.025,
+ "lining": "pos[..., 2] > 1.06"
+}

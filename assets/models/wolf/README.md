@@ -1,6 +1,6 @@
 # Wolf avatar
 
-Built from one front reference picture. 2.0 m tall, 30 bones. Version 5 (2026-12-05): grey fur with pale muzzle, throat and chest (game Fang colours), rebuilt mouth, and Fang's clothes as separate 3D garments. About 144k triangles with every part loaded, 20.7 MB GLB.
+Built from one front reference picture. 2.0 m tall, 35 bones (30 + 5 tail). Version 6 (2026-12-06): grey fur with pale muzzle, throat and chest (game Fang colours), rebuilt mouth, a tail, and Fang's jacket and jeans as generated 3D garments (see Version 6 below; it supersedes the older notes where they differ). 16.3 MB GLB.
 
 | File | What |
 |---|---|
@@ -8,17 +8,17 @@ Built from one front reference picture. 2.0 m tall, 30 bones. Version 5 (2026-12
 | `wolf_rigged.fbx` | Same, for Blender / Unity |
 | `wolf_static.glb` | Old unrigged sculpt (version 1 colours, not updated) |
 | `expressions.json` | Face presets and where to use them |
-| `checks/` | Version 5 full-size frames only (700x910): rest, mouth, chain, cuffs, ankles, guard / jab / walk in both looks |
-| `pipeline/` | Build scripts; `dress2.py` reuses `../lion/pipeline/dress.py`, `garment.py`, `hands.py`. Order: `rig.py` -> `grade2.py` -> `jacket.py` (once) -> `dress2.py` -> `../lion/pipeline/anim.py` |
+| `checks/` | Version 6 frames only (each tile 700x910): both looks at rest and in Guard, Jab, Cross, Hook, Walk, Talk from front, side, back, 3/4; mouth; jeans |
+| `pipeline/` | Build scripts; `dress2.py` reuses `../lion/pipeline/dress.py`, `garment.py`, `hands.py`. Order: `grade2.py` -> `rig.py` -> `garments/fit.py wjacket.json`, `wjeans.json` (once) -> `dress2.py` -> `../lion/pipeline/anim.py` |
 
 ## Outfits (show / hide nodes by name)
 
-`Wolf` (head, neck, chest fur), `Wolf_Top`, `Wolf_Jeans`, `Wolf_Shoes`, `Wolf_Chain`, `Wolf_Hands` are always visible. The body under the top, jeans and shoes is deleted, so nothing can poke through.
+`Wolf` (head, neck, chest fur), `Wolf_Top`, `Wolf_Jeans`, `Wolf_Shoes`, `Wolf_Hands`, `Wolf_Tail` are always visible; `Wolf_Chain` in the fight look. The body under the top, jeans and shoes is deleted, so nothing can poke through.
 
 | Look | Add |
 |---|---|
 | Fight (no jacket) | `Wolf_Arms` |
-| Casual city | `Wolf_Jacket` (hide `Wolf_Arms`: it is the arms, shoulders and wrists the jacket covers) |
+| Casual city | `Wolf_Jacket` (hide `Wolf_Arms`: it is the arms, shoulders and wrists the jacket covers; hide `Wolf_Chain` too) |
 | Optional | `Wolf_Gloves` (then hide `Wolf_Hands`), `Wolf_Bands` |
 
 Never show `Wolf_Arms` together with `Wolf_Jacket`. `Wolf_Trunks` and `Wolf_LegFur` no longer exist.
@@ -65,13 +65,23 @@ Morphs on the body mesh: Blink, Smile, Frown, MouthWide, MouthO, BrowUp, BrowInn
 - Palms dark grey instead of black; canines matched in height; lighter tongue.
 - `checks/` now holds only frames of this state.
 
-## Known weak spots (version 5.1)
+## Version 6 (third pass, 2026-12-06): generated garments, new mouth, tail
 
-- Jacket still has no collar (two attempts made a shelf across the shoulders and were removed); the mesh reports as not valid at export (it loads and renders); dimples remain on the sleeves; it is short (cropped at the belt).
-- Chain lies on top of the jacket's shoulders, not under a collar; it is rigid.
-- Mouth wide open: lining still faceted with colour steps, tongue a flat slab, dark flap at the mouth corner. A full smoothing pass tore the tongue and was reverted.
-- Wrist is still bulky; hands are simple.
-- Back of the head is smoother but plain; no tail.
-- Shoes are simple rounded shapes; jeans hem wavy; top neckline notch at the back; plain buckle.
-- Cross, Hook and Talk frames were rendered but not all viewed; Run, Knockout, Get_Up not rendered.
+- **Jacket and jeans are no longer hand-built.** Each was made as: an orthographic picture of the old hand-built garment (pose guide) -> a realistic reference picture (local Stable Diffusion 1.5 image-to-image; Canva's image tool was out of quota and the Figma one could not be used) -> a mesh from that picture with local Hunyuan3D-2mv -> warped onto the body (low frequency only, so the generated folds stay), pushed clear of the body, parts inside the body removed -> the front and back reference pictures projected as the texture -> skinned. Scripts, settings and the reference pictures are in `pipeline/garments/`.
+- `Wolf_Jacket` (45k triangles): closed biker jacket with fold-down collar and lapels, modelled zip, two zip pockets, cuff zips, hem band with tabs, shoulder flaps.
+- `Wolf_Jeans` (30k triangles): waistband, belt loops, pockets, fly, turn-ups; the rips are torn patches with pale threads in the texture and small dents in the mesh, not open holes.
+- `Wolf_Tail` (new, always visible): bushy grey tail on five new bones `Tail1`..`Tail5` under `Hips` (same names as the lion's; the clips drive them). The skeleton now has 35 bones; all 36 clips are kept.
+- Mouth rebuilt: one continuous vault from lip to midline (9 rings per jaw instead of 3, no colour steps), a full rounded tongue, the lining and tongue take the skin's jaw weights so nothing hangs out at the mouth corner, no teeth in the stretching corner (32 teeth). Lips meet when closed.
+- **Casual look now hides `Wolf_Chain`** (it would pass through the closed jacket): show `Wolf_Jacket`, hide `Wolf_Arms` and `Wolf_Chain`.
+- `checks/` holds only version 6 frames: `v6_<look>_<pose>_F_S_B_Q.jpg` are four full-size 700x910 frames side by side (front, side, back, 3/4) at rest and in Guard, Jab, Cross, Hook, Walk, Talk, for both looks, plus mouth and jeans close-ups.
+
+## Known weak spots (version 6)
+
+- Jacket: the collar lies wide on the shoulders because the neck is as wide as the collar; small ragged bits on the inner lapel edge next to the fur; the zip is modelled but not silver; sleeves end above the wrist; the leather is plain dark with little grain; shallow dents on sleeves and back.
+- Jeans: few folds (the generated mesh is smooth); pale wash streaks and round pale dots on the thighs look printed; the back and sides are plainer than the front; behind the calf the cloth makes one hard fold over the heel and the turn-up is lost there; a small tear next to the tail root. The mesh reports as not valid at export (it loads and renders).
+- The tail passes through the jeans (no hole is cut) and is a smooth furred shape, not strands.
+- Fight look: ragged fur tabs remain where the arms meet the top at the armpit and shoulder blade; wrist still thick; hands simple.
+- Mouth: the palate texture is plain; teeth are simple cones; in Talk the opening is small.
+- Shoes are simple rounded shapes; top neckline notch at the back.
+- Run, Knockout, Get_Up and the other clips were not rendered in this pass.
 - Eyelids are flat round caps when blinking.

@@ -30,3 +30,12 @@ Work folder outside the repo (`wolf/ai/work`, holds the owner's source pictures,
 ## Second pass (versions 5.1)
 
 Done and still open: see "Version 5.1" and "Known weak spots" in both READMEs. Tried and removed: wolf collar (twice: it became a shelf across the shoulders), full mouth-lining subdivision (tore the tongue), lion lower-lip liner filtered by normal (brought the tan slab back).
+
+## Third pass (version 6)
+
+Method for clothes changed to generated garments (work folder `/home/user/garm`, copied to `assets/models/wolf/pipeline/garments/`):
+`proxy.py` (orthographic picture of the old garment = pose guide) -> `gen_i2i.py` (local Stable Diffusion 1.5 image-to-image, needs `HF_HUB_DISABLE_XET=1`) -> `cut.py` (background off) -> `gen_g.py hunyuan3d-dit-v2-mv 20 380 out.glb picture.png` (about 17 minutes, 11 GB RAM, run nothing else heavy) -> `fit.py <garment>.json` (warp onto the old garment, push clear of the body, project the pictures) -> `dress2.py` picks up `work/jacket_gen.blend` / `work/jeans_gen.blend`.
+
+- Wolf: done and committed (jacket, jeans, mouth, tail). Faults: wolf README "Known weak spots (version 6)".
+- Lion: in progress (hoodie, jeans, track pants, sneakers, mouth, listed fixes).
+- Mouth fix that mattered: lining, tongue and teeth must take the jaw weights of the skin next to them (in `rig.py`: `NV` with a lip vertex or a jaw share), otherwise the inside of the cheek shows and the tongue root hangs out at the mouth corner.

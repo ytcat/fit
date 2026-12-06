@@ -190,6 +190,14 @@ Jn.data.update()
 shell(Jn, lambda Q: np.where(Q[:, 2] > 1.0, 0.010, 0.0055), 1, 0.3)
 piping(Jn, 0.0045)
 setmat(Jn, texmat('jeans', W + 'jeans_col.png', 0.86, W + 'nrm.png', 1.0))
+if os.path.exists(W + 'jeans_gen.blend') and not os.environ.get('OLDJN'):
+    # the generated jeans (garm/fit.py: reference picture -> Hunyuan3D-2mv -> fitted) replace the sculpted ones
+    bpy.data.objects.remove(Jn)
+    with bpy.data.libraries.load(W + 'jeans_gen.blend') as (src, dst):
+        dst.objects = ['Wolf_Jeans']
+    Jn = dst.objects[0]; bpy.context.scene.collection.objects.link(Jn)
+    Pb, Wm, names_, ws_ = GM.body_arrays(o)
+    GM.skin(Jn, arm, Pb, Wm, names_, (ws_('UpperArm', 'Forearm', 'Hand', 'Fingers', 'Thumb') < 0.3) & (ws_('Head', 'Jaw') < 0.5), ['Hips', 'Spine', 'UpLeg', 'LowLeg', 'Foot'], k=8, smooth=8)
 
 # ---------- shoes: black leather, rubber sole
 shoe_m = flat('shoe', (0.010, 0.010, 0.011), 0.30); sole_m = flat('sole', (0.022, 0.021, 0.020), 0.85)
@@ -280,24 +288,27 @@ Ch = chain()
 
 # ---------- leather jacket (see jacket.py when present, else the cut garment)
 GM.EXTRA = [Tp]
-if os.path.exists(W + 'jacket_part.blend') and not os.environ.get('NOJK'):
-    with bpy.data.libraries.load(W + 'jacket_part.blend') as (src, dst):
+JKF = W + ('jacket_gen.blend' if os.path.exists(W + 'jacket_gen.blend') and not os.environ.get('OLDJK') else 'jacket_part.blend')
+if os.path.exists(JKF) and not os.environ.get('NOJK'):
+    with bpy.data.libraries.load(JKF) as (src, dst):
         dst.objects = ['Wolf_Jacket']
     Jk = dst.objects[0]; bpy.context.scene.collection.objects.link(Jk)
     # the cut edges of the generated jacket are stepped: trim the ears, then relax the border and the ring next to it
     bm = bmesh.new(); bm.from_mesh(Jk.data)
     # the generated left front panel was a bent flap and the hem carried belt ends: keep the flat half, cut the hem clean, mirror it
-    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5, plane_co=(0, 0, 0), plane_no=(1, 0, 0), clear_outer=True)
-    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5, plane_co=(0, 0, 1.085), plane_no=(0, 0, -1), clear_outer=True)
-    bmesh.ops.mirror(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], axis='X', merge_dist=0.003)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    for _ in range(5):
+    GEN = bool(Jk.get('generated'))        # a whole garment generated on its own (garm/fit.py): no cutting, mirroring or edge repair needed
+    if not GEN:
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5, plane_co=(0, 0, 0), plane_no=(1, 0, 0), clear_outer=True)
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5, plane_co=(0, 0, 1.085), plane_no=(0, 0, -1), clear_outer=True)
+        bmesh.ops.mirror(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], axis='X', merge_dist=0.003)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    for _ in range(0 if GEN else 5):
         ears = [f for f in bm.faces if sum(e.is_boundary for e in f.edges) >= 2]
         if not ears:
             break
         bmesh.ops.delete(bm, geom=ears, context='FACES')
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
-    for _ in range(25):
+    for _ in range(0 if GEN else 25):
         new = {}
         for v in bm.verts:
             if v.is_boundary:
@@ -313,20 +324,21 @@ if os.path.exists(W + 'jacket_part.blend') and not os.environ.get('NOJK'):
             v.co = c
     # nothing worn or grown under the jacket may come through it
     V_ = []; F_ = []
-    for ob in (o, hands, Tp, Ch):
+    for ob in ((o, hands, Tp) if GEN else (o, hands, Tp, Ch)):
         base = len(V_); V_ += [v.co[:] for v in ob.data.vertices]; F_ += [[base + i for i in p.vertices] for p in ob.data.polygons]
     bv = BVHTree.FromPolygons(V_, F_); moved = 0
     for _ in range(2):
         for v in bm.verts:
             loc, nrm, idx, dist = bv.find_nearest(v.co)
-            if loc is not None and (dist < 0.008 or ((v.co - loc).dot(nrm) < 0 and dist < 0.05)):
+            if loc is not None and (dist < (0.004 if GEN else 0.008) or ((v.co - loc).dot(nrm) < 0 and dist < 0.05 and not GEN)):
                 v.co = loc + nrm * 0.009; moved += 1
     print('jacket pushed clear at', moved, 'vertices')
     bm.to_mesh(Jk.data); bm.free(); Jk.data.validate(); Jk.data.update()
     Pb, Wm, names, ws = GM.body_arrays(o)
     aw = ws('UpperArm', 'Forearm', 'Hand', 'Fingers', 'Thumb'); hw = ws('Head', 'Jaw'); lw = ws('UpLeg', 'LowLeg', 'Foot')
     GM.skin(Jk, arm, Pb, Wm, names, (hw < 0.5) & (lw < 0.6), ['Hips', 'Spine', 'Chest', 'Neck', 'Shoulder', 'UpperArm', 'Forearm'], k=8, smooth=8)
-    piping(Jk, 0.0045)
+    if not GEN:
+        piping(Jk, 0.0045)
 else:
     jm = fabric('jacket', (0.016, 0.014, 0.014), 0.38, tile=18, bump=0.3, weave=11)
     Jk = GM.upper(arm, o, 'Wolf_Jacket', jm, hem=1.0, neck=1.56, margin=0.024, cuff=1.12, open_front=True, rib=False, hood=False, collar=0.035)
@@ -363,7 +375,55 @@ if any(p_.select for p_ in hm.polygons):
     piece = [x for x in bpy.context.selected_objects if x != hands][0]
     bpy.ops.object.select_all(action='DESELECT'); piece.select_set(True); Ar.select_set(True); bpy.context.view_layer.objects.active = Ar; bpy.ops.object.join()
     print('hand cuffs moved to Wolf_Arms; hands tris', len(hands.data.polygons), 'arms tris', len(Ar.data.polygons))
-parts = [hands, bands, Gl, Tp, Jn, Sh, Ch, Jk, Ar]
+# ---------- tail: Fang needs one. five bones off the hips (same names as the lion's, so the clips drive it), a bushy furred body
+def wolf_tail():
+    TP = [Vector(p) for p in ((0, 0.185, 1.03), (0, 0.285, 0.95), (0, 0.345, 0.83), (0, 0.375, 0.70), (0, 0.385, 0.57), (0, 0.375, 0.45))]
+    bpy.ops.object.select_all(action='DESELECT'); arm.select_set(True); bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode='EDIT')
+    for i in range(5):
+        b = arm.data.edit_bones.new('Tail%d' % (i + 1)); b.head = TP[i]; b.tail = TP[i + 1]; b.roll = 0; b.parent = arm.data.edit_bones['Hips' if i == 0 else 'Tail%d' % i]; b.use_connect = i > 0
+    bpy.ops.object.mode_set(mode='OBJECT')
+    NS, NA = 34, 18; rng = np.random.default_rng(11); bm = bmesh.new(); uvl = bm.loops.layers.uv.verify(); rings = []; W8 = []
+    cum = np.concatenate([[0], np.cumsum([(TP[i + 1] - TP[i]).length for i in range(5)])]); LEN = cum[-1] + 0.05
+    ph = rng.random(7) * 6.28
+    for i in range(NS + 1):
+        t = i / NS; s_ = -0.03 + t * (LEN + 0.03); k = int(np.clip(np.searchsorted(cum, s_) - 1, 0, 4)); f = (s_ - cum[k]) / (cum[k + 1] - cum[k])
+        c = TP[k] + (TP[k + 1] - TP[k]) * f; ax = (TP[k + 1] - TP[k]).normalized()
+        if 0 < k < 4 or (k == 0 and f > 0.5) or (k == 4 and f < 0.5):       # round the corners of the bone chain
+            k2 = k + (1 if f > 0.5 else -1); ax = (ax * (1 - abs(f - 0.5)) + (TP[min(k2, 4) + 1] - TP[min(k2, 4)]).normalized() * abs(f - 0.5)).normalized() if 0 <= k2 <= 4 else ax
+        r = 0.030 + 0.050 * float(np.sin(np.pi * min(1.0, t / 0.62) * 0.5)) if t < 0.62 else 0.080 * float(np.cos(0.5 * np.pi * (t - 0.62) / 0.38) ** 0.75) + 0.002
+        e1 = ax.cross(Vector((1, 0, 0))).normalized(); e2 = ax.cross(e1); ring = []
+        for j in range(NA):
+            a = 2 * np.pi * j / NA
+            clump = 1 + 0.10 * np.sin(5 * a + ph[0] + 9 * t) * np.sin(13 * t + ph[1]) + 0.07 * np.sin(9 * a + ph[2] - 17 * t) + 0.05 * np.sin(3 * a + ph[3] + 5 * t)
+            ring.append(bm.verts.new(c + (e1 * np.cos(a) + e2 * np.sin(a)) * r * clump * (0.86 if abs(np.sin(a)) > 0.7 else 1.0)))
+        rings.append(ring); w = np.zeros(5); w[k] = 1 - max(0.0, f - 0.5); 
+        if f > 0.5 and k < 4: w[k + 1] = f - 0.5
+        if f < 0.5 and k > 0: w[k - 1] = 0.5 - f; w[k] = 0.5 + f
+        W8.append(w / w.sum())
+    for i in range(NS):
+        for j in range(NA):
+            fc = bm.faces.new((rings[i][j], rings[i][(j + 1) % NA], rings[i + 1][(j + 1) % NA], rings[i + 1][j])); fc.smooth = True
+            for l, (ii, jj) in zip(fc.loops, ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j))):
+                l[uvl].uv = (ii / NS * LEN / 0.14, jj / NA * 2.0)
+    for ring, sgn in ((rings[0], -1), (rings[-1], 1)):
+        cv = bm.verts.new(sum((v.co for v in ring), Vector()) / NA + (TP[-1] - TP[-2]).normalized() * (0.012 * max(sgn, 0)))
+        for j in range(NA):
+            fc = bm.faces.new((ring[j], ring[(j + 1) % NA], cv)); fc.smooth = True
+            for l in fc.loops: l[uvl].uv = (LEN / 0.14 * max(sgn, 0), 0.5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    m = bpy.data.meshes.new('Wolf_Tail'); bm.to_mesh(m); bm.free(); T = bpy.data.objects.new('Wolf_Tail', m); bpy.context.scene.collection.objects.link(T)
+    m.materials.append(texmat('wolf_tail', W + 'handfur.png', 0.92))
+    gs = [T.vertex_groups.new(name='Tail%d' % (i + 1)) for i in range(5)]
+    for i, ring in enumerate(rings):
+        for j in range(NA):
+            for b in range(5):
+                if W8[i][b] > 0.01: gs[b].add([i * NA + j], float(W8[i][b]), 'REPLACE')
+    for b in (0, 4):
+        gs[b].add([(NS + 1) * NA + (0 if b == 0 else 1)], 1.0, 'REPLACE')
+    T.parent = arm; T.modifiers.new('Armature', 'ARMATURE').object = arm
+    return T
+Tl = wolf_tail()
+parts = [hands, bands, Gl, Tp, Jn, Sh, Ch, Jk, Ar, Tl]
 for n in parts:
     for p in n.data.polygons:
         p.use_smooth = True

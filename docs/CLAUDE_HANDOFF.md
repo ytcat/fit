@@ -71,6 +71,8 @@ The full rules are in AGENTS.md:
 
 ## 6. Claude work log (newest first)
 
+- **2026-12-06** — Realistic wolf version 6 (third pass). Jacket and jeans are now generated garments: pose guide rendered from the old hand-built garment -> reference picture with local Stable Diffusion 1.5 image-to-image (Canva image tool out of quota, Figma one not usable) -> mesh with local Hunyuan3D-2mv -> fitted, textured from the pictures, skinned (`assets/models/wolf/pipeline/garments/`). Mouth rebuilt (continuous lining, full tongue, nothing hanging at the corner). New `Wolf_Tail` on five new bones `Tail1`-`Tail5` (35 bones now, 36 clips kept). Casual look now hides `Wolf_Chain`. Open faults are listed in the wolf README, "Known weak spots (version 6)". Lion third pass follows.
+
 Claude adds one line per task: date, what was done, branch@SHA, the checks run, and the status.
 
 - **2026-12-05** — Second pass on the realistic wolf and lion (versions 5.1). Wolf: symmetric jacket with clean hem, worn jeans instead of striped patches, relaxed and repainted chest and back of neck, shorter chain. Lion: clean gloves with white cuff, crisp waistband, navy boots, shin band removed, hoodie pocket and drawstrings, jeans seam, pants stripe. Branch `claude/kind-wright-xjli0v`. Checks: `assets/models/wolf/checks/`, `assets/models/lion/checks/v51_*.jpg`, viewed at full size, punches at full extension (Jab). Status: still open are both open mouths, the wolf's collar, the lion's tail through clothes and poke-through at the hoodie back; see both READMEs.
