@@ -210,7 +210,8 @@ if WHO == 'lion':
         _c = _f.calc_center_median(); _lz = float(np.interp(_c.y, _KY, _KZ))
         if _f.material_index == 0 and -0.36 < _c.y < -0.10 and abs(_c.x) < 0.095 and _lz - 0.05 < _c.z < _lz + 0.004 and (all(_v[_dl].get(_ji, 0) > 0.5 for _v in _f.verts) or _c.y > -0.26):
             _sel.append(_f)
-    _r = bmesh.ops.duplicate(_bm, geom=_sel); _nf = [g for g in _r['geom'] if isinstance(g, bmesh.types.BMFace)]; _nv = [g for g in _r['geom'] if isinstance(g, bmesh.types.BMVert)]
+    _sel = []      # v7: off - these were the flat ridged panels inside the lower jaw and the pale flap beside the throat in Roar
+    _r = bmesh.ops.duplicate(_bm, geom=_sel) if _sel else {'geom': []}; _nf = [g for g in _r['geom'] if isinstance(g, bmesh.types.BMFace)]; _nv = [g for g in _r['geom'] if isinstance(g, bmesh.types.BMVert)]
     _sk = [_bm.verts.layers.shape[k] for k in _bm.verts.layers.shape.keys()]
     for _v in _nv:
         _d = -_v.normal * 0.0025; _v.co += _d
@@ -383,13 +384,36 @@ if WHO == 'lion':
             _ix = np.nonzero(sub_)[0]; Q_ = np.array([v.co[:] for v in ob.data.vertices]); d_, n_ = _ck(Pb_[_ix]).query(Q_, k=12)
             w_ = 1.0 / (d_ + 0.01) ** 2 * (np.clip((NB_[_ix][n_] * NC_[:, None, :]).sum(-1), 0, 1) ** 2 + 0.003); w_ /= w_.sum(1, keepdims=True)
             arm_ = (col_('UpperArm', 'Forearm', 'Hand')[_ix][n_] * w_).sum(1) > 0.5
-            bm = _b.new(); bm.from_mesh(ob.data); cut_ = [f for f in bm.faces if f.calc_center_median().z < 1.22 and len({bool(arm_[v.index]) for v in f.verts}) == 2]
+            _zs = arm.data.bones['UpperArm.L'].head_local.z - 0.02
+            def _cls():
+                Q2 = np.array([v.co[:] for v in ob.data.vertices]); return col_('UpperArm', 'Forearm', 'Hand')[_ix][_ck(Pb_[_ix]).query(Q2, k=1)[1]] > 0.5
+            arm_ = _cls()
+            bm = _b.new(); bm.from_mesh(ob.data); cut_ = []      # v7 trial: cutting the fused faces and closing both sides left long spikes in punches (stray vertices of the other side); kept fused, weights blended wide
+            _cv = {v for f in cut_ for v in f.verts}; _b.ops.delete(bm, geom=cut_, context='FACES')
+            _ne = [e for e in bm.edges if e.is_valid and e.is_boundary and e.verts[0] in _cv and e.verts[1] in _cv]; uvl_ = bm.loops.layers.uv.active
+            r_ = _b.ops.holes_fill(bm, edges=_ne, sides=0); _fs = set(r_['faces'])
+            for f in r_['faces']:
+                src = next((g for e in f.edges for g in e.link_faces if g not in _fs), None)
+                if src and uvl_:
+                    for l in f.loops: l[uvl_].uv = src.loops[0][uvl_].uv
+                f.smooth = True
+            _b.ops.triangulate(bm, faces=r_['faces']); bm.normal_update(); bm.to_mesh(ob.data); print('hoodie: sleeve cut from body', len(cut_), 'faces; closed with', len(r_['faces']))
             bm.free()      # (cutting them left ragged strips: the web under the arm is kept and its weights are blended wide instead)
         import inspect as _ins      # weights only from body surface that faces the same way as the cloth: the side of the chest no longer follows the inner arm
         NB_ = np.concatenate([np.array([v.normal[:] for v in b_.data.vertices]) for b_ in [o] + GM.EXTRA]); NC_ = np.array([v.normal[:] for v in ob.data.vertices])
         GM.NW = lambda idx, nn: np.clip((NB_[idx][nn] * NC_[:, None, :]).sum(-1), 0, 1) ** 2 + 0.003
         if 'skin_n' not in GM.__dict__: exec(_ins.getsource(GM.skin).replace('def skin(', 'def skin_n(').replace('w = 1.0 / (d + 0.01) ** 2;', 'w = 1.0 / (d + 0.01) ** 2 * NW(idx, nn);'), GM.__dict__)
-        GM.skin_n(ob, arm, Pb_, Wm_, names_, sub_, allow, k=24, smooth=30 if nm == 'Lion_Hoodie' else 8); print('generated garment', nm, len(ob.data.polygons), 'tris')
+        NC_ = np.array([v.normal[:] for v in ob.data.vertices]); GM.skin_n(ob, arm, Pb_, Wm_, names_, sub_, allow, k=24, smooth=30 if nm == 'Lion_Hoodie' else 8)
+        if nm == 'Lion_Hoodie' and False:      # below the shoulder each side keeps only its own bones
+            arm_ = _cls(); _ag = {g.index for g in ob.vertex_groups if g.name.startswith(('UpperArm', 'Forearm'))}
+            for v in ob.data.vertices:
+                if v.co.z < _zs:
+                    bad_ = [g.group for g in v.groups if (g.group in _ag) != bool(arm_[v.index])]
+                    if bad_ and len(bad_) < len(v.groups):
+                        for gi in bad_: ob.vertex_groups[gi].remove([v.index])
+                        t_ = sum(g.weight for g in v.groups)
+                        for g in v.groups: g.weight /= max(t_, 1e-6)
+        print('generated garment', nm, len(ob.data.polygons), 'tris')
         return ob
     def _holes(ob, n=60):
         import bmesh as _b
@@ -436,7 +460,7 @@ if WHO == 'lion':
             if v.co.y > 0.02 and v.link_edges:
                 a = Vector((0, 0, 0))
                 for e in v.link_edges: a += e.other_vert(v).normal
-                if a.length > 1e-6 and v.normal.dot(a.normalized()) < 0.55: bad.add(v)
+                if a.length > 1e-6 and v.normal.dot(a.normalized()) < (0.85 if v.co.z > 1.25 and v.co.y > 0.06 else 0.55): bad.add(v)
         for _ in range(3): bad |= {e.other_vert(v) for v in list(bad) for e in v.link_edges}
         bad = [v for v in bad if not v.is_boundary]
         for _ in range(25):
@@ -470,6 +494,21 @@ if WHO == 'lion':
             t = min(max((v.co.z - 0.86) / 0.08, 0), 1); t = t * t * (3 - 2 * t); v.co.x *= 1 - 0.07 * t; v.co.y = 0.0 + (v.co.y - 0.0) * (1 - 0.07 * t)
     for _g in (Hd, Jn, Pn):
         if _g.get('generated'): _holes(_g)
+    import bmesh as _b
+    _tgi = {g.index for g in o.vertex_groups if g.name.startswith('Tail')}; _tv = np.array([sum(g.weight for g in v.groups if g.group in _tgi) > 0.3 for v in o.data.vertices])
+    _vc = [v.co[:] for v in o.data.vertices]
+    _tail_bvh = BVHTree.FromPolygons(_vc, [list(q.vertices) for q in o.data.polygons if _tv[list(q.vertices)].any()])
+    _agi = {g.index for g in o.vertex_groups if g.name.startswith(('UpperArm', 'Forearm', 'Hand', 'Finger', 'Thumb'))}; _av = np.array([sum(g.weight for g in v.groups if g.group in _agi) > 0.2 for v in o.data.vertices])
+    _body_bvh = BVHTree.FromPolygons(_vc, [list(q.vertices) for q in o.data.polygons if not _tv[list(q.vertices)].any() and not _av[list(q.vertices)].any()])
+    if Pn.get('generated'):      # the crotch hung low and baggy: between knee and hip the pants are drawn most of the way onto the body
+        for v in Pn.data.vertices:
+            z = v.co.z; t = min(max((z - 0.50) / 0.12, 0), 1) * min(max((1.12 - z) / 0.12, 0), 1); t = 0.5 * t * t * (3 - 2 * t)
+            if t > 0:
+                loc, nrm, _i, dist = _body_bvh.find_nearest(v.co)
+                if loc is not None: v.co = v.co.lerp(loc + nrm * 0.022, t)
+    for _g in (Hd, Jn, Pn, Sh):      # an opening for the tail
+        bm = _b.new(); bm.from_mesh(_g.data); dl_ = [f for f in bm.faces if (lambda h: h[0] is not None and h[3] < (0.008 if _g is Jn else 0.016))(_tail_bvh.find_nearest(f.calc_center_median()))]
+        _b.ops.delete(bm, geom=dl_, context='FACES'); bm.to_mesh(_g.data); bm.free(); print(_g.name, 'tail opening', len(dl_), 'faces')
     if Pn.get('generated'):      # the cuffs came out above the boot tops, with a strip of shin between: the lower leg of the pants is drawn down onto the boots
         _zl = min(v.co.z for v in Pn.data.vertices)
         for v in Pn.data.vertices:
@@ -492,7 +531,7 @@ if WHO == 'lion':
         third = L_[0] / 3; toe = 1 if Q[Q[:, 0] < lo[0] + third, 2].max() > Q[Q[:, 0] > hi[0] - third, 2].max() else -1      # the heel end is the tall one
         obs = []
         for sg in (1, -1):
-            Pm = Po[Po[:, 0] * sg > 0]; blo, bhi = Pm.min(0), Pm.max(0); _c = 0.5 * (blo + bhi); blo = _c + (blo - _c) * np.array([1.04, 1.04, 1.0]); bhi = _c + (bhi - _c) * np.array([1.04, 1.04, 1.03]); bhi[2] = blo[2] + (bhi[2] - blo[2]) * 0.8; blo[2] = Pm[:, 2].min() - 0.004; ob = src.copy(); ob.data = src.data.copy(); bpy.context.scene.collection.objects.link(ob)
+            Pm = Po[Po[:, 0] * sg > 0]; blo, bhi = Pm.min(0), Pm.max(0); _c = 0.5 * (blo + bhi); blo = _c + (blo - _c) * np.array([1.0, 1.0, 1.0]); bhi = _c + (bhi - _c) * np.array([1.0, 1.0, 1.0]); bhi[2] = blo[2] + (bhi[2] - blo[2]) * 0.72; blo[2] = Pm[:, 2].min() - 0.004; ob = src.copy(); ob.data = src.data.copy(); bpy.context.scene.collection.objects.link(ob)
             for v in ob.data.vertices:
                 u = (v.co.x - lo[0]) / L_[0]; u = u if toe > 0 else 1 - u
                 v.co = Vector((0.5 * (blo[0] + bhi[0]) - sg * (v.co.y - 0.5 * (lo[1] + hi[1])) / L_[1] * (bhi[0] - blo[0]), bhi[1] - u * (bhi[1] - blo[1]), blo[2] + (v.co.z - lo[2]) / L_[2] * (bhi[2] - blo[2])))
@@ -504,11 +543,13 @@ if WHO == 'lion':
         Pb_, Wm_, names_, ws_ = GM.body_arrays(o); GM.skin(ob, arm, Pb_, Wm_, names_, Pb_[:, 2] < 0.6, ['LowLeg', 'Foot'], k=8, smooth=6); print('generated sneakers', len(ob.data.polygons), 'tris')
         return ob
     Sn = _gen_shoes(Sn)
-    if len(Sn.data.polygons) > 12000: _over(Sn, o, zmax=0.33, gap=0.008, it=4)
+    if len(Sn.data.polygons) > 12000: _over(Sn, o, zmax=0.33, gap=0.004, it=4)
     if 'Ar' in dir():      # the body's own arms go to Lion_Arms too: nothing is left under the hoodie sleeves to come through at the elbow
         _gi = [g.index for g in o.vertex_groups if g.name.startswith(('UpperArm', 'Forearm', 'Hand'))]
         _aw = np.array([sum(g.weight for g in v.groups if g.group in _gi) for v in o.data.vertices]); _n0 = {tuple(np.round(v.co[:], 5)): v.normal.copy() for v in o.data.vertices}
-        for p in o.data.polygons: p.select = all(_aw[i] > 0.6 for i in p.vertices)
+        _hbv = _bvh(Hd); _zt = arm.data.bones['UpperArm.L'].head_local.z + 0.03      # and the chest and back the hoodie covers (fur came through at the waist in Cross)
+        _cv2 = np.array([(1.0 < v.co.z < _zt) and _hbv.ray_cast(v.co - v.normal * 0.002, v.normal, 0.15)[0] is not None for v in o.data.vertices])
+        for p in o.data.polygons: p.select = all(_aw[i] > 0.6 for i in p.vertices) or all(_cv2[i] for i in p.vertices)
         for v in o.data.vertices: v.select = False
         for e in o.data.edges: e.select = False
         for p in o.data.polygons:

@@ -98,3 +98,25 @@ Clothes are no longer hand-built. Each one is a generated mesh: pose guide rende
 - Mouth: smooth vault, tongue with volume, sealed when closed. Still below the alligator: in Roar the inner walls of the lower jaw are flat ridged panels and the lower-jaw rim is angular (`v6_mouth_roar_34.jpg`); a pale flap shows in the mane beside the throat in Roar (`v6_mouth_roar_front.jpg`).
 - `Lion_Arms`: forearm fur is flatter and more faceted than the body next to it.
 - Ring kit unchanged from 5.1 apart from the arms and boots: ragged lower edge on the white waistband and gold hem.
+
+## Version 7 (2026-12-06, fourth pass): tail openings, pants fit, sneakers, mouth flap
+
+Frames: `checks/v7_<look>_<pose>_<view>.jpg` (3 looks x 7 poses x F/S/B/Q, full size) and `checks/v7_mouth_*.jpg`.
+
+Changed in `pipeline/dress.py` (and `garments/lhoodie.json`, `lsneaker.json`, sneaker reference pictures):
+
+- Tail opening: faces of hoodie hem, jeans and shorts next to the tail are removed; track pants needed none after the fit.
+- Track pants drawn onto the hips between knee and waist (crotch higher).
+- Hoodie: back of the picture evened out (`even_back`), wider weight blend; the torso under the hoodie moved to `Lion_Arms` (the fur patch at the waist in Cross is gone).
+- Sneakers: all white with a red outsole line, lower and tighter on the foot.
+- Mouth: the pale lip-liner flap beside the throat in Roar is removed.
+
+### Known weak spots (version 7)
+
+- NOT fixed: the hoodie sleeve is still fused to the body under the arm; in Jab/Cross/Hook a web of cloth stretches there (`v7_street_cross_F.jpg`, `v7_street_hook_S.jpg`). Cutting the fused faces gave long spikes, so it was reverted. Needs a hoodie generated with the arms away from the body.
+- NOT fixed: ragged lower edge of the white waistband and of the gold hem on the shorts (`v7_ring_rest_F.jpg`).
+- Hoodie back: small dark marks and a few pinholes near the right shoulder remain (`v7_street_cross_B.jpg`, `v7_street_hook_S.jpg`); the hem is uneven at the tail notch.
+- Tail openings are plain cut holes with a dark rim (`v7_ring_rest_B.jpg`); a dark gap shows beside the tail at the jeans top (`v7_street_cross_B.jpg`).
+- Track pants: still loose between the legs, a glossy flat patch right of the tail (`v7_wraps_rest_B.jpg`), tabs at the ankle cuffs.
+- Roar: ribbed pink panels remain at the corners of the lower jaw (`v7_mouth_roar_mouth34.jpg`).
+- Sneakers: plain, little lace detail.

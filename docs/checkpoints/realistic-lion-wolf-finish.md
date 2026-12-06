@@ -40,3 +40,5 @@ Method for clothes changed to generated garments (work folder `/home/user/garm`,
 - Lion: done and committed (generated hoodie, jeans, track pants, sneaker; mouth; new node `Lion_Arms`; boots, tail, palm). Faults: lion README "Known weak spots (version 6)". Work folder `/home/user/lion/ai` (`rig.py`, `dress.py`), garment configs `/home/user/garm/l*.json`.
 - Lessons: a flat-lay reference picture gives a flat mesh (keep image-to-image strength near 0.68 so the pose guide's volume survives); `gen_g.py` reuses `<out>.glb.lat.pt`, delete it before regenerating; garments fused at sleeve and body need wide weight blending (`skin_n`, smooth 30).
 - Mouth fix that mattered: lining, tongue and teeth must take the jaw weights of the skin next to them (in `rig.py`: `NV` with a lip vertex or a jaw share), otherwise the inside of the cheek shows and the tongue root hangs out at the mouth corner.
+
+- Fourth pass, lion (version 7): committed. Open: hoodie sleeve/body web under the arm (a cut gave spikes; regenerate the hoodie with arms away from the body), waistband edge. Wolf fourth pass: see next line when done.

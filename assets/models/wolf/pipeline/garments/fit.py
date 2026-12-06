@@ -195,9 +195,22 @@ wsd = np.clip(1 - wf - wb, 0, 1)[..., None]; col = front * wf[..., None] + back 
 col /= np.maximum(wf[..., None] + wb[..., None] + wsd, 1e-6)
 _i = ndimage.distance_transform_edt(~valid, return_distances=False, return_indices=True); col = col[_i[0], _i[1]]
 col = col ** C.get('gamma', 1.0) * C.get('gain', 1.0)
+if C.get('cap'):       # studio highlights and specks from the picture read as printed on: speck removal (median) and a soft ceiling on brightness
+    _l = col.mean(-1); _m = np.median(_l[valid]); _lim = C['cap'] * _m; _med = ndimage.median_filter(_l, 11)
+    _l2 = np.minimum(_l, _med * 1.06); _l2 = np.where(_l2 > _lim, _lim + (_l2 - _lim) * 0.15, _l2)
+    _a = np.clip((_l - _l2) / np.maximum(_l, 1e-4) * 4, 0, 1)[..., None]; _md = np.median(col[valid], 0)
+    col = (col * (_l2 / np.maximum(_l, 1e-4))[..., None]) * (1 - _a) + _md[None, None] * (_l2 / _md.mean())[..., None] * _a
+if C.get('grain_all'): # fine grain over the whole surface (leather)
+    _g = ndimage.gaussian_filter(np.random.default_rng(5).random((R_, R_)).astype(np.float32), 0.8); _g = (_g - _g.mean()) / _g.std()
+    _g2 = ndimage.gaussian_filter(np.random.default_rng(6).random((R_, R_)).astype(np.float32), 3.0); _g2 = (_g2 - _g2.mean()) / _g2.std()
+    col = col * (1 + C['grain_all'] * (_g + 0.6 * _g2))[..., None]
 if C.get('mono'):      # a one-colour garment: stray coloured texels (label, what showed inside the hood) take the cloth colour
     _mx = col.max(-1); _sat = (_mx - col.min(-1)) / np.maximum(_mx, 1e-3); _md = np.median(col[valid], 0); _t = _sat > 0.16
     col[_t] = _md * np.clip(col[_t].mean(-1, keepdims=True) / _md.mean(), 0.75, 1.15)
+if C.get('even_back'):      # the generated back picture carried a label and blotches: the back keeps the cloth colour and only half of the picture's shading
+    _l = col.mean(-1); _lb = ndimage.gaussian_filter(np.where(valid, _l, 0), 25) / np.maximum(ndimage.gaussian_filter(valid.astype(np.float32), 25), 1e-3)
+    _md = np.median(col[valid], 0); _a = ss(nrm[..., 1], 0.0, 0.35)[..., None]
+    col = col * (1 - _a) + (_md[None, None] * np.clip(1 + 0.3 * (_l / np.maximum(_lb, 1e-3) - 1), 0.94, 1.06)[..., None]) * _a
 if C.get('stripe'):    # one pale stripe down the outside of each leg (it faces neither picture)
     _w = C['stripe']; _z0, _z1 = np.quantile(pos[valid][:, 2], [0.07, 0.90])
     for _s in (-1, 1):
