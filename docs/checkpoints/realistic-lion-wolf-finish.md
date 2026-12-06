@@ -42,3 +42,4 @@ Method for clothes changed to generated garments (work folder `/home/user/garm`,
 - Mouth fix that mattered: lining, tongue and teeth must take the jaw weights of the skin next to them (in `rig.py`: `NV` with a lip vertex or a jaw share), otherwise the inside of the cheek shows and the tongue root hangs out at the mouth corner.
 
 - Fourth pass, lion (version 7): committed. Open: hoodie sleeve/body web under the arm (a cut gave spikes; regenerate the hoodie with arms away from the body), waistband edge. Wolf fourth pass: see next line when done.
+- Fourth pass, wolf (version 7): committed. Open: jeans plain with patch outlines, ragged tear beside the tail root in Cross, jacket grain only in colour.

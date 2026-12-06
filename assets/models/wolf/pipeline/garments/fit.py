@@ -195,11 +195,11 @@ wsd = np.clip(1 - wf - wb, 0, 1)[..., None]; col = front * wf[..., None] + back 
 col /= np.maximum(wf[..., None] + wb[..., None] + wsd, 1e-6)
 _i = ndimage.distance_transform_edt(~valid, return_distances=False, return_indices=True); col = col[_i[0], _i[1]]
 col = col ** C.get('gamma', 1.0) * C.get('gain', 1.0)
-if C.get('cap'):       # studio highlights and specks from the picture read as printed on: speck removal (median) and a soft ceiling on brightness
-    _l = col.mean(-1); _m = np.median(_l[valid]); _lim = C['cap'] * _m; _med = ndimage.median_filter(_l, 11)
-    _l2 = np.minimum(_l, _med * 1.06); _l2 = np.where(_l2 > _lim, _lim + (_l2 - _lim) * 0.15, _l2)
-    _a = np.clip((_l - _l2) / np.maximum(_l, 1e-4) * 4, 0, 1)[..., None]; _md = np.median(col[valid], 0)
-    col = (col * (_l2 / np.maximum(_l, 1e-4))[..., None]) * (1 - _a) + _md[None, None] * (_l2 / _md.mean())[..., None] * _a
+if C.get('cap'):       # studio highlights and specks from the picture read as printed on: the cloth keeps one colour, and of the picture only
+    # the local shading (seams, stitching, small folds) limited to cap; the broad light and dark zones are divided out, specks are removed by a median
+    _l = col.mean(-1); _vf = valid.astype(np.float32); _l = np.minimum(_l, ndimage.median_filter(_l, 11) * 1.06)
+    _lb = ndimage.gaussian_filter(_l * _vf, 28) / np.maximum(ndimage.gaussian_filter(_vf, 28), 1e-3); _md = np.median(col[valid], 0)
+    col = _md[None, None] * np.clip(_l / np.maximum(_lb, 1e-3), 2 - C['cap'] - 0.25, C['cap'])[..., None]
 if C.get('grain_all'): # fine grain over the whole surface (leather)
     _g = ndimage.gaussian_filter(np.random.default_rng(5).random((R_, R_)).astype(np.float32), 0.8); _g = (_g - _g.mean()) / _g.std()
     _g2 = ndimage.gaussian_filter(np.random.default_rng(6).random((R_, R_)).astype(np.float32), 3.0); _g2 = (_g2 - _g2.mean()) / _g2.std()

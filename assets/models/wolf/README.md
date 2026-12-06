@@ -85,3 +85,18 @@ Morphs on the body mesh: Blink, Smile, Frown, MouthWide, MouthO, BrowUp, BrowInn
 - Shoes are simple rounded shapes; top neckline notch at the back.
 - Run, Knockout, Get_Up and the other clips were not rendered in this pass.
 - Eyelids are flat round caps when blinking.
+
+## Version 7 (2026-12-06, fourth pass): matte jeans, tail opening, jacket sleeves, fur under the top
+
+Frames: `checks/v7_<look>_<pose>_<view>.jpg` (fight and casual x 7 poses x F/S/B/Q, full size).
+
+- Jeans (`garments/fit.py` option `cap`, `wjeans.json`): the picture's broad highlights and white specks are divided out; the cloth keeps one denim colour with only local shading; roughness 0.95. A tail opening is cut in `dress2.py`.
+- Jacket (`wjacket.json`, `dress2.py`): sleeves drawn 5.5 cm further down to the base of the thumb, roughness 0.36 -> 0.55, grain over the whole surface (`grain_all`), free edges relaxed.
+- Fight look: body fur that stood out through the tank top at armpit and shoulder blade is laid under it.
+
+### Known weak spots (version 7)
+
+- Jeans are now plain: one flat blue, stitching and pockets faint, outlines of the old worn patches still show on the thighs as raised edges (`v7_casual_rest_F.jpg`, `v7_casual_cross_F.jpg`).
+- Tail opening is a plain cut hole; a ragged dark tear shows beside the tail root in Cross (`v7_fight_cross_B.jpg`).
+- Jacket: leather grain is only in the colour (no relief), a few small nicks remain on the collar and lapel edge, sleeve folds stretch at the shoulder in Jab/Cross (`v7_casual_jab_S.jpg`).
+- Jeans hems are wide turned-up cuffs that stand off the shoes.

@@ -322,6 +322,29 @@ if os.path.exists(JKF) and not os.environ.get('NOJK'):
                 new[v] = v.co * 0.6 + c / len(nb) * 0.4
         for v, c in new.items():
             v.co = c
+    if GEN:
+        # the generated sleeves looked short: they are drawn down along the forearm
+        for sd in ('L', 'R'):
+            b_ = arm.data.bones['Forearm.' + sd]; h_ = b_.head_local.copy(); ax = (b_.tail_local - h_); L_ = ax.length; ax.normalize()
+            u_ = arm.data.bones['UpperArm.' + sd]; t0 = -0.5 * (u_.tail_local - u_.head_local).length / L_
+            sv = []
+            for v in bm.verts:
+                d = v.co - h_; t = d.dot(ax) / L_; r = (d - ax * (t * L_)).length
+                if t > t0 and r < 0.16 and v.co.x * (1 if sd == 'L' else -1) > 0.12: sv.append((v, t))
+            if not sv: continue
+            te = max(t for v, t in sv); k_ = (te + 0.055 / L_ - t0) / (te - t0)      # the sleeve mouth sat at the wrist joint, above the thick fur of the wrist: 5.5 cm further down, to the base of the thumb
+            print('sleeve', sd, 'ended at', round(te, 2), 'of the forearm; stretch', round(k_, 2))
+            if 1.0 < k_ < 3.0:
+                for v, t in sv:
+                    v.co += ax * (((t - t0) * k_ + t0 - t) * L_)
+        # ragged free edges (inner collar, hem, cuffs): the border loops are relaxed along themselves
+        for _ in range(12):
+            new = {}
+            for v in bm.verts:
+                if v.is_boundary:
+                    nb = [e.other_vert(v) for e in v.link_edges if e.is_boundary]
+                    if len(nb) == 2: new[v] = v.co * 0.5 + (nb[0].co + nb[1].co) * 0.25
+            for v, c in new.items(): v.co = c
     # nothing worn or grown under the jacket may come through it
     V_ = []; F_ = []
     for ob in ((o, hands, Tp) if GEN else (o, hands, Tp, Ch)):
@@ -423,6 +446,20 @@ def wolf_tail():
     T.parent = arm; T.modifiers.new('Armature', 'ARMATURE').object = arm
     return T
 Tl = wolf_tail()
+# the tail comes out through an opening in the jeans
+_tb = BVHTree.FromPolygons([v.co[:] for v in Tl.data.vertices], [list(p.vertices) for p in Tl.data.polygons])
+_bm = bmesh.new(); _bm.from_mesh(Jn.data)
+_dl = [f for f in _bm.faces if (lambda h: h[0] is not None and h[3] < 0.012)(_tb.find_nearest(f.calc_center_median()))]
+bmesh.ops.delete(_bm, geom=_dl, context='FACES'); _bm.to_mesh(Jn.data); _bm.free(); print('jeans tail opening', len(_dl), 'faces')
+# fur that stood out through the tank top (ragged tabs at the armpit and shoulder blade) is laid under it
+_pb = BVHTree.FromPolygons([v.co[:] for v in Tp.data.vertices], [list(p.vertices) for p in Tp.data.polygons])
+for _ob in (o, Ar):
+    _n = 0
+    for v in _ob.data.vertices:
+        h = _pb.ray_cast(v.co - v.normal * 0.0005, -v.normal, 0.03)
+        if h[0] is not None: v.co = h[0] - v.normal * 0.005; _n += 1
+        elif _pb.ray_cast(v.co, v.normal, 0.004)[0] is not None: v.co = v.co - v.normal * 0.004; _n += 1
+    print(_ob.name, 'fur laid under the top at', _n, 'vertices')
 parts = [hands, bands, Gl, Tp, Jn, Sh, Ch, Jk, Ar, Tl]
 for n in parts:
     for p in n.data.polygons:

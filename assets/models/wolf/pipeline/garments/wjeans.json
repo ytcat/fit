@@ -16,15 +16,16 @@
  "col": "/home/user/wolf/ai/work/jeans_gen_col.png",
  "tris": 30000,
  "margin": 0.008,
- "rough": 0.85,
+ "rough": 0.95,
  "gamma": 0.95,
- "gain": 1.0,
+ "gain": 0.85,
  "tint": [
-  0.7,
-  0.9,
-  1.3
+  0.82,
+  0.93,
+  1.18
  ],
  "out0": -0.35,
- "grain": 0.025,
- "lining": "pos[..., 2] > 1.06"
+ "grain": 0.03,
+ "lining": "pos[..., 2] > 1.06",
+ "cap": 1.12
 }

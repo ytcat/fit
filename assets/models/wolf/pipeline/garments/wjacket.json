@@ -18,10 +18,11 @@
  "col": "/home/user/wolf/ai/work/jacket_gen_col.png",
  "tris": 46000,
  "margin": 0.009,
- "rough": 0.36,
+ "rough": 0.55,
  "gamma": 1.5,
  "gain": 0.75,
  "knee": 0.22,
  "relax": "(gn[:,1] > 0.2) & (P[:,2] > 1.40) & (P[:,2] < 1.62) & (np.abs(P[:,0]) < 0.33)",
- "relax_it": 120
+ "relax_it": 120,
+ "grain_all": 0.1
 }
