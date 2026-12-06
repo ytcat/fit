@@ -75,6 +75,40 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{ser
    await p.locator('#fighterPad [data-pad='+button+']').tap();
    await wait(a=>{const m=app.engine.arena.fightView.match;return (m.fighters[m.playerActor].action?.input||'').endsWith(a);},action);
   }
+  // A thumb keeps its own pointer capture. Pressing Jab with a second
+  // thumb must not release the opposite movement key or create two punches.
+  await wait(()=>{const m=app.engine.arena.fightView.match;return !m.fighters[m.playerActor].action&&!m.playerQueue.length;});
+  const thumbR=await pointer('right'),keyJ=await p.locator('#fighterPad [data-pad=jab]').boundingBox();
+  if(!keyJ)throw Error('No Jab tap region');
+  const otherThumb={x:keyJ.x+keyJ.width/2,y:keyJ.y+keyJ.height/2,id:2};
+  const count=await p.evaluate(()=>fighterPad.log.length);
+  try{
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[thumbR]});
+   await wait(()=>app.engine.arena.fightView.screenWalk===1);
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[thumbR,otherThumb]});
+   await wait(count=>fighterPad.log.slice(count).some(v=>v.control==='jab'&&v.ok&&v.source==='pad'),count);
+   assert.equal(await p.evaluate(()=>app.engine.arena.fightView.screenWalk),1,'the Jab finger must not release the movement finger');
+  }finally{await stop();}
+  await wait(()=>!app.engine.arena.fightView.screenWalk&&!app.engine.arena.fightView.controlTravel.steps[app.engine.arena.fightView.controlTravel.actor]);
+  const simultaneous=await p.evaluate(count=>fighterPad.log.slice(count).filter(v=>v.control==='jab'&&v.ok),count);
+  assert.equal(simultaneous.length,1,JSON.stringify(simultaneous));
+  console.log('PASS independent two-thumb walk + Jab, one punch, no walk after release');
+  // A system gesture/aborted touch cancels rather than ending the pointer.
+  // Verify real DOM pointercancel and then that a fresh thumb swipe works.
+  await p.evaluate(()=>{
+   window.fightCancelledTouches=0;
+   document.addEventListener('pointercancel',()=>window.fightCancelledTouches++,{capture:true});
+  });
+  await start('left');
+  await wait(()=>app.engine.arena.fightView.screenWalk===-1);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+  await wait(()=>window.fightCancelledTouches>0&&!app.engine.arena.fightView.screenWalk&&
+   !app.engine.arena.fightView.controlTravel.steps[app.engine.arena.fightView.controlTravel.actor]);
+  await start('right');
+  await wait(()=>app.engine.arena.fightView.screenWalk===1);
+  await stop();
+  await wait(()=>!app.engine.arena.fightView.screenWalk);
+  console.log('PASS native cancelled movement releases, new thumb works without reopening the fight');
   for(const [width,height] of [[393,852],[320,650],[667,375]]){
    await p.setViewportSize({width,height});
    await wait(w=>innerWidth===w&&fighterPad.shown,width);
