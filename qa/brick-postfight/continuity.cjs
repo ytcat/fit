@@ -108,17 +108,19 @@ async function seed(rematch){
     else { const f=e.fightIQDemo; f?.frame?.(performance.now(),1/60); }
     window.__brickCapture=false;
    },view);await p.screenshot({path:path.join(out,kase+'-'+name+'.png'),timeout:60000});};
-   if(!rematch||process.env.GOTR_LEGACY!=='1'){
-    await p.locator('.first-menu [data-entry=adventure]').tap();
-    await p.locator('.first-menu [data-adventure-action=continue]').tap();
-    await wait(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy);
-   }else throw Error('baseline expects first bout');
-   log(kase,'Adventure > Continue → actual town');
-   await p.evaluate(()=>{const t=FreeWalk.qa.town,at=t.targets.bruno;if(!FreeWalk.qa.teleport(at.x,at.z))throw Error('real gym door is blocked');});
+   if(rematch&&process.env.GOTR_LEGACY==='1')throw Error('baseline expects first bout');
+   await p.locator('.first-menu [data-entry=adventure]').tap();
+   await p.locator('.first-menu [data-adventure-action=continue]').tap();
    if(rematch){
-    await p.locator('.free-walk .fw-story').tap();
-    await p.locator('.sf-primary').tap();
+    // A completed morning session is saved inside the gym. Check that
+    // Continue reaches the existing film rather than the old street route.
+    await wait(()=>StoryScenes.playing==='dream_fight_night'||FreeWalk.playing);
+    assert.deepEqual(await p.evaluate(()=>({film:StoryScenes.playing,street:FreeWalk.playing})),{film:'dream_fight_night',street:false});
+    log(kase,'Adventure > Continue → real gym rematch film');
    }else{
+    await wait(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy);
+    log(kase,'Adventure > Continue → actual town');
+    await p.evaluate(()=>{const t=FreeWalk.qa.town,at=t.targets.bruno;if(!FreeWalk.qa.teleport(at.x,at.z))throw Error('real gym door is blocked');});
     await wait(()=>StoryScenes.playing==='dream_gym_talk');
     // Force time for browser paints during the actual save; a slow phone
     // must have the opaque transition rather than bare Training.
