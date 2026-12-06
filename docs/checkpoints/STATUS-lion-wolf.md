@@ -4,3 +4,4 @@
 - 12:17Z wolf: game build + in-game frames + note committed and pushed to claude/kind-wright-xjli0v; nothing left but the report (art faults listed in the checkpoint doc)
 - 12:21Z wolf: game palette pass done (charcoal fur, light muzzle/throat/chest, matte leather), GLB 5.78 MB, 4 game frames re-captured; committed and pushed; wolf done. Not fixed: blotchy head fur, light chest patch has a hard edge, ruff cards show as a spiky fringe close up
 - 12:26Z wolf: close-up pass done (no ruff cards, smoothed head colour, lighter muzzle, soft chest), GLB 5.14 MB; committed and pushed; wolf done. Left as is: thin dark creases under the jaw and a crumpled collar edge at the side of the neck
+- 12:27Z lion: step 1 (dressed reference pictures) in progress: v7 pose guides rendered, wraps init built from front/back.png, SD img2img running; left: street pictures, Hunyuan meshes x3, assembly, game builds, checks, docs
