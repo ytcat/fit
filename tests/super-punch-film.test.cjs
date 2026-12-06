@@ -73,7 +73,14 @@ const F=SuperPunchFilm,V=(x,y,z)=>new THREE.Vector3(x,y,z);
   const v=arena.fightView,m=v.match,set={cheer:0,close:0};
   if(venue){assert.ok(RinglessVenues.install(v,venue));v.ringless.set=set;}
   while(m.phase==='intro')v.step();for(let i=0;i<40;i++)v.step();
-  m.fighters[O].condition=18;m.fighters[S].burst.charge=1;let k=0;while(!m.requestFinisher(S)&&k++<120)v.step();
+  m.fighters[O].condition=18;m.fighters[S].burst.charge=1;
+  assert.equal(m.finisherState(S).status,'early','the cinematic is locked in the opening seconds');
+  assert.equal(m.requestFinisher(S),false);
+  // Set the scheduled bout clock, without simulating unrelated exchanges
+  // before this contact/film fixture. The dedicated finisher test checks the threshold.
+  m.roundTime=m.roundSeconds*m.rounds*.60-(m.round-1)*m.roundSeconds;
+  let ordered=false;for(let k=0;k<=120&&!ordered;k++){ordered=m.requestFinisher(S);if(!ordered)v.step();}
+  assert.ok(ordered,(venue||'ring')+': the eligible Super Punch order is accepted');
   // the film runs through the arena's update (wall clock -> fight clock with the slow motion), as in the game
   let wall=v.tick/60;const tick=()=>{wall+=1/60;v.update(wall);};
   for(let i=0;i<400&&!m.result;i++)tick();

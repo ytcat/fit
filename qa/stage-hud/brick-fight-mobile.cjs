@@ -17,8 +17,8 @@ function read(probe){
   }
   const stage=document.getElementById('stageContainer'),S=stage.getBoundingClientRect();
   const selectors={objective:'#advGoal',text:'#advGoal .adv-goal-text',quit:'#advGoal .adv-goal-quit',guide:'.fp-guard-tip',
-    band:'#storyFightHud .story-fight-guide', round:'#fightHud',clock:'#fightHud .fight-hud-clock',announcement:'.bout-announcement',pad:'#fighterPad .fp-dpad',guard:'#fighterPad [data-pad=guard]',
-    straight:'#fighterPad [data-pad=straight]',pause:'#playBtn',lock:'#camLock',auto:'#gameModes .gm-tool-auto',station:'#gameModes .gm-tool-station',options:'#gameModes .gm-fab'};
+    band:'#storyFightHud .story-fight-guide', round:'#fightHud',clock:'#fightHud .fight-hud-clock',announcement:'.bout-announcement',pad:'#fighterPad .fp-dpad',guard:probe?.legacy?'#fighterPad [data-pad=guard]':'#fighterPad .fp-arrow[data-dir=up]',
+    straight:'#fighterPad [data-pad=jab]',pause:'#playBtn',lock:'#camLock',auto:'#gameModes .gm-tool-auto',station:'#gameModes .gm-tool-station',options:'#gameModes .gm-fab'};
   const data=Object.fromEntries(Object.entries(selectors).map(([id,selector])=>{
     const el=document.querySelector(selector);
     if(!el||el.hidden||!el.checkVisibility({checkVisibilityCSS:true}))return [id,null];
@@ -89,8 +89,8 @@ function read(probe){
    });
    console.log(variant,'forced display of exact guard opening state');
    await p.waitForFunction(()=>app.engine.arena.fightView.match.phase==='round'&&document.querySelector('.fp-guard-tip')?.checkVisibility({checkVisibilityCSS:true}),null,{timeout:18000,polling:200});
-   const start=await p.evaluate(read,{lang:'en'});
-   assert.match(start.data.guide?.text||'',/Hold Guard/,JSON.stringify(start));
+   const start=await p.evaluate(read,{lang:'en',legacy:variant==='before'});
+   assert.match(start.data.guide?.text||'',variant==='before'?/Hold Guard/:/Hold ↑ to block/,JSON.stringify(start));
    assert.match(start.data.objective?.text||'',/Box one round with Brick/);
    const shot=async (name,guide=true)=>{
      if(guide)await p.evaluate(()=>{clearInterval(window.__hudTipCapture);fighterPad.guardTip(true);window.__hudTipCapture=setInterval(()=>fighterPad.guardTip(true),1100);});
@@ -105,12 +105,13 @@ function read(probe){
      await p.close();continue;
    }
    assert.deepEqual(start.hit,[]);
-   const guard=await p.locator('#fighterPad [data-pad=guard]').boundingBox(),session=await p.context().newCDPSession(p);
+   const guard=await p.locator('#fighterPad .fp-arrow[data-dir=up]').boundingBox(),session=await p.context().newCDPSession(p);
+   assert.ok(guard?.width&&guard?.height,'visible high guard arrow has a real touch target');
    const x=guard.x+guard.width/2,y=guard.y+guard.height/2;
    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:42}]});
    await p.waitForTimeout(220);
    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-   const realGuard=await p.evaluate(()=>fighterPad.log.filter(o=>o.control==='guard'||o.input==='guard').length);
+   const realGuard=await p.evaluate(()=>fighterPad.log.filter(o=>o.control==='up'&&o.id==='high_guard'&&o.ok).length);
    assert.ok(realGuard>0,'real touch Guard reaches normal pad input');
    const rows=[];
    for(const [w,h] of [[393,852],[375,667],[320,568]])for(const lang of ['en','he','ru']){
