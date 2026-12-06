@@ -18,7 +18,7 @@ function read(probe){
   const stage=document.getElementById('stageContainer'),S=stage.getBoundingClientRect();
   const selectors={objective:'#advGoal',text:'#advGoal .adv-goal-text',quit:'#advGoal .adv-goal-quit',guide:'.fp-guard-tip',
     band:'#storyFightHud .story-fight-guide', round:'#fightHud',clock:'#fightHud .fight-hud-clock',announcement:'.bout-announcement',pad:'#fighterPad .fp-dpad',guard:'#fighterPad [data-pad=guard]',
-    straight:'#fighterPad [data-pad=straight]',pause:'#playBtn',lock:'#camLock',auto:'#gameModes .gm-tool-auto',station:'#gameModes .gm-tool-station',options:'#gameModes .gm-fab'};
+    straight:'#fighterPad [data-pad=jab]',pause:'#playBtn',lock:'#camLock',auto:'#gameModes .gm-tool-auto',station:'#gameModes .gm-tool-station',options:'#gameModes .gm-fab'};
   const data=Object.fromEntries(Object.entries(selectors).map(([id,selector])=>{
     const el=document.querySelector(selector);
     if(!el||el.hidden||!el.checkVisibility({checkVisibilityCSS:true}))return [id,null];

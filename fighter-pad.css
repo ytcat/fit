@@ -58,8 +58,8 @@
 .fp-btn[data-pad=uppercut]{width:calc(56px*var(--u));height:calc(56px*var(--u));right:calc(60px*var(--u));bottom:calc(66px*var(--u))}
 /* Each punch button has its own colour, the same as the coach's combo chips (adventure/story/story.css .adv-call-*):
    Straight red (filled), Hook orange, Uppercut yellow (ring, pressed fill and glow). */
-.fp-btn[data-pad=hook]{--fp-c:#ff8a1f;--fp-c2:#c45a00;--fp-line:rgb(255 138 31/.7)}
-.fp-btn[data-pad=uppercut]{--fp-c:#f5c02e;--fp-c2:#b07d00;--fp-line:rgb(245 192 46/.7)}
+.fp-btn[data-pad=hook]{--fp-c:#ff9f45;--fp-c2:#c45a00;--fp-line:rgb(255 138 31/.7)}
+.fp-btn[data-pad=uppercut]{--fp-c:#ffcf57;--fp-c2:#b07d00;--fp-line:rgb(245 192 46/.7)}
 .fp-btn[data-pad=hook],.fp-btn[data-pad=uppercut]{box-shadow:inset 0 0 0 calc(2.5px*var(--u)) var(--fp-line),inset 0 2px 1px rgb(255 255 255/.12),inset 0 -5px 10px rgb(0 0 0/.4),0 calc(6px*var(--u)) calc(16px*var(--u)) rgb(0 0 0/.5)}
 .fp-btn[data-pad=guard]{width:calc(56px*var(--u));height:calc(56px*var(--u));right:calc(3.5px*var(--u));bottom:calc(82.5px*var(--u));font-size:calc(10px*var(--u));gap:calc(1px*var(--u));
  box-shadow:inset 0 0 0 calc(2px*var(--u)) var(--gr-info-line,rgb(59 130 246/.55)),inset 0 2px 1px rgb(255 255 255/.12),inset 0 -5px 10px rgb(0 0 0/.4),0 calc(6px*var(--u)) calc(16px*var(--u)) rgb(0 0 0/.5)}
@@ -146,3 +146,76 @@ body.fighter-pad-on[data-fighter-pad=portrait] #burstTip,body.fighter-pad-on[dat
 .fp-btn[data-pad=hook]:not([data-pressed=true]) .fp-hands i[data-hand],.fp-btn[data-pad=uppercut]:not([data-pressed=true]) .fp-hands i[data-hand]{--gr-accent-text:var(--fp-c)}
 /* Slip (up) and Duck (down) are the defences: blue like their combo chips and the pressed D-pad */
 .fp-arrow[data-dir=up]:not([data-pressed=true]) .fp-ink svg,.fp-arrow[data-dir=down]:not([data-pressed=true]) .fp-ink svg,.fp-arrow[data-dir=up]:not([data-pressed=true]) .fp-cap,.fp-arrow[data-dir=down]:not([data-pressed=true]) .fp-cap{color:#5b9bff}
+
+/* Matched gamepad clusters: a compact cross and an equally sized diamond. */
+.fp-btn[hidden]{display:none}
+.fp-strike-face,.fp-strike-ink{display:contents}
+.fp-strike-glyph{display:none}
+.fighter-pad[data-split=true] {
+ --cluster:max(128px,calc(142px*var(--u)));--button:max(44px,calc(47px*var(--u)));
+ --hardware-edge:#536073;--hardware-shadow:0 4px 0 #0b1019,0 6px 10px rgb(0 0 0/.45),inset 0 1px 1px rgb(255 255 255/.17);
+}
+.fighter-pad[data-split=true] :is(.fp-dpad,.fp-arc) {
+ width:var(--cluster);height:var(--cluster);
+ border:0;border-radius:0;background:none;box-shadow:none;
+}
+.fighter-pad[data-split=true] .fp-dpad::before,.fighter-pad[data-split=true] .fp-hub{display:none}
+.fighter-pad[data-split=true] :is(.fp-face,.fp-strike-face) {
+ position:absolute;inset:0;display:block;transform:none;
+}
+.fighter-pad[data-split=true] :where(.fp-face .fp-arrow,.fp-strike-face .fp-btn:not([hidden])) {
+ position:absolute;inset:auto;display:block;width:var(--button);height:var(--button);
+ box-sizing:border-box;margin:0;padding:0;min-width:0;min-height:0;
+ transform:none;overflow:hidden;border:1px solid var(--hardware-edge);
+ background:linear-gradient(165deg,#384555,#202938 53%,#182131);
+ box-shadow:var(--hardware-shadow);touch-action:none;
+}
+.fighter-pad[data-split=true] :is(.fp-face .fp-arrow,.fp-strike-face .fp-btn):focus-visible {
+ outline:0;box-shadow:inset 0 0 0 2px #fff,var(--hardware-shadow);
+}
+.fighter-pad[data-split=true] .fp-face [data-dir=up] {
+ top:1px;left:50%;translate:-50% 0;border-radius:8px 8px 12px 12px;
+ clip-path:polygon(0 0,100% 0,100% 73%,50% 100%,0 73%);
+}
+.fighter-pad[data-split=true] .fp-face [data-dir=right] {
+ right:1px;top:50%;translate:0 -50%;border-radius:12px 8px 8px 12px;
+ clip-path:polygon(27% 0,100% 0,100% 100%,27% 100%,0 50%);
+}
+.fighter-pad[data-split=true] .fp-face [data-dir=left] {
+ left:1px;top:50%;translate:0 -50%;border-radius:8px 12px 12px 8px;
+ clip-path:polygon(0 0,73% 0,100% 50%,73% 100%,0 100%);
+}
+.fighter-pad[data-split=true] .fp-face [data-dir=down] {
+ bottom:1px;left:50%;translate:-50% 0;border-radius:12px 12px 8px 8px;
+ clip-path:polygon(50% 0,100% 27%,100% 100%,0 100%,0 27%);
+}
+.fighter-pad[data-split=true] .fp-face .fp-ink{transform:translate(-50%,-50%);gap:2px}
+.fighter-pad[data-split=true] .fp-face .fp-arrow[data-dir=down] .fp-ink{flex-direction:column}
+.fighter-pad[data-split=true] .fp-face .fp-arrow[data-pressed=true]{background:linear-gradient(155deg,#31578b,#1d3659);border-color:#7cb5ff}
+.fighter-pad[data-split=true] .fp-dpad[data-dir]{transform:none}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=uppercut]{top:1px;left:50%;translate:-50% 0;--fp-c:#ffcf57;--fp-bias:#68512b}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=cross]{right:1px;top:50%;translate:0 -50%;--fp-c:#ba94ff;--fp-bias:#524379}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=jab]{left:1px;top:50%;translate:0 -50%;--fp-c:#36ddd0;--fp-bias:#20605c}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=hook]{bottom:1px;left:50%;translate:-50% 0;--fp-c:#ff9f45;--fp-bias:#6d472c}
+.fighter-pad[data-split=true] .fp-strike-face .fp-btn:not([hidden]){
+ border-radius:9px;border-color:var(--fp-c);color:var(--fp-c);
+ background:linear-gradient(160deg,var(--fp-bias),#202b38 66%,#15202d);
+ box-shadow:var(--hardware-shadow),0 0 9px color-mix(in srgb,var(--fp-c) 16%,transparent);
+}
+.fighter-pad[data-split=true] .fp-strike-face .fp-btn:is([data-pressed=true],[data-active=true]):not([hidden]) {
+ background:linear-gradient(160deg,var(--fp-bias),color-mix(in srgb,var(--fp-c) 55%,#18212c));
+ box-shadow:inset 0 0 0 1px var(--fp-c),0 2px 0 #0b1019,0 0 8px var(--fp-c);
+}
+.fighter-pad[data-split=true] .fp-strike-ink {
+ display:flex;position:absolute;inset:0;align-items:center;justify-content:center;
+ flex-direction:column;gap:calc(2px*var(--u));pointer-events:none;
+}
+.fighter-pad[data-split=true] .fp-strike-glyph{display:block;width:calc(16px*var(--u));height:calc(16px*var(--u));filter:drop-shadow(0 1px 0 #0a111a)}
+.fp-strike-glyph svg{display:block;width:100%;height:100%}
+.fighter-pad[data-split=true] .fp-strike-ink .fp-label{max-width:97%;color:#f3f6fa;font-size:calc(9px*var(--u));font-weight:800;text-shadow:0 1px 2px #05080c}
+.fighter-pad[data-split=true] .fp-strike-ink .fp-hands i{width:3px;height:3px;--gr-accent-text:var(--fp-c)}
+.fighter-pad[data-split=true] .fp-strike-ink .fp-key{position:absolute;top:2px;right:2px;min-width:12px;height:12px;font-size:8px;line-height:10px;opacity:.8}
+@media (max-width:380px) and (orientation:portrait){
+ .fighter-pad[data-split=true] .fp-skills{position:absolute;right:calc(var(--cluster) - 6px);bottom:calc(var(--cluster) * .66);}
+}
+.fp-arrow[data-blocked=true]{box-shadow:inset 0 0 0 2px #9fd3ff,0 0 12px rgb(159 211 255/.75)}

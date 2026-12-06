@@ -13,18 +13,18 @@
   angle:[[['step'],['jab','head'],['cross','body'],['hook','head']], [['jab','body'],['rear_uppercut','head'],['hook','head'],['step']], [['cross','head'],['hook','body'],['slip'],['cross','head']]]
  };
  const empty=()=>({thrown:0,landed:0,head:0,body:0,shoulder:0,blocked:0,evaded:0,missed:0,quality:0,power:0,control:0,knockdowns:0});
- // GOTR-0005 Burst: one short, faster run of the fighter's own punches (Super burst without its roll),
+ // GOTR-0005 Burst: four fast lead jabs, with a brief stagger only for three confirmed clean hits,
  // ordered once the meter is full and started only at an action boundary. Charge comes from observed
  // clean hits, successful defences and slow round time, and is empty at every bell. There is no damage
  // multiplier: faster gloves score through the normal contact solver, and the burst ends in a committed
  // recovery step during which the fighter cannot defend and the opponent does not pause to reset.
- const burst={sequence:[['jab','head'],['cross','head'],['hook','body'],['rear_uppercut','head'],['hook','head']],tempo:.76,perSecond:.11,hit:.25,defence:.17,recover:.7,stamina:.08,durations:{jab:.64,cross:.70,hook:.78,rear_hook:.78,uppercut:.84,rear_uppercut:.84}};
+ const burst={sequence:[['jab','head'],['jab','head'],['jab','head'],['jab','head']],tempo:.56,staggerHits:3,staggerTime:.62,perSecond:.11,hit:.25,defence:.17,recover:.7,stamina:.08,durations:{jab:.64,cross:.70,hook:.78,rear_hook:.78,uppercut:.84,rear_uppercut:.84}};
  // GOTR-0088 Finisher "Super Punch" (id sunday_punch): one dipping, rising rear Uppercut under the chin, available when the Opponent is hurt
  // (health under `hurt`: half, owner 2026-11-22 "I'm not getting to the situation that I can use it"; 25 % came only seconds before a KO) AND the fighter's Burst meter is full. Pressing it spends the whole Burst at once (a miss or a block
  // wastes it). A clean head contact knocks the Opponent out cold: KO, no count. Owned per actor (options.finishers), so a
  // boss can be given its own finisher later through the same requestFinisher(actor) hook. `hold` = game seconds the result
  // waits (phase clock frozen) after the knockout so the knockout film plays out before the cards/ceremony (= super-punch-film.js FILM.hold: punch, fall, blackout, celebration); `duration` = the move.
- const finishers={sunday_punch:{id:'sunday_punch',move:'rear_uppercut',target:'head',hurt:50,duration:1.32,hold:5.3,stamina:.10,read:.30,opening:.75}};
+ const finishers={sunday_punch:{id:'sunday_punch',move:'rear_uppercut',target:'head',hurt:50,earliest:.58,duration:1.32,hold:5.3,stamina:.10,read:.30,opening:.75}};
  const presets={three:{rounds:3,roundSeconds:20,restSeconds:20},club:{rounds:2,roundSeconds:20,restSeconds:20},six:{rounds:1,roundSeconds:40,restSeconds:10},title:{rounds:1,roundSeconds:60,restSeconds:10},exhibition:{rounds:2,roundSeconds:20,restSeconds:20},quick:{rounds:1,roundSeconds:20,restSeconds:0}};
  class BoxingFight {
   constructor({seed=1,preset='club',rounds,roundSeconds,restSeconds,careerStats,careerActor,adventureEdge,scriptFirstBrick=false,finishers:owned}={}){
@@ -51,14 +51,14 @@
   }
   requestPlayerMove(command){
    const actor=this.playerActor,f=this.fighters[actor];
-   if(!f||this.phase!=='round'||this.result||f.down||f.burst.order||f.burst.run||f.finisher.order||f.action?.finisher||!moves.concat(['guard','slip','roll','step']).includes(command.move))return false;
+   if(!f||this.phase!=='round'||this.result||f.down||this.time<(f.dazedUntil||0)||f.burst.order||f.burst.run||f.finisher.order||f.action?.finisher||!moves.concat(['guard','slip','roll','step']).includes(command.move))return false;
    this.pendingPlayerCombo=null;if(this.playerCombo){this.playerCombo=null;this.playerQueue=[];}
-   if(!f.action){this.startPlayerMove(command);return true;}
+   if(!f.action||command.move==='guard'&&f.action.move==='guard'&&!this.playerQueue.length){this.startPlayerMove(command);return true;}
    if(this.playerQueue.length>=2)return false;this.playerQueue.push({...command});return true;
   }
   requestPlayerCombo(commands,id){
    const f=this.fighters[this.playerActor];
-   if(!f||this.phase!=='round'||this.result||f.down||f.burst.order||f.burst.run||f.finisher.order||f.action?.finisher||this.pendingPlayerCombo||!commands.length||commands.length>8||commands.some(c=>!moves.concat(['guard','slip','roll','step']).includes(c.move)||!(c.duration>=.25&&c.duration<=1.3)))return false;
+   if(!f||this.phase!=='round'||this.result||f.down||this.time<(f.dazedUntil||0)||f.burst.order||f.burst.run||f.finisher.order||f.action?.finisher||this.pendingPlayerCombo||!commands.length||commands.length>8||commands.some(c=>!moves.concat(['guard','slip','roll','step']).includes(c.move)||!(c.duration>=.25&&c.duration<=1.3)))return false;
    if(this.playerCombo||this.playerQueue.length||f.action&&(f.action.move!=='guard'||f.action.guardStyle&&f.action.guardStyle!=='high')){this.pendingPlayerCombo={id,commands:commands.map(c=>({...c}))};return true;}
    this.playerCombo={id,step:1,total:commands.length};this.playerQueue=commands.map(c=>({...c}));f.action=null;this.startPlayerMove(this.playerQueue.shift());return true;
   }
@@ -72,7 +72,7 @@
   // Why Burst is unavailable, or ready / ordered / running, for one fighter.
   burstState(actor){
    const f=this.fighters[actor];if(!f)return null;const b=f.burst;
-   const status=this.result||this.phase==='rest'||this.phase==='scoring'||this.phase==='ceremony'?'over':this.phase==='intro'?'bell':this.phase==='count'||f.down?'down':b.run?'active':b.order?'queued':this.time<b.open?'recover':b.charge>=1?'ready':'charging';
+   const status=this.result||this.phase==='rest'||this.phase==='scoring'||this.phase==='ceremony'?'over':this.phase==='intro'?'bell':this.phase==='count'||f.down?'down':this.time<(f.dazedUntil||0)?'recover':b.run?'active':b.order?'queued':this.time<b.open?'recover':b.charge>=1?'ready':'charging';
    return {status,charge:b.charge,step:b.run?b.run.index:0,total:burst.sequence.length,used:b.used,final:!!this.result||this.round>=this.rounds};
   }
   // One order per full meter, in Play (the player's fighter) and Watch (the AI fighter) alike.
@@ -85,8 +85,9 @@
   finisherState(actor,id){
    const f=this.fighters[actor];if(!f)return null;const ids=(this.finisherOwned[actor]||[]).filter(k=>finishers[k]);id=id&&ids.includes(id)?id:ids[0];
    if(!id)return {status:'none',id:null};const spec=finishers[id],op=this.fighters[other(actor)],b=f.burst;
-   const status=this.result||this.phase!=='round'&&this.phase!=='count'?'over':this.phase==='count'||f.down||op.down?'down':f.finisher.order?'queued':f.action?.finisher?'active':b.run||b.order?'busy':this.time<b.open?'recover':b.charge<1?'charging':op.condition>=spec.hurt?'healthy':'ready';
-   return {status,id,charge:b.charge,hurt:op.condition<spec.hurt,threshold:spec.hurt,opponent:op.condition,used:f.finisher.used};
+   const liveSeconds=(this.round-1)*this.roundSeconds+this.roundTime,minSeconds=this.rounds*this.roundSeconds*spec.earliest;
+   const status=this.result||this.phase!=='round'&&this.phase!=='count'?'over':this.phase==='count'||f.down||op.down?'down':f.finisher.order?'queued':f.action?.finisher?'active':b.run||b.order?'busy':this.time<b.open||this.time<(f.dazedUntil||0)?'recover':b.charge<1?'charging':op.condition>=spec.hurt?'healthy':liveSeconds<minSeconds?'early':'ready';
+   return {status,id,charge:b.charge,hurt:op.condition<spec.hurt,threshold:spec.hurt,opponent:op.condition,opensIn:Math.max(0,minSeconds-liveSeconds),used:f.finisher.used};
   }
   // One press: spends the full Burst at once and throws the finisher at the next action boundary (now, if the fighter is free).
   requestFinisher(actor,id){
@@ -118,7 +119,7 @@
   burstStep(actor){
    const f=this.fighters[actor],b=f.burst;
    if(f.action||f.down||this.phase!=='round'||this.result||!b.run&&!b.order)return false;
-   if(!b.run){b.order=null;b.charge=0;b.used++;f.plan=[];if(actor===this.playerActor){this.playerQueue=[];this.playerCombo=null;this.pendingPlayerCombo=null;}b.run={index:0,start:this.time};this.emit('burst-start',{actor,player:actor===this.playerActor,previous:f.last||null});}
+   if(!b.run){b.order=null;b.charge=0;b.used++;f.plan=[];if(actor===this.playerActor){this.playerQueue=[];this.playerCombo=null;this.pendingPlayerCombo=null;}b.run={index:0,start:this.time,hits:0};this.emit('burst-start',{actor,player:actor===this.playerActor,previous:f.last||null});}
    if(b.run.index<burst.sequence.length){
     const [move,target]=burst.sequence[b.run.index++],a=this.attack(actor,move,target);
     if(a){a.input=move;a.burst=b.run.index;a.duration=(window.BoxingInput?.durations?.[move]||burst.durations[move])*burst.tempo*(1+(1-f.stamina)*.3)/f.tempo;}
@@ -137,6 +138,7 @@
   }
   decide(actor){
    const f=this.fighters[actor],op=this.fighters[other(actor)],incoming=op.action?.attack&&this.time-op.action.start<op.action.duration*.57;
+   if(this.playerActor&&actor!==this.playerActor&&this.manualGap>2.02){f.next=this.time+.12;return;}
    if(incoming&&this.random()<f.skill*.72*(op.action.finisher?finishers[op.action.finisher].read:1)){
     const punch=op.action.move,choice=this.random();let move=choice<.36?'guard':punch.includes('hook')?'roll':punch.includes('uppercut')?'slip':choice<.8?'slip':'guard';
     if(op.action.target==='body'&&move==='roll')move='guard';
@@ -215,6 +217,7 @@
      if(f.action.attack&&!f.action.recorded){this.roundStats[actor].missed++;this.totals[actor].missed++;if(f.action.facedDefence){this.roundStats[other(actor)].evaded++;this.totals[other(actor)].evaded++;this.chargeBurst(other(actor),burst.defence);}this.emit('miss',{actor,action:f.action.id});}
      f.last={move:f.action.move,start:f.action.start,end:this.time,attack:!!f.action.attack,burst:f.action.burst||0};f.action=null;f.next=this.time+(f.plan.length&&f.stamina>.30?.045+this.random()*.12:.10+this.random()*.52+(1-f.stamina)*.6)/(f.footwork||1);
     }
+    if(this.time<(f.dazedUntil||0))continue;
     if(!f.action&&f.finisher.order&&this.finisherStep(actor))continue;
     if(!f.action&&this.burstStep(actor))continue;
     if(!f.action&&actor===this.playerActor){if(this.playerQueue.length)this.startPlayerMove(this.playerQueue.shift());else if(this.pendingPlayerCombo){const next=this.pendingPlayerCombo;this.pendingPlayerCombo=null;this.playerCombo={id:next.id,step:1,total:next.commands.length};this.playerQueue=next.commands;this.startPlayerMove(this.playerQueue.shift());}else this.playerCombo=null;}
@@ -239,6 +242,13 @@
    victim.reaction={time:this.time,part:part==='glove'?'guard':part,severity,side:side||1,move:a.move,surfacePoint,surfaceNormal,direction:direction||[0,a.move.includes('uppercut')?.8:0,-1]};
    if(legal){const zone=part==='body'?'body':(side||1)<0?'left':'right';victim.damage[zone]+=severity;victim.condition=Math.max(0,victim.condition-severity*(this.preset==='quick'?(part==='head'?12:9):(part==='head'?3:2.2)));victim.stamina=clamp(victim.stamina-severity*.025);victim.stun+=severity*(part==='head'?5:3);f.stamina=clamp(f.stamina+.012);}
    const event=this.emit('contact',{actor,receiver,action,part,legal,blocked,speed,quality,severity,point,move:a.move,direction});
+   // The pressure bonus requires several verified clean contacts in the same
+   // run. Glove/arm hits, misses and meter activation alone cannot daze anyone.
+   if(legal&&a.burst&&f.burst.run&&++f.burst.run.hits===burst.staggerHits){
+    victim.dazedUntil=this.time+burst.staggerTime;
+    victim.next=Math.max(victim.next||0,victim.dazedUntil);
+    this.emit('burst-stagger',{actor,receiver,hits:f.burst.run.hits,ends:victim.dazedUntil});
+   }
    // GOTR-0088: the finisher landing clean on the head knocks the Opponent out cold (no count). Glove/arm = blocked: Burst is gone.
    if(a.finisher){event.finisher=a.finisher;if(legal&&part==='head'){victim.condition=0;victim.stun=40;this.finisherKO={actor,receiver,id:a.finisher,time:this.time,action:{...a},point,direction};this.emit('finisher-ko',{actor,receiver,id:a.finisher});}else this.emit('finisher-miss',{actor,receiver,id:a.finisher,blocked});}
    if(legal&&victim.stun>18&&!a.finisher){if(!victim.pendingDown){victim.pendingDown=true;this.roundStats[receiver].knockdowns++;this.totals[receiver].knockdowns++;}}
