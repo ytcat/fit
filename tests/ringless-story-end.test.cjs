@@ -11,7 +11,7 @@ process.chdir(path.join(__dirname, '..'));
   const src = fs.readFileSync('adventure/oldtown.js', 'utf8'), a = src.indexOf('function storyFightDone('), b = src.indexOf('\n  }\n', a), body = src.slice(a, b);
   assert.ok(a > 0 && b > a, 'storyFightDone found');
   const calls = body.split('\n').filter(l => /RinglessVenues\?*\.release|handBack\(\)/.test(l) && !/^\s*\/\//.test(l));
-  const deferredRelease = /setTimeout\(\(\) => \{ (?:if \(firstBrick && !currentBout\(r\)\) return; )?handBack\(\);/;
+  const deferredRelease = /setTimeout\(\(\) => \{ if \(!currentBout\(r\)\) return; handBack\(\);/;
   for (const l of calls) assert.ok(/const handBack = \(\) =>/.test(l) || deferredRelease.test(l), 'release only at the start of the deferred step: ' + l.trim());
   assert.equal(calls.filter(l => deferredRelease.test(l)).length, 2, 'both outcomes (film, map) hand the gear back in their own step');
   assert.ok(!/else \{ restoreCast\(r\); setTimeout/.test(body), 'the Opponent stays the story character until the map covers the bout');

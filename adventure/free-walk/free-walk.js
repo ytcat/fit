@@ -1287,6 +1287,7 @@
     if (R.walk?.step === tk.step) { R.walkDone = true; arrive(tk.step); }
     R.launched = tk.step;
     if(tk.step==='market_robber')window.gotrBoot?.checkpoint?.('market-entry');
+    if(tk.step==='docks_fight'||tk.step==='advanced_training')window.gotrBoot?.checkpoint?.(tk.step==='docks_fight'?'docks-entry':'advanced-entry');
     setTimeout(() => { if (run === R) close(how, tk); }, 0);
     return true;
   }
