@@ -69,9 +69,9 @@
  Object.assign(WORDS.en,{jab:'Jab',cross:'Cross',left:'Left',right:'Right',high:'High',low:'Low',highFull:'High guard (hold)',lowFull:'Low guard (hold)'});
  Object.assign(WORDS.he,{jab:'Jab',cross:'Cross',left:'שמאלה',right:'ימינה',high:'ראש',low:'גוף',highFull:'הגנת ראש (לחיצה ממושכת)',lowFull:'הגנת גוף (לחיצה ממושכת)'});
  Object.assign(WORDS.ru,{jab:'Джеб',cross:'Кросс',left:'Влево',right:'Вправо',high:'Голова',low:'Корпус',highFull:'Защита головы (удерживать)',lowFull:'Защита корпуса (удерживать)'});
-  Object.assign(WORDS.en,{finisherHelp:'Super Punch: a knockout Uppercut. Ready when the Opponent is below half health and Burst is full; a miss or a block spends the Burst'});
- Object.assign(WORDS.he,{finisherHelp:'מכת סיום: \u2068Uppercut\u2069 של נוקאאוט. מוכנה כשליריב נשארה פחות מחצי בריאות ו-\u2068Burst\u2069 מלא; החטאה או חסימה מבזבזות את ה-\u2068Burst\u2069'});
- Object.assign(WORDS.ru,{finisherHelp:'Добивающий удар: нокаутирующий Uppercut. Готов, когда у соперника меньше половины здоровья и Burst полон; промах или блок тратят Burst'});
+  Object.assign(WORDS.en,{finisherHelp:'Super Punch: a knockout Uppercut. Opens late in the bout when the opponent is below half health and Burst is full. A miss or block spends the Burst.'});
+ Object.assign(WORDS.he,{finisherHelp:'מכת סיום: \u2068Uppercut\u2069 של נוקאאוט. נפתחת בשלב מאוחר בקרב, כשליריב נשארה פחות מחצי בריאות ו-\u2068Burst\u2069 מלא; החטאה או חסימה מבזבזות את ה-\u2068Burst\u2069'});
+ Object.assign(WORDS.ru,{finisherHelp:'Добивающий удар: нокаутирующий Uppercut. Доступен ближе к концу боя, если у соперника меньше половины здоровья и Burst полон; промах или блок тратят Burst'});
  // GOTR-0075: what Guard does, said where it applies ({g} = the Guard button's own label, {r} = the Duck label).
  // Fights: a punch that lands on the gloves or arms is blocked: no health lost, Burst charges. Sparring: blocks count as defence.
  // Mitts: the Coach's swing is ducked, not blocked. Bag, dummy, speed bag, shadowboxing: nothing hits back.

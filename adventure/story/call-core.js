@@ -14,7 +14,7 @@
   const J = 'jab', C = 'cross', H = 'hook', U = 'uppercut', SL = 'slip', D = 'duck', HG = 'high_guard', LG = 'body_guard';
   // Pools by stage (real boxing combinations; a stage is picked by the share of the round played)
   const DRILLS = Object.freeze({
-    shadow: { time: 40, stages: [[[J], [C], [H], [U]], [[J,C], [C,H], [J,U], [H,U], [U,H]], [[J,C,H], [J,U,H], [C,H,U], [H,U,H], [J,C,U]], [[J,C,H,U], [J,H,C,H], [U,H,J,C], [C,U,H,J]]] },
+    shadow: { time: 40, stages: [[[J], [C], [H], [U]], [[HG], [LG], [HG,J], [LG,C]], [[J,C,H], [J,U,H], [C,H,U], [H,U,H], [J,C,U]], [[J,C,H,U], [J,H,C,H], [U,H,J,C], [C,U,H,J]]] },
     bag: { time: 45, power: true, stages: [[[J], [C], [J,H], [H]], [[C,H], [J,U], [H,U]], [[J,C,H], [J,U,H], [H,U,H]], [[J,C,H,U], [J,H,C,U]]] },
     mitts: { time: 45, stages: [[[HG], [LG]], [[SL], [D], [HG,J], [LG,C]], [[J,C,SL,J], [D,H,U], [C,H,D], [HG,J,H]], [[J,C,H,D,H], [LG,C,H,U], [D,H,H,C], [J,SL,C,H]]] },
     counter: { time: 40, stages: [[[HG,J], [LG,C], [SL,J,C], [D,H]], [[SL,C,H], [D,H,U], [HG,U,H]], [[LG,C,H,U], [D,U,H,C], [SL,J,C,H]], [[D,H,U,H], [HG,C,H,D,H]]] }

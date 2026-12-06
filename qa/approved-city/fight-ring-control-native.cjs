@@ -40,7 +40,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{ser
   await stop();await wait(()=>{const v=app.engine.arena.fightView;return !v.screenWalk&&!v.controlTravel.steps[v.controlTravel.actor];});
   const right=await snapshot();
   await start('left');
-  await wait(x=>{const v=app.engine.arena.fightView,c=v.controlTravel;return c.positions[c.actor].dot(fightProofAxis)<x-1.00;},right.you);
+  await wait(x=>{const v=app.engine.arena.fightView,c=v.controlTravel;return c.positions[c.actor].dot(fightProofAxis)<x-1.00;},right.you).catch(async error=>{console.error({x,right,stalled:await snapshot(),log:await p.evaluate(()=>fighterPad.log.slice(-6))});throw error;});
   await stop();await wait(()=>{const v=app.engine.arena.fightView;return !v.screenWalk&&!v.controlTravel.steps[v.controlTravel.actor];});
   const left=await snapshot();
   assert.ok(right.you-left.you>=1 && right.op-left.op>.20,JSON.stringify({x,right,left}));

@@ -171,9 +171,9 @@
    if(!sign){this.screenWalk=0;return true;}
    const m=this.match,f=m.fighters[m.playerActor];
    if(!f||m.phase!=='round'||m.result||f.down)return false;
-   this.screenWalk=tap?0:Math.sign(sign);this.screenStep=Math.sign(sign);return true;
+   this.screenWalk=tap?0:Math.sign(sign);this.screenStep=Math.sign(sign);this.walkAxis=this.screenAxis(this.screenStep);return true;
   }
-  cancelScreenWalk(){this.screenWalk=0;this.screenStep=0;}
+  cancelScreenWalk(){this.screenWalk=0;this.screenStep=0;this.walkAxis=null;}
   screenAxis(sign){
    const c=this.engine.camera,o=this.cast.worldToLocal(V()),end=this.cast.worldToLocal(V(sign,0,0).applyQuaternion(c.quaternion));
    return end.sub(o).setY(0).normalize();
@@ -194,7 +194,7 @@
      let axis=null,stride=0;
      if(actor===you){
       const direct=this.screenStep||this.screenWalk;this.screenStep=0;
-      if(direct){axis=this.screenAxis(direct);stride=.31;}
+      if(direct){axis=this.walkAxis||this.screenAxis(direct);stride=.31;}
      }else{
       const to=positions[you].clone().sub(p),gap=to.length();
       if(gap>1.92){axis=to.divideScalar(gap);stride=Math.min(.34,gap-1.75);}
@@ -205,12 +205,21 @@
       }
      }
      if(axis){
-      // Do not step through the opponent or the ropes, even while holding.
-      const gap=positions[other(actor)].clone().sub(p);
-      const across=gap.dot(axis),sideSq=gap.lengthSq()-across*across;
-      const room=across>0&&sideSq<1.30**2
-       ? Math.max(0,across-Math.sqrt(1.30**2-sideSq)) : Infinity;
-      const length=Math.min(stride,room,this.travelCapacity(p,axis));
+      // Try a shallow arc around an occupied lane or corner, never through
+      // the other boxer. Preserve the screen direction of the held arrow.
+      const gap=positions[other(actor)].clone().sub(p),heading=axis,lengthFor=d=>{
+       const across=gap.dot(d),sideSq=gap.lengthSq()-across*across;
+       const room=across>0&&sideSq<1.30**2?Math.max(0,across-Math.sqrt(1.30**2-sideSq)):Infinity;
+       return Math.min(stride,room,this.travelCapacity(p,d));
+      };
+      let length=lengthFor(axis);
+      if(actor===you&&length<stride*.68){
+       let best=length;
+       for(const angle of [.55,-.55,1.05,-1.05,1.33,-1.33]){
+        const next=heading.clone().applyAxisAngle(V(0,1,0),angle),cap=lengthFor(next),progress=cap*Math.cos(angle);
+        if(progress>best+.012){best=progress;axis=next;length=cap;}
+       }
+      }
       if(length>.015)step=steps[actor]={from:p.clone(),to:p.clone().addScaledVector(axis,length),age:0,duration:actor===you?.39:.44};
      }
     }

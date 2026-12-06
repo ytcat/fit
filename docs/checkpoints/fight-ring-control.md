@@ -11,3 +11,10 @@ counters; mitt duck/slip, rope, speed bag and Academy controls are kept. An auth
 incoming-strike defence tutorial beyond these guided calls is not yet verified.
 Run the exact phone check: node qa/approved-city/fight-ring-control-native.cjs
 Optional GOTR_FIGHT_PNG saves the actual phone-size ring view.
+
+Follow-up: the camera-relative route now arcs around the other fighter without
+switching the intended screen direction when the camera moves. Native Chromium
+touch observed 1.03 m of reverse travel, 0.56 m rival follow, both guards, and
+separate jab/cross on mitts. Burst is four faster jabs; three clean contacts
+produce one short stagger. Super Punch uses its existing health and charge gate
+plus 58% of scheduled fight time; no changes to its contact or KO choreography.
