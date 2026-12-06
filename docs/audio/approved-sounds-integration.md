@@ -10,7 +10,7 @@ Status: **staging branch only; not a live deployment.** Integrate all approved r
 | Rhino referee English “FIGHT!” | User-uploaded approved WAV | **IN GIT**: `assets/audio/approved/referee_en.opus` (SHA `0a95c09`) |
 | Boxing bell | Benboncan, Freesound 66951, the *second* bell example, three strikes | Exact approved file must be downloaded and attributed (CC BY 4.0) |
 | Glove punches | Pixabay “Punching Bag” #38481 | Approved sample; exact binary still needed; Pixabay Content License |
-| Knockout applause | Bansemer, Freesound 160493 | Approved sample; exact binary still needed; CC0 |
+| Knockout applause | Bansemer, Freesound 160493 | Same approved CC0 recording, first 3.2 s of the official HQ preview, cut and faded for Fang’s street victory. |
 
 Do not confuse approved KO applause with the *rejected* regular audience recording.
 The rejected heavy bag, fighter grunts, regular crowd, and other rejected referee versions must **not** be substituted. The user confirmed that the previously selected Hebrew “להילחם!” recording is approved; identify its exact WAV before importing rather than regenerating or substituting.
@@ -41,3 +41,6 @@ For punches trigger only on a confirmed impact with intensity and frequency limi
 6. Do not merge until assets are complete and the user approves test results.
 
 Attribution for bell: “Boxing Bell.wav” by Benboncan, Freesound.org, CC BY 4.0.
+
+## Fang victory excerpt
+Source: [Bansemer, Large crowd applause.wav, Freesound #160493 (CC0)](https://freesound.org/people/Bansemer/sounds/160493/). The official HQ preview of that same recording is trimmed from 0.15 s to 3.35 s, with both Opus and AAC encodes. Fang victory plays this once rather than mixing an arena bell and short clap layers. Other bouts keep the existing cue.
