@@ -153,13 +153,18 @@ body.fighter-pad-on[data-fighter-pad=portrait] #burstTip,body.fighter-pad-on[dat
 .fp-strike-glyph{display:none}
 .fighter-pad[data-split=true] {
  --cluster:max(128px,calc(142px*var(--u)));--button:max(44px,calc(47px*var(--u)));
- --hardware-edge:#536073;--hardware-shadow:0 4px 0 #0b1019,0 6px 10px rgb(0 0 0/.45),inset 0 1px 1px rgb(255 255 255/.17);
+ --hardware-edge:#626c79;--hardware-shadow:0 4px 7px rgb(0 0 0/.56),inset 0 1px 0 rgb(255 255 255/.20),inset 0 -3px #11151d;
 }
 .fighter-pad[data-split=true] :is(.fp-dpad,.fp-arc) {
  width:var(--cluster);height:var(--cluster);
  border:0;border-radius:0;background:none;box-shadow:none;
 }
-.fighter-pad[data-split=true] .fp-dpad::before,.fighter-pad[data-split=true] .fp-hub{display:none}
+.fighter-pad[data-split=true] .fp-hub{display:none}
+.fighter-pad[data-split=true] .fp-dpad::before{
+ display:block;position:absolute;inset:2px;content:"";border:0;border-radius:0;pointer-events:none;transform:none;
+ clip-path:polygon(35% 0,65% 0,65% 35%,100% 35%,100% 65%,65% 65%,65% 100%,35% 100%,35% 65%,0 65%,0 35%,35% 35%);
+ background:linear-gradient(160deg,#232a35,#11161e 58%,#080c12);
+}
 .fighter-pad[data-split=true] :is(.fp-face,.fp-strike-face) {
  position:absolute;inset:0;display:block;transform:none;
 }
@@ -167,7 +172,7 @@ body.fighter-pad-on[data-fighter-pad=portrait] #burstTip,body.fighter-pad-on[dat
  position:absolute;inset:auto;display:block;width:var(--button);height:var(--button);
  box-sizing:border-box;margin:0;padding:0;min-width:0;min-height:0;
  transform:none;overflow:hidden;border:1px solid var(--hardware-edge);
- background:linear-gradient(165deg,#384555,#202938 53%,#182131);
+ background:linear-gradient(158deg,#454c58,#2c333d 53%,#242a34);
  box-shadow:var(--hardware-shadow);touch-action:none;
 }
 .fighter-pad[data-split=true] :is(.fp-face .fp-arrow,.fp-strike-face .fp-btn):focus-visible {
@@ -193,28 +198,40 @@ body.fighter-pad-on[data-fighter-pad=portrait] #burstTip,body.fighter-pad-on[dat
 .fighter-pad[data-split=true] .fp-face .fp-arrow[data-dir=down] .fp-ink{flex-direction:column}
 .fighter-pad[data-split=true] .fp-face .fp-arrow[data-pressed=true]{background:linear-gradient(155deg,#31578b,#1d3659);border-color:#7cb5ff}
 .fighter-pad[data-split=true] .fp-dpad[data-dir]{transform:none}
-.fighter-pad[data-split=true] .fp-strike-face [data-pad=uppercut]{top:1px;left:50%;translate:-50% 0;--fp-c:#ffcf57;--fp-bias:#68512b}
-.fighter-pad[data-split=true] .fp-strike-face [data-pad=cross]{right:1px;top:50%;translate:0 -50%;--fp-c:#ba94ff;--fp-bias:#524379}
-.fighter-pad[data-split=true] .fp-strike-face [data-pad=jab]{left:1px;top:50%;translate:0 -50%;--fp-c:#36ddd0;--fp-bias:#20605c}
-.fighter-pad[data-split=true] .fp-strike-face [data-pad=hook]{bottom:1px;left:50%;translate:-50% 0;--fp-c:#ff9f45;--fp-bias:#6d472c}
+/* A solid, two-shot moulded cap: pigment on the face, dark graphite base
+   behind it. The outlined-neon treatment is intentionally not reused. */
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=uppercut]{top:1px;left:50%;translate:-50% 0;--fp-c:#ecc357;--fp-hi:#ffe391;--fp-depth:#a36f26;--fp-mark:#302006}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=cross]{right:1px;top:50%;translate:0 -50%;--fp-c:#b2a0eb;--fp-hi:#d9cdfa;--fp-depth:#7661a4;--fp-mark:#241842}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=jab]{left:1px;top:50%;translate:0 -50%;--fp-c:#6dc9b5;--fp-hi:#a7e2d1;--fp-depth:#397c71;--fp-mark:#0a3029}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=hook]{bottom:1px;left:50%;translate:-50% 0;--fp-c:#e8986a;--fp-hi:#ffc3a0;--fp-depth:#a75b37;--fp-mark:#39190f}
 .fighter-pad[data-split=true] .fp-strike-face .fp-btn:not([hidden]){
- border-radius:9px;border-color:var(--fp-c);color:var(--fp-c);
- background:linear-gradient(160deg,var(--fp-bias),#202b38 66%,#15202d);
- box-shadow:var(--hardware-shadow),0 0 9px color-mix(in srgb,var(--fp-c) 16%,transparent);
+ border-radius:13px;border:1px solid #0d1017;color:var(--fp-mark);
+ background:linear-gradient(180deg,#333946,#11151e 65%,#080b10);
+ box-shadow:0 3px 6px rgb(0 0 0/.56),inset 0 1px rgb(255 255 255/.15);
 }
-.fighter-pad[data-split=true] .fp-strike-face .fp-btn:is([data-pressed=true],[data-active=true]):not([hidden]) {
- background:linear-gradient(160deg,var(--fp-bias),color-mix(in srgb,var(--fp-c) 55%,#18212c));
- box-shadow:inset 0 0 0 1px var(--fp-c),0 2px 0 #0b1019,0 0 8px var(--fp-c);
+.fighter-pad[data-split=true] .fp-strike-face .fp-btn::before{
+ content:"";position:absolute;inset:2px 2px 5px;border-radius:10px;pointer-events:none;
+ background:linear-gradient(155deg,var(--fp-hi),var(--fp-c) 54%,var(--fp-c) 78%,var(--fp-depth));
+ box-shadow:inset 0 1px 0 rgb(255 255 255/.64),inset 0 -2px 1px rgb(34 20 16/.26),0 2px 0 var(--fp-depth);
+ transition:transform .08s,filter .1s;
 }
+.fighter-pad[data-split=true] .fp-strike-face .fp-btn[data-pressed=true]:not([hidden]){
+ transform:none;filter:none;box-shadow:inset 0 2px 3px #090c12,0 2px 4px rgb(0 0 0/.46);
+}
+.fighter-pad[data-split=true] .fp-strike-face .fp-btn[data-pressed=true] :is(.fp-strike-ink),
+.fighter-pad[data-split=true] .fp-strike-face .fp-btn[data-pressed=true]::before{transform:translateY(2px);filter:brightness(1.07)}
+.fighter-pad[data-split=true] .fp-strike-face .fp-btn[data-active=true]:not([hidden]){outline:1px solid var(--fp-hi);outline-offset:1px}
+.fighter-pad[data-split=true] .fp-strike-face .fp-btn:focus-visible{outline:2px solid white;outline-offset:2px}
 .fighter-pad[data-split=true] .fp-strike-ink {
- display:flex;position:absolute;inset:0;align-items:center;justify-content:center;
- flex-direction:column;gap:calc(2px*var(--u));pointer-events:none;
+ display:flex;position:absolute;inset:2px 2px 6px;align-items:center;justify-content:center;
+ flex-direction:column;gap:1px;pointer-events:none;
 }
-.fighter-pad[data-split=true] .fp-strike-glyph{display:block;width:calc(16px*var(--u));height:calc(16px*var(--u));filter:drop-shadow(0 1px 0 #0a111a)}
+.fighter-pad[data-split=true] .fp-strike-glyph{display:block;width:17px;height:17px;flex:none;filter:drop-shadow(0 1px 0 rgb(255 255 255/.32))}
 .fp-strike-glyph svg{display:block;width:100%;height:100%}
-.fighter-pad[data-split=true] .fp-strike-ink .fp-label{max-width:97%;color:#f3f6fa;font-size:calc(9px*var(--u));font-weight:800;text-shadow:0 1px 2px #05080c}
-.fighter-pad[data-split=true] .fp-strike-ink .fp-hands i{width:3px;height:3px;--gr-accent-text:var(--fp-c)}
-.fighter-pad[data-split=true] .fp-strike-ink .fp-key{position:absolute;top:2px;right:2px;min-width:12px;height:12px;font-size:8px;line-height:10px;opacity:.8}
+.fighter-pad[data-split=true] .fp-strike-ink .fp-label{max-width:98%;color:var(--fp-mark);font-size:10px;font-weight:900;line-height:1.1;text-shadow:0 1px 0 rgb(255 255 255/.30)}
+.fighter-pad[data-split=true] .fp-strike-ink .fp-hands{display:none}
+.fighter-pad[data-split=true] .fp-strike-ink .fp-key{position:absolute;top:0;right:0;min-width:12px;height:12px;font-size:8px;line-height:10px;opacity:.85}
+@media (prefers-reduced-motion:reduce){.fighter-pad[data-split=true] .fp-strike-face .fp-btn::before{transition:none}}
 @media (max-width:380px) and (orientation:portrait){
  .fighter-pad[data-split=true] .fp-skills{position:absolute;right:calc(var(--cluster) - 6px);bottom:calc(var(--cluster) * .66);}
 }
