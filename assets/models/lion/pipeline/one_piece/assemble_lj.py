@@ -7,11 +7,11 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra
 look = sys.argv[-1]; D = f'/home/user/lion/ai/lj/{look}/'; t0 = time.time()
 ss = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
-KEEP = {'test': ['Lion_Gloves'], 'wraps': ['Lion_Hands', 'Lion_Bands'], 'street': ['Lion_Hands'], 'ring': ['Lion_Gloves']}[look]
+KEEP = {'test': ['Lion_Gloves'], 'wraps': ['Lion_Hands', 'Lion_Bands'], 'street': ['Lion_Hands', 'Lion_Bands'], 'ring': ['Lion_Gloves']}[look]
 SRC = {'test': ['Lion_Arms', 'Lion_Shorts'], 'wraps': ['Lion_Arms', 'Lion_Pants'], 'street': ['Lion_Hoodie', 'Lion_Jeans', 'Lion_Sneakers'], 'ring': ['Lion_Arms', 'Lion_Shorts']}[look]
 XCUT = {'test': 0.33, 'ring': 0.33, 'wraps': 0.325, 'street': 0.33}[look]
 RAD = {'test': 0.105, 'ring': 0.105, 'wraps': 0.095, 'street': 0.095}[look]
-WRIST = {'test': -0.09, 'wraps': -0.04, 'street': 0.005, 'ring': -0.09}[look]
+WRIST = {'test': -0.09, 'wraps': -0.04, 'street': -0.035, 'ring': -0.09}[look]
 bpy.ops.wm.open_mainfile(filepath='/home/user/lion/ai/work/anim.blend')
 sc = bpy.context.scene; arm = bpy.data.objects['Armature']
 arm.animation_data.action = None
@@ -107,6 +107,7 @@ bvh = BVHTree.FromPolygons(cb.tolist(), fb)
 lme.update(); n7 = np.array([v.normal[:] for v in lme.vertices])
 wc = (1 - ss(d7, 0.012 + 0.04 * ss(c7[:, 1], 0.0, 0.06), 0.05 + 0.05 * ss(c7[:, 1], 0.0, 0.06))) * keep7
 wc = np.maximum(wc, ss(np.abs(c7[:, 0]), 0.24, 0.295) * (1 - ss(d7, 0.06, 0.14)) * keep7)
+if look == 'street': wc = np.maximum(wc, (1 - ss(d7, 0.05, 0.11)) * keep7)   # tuck the mane's lower edge under the hoodie collar
 dsp = np.zeros(len(c7))
 for i in np.nonzero(wc > 1e-3)[0]:
     p = Vector(c7[i]); n = Vector(n7[i]); best = None

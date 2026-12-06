@@ -25,14 +25,14 @@ Three separate game files, one per outfit. Each is the whole dressed lion genera
 - `Armature`: the same 35 bones as `lion_rigged.glb` (Hips, Spine, Chest, Neck, Head, Jaw, Shoulder/UpperArm/Forearm/Hand .L/.R, Fingers1-3 and Thumb1-2 .L/.R, UpLeg/LowLeg/Foot .L/.R, Tail1-5). three.js strips the dots (`Hand.L` -> `HandL`).
 - `Lion_Body`: the generated dressed body (clothes, arms, legs, feet), material `lion_body`.
 - `Lion`: head with mane, eyes, the rebuilt mouth (tongue, teeth, material `mouth`) and the 9 face morphs, plus the tail; material `lion_head`.
-- Hands: `Lion_Hands` + `Lion_Bands` (wraps), `Lion_Hands` (street), `Lion_Gloves` (ring). Finger bones curl them into fists in the fight clips.
+- Hands: `Lion_Hands` + `Lion_Bands` (wraps), `Lion_Hands` + `Lion_Fist` (street, fur shell that closes the fist), `Lion_Gloves` (ring). Finger bones curl them into fists in the fight clips.
 - All parts are always visible: no outfit switching inside one file.
 
 ### Size, height, clips, face
 | File | Size | Triangles |
 |---|---|---|
 | `lion_wraps_game.glb` | 5.3 MB | 40.3k |
-| `lion_street_game.glb` | 5.7 MB | 35.7k |
+| `lion_street_game.glb` | 5.9 MB | 37.4k |
 | `lion_ring_game.glb` | 5.6 MB | 36.2k |
 
 - Height **2.24 m** at scale 1 (the `Armature` node carries scale 1.105), the same as the game's own lion coach; load at scale 1, feet at y = 0, facing +Z after glTF import. Walk/Run speeds from above scale with it: Walk 0.86 m/s, Run 3.23 m/s.
@@ -52,7 +52,8 @@ head.morphTargetInfluences[head.morphTargetDictionary.Smile] = 0.8;
 Checks: `checks/game_{wraps,street,ring}_*.jpg`, phone 393x852 in the Docks fight scene with game lighting (guard, jab, cross, hook, walk, talk, close-ups of neck, armpits, wrists, waist, ankles, tail, four face expressions). Scripts: `pipeline/one_piece/` (SD img2img on the clothing only, Hunyuan3D-2mv front+back, projection, assembly on the v7 rig, game build, `lion_qa.cjs`).
 
 ### Known faults (version 8)
-- Street: bare fists show torn dark patches between the curled fingers (the v7 hand mesh self-intersects in a fist; wraps and gloves cover it). Sleeves are wide and the hand looks small in the cuff. Sneakers are soft grey blobs, no laces. Street mesh decoded at octree 384 (512 runs out of memory).
+- Chin (all three): the v7 lower jaw is a separate shell in front of the mane. Its sides and underside now fade into the mane colour and its rim is pulled onto the face, but in straight-on face close-ups its outline still shows as a soft oval (geometry, not texture).
+- Street: the fists are the v7 hand inside a closed fur-textured shell (`Lion_Fist`, the wrap shell re-coloured), so they read as solid fists; open hands look like fur mitts. Sleeves are wide. Sneakers are soft grey blobs, no laces. Street mesh decoded at octree 384 (512 runs out of memory).
 - Wraps: a few vertical crease lines remain on the back of the hips; a thin pale line of the old waistband at the back; forearm wraps end with a small step at the elbow side.
 - All: generated body UVs are fragmented (seams can show as small colour steps on the shoulders); export warns `Lion_Body is not valid` (degenerate faces) but loads and renders fine in three.js r128.
 

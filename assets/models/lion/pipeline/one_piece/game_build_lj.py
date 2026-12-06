@@ -11,6 +11,10 @@ RATIO = {k: v for k, v in RATIO.items() if k in bpy.data.objects}
 IMG = {'head_col': 2048, 'head_nrm': 1024, 'head_orm': 1024, 'body_nrm': 1024, 'col.png': 2048, 'orm.png.001': 1024, 'gloves_col.png': 1024}
 for ob in list(bpy.data.objects):
     if ob.type in ('LIGHT', 'CAMERA'): bpy.data.objects.remove(ob)
+sys.path.insert(0, '/home/user/lion/ai/lj'); import fix_hands_jaw as FX
+if 'Lion_Hands' in bpy.data.objects: FX.smooth_finger_weights(bpy.data.objects['Armature'], bpy.data.objects['Lion_Hands'])
+FX.blend_jaw_seam(bpy.data.objects['Lion'], bpy.data.images['head_col'], bpy.data.images['head_orm'], bpy.data.images['head_nrm'])
+FX.blend_chin(bpy.data.objects['Lion'], bpy.data.images['head_col'], bpy.data.images['head_orm'], img_nrm=bpy.data.images['head_nrm'])
 dg = bpy.context.evaluated_depsgraph_get()
 for name, r in RATIO.items():
     ob = bpy.data.objects[name]; me = ob.data
@@ -91,6 +95,12 @@ if 'Lion_Hands' in bpy.data.objects:
         bmesh.ops.delete(bm_, geom=[f for f in bm_.faces if f.material_index in ci], context='FACES')
         bmesh.ops.delete(bm_, geom=[v for v in bm_.verts if not v.link_faces], context='VERTS')
         bm_.to_mesh(ho.data); bm_.free(); print('claws removed')
+# street: the bare v7 mitten fans open into strips in a fist; the wrap shell, in the hand's own fur, closes it into a solid fist
+if look == 'street' and 'Lion_Bands' in bpy.data.objects and 'Lion_Hands' in bpy.data.objects:
+    bo = bpy.data.objects['Lion_Bands']; bo.name = 'Lion_Fist'
+    hm = bpy.data.objects['Lion_Hands'].data.materials[0]
+    for i in range(len(bo.data.materials)): bo.data.materials[i] = hm
+    print('street fist shell in fur')
 # game scale: the game's own lion stands 2.24 m (bbox), this one 2.02 m -> 2.24 m
 SCALE = float(os.environ.get('SCALE', 1.105))
 bpy.data.objects['Armature'].scale = (SCALE,) * 3

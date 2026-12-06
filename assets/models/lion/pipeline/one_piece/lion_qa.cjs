@@ -10,7 +10,7 @@ await p.route('**/__qa/lion.glb',r=>r.fulfill({body:fs.readFileSync(GLB),content
 await boot(p,base,'en','Lion QA');
 await p.evaluate(()=>{const g=ringfighterGame,ctx={store:g.store,startTraining:g.startTraining,startFight:g.startFight,change:async a=>{let x=await(g.store.actionAsync?.(a)??g.store.gameAction(a));if(x.ok)g.apply?.();return x.ok;}};return AdventureOldTown.storyFightStart(ctx,'docks_fight');});
 await p.waitForFunction(()=>app.engine.arena?.fightView?.match,null,{timeout:120000});
-const info=await p.evaluate(async(EXP)=>{const e=app.engine,a=e.arena,f=a.fightView,m=f.match;
+const info=await p.evaluate(async([EXP,HIDE])=>{const e=app.engine,a=e.arena,f=a.fightView,m=f.match;
  function tick(n){for(let i=0;i<n;i++){e.cameraDirector?.skipIntro?.();e.animTime+=1/60;const fr=a.update(e.animTime);e.career?.onFrame?.(fr,1/60);}}
  for(let i=0;i<720&&m.phase!=='round';i+=20){tick(20);await new Promise(r=>setTimeout(r,0));}
  for(const k of Object.keys(m.fighters)){m.fighters[k].next=m.time+1e6;m.fighters[k].plan=[];m.fighters[k].action=null;}
@@ -21,7 +21,7 @@ const info=await p.evaluate(async(EXP)=>{const e=app.engine,a=e.arena,f=a.fightV
  L.visible=false;
  const bb=new THREE.Box3().setFromObject(lion);const h=bb.max.y-bb.min.y;
  const sc=+(1); lion.scale.setScalar(sc); lion.position.copy(lp); lion.rotation.y=Math.atan2(rp.x-lp.x,rp.z-lp.z);
- e.scene.add(lion);
+ e.scene.add(lion);for(const n of (HIDE||'').split(',').filter(Boolean)){const o=lion.getObjectByName(n);if(o)o.visible=false;}
  let tris=0;const meshes=[];lion.traverse(o=>{if(o.isMesh){tris+=o.geometry.index.count/3;o.frustumCulled=false;meshes.push(o)}});
  const mixer=new THREE.AnimationMixer(lion);const clips={};doc.animations.forEach(c=>clips[c.name]=c);
  let jaw=null;lion.traverse(o=>{if(o.isBone&&o.name==='Jaw')jaw=o});
@@ -36,7 +36,7 @@ const info=await p.evaluate(async(EXP)=>{const e=app.engine,a=e.arena,f=a.fightV
    cam2.position.copy(tgt).addScaledVector(d,view.dist);cam2.lookAt(tgt);cam2.updateMatrixWorld();c=cam2;}
   draw=true;bake(e.scene,c);draw=false;return e.renderer.domElement.toDataURL('image/jpeg',.92);};
  const hb=o=>{const b=new THREE.Box3().setFromObject(o);return +(b.max.y-b.min.y).toFixed(3)};const meas={cast:f.cast.children.map(o=>o.name+':'+hb(o)),coaches:Object.keys(f.coaches).map(k=>k+':'+hb(f.coaches[k].root)),L:hb(L),Lsc:L.scale.x,R:hb(R),fkeys:Object.keys(f).slice(0,60)};for(const k of Object.keys(f)){const v=f[k];if(v&&v.isObject3D)meas['o_'+k]=hb(v);else if(v&&v.root&&v.root.isObject3D)meas['r_'+k]=hb(v.root);}
- return {meas,sc,h,tris,clips:doc.animations.length,nodes:lion.children.map(o=>o.name+'/'+o.type)};},EXP);
+ return {meas,sc,h,tris,clips:doc.animations.length,nodes:lion.children.map(o=>o.name+'/'+o.type)};},[EXP,process.env.HIDE||""]);
 console.log(JSON.stringify(info));
 const shots=JSON.parse(process.env.SHOTS||'null')||[
  ['guard','Guard_Idle',.3,null],['jab','Jab',.4,null],['cross','Cross',.4,null],['hook','Hook',.45,null],['walk','Walk',.25,null],['talk','Talk',.4,null],
