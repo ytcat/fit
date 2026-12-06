@@ -152,7 +152,7 @@ body.fighter-pad-on[data-fighter-pad=portrait] #burstTip,body.fighter-pad-on[dat
 .fp-strike-face,.fp-strike-ink{display:contents}
 .fp-strike-glyph{display:none}
 .fighter-pad[data-split=true] {
- --cluster:clamp(145px,42vw,184px);--button:clamp(51px,15.2vw,66px);
+ --cluster:clamp(142px,42vw,184px);--button:clamp(51px,15.2vw,66px);
  --hardware-edge:#626c79;--hardware-shadow:0 4px 7px rgb(0 0 0/.56),inset 0 1px 0 rgb(255 255 255/.20),inset 0 -3px #11151d;
 }
 .fighter-pad[data-split=true] :is(.fp-dpad,.fp-arc) {
