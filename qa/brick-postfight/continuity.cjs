@@ -82,6 +82,18 @@ async function seed(rematch){
    await p.goto(base+'/?gfx=low',{waitUntil:'domcontentloaded',timeout:70000});
    const wait=(fn,arg,timeout=60000)=>p.waitForFunction(fn,arg,{timeout,polling:100});
    await wait(()=>window.app?.engine?.coach?.anatomy&&window.FreeWalkTown&&window.ringfighterGame?.store?.current());
+   // Hosted software WebGL can spend seconds on one arena frame. Keep the
+   // real renderer, simulation, native controls and all offscreen/explicit
+   // evidence draws; sample only ordinary displayed frames in this CI mode.
+   if(mode==='software')await p.evaluate(()=>{
+    const wrap=R=>{let frame=0;const draw=R.render.bind(R);
+     R.render=(s,c)=>{if(window.__brickCapture||R.getRenderTarget()||frame++%6===0)return draw(s,c);};
+     return R;
+    };
+    const T=THREE.WebGLRenderer;
+    wrap(app.engine.renderer);
+    THREE.WebGLRenderer=function(...args){return wrap(new T(...args));};
+   });
    if(mode==='sample')await p.evaluate(()=>{
     const wrap=R=>{const draw=R.render.bind(R);R.render=(s,c)=>{if(window.__brickCapture||R.getRenderTarget())return draw(s,c);};return R;};
     const T=THREE.WebGLRenderer;
