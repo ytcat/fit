@@ -22,33 +22,22 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{ser
    e.cameraDirector.place(e.cameraDirector.follow(0,true));fighterPad.paint(true);
   });
   await wait(()=>app.engine.arena.fightView.controlTravel&&fighterPad.shown);
-  for(const [width,height] of [[393,852],[320,650],[667,375]]){
-   await p.setViewportSize({width,height});
-   await wait(w=>innerWidth===w&&fighterPad.shown,width);
-   const box=await p.locator('#fighterPad .fp-strike-face').evaluate(face=>{
-    const pad=face.closest('#fighterPad'),arc=face.parentElement,ring=arc.getBoundingClientRect(),d=pad.querySelector('.fp-dpad').getBoundingClientRect();
-    return {arc:{left:ring.left,right:ring.right,bottom:ring.bottom},dRight:d.right,round:getComputedStyle(arc).borderRadius,sizes:[ring.width,ring.height,d.width,d.height],
-     buttons:[...face.querySelectorAll('button')].filter(n=>!n.hidden).map(n=>{const r=n.getBoundingClientRect(),label=n.querySelector('.fp-label');return [n.dataset.pad,getComputedStyle(n).getPropertyValue('--fp-c').trim(),r.width,
-      document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('button')===n,label.scrollWidth<=label.clientWidth+1];})};
-   });
-   assert.deepEqual(box.buttons.map(x=>x[0]).sort(),['cross','hook','jab','uppercut']);
-   assert.equal(new Set(box.buttons.map(x=>x[1])).size,4);
-   assert.ok(box.buttons.every(x=>x[2]>=44&&x[3]&&x[4]),JSON.stringify({width,height,box}));
-   assert.ok(box.round==='0px'&&Math.max(...box.sizes)-Math.min(...box.sizes)<.1&&box.dRight<box.arc.left&&box.arc.right<=width&&box.arc.bottom<=height,JSON.stringify({width,height,box}));
-   if(width===393&&process.env.GOTR_FIGHT_PNG)await p.screenshot({path:process.env.GOTR_FIGHT_PNG,timeout:120000});
-  }
-  await p.setViewportSize({width:393,height:852});
+  if(process.env.GOTR_FIGHT_PNG)await p.screenshot({path:process.env.GOTR_FIGHT_PNG,timeout:120000});
   await p.evaluate(()=>{const r=app.engine.renderer;r.render=()=>{};r.compile=()=>{};});
   const cdp=await p.context().newCDPSession(p);
-  const pointer=async(k)=>p.locator('#fighterPad .fp-dpad').evaluate((n,k)=>{const r=n.getBoundingClientRect(),d={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]}[k];return{x:r.x+r.width*(.5+.30*d[0]),y:r.y+r.height*(.5+.30*d[1]),id:1};},k);
-  const start=async k=>cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[await pointer(k)]});
+  const pointer=async k=>p.locator('#fighterPad .fp-arrow[data-dir='+k+']').evaluate(n=>{
+   const r=n.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,hit=document.elementFromPoint(x,y);
+   if(hit?.closest('.fp-arrow')!==n)throw Error('Arrow is obstructed: '+n.dataset.dir+' by '+hit?.className);
+   return {x,y,id:1};
+  });
+  const start=async k=>{await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[await pointer(k)]});};
   const stop=()=>cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   const snapshot=()=>p.evaluate(()=>{
    const v=app.engine.arena.fightView,c=v.controlTravel,you=c.actor,op=you==='lion'?'rabbit':'lion';
    const axis=window.fightProofAxis??=v.screenAxis(1);return {you:c.positions[you].dot(axis),op:c.positions[op].dot(axis),gap:c.positions[you].distanceTo(c.positions[op]),held:v.screenWalk};
   });
   const x=await snapshot();await start('right');
-  await wait(x=>{const v=app.engine.arena.fightView,c=v.controlTravel;return c.positions[c.actor].dot(fightProofAxis)>x+.47;},x.you);
+  await wait(x=>{const v=app.engine.arena.fightView,c=v.controlTravel;return c.positions[c.actor].dot(fightProofAxis)>x+.47;},x.you).catch(async error=>{console.error({x,stalled:await snapshot(),log:await p.evaluate(()=>fighterPad.log.slice(-5))});throw error;});
   await stop();await wait(()=>{const v=app.engine.arena.fightView;return !v.screenWalk&&!v.controlTravel.steps[v.controlTravel.actor];});
   const right=await snapshot();
   await start('left');
@@ -67,6 +56,21 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{ser
    await p.locator('#fighterPad [data-pad='+button+']').tap();
    await wait(a=>{const m=app.engine.arena.fightView.match;return (m.fighters[m.playerActor].action?.input||'').endsWith(a);},action);
   }
+  for(const [width,height] of [[393,852],[320,650],[667,375]]){
+   await p.setViewportSize({width,height});
+   await wait(w=>innerWidth===w&&fighterPad.shown,width);
+   const box=await p.locator('#fighterPad .fp-strike-face').evaluate(face=>{
+    const pad=face.closest('#fighterPad'),arc=face.parentElement,ring=arc.getBoundingClientRect(),d=pad.querySelector('.fp-dpad').getBoundingClientRect();
+    return {arc:{left:ring.left,right:ring.right,bottom:ring.bottom},dRight:d.right,round:getComputedStyle(arc).borderRadius,sizes:[ring.width,ring.height,d.width,d.height],
+     buttons:[...face.querySelectorAll('button')].filter(n=>!n.hidden).map(n=>{const r=n.getBoundingClientRect(),label=n.querySelector('.fp-label');return [n.dataset.pad,getComputedStyle(n).getPropertyValue('--fp-c').trim(),r.width,
+      document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('button')===n,label.scrollWidth<=label.clientWidth+1];})};
+   });
+   assert.deepEqual(box.buttons.map(x=>x[0]).sort(),['cross','hook','jab','uppercut']);
+   assert.equal(new Set(box.buttons.map(x=>x[1])).size,4);
+   assert.ok(box.buttons.every(x=>x[2]>=44&&x[3]&&x[4]),JSON.stringify({width,height,box}));
+   assert.ok(box.round==='0px'&&Math.max(...box.sizes)-Math.min(...box.sizes)<.1&&box.dRight<box.arc.left&&box.arc.right<=width&&box.arc.bottom<=height,JSON.stringify({width,height,box}));
+  }
+  await p.setViewportSize({width:393,height:852});
   await p.evaluate(()=>ringfighterGame.startTraining({mode:'pads',play:true,duration:90}));
   await wait(()=>app.engine.targetMode==='pads'&&fighterPad.shown);
   for(const hand of ['jab','cross']){
