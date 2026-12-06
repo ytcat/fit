@@ -363,6 +363,12 @@
     window.FreeWalkTown?.prepare?.(4000); // walk-town-look: the films' street models load alongside the map script
     const R = run = { closed: false, opts, e, plan, walk, profile: id, time: plan.time, zoom: 1, zoomTarget: 1, yaw: YAW0, keys: new Set(), analog: [0, 0], poseT: 0, last: { save: 0, hud: -1, guide: -1 }, perf: { n: 0, sum: 0, max: 0, calls: 0, tris: 0 }, destination: walk ? walk.to : plan.target, story: walk ? walk.to : plan.target, arrived: false };
     R.wasPlaying = e.isPlaying; e.isPlaying = false;
+    R.footstep = side => {
+      if (run!==R || R.closed || R.lost || R.busy || R.opts.arrivalReplay || R.pavilionView || R.maze?.active) return;
+      // Sound follows actual ground contact, not joystick intent.
+      const velocity=Math.hypot(R.camVX||0,R.camVZ||0);
+      if (velocity>.32) window.CityAmbience?.mixer.footfall?.(side,velocity);
+    };
     // ---- overlay (left-to-right in every language; each text line dir="auto")
     const d = el('dialog', 'story-scene free-walk'); d.lang = lang(); d.dataset.kind = 'walk'; if(fairStory(R))d.dataset.fairStory='on'; d.dataset.story = walk ? 'walk' : plan.target ? 'target' : 'none';
     const host = el('div', 'story-host');
@@ -727,7 +733,7 @@
     R.oldFit = e.fitCameraToModel; e.fitCameraToModel = () => {};
     if (!e.fightIQDemo) e.fightIQDemo = R.hold = { frame() {} }; // walk-town-look: the arena is not drawn behind the loading cover
     R.camera = new THREE.PerspectiveCamera(FOV, 1, .1, 520);
-    R.onLost = ev => { ev.preventDefault?.(); blur(); save(); paintNotice('lost'); R.lost = true; };
+    R.onLost = ev => { ev.preventDefault?.(); window.CityAmbience?.mixer.sync(null); blur(); save(); paintNotice('lost'); R.lost = true; };
     R.onRestored = () => { if (R.closed || !R.lost) return; R.lost = false; if (R.busy) paintNotice('loading'); else hideNotice(); e.lastPoseStamp = null; e.lastRenderStamp = null; window.dispatchEvent(new Event('resize')); };
     e.renderer.domElement.addEventListener('webglcontextlost', R.onLost);
     e.renderer.domElement.addEventListener('webglcontextrestored', R.onRestored);
@@ -1402,7 +1408,14 @@
     arrowTo(R,{x:next[0],z:next[1]});
   }
   function frame(delta) {
-    const R = run; if (!R || R.closed || !R.town || R.lost) return;
+    const R = run, audio=window.CityAmbience;
+    if (audio) {
+      const audible = R?.town && !R.closed && !R.lost && !R.busy && !R.cityMap && !R.shopOpen
+        && !R.arcade?.active && !R.arcade?.busy && !R.fairChoiceOpen && !R.maze?.active && !R.maze?.pending
+        && !R.pavilionView && !R.opts.arrivalReplay && !window.StoryScenes?.playing;
+      audio.mixer.sync(audible ? audio.bedFor(R.district, R.town.night) : null);
+    }
+    if (!R || R.closed || !R.town || R.lost) return;
     const e = R.e, town = R.town, dt = Math.min(Math.max(delta || 0, 0), .05), ms = performance.now();
     const cv = e.renderer.domElement, w = cv.clientWidth || cv.width, h = cv.clientHeight || cv.height;
     if (w && h && Math.abs(R.camera.aspect - w / h) > .002) { R.camera.aspect = w / h; R.camera.updateProjectionMatrix(); }
@@ -1485,6 +1498,7 @@
     c.root.updateMatrixWorld(true);
     window.DreamPose?.civil?.(c, { t: R.poseT, dt, plant: true, dist: R.s.dist, walk: R.s.walking ? 1 : 0,
       streetRunning: R.autoRun || R.runOn || K.has('ShiftLeft') || K.has('ShiftRight'),
+      onGroundContact: R.footstep,
       streetTravelYaw: Math.hypot(R.camVX || 0, R.camVZ || 0) > .3 ? Math.atan2(R.camVX, R.camVZ) : undefined,
       ground: (x, z) => R.town.grid.height(x, z), reach: R.props?.reach?.('fighter', 100) || undefined,
       look: { yaw: 0, pitch: 0 } });
@@ -1502,6 +1516,7 @@
     if(R.arcade&&!R.arcade.leave())return;
     if(R.maze&&!R.maze.leave())return;
     if(R.shopOpen){game()?.close?.();R.shopOpen=false;}
+    window.CityAmbience?.mixer.sync(null);
     leavePavilion(R); R.waitArt?.dispose(); R.closed = true; save(); run = null;
     const e = R.e, c = R.rig;
     try {

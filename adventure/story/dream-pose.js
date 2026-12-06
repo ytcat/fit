@@ -272,7 +272,10 @@
         }
         if (dt > 0 && k > .8 && !S.hold && (S.kind !== 'gait' || Math.abs(m.om || 0) > .4 || ((m.acc || 0) < -1.2 && (m.vq || 0) < 1.2))) { const cap = .006 + .25 * (1 - smooth((k - .8) / .2)) + (S.kind === 'gait' ? .03 * (1 - clamp(Math.max((Math.abs(m.om) - .4) / 1.2, (Math.abs(m.acc || 0) - 1.2) / 2))) : 0), mv = Math.hypot(F.A.x - was.x, F.A.z - was.z); if (mv > cap) { F.A.x = was.x + (F.A.x - was.x) * cap / mv; F.A.z = was.z + (F.A.z - was.z) * cap / mv; } }
         if (S.kind === 'gait' && k >= 1 && !S.hold) S.hold = F.A.clone(); // walk-gait: it slows over its spot as it touches down (a quicker step in a turn, or the body still moving as he stops, would sweep it along the ground) // then the gait's own swing, with what is left of the difference fading out // over its spot, still coming down: it stays over that spot
-        if (k >= 1 && (S.kc == null || S.q >= 1)) { F.swing = null; F.gp = false; F.settle = false; F.C = null; F.sp = 0; } // landed: nothing of the last stance carries over // a step down lands when it has come down
+        if (k >= 1 && (S.kc == null || S.q >= 1)) {
+          if (dt > 0 && gait && st.onGroundContact) st.onGroundContact(p.side);
+          F.swing = null; F.gp = false; F.settle = false; F.C = null; F.sp = 0;
+        } // landed: a step down lands when it has come down
       } else if (gait) { // planted in the walk: the point it rolls over (heel, then ball) stays on its spot; the ankle goes round it
         if (!p.planted) p.pitch = clamp(p.pitch, 0, .5); // held on its toes or flat (below)
         const ball = p.pitch > .02, off = contactOff(localYaw(F.yaw), p.pitch, ball);
