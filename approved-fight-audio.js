@@ -6,9 +6,9 @@
     // Ogg Opus first; the AAC copy of the same recording for browsers that cannot decode Opus (older iOS Safari)
     'referee-fight-en': ['./assets/audio/approved/referee_en.opus', './assets/audio/approved/referee_en.m4a'],
     'referee-fight-he': ['./assets/audio/approved/referee_he.opus', './assets/audio/approved/referee_he.m4a'],
-    'referee-fight-ru': ['./assets/audio/approved/referee-fight-ru.opus', './assets/audio/approved/referee-fight-ru.m4a']
-    // Approved bell, glove impact and KO applause are not imported yet (docs/audio/approved-sounds-integration.md);
-    // until their exact files exist the existing sounds play.
+    'referee-fight-ru': ['./assets/audio/approved/referee-fight-ru.opus', './assets/audio/approved/referee-fight-ru.m4a'],
+    'fang-victory-crowd': ['./assets/audio/approved/fang-victory-crowd.opus', './assets/audio/approved/fang-victory-crowd.m4a']
+    // Fang uses the approved Bansemer recording. Other bouts keep their previous audio.
   });
   // Separate each audio owner's operations even if another owner shares its AudioContext.
   // A fetch/decode cannot be canceled by replacing audio.ctx, so test identity before
@@ -68,6 +68,21 @@
     if(event.type==='announcement'&&event.result?.stoppage==='KO')return play(audio,'knockout-crowd',.68);
     return false;
   }
+  // The authored street bout has no ring bell. Consume the victory events
+  // even on mute/offline rather than falling back to the rejected clap loop.
+  const fangBout = (view,run) => !!view&&run?.id==='market_robber'&&run.view===view;
+  const fangWon = (view,run,result) => fangBout(view,run)&&!!result?.winner&&result.winner===view.careerEntry?.species;
+  const fangAnnouncements=new WeakSet();
+  function handleFang(event,app,view,run) {
+    if(!fangWon(view,run,event?.result))return false;
+    if(event.type==='final-bell')return true;
+    if(event.type!=='announcement')return false;
+    if(!fangAnnouncements.has(view)){
+      fangAnnouncements.add(view);
+      play(app?.audio,'fang-victory-crowd',.74);
+    }
+    return true;
+  }
   function impact(audio){return play(audio,'glove-impact',.36);}
-  window.ApprovedFightAudio=Object.freeze({preload,handle,impact,paths});
+  window.ApprovedFightAudio=Object.freeze({preload,handle,handleFang,fangBout,impact,paths});
 })();

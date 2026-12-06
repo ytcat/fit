@@ -191,6 +191,7 @@ jobs:
           qa/free-walk-city/chapter-intertitles.cjs|PASS portrait chapter title EN/HE/RU
           tests/dream-market-films.test.cjs|PASS browser: films at their steps
           tests/dream-bag-break.test.cjs|PASS browser: plays once
+          qa/approved-city/fang-victory-audio.cjs|PASS actual Fang KO dispatch
           tests/shop-preview-body.test.cjs|measurements, body drawn in every one
           tests/dream-street-life.test.cjs|PASS street film quality switch
           qa/free-walk-city/overnight-cinematics.cjs|PASS actual portrait film and natural close: dream_morning_rematch
