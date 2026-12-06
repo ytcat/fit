@@ -570,6 +570,7 @@ const QW = [QU[1], -QU[0]];          // inland (north-east) from the downtown qu
 const QL = Math.hypot(Q1[0] - Q0[0], Q1[1] - Q0[1]);
 const qpt = (u, w) => [Q0[0] + QU[0] * u + QW[0] * w, Q0[1] + QU[1] * u + QW[1] * w];
 const HILL = { x: -8, z: -54, r: 24.5, top: 12.6, h: 9.5 };
+const BACKDROP_HILLS = [[152, 14, 34, 12], [130, -52, 30, 11], [-78, -104, 34, 12], [-30, -112, 40, 17], [22, -106, 34, 12], [72, -104, 38, 15], [124, -84, 38, 14], [142, -32, 34, 11], [-58, -88, 22, 7], [100, -76, 24, 8]];
 const FORT = { x: -94, z: -50, poly: [[-110, -64], [-112, -50], [-107, -37], [-96, -35], [-86, -40], [-84, -52], [-90, -62], [-100, -67]], h: 5.2 };
 const ISLAND = { x: -90, z: 52, poly: [] };
 const DOME = (() => { const b = qpt(27, 0); return { x: b[0] - QW[0] * 22, z: b[1] - QW[1] * 22, r: 9.5, bx: b[0], bz: b[1] }; })();
@@ -1674,33 +1675,63 @@ function suburbBlock(W, b, fr) {
     const px=lx+rnd(-.3,.3),pz=lz+rnd(-.3,.3),[x,z]=fr.p(px,pz);
     const w = rnd(2.4, 3.2), d = rnd(2.2, 2.8), rot = fr.ry + (sz > 0 ? 0 : Math.PI);
     building(W, { x, z, ry: rot, w, d, floors: rint(1, 2), style: 'plaster', tint: C(pick(PAL.oldTown)), roof: 'hip', roofColor: chance(.7) ? roofCol() : C(PAL.slateRoof), roofH: rnd(.8, 1.1) });
-    // The western plots intersect the existing hillside landform; do not
-    // draw flat front walks through it. The northern blocks are level.
-    if(W.walk&&W.suburbN.includes(b)){
-      const door=pz+sz*d/2,curb=sz*(b.d/2-.04),h=BLOCK_Y;
+    const door=pz+sz*d/2,curb=sz*(b.d/2-.04),h=BLOCK_Y;
+    const west=W.walk&&W.suburbW.includes(b);
+    // West terraces share the normal raised parcel slab only outside the
+    // hill's irregular foot. Approve the whole 0.64 map-unit-wide approach, not a
+    // center line that could hide one side under the grass or cut a corner.
+    const approachClear=west&&Math.abs(curb-door)>.35&&Array.from({length:9},(_,i)=>lerp(door,curb,i/8)).every(v=>
+      [-.32,0,.32].every(u=>{
+        const [a,b0]=fr.p(px+u,v);
+        return inPoly(a,b0,b.walkPts)&&Math.hypot(a-HILL.x,b0-HILL.z)>HILL.r+.20&&landOK(a,b0,1)&&
+          BACKDROP_HILLS.every(([hx,hz,r])=>Math.hypot(a-hx,b0-hz)>r+.42);
+      }));
+    if(W.walk&&(W.suburbN.includes(b)||approachClear)){
       const colors=['#415552','#715043','#584e56','#4b5640'];
       const c=C(colors[Math.floor(hash2(x,z)*colors.length)]),stem=C('#b8a589');
+      const trim=west?W.parkTrim:W.sidewalkTrim;
       const P0=(u,y,n=.018)=>{const [x,z]=fr.p(px+u,door+sz*n);return [x,h+y,z];};
       const normal=[Math.sin(fr.ry)*sz,0,Math.cos(fr.ry)*sz];
-      const face=(u,v,lo,hi,n,top,low)=>W.sidewalkTrim.quadF(P0(u,lo,n),P0(v,lo,n),P0(v,hi,n),P0(u,hi,n),top,low,normal);
+      const face=(u,v,lo,hi,n,top,low)=>trim.quadF(P0(u,lo,n),P0(v,lo,n),P0(v,hi,n),P0(u,hi,n),top,low,normal);
       face(-.23,.23,.009,.77,.022,stem,shade(stem,.86));
       face(-.185,.185,.012,.70,.029,c,shade(c,.78));
       face(-.135,.135,.42,.62,.034,C('#576a6d'),C('#435556'));
       face(.108,.143,.32,.36,.039,C('#b8a36d'),C('#9d8856'));
+      if(west){
+        // Cut-stone jambs, lintel and flush sill are a visual extension of
+        // the facade only; no new blocker enters the town's height bake.
+        const basalt=C('#8f8071'), limestone=C('#c7b59a');
+        const stone=(u,y,n,w,h,d,c)=>trim.add(P.box,M(...P0(u,y,n),w,h,d,rot),c);
+        for(const side of [-1,1]){
+          stone(side*.215,.014,.041,.046,.712,.060,limestone);
+          stone(side*.215,.012,.049,.058,.133,.076,basalt);
+        }
+        stone(0,.716,.047,.498,.064,.086,limestone);
+        stone(0,.004,.075,.518,.013,.147,basalt);
+        face(-.142,.142,.468,.624,.047,C('#65807a'),C('#4e6464'));
+        face(-.011,.011,.471,.624,.051,stem,shade(stem,.88));
+      }
       // Visual only: the real top of this sidewalk remains the same height.
       const point=(u,z)=>{const [x,zz]=fr.p(px+u,z);return [x,h+.006,zz];};
-      const stones=['#afa28a','#bbad94','#b9ad99','#c3b7a0'].map(C);
+      const stones=(west?['#b9a58c','#c4b29a','#aa977f','#cbbc9e']:['#afa28a','#bbad94','#b9ad99','#c3b7a0']).map(C);
       const end=door+sz*.012, L=Math.abs(curb-end),rows=Math.ceil(L/.18);
       for(let k=0;k<rows;k++){
         const a=lerp(end,curb,(k+.04)/rows),b=lerp(end,curb,(k+.96)/rows);
         for(let j=0;j<3;j++){
           const d0=-.28+j*.187+(k%2?.04:0),left=Math.max(-.28,d0),right=Math.min(.28,d0+.175);
           const stone=stones[(j+2*k+Math.floor(Math.abs(lx)))%stones.length];
-          W.sidewalkTrim.quadF(point(left,a),point(right,a),point(right,b),point(left,b),stone,shade(stone,.95),[0,1,0]);
+          trim.quadF(point(left,a),point(right,a),point(right,b),point(left,b),stone,shade(stone,.95),[0,1,0]);
         }
-        if(k%2)W.sidewalkTrim.quadF(point(-.28,a),point(-.24,a),point(-.24,b),point(-.28,b),stones[0],stones[0],[0,1,0]);
+        if(k%2)trim.quadF(point(-.28,a),point(-.24,a),point(-.24,b),point(-.28,b),stones[0],stones[0],[0,1,0]);
       }
-      (b.frontPaths ||= []).push({a:fr.p(px,curb),b:fr.p(px,door+sz*.045),side:sz});
+      if(west){
+        for(const sign of [-1,1]){
+          const l=Math.min(sign*.31,sign*.283),r=Math.max(sign*.31,sign*.283);
+          const c=C('#9d896f');
+          trim.quadF(point(l,end),point(r,end),point(r,curb),point(l,curb),c,c,[0,1,0]);
+        }
+      }
+      (b.frontPaths ||= []).push({a:fr.p(px,curb),b:fr.p(px,door+sz*.045),side:sz,...(west?{western:true}:{})});
     }
     W.inst.trees = W.inst.trees || []; if (chance(.8)) { const [tx, tz] = fr.p(lx + sx * 1.6, lz - sz * 1.3); W.inst.trees.push({ x: tx, y: BLOCK_Y, z: tz, s: rnd(.6, .9) }); }
     if (chance(.4)) { const [px, pz] = fr.p(lx - sx * .8, lz - sz * 1.5); b.pools = b.pools || []; b.pools.push([px, pz, fr.ry]); }
@@ -4937,8 +4968,7 @@ function clouds(W) {
 }
 function backdrop(W) {
   clouds(W);
-  const hills = [[152, 14, 34, 12], [130, -52, 30, 11], [-78, -104, 34, 12], [-30, -112, 40, 17], [22, -106, 34, 12], [72, -104, 38, 15], [124, -84, 38, 14], [142, -32, 34, 11], [-58, -88, 22, 7], [100, -76, 24, 8]];
-  for (const [x, z, r, h] of hills) {
+  for (const [x, z, r, h] of BACKDROP_HILLS) {
     mound(W, x, z, r, h, { seg: 40, color: (px, pz, py) => C('#86b95a').lerp(C('#4f8f4a'), clamp((py - LAND_Y) / 14, 0, 1)) });
     const n = Math.round(r * r / 9);
     for (let k = 0; k < n; k++) {
@@ -5246,11 +5276,15 @@ function buildVegetation(W) {
   }
   const busy = occupancy(W);
   const residential=W.walk?(W.suburbN||[]).flatMap(b=>b.frontPaths||[]):[];
+  const western=W.walk?(W.suburbW||[]).flatMap(b=>(b.frontPaths||[]).map(p=>[p.a,p.b])):[];
   // Preserve the RNG/placement of every unrelated plant.
   const offRoute=(x,z)=>{
     if(!W.walk)return W;
     if(z>=19.84&&z<=31.65&&COAST_PEDESTRIAN_X.some(k=>Math.abs(k-x)<.78))return sinkOf(W);
     if(residential.some(p=>Math.abs(p.a[0]-x)<.57&&z>=Math.min(p.a[1],p.b[1])-.22&&z<=Math.max(p.a[1],p.b[1])+.22))return sinkOf(W);
+    // Unlike the north's axis-aligned frontage, the west is rotated with
+    // the quay. A distance-to-segment envelope follows that rotation.
+    if(parkWalkNear(western,x,z,.57))return sinkOf(W);
     return W;
   };
   for (let x = -126; x < 146; x += 2.1) for (let z = -84; z < 66; z += 2.1) {
