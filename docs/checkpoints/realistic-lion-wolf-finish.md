@@ -85,3 +85,16 @@ Rebuild order is now `run_all.sh` = `head_tx.py` -> `neck10.py` -> `headtex10.py
   - The bind pose still has straight paddle gloves; only clips curl them.
   - The jacket and pants are still glossier than the picture.
   - The left lapel still has small dark marks and pale scuffs.
+
+## Eighth pass, ruff, gloves and chain (version 11)
+
+- Ruff: about 640 fur cards. They are short at the front and longer at the sides and under the chin (length x0.5-1.6 random), each rotated up to +-30 degrees about the surface. Their tufts are clumped: 3-5 strands meet at one tip, and the roots fade in so no line shows on the head. Where a card reaches the jacket it goes 4 mm under it (tucked under the collar). The collar/cheek junction on the body gets 70 extra smoothing passes.
+- Gloves: `glove5.py` builds five-finger gloves: four separate finger capsules plus the thumb, knuckle rises, and a 16k-triangle mesh. A baked normal map adds pebble grain, joint creases, three stitched seams on the back and a wrist welt. The colour is 0.010 black, roughness 0.58, specular 0.35.
+  - New bones per side: `Index1-3`, `Ring1-3`, `Pinky1-3`. `Fingers1-3` is now the middle finger, so the shared clips still drive it. That makes 53 bones.
+  - The relaxed curl runs from index to little finger: index -4, ring +6 and pinky +12 degrees against the middle finger.
+- Chain: each link copies the full skin of the 8 nearest chest/tank vertices (Chest, Neck, Head and Shoulder weights), so it moves with the chest surface. It stays on the chest in Cross and Guard.
+- Faults seen in the `v11_jacket_*` checks:
+  - From the front, the relaxed glove still shows the thumb and the index finger as two prongs, because the other fingers are hidden behind the index. One attempt was made, then stopped.
+  - The ruff still has a fairly level lower edge at the very front of the throat.
+  - A few dark folds remain at the collar beside the left cheek.
+  - Gloves read slightly grey under the grey studio world.

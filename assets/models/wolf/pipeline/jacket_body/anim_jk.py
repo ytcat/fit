@@ -182,8 +182,12 @@ def tail_extra(frames, k):
 
 HAX = json.load(open(W + 'hand_axes.json'))
 FINGERS = [n for n in ORDER if n in HAX]
-A_OPEN = {'Fingers1': 30, 'Fingers2': 38, 'Fingers3': 26, 'Thumb1': 14, 'Thumb2': 22}   # v10: a relaxed glove is half curled
+A_OPEN = {'Fingers1': 38, 'Fingers2': 46, 'Fingers3': 32, 'Thumb1': 24, 'Thumb2': 30}   # v10: a relaxed glove is half curled
 A_FIST = {'Fingers1': 82, 'Fingers2': 98, 'Fingers3': 62, 'Thumb1': 50, 'Thumb2': 55}
+# v11: five-finger gloves - relaxed curl cascades from the index (straightest) to the little finger (most bent)
+for _nm, _d in (('Index', -4), ('Ring', 6), ('Pinky', 12)):
+    for _j, _f in ((1, 1.0), (2, 1.0), (3, 0.7)):
+        A_OPEN['%s%d' % (_nm, _j)] = A_OPEN['Fingers%d' % _j] + _d * _f; A_FIST['%s%d' % (_nm, _j)] = A_FIST['Fingers%d' % _j] - (4 if _nm == 'Index' else 0)
 
 
 def curlq(n, f):

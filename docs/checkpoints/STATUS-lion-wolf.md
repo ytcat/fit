@@ -1,0 +1,1 @@
+- 12:07Z wolf: v11 fixes done (ruff, five-finger gloves, chain on chest); committing v11, then game build + in-game test left

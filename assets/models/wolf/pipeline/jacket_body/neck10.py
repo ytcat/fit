@@ -107,14 +107,20 @@ Pb = np.array([v.co[:] for v in bm_.vertices]); _, Eb, _, _ = arrays(bm_)
 hb0 = mkbvh(head.data); nearh = np.zeros(len(Pb), bool)
 for i in np.nonzero((Pb[:, 2] > 1.55) & (np.abs(Pb[:, 0] + XC) < 0.26))[0]:
     q, n, _, dd = hb0.find_nearest(Vector(Pb[i]))
-    nearh[i] = q is not None and dd < 0.035
-side = nearh & (np.abs(Pb[:, 0] + XC) > 0.06) & (Pb[:, 1] < 0.06)                 # crumpled collar / neck junction beside the head
+    nearh[i] = q is not None and dd < 0.05
+side = nearh & (np.abs(Pb[:, 0] + XC) > 0.06) & (Pb[:, 1] < 0.08) & (Pb[:, 2] > 1.58)                 # crumpled collar / neck junction beside the head
 wsm = (((lv == 2) & (Pb[:, 2] > 1.44) & (Pb[:, 2] < 1.72) & (np.abs(Pb[:, 0] + XC) < 0.17) & (Pb[:, 1] < 0.02)) | side).astype(float)
 for _ in range(4):
     a1 = np.zeros(len(Pb)); a2 = np.zeros(len(Pb)); np.add.at(a1, Eb[:, 0], wsm[Eb[:, 1]]); np.add.at(a1, Eb[:, 1], wsm[Eb[:, 0]]); np.add.at(a2, Eb[:, 0], 1); np.add.at(a2, Eb[:, 1], 1); wsm = np.minimum(wsm, a1 / np.maximum(a2, 1))
+wsm_side = side.astype(float)
 for _ in range(30):
     acc = np.zeros_like(Pb); cnt = np.zeros(len(Pb)); np.add.at(acc, Eb[:, 0], Pb[Eb[:, 1]]); np.add.at(acc, Eb[:, 1], Pb[Eb[:, 0]]); np.add.at(cnt, Eb[:, 0], 1); np.add.at(cnt, Eb[:, 1], 1)
     Pb = Pb + 0.5 * wsm[:, None] * (acc / np.maximum(cnt, 1)[:, None] - Pb)
+for i in np.nonzero(wsm > 0)[0]:
+    bm_.vertices[i].co = Vector(Pb[i])
+for _ in range(70):                                                                  # the collar / cheek junction: extra relaxation (crumples)
+    acc = np.zeros_like(Pb); cnt = np.zeros(len(Pb)); np.add.at(acc, Eb[:, 0], Pb[Eb[:, 1]]); np.add.at(acc, Eb[:, 1], Pb[Eb[:, 0]]); np.add.at(cnt, Eb[:, 0], 1); np.add.at(cnt, Eb[:, 1], 1)
+    Pb = Pb + 0.5 * np.minimum(wsm, wsm_side)[:, None] * (acc / np.maximum(cnt, 1)[:, None] - Pb)
 for i in np.nonzero(wsm > 0)[0]:
     bm_.vertices[i].co = Vector(Pb[i])
 bm_.update(); print('body throat smoothed', int((wsm > 0).sum()))

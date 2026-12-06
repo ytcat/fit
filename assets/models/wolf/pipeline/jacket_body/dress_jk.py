@@ -1,6 +1,6 @@
 """bpy: jacket wolf v9 - jointed black leather gloves (finger bones), real gold chains, tail coming out from under the jacket hem.
 reads jk/rig.blend, writes jk/outfit.blend and jk/hand_axes.json"""
-import bpy, bmesh, numpy as np, json, sys
+import bpy, bmesh, numpy as np, json, sys, math
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from PIL import Image
@@ -88,54 +88,10 @@ for S, sg in (('L', 1), ('R', -1)):
     print('cuff', S, 'centre', np.round(c, 3), 'r', round(r, 3), 'boundary edges', len(be))
 bm.to_mesh(me); bm.free(); me.update()
 
-# ---------- 2. jointed gloves: shared procedural hand (finger bones Fingers1-3 / Thumb1-2), black leather
-glove = (0.016, 0.016, 0.018)
-hands, bands = HN.make_hands(arm, o, 'Wolf', W, glove, (0.026, 0.026, 0.029), band_rgb=(0.05, 0.05, 0.05), holes=holes, claw_rgb=glove, SC=float(__import__('os').environ.get('HSC', 1.12)))
-bpy.data.objects.remove(bands)
-hands.name = 'Wolf_Gloves'; hands.data.name = 'Wolf_Gloves'
-# leather (v10): one flat black, claws included (no light specks); a unique UV with a baked normal map of pebble grain
-# plus creases across the fingers, knuckles and wrist, so the gloves read as worn leather, not rubber
-hd = hands.data
-for l_ in list(hd.uv_layers): hd.uv_layers.remove(l_)
-hd.uv_layers.new(name='UVMap')
-bpy.ops.object.select_all(action='DESELECT'); hands.select_set(True); bpy.context.view_layer.objects.active = hands
-bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.006, area_weight=0.0, scale_to_bounds=True)
-bpy.ops.object.mode_set(mode='OBJECT')
-bkm = bpy.data.materials.new('glove_bake'); bkm.use_nodes = True; nt = bkm.node_tree; bsd = nt.nodes['Principled BSDF']
-geo = nt.nodes.new('ShaderNodeNewGeometry')
-def node(t, **kw):
-    n_ = nt.nodes.new(t)
-    for k_, v_ in kw.items():
-        setattr(n_, k_, v_)
-    return n_
-wav = node('ShaderNodeTexWave', wave_type='BANDS', bands_direction='Z', wave_profile='SIN'); wav.inputs['Scale'].default_value = 1.4; wav.inputs['Distortion'].default_value = 7.0; wav.inputs['Detail'].default_value = 3.0; wav.inputs['Detail Scale'].default_value = 1.5
-msk = node('ShaderNodeTexNoise'); msk.inputs['Scale'].default_value = 28.0; msk.inputs['Detail'].default_value = 2.0
-mr = node('ShaderNodeMapRange'); mr.inputs['From Min'].default_value = 0.48; mr.inputs['From Max'].default_value = 0.62
-peb = node('ShaderNodeTexVoronoi', feature='SMOOTH_F1'); peb.inputs['Scale'].default_value = 1400.0
-pw = node('ShaderNodeMath', operation='POWER'); pw.inputs[1].default_value = 6.0
-mul = node('ShaderNodeMath', operation='MULTIPLY'); add = node('ShaderNodeMath', operation='MULTIPLY_ADD'); add.inputs[1].default_value = 0.25
-for t_ in (wav, msk, peb):
-    nt.links.new(geo.outputs['Position'], t_.inputs['Vector'])
-sc_ = node('ShaderNodeVectorMath', operation='SCALE'); sc_.inputs['Scale'].default_value = 40.0
-nt.links.new(geo.outputs['Position'], sc_.inputs[0]); nt.links.new(sc_.outputs[0], wav.inputs['Vector'])
-nt.links.new(wav.outputs['Color'], pw.inputs[0]); nt.links.new(msk.outputs['Fac'], mr.inputs['Value'])
-nt.links.new(pw.outputs[0], mul.inputs[0]); nt.links.new(mr.outputs['Result'], mul.inputs[1])
-nt.links.new(peb.outputs['Distance'], add.inputs[0]); nt.links.new(mul.outputs[0], add.inputs[2])
-bp_ = node('ShaderNodeBump'); bp_.invert = True; bp_.inputs['Distance'].default_value = 0.0009
-nt.links.new(add.outputs[0], bp_.inputs['Height']); nt.links.new(bp_.outputs['Normal'], bsd.inputs['Normal'])
-gimg = bpy.data.images.new('glove_nrm10', 2048, 2048, alpha=False); gimg.colorspace_settings.name = 'Non-Color'
-gt_ = nt.nodes.new('ShaderNodeTexImage'); gt_.image = gimg; nt.nodes.active = gt_
-hd.materials.clear(); hd.materials.append(bkm)
-sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = 1; sc.render.bake.use_selected_to_active = False; sc.render.bake.margin = 8; sc.render.bake.use_clear = True
-bpy.ops.object.bake(type='NORMAL', normal_space='TANGENT')
-gimg.filepath_raw = W + 'glove_nrm10.png'; gimg.file_format = 'PNG'; gimg.save()
-mat = bpy.data.materials.new('wolf_gloves'); mat.use_nodes = True; nt2 = mat.node_tree; b2 = nt2.nodes['Principled BSDF']
-b2.inputs['Base Color'].default_value = (*glove, 1); b2.inputs['Roughness'].default_value = 0.46
-tn2 = nt2.nodes.new('ShaderNodeTexImage'); tn2.image = bpy.data.images.load(W + 'glove_nrm10.png'); tn2.image.colorspace_settings.name = 'Non-Color'
-nm2 = nt2.nodes.new('ShaderNodeNormalMap'); nm2.inputs['Strength'].default_value = 1.0; nt2.links.new(tn2.outputs['Color'], nm2.inputs['Color']); nt2.links.new(nm2.outputs['Normal'], b2.inputs['Normal'])
-mat.use_backface_culling = False
-hd.materials.clear(); hd.materials.append(mat); bpy.data.materials.remove(bkm)
+# ---------- 2. five-finger black leather gloves (v11): four separate fingers + thumb, knuckles, seams on the back (glove5.py)
+glove = (0.010, 0.010, 0.011)
+sys.path.insert(0, W); import glove5
+hands = glove5.make_gloves(arm, W, holes, float(__import__('os').environ.get('HSC', 1.12)), glove)
 print('gloves', len(hands.data.polygons), 'tris')
 
 # ---------- 3. gold chains: two curb chains on the tank, under the lapels at the sides, under the collar at the back
@@ -197,7 +153,15 @@ def chain(name, zb, zf, pitch, a_, b_, r_, lift, sx=0.080):
     ob = bpy.data.objects.new(name, m); sc.collection.objects.link(ob); m.materials.append(gold)
     for p in m.polygons: p.use_smooth = True
     # each link moves as one piece with the weights of the body under its centre (chest / neck / spine only)
-    per = NU * NVv; _, ii = kd.query(Pc, k=6); wl = Wv[ii].mean(1)[:, allow]; wl /= np.maximum(wl.sum(1, keepdims=True), 1e-6)
+    per = NU * NVv
+    # v11: the chain rides on the chest only (Chest, with some Neck at the back), never on the arm/shoulder weights
+    # each link copies the full skin of the tank / chest under it (8 nearest body vertices, all bones), so it moves exactly
+    # with the chest surface it lies on; jacket-lapel vertices are left out so the lapels cannot drag it
+    tank_ = np.nonzero((co[:, 2] > 1.40) & (co[:, 2] < 1.72) & (np.abs(co[:, 0]) < 0.13) & (co[:, 1] < 0.05))[0]
+    kt = cKDTree(co[tank_]); _, ii = kt.query(Pc, k=8); wl = Wv[tank_[ii]].mean(1)
+    keep_ = np.nonzero(wl.max(0) > 0.01)[0]; wl = wl[:, keep_]; wl[wl < 0.03] = 0; wl /= np.maximum(wl.sum(1, keepdims=True), 1e-6)
+    allow = list(keep_)
+    print(name, 'skin', [names[a] for a in allow])
     gs = [ob.vertex_groups.new(name=names[a]) for a in allow]
     for li in range(n):
         for k, g in enumerate(gs):
@@ -291,7 +255,16 @@ def fur_cards():
     P0_ = np.array((0.0, -0.10, 1.64)); NV_ = np.array((0.0, -0.08, 0.25)); NV_ /= np.linalg.norm(NV_)
     dpl = (co - P0_) @ NV_; dli = -0.017 + 0.065 * ss(co[:, 1], -0.02, 0.05)
     mid = hv & (np.abs(co[:, 0]) < 0.03); PNs = co[mid][np.argmin(co[mid][:, 1])]
-    cand = np.nonzero(hv & (dpl > dli + 0.002) & (dpl < dli + 0.055) & (co[:, 1] < 0.04) & (np.abs(co[:, 0]) < 0.21) & (co[:, 2] > 1.50))[0]
+    cand = np.nonzero(hv & (dpl > dli + 0.002) & (dpl < dli + 0.085) & (co[:, 1] < 0.07) & (np.abs(co[:, 0]) < 0.23) & (co[:, 2] > 1.50))[0]
+    # body labels (jacket = 0) per vertex, so card tips that reach the collar tuck under it
+    from PIL import Image as _I
+    labm = np.load(W + 'lab.npy'); RL = labm.shape[0]; lvv = np.full(len(co), 2)
+    ulw = me.uv_layers[0].data
+    for p in me.polygons:
+        if p.material_index == 0:
+            for li_ in p.loop_indices:
+                uu = ulw[li_].uv; lvv[me.loops[li_].vertex_index] = labm[min(int(uu[1] * RL), RL - 1), min(int(uu[0] * RL), RL - 1)]
+    fvert = [p.vertices[0] for p in me.polygons]
     rng_.shuffle(cand); seeds = []
     for i in cand:
         if all(np.linalg.norm(co[i] - co[j]) > 0.0075 for j in seeds[-600:]):
@@ -301,11 +274,14 @@ def fur_cards():
     for i in seeds:
         p = co[i]; q, n, _, _ = allb.find_nearest(Vector(p)); n = np.array(n)
         fl_ = (p - PNs) / max(np.linalg.norm(p - PNs), 1e-6) * 0.5 + np.array((0, 0, -1.0)); fl_ -= n * fl_.dot(n); fl_ /= max(np.linalg.norm(fl_), 1e-6)
-        L = rng_.uniform(0.026, 0.056); w = rng_.uniform(0.011, 0.018); col_ = rng_.integers(0, 4)
+        side_ = ss(abs(p[0]), 0.04, 0.12); chin_ = ss(dpl[i] - dli[i], 0.020, 0.070) * (1 - side_)
+        L = (0.018 + 0.034 * max(side_, chin_)) * rng_.uniform(0.50, 1.60); w = rng_.uniform(0.010, 0.019); col_ = rng_.integers(0, 4)
+        ang_ = rng_.uniform(-0.55, 0.55); fl_ = fl_ * math.cos(ang_) + np.cross(n, fl_) * math.sin(ang_)       # random rotation about the surface normal
         pts = [p]; cur = p.copy()
         for k in range(1, NS_ + 1):
-            cur = cur + fl_ * L / NS_; q, nn, _, _ = allb.find_nearest(Vector(cur)); nn = np.array(nn)
-            cur = np.array(q) + nn * (0.0015 + 0.0045 * k / NS_); pts.append(cur)
+            cur = cur + fl_ * L / NS_; q, nn, fi_, _ = allb.find_nearest(Vector(cur)); nn = np.array(nn)
+            off_ = -0.004 if lvv[fvert[fi_]] == 0 else (0.0015 + 0.0045 * k / NS_)          # over fur: lifted; over the jacket: tucked under
+            cur = np.array(q) + nn * off_; pts.append(cur)
             fl_ = fl_ - nn * fl_.dot(nn); fl_ /= max(np.linalg.norm(fl_), 1e-6)
         pts = np.array(pts); base = len(verts)
         for k, c in enumerate(pts):
@@ -323,23 +299,24 @@ def fur_cards():
     ob = bpy.data.objects.new('Wolf_FurCards', m_); sc.collection.objects.link(ob)
     for p in m_.polygons: p.use_smooth = True
     # strand texture: 4 card variants, roots opaque, tips thin and fading
-    TW = 1024; img = np.zeros((TW, TW, 4), np.float32); XX = np.arange(TW)[None, :].astype(np.float32)
-    for c4 in range(4):                                   # tapering tufts (clumps of hair), 0.3-0.6 mm wide at the root on the model
-        for _ in range(16):
-            x0 = rng_.uniform(c4 * 256 + 20, c4 * 256 + 236); bend = rng_.uniform(-30, 30); ln = rng_.uniform(0.55, 1.0) * TW; w0 = rng_.uniform(6, 12)
-            v = 0.17 + 0.04 * rng_.standard_normal()
-            for yv in range(int(ln)):
-                t = yv / ln; xc = x0 + bend * t ** 2; hw = w0 * (1 - t) ** 0.8 + 0.6
-                a_ = np.clip(hw - np.abs(XX[0, max(int(xc - 16), 0):int(xc + 17)] - xc), 0, 1)
-                sl = slice(max(int(xc - 16), 0), max(int(xc - 16), 0) + len(a_)); row = yv               # PIL row 0 = v 1 = the root
-                img[row, sl, :3] = np.where((a_ > img[row, sl, 3])[:, None], v * (0.85 + 0.3 * t), img[row, sl, :3]); img[row, sl, 3] = np.maximum(img[row, sl, 3], a_)
-    img[..., :3] = np.where(img[..., 3:] > 0, img[..., :3], 0.16)
+    TW = 1024; img = np.zeros((TW, TW, 4), np.float32); XX = np.arange(TW).astype(np.float32)
+    for c4 in range(4):                                   # clumps: 3-5 strands converge to one tip; roots fade in (no line on the head)
+        for _ in range(7):
+            tipx = rng_.uniform(c4 * 256 + 40, c4 * 256 + 216); ln = rng_.uniform(0.55, 1.0) * TW; v = 0.15 + 0.03 * rng_.standard_normal()
+            for _s in range(rng_.integers(3, 6)):
+                x0 = tipx + rng_.uniform(-34, 34); w0 = rng_.uniform(3, 6); bend = rng_.uniform(-8, 8)
+                for yv in range(int(ln)):
+                    t = yv / ln; xc = x0 + (tipx - x0) * t ** 1.4 + bend * math.sin(math.pi * t); hw = w0 * (1 - t) ** 0.7 + 0.5
+                    lo_ = max(int(xc - 10), 0); a_ = np.clip(hw - np.abs(XX[lo_:int(xc + 11)] - xc), 0, 1) * ss(t, 0.0, 0.12)
+                    row = yv; sl = slice(lo_, lo_ + len(a_))
+                    img[row, sl, :3] = np.where((a_ > img[row, sl, 3])[:, None], v * (0.9 + 0.25 * t), img[row, sl, :3]); img[row, sl, 3] = np.maximum(img[row, sl, 3], a_)
+    img[..., :3] = np.where(img[..., 3:] > 0, img[..., :3], 0.15)
     Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8)).save(W + 'furcard.png')
     mat_ = bpy.data.materials.new('wolf_furcards'); mat_.use_nodes = True; nt_ = mat_.node_tree; b_ = nt_.nodes['Principled BSDF']
     ti = nt_.nodes.new('ShaderNodeTexImage'); ti.image = bpy.data.images.load(W + 'furcard.png')
     rd = nt_.nodes.new('ShaderNodeMath'); rd.operation = 'ROUND'
     nt_.links.new(ti.outputs['Color'], b_.inputs['Base Color']); nt_.links.new(ti.outputs['Alpha'], rd.inputs[0]); nt_.links.new(rd.outputs[0], b_.inputs['Alpha'])
-    b_.inputs['Roughness'].default_value = 0.75; mat_.use_backface_culling = False
+    b_.inputs['Roughness'].default_value = 0.82; mat_.use_backface_culling = False
     try:
         mat_.surface_render_method = 'DITHERED'
     except Exception:
