@@ -130,13 +130,14 @@ hc, _ = mesh_arrays(lme)
 headf = [list(p.vertices) for p in lme.polygons if hc[list(p.vertices), 2].min() > 1.3]
 bvh7 = BVHTree.FromPolygons(hc.tolist(), headf)
 db = dist_plane(cb)
-NEAR = 0.012 if look == 'street' else 0.03
+NEAR = 0.03
 dele = np.zeros(len(cb), bool)
 for i in np.nonzero((db > 0.012) & (np.abs(cb[:, 0]) < 0.32))[0]:
     q, n, _, dd = bvh7.find_nearest(Vector(cb[i]))
     if q is None: continue
     off = (Vector(cb[i]) - q).dot(n)
     if off < 0.006 or (db[i] > 0.04 and dd < NEAR): dele[i] = True
+    if look == 'street' and db[i] > 0.03 and cb[i, 1] < 0.0 and abs(cb[i, 0]) < 0.17: dele[i] = True   # generated mane in front of the face
 for _ in range(4):
     acc = np.zeros(len(cb)); cnt = np.zeros(len(cb)); np.add.at(acc, Eb[:, 0], dele[Eb[:, 1]]); np.add.at(acc, Eb[:, 1], dele[Eb[:, 0]]); np.add.at(cnt, Eb[:, 0], 1); np.add.at(cnt, Eb[:, 1], 1)
     fr = acc / np.maximum(cnt, 1); dele = np.where(fr > 0.6, True, np.where(fr < 0.4, False, dele)) & (db > 0.012)

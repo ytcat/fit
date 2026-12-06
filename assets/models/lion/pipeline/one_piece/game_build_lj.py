@@ -79,6 +79,18 @@ for im in bpy.data.images:
     px = np.asarray(im.pixels[:], np.float32).reshape(-1, 4); c = px[:, :3]
     wm = np.clip((c[:, 0] - c[:, 2] - 0.04) / 0.08, 0, 1) * np.clip((c.max(1) - 0.10) / 0.1, 0, 1)
     px[:, :3] = np.clip(c * (1 + wm[:, None] * (GAIN - 1)[None]), 0, 1); im.pixels.foreach_set(px.ravel()); print('warmed', im.name)
+# bare fists: the dark pad material shows as ragged patches where the curled fingers meet -> fur-toned pads
+if 'lion_palm' in bpy.data.materials:
+    for n in bpy.data.materials['lion_palm'].node_tree.nodes:
+        if n.type == 'BSDF_PRINCIPLED': n.inputs['Base Color'].default_value = (0.42, 0.20, 0.07, 1)
+# claws poke through the curled fingers as dark shards -> retracted (removed), as on a real lion
+if 'Lion_Hands' in bpy.data.objects:
+    ho = bpy.data.objects['Lion_Hands']; ci = [i for i, m in enumerate(ho.data.materials) if m and m.name == 'wolf_claw']
+    if ci:
+        bm_ = bmesh.new(); bm_.from_mesh(ho.data)
+        bmesh.ops.delete(bm_, geom=[f for f in bm_.faces if f.material_index in ci], context='FACES')
+        bmesh.ops.delete(bm_, geom=[v for v in bm_.verts if not v.link_faces], context='VERTS')
+        bm_.to_mesh(ho.data); bm_.free(); print('claws removed')
 # game scale: the game's own lion stands 2.24 m (bbox), this one 2.02 m -> 2.24 m
 SCALE = float(os.environ.get('SCALE', 1.105))
 bpy.data.objects['Armature'].scale = (SCALE,) * 3
