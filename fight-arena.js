@@ -731,8 +731,8 @@
    const m=this.match,snapshot=m.snapshot();
    this.arena.metrics={mode:'fight',fight:snapshot,hero:this.metrics.lion,partner:this.metrics.rabbit,contacts,swings:this.pendingSwings.splice(0),loads:[]};
    for(const event of m.events.filter(e=>e.id>this.eventCursor)){
-    if(event.type==='bell'||event.type==='final-bell')this.engine.onFightEvent?.(event);
-    if(event.type==='announcement')this.engine.onFightEvent?.(event);
+    if(event.type==='bell'||event.type==='final-bell')this.engine.onFightEvent?.(event,this);
+    if(event.type==='announcement')this.engine.onFightEvent?.(event,this);
     this.eventCursor=event.id;
    }
    this.firstBrickCamera();

@@ -49,6 +49,24 @@ function load({ opusFails = false } = {}) {
   // muted: nothing plays
   { const t = load(); await t.api.preload(t.audio); t.audio.muted = true; assert.strictEqual(t.api.handle({ type: 'bell', kind: 'start' }, { audio: t.audio, lang: 'en' }), false); }
 
+  // Fang street victory: one exact crowd sample, no ring bell or old clap
+  // fallback, and no use on loss, wrong view, or other fighters.
+  {
+    const t=load({opusFails:true});await t.api.preload(t.audio);
+    assert.ok(t.audio.samples.get('approved:fang-victory-crowd').name.endsWith('.m4a'));
+    const app={audio:t.audio,lang:'he'},view={careerEntry:{species:'lion'}},run={id:'market_robber',view};
+    const event={type:'announcement',result:{winner:'lion',stoppage:'KO'}};
+    assert.equal(t.api.handleFang({...event,type:'final-bell'},app,view,run),true);
+    assert.equal(t.api.handleFang(event,app,view,run),true);
+    assert.equal(t.api.handleFang(event,app,view,run),true);
+    assert.equal(t.api.handleFang({...event,result:{winner:'rabbit'}},app,view,run),false);
+    assert.equal(t.api.handleFang(event,app,view,{...run,id:'docks_fight'}),false);
+    assert.equal(t.api.handleFang(event,app,{},run),false);
+    const offline={careerEntry:view.careerEntry};t.audio.samples.clear();
+    assert.equal(t.api.handleFang(event,app,offline,{...run,view:offline}),true);
+    assert.deepEqual(t.played,['approved:fang-victory-crowd']);
+  }
+
   // wired: fight-ui plays the start bell and then the referee command; index and offline manifest list the files
   const ui = fs.readFileSync(path.join(root, 'fight-ui.js'), 'utf8');
   assert.match(ui, /kind==='start'\)\{app\.audio\.bell\('start'\);approvedAudio\?\.handle\(event,app\);\}/);
