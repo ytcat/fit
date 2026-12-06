@@ -320,7 +320,18 @@
     aim(focus.x, focus.z);
     scene.add(group);
     function stats() { let meshes = 0, tris = 0; group.traverse(o => { if (!o.isMesh || !o.visible) return; meshes++; const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3; }); return { meshes, triangles: Math.round(tris) }; }
-    return { id, group, objects, sun, focus: aim, stats, props: placed, dispose() { scene.remove(group); for (const d of new Set(disposables)) d?.dispose?.(); scene.fog = null; scene.background = null; } };
+    return { id, group, objects, sun, focus: aim, stats, props: placed, dispose() {
+      scene.remove(group);
+      // The light is local to this set, unlike the shared renderer. Release
+      // the GPU shadow targets before the next scene allocates its own.
+      if (typeof sun.shadow.dispose === 'function') sun.shadow.dispose();
+      else {
+        sun.shadow.map?.dispose?.();
+        if(sun.shadow.mapPass!==sun.shadow.map)sun.shadow.mapPass?.dispose?.();
+      }
+      sun.shadow.map = sun.shadow.mapPass = null;
+      for (const d of new Set(disposables)) d?.dispose?.(); scene.fog = null; scene.background = null;
+    } };
   }
 
   /* ---------------------------------------------------------------- bus-stop street corner */

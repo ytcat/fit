@@ -617,7 +617,7 @@
       for (let attempt = 0; attempt < 2; attempt++) {
         if (!currentBout(r) || window.StoryScenes?.playing) return;
         try {
-          if (await F.open(attempt ? { ...opts, quality: 'low' } : opts)) {
+          if (await F.open(attempt || (fresh&&appleTouch) ? { ...opts, quality: 'low' } : opts)) {
             if (currentBout(r)) { run = null; pendingAfter = false; rg().activity = false; }
             return;
           }
@@ -706,6 +706,20 @@
        !window.GameDomain?.ownsGear(g,'heavy_bag')||window.StoryScenes?.playing)return false;
     return before(ctx,'bag_drill',{walked:true,resumeBag:true});
   }
+  // Bruno can be reached by walking, watching/skipping his film, or a
+  // confirmed DEV completion. They share one covered first-bout handoff:
+  // the idle training stage is not a valid successor on a slow/faulty device.
+  async function enterFirstBrick(ctx) {
+    const profile=ctx.store.current()?.id;
+    if(!profile||SF()?.state(ctx.store.game(),1)?.current?.id!=='first_brick')return false;
+    window.gotrBoot?.checkpoint?.('first-brick-start');
+    const ready=await launch(ctx,'first_brick',{walked:true,chapterShown:true}).catch(error=>{
+      console.warn('first Brick handoff',error);return false;
+    });
+    if(ctx.store.current()?.id!==profile)return false;
+    if(ready===true){await arenaPaint();return true;}
+    return resumeFirstBrickStart();
+  }
   function resumeFirstBrickStart() {
     const ctx=gameCtx(),g=ctx.store.game(),flow=SF();
     // A completed Bruno introduction is the only state that may bypass town
@@ -785,13 +799,7 @@
       if(d?.kind==='talk'){const r=await recordStory(ctx,id);afterBeat(id,{ok:r.ok});return;}
       if(!sc){
         if(o.brickRecovery){
-          const profile=ctx.store.current()?.id;
-          await coverWhile(async()=>{
-            const ready=await launch(ctx,id,{walked:true,chapterShown:true}).catch(()=>false);
-            if(ctx.store.current()?.id!==profile)return;
-            if(ready===true)await arenaPaint();
-            else resumeFirstBrickStart();
-          });
+          await coverWhile(()=>enterFirstBrick(ctx));
         }
         else if(marketPrelude)await coverWhile(async()=>{
           const ready=await launch(ctx,id,o);
@@ -915,6 +923,12 @@
   // The cut ends at the bus stop, not on the map. A transient renderer/asset
   // handoff failure must not skip the street or mark the Bruno walk as completed.
   async function arrivalStreet(ctx, fresh) {
+    // Safari's missing deviceMemory must not select the heavy town on
+    // first entry just after the 3D film. Use the existing low recovery
+    // budget up front on Apple touch devices; other city entries are intact.
+    const appleTouch = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.platform || '');
+    if(fresh&&appleTouch)window.app?.engine?.renderer?.renderLists?.dispose?.();
     const profile = ctx.store.current()?.id, F = FWalk();
     const sameProfile = () => !!profile && ctx.store.current()?.id === profile;
     const fallback = () => {
@@ -929,7 +943,7 @@
           ? { arrivalStart: true, ...(F.storyWalk?.()?.step === 'dream_gym_talk' ? { walk: 'dream_gym_talk' } : {}) }
           : { arrivalReplay: true }; // replay cannot replace the saved quest or street position
         try {
-          if (await F.open(attempt ? { ...opts, quality: 'low' } : opts)) return;
+          if (await F.open(attempt || (fresh&&appleTouch) ? { ...opts, quality: 'low' } : opts)) return;
         } catch (error) { console.warn('arrival street', error); }
       }
       if (!attempt) await new Promise(resolve => setTimeout(resolve, 160));
@@ -941,11 +955,7 @@
     const i = A().dreamSteps.indexOf(id), next = A().dreamSteps[i + 1];
     if (fresh && next && walkGate(next)) return; // the apology -> walk to the market
     if (fresh && next && DEFS[next]?.kind === 'film') { snaps[next] = { done: SF().doneOf(ctx.store.game(), SF().find(next)), stars: 0, level: A().level(ctx.store.game()) }; playFilm(ctx, next); return; }
-    if (fresh && next === 'first_brick') return launch(ctx, next).then(ok=>{
-      if(ok===false){before(ctx,next,{walked:true});return;}
-      if(!ok)return;
-      return arenaPaint();
-    });
+    if (fresh && next === 'first_brick') return enterFirstBrick(ctx);
     if (fresh && id === 'fair_back_gym' && next === 'morning_prep') return launch(ctx,next,{walked:true}).then(arenaPaint);
     if (fresh && next === 'market_robber' && before(ctx, next)) return; // beat 5 -> the robbery film -> the street fight (GOTR-0096)
     return returnToStoryCity(ctx,()=>afterBeat(id,{ok:true,inGym:true}));
@@ -1241,6 +1251,10 @@
     }
     closeBeat();rg()?.close?.();
     const s=SF().find(id), g=ctx.store.game(), next=SF().state(g,s.chapter).current;
+    if(id==='dream_gym_talk'&&next?.id==='first_brick'){
+      void coverWhile(()=>enterFirstBrick(ctx),T(L('Getting the bout ready…','מתכוננים לקרב…','Подготовка к бою…')));
+      return;
+    }
     if(next && before(ctx,next.id))return;
     const first=SF().chapters[s.chapter+1]?.steps?.find(x=>!x.side);
     if(!next && first && before(ctx,first.id))return;

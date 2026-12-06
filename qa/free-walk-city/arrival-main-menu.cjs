@@ -7,6 +7,7 @@ const { serve } = require('./serve.cjs');
 (async () => {
   const server = await serve();
   const browser = await chromium.launch({ executablePath: process.env.GOTR_CHROMIUM_EXECUTABLE, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
+  const appleCold=process.argv.includes('--apple-cold-entry');
   const transient = process.argv.includes('--transient'), reloadMap=process.argv.includes('--reload-map'),
     reloadFilm=process.argv.includes('--reload-film'),
     interruptedOpening=process.argv.includes('--interrupt-opening'),
@@ -19,10 +20,15 @@ const { serve } = require('./serve.cjs');
     // The CareerStore/data format is unchanged from 2.05. Model the save
     // left by that release after the opening but before the walk to Bruno.
     if (resume) assert.ok((await seed.actionAsync({type:'adventure',adventure:'story',step:'dream_arrival'})).ok);
-    await page.addInitScript(({key,value,completed}) => {
+    await page.addInitScript(({key,value,completed,appleCold}) => {
       if (!localStorage.getItem(key)) localStorage.setItem(key,value);
       if(completed) localStorage.setItem('gotr.adv.intro.'+completed,'1');
-    }, { key: seed.key, value: data.get(seed.key), completed: resume ? seed.current().id : null });
+      if(appleCold){
+        Object.defineProperty(Navigator.prototype,'platform',{configurable:true,get:()=> 'iPhone'});
+        Object.defineProperty(Navigator.prototype,'userAgent',{configurable:true,get:()=> 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit Version/26.0 Mobile Safari'});
+        Object.defineProperty(Navigator.prototype,'deviceMemory',{configurable:true,get:()=>undefined});
+      }
+    }, { key: seed.key, value: data.get(seed.key), completed: resume ? seed.current().id : null, appleCold });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto('http://localhost:' + server.address().port + '/', { timeout: 90000 });
@@ -30,6 +36,21 @@ const { serve } = require('./serve.cjs');
     await page.evaluate(({transient,reloadFilm}) => {
       const trace = window.arrivalTrace={tries:[],storyMaps:0,builds:[],discarded:0,firstStreetDraw:null};
       const renderer=app.engine.renderer,draw=renderer.render.bind(renderer);
+      const buildSet=StorySets.build;
+      StorySets.build=(...args)=>{
+        const set=buildSet(...args);
+        if(args[2]?.openingBus){
+          const dispose=set.dispose;
+          set.dispose=()=>{
+            let disposed=0;
+            const targets=[...new Set([set.sun?.shadow?.map,set.sun?.shadow?.mapPass].filter(Boolean))];
+            for(const rt of targets)rt.addEventListener('dispose',()=>disposed++);
+            dispose();
+            trace.openingShadow={count:targets.length,disposed,cleared:!set.sun?.shadow?.map&&!set.sun?.shadow?.mapPass,sameRenderer:renderer===app.engine.renderer};
+          };
+        }
+        return set;
+      };
       renderer.render=(scene,camera)=>{
         if(!trace.firstStreetDraw&&FreeWalk.qa.town?.scene===scene&&camera===FreeWalk.qa.camera){
           const cover=document.querySelector('dialog.free-walk[open] .fw-fade');
@@ -116,7 +137,7 @@ const { serve } = require('./serve.cjs');
       step:window.FreeWalk?.storyNow()
     }));
     try {
-      if (!resume && !interruptedOpening && !lostGraphics) {
+      if (!resume && !interruptedOpening && !lostGraphics && !appleCold) {
         await page.waitForFunction(() => DreamScenes.playing==='dream_opening' && DreamScenes.debug?.phase==='play', null, {timeout: 140000});
         await page.evaluate(() => DreamScenes.seek(14.85)); // advance to the visible exit, do not bypass the actual cut
       }
@@ -173,7 +194,13 @@ const { serve } = require('./serve.cjs');
       await page.reload({waitUntil:'domcontentloaded',timeout:75000});
       await page.locator('dialog.first-menu[open]').waitFor({timeout:120000}); // the recovery token is one-shot
     }
-    if(!reloadFilm&&!interruptedOpening&&!lostGraphics)assert.deepEqual(state.trace.tries.map(o=>o.quality||'default'),transient?['default','low']:['default']);
+    if(!reloadFilm&&!interruptedOpening&&!lostGraphics)assert.deepEqual(state.trace.tries.map(o=>o.quality||'default'),transient?['default','low']:appleCold?['low']:['default']);
+    if(appleCold)assert.equal(await page.evaluate(()=>FreeWalk.qa.town.tier),'low','Apple cold arrival uses bounded town tier without a restart');
+    if(!resume&&!reloadFilm&&!interruptedOpening&&!lostGraphics){
+      const discard=state.trace.openingShadow;
+      assert.ok(discard?.cleared&&discard.sameRenderer,JSON.stringify(discard));
+      assert.equal(discard.disposed,discard.count,'each allocated opening shadow target is disposed before City');
+    }
     assert.deepEqual(errors,[]);
     console.log(resume?'PASS Continue with completed opening':'PASS real New Game bus-to-street',transient?'with one late warmup failure and disposal':'normally',{fromStop,tries:state.trace?.tries??[],recoveredFilmReload:reloadFilm});
   } finally { await browser.close(); server.close(); }
