@@ -47,3 +47,12 @@ The owner asked that the controls feel like one set rather than isolated
 buttons. Each cluster now has a matching shaped backplate, larger and
 closer keys, and original action-specific pictograms: footwork, head/body
 cover, and four different glove paths. Every key carries visible text.
+
+Night QA: `fight-controls-layout-locales.cjs` executes the shipped pad JS,
+styles, translated labels and decoded art, with a little match fixture to
+separate native DOM from WebGL. Chromium passed EN/HE/RU in five viewports,
+five pointer hit-test points per key, label fit and equal non-overlapping
+groups. The largest measured within-cluster center span was 96 CSS px, not
+an ergonomic guarantee. Real boxing input is covered separately by the
+existing native full-game test. Linux WebKit is gated in hosted CI; local
+Playwright's bundled engine was present but required missing host libraries.
