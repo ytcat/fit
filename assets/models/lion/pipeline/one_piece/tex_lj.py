@@ -45,6 +45,7 @@ if look == 'wraps':
     sh = np.clip(ndimage.gaussian_filter(np.where(darkc, lumo, bl_).reshape(R, R), 6).reshape(-1) / max(bl_, 1e-3), 0.6, 1.4)
     out[bright] = base[None] * sh[bright, None]
     wb = (Z >= 1.0) & (Z < 1.12) & (warm < 0.5) & (np.abs(X) < 0.30) & (lumo > bl_ + 0.15); out[wb] = base[None] * sh[wb, None]   # old shorts waistband
+    pz = (pants | wb) & (Z > 0.2); out[pz] = base[None] * np.clip(sh[pz, None], 0.85, 1.15) * (1 + 0.04 * gr[pz, None])   # even cotton, no projected streaks
     out[pants | wb] *= 1.3                                          # charcoal cotton, not glossy black
     stripe = np.zeros(len(col), np.float32)
     for sg in (1, -1):

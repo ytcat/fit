@@ -47,7 +47,7 @@ def smooth_band(ob, it):
     ax = np.abs(co[:, 0])
     w = np.zeros(len(co))
     if look == 'wraps':   # track pants: ragged hip flaps and sharp pleats -> soft cotton folds
-        w = np.maximum(w, ss(co[:, 2], 0.42, 0.52) * (1 - ss(co[:, 2], 1.10, 1.16)) * (1 - ss(ax, 0.29, 0.32)))
+        w = np.maximum(w, ss(co[:, 2], 0.42, 0.52) * (1 - ss(co[:, 2], 1.10, 1.16)) * (1 - ss(ax, 0.33, 0.36)))
     # mane-to-shoulder edge of the generated body (jagged shards under the v7 mane)
     w = np.maximum(w, ss(co[:, 2], 1.36, 1.42) * (1 - ss(co[:, 2], 1.62, 1.66)) * ss(ax, 0.10, 0.14) * (1 - ss(ax, 0.30, 0.33)))
     deg = np.zeros(len(co)); np.add.at(deg, E[:, 0], 1); np.add.at(deg, E[:, 1], 1)
@@ -55,7 +55,18 @@ def smooth_band(ob, it):
         acc = np.zeros_like(co); np.add.at(acc, E[:, 0], co[E[:, 1]]); np.add.at(acc, E[:, 1], co[E[:, 0]])
         co = co + (0.5 * w)[:, None] * (acc / np.maximum(deg, 1)[:, None] - co)
     ob.data.vertices.foreach_set('co', co.ravel()); ob.data.update(); print('hip band smoothed', ob.name, int((w > 0.01).sum()))
-smooth_band(body, 14); smooth_band(hi, 40)
+smooth_band(body, 24); smooth_band(hi, 60)
+if look == 'wraps':   # hanging side flap of the track pants: a thin sheet off the outer leg -> delete it, the leg wall behind stays
+    bme.update(); co_, _ = mesh_arrays(bme); nr_ = np.array([v.normal[:] for v in bme.vertices])
+    bvf = BVHTree.FromPolygons(co_.tolist(), [list(p.vertices) for p in bme.polygons]); th = np.full(len(co_), 9.0)
+    for i in np.nonzero((co_[:, 2] > 0.3) & (co_[:, 2] < 1.15) & (np.abs(co_[:, 0]) > 0.2))[0]:
+        h = bvf.ray_cast(Vector(co_[i] - nr_[i] * 0.001), Vector(-nr_[i]), 0.05)
+        if h[0] is not None: th[i] = h[3]
+    thin = th < 0.015
+    bmf = bmesh.new(); bmf.from_mesh(bme); bmf.faces.ensure_lookup_table()
+    kill = [f for f in bmf.faces if sum(thin[v.index] for v in f.verts) >= 2]
+    bmesh.ops.delete(bmf, geom=kill, context='FACES'); bmesh.ops.delete(bmf, geom=[v for v in bmf.verts if not v.link_faces], context='VERTS')
+    bmf.to_mesh(bme); bmf.free(); bme.update(); print('pants flap faces removed', len(kill))
 
 # normal: full-resolution generated shape baked into the low body (tangent space)
 RN = 2048
@@ -71,7 +82,7 @@ if look == 'wraps':
     md = np.load(D + 'maps.npz'); mp = md['pos'].reshape(-1, 3); cl = np.asarray(bpy.data.images.load(D + 'col.png').pixels[:], np.float32).reshape(-1, 4)[:, :3]
     pw = (mp[:, 2] > 0.14) * (mp[:, 2] < 1.16) * ((cl[:, 0] - cl[:, 2]) < 0.05) * (cl @ np.array((.3, .59, .11)) < 0.30) * md['valid'].reshape(-1)
     from scipy import ndimage as _nd
-    pw = _nd.gaussian_filter(pw.reshape(RN, RN).astype(np.float32), 3).reshape(-1) * 0.7
+    pw = _nd.gaussian_filter(pw.reshape(RN, RN).astype(np.float32), 3).reshape(-1) * 0.9
     px = np.asarray(nimg.pixels[:], np.float32).reshape(-1, 4); px[:, :3] = px[:, :3] * (1 - pw[:, None]) + np.array((0.5, 0.5, 1.0))[None] * pw[:, None]
     nimg.pixels.foreach_set(px.ravel()); print('pants normals flattened', int((pw > 0.3).sum()))
 nimg.save()

@@ -11,3 +11,4 @@ lion: 14:31 wraps game build committed fd49a77a; left: street (SD running -> Hun
 - 14:46Z lion: wraps fix pass prepared (hip flap smoothing, matte pants, mane side tuck, golden-tan fur, game scale 2.24 m); runs after street Hunyuan mesh finishes (~15:45Z); left: wraps rebuild+QA, street build, ring build, docs
 - 15:37Z lion: wraps fix pass done (matte charcoal pants, hip/pleat smoothing, mane-shoulder smoothing, golden-tan fur, 2.24 m game height); left: street build (mesh decoded at octree 384, 512 OOMs), ring build, docs
 - 15:45Z lion: street game build committed (35.7k tris, 5.7 MB); known: bare fists show torn finger patches in fight poses; left: wraps flap removal, ring build, docs
+- 15:53Z lion: wraps pants side flap deleted (thin-sheet faces), even charcoal cotton albedo, wider hip smoothing; claws removed in game builds; left: ring build, docs
