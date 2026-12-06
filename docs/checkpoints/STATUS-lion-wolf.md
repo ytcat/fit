@@ -9,3 +9,4 @@
 - 12:58Z lion: pipeline proven end to end on the ring look (generated body + v7 head/tail/hands, 36 clips, 5.4 MB, 33.6k tris, in-game Docks frames OK); wraps mesh generating (Hunyuan 2 views, ~90 min on CPU); ring uses the existing one-piece Hunyuan mesh of front.png; left: wraps build, street pictures+mesh+build, checks, docs, commits
 lion: 14:31 wraps game build committed fd49a77a; left: street (SD running -> Hunyuan), ring rebuild, docs
 - 14:46Z lion: wraps fix pass prepared (hip flap smoothing, matte pants, mane side tuck, golden-tan fur, game scale 2.24 m); runs after street Hunyuan mesh finishes (~15:45Z); left: wraps rebuild+QA, street build, ring build, docs
+- 15:37Z lion: wraps fix pass done (matte charcoal pants, hip/pleat smoothing, mane-shoulder smoothing, golden-tan fur, 2.24 m game height); left: street build (mesh decoded at octree 384, 512 OOMs), ring build, docs

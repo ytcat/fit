@@ -42,6 +42,20 @@ with bpy.data.libraries.load(D + 'stage.blend') as (a, b):
 body, hi = b.objects
 for o in (body, hi): sc.collection.objects.link(o)
 bme = body.data
+def smooth_band(ob, it):
+    co, E = mesh_arrays(ob.data)
+    ax = np.abs(co[:, 0])
+    w = np.zeros(len(co))
+    if look == 'wraps':   # track pants: ragged hip flaps and sharp pleats -> soft cotton folds
+        w = np.maximum(w, ss(co[:, 2], 0.42, 0.52) * (1 - ss(co[:, 2], 1.10, 1.16)) * (1 - ss(ax, 0.29, 0.32)))
+    # mane-to-shoulder edge of the generated body (jagged shards under the v7 mane)
+    w = np.maximum(w, ss(co[:, 2], 1.36, 1.42) * (1 - ss(co[:, 2], 1.62, 1.66)) * ss(ax, 0.10, 0.14) * (1 - ss(ax, 0.30, 0.33)))
+    deg = np.zeros(len(co)); np.add.at(deg, E[:, 0], 1); np.add.at(deg, E[:, 1], 1)
+    for _ in range(it):
+        acc = np.zeros_like(co); np.add.at(acc, E[:, 0], co[E[:, 1]]); np.add.at(acc, E[:, 1], co[E[:, 0]])
+        co = co + (0.5 * w)[:, None] * (acc / np.maximum(deg, 1)[:, None] - co)
+    ob.data.vertices.foreach_set('co', co.ravel()); ob.data.update(); print('hip band smoothed', ob.name, int((w > 0.01).sum()))
+smooth_band(body, 14); smooth_band(hi, 40)
 
 # normal: full-resolution generated shape baked into the low body (tangent space)
 RN = 2048
@@ -52,7 +66,15 @@ sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = 1
 sc.render.bake.use_selected_to_active = True; sc.render.bake.cage_extrusion = 0.01; sc.render.bake.max_ray_distance = 0.03; sc.render.bake.margin = 8
 for p in hi.data.polygons: p.use_smooth = True
 bpy.ops.object.select_all(action='DESELECT'); hi.select_set(True); body.select_set(True); bpy.context.view_layer.objects.active = body
-bpy.ops.object.bake(type='NORMAL', normal_space='TANGENT'); nimg.filepath_raw = D + 'nrm.png'; nimg.file_format = 'PNG'; nimg.save()
+bpy.ops.object.bake(type='NORMAL', normal_space='TANGENT'); nimg.filepath_raw = D + 'nrm.png'; nimg.file_format = 'PNG'
+if look == 'wraps':
+    md = np.load(D + 'maps.npz'); mp = md['pos'].reshape(-1, 3); cl = np.asarray(bpy.data.images.load(D + 'col.png').pixels[:], np.float32).reshape(-1, 4)[:, :3]
+    pw = (mp[:, 2] > 0.14) * (mp[:, 2] < 1.16) * ((cl[:, 0] - cl[:, 2]) < 0.05) * (cl @ np.array((.3, .59, .11)) < 0.30) * md['valid'].reshape(-1)
+    from scipy import ndimage as _nd
+    pw = _nd.gaussian_filter(pw.reshape(RN, RN).astype(np.float32), 3).reshape(-1) * 0.7
+    px = np.asarray(nimg.pixels[:], np.float32).reshape(-1, 4); px[:, :3] = px[:, :3] * (1 - pw[:, None]) + np.array((0.5, 0.5, 1.0))[None] * pw[:, None]
+    nimg.pixels.foreach_set(px.ravel()); print('pants normals flattened', int((pw > 0.3).sum()))
+nimg.save()
 sc.render.bake.use_selected_to_active = False
 bpy.data.objects.remove(hi); print('normal baked', round(time.time() - t0))
 
@@ -73,6 +95,7 @@ bvh = BVHTree.FromPolygons(cb.tolist(), fb)
 # conform the lower band of the v7 head just under the generated body surface
 lme.update(); n7 = np.array([v.normal[:] for v in lme.vertices])
 wc = (1 - ss(d7, 0.012 + 0.04 * ss(c7[:, 1], 0.0, 0.06), 0.05 + 0.05 * ss(c7[:, 1], 0.0, 0.06))) * keep7
+wc = np.maximum(wc, ss(np.abs(c7[:, 0]), 0.24, 0.295) * (1 - ss(d7, 0.06, 0.14)) * keep7)
 dsp = np.zeros(len(c7))
 for i in np.nonzero(wc > 1e-3)[0]:
     p = Vector(c7[i]); n = Vector(n7[i]); best = None

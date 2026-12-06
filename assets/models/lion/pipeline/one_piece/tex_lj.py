@@ -44,6 +44,8 @@ if look == 'wraps':
     bright = pants & (lumo > bl_ + 0.10)
     sh = np.clip(ndimage.gaussian_filter(np.where(darkc, lumo, bl_).reshape(R, R), 6).reshape(-1) / max(bl_, 1e-3), 0.6, 1.4)
     out[bright] = base[None] * sh[bright, None]
+    wb = (Z >= 1.0) & (Z < 1.12) & (warm < 0.5) & (np.abs(X) < 0.30) & (lumo > bl_ + 0.15); out[wb] = base[None] * sh[wb, None]   # old shorts waistband
+    out[pants | wb] *= 1.3                                          # charcoal cotton, not glossy black
     stripe = np.zeros(len(col), np.float32)
     for sg in (1, -1):
         legs = [((sg * 0.15, 0.0, 1.00), (sg * 0.19, 0.02, 0.51)), ((sg * 0.19, 0.02, 0.51), (sg * 0.235, 0.045, 0.13))]
@@ -58,6 +60,7 @@ if look == 'wraps':
     stripe[(Z > 0.985) | (Z < 0.17)] = 0
     stripe = ndimage.gaussian_filter(stripe.reshape(R, R), 0.7).reshape(-1)
     out = out * (1 - stripe[:, None]) + np.array((0.90, 0.90, 0.88), np.float32)[None] * (0.75 + 0.25 * sh[:, None]) * stripe[:, None]
+    rough_pants = (Z > 0.14) & (Z < 1.16) & (warm < 0.5) & (np.abs(X) < 0.38) & (lumo < 0.3)
     print('pants texels', int(pants.sum()), 'bright replaced', int(bright.sum()), 'stripe', int((stripe > 0.5).sum()))
 rough = np.full(len(col), 0.88, np.float32)
 rough[(Z < 0.26) & (lum < 0.25) & (sat < 0.12)] = 0.42                      # boots / shoe leather
@@ -65,6 +68,7 @@ if look == 'ring':
     rough[(Z > 0.6) & (Z < 1.05) & (b > r + 0.04)] = 0.50                    # satin shorts
 if look == 'street':
     rough[(Z < 0.2) & (lum > 0.6)] = 0.6                                      # sneakers
+if look == 'wraps': rough[rough_pants & (Z > 0.26)] = 0.96                     # matte cotton track pants
 rough = ndimage.gaussian_filter(rough.reshape(R, R), 1.5)
 img = np.clip(out, 0, 1).reshape(R, R, 3)
 Image.fromarray((img * 255 + .5).astype(np.uint8)[::-1]).save(W + 'col.png')

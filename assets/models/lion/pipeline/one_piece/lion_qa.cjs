@@ -20,7 +20,7 @@ const info=await p.evaluate(async(EXP)=>{const e=app.engine,a=e.arena,f=a.fightV
  const rp=R.getWorldPosition(new THREE.Vector3()),lp=L.getWorldPosition(new THREE.Vector3());
  L.visible=false;
  const bb=new THREE.Box3().setFromObject(lion);const h=bb.max.y-bb.min.y;
- const sc=2.0/h; lion.scale.setScalar(sc); lion.position.copy(lp); lion.rotation.y=Math.atan2(rp.x-lp.x,rp.z-lp.z);
+ const sc=+(1); lion.scale.setScalar(sc); lion.position.copy(lp); lion.rotation.y=Math.atan2(rp.x-lp.x,rp.z-lp.z);
  e.scene.add(lion);
  let tris=0;const meshes=[];lion.traverse(o=>{if(o.isMesh){tris+=o.geometry.index.count/3;o.frustumCulled=false;meshes.push(o)}});
  const mixer=new THREE.AnimationMixer(lion);const clips={};doc.animations.forEach(c=>clips[c.name]=c);
@@ -35,7 +35,8 @@ const info=await p.evaluate(async(EXP)=>{const e=app.engine,a=e.arena,f=a.fightV
    if(view.x)tgt.add(new THREE.Vector3(fw.z,0,-fw.x).multiplyScalar(view.x));
    cam2.position.copy(tgt).addScaledVector(d,view.dist);cam2.lookAt(tgt);cam2.updateMatrixWorld();c=cam2;}
   draw=true;bake(e.scene,c);draw=false;return e.renderer.domElement.toDataURL('image/jpeg',.92);};
- return {sc,h,tris,clips:doc.animations.length,nodes:lion.children.map(o=>o.name+'/'+o.type)};},EXP);
+ const hb=o=>{const b=new THREE.Box3().setFromObject(o);return +(b.max.y-b.min.y).toFixed(3)};const meas={cast:f.cast.children.map(o=>o.name+':'+hb(o)),coaches:Object.keys(f.coaches).map(k=>k+':'+hb(f.coaches[k].root)),L:hb(L),Lsc:L.scale.x,R:hb(R),fkeys:Object.keys(f).slice(0,60)};for(const k of Object.keys(f)){const v=f[k];if(v&&v.isObject3D)meas['o_'+k]=hb(v);else if(v&&v.root&&v.root.isObject3D)meas['r_'+k]=hb(v.root);}
+ return {meas,sc,h,tris,clips:doc.animations.length,nodes:lion.children.map(o=>o.name+'/'+o.type)};},EXP);
 console.log(JSON.stringify(info));
 const shots=JSON.parse(process.env.SHOTS||'null')||[
  ['guard','Guard_Idle',.3,null],['jab','Jab',.4,null],['cross','Cross',.4,null],['hook','Hook',.45,null],['walk','Walk',.25,null],['talk','Talk',.4,null],

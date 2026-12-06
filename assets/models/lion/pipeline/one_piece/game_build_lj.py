@@ -72,6 +72,16 @@ for im in bpy.data.images:
         print('scaled', im.name, s)
 for im in bpy.data.images:
     if im.users and im.size[0] > 1024 and im.name not in IMG: im.scale(1024, 1024); print('scaled', im.name, 1024)
+# warm the fur to the game lion's golden tan (same gain on head, hands and body so the seams match)
+GAIN = np.array((1.20, 1.33, 1.40), np.float32)
+for im in bpy.data.images:
+    if not im.users or im.colorspace_settings.name == 'Non-Color' or not (im.name.startswith('col.png') or im.name in ('head_col', 'handfur.png') or 'col_g2' in im.name): continue
+    px = np.asarray(im.pixels[:], np.float32).reshape(-1, 4); c = px[:, :3]
+    wm = np.clip((c[:, 0] - c[:, 2] - 0.04) / 0.08, 0, 1) * np.clip((c.max(1) - 0.10) / 0.1, 0, 1)
+    px[:, :3] = np.clip(c * (1 + wm[:, None] * (GAIN - 1)[None]), 0, 1); im.pixels.foreach_set(px.ravel()); print('warmed', im.name)
+# game scale: the game's own lion stands 2.24 m (bbox), this one 2.02 m -> 2.24 m
+SCALE = float(os.environ.get('SCALE', 1.105))
+bpy.data.objects['Armature'].scale = (SCALE,) * 3
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_image_format='JPEG', export_image_quality=int(os.environ.get('Q', 82)), export_yup=True, export_animations=True,
                           export_animation_mode='NLA_TRACKS', export_morph=True, export_morph_normal=False, export_skins=True, export_frame_range=False, export_force_sampling=True,
                           export_tangents=False)
