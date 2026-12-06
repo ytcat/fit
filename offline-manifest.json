@@ -1,5 +1,5 @@
 {
-  "version": "v22227-20261206WESTCITY22227",
+  "version": "v22228-20261206TRAINING22228",
   "urls": [
     "./index.html",
     "./fight-iq-content.json",
@@ -59,7 +59,7 @@
     "./occlusion-guard.js?v=2026111302",
     "./club-world.js?v=20261123lang",
     "./club-interface.css?v=20261124lang",
-    "./version.js?v=20261206WESTCITY22227",
+    "./version.js?v=20261206TRAINING22228",
     "./club-interface.js?v=20261124lang",
     "./ringfighter-controls.css?v=2026111012",
     "./ringfighter-controls.js?v=2026111112",
@@ -148,10 +148,10 @@
     "./adventure/story/mop-core.js?v=20261122night",
     "./adventure/story/gym-delivery-art.js?v=20261129lockertrim",
     "./adventure/story/gym-delivery.js?v=20261205CONTINUITY22218",
-    "./adventure/story/mop-game.js?v=20261123lang",
+    "./adventure/story/mop-game.js?v=20261206grip",
     "./adventure/story-flow.js?v=20261202CH1QA2201",
     "./adventure/story/rourke-combat-visual.js?v=20261204SCUTES22214",
-    "./adventure/oldtown.js?v=20261206LATEVENUE22226",
+    "./adventure/oldtown.js?v=20261206TRAINING22228",
     "./adventure/free-walk/free-walk-core.js?v=20261204LOOKNAME2229",
     "./adventure/free-walk/free-walk-look.js?v=20261202VISUAL2204",
     "./adventure/free-walk/city-storefronts.js?v=20261127city2",

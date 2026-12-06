@@ -7,6 +7,7 @@ v1.0 is the build found on 2026-11-10 before this series (`180ecef`). Times are 
 
 | Version | Published | Commit | What changed |
 |---|---|---|---|
+| v2.22.28 | DEV candidate | Training action ownership | Leaving during gym preparation or a saved training result no longer starts a late drill, displays its result, or redirects Home; completed results remain saved once. Cleaner two-handed mop grip near the edge of the floor. |
 | v2.22.27 | DEV candidate | West residential city approaches | Better limestone paths from curb to door, grounded entrances and masonry door frames, with verified clearance around trees and walls. |
 | v2.22.26 | DEV candidate | Late Chapter 1 venue continuity | An arrived save resumes either the Docks or advanced gym prelude. Reloading a prelude restores the same venue and player; failed rendering offers the existing activity prompt. A delayed result cannot override leaving a fight. |
 | v2.22.25 | 2026-12-06 (DEV) | PR #134 9427f219 | Continue resumes pending morning mitts or the ready rematch without a street detour. Reload during the rematch opening and Continue restarts that film. Existing bouts and progression rules preserved. |
