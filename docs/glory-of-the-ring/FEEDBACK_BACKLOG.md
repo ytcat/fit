@@ -1519,3 +1519,9 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Status** Candidate for DEV 2.20.1 in [PR #87](https://github.com/ytcat/fit/pull/87).
 - **Reproduction** Mute game audio and open a carton. A native touch still creates an audio oscillator because the delivery reads a retired mute flag.
 - **Acceptance** A carton tap creates no audio while the shared audio engine is muted. Unmuting restores its cue.
+
+### GOTR-0170 — Fight arrows, four punch controls and progressive defence training
+
+- **Opened:** 2026-12-06 · **Status:** IN PROGRESS
+- **Owner report:** the left/right arrows do not move the boxer across the ring; the rival should follow. Give the four punches each a unique colour and expose Jab and Cross separately also in the training sequence.
+- **Acceptance:** in live matches, left/right translate the player in screen directions, within the playable area; opponent follows without teleporting or stacking. Up guards the head and down guards low. Four distinct named and coloured punches. Story drills progress from individual punches to defence to mixed combinations; speed bag, rope and exact-hand Academy lessons retain their specialist input. Verify actual phone-size touch and in-game poses before release.

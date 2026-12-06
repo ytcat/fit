@@ -58,8 +58,8 @@
 .fp-btn[data-pad=uppercut]{width:calc(56px*var(--u));height:calc(56px*var(--u));right:calc(60px*var(--u));bottom:calc(66px*var(--u))}
 /* Each punch button has its own colour, the same as the coach's combo chips (adventure/story/story.css .adv-call-*):
    Straight red (filled), Hook orange, Uppercut yellow (ring, pressed fill and glow). */
-.fp-btn[data-pad=hook]{--fp-c:#ff8a1f;--fp-c2:#c45a00;--fp-line:rgb(255 138 31/.7)}
-.fp-btn[data-pad=uppercut]{--fp-c:#f5c02e;--fp-c2:#b07d00;--fp-line:rgb(245 192 46/.7)}
+.fp-btn[data-pad=hook]{--fp-c:#ff9f45;--fp-c2:#c45a00;--fp-line:rgb(255 138 31/.7)}
+.fp-btn[data-pad=uppercut]{--fp-c:#ffcf57;--fp-c2:#b07d00;--fp-line:rgb(245 192 46/.7)}
 .fp-btn[data-pad=hook],.fp-btn[data-pad=uppercut]{box-shadow:inset 0 0 0 calc(2.5px*var(--u)) var(--fp-line),inset 0 2px 1px rgb(255 255 255/.12),inset 0 -5px 10px rgb(0 0 0/.4),0 calc(6px*var(--u)) calc(16px*var(--u)) rgb(0 0 0/.5)}
 .fp-btn[data-pad=guard]{width:calc(56px*var(--u));height:calc(56px*var(--u));right:calc(3.5px*var(--u));bottom:calc(82.5px*var(--u));font-size:calc(10px*var(--u));gap:calc(1px*var(--u));
  box-shadow:inset 0 0 0 calc(2px*var(--u)) var(--gr-info-line,rgb(59 130 246/.55)),inset 0 2px 1px rgb(255 255 255/.12),inset 0 -5px 10px rgb(0 0 0/.4),0 calc(6px*var(--u)) calc(16px*var(--u)) rgb(0 0 0/.5)}
@@ -146,3 +146,20 @@ body.fighter-pad-on[data-fighter-pad=portrait] #burstTip,body.fighter-pad-on[dat
 .fp-btn[data-pad=hook]:not([data-pressed=true]) .fp-hands i[data-hand],.fp-btn[data-pad=uppercut]:not([data-pressed=true]) .fp-hands i[data-hand]{--gr-accent-text:var(--fp-c)}
 /* Slip (up) and Duck (down) are the defences: blue like their combo chips and the pressed D-pad */
 .fp-arrow[data-dir=up]:not([data-pressed=true]) .fp-ink svg,.fp-arrow[data-dir=down]:not([data-pressed=true]) .fp-ink svg,.fp-arrow[data-dir=up]:not([data-pressed=true]) .fp-cap,.fp-arrow[data-dir=down]:not([data-pressed=true]) .fp-cap{color:#5b9bff}
+
+/* Four equally spaced, thumb-sized targets with fixed approach colors. */
+.fp-btn[hidden]{display:none}
+.fighter-pad[data-split=true] .fp-btn {
+ width:calc(59px*var(--u));height:calc(59px*var(--u));
+ color:#fff;background:radial-gradient(circle at 50% 24%,rgb(255 255 255/.12),transparent 48%),linear-gradient(170deg,var(--fp-fill),#121822 120%);
+ box-shadow:inset 0 0 0 calc(2px*var(--u)) var(--fp-c),inset 0 2px 1px rgb(255 255 255/.18),0 5px 12px rgb(0 0 0/.45);
+}
+.fighter-pad[data-split=true] [data-pad=jab]{right:calc(72px*var(--u));bottom:calc(5px*var(--u));--fp-c:#36ddd0;--fp-fill:#146c67}
+.fighter-pad[data-split=true] [data-pad=cross]{right:calc(5px*var(--u));bottom:calc(5px*var(--u));--fp-c:#ba94ff;--fp-fill:#6342a2}
+.fighter-pad[data-split=true] [data-pad=hook]{right:calc(72px*var(--u));bottom:calc(72px*var(--u));--fp-c:#ff9f45;--fp-fill:#99461b}
+.fighter-pad[data-split=true] [data-pad=uppercut]{right:calc(5px*var(--u));bottom:calc(72px*var(--u));--fp-c:#ffcf57;--fp-fill:#806015}
+.fighter-pad[data-split=true] .fp-btn:is([data-pressed=true],[data-active=true]) {
+ box-shadow:inset 0 0 0 3px var(--fp-c),0 0 14px var(--fp-c);
+}
+.fighter-pad[data-split=true] .fp-hands i{--gr-accent-text:var(--fp-c)}
+.fp-arrow[data-blocked=true]{box-shadow:inset 0 0 0 2px #9fd3ff,0 0 12px rgb(159 211 255/.75)}

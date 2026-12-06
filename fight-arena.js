@@ -166,8 +166,69 @@
    if(spec.phase>=.18){action.aim=this.cast.worldToLocal(world.clone()).toArray();action.aimInArena=true;if(spec.move==='jab'||spec.move==='cross')action.aimRoot=receiver.root.position.toArray();}
    return local;
   }
+  setScreenWalk(sign, tap=false){
+   // Independent of the punch queue: a thumb release cannot leave steps queued.
+   if(!sign){this.screenWalk=0;return true;}
+   const m=this.match,f=m.fighters[m.playerActor];
+   if(!f||m.phase!=='round'||m.result||f.down)return false;
+   this.screenWalk=tap?0:Math.sign(sign);this.screenStep=Math.sign(sign);return true;
+  }
+  cancelScreenWalk(){this.screenWalk=0;this.screenStep=0;}
+  screenAxis(sign){
+   const c=this.engine.camera,o=this.cast.worldToLocal(V()),end=this.cast.worldToLocal(V(sign,0,0).applyQuaternion(c.quaternion));
+   return end.sub(o).setY(0).normalize();
+  }
+  manualRingTravel(dt){
+   const m=this.match,you=m.playerActor,foe=other(you);
+   if(!this.controlTravel||this.controlTravel.actor!==you){
+    const positions=Object.fromEntries(['lion','rabbit'].map((k,i)=>[k,this.coaches[k].root.position.clone().setY(0)]));
+    if(positions.lion.distanceTo(positions.rabbit)<.2){positions.lion.set(0,0,-.90);positions.rabbit.set(0,0,.90);}
+    this.controlTravel={actor:you,positions,steps:{},trail:positions[foe].clone().sub(positions[you]).normalize().multiplyScalar(1.75)};
+    this.footPlants={};
+   }
+   const {positions,steps,trail}=this.controlTravel,paths={};
+   m.manualGap=positions[you].distanceTo(positions[foe]);
+   for(const actor of [you,foe]){
+    const f=m.fighters[actor],p=positions[actor];let step=steps[actor];
+    if(!step&&!f.down&&!f.action?.attack&&!f.burst?.run){
+     let axis=null,stride=0;
+     if(actor===you){
+      const direct=this.screenStep||this.screenWalk;this.screenStep=0;
+      if(direct){axis=this.screenAxis(direct);stride=.31;}
+     }else{
+      const to=positions[you].clone().sub(p),gap=to.length();
+      if(gap>1.92){axis=to.divideScalar(gap);stride=Math.min(.34,gap-1.75);}
+      else if(gap<1.53&&gap>.01){axis=to.divideScalar(-gap);stride=Math.min(.24,1.70-gap);}
+      else if(steps[you]||this.screenWalk){
+       const track=positions[you].clone().add(trail).sub(p);
+       if(track.length()>.16){stride=Math.min(.31,track.length()-.07);axis=track.normalize();}
+      }
+     }
+     if(axis){
+      // Do not step through the opponent or the ropes, even while holding.
+      const gap=positions[other(actor)].clone().sub(p);
+      const across=gap.dot(axis),sideSq=gap.lengthSq()-across*across;
+      const room=across>0&&sideSq<1.30**2
+       ? Math.max(0,across-Math.sqrt(1.30**2-sideSq)) : Infinity;
+      const length=Math.min(stride,room,this.travelCapacity(p,axis));
+      if(length>.015)step=steps[actor]={from:p.clone(),to:p.clone().addScaledVector(axis,length),age:0,duration:actor===you?.39:.44};
+     }
+    }
+    if(!step){paths[actor]={from:p.clone(),to:p.clone(),phase:0,ease:0,weight:0};continue;}
+    step.age+=dt;
+    const phase=clamp(step.age/step.duration),ease=phase*phase*(3-2*phase);
+    p.copy(step.from).lerp(step.to,ease);
+    paths[actor]={from:step.from,to:step.to,phase,ease,weight:1};
+    if(phase>=1)delete steps[actor];
+   }
+   return paths;
+  }
   ringTravel(){
    const m=this.match,dt=this.travelLast==null?0:clamp(m.time-this.travelLast,0,.05);this.travelLast=m.time;
+   if(m.phase==='round'&&m.playerActor)return this.manualRingTravel(dt);
+   m.manualGap=null;
+   if(m.phase!=='round'){this.cancelScreenWalk();this.controlTravel=null;}
+   else if(this.controlTravel){this.controlTravel=null;this.footPlants={};}
    if(!this.walkers)this.walkers={lion:{time:0,stride:.72},rabbit:{time:0,stride:.86}};
    const paths={};
    for(const [actor,index] of [['lion',0],['rabbit',1]]){
@@ -355,7 +416,7 @@
    if(m.phase==='round')this.separateTorso(false);
    const specs={lion:this.punchSpec('lion'),rabbit:this.punchSpec('rabbit')},metrics={};
    for(const actor of ['lion','rabbit']){
-    const coach=this.coaches[actor],spec=specs[actor],f=m.fighters[actor],state=this.recoveryState(actor),options={stance:1,guardElbowBack:.55,guardWidth:.24,guardHeight:1.72,guardCover:1,keepFaceClear:true,legReachMargin:.002+(m.phase==='round'?.012*(this.straightPreparationWeight||0):0),simulationTime:m.time,defenceSide:spec.defenceSide,stepDirection:spec.stepDirection,stepAdvance:spec.stepAdvance,guardStyle:spec.guardStyle,brace:spec.brace,hitReaction:this.reaction(actor),damage:f.damage,stamina:f.stamina,down:state.down,duckDepth:.28*(f.footwork||1)};
+    const coach=this.coaches[actor],spec=specs[actor],f=m.fighters[actor],state=this.recoveryState(actor),options={stance:1,guardElbowBack:.55,guardWidth:.24,guardHeight:1.72,guardCover:1,keepFaceClear:true,legReachMargin:.002+(m.phase==='round'?.012*(this.straightPreparationWeight||0):0),simulationTime:m.time,defenceSide:spec.defenceSide,stepDirection:spec.stepDirection,stepAdvance:spec.stepAdvance,guardStyle:spec.guardStyle,playerGuard:actor===m.playerActor,brace:spec.brace,hitReaction:this.reaction(actor),damage:f.damage,stamina:f.stamina,down:state.down,duckDepth:.28*(f.footwork||1)};
     if(m.phase==='round'&&this.footPlants){
      options.plantedContacts={};for(const side of ['L','R']){const anchor=this.footPlants[actor+side];if(anchor)options.plantedContacts[side]=coach.root.worldToLocal(coach.root.parent.localToWorld(anchor.clone())).toArray();}
     }
@@ -483,7 +544,7 @@
    // far enough apart for it to land extended on the guard or the head.
    const m=this.match,a=this.coaches.lion,b=this.coaches.rabbit,axis=b.root.position.clone().sub(a.root.position).setY(0),distance=axis.length();
    if(distance<1e-4)return;axis.divideScalar(distance);
-   const inside=['lion','rabbit'].some(x=>m.fighters[x].action?.finisher)?.80:1,near=FightArena.range.near*inside,far=FightArena.range.far,/* GOTR-0088: the Sunday Punch steps inside the normal range */change=distance<near?near-distance:m.phase==='round'&&distance>far?far-distance:0;
+   const inside=['lion','rabbit'].some(x=>m.fighters[x].action?.finisher)?.80:1,near=FightArena.range.near*inside,far=FightArena.range.far,/* GOTR-0088: the Sunday Punch steps inside the normal range */change=distance<near?near-distance:m.phase==='round'&&!this.controlTravel&&distance>far?far-distance:0;
    if(!change)return;
    if(change<0){a.root.position.addScaledVector(axis,-change*.5);b.root.position.addScaledVector(axis,change*.5);return;}
    // Opening the range yields to the ropes and the referee's corner: each

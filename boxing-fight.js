@@ -53,7 +53,7 @@
    const actor=this.playerActor,f=this.fighters[actor];
    if(!f||this.phase!=='round'||this.result||f.down||f.burst.order||f.burst.run||f.finisher.order||f.action?.finisher||!moves.concat(['guard','slip','roll','step']).includes(command.move))return false;
    this.pendingPlayerCombo=null;if(this.playerCombo){this.playerCombo=null;this.playerQueue=[];}
-   if(!f.action){this.startPlayerMove(command);return true;}
+   if(!f.action||command.move==='guard'&&f.action.move==='guard'&&!this.playerQueue.length){this.startPlayerMove(command);return true;}
    if(this.playerQueue.length>=2)return false;this.playerQueue.push({...command});return true;
   }
   requestPlayerCombo(commands,id){
@@ -137,6 +137,7 @@
   }
   decide(actor){
    const f=this.fighters[actor],op=this.fighters[other(actor)],incoming=op.action?.attack&&this.time-op.action.start<op.action.duration*.57;
+   if(this.playerActor&&actor!==this.playerActor&&this.manualGap>2.02){f.next=this.time+.12;return;}
    if(incoming&&this.random()<f.skill*.72*(op.action.finisher?finishers[op.action.finisher].read:1)){
     const punch=op.action.move,choice=this.random();let move=choice<.36?'guard':punch.includes('hook')?'roll':punch.includes('uppercut')?'slip':choice<.8?'slip':'guard';
     if(op.action.target==='body'&&move==='roll')move='guard';

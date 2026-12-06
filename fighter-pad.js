@@ -66,6 +66,9 @@
   he:{pad:'שליטה במתאגרף',move:'תנועה והגנה',punch:'מכות',straight:'ישרה',hook:'\u2068Hook\u2069',uppercut:'\u2068Uppercut\u2069',guard:'\u2068Guard\u2069',tap:'מכה',double:'כפול',triple:'שלישייה',forward:'פנימה',back:'החוצה',slip:'\u2068Slip\u2069',roll:'התכופפות',stepIn:'צעד פנימה',stepOut:'צעד החוצה',slipFull:'\u2068Slip\u2069 (לסירוגין)',rollFull:'התכופפות מתחת למכה',lead:'יד קדמית',rear:'יד אחורית',hold:'החזיקו כדי להמשיך להגן',combos:'שילובים',hands:'הידיים מתחלפות לבד: קדמית, אחורית, קדמית…'},
   ru:{pad:'Управление боксёром',move:'Передвижение и защита',punch:'Удары',straight:'Прямой',hook:'Hook',uppercut:'Uppercut',guard:'Guard',tap:'Удар',double:'Двойка',triple:'Тройка',forward:'Вперёд',back:'Назад',slip:'Slip',roll:'Нырок',stepIn:'Шаг вперёд',stepOut:'Шаг назад',slipFull:'Slip (поочерёдно)',rollFull:'Нырок под удар',lead:'передняя рука',rear:'задняя рука',hold:'держите, чтобы защищаться',combos:'Серии',hands:'Руки чередуются сами: передняя, задняя, передняя…'}
  };
+ Object.assign(WORDS.en,{jab:'Jab',cross:'Cross',left:'Left',right:'Right',high:'High',low:'Low',highFull:'High guard (hold)',lowFull:'Low guard (hold)'});
+ Object.assign(WORDS.he,{jab:'Jab',cross:'Cross',left:'שמאלה',right:'ימינה',high:'ראש',low:'גוף',highFull:'הגנת ראש (לחיצה ממושכת)',lowFull:'הגנת גוף (לחיצה ממושכת)'});
+ Object.assign(WORDS.ru,{jab:'Джеб',cross:'Кросс',left:'Влево',right:'Вправо',high:'Голова',low:'Корпус',highFull:'Защита головы (удерживать)',lowFull:'Защита корпуса (удерживать)'});
   Object.assign(WORDS.en,{finisherHelp:'Super Punch: a knockout Uppercut. Ready when the Opponent is below half health and Burst is full; a miss or a block spends the Burst'});
  Object.assign(WORDS.he,{finisherHelp:'מכת סיום: \u2068Uppercut\u2069 של נוקאאוט. מוכנה כשליריב נשארה פחות מחצי בריאות ו-\u2068Burst\u2069 מלא; החטאה או חסימה מבזבזות את ה-\u2068Burst\u2069'});
  Object.assign(WORDS.ru,{finisherHelp:'Добивающий удар: нокаутирующий Uppercut. Готов, когда у соперника меньше половины здоровья и Burst полон; промах или блок тратят Burst'});
@@ -80,7 +83,9 @@
  const guardContext=mode=>mode==='fight'?'fight':mode==='rabbit'?'rabbit':mode==='pads'?'pads':'solo';
  const CHEVRON='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5.5 15.5 12 9l6.5 6.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
  const SHIELD='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.8 4.8 5.6v5.6c0 4.6 3 8.6 7.2 10 4.2-1.4 7.2-5.4 7.2-10V5.6z" fill="currentColor" opacity=".9"/><path d="M12 6.2v12" stroke="rgb(0 0 0/.35)" stroke-width="1.6"/></svg>';
- const KEYS={straight:'J',hook:'K',uppercut:'L',guard:'↑'};
+ const KEYS={straight:'J',jab:'J',cross:'H',hook:'K',uppercut:'L',guard:'↑'};
+ const splitPunches=mode=>!['speed','rope'].includes(mode);
+ const isSide=c=>c==='left'||c==='right';
  const make=(tag,cls)=>{const n=document.createElement(tag);if(cls)n.className=cls;return n;};
  // Write only what changed: the pad repaints ten times a second on phones.
  const put=(n,attr,value)=>{if(n.getAttribute(attr)!==value)n.setAttribute(attr,value);},text=(n,value)=>{if(n.textContent!==value)n.textContent=value;},off=(n,value)=>{if(n.disabled!==!!value)n.disabled=!!value;};
@@ -107,7 +112,7 @@
   const finisher=make('button','fp-finisher');finisher.type='button';finisher.hidden=true;finisher.dir='ltr';const finName=make('span','fp-finisher-name');finName.textContent='Super Punch';const finKey=make('kbd','fp-key');finKey.textContent='F';finKey.setAttribute('aria-hidden','true');finisher.append(finName,finKey);
   skills.append(finisher,burstSlot,chips);let finReadyAt=null;
   const arc=make('div','fp-arc'),buttons={};
-  for(const id of ['uppercut','guard','hook','straight']){
+  for(const id of ['uppercut','guard','hook','straight','jab','cross']){
    const b=make('button','fp-btn');b.type='button';b.dataset.pad=id;const label=make('span','fp-label');label.dir='auto';
    if(id==='guard'){const icon=make('span','fp-icon');icon.innerHTML=SHIELD;b.append(icon,label);}
    else{const handsRow=make('span','fp-hands');handsRow.setAttribute('aria-hidden','true');for(const h of ['lead','rear']){const dot=make('i');dot.dataset.hand=h;handsRow.append(dot);}b.append(label,handsRow);}
@@ -117,7 +122,9 @@
   right.append(skills,arc);pad.append(left,right);stage.append(pad);
 
   /* Orders */
-  const player=()=>e.player;
+  const player=()=>e.player, fight=()=>e.targetMode==='fight'?e.arena?.fightView:null;
+  const drillMove=()=>{const v=window.AdventureOldTown?.run?.caller?.view?.();return v?.seq?.[v.at];};
+  const upGuard=()=>!!fight()||e.targetMode==='rabbit'||drillMove()==='high_guard',lowGuard=()=>!!fight()||drillMove()==='body_guard';
   function busy(){
    const m=e.arena?.fightView?.match,p=player();
    if(m){const f=m.fighters?.[p.actor()],a=f?.action;return {left:a?Math.max(0,a.start+a.duration-m.time):0,queued:(m.playerQueue?.length||0)+(m.pendingPlayerCombo?1:0),attack:!!a?.attack,input:a?.input||a?.move};}
@@ -125,14 +132,22 @@
   }
   function resolve(control,now){
    const speed=e.targetMode==='speed';
+   if(control==='jab'||control==='cross')return {id:control,hand:control==='jab'?'lead':'rear'};
    if(control==='guard')return {id:'guard'};
+   if(control==='up'&&upGuard())return {id:'high_guard'};
+   if(control==='down'&&lowGuard())return {id:'body_guard'};
    if(PUNCHES[control]){const n=hands.next(control,now,speed);return n&&{id:n.id,hand:n.hand};}
    if(control==='up')return {id:slips.next(now),slip:true};
    return {id:direction(control,facing)};
   }
   function act(control,source='pad'){
    const p=player();if(!p?.enabled||!shown)return false;
-   const now=performance.now(),order=resolve(control,now);if(!order?.id)return false;
+   const now=performance.now(),view=fight();
+   if(view&&isSide(control)){
+    const ok=!!(p.resumeFight()||p.canAct()&&view.setScreenWalk(control==='left'?-1:1,source!=='pad'&&source!=='key-hold'));
+    log.push({control,id:'walk_'+control,ok,source,t:Math.round(now)});if(log.length>200)log.shift();return ok;
+   }
+   const order=resolve(control,now);if(!order?.id)return false;
    const ok=!!p.press(order.id);
    if(ok){if(order.hand)hands.commit(order.hand,now);if(order.slip)slips.commit(order.id,now);app.updatePlayBtnText?.();window.clubInterface?.paint?.();}
    log.push({control,id:order.id,ok,source,t:Math.round(now)});if(log.length>200)log.shift();
@@ -149,13 +164,14 @@
   const held=new Map();let holdTimer=null;
   function setPressed(node,on){node.dataset.pressed=String(!!on);}
   function hold(control,node,pointerId){held.set(control,{node,pointerId,at:performance.now()});if(!holdTimer)holdTimer=setInterval(repeat,50);}
-  function release(control){const h=held.get(control);if(!h)return;held.delete(control);setPressed(h.node,false);if(!held.size&&holdTimer){clearInterval(holdTimer);holdTimer=null;}}
+  function release(control){const h=held.get(control);if(!h)return;held.delete(control);if(isSide(control))fight()?.setScreenWalk(0);setPressed(h.node,false);if(!held.size&&holdTimer){clearInterval(holdTimer);holdTimer=null;}}
   function repeat(){
    if(!shown){for(const c of [...held.keys()])release(c);return;}
    const b=busy(),now=performance.now();
    for(const [control,h] of held){
     // Steps and Guard repeat while held; slips and ducks are one per press.
-    if(!['left','right','guard'].includes(control))continue;
+    if(isSide(control)&&fight())continue;
+    if(!['left','right','guard'].includes(control)&&!(control==='up'&&upGuard())&&!(control==='down'&&lowGuard()))continue;
     if(repeatDue({left:b.left,queued:b.queued,sinceMs:now-h.at})){h.at=now;act(control,'hold');}
    }
   }
@@ -185,8 +201,14 @@
   document.addEventListener('keydown',ev=>{
    if(!shown||ev.altKey||ev.ctrlKey||ev.metaKey||ev.repeat||document.querySelector('dialog[open]')||/INPUT|TEXTAREA|SELECT|BUTTON/.test(ev.target?.tagName)||ev.target?.isContentEditable)return;
    if(ev.code==='KeyF'&&!finisher.hidden){ev.preventDefault();pressFinisher('keyboard');return;}
-   const control={KeyJ:'straight',KeyK:'hook',KeyL:'uppercut'}[ev.code];if(!control)return;ev.preventDefault();act(control,'keyboard');
-  });
+   const arrowsKey={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'};
+   if(fight()&&arrowsKey[ev.key]){
+    const c=arrowsKey[ev.key],node=arrows[c].b;
+    ev.preventDefault();if(!held.has(c)){setPressed(node,true);hold(c,node,'keyboard');act(c,'key-hold');}return;
+   }
+   const control={KeyJ:splitPunches(e.targetMode)?'jab':'straight',KeyH:splitPunches(e.targetMode)?'cross':null,KeyK:'hook',KeyL:'uppercut'}[ev.code];if(!control)return;ev.preventDefault();act(control,'keyboard');
+  },true);
+  document.addEventListener('keyup',ev=>{const c={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'}[ev.key];if(c&&held.get(c)?.pointerId==='keyboard')release(c);});
 
   /* Facing on screen: project the fighter and what it faces (opponent, partner, bag) with the live camera. */
   const V=()=>new THREE.Vector3(),va=V(),vb=V();
@@ -272,23 +294,26 @@
   }
   function paint(force=false){
    const on=visible();if(on!==shown)show(on);if(!on)return;
-   const p=player(),t=w(),now=performance.now(),speed=e.targetMode==='speed';
+   const p=player(),t=w(),now=performance.now(),speed=e.targetMode==='speed',split=splitPunches(e.targetMode),bout=!!fight();
+   put(pad,'data-split',String(split));
+   for(const id of ['jab','cross','straight','guard'])buttons[id].b.hidden=split?(id==='straight'||id==='guard'):(id==='jab'||id==='cross');
    const mc=document.getElementById('manualControls');if(mc&&mc.dataset.page!=='combos')window.manualControls?.setPage?.('combos');
    facing=screenFacing();const b=busy();if(b.attack)hands.hold(now);
-   const can=!!p.canAct?.();
-   if(lang!==app.lang+'|'+speed||force){lang=app.lang+'|'+speed;
+   const can=!!p.canAct?.();if(!can&&bout)fight()?.cancelScreenWalk();
+   if(lang!==app.lang+'|'+e.targetMode||force){lang=app.lang+'|'+e.targetMode;
     pad.setAttribute('aria-label',t.pad);left.setAttribute('aria-label',t.move);right.setAttribute('aria-label',t.punch);skills.setAttribute('aria-label',t.combos);
-    buttons.straight.label.textContent=speed?t.tap:t.straight;buttons.hook.label.textContent=speed?t.double:t.hook;buttons.uppercut.label.textContent=speed?t.triple:t.uppercut;buttons.guard.label.textContent=t.guard;
-    arrows.up.cap.textContent=t.slip;arrows.down.cap.textContent=t.roll;arrows.up.b.setAttribute('aria-label',t.slipFull);arrows.down.b.setAttribute('aria-label',t.rollFull);
+    buttons.straight.label.textContent=speed?t.tap:t.straight;buttons.hook.label.textContent=speed?t.double:t.hook;buttons.uppercut.label.textContent=speed?t.triple:t.uppercut;buttons.guard.label.textContent=t.guard;buttons.jab.label.textContent=t.jab;buttons.cross.label.textContent=t.cross;
+
     buttons.guard.b.setAttribute('aria-label',t.guard+' — '+t.hold);buttons.guard.b.title=t.guard+' — '+t.hold;
    }
-   for(const dir of ['left','right']){const forward=stepFor(dir,facing)==='step_forward',a=arrows[dir];text(a.cap,forward?t.forward:t.back);put(a.b,'aria-label',forward?t.stepIn:t.stepOut);put(a.b,'data-step',forward?'in':'out');}
-   const nextHand=hands.hand(now),active=familyOf(b.input),flash=lastFlash&&now<lastFlash.until?lastFlash:null;
+   text(arrows.up.cap,upGuard()?t.high:t.slip);text(arrows.down.cap,lowGuard()?t.low:t.roll);put(arrows.up.b,'aria-label',upGuard()?t.highFull:t.slipFull);put(arrows.down.b,'aria-label',lowGuard()?t.lowFull:t.rollFull);
+   for(const dir of ['left','right']){const forward=stepFor(dir,facing)==='step_forward',a=arrows[dir];text(a.cap,bout?t[dir]:forward?t.forward:t.back);put(a.b,'aria-label',bout?t[dir]:forward?t.stepIn:t.stepOut);put(a.b,'data-step',bout?dir:forward?'in':'out');}
+   const nextHand=hands.hand(now),active=split&&['jab','cross'].includes(b.input)?b.input:familyOf(b.input),flash=lastFlash&&now<lastFlash.until?lastFlash:null;
    for(const [id,{b:btn,label}] of Object.entries(buttons)){
-    off(btn,!can);put(btn,'data-active',String(active===id));if(id!=='guard'){put(btn,'data-next',nextHand);put(btn,'aria-label',label.textContent+' — '+(nextHand==='lead'?t.lead:t.rear));put(btn,'title',t.hands);}
+    off(btn,!can);put(btn,'data-active',String(active===id));if(id!=='guard'){const hand=id==='jab'?'lead':id==='cross'?'rear':nextHand;put(btn,'data-next',hand);put(btn,'aria-label',label.textContent+' — '+(hand==='lead'?t.lead:t.rear));put(btn,'title',id==='jab'||id==='cross'?label.textContent:t.hands);}
     put(btn,'data-flash',flash&&flash.control===id?(flash.ok?'ok':'no'):'');
    }
-   for(const [dir,{b:btn}] of Object.entries(arrows)){const fam=dir==='up'||dir==='down'?dir:btn.dataset.step==='in'?'forward':'back';off(btn,!can);put(btn,'data-active',String(active===fam));}
+   for(const [dir,{b:btn}] of Object.entries(arrows)){const fam=dir==='up'||dir==='down'?dir:btn.dataset.step==='in'?'forward':'back';off(btn,!can);put(btn,'data-active',String(b.input==='high_guard'&&dir==='up'||b.input==='body_guard'&&dir==='down'||active===fam));}
    put(dpad,'data-disabled',String(!can));
    {const m=finisherMatch(),st=m?.finisherState?.(p.actor()),readyNow=st?.status==='ready';if(readyNow&&finReadyAt==null)finReadyAt=now;if(!readyNow)finReadyAt=null;
     const fv=finisherView(st,{mode:e.targetMode,readyAt:finReadyAt,now});if(finisher.hidden===fv.show)finisher.hidden=!fv.show;
@@ -299,7 +324,7 @@
   const setLanguage=app.setLanguage.bind(app);app.setLanguage=next=>{setLanguage(next);paint(true);};
   window.addEventListener('resize',()=>paint(true));
   // A thumb that leaves with the app (switching apps, a system dialog) never leaves a step or Guard held down.
-  const letGo=()=>{for(const c of [...held.keys()])release(c);dpadSet(null);dpadPointer=null;for(const {b} of Object.values(buttons))setPressed(b,false);};
+  const letGo=()=>{fight()?.cancelScreenWalk();for(const c of [...held.keys()])release(c);dpadSet(null);dpadPointer=null;for(const {b} of Object.values(buttons))setPressed(b,false);};
   window.addEventListener('blur',letGo);document.addEventListener('visibilitychange',()=>{if(document.hidden)letGo();});
   /* GOTR-0075: the Guard hint (first presses per place, and the first fights) and the "Blocked" feedback, plain text in the top
      band of the stage under the round bar / training cue, never over the fighters. */
@@ -312,12 +337,12 @@
    host.append(tip);
   }
   function say(textValue,kind,ms){if(document.querySelector('.gm-round:not([hidden])')&&kind==='tip')return false;placeGuardTip();text(tip,textValue);tip.dataset.kind=kind;tip.dir='auto';tip.hidden=false;tipUntil=performance.now()+ms;return true;}
-  function guardTip(force){const ctx=guardContext(e.targetMode),t=w(),words=GUARD_TIPS[app.lang]||GUARD_TIPS.en;if(!force&&seen(ctx)>=3)return;if(say(words[ctx].replace('{g}',t.guard).replace('{r}',t.roll),'tip',ctx==='fight'?5200:4800))count(ctx);}
-  const pressGuard=act;act=(control,source)=>{const ok=pressGuard(control,source);if(control==='guard'&&source!=='hold')guardTip(false);return ok;};
+  function guardTip(force){const ctx=guardContext(e.targetMode),t=w(),words=GUARD_TIPS[app.lang]||GUARD_TIPS.en;if(!force&&seen(ctx)>=3)return;if(say(words[ctx].replace('{g}',upGuard()?'↑':t.guard).replace('{r}',t.roll),'tip',ctx==='fight'?5200:4800))count(ctx);}
+  const pressGuard=act;act=(control,source)=>{const ok=pressGuard(control,source);if((control==='guard'||control==='up'&&upGuard())&&source!=='hold')guardTip(false);return ok;};
   const previousImpact=e.onImpact;e.onImpact=hit=>{previousImpact?.(hit);try{
    const view=e.targetMode==='fight'?e.arena?.fightView:null,mine=view?.match?hit.receiver===view.match.playerActor&&hit.blocked:e.targetMode==='rabbit'&&hit.actor==='rabbit'&&['glove','arm'].includes(hit.kind);
    if(!mine||!shown)return;const words=GUARD_TIPS[app.lang]||GUARD_TIPS.en;if(tip.dataset.kind!=='tip'||performance.now()>tipUntil)say(view?words.blocked:words.blockedSpar,'blocked',900);
-   const g=buttons.guard.b;g.dataset.blocked='true';clearTimeout(g._blockedTimer);g._blockedTimer=setTimeout(()=>{g.dataset.blocked='';},380);
+   const g=splitPunches(e.targetMode)?arrows[busy().input==='body_guard'?'down':'up'].b:buttons.guard.b;g.dataset.blocked='true';clearTimeout(g._blockedTimer);g._blockedTimer=setTimeout(()=>{g.dataset.blocked='';},380);
   }catch{/* feedback only */}};
   let fightTipFor=null;
   setInterval(()=>{if(!tip.hidden&&(performance.now()>tipUntil||!shown))tip.hidden=true;

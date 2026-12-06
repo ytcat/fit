@@ -63,12 +63,12 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   console.log('PASS real Continue reaches gym activity',target);
   if(process.argv.includes('--play-warmup')){
    assert.equal(target,'morning_prep');
-   const controls={straight:'[data-pad=straight]',hook:'[data-pad=hook]',uppercut:'[data-pad=uppercut]',slip:'[data-dir=up]',duck:'[data-dir=down]'};
+   const controls={jab:'[data-pad=jab]',cross:'[data-pad=cross]',high_guard:'[data-dir=up]',body_guard:'[data-dir=down]',hook:'[data-pad=hook]',uppercut:'[data-pad=uppercut]',slip:'[data-dir=up]',duck:'[data-dir=down]'};
    const stop=Date.now()+160000;let last=null;
    while(Date.now()<stop){
     const state=await p.evaluate(()=>{
      const r=AdventureOldTown.run,v=r?.caller?.view(),now=document.querySelector('#advCalls .adv-call-now');
-     return {t:v?.t,value:v?.value,calls:v?.calls,at:v?.at,chip:now?.className.match(/adv-call-(straight|hook|uppercut|slip|duck)/)?.[1],
+     return {t:v?.t,value:v?.value,calls:v?.calls,at:v?.at,chip:now?.className.match(/adv-call-(jab|cross|high_guard|body_guard|hook|uppercut|slip|duck)/)?.[1],
              ended:r?.ended,next:DreamScenes.playing,save:ringfighterGame.store.game().adventure.missions.morning_prep??null};
     });
     if(state.save?.stars>0){console.log('Real morning pad score',state);break;}
