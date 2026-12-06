@@ -7,3 +7,4 @@
 - 12:27Z lion: step 1 (dressed reference pictures) in progress: v7 pose guides rendered, wraps init built from front/back.png, SD img2img running; left: street pictures, Hunyuan meshes x3, assembly, game builds, checks, docs
 - 12:38Z lion: step 1 wraps pictures picked (front/back, SD img2img on clothing only); street pictures in SD; Hunyuan chain queued (wraps, street, ring); left: meshes, assembly, game builds, checks, docs
 - 12:58Z lion: pipeline proven end to end on the ring look (generated body + v7 head/tail/hands, 36 clips, 5.4 MB, 33.6k tris, in-game Docks frames OK); wraps mesh generating (Hunyuan 2 views, ~90 min on CPU); ring uses the existing one-piece Hunyuan mesh of front.png; left: wraps build, street pictures+mesh+build, checks, docs, commits
+lion: 14:31 wraps game build committed fd49a77a; left: street (SD running -> Hunyuan), ring rebuild, docs
