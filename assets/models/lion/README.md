@@ -11,6 +11,51 @@ Lion boxer, 2.0 m tall, 35 bones, about 64k triangles for the body plus outfit p
 | `checks/` | `v3_*.jpg` full-size game-scene frames and `v3_*.mp4` Docks-scene videos (older files are version 1) |
 | `pipeline/` | Scripts that built it |
 
+## Game builds, one-piece dressed lion (version 8, 2026-12-06)
+
+Three separate game files, one per outfit. Each is the whole dressed lion generated as **one mesh** by image-to-3D (like the jacket wolf and the alligator), so clothes have their own folds and nothing is layered over a body that can poke through.
+
+| File | Outfit | Use |
+|---|---|---|
+| `lion_wraps_game.glb` | white hand wraps, bare chest, black track pants with white side stripes, black boots | Docks fight, street fights |
+| `lion_street_game.glb` | grey hoodie (hood, drawstrings, kangaroo pocket), blue jeans, white sneakers | city, story scenes |
+| `lion_ring_game.glb` | red gloves, navy satin shorts with white waistband, black boots | ring fights |
+
+### Nodes
+- `Armature`: the same 35 bones as `lion_rigged.glb` (Hips, Spine, Chest, Neck, Head, Jaw, Shoulder/UpperArm/Forearm/Hand .L/.R, Fingers1-3 and Thumb1-2 .L/.R, UpLeg/LowLeg/Foot .L/.R, Tail1-5). three.js strips the dots (`Hand.L` -> `HandL`).
+- `Lion_Body`: the generated dressed body (clothes, arms, legs, feet), material `lion_body`.
+- `Lion`: head with mane, eyes, the rebuilt mouth (tongue, teeth, material `mouth`) and the 9 face morphs, plus the tail; material `lion_head`.
+- Hands: `Lion_Hands` + `Lion_Bands` (wraps), `Lion_Hands` (street), `Lion_Gloves` (ring). Finger bones curl them into fists in the fight clips.
+- All parts are always visible: no outfit switching inside one file.
+
+### Size, height, clips, face
+| File | Size | Triangles |
+|---|---|---|
+| `lion_wraps_game.glb` | 5.3 MB | 40.3k |
+| `lion_street_game.glb` | 5.7 MB | 35.7k |
+| `lion_ring_game.glb` | 5.6 MB | 36.2k |
+
+- Height **2.24 m** at scale 1 (the `Armature` node carries scale 1.105), the same as the game's own lion coach; load at scale 1, feet at y = 0, facing +Z after glTF import. Walk/Run speeds from above scale with it: Walk 0.86 m/s, Run 3.23 m/s.
+- Same 36 clips as `lion_rigged.glb`, each with its own face track; same 9 morphs on `Lion` (Blink, Smile, Frown, MouthWide, MouthO, BrowUp, BrowInnerUp, BrowDown, EyeWide) plus the `Jaw` bone, so `expressions.json` works unchanged (morph names on `Lion`, `jaw_deg` added to `Jaw` rotation.x).
+- Textures: body 2K colour + 1K normal/ORM, head 2K colour + 1K normal/ORM, JPEG. Fur is the golden tan of the game lion.
+
+```js
+const gltf = await new THREE.GLTFLoader().loadAsync('assets/models/lion/lion_wraps_game.glb');
+const lion = gltf.scene;                  // no rescale needed
+const mixer = new THREE.AnimationMixer(lion);
+const clip = THREE.AnimationClip.findByName(gltf.animations, 'Guard_Idle');
+mixer.clipAction(clip).play();
+let head; lion.traverse(o => { if (o.isMesh && o.name === 'Lion') head = o; });
+head.morphTargetInfluences[head.morphTargetDictionary.Smile] = 0.8;
+```
+
+Checks: `checks/game_{wraps,street,ring}_*.jpg`, phone 393x852 in the Docks fight scene with game lighting (guard, jab, cross, hook, walk, talk, close-ups of neck, armpits, wrists, waist, ankles, tail, four face expressions). Scripts: `pipeline/one_piece/` (SD img2img on the clothing only, Hunyuan3D-2mv front+back, projection, assembly on the v7 rig, game build, `lion_qa.cjs`).
+
+### Known faults (version 8)
+- Street: bare fists show torn dark patches between the curled fingers (the v7 hand mesh self-intersects in a fist; wraps and gloves cover it). Sleeves are wide and the hand looks small in the cuff. Sneakers are soft grey blobs, no laces. Street mesh decoded at octree 384 (512 runs out of memory).
+- Wraps: a few vertical crease lines remain on the back of the hips; a thin pale line of the old waistband at the back; forearm wraps end with a small step at the elbow side.
+- All: generated body UVs are fragmented (seams can show as small colour steps on the shoulders); export warns `Lion_Body is not valid` (degenerate faces) but loads and renders fine in three.js r128.
+
 ## Outfits (show / hide nodes by name; `Lion` is always visible)
 
 | Scene | Visible nodes besides `Lion` |

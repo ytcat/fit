@@ -13,3 +13,4 @@ lion: 14:31 wraps game build committed fd49a77a; left: street (SD running -> Hun
 - 15:45Z lion: street game build committed (35.7k tris, 5.7 MB); known: bare fists show torn finger patches in fight poses; left: wraps flap removal, ring build, docs
 - 15:53Z lion: wraps pants side flap deleted (thin-sheet faces), even charcoal cotton albedo, wider hip smoothing; claws removed in game builds; left: ring build, docs
 - 15:56Z lion: ring game build committed (36.2k tris, 5.55 MB); left: docs (README, handoff)
+- 15:57Z lion: done; all three game builds committed and pushed, README + handoff updated
