@@ -67,7 +67,7 @@ const { serve, boot } = require('../free-walk-city/serve.cjs');
       assert.ok(m.perspective > 1.22 && m.minTouch >= 42, 'real perspective and legible touch targets');
       assert.ok(m.lockerClear && m.cartonGap > .09, 'locker retained without wall gloves; no intersecting carton flap sweeps');
       assert.ok(m.hit && !m.underAvatar, 'all carton touch targets stay clear of the figure');
-      assert.match(m.sprite,/lion-stocktake-inward\.webp/);
+      assert.match(m.sprite,/lion-stocktake-cartons\.webp/);
       if(process.argv[2]) await p.screenshot({path:path.join(process.argv[2],`stockroom-${w}x${h}.png`)});
     }
     await cartons.nth(3).tap();
