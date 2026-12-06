@@ -675,7 +675,7 @@
     if(!ctx||F?.playing||run||window.StoryScenes?.playing)return false;
     const steps=id?[id]:['docks_fight','advanced_training'];
     for(const step of steps){
-      if(!['docks_fight','advanced_training'].includes(step)||!F?.storyArrived?.(step))continue;
+      if(!['docks_fight','advanced_training'].includes(step)||!(id?F?.storyArrived?.(step):F?.lateVenueAtSavedPosition?.(step)))continue;
       window.gotrBoot?.checkpoint?.(step==='docks_fight'?'docks-entry':'advanced-entry');
       return before(ctx,step,{walked:true});
     }

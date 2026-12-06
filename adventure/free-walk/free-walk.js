@@ -93,7 +93,19 @@
     try { const g = game()?.store?.game?.(); return available() && !!Core().walkDue(step, walkRead(), !!g?.adventure?.missions?.[step]); } catch { return false; }
   }
   /** The walk to `step` is done (walked into the ring, or the device could not show the walk): never asked again for it. */
-  function arrive(step) { if (Core().walkFor(step)) walkWrite({ step, phase: 'arrived', open: false }); }
+  function arrive(step, position) {
+    if (Core().walkFor(step)) walkWrite({step,phase:'arrived',open:false,
+      ...(position?{x:position.x,z:position.z,ry:position.ry}:{})});
+  }
+  // A completed objective is not a permanent order to leave the city. If
+  // the player later roams elsewhere, Continue should honor that saved spot.
+  function lateVenueAtSavedPosition(step) {
+    if (!storyArrived(step)) return false;
+    const record=walkRead(),raw=read(Core().saveKey(profileId()));
+    let pos;try{pos=JSON.parse(raw);}catch{return false;}
+    if(!Number.isFinite(pos?.x)||!Number.isFinite(pos?.z))return true;
+    return Number.isFinite(record.x)&&Number.isFinite(record.z)&&Math.hypot(record.x-pos.x,record.z-pos.z)<=12;
+  }
   /** What the story says now: the chapter, the step, where it happens (a story place or, after Chapter 1, the chapter's
    *  district), the light, and the walk (if one is due). */
   function storyPlan() {
@@ -1284,7 +1296,7 @@
     const tk = offer.mem ? offer : tickets().consume(R.ticket.nonce);
     if (!tk) return false;
     R.ticket = null;
-    if (R.walk?.step === tk.step) { R.walkDone = true; arrive(tk.step); }
+    if (R.walk?.step === tk.step) { R.walkDone = true; arrive(tk.step, R.s); }
     R.launched = tk.step;
     if(tk.step==='market_robber')window.gotrBoot?.checkpoint?.('market-entry');
     if(tk.step==='docks_fight'||tk.step==='advanced_training')window.gotrBoot?.checkpoint?.(tk.step==='docks_fight'?'docks-entry':'advanced-entry');
@@ -1579,5 +1591,5 @@
   }
   const boot = () => { mountEntry(); fromHash(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();
-  window.FreeWalk = { open, close, storyDestination, storyNow, storyWalk, storyArrived, marketArrived, storyPlan, willWalk, arrive, available, busy, tickets, snapshot, qa: { walk: qaWalk, set yaw(v) { if (run) { run.yaw = v; run.camYaw = v; } }, view() { if (!run?.town) return null; const g = run.town.grid, s = run.s, y = g.height(s.x, s.z); let best = 0, bd = -1; for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; let d = 0; while (d < 80 && g.top(s.x - Math.sin(a) * (d + 1), s.z - Math.cos(a) * (d + 1)) < y + 2.5) d++; if (d > bd) { bd = d; best = a; } } run.yaw = run.camYaw = best; return { yaw: best, open: bd }; }, teleport(x, z) { if (run?.town?.grid.allowed(x, z)) { run.s.x = x; run.s.z = z; return true; } return false; }, get town() { return run?.town || null; }, get camera() { return run?.camera || null; } }, get playing() { return !!run; }, STORY_IDS, PLACE_IDS, MAP_SRC };
+  window.FreeWalk = { open, close, storyDestination, storyNow, storyWalk, storyArrived, lateVenueAtSavedPosition, marketArrived, storyPlan, willWalk, arrive, available, busy, tickets, snapshot, qa: { walk: qaWalk, set yaw(v) { if (run) { run.yaw = v; run.camYaw = v; } }, view() { if (!run?.town) return null; const g = run.town.grid, s = run.s, y = g.height(s.x, s.z); let best = 0, bd = -1; for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; let d = 0; while (d < 80 && g.top(s.x - Math.sin(a) * (d + 1), s.z - Math.cos(a) * (d + 1)) < y + 2.5) d++; if (d > bd) { bd = d; best = a; } } run.yaw = run.camYaw = best; return { yaw: best, open: bd }; }, teleport(x, z) { if (run?.town?.grid.allowed(x, z)) { run.s.x = x; run.s.z = z; return true; } return false; }, get town() { return run?.town || null; }, get camera() { return run?.camera || null; } }, get playing() { return !!run; }, STORY_IDS, PLACE_IDS, MAP_SRC };
 })();

@@ -3,6 +3,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{ser
 const {CareerStore}=require('../../career-progress.js'),A=require('../../adventure-progress.js'),C=require('../../adventure/free-walk/free-walk-core.js');
 (async()=>{
  const target=process.argv.includes('--advanced')?'advanced_training':'docks_fight';
+ const roam=process.argv.includes('--roam');
  const scene=target==='docks_fight'?'dream_docks':'dream_advanced_training';
  const checkpoint=target==='docks_fight'?'docks-entry':'advanced-entry';
  const s=await serve();let b;
@@ -18,7 +19,9 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   }
   const id=store.current().id;
   data.set('gotr.adv.intro.'+id,'1');
-  data.set(C.walkKey(id),JSON.stringify({step:target,phase:'arrived',open:false,t:Date.now()}));
+  const arrival={x:9,z:9,ry:0};
+  data.set(C.walkKey(id),JSON.stringify({step:target,phase:'arrived',open:false,...arrival,t:Date.now()}));
+  data.set(C.saveKey(id),C.serialize(roam?{x:259.77,z:3.45,ry:Math.PI/2}:arrival));
   await p.addInitScript(data=>{for(const [k,v] of data){if(localStorage.getItem(k)===null)localStorage.setItem(k,v);}},[...data]);
   const errors=[];p.on('pageerror',e=>errors.push(e.message));
   const wait=(f,arg=null)=>p.waitForFunction(f,arg,{timeout:100000,polling:150});
@@ -30,6 +33,12 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await p.locator('.first-menu [data-entry=adventure]').tap({timeout:30000});
   await p.locator('.first-menu [data-adventure-action=continue]').tap({timeout:30000});
   await wait(name=>DreamScenes.playing===name||FreeWalk.playing,scene);
+  if(roam){
+   assert.equal(await p.evaluate(()=>DreamScenes.playing),null,'Continue must not interrupt a saved city visit elsewhere');
+   await wait(()=>FreeWalk.snapshot()?.fairSkillEntries.filter(s=>s.visible).length===4);
+   assert.deepEqual(await save(),before);assert.deepEqual(errors,[]);
+   console.log('PASS',target,'Continue honored saved Fair position after earlier venue arrival');return;
+  }
   assert.equal(await p.evaluate(()=>DreamScenes.playing),scene,'Continue must directly mount the original venue prelude, not City Walk');
   assert.equal(await p.evaluate(()=>JSON.parse(sessionStorage.getItem('gotr.adventure.handoff'))?.kind),checkpoint);
   await p.reload({waitUntil:'domcontentloaded'});

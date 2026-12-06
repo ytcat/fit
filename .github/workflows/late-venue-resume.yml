@@ -19,6 +19,7 @@ jobs:
         include:
           - { case: docks, args: '' }
           - { case: advanced, args: '--advanced' }
+          - { case: fair-roam, args: '--roam' }
     name: Late venue recovery (${{ matrix.case }})
     steps:
       - uses: actions/checkout@v6
