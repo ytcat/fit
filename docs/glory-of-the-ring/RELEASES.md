@@ -7,6 +7,7 @@ v1.0 is the build found on 2026-11-10 before this series (`180ecef`). Times are 
 
 | Version | Published | Commit | What changed |
 |---|---|---|---|
+| v2.22.30 | DEV candidate | City footsteps and ambience | Day/night soundscapes for street, Fair and harbor and steps tied to grounded contact; respect shared mute, focus and modal lifecycle. |
 | v2.22.29 | DEV candidate | Bruno’s delivery view | A larger Lion faces the carton stacks and stands grounded; layout leaves all carton targets clear. |
 | v2.22.28 | DEV candidate | Training action ownership | Leaving during gym preparation or a saved training result no longer starts a late drill, displays its result, or redirects Home; completed results remain saved once. Cleaner two-handed mop grip near the edge of the floor. |
 | v2.22.27 | DEV candidate | West residential city approaches | Better limestone paths from curb to door, grounded entrances and masonry door frames, with verified clearance around trees and walls. |
