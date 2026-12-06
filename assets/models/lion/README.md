@@ -15,12 +15,12 @@ Lion boxer, 2.0 m tall, 35 bones, about 64k triangles for the body plus outfit p
 
 | Scene | Visible nodes besides `Lion` |
 |---|---|
-| Ring fight | `Lion_Shorts`, `Lion_Gloves` |
-| Street fight (bands, training pants only) | `Lion_Hands`, `Lion_Bands`, `Lion_Pants` |
-| Casual city | `Lion_Hands`, `Lion_Hoodie`, `Lion_Jeans`, `Lion_Sneakers` |
-| Bare hands, no bands | `Lion_Hands` instead of gloves, without `Lion_Bands` |
+| Ring fight | `Lion_Arms`, `Lion_Shorts`, `Lion_Gloves` |
+| Street fight (bands, training pants only) | `Lion_Arms`, `Lion_Hands`, `Lion_Bands`, `Lion_Pants` |
+| Casual city | `Lion_Hands`, `Lion_Hoodie`, `Lion_Jeans`, `Lion_Sneakers` (hide `Lion_Arms`) |
+| Bare hands, no bands | `Lion_Arms`, `Lion_Hands` instead of gloves, without `Lion_Bands` |
 
-Optional: `Lion_Top` (red tank). Never show `Lion_Gloves` together with `Lion_Hands`/`Lion_Bands`. Never show two of `Lion_Shorts`, `Lion_Pants`, `Lion_Jeans`.
+**New in version 6: `Lion_Arms`** holds the arms from the shoulder to the wrist. Show it in every look except the hoodie look (the sleeves replace it, so nothing can come through them). Optional: `Lion_Top` (red tank). Never show `Lion_Gloves` together with `Lion_Hands`/`Lion_Bands`. Never show two of `Lion_Shorts`, `Lion_Pants`, `Lion_Jeans`.
 
 ## Clips (36, 30 fps)
 
@@ -70,3 +70,31 @@ Morphs on the body mesh: Blink, Smile, Frown, MouthWide, MouthO, BrowUp, BrowInn
 - Hand wraps are a plain white shape with painted lines.
 - Cross, Hook and Talk frames were rendered but not viewed; Run, Knockout, Get_Up not rendered.
 - Hands: four fingers bend together. Eyelids are flat caps.
+
+## Version 6 (2026-12-06, third pass): generated clothes, rebuilt mouth
+
+Clothes are no longer hand-built. Each one is a generated mesh: pose guide rendered from the old garment -> reference picture (local Stable Diffusion 1.5 image-to-image; Canva image generation was out of quota and Figma image generation was not usable in the session) -> Hunyuan3D-2mv mesh -> `fit.py` (warp onto the old garment, push clear of the body, project the picture) -> skinned in `dress.py`. Configs and reference pictures: `pipeline/garments/` (the scripts are in `../wolf/pipeline/garments/`).
+
+- `Lion_Hoodie`: generated. Real hood, two drawstrings, kangaroo pocket, ribbed cuffs and hem, folds.
+- `Lion_Jeans`: generated. Fly, pockets, folds at hips and knees. Cut off just above the hoodie hem.
+- `Lion_Pants`: generated joggers with elastic waist and ankle cuffs, drawn down onto the boot tops; white side stripe painted on the texture.
+- `Lion_Sneakers`: one generated high-top (white leather, red heel collar and outsole line), mirrored for the other foot.
+- `Lion_Arms` (new node): body arms plus the forearm part of the hands. Fixes fur coming through the hoodie elbows and the gap between arm and bands or glove cuff.
+- Mouth: rebuilt like the wolf's version 6 (one smooth vault, tongue with volume, lining and teeth follow the jaw weights of the lip next to them).
+- Boots (painted on the body): one even navy with laces, straight top line (were blotchy grey and blue). Tail shaft: dark blotches removed. Palm: dark fur colour instead of a grey block.
+- 35 bones and 36 clips unchanged.
+- Frames: `checks/v6_<look>_<pose>_<view>.jpg` are single full-size frames (700x910); looks `street`, `wraps`, `ring`; poses rest, guard, jab, cross, hook, walk, talk; views F, S, B, Q. `checks/v6_mouth_*.jpg` for the mouth.
+- Rebuild: `grade2_lion.py` -> `rig.py 60000` -> garments (`fit.py lhoodie.json`, `ljeans.json`, `lpants.json`, `lsneaker.json`) -> `dress.py lion` -> `anim.py`.
+
+### Known weak spots (version 6)
+
+- Hoodie in punches (Jab, Cross, Hook): a web of cloth stretches between the raised sleeve and the side of the body, with a ragged edge in Cross (`v6_street_cross_Q.jpg`, `_S.jpg`). The generated mesh has sleeve and body fused where they touched.
+- Cross: a patch of body fur comes through the hoodie at the side of the waist (`v6_street_cross_S.jpg`, `_B.jpg`).
+- Hoodie at rest: a small tear at the back of the right shoulder, pale specks on the sleeves, a dark slit in the left cuff, a slightly darker rectangle on the back of the hood (`v6_street_rest_B.jpg`).
+- Tail comes out through the hoodie hem and through the back of the pants and shorts; there is no tail opening in the clothes.
+- Jeans: plain mid-blue with folds and a fly; little denim detail (no visible stitching or rivets), and the hem does not cover the red sneaker collar.
+- Sneakers: lace detail is faint; they are stretched over the boots painted on the body, so they are bulky.
+- Track pants: small tabs stick out at the ankle cuffs; a few pinholes at the knees.
+- Mouth: smooth vault, tongue with volume, sealed when closed. Still below the alligator: in Roar the inner walls of the lower jaw are flat ridged panels and the lower-jaw rim is angular (`v6_mouth_roar_34.jpg`); a pale flap shows in the mane beside the throat in Roar (`v6_mouth_roar_front.jpg`).
+- `Lion_Arms`: forearm fur is flatter and more faceted than the body next to it.
+- Ring kit unchanged from 5.1 apart from the arms and boots: ragged lower edge on the white waistband and gold hem.

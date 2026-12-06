@@ -37,5 +37,6 @@ Method for clothes changed to generated garments (work folder `/home/user/garm`,
 `proxy.py` (orthographic picture of the old garment = pose guide) -> `gen_i2i.py` (local Stable Diffusion 1.5 image-to-image, needs `HF_HUB_DISABLE_XET=1`) -> `cut.py` (background off) -> `gen_g.py hunyuan3d-dit-v2-mv 20 380 out.glb picture.png` (about 17 minutes, 11 GB RAM, run nothing else heavy) -> `fit.py <garment>.json` (warp onto the old garment, push clear of the body, project the pictures) -> `dress2.py` picks up `work/jacket_gen.blend` / `work/jeans_gen.blend`.
 
 - Wolf: done and committed (jacket, jeans, mouth, tail). Faults: wolf README "Known weak spots (version 6)".
-- Lion: in progress (hoodie, jeans, track pants, sneakers, mouth, listed fixes).
+- Lion: done and committed (generated hoodie, jeans, track pants, sneaker; mouth; new node `Lion_Arms`; boots, tail, palm). Faults: lion README "Known weak spots (version 6)". Work folder `/home/user/lion/ai` (`rig.py`, `dress.py`), garment configs `/home/user/garm/l*.json`.
+- Lessons: a flat-lay reference picture gives a flat mesh (keep image-to-image strength near 0.68 so the pose guide's volume survives); `gen_g.py` reuses `<out>.glb.lat.pt`, delete it before regenerating; garments fused at sleeve and body need wide weight blending (`skin_n`, smooth 30).
 - Mouth fix that mattered: lining, tongue and teeth must take the jaw weights of the skin next to them (in `rig.py`: `NV` with a lip vertex or a jaw share), otherwise the inside of the cheek shows and the tongue root hangs out at the mouth corner.

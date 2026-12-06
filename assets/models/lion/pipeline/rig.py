@@ -236,7 +236,16 @@ Y_TIP = min(v.co.y for v in bm.verts if 1.6 < v.co.z < 1.72 and abs(v.co.x) < 0.
 
 
 def NV(p, bone):
-    v = bm.verts.new(p); v[dl][bone] = 1.0; return v
+    # bone: an index, or a lip vertex whose weights the new vertex takes (so the lining follows its lip at the mouth corner)
+    v = bm.verts.new(p)
+    if isinstance(bone, int):
+        v[dl][bone] = 1.0
+    elif isinstance(bone, float):      # jaw share (the tongue root stays with the head, like the skin around it)
+        v[dl][ji] = bone; v[dl][hi] = 1.0 - bone
+    else:
+        for k_, w_ in bone[dl].items():
+            v[dl][k_] = w_
+    return v
 
 
 def NF(vs, band, vvals, want):
@@ -292,23 +301,28 @@ for side in (1, -1):
     bone = hi if side > 0 else ji
     ch = chains[side]; N = len(ch)
     DEPTH = 0.022 if side > 0 else 0.012
-    r0 = ch; r1, r2, r3 = [], [], []; FL = 1.0 if side > 0 else 0.62
+    r0 = ch; FL = 1.0 if side > 0 else 0.62; J = 7; R = [[] for _ in range(J + 1)]
+    # one continuous vault: a thin gum shelf behind the lip, then J rings rising smoothly to the midline
     for v in ch:
         p = v.co; d, L = inward(p); k = float(np.clip(L / 0.035, 0, 1))
-        hfade = float(np.clip((HINGE_Y - p.y) / 0.03, 0.25, 1))
-        r1.append(NV(p + d * min(0.013, 0.40 * L), bone))
-        r2.append(NV(p + d * min(0.022, 0.62 * L) + UP * (side * DEPTH * k * hfade), bone))
-        r3.append(NV(p + d * min(0.045, 0.80 * L) + UP * (side * DEPTH * 1.25 * k * hfade), bone))
+        hfade = float(np.clip((HINGE_Y - p.y) / 0.03, 0.25, 1)); o0 = min(0.013, 0.40 * L)
+        for j in range(J + 1):
+            t = j / J; R[j].append(NV(p + d * (o0 + (0.94 * L - o0) * t) + UP * (side * DEPTH * 1.25 * k * hfade * float(np.sin(0.5 * np.pi * t) ** 0.8)), v))
+    r1, r2, r3 = R[0], R[1], R[J]
     want_c = lambda a: (inward(a.co)[0] * 0.6 - UP * side).normalized()
+    dk = lambda v: float(np.clip((HINGE_Y + 0.03 - v.co.y) / 0.24, 0.2, 1))
     for k in range(N - 1):
-        NF((r0[k], r0[k + 1], r1[k + 1], r1[k]), 0, (0.03, 0.03, 0.45, 0.45), -UP * side)
-        NF((r1[k], r1[k + 1], r2[k + 1], r2[k]), 0, (0.45, 0.45, 0.95, 0.95), want_c(r1[k]))
-        NF((r2[k], r2[k + 1], r3[k + 1], r3[k]), 1, (0.95 * FL, 0.95 * FL, 0.5 * FL, 0.5 * FL), want_c(r2[k]))
+        NF((r0[k], r0[k + 1], R[0][k + 1], R[0][k]), 0, (0.03, 0.03, 0.45, 0.45), -UP * side)
+        NF((R[0][k], R[0][k + 1], R[1][k + 1], R[1][k]), 0, (0.45, 0.45, 0.95, 0.95), want_c(R[0][k]))
+        for j in range(1, J):
+            va = (0.95 - 0.45 * (j - 1) / (J - 1)) * FL; vb = (0.95 - 0.45 * j / (J - 1)) * FL
+            fa = lambda v, q: q * (1 - (1 - dk(v)) * min(1.0, (j - 1) / 2.0)); fb = lambda v, q: q * (1 - (1 - dk(v)) * min(1.0, j / 2.0))
+            NF((R[j][k], R[j][k + 1], R[j + 1][k + 1], R[j + 1][k]), 1, (fa(R[j][k], va), fa(R[j][k + 1], va), fb(R[j + 1][k + 1], vb), fb(R[j + 1][k], vb)), want_c(R[j][k]))
     for k in range(N // 2):
         a, b, c, d_ = r3[k], r3[k + 1], r3[N - 2 - k], r3[N - 1 - k]
-        dark = lambda v: 0.5 * FL * float(np.clip((HINGE_Y + 0.03 - v.co.y) / 0.24, 0.2, 1))
+        dark = lambda v: 0.5 * FL * dk(v)
         NF((a, b, c, d_), 1, (dark(a), dark(b), dark(c), dark(d_)), -UP * side)
-    back[side] = [r0[0], r1[0], r2[0], r3[0], r3[N - 1], r2[N - 1], r1[N - 1], r0[N - 1]]
+    back[side] = [r0[0]] + [R[j][0] for j in range(J + 1)] + [R[j][N - 1] for j in range(J, -1, -1)] + [r0[N - 1]]
     # tooth sites: resample the lip chain by arc length
     P = np.array([v.co[:] for v in ch]); seg = np.linalg.norm(np.diff(P, axis=0), axis=1); s = np.concatenate([[0], np.cumsum(seg)])
     SP = 0.0125
@@ -321,32 +335,34 @@ for k in range(len(ub) - 1):
 # tongue (broad, flat, attached to the floor like a real alligator's)
 lowP = np.array([v.co[:] for v in chains[-1]]); o_ = np.argsort(lowP[:, 1]); hw_y = lowP[o_, 1]; hw_x = np.abs(lowP[o_, 0])
 hwf = lambda y: float(np.interp(y, hw_y, np.maximum.accumulate(hw_x)))
-ys = np.linspace(HINGE_Y + 0.02, Y_TIP + 0.028, 10); rings = []
+ys = np.linspace(HINGE_Y + 0.02, Y_TIP + 0.034, 18); rings = []; KT = 14
+JW = lambda y: max(0.001, min(0.999, (lambda t: t * t * (3 - 2 * t))(float(np.clip((-0.20 - y) / 0.05, 0, 1)))))
 for i, y in enumerate(ys):
-    t = i / (len(ys) - 1); taper = float(np.sin(np.pi * np.clip(0.12 + 0.88 * t, 0, 1)) ** 0.5) if t > 0.75 else 1.0
-    w = max(0.010, (hwf(y) - 0.016) * 0.80 * taper); h = 0.020 * (1 - 0.5 * t)
-    zf = fz(y) - 0.012 * 1.25 * float(np.clip((HINGE_Y - y) / 0.03, 0.25, 1)) - 0.002
+    t = i / (len(ys) - 1); taper = float(np.clip(np.sin(0.5 * np.pi * (1 - t) / 0.22), 0.0, 1.0) ** 0.6) if t > 0.78 else 1.0
+    w = max(0.004, min(0.034, (hwf(y) - 0.016) * 0.80) * max(taper, 0.12)); h = (0.019 - 0.008 * t) * max(taper, 0.25)
+    zf = fz(y) - 0.012 * 1.25 * float(np.clip((HINGE_Y - y) / 0.03, 0.25, 1)) - 0.003
     ring = []
-    for a in np.linspace(0, np.pi, 9):
-        groove = 1 - 0.18 * np.exp(-((a - np.pi / 2) / 0.25) ** 2)
-        ring.append(NV(Vector((w * np.cos(a), y, zf + h * np.sin(a) * groove)), ji))
+    for a in np.linspace(0, np.pi, KT + 1):
+        groove = 1 - 0.14 * np.exp(-((a - np.pi / 2) / 0.22) ** 2) * (1 - t * 0.5)
+        ring.append(NV(Vector((w * np.cos(a) * (1 + 0.10 * np.sin(a)), y, zf + h * (np.sin(a) ** 0.8) * groove)), float(JW(y))))
     rings.append(ring)
 for i in range(len(rings) - 1):
-    for k in range(8):
+    for k in range(KT):
         a, b, c, d_ = rings[i][k], rings[i][k + 1], rings[i + 1][k + 1], rings[i + 1][k]
         cen = (a.co + c.co) / 2; want = Vector((cen.x, 0, 0.03)).normalized()
         sh = lambda v: 0.35 + 0.6 * float(np.clip((v.co.z - (fz(v.co.y) - 0.035)) / 0.02, 0, 1))
         NF((a, b, c, d_), 3, (sh(a), sh(b), sh(c), sh(d_)), want)
-tipc = NV(sum((v.co for v in rings[-1]), Vector()) / 9 + Vector((0, -0.006, 0)), ji)
-for k in range(8):
+tipc = NV(sum((v.co for v in rings[-1]), Vector()) / (KT + 1) + Vector((0, -0.003, 0)), ji)
+for k in range(KT):
     NF((rings[-1][k], rings[-1][k + 1], tipc), 3, (0.6, 0.6, 0.6), Vector((0, -1, 0.3)).normalized())
 # teeth: cones rooted in the gum shelf just inside the lip, pointing into the gap, slightly inward
 ntooth = 0
 for side in (1, -1):
     bone = hi if side > 0 else ji
     for n, (p, u) in enumerate(tooth_sites[side]):
+        bone = min(chains[side], key=lambda q: (q.co - p).length_squared)
         d, L = inward(p)
-        if L < 0.012:
+        if L < 0.012 or p.y > HINGE_Y - 0.035:      # no teeth in the stretching corner of the mouth
             continue
         can = float(np.exp(-((abs(u - 0.5) - (0.105 if side > 0 else 0.075)) / 0.022) ** 2))   # canines either side of the incisors
         big = 0.6 + 1.5 * can
@@ -368,11 +384,6 @@ for side in (1, -1):
 print('teeth', ntooth)
 CORN = [tuple(chains[1][0].co), tuple(chains[1][-1].co)]
 bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
-# the lining was a coarse cage (facets, colour steps): subdivide and round it
-_uvl2 = bm.loops.layers.uv.verify()
-_mf = set(f for f in bm.faces if f.material_index != 0 and 0.6 < sum(l[_uvl2].uv[0] for l in f.loops) / len(f.loops) < 0.8)   # tongue only
-_E = [e for e in bm.edges if e.link_faces and all(f in _mf for f in e.link_faces)]
-bmesh.ops.subdivide_edges(bm, edges=_E, cuts=1, smooth=0.6, use_grid_fill=True)
 bm.to_mesh(me); bm.free(); me.validate(); me.update()
 co = np.array([v.co[:] for v in me.vertices])
 print('tris with mouth', len(me.polygons), 'mouth tris', sum(1 for p in me.polygons if p.material_index == 1))

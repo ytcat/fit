@@ -1,0 +1,31 @@
+{
+ "raw": "/home/user/garm/raw/lhoodie.glb",
+ "ref": "/home/user/garm/ref/lhoodie_cut.png",
+ "ref_back": "/home/user/garm/ref/lhoodieb_cut.png",
+ "frame": "/home/user/garm/px/lHoodie.json",
+ "body_blend": "/home/user/lion/ai/work/rig.blend",
+ "body": [
+  "Lion"
+ ],
+ "proxy_blend": "/home/user/lion/ai/work/anim.blend",
+ "proxy": [
+  "Lion_Hoodie"
+ ],
+ "name": "Lion_Hoodie",
+ "out": "/home/user/lion/ai/work/lion_hoodie_gen.blend",
+ "col": "/home/user/lion/ai/work/lion_hoodie_gen_col.png",
+ "tris": 42000,
+ "margin": 0.02,
+ "rough": 0.9,
+ "gamma": 1.0,
+ "gain": 0.52,
+ "grain": 0.03,
+ "body_drop": [
+  "Hand",
+  "Finger",
+  "Thumb"
+ ],
+ "out0": -0.5,
+ "push_all": true,
+ "mono": true
+}

@@ -1,0 +1,13 @@
+{
+ "raw": "/home/user/garm/raw/lsneaker.glb",
+ "ref": "/home/user/garm/ref/lsneaker_cut.png",
+ "ref_back": "/home/user/garm/ref/lsneaker_cut_flip.png",
+ "frame": "/home/user/garm/px/unit.json",
+ "no_fit": true,
+ "name": "Lion_Sneaker",
+ "out": "/home/user/lion/ai/work/lion_sneaker_gen.blend",
+ "col": "/home/user/lion/ai/work/lion_sneaker_gen_col.png",
+ "tris": 9000,
+ "rough": 0.55,
+ "grain": 0.02
+}

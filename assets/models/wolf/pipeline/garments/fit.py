@@ -31,89 +31,95 @@ X = cc[0] + (PX / W_ - 0.5) * 2 * half; Z = cc[2] + (0.5 - PY / H_) * 2 * half
 Y = (V[:, 1] - V[:, 1].mean()) * 0.5 * (sx + sz)
 P = np.stack([X, Y, Z], 1); print('generated mesh', len(V), 'verts', len(F), 'tris; scale x,z', round(sx, 3), round(sz, 3))
 
-# ---------- body and hand-built garment at rest
-bpy.ops.wm.open_mainfile(filepath=C['body_blend']); arm = bpy.data.objects.get('Armature')
-if arm: arm.data.pose_position = 'REST'
-bpy.context.view_layer.update()
-def soup(names):
-    Vs, Fs = [], []
-    for n in names:
-        ob = bpy.data.objects.get(n)
-        if ob is None: continue
-        b = len(Vs); Vs += [(ob.matrix_world @ v.co)[:] for v in ob.data.vertices]; Fs += [[b + i for i in p.vertices] for p in ob.data.polygons]
-    return np.array(Vs), Fs
-BV, BF = soup(C['body'])
-if C.get('proxy_blend'):
-    bpy.ops.wm.open_mainfile(filepath=C['proxy_blend']); a_ = bpy.data.objects.get('Armature')
-    if a_: a_.data.pose_position = 'REST'
+NOFIT = bool(C.get('no_fit'))
+if NOFIT:
+    P2, F2, PX2, PY2 = P, F, PX, PY
+else:
+    # ---------- body and hand-built garment at rest
+    bpy.ops.wm.open_mainfile(filepath=C['body_blend']); arm = bpy.data.objects.get('Armature')
+    if arm: arm.data.pose_position = 'REST'
     bpy.context.view_layer.update()
-QV, QF = soup(C['proxy'])
-bvh = BVHTree.FromPolygons(BV.tolist(), BF); qvh = BVHTree.FromPolygons(QV.tolist(), QF)
-P[:, 1] += 0.5 * (QV[:, 1].min() + QV[:, 1].max()) - 0.5 * (P[:, 1].min() + P[:, 1].max())
-Ed = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0)
-A = sp.coo_matrix((np.ones(len(Ed) * 2), (np.r_[Ed[:, 0], Ed[:, 1]], np.r_[Ed[:, 1], Ed[:, 0]])), shape=(len(P),) * 2).tocsr()
-deg = np.asarray(A.sum(1)).ravel(); deg[deg == 0] = 1; Dinv = sp.diags(1 / deg); S = Dinv @ A
-def smooth(f, it, wgt=None):
-    if wgt is None:
-        for _ in range(it): f = 0.5 * f + 0.5 * (S @ f)
-        return f
-    num = f * wgt[:, None]; den = wgt.copy()
-    for _ in range(it):
-        num = 0.5 * num + 0.5 * (S @ num); den = 0.5 * den + 0.5 * (S @ den)
-    return num / np.maximum(den, 1e-9)[:, None]
-def nearest(tree, P):
-    L = np.zeros((len(P), 3)); N = np.zeros((len(P), 3)); D = np.zeros(len(P))
-    for i, p in enumerate(P):
-        loc, nor, k, d = tree.find_nearest(Vector(p))
-        L[i] = loc; N[i] = nor; D[i] = d
-    return L, N, D
-def vnormals(P):
-    n = np.zeros_like(P); fn = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])
-    for k in range(3): np.add.at(n, F[:, k], fn)
-    return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
-# ---------- low-frequency warp onto the hand-built garment (the folds ride along)
-def lattice_field(P, d, wgt, cell, sig):
-    """smooth 3D displacement field: weighted mean on a coarse grid, blurred, read back trilinearly"""
-    lo = P.min(0) - 2 * cell; n = np.ceil((P.max(0) + 2 * cell - lo) / cell).astype(int) + 1; g = (P - lo) / cell; i0 = np.floor(g).astype(int); f = g - i0
-    num = np.zeros((*n, 3)); den = np.zeros(n)
-    for dx in (0, 1):
-        for dy in (0, 1):
-            for dz in (0, 1):
-                w8 = wgt * np.where(dx, f[:, 0], 1 - f[:, 0]) * np.where(dy, f[:, 1], 1 - f[:, 1]) * np.where(dz, f[:, 2], 1 - f[:, 2])
-                np.add.at(num, (i0[:, 0] + dx, i0[:, 1] + dy, i0[:, 2] + dz), d * w8[:, None]); np.add.at(den, (i0[:, 0] + dx, i0[:, 1] + dy, i0[:, 2] + dz), w8)
-    num = ndimage.gaussian_filter(num, (sig, sig, sig, 0)); den = ndimage.gaussian_filter(den, sig); fld = num / np.maximum(den, 1e-9)[..., None]
-    return np.stack([ndimage.map_coordinates(fld[..., c], g.T, order=1, mode='nearest') for c in range(3)], 1)
-for it, (cell, sig, reach) in enumerate(C.get('warp', ((0.08, 1.6, 0.25), (0.06, 1.4, 0.15), (0.05, 1.2, 0.10), (0.04, 1.2, 0.07)))):
-    L, N, D = nearest(qvh, P); wgt = (D < reach).astype(float) * (1 - 0.8 * ss(D, reach * 0.5, reach)) + 1e-4
-    P = P + 0.9 * lattice_field(P, L - P, wgt, cell, sig); print('warp', it, 'median gap to hand-built', np.median(D).round(4), 'p90', np.percentile(D, 90).round(4))
-# ---------- keep clear of the body; end caps that lie inside the body go
-MARG = C.get('margin', 0.008)
-OUT0 = C.get('out0', 0.0)
-def state(P):
-    L, N, D = nearest(bvh, P); sd = ((P - L) * N).sum(1); out = (vnormals(P) * N).sum(1); return N, sd, out
-for it in range(6):
-    N, sd, out = state(P); outer = out > OUT0; need = np.clip(MARG - sd, 0, 0.2) * outer
-    if it < 3:      # whole regions move together first, so the folds are kept
-        P = P + 1.25 * lattice_field(P, need[:, None] * N, outer.astype(float) + 1e-4, 0.03, 1.0)
-    else:
-        P = P + (0.7 * need[:, None] * N + 0.3 * smooth(need[:, None] * N, 4))
-    print('push', it, 'outer verts under the margin', int((need > 0.002).sum()))
-if C.get('relax'):      # places where two layers of the garment were pressed into each other: melt the ragged ridge
-    mk = eval(C['relax'], {'P': P, 'np': np, 'gn': vnormals(P)})
-    for _ in range(C.get('relax_it', 80)):
-        P[mk] = (0.5 * P + 0.5 * (S @ P))[mk]
-    print('relaxed', int(mk.sum()), 'vertices', flush=True)
-N, sd, out = state(P)
-cap = ((sd < -0.004) & (out <= OUT0)) | (sd < -0.02)
-if C.get('keep'):
-    cap |= ~eval(C['keep'], {'P': P, 'np': np})
-print('cap / inside vertices removed', int(cap.sum()), 'of', len(P), '; still closer than margin', int(((sd < MARG * 0.6) & ~cap).sum()))
-keepf = ~cap[F].any(1); F2 = F[keepf]
-# biggest pieces only (drop crumbs under 1.5 % of the faces)
-Ef = np.unique(np.sort(np.concatenate([F2[:, [0, 1]], F2[:, [1, 2]], F2[:, [2, 0]]]), 1), axis=0)
-nc, lab = connected_components(sp.coo_matrix((np.ones(len(Ef)), (Ef[:, 0], Ef[:, 1])), shape=(len(P),) * 2), directed=False)
-cnt = np.bincount(lab[F2[:, 0]], minlength=nc); F2 = F2[cnt[lab[F2[:, 0]]] > 0.015 * len(F2)]
-used = np.unique(F2); idx = np.full(len(P), -1); idx[used] = np.arange(len(used)); F2 = idx[F2]; P2 = P[used]; PX2 = PX[used]; PY2 = PY[used]
+    def soup(names, drop=()):
+        Vs, Fs = [], []
+        for n in names:
+            ob = bpy.data.objects.get(n)
+            if ob is None: continue
+            gi = {g.index for g in ob.vertex_groups if g.name.startswith(tuple(drop))} if drop else set()
+            bad = {v.index for v in ob.data.vertices if sum(g.weight for g in v.groups if g.group in gi) > 0.5} if gi else set()
+            b = len(Vs); Vs += [(ob.matrix_world @ v.co)[:] for v in ob.data.vertices]; Fs += [[b + i for i in p.vertices] for p in ob.data.polygons if not (bad and any(i in bad for i in p.vertices))]
+        return np.array(Vs), Fs
+    BV, BF = soup(C['body'], C.get('body_drop', ()))
+    if C.get('proxy_blend'):
+        bpy.ops.wm.open_mainfile(filepath=C['proxy_blend']); a_ = bpy.data.objects.get('Armature')
+        if a_: a_.data.pose_position = 'REST'
+        bpy.context.view_layer.update()
+    QV, QF = soup(C['proxy'])
+    bvh = BVHTree.FromPolygons(BV.tolist(), BF); qvh = BVHTree.FromPolygons(QV.tolist(), QF)
+    P[:, 1] += 0.5 * (QV[:, 1].min() + QV[:, 1].max()) - 0.5 * (P[:, 1].min() + P[:, 1].max())
+    Ed = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0)
+    A = sp.coo_matrix((np.ones(len(Ed) * 2), (np.r_[Ed[:, 0], Ed[:, 1]], np.r_[Ed[:, 1], Ed[:, 0]])), shape=(len(P),) * 2).tocsr()
+    deg = np.asarray(A.sum(1)).ravel(); deg[deg == 0] = 1; Dinv = sp.diags(1 / deg); S = Dinv @ A
+    def smooth(f, it, wgt=None):
+        if wgt is None:
+            for _ in range(it): f = 0.5 * f + 0.5 * (S @ f)
+            return f
+        num = f * wgt[:, None]; den = wgt.copy()
+        for _ in range(it):
+            num = 0.5 * num + 0.5 * (S @ num); den = 0.5 * den + 0.5 * (S @ den)
+        return num / np.maximum(den, 1e-9)[:, None]
+    def nearest(tree, P):
+        L = np.zeros((len(P), 3)); N = np.zeros((len(P), 3)); D = np.zeros(len(P))
+        for i, p in enumerate(P):
+            loc, nor, k, d = tree.find_nearest(Vector(p))
+            L[i] = loc; N[i] = nor; D[i] = d
+        return L, N, D
+    def vnormals(P):
+        n = np.zeros_like(P); fn = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])
+        for k in range(3): np.add.at(n, F[:, k], fn)
+        return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    # ---------- low-frequency warp onto the hand-built garment (the folds ride along)
+    def lattice_field(P, d, wgt, cell, sig):
+        """smooth 3D displacement field: weighted mean on a coarse grid, blurred, read back trilinearly"""
+        lo = P.min(0) - 2 * cell; n = np.ceil((P.max(0) + 2 * cell - lo) / cell).astype(int) + 1; g = (P - lo) / cell; i0 = np.floor(g).astype(int); f = g - i0
+        num = np.zeros((*n, 3)); den = np.zeros(n)
+        for dx in (0, 1):
+            for dy in (0, 1):
+                for dz in (0, 1):
+                    w8 = wgt * np.where(dx, f[:, 0], 1 - f[:, 0]) * np.where(dy, f[:, 1], 1 - f[:, 1]) * np.where(dz, f[:, 2], 1 - f[:, 2])
+                    np.add.at(num, (i0[:, 0] + dx, i0[:, 1] + dy, i0[:, 2] + dz), d * w8[:, None]); np.add.at(den, (i0[:, 0] + dx, i0[:, 1] + dy, i0[:, 2] + dz), w8)
+        num = ndimage.gaussian_filter(num, (sig, sig, sig, 0)); den = ndimage.gaussian_filter(den, sig); fld = num / np.maximum(den, 1e-9)[..., None]
+        return np.stack([ndimage.map_coordinates(fld[..., c], g.T, order=1, mode='nearest') for c in range(3)], 1)
+    for it, (cell, sig, reach) in enumerate(C.get('warp', ((0.08, 1.6, 0.25), (0.06, 1.4, 0.15), (0.05, 1.2, 0.10), (0.04, 1.2, 0.07)))):
+        L, N, D = nearest(qvh, P); wgt = (D < reach).astype(float) * (1 - 0.8 * ss(D, reach * 0.5, reach)) + 1e-4
+        P = P + 0.9 * lattice_field(P, L - P, wgt, cell, sig); print('warp', it, 'median gap to hand-built', np.median(D).round(4), 'p90', np.percentile(D, 90).round(4))
+    # ---------- keep clear of the body; end caps that lie inside the body go
+    MARG = C.get('margin', 0.008)
+    OUT0 = C.get('out0', 0.0)
+    def state(P):
+        L, N, D = nearest(bvh, P); sd = ((P - L) * N).sum(1); out = (vnormals(P) * N).sum(1); return N, sd, out
+    for it in range(6):
+        N, sd, out = state(P); outer = (out > OUT0) | bool(C.get('push_all')); need = np.clip(MARG - sd, 0, 0.2) * outer
+        if it < 3:      # whole regions move together first, so the folds are kept
+            P = P + 1.25 * lattice_field(P, need[:, None] * N, outer.astype(float) + 1e-4, 0.03, 1.0)
+        else:
+            P = P + (0.7 * need[:, None] * N + 0.3 * smooth(need[:, None] * N, 4))
+        print('push', it, 'outer verts under the margin', int((need > 0.002).sum()))
+    if C.get('relax'):      # places where two layers of the garment were pressed into each other: melt the ragged ridge
+        mk = eval(C['relax'], {'P': P, 'np': np, 'gn': vnormals(P)})
+        for _ in range(C.get('relax_it', 80)):
+            P[mk] = (0.5 * P + 0.5 * (S @ P))[mk]
+        print('relaxed', int(mk.sum()), 'vertices', flush=True)
+    N, sd, out = state(P)
+    cap = ((sd < -0.004) & (out <= OUT0)) | (sd < -0.02)
+    if C.get('keep'):
+        cap |= ~eval(C['keep'], {'P': P, 'np': np})
+    print('cap / inside vertices removed', int(cap.sum()), 'of', len(P), '; still closer than margin', int(((sd < MARG * 0.6) & ~cap).sum()))
+    keepf = ~cap[F].any(1); F2 = F[keepf]
+    # biggest pieces only (drop crumbs under 1.5 % of the faces)
+    Ef = np.unique(np.sort(np.concatenate([F2[:, [0, 1]], F2[:, [1, 2]], F2[:, [2, 0]]]), 1), axis=0)
+    nc, lab = connected_components(sp.coo_matrix((np.ones(len(Ef)), (Ef[:, 0], Ef[:, 1])), shape=(len(P),) * 2), directed=False)
+    cnt = np.bincount(lab[F2[:, 0]], minlength=nc); F2 = F2[cnt[lab[F2[:, 0]]] > 0.015 * len(F2)]
+    used = np.unique(F2); idx = np.full(len(P), -1); idx[used] = np.arange(len(used)); F2 = idx[F2]; P2 = P[used]; PX2 = PX[used]; PY2 = PY[used]
 print('pieces kept', len(P2), len(F2), flush=True)
 # ---------- object
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
@@ -189,6 +195,19 @@ wsd = np.clip(1 - wf - wb, 0, 1)[..., None]; col = front * wf[..., None] + back 
 col /= np.maximum(wf[..., None] + wb[..., None] + wsd, 1e-6)
 _i = ndimage.distance_transform_edt(~valid, return_distances=False, return_indices=True); col = col[_i[0], _i[1]]
 col = col ** C.get('gamma', 1.0) * C.get('gain', 1.0)
+if C.get('mono'):      # a one-colour garment: stray coloured texels (label, what showed inside the hood) take the cloth colour
+    _mx = col.max(-1); _sat = (_mx - col.min(-1)) / np.maximum(_mx, 1e-3); _md = np.median(col[valid], 0); _t = _sat > 0.16
+    col[_t] = _md * np.clip(col[_t].mean(-1, keepdims=True) / _md.mean(), 0.75, 1.15)
+if C.get('stripe'):    # one pale stripe down the outside of each leg (it faces neither picture)
+    _w = C['stripe']; _z0, _z1 = np.quantile(pos[valid][:, 2], [0.07, 0.90])
+    for _s in (-1, 1):
+        _o = valid & (nrm[..., 0] * _s > 0.55) & (pos[..., 0] * _s > 0) & (pos[..., 2] > _z0) & (pos[..., 2] < _z1)
+        _zb = np.clip(((pos[..., 2] - _z0) / (_z1 - _z0) * 24).astype(int), 0, 23); _yc = np.zeros(24, np.float32)
+        for _k in range(24):
+            _q = _o & (_zb == _k) & (nrm[..., 0] * _s > 0.9); _yc[_k] = np.median(pos[_q][:, 1]) if _q.sum() > 20 else np.nan
+        _g = np.isfinite(_yc); _yc = np.interp(np.arange(24), np.arange(24)[_g], _yc[_g]); _yc = ndimage.gaussian_filter1d(_yc, 2, mode='nearest')
+        _d = np.abs(pos[..., 1] - _yc[_zb]); _a = (1 - ss(_d, _w * 0.8, _w * 1.2)) * _o
+        col = col * (1 - _a[..., None]) + np.array([0.86, 0.86, 0.84], np.float32) * _a[..., None]
 if C.get('lining'):    # the pale inside of the waistband shows in the picture: make it the cloth's own dark colour
     _t = (col[..., 0] > 1.08 * col[..., 2]) & (col.mean(-1) > 0.25) & eval(C['lining'], {'pos': pos, 'np': np}); col[_t] = np.median(col[valid & ~_t], 0) * 0.55
 if C.get('tint'):     # colour cast on the cloth only: pale threads and metal keep their own colour
