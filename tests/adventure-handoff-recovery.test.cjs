@@ -11,7 +11,7 @@ const use=(type,now=1e6,wasDiscarded=false)=>{
 };
 const fresh=use('navigate');fresh.adventure('one');
 assert.equal(use('reload').recover('one'),null,'ordinary reload with no pending 3D transition still starts on Home');
-for(const kind of ['map','film','arrival','brick','first-brick-start','market','bag','prep']){
+for(const kind of ['map','film','arrival','brick','first-brick-start','market','market-entry','docks-entry','advanced-entry','bag','prep']){
  use('navigate').checkpoint(kind);
  assert.equal(use('reload').recover('one'),kind);
  assert.equal(use('reload').recover('one'),null,'only one automatic attempt');

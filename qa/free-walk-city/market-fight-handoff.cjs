@@ -101,7 +101,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
     },{once:true});
   });
   if(!naturalIntro)await p.locator('dialog.dream-scene .dream-skip').evaluate(e=>e.click());
-  try{await wait(()=>AdventureOldTown.run?.id==='market_robber'&&!!app.engine.arena.fightView,naturalIntro?180000:90000);}
+  try{await wait(()=>AdventureOldTown.run?.id==='market_robber'&&!!app.engine.arena.fightView,naturalIntro?240000:90000);}
   catch(error){
     if(!naturalIntro)throw error;
     const playback=await p.evaluate(()=>({

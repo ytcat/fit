@@ -1,0 +1,41 @@
+name: Docks and advanced gym interruptions
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'game-shell.js'
+      - 'adventure/oldtown.js'
+      - 'qa/approved-city/late-venue-resume.cjs'
+      - '.github/workflows/late-venue-resume.yml'
+permissions:
+  contents: read
+jobs:
+  native-touch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { case: docks, args: '' }
+          - { case: advanced, args: '--advanced' }
+          - { case: fair-roam, args: '--roam' }
+    name: Late venue recovery (${{ matrix.case }})
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install pinned Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/gotr-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/gotr-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/gotr-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Restore the original cinematic and activity
+        env:
+          QA_ARGS: ${{ matrix.args }}
+        run: node qa/approved-city/late-venue-resume.cjs $QA_ARGS

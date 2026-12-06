@@ -7,9 +7,10 @@ v1.0 is the build found on 2026-11-10 before this series (`180ecef`). Times are 
 
 | Version | Published | Commit | What changed |
 |---|---|---|---|
-| v2.22.25 | DEV candidate | Morning gym and Brick rematch recovery | Continue resumes pending morning mitts or the ready rematch without a street detour. Reload during the rematch opening and Continue restarts that film. Existing bouts and progression rules preserved. |
-| v2.22.24 | DEV candidate | Fair homecoming recovery | A saved arrival after the Fair resumes the gym film and morning mitts instead of returning to the street. Existing film, walk, purchases and progression rules preserved. |
-| v2.22.23 | DEV candidate | Bruno delivery recovery | Reload or Continue after delivering the paid bag returns to the gym film or the unlocked drill, not the street. No extra purchase, progress credit or change to animation. |
+| v2.22.26 | DEV candidate | Late Chapter 1 venue continuity | An arrived save resumes either the Docks or advanced gym prelude. Reloading a prelude restores the same venue and player; failed rendering offers the existing activity prompt. A delayed result cannot override leaving a fight. |
+| v2.22.25 | 2026-12-06 (DEV) | PR #134 9427f219 | Continue resumes pending morning mitts or the ready rematch without a street detour. Reload during the rematch opening and Continue restarts that film. Existing bouts and progression rules preserved. |
+| v2.22.24 | 2026-12-06 (DEV) | PR #133 97e842d | A saved arrival after the Fair resumes the gym film and morning mitts instead of returning to the street. Existing film, walk, purchases and progression rules preserved. |
+| v2.22.23 | 2026-12-06 (DEV) | PR #132 612102e | Reload or Continue after delivering the paid bag returns to the gym film or the unlocked drill, not the street. No extra purchase, progress credit or change to animation. |
 | v2.22.22 | 2026-12-05 (DEV candidate) | East Quay materials | Approved Blender-baked pier boards, localized animated ripples and edge foam. No story, collision or vessel-route changes. |
 | v2.22.21 | 2026-12-05 (DEV candidate) | Bus aisle clearance | The story coach mounts its real handrails along the seat edges. Aryeh and the camera clear the poles at the same walking pace. |
 | v2.22.20 | 2026-12-05 (DEV) | [PR #129](https://github.com/ytcat/fit/pull/129) `3dd022f` | Aryeh stands after the coach stops and walks calmly along the aisle. The existing ground path and city handoff are kept. |

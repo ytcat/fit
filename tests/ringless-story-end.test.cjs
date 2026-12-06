@@ -11,7 +11,7 @@ process.chdir(path.join(__dirname, '..'));
   const src = fs.readFileSync('adventure/oldtown.js', 'utf8'), a = src.indexOf('function storyFightDone('), b = src.indexOf('\n  }\n', a), body = src.slice(a, b);
   assert.ok(a > 0 && b > a, 'storyFightDone found');
   const calls = body.split('\n').filter(l => /RinglessVenues\?*\.release|handBack\(\)/.test(l) && !/^\s*\/\//.test(l));
-  const deferredRelease = /setTimeout\(\(\) => \{ (?:if \(firstBrick && !currentBout\(r\)\) return; )?handBack\(\);/;
+  const deferredRelease = /setTimeout\(\(\) => \{ if \(!currentBout\(r\)\) return; handBack\(\);/;
   for (const l of calls) assert.ok(/const handBack = \(\) =>/.test(l) || deferredRelease.test(l), 'release only at the start of the deferred step: ' + l.trim());
   assert.equal(calls.filter(l => deferredRelease.test(l)).length, 2, 'both outcomes (film, map) hand the gear back in their own step');
   assert.ok(!/else \{ restoreCast\(r\); setTimeout/.test(body), 'the Opponent stays the story character until the map covers the bout');
@@ -20,6 +20,7 @@ process.chdir(path.join(__dirname, '..'));
 
 // ---- part 2: the real app
 let chromium; try { ({ chromium } = require('playwright')); } catch { try { ({ chromium } = require('/opt/node-tools/node_modules/playwright')); } catch { console.log('SKIP browser part: Playwright is not installed'); process.exit(0); } }
+const {CareerStore}=require('../career-progress.js'), A=require('../adventure-progress.js');
 const ROOT = path.resolve('.'), TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary' };
 const server = http.createServer((q, r) => { let f = path.normalize(path.join(ROOT, decodeURIComponent(q.url.split('?')[0]))); if (!f.startsWith(ROOT)) { r.writeHead(403); r.end(); return; } if (f.endsWith(path.sep)) f = path.join(f, 'index.html');
   fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); });
@@ -29,17 +30,23 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
   try {
     for (const outcome of ['win', 'loss']) {
       const p = await browser.newPage({ viewport: { width: 393, height: 852 } }), errors = [];
-      await p.addInitScript(() => { try { localStorage.setItem('gotr.adv.nointro', '1'); } catch { /* ignore */ } });
+      const data=new Map(),store=new CareerStore({getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)});
+      await store.withWrite(()=>store.create('Disposable Market ringless QA'));
+      for(const step of ['dream_arrival','dream_gym_talk','first_brick','clean_gym','night_shadow','night_bag','dream_apology']){
+        const mission=A.missions.find(m=>m.id===step);
+        const req=step==='clean_gym'?{adventure:'gym-delivery',pairs:12,play:1}:mission?{adventure:'mission',missionId:step,measured:{[mission.metric]:mission.thresholds[0]}}:{adventure:'story',step,...(step==='first_brick'?{outcome:'lost'}:{})};
+        const result=await store.actionAsync({type:'adventure',...req});
+        assert.ok(result.ok,step+': '+result.error);
+      }
+      await p.addInitScript(entries=>{for(const [k,v] of entries)if(localStorage.getItem(k)===null)localStorage.setItem(k,v);},[...data]);
       p.on('pageerror', e => errors.push(e.message));
       await p.goto(url, { timeout: 300000 });
       await p.waitForFunction(() => window.app?.engine?.coach?.anatomy && window.AdventureOldTown && window.ringfighterGame?.startFight, null, { timeout: 300000 });
-      await p.waitForFunction(() => document.querySelector('dialog.career-welcome[open]') || ringfighterGame.store.current(), null, { timeout: 120000 });
-      // setup only (not a tap test): a profile through the welcome form
-      await p.evaluate(() => { const d = document.querySelector('dialog.career-welcome[open]'); if (d) { d.querySelector('input').value = 'Ringless QA'; d.querySelector('button[type=submit]').click(); } });
-      await p.waitForTimeout(1500);
-      await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); const rg = ringfighterGame;
-        window.__ctx = { store: rg.store, startTraining: rg.startTraining, startFight: rg.startFight, change: a => { const r = rg.store.gameAction(a); if (r.ok) rg.apply?.(); return r.ok; } };
-        AdventureOldTown.storyFightStart(__ctx, 'market_robber'); });
+      await p.waitForFunction(()=>!!ringfighterGame.store.current(),null,{timeout:30000});
+      const launched=await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); const rg = ringfighterGame;
+        window.__ctx = { store: rg.store, startTraining: rg.startTraining, startFight: rg.startFight, change: async a => { const r = await rg.store.actionAsync(a); if (r.ok) rg.apply?.(); return r.ok; } };
+        return AdventureOldTown.storyFightStart(__ctx, 'market_robber'); });
+      assert.equal(launched,true,'fixture successfully starts a real ringless bout with the normal transactional venue write');
       await p.waitForFunction(() => app.engine.arena?.fightView?.ringless?.id === 'street', null, { timeout: 120000 });
       const staged = await p.evaluate(() => { const v = app.engine.arena.fightView; return { ring: v.ring.visible, ref: v.referee.root.visible }; });
       assert.deepEqual(staged, { ring: false, ref: false }, 'the street bout is ringless');
