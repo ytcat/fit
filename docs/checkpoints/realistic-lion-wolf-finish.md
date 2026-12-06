@@ -65,3 +65,23 @@ Same work folder and rules as version 8. Rebuild order: `project.py` (now bicubi
 - Clips: `anim_jk.py` now checks the whole forearm and fist (not only the wrist) against the snout capsule and moves the hand target until it is 10 cm clear (`CLR=0.10`, `SNR=0.30`, `SN_SIDE=0.20`, `HAND_UP=-0.05`, `WRIST_FLEX=12`).
 - Tail: comes out from under the jacket hem at the back, over the pants seat.
 - Faults seen in the `v9_jacket_*` checks: head fur texture is blocky and smeared, with pale grey muzzle and cheeks lighter than the picture; dark, patchy throat with jagged shards under the jaw; grey-tan blotch at the bottom of the V under the chain; the lower chain strand is mostly sunk and shows only as short gold dashes; jacket back of the neck is a smooth roll; small dark marks and pale scuffs on the left lapel; white highlight lines along the shoulder seams; gloves look smooth and rubbery, the fingers are straight paddles at rest and the thumb tips have tiny white specks; in Guard the near fist sits beside the cheek, very close to the muzzle, and from the low armpit camera in Cross the glove is in front of the nose (not through it from the front or side); tail is a smooth flat-shaded fin, not fur, and rests on the pants seat with no opening; jacket and pants are glossier than the picture in the grey world.
+
+## Seventh pass, head, neck and gloves (version 10)
+
+Rebuild order is now `run_all.sh` = `head_tx.py` -> `neck10.py` -> `headtex10.py` -> `rig_jk.py` (reads `stage10.blend`, `col10.png`, `h10.npy`, `r10.npy`) -> `dress_jk.py` -> `anim_jk.py`.
+
+- Neck: `neck10.py` smooths the head's lower band and the body's throat, then uses one crossing line just under the old cut plane: below it the head goes 5 mm under the body, above it the body fur goes 4 mm under the head (the jacket collar is left alone). The jagged shards under the jaw are gone.
+- Head texture: `headtex10.py` gives the head its own UV atlas (smart project, 4096). The colour is the picture's fur level, with the v7 markings kept at 30% contrast. The muzzle is 12% darker, the nose leather is near-black and glossy, lips and lid rims keep the v7 darks, and the eyes are the v7 eyes. Strokes come from one 3D noise field that runs out from the nose (slow along a strand, fast across it). They are baked into the head normal map together with the v7 normal at 35%.
+- Body fur: the throat, the neck and the chest V on the body use the same 3D stroke field at the same level, so head and body meet with the same strands. The tan picture patches by the neck are painted over.
+- Fur cards: `dress_jk.py` adds `Wolf_FurCards`, about 300 alpha-clipped cards with tapering tufts. They sit on the head just above the crossing line and hang 2.6-5.6 cm over it, at the front and sides. They are skinned to the nearest body weights.
+- Gloves: one flat black, the claws included, so the white specks are gone. They get their own UV and a baked normal map: pebble grain plus creases across the fingers, knuckles and wrist (roughness 0.46). Relaxed clips (Idle_Stand, Walk, Talk and the other keyed clips) now half-curl the fingers: the open angles are raised to Fingers1 30, Fingers2 38, Fingers3 26, Thumb1 14 and Thumb2 22 degrees. Fists are unchanged.
+- Chain: links not under a lapel are kept clear of the body, and the lower strand is lifted 11.5 mm. The V lump under it is relaxed over a wider area. Both strands now read as full chains.
+- Shoulders: the stretched epaulette highlights are damped in the texture and the shoulder tops are less glossy, so there is no white rim line.
+- Faults seen in the `v10_jacket_*` checks:
+  - The ruff of fur cards reads as a fringe with a fairly even lower edge.
+  - Some small dark crumples remain where the cheeks meet the jacket collar at the sides.
+  - Body fur on the chest is blotchier than the head strokes, because the body atlas has a lower resolution.
+  - Half-curled gloves look like two prongs from the side (the four fingers are one block, with a hard bend at each joint).
+  - The bind pose still has straight paddle gloves; only clips curl them.
+  - The jacket and pants are still glossier than the picture.
+  - The left lapel still has small dark marks and pale scuffs.

@@ -4,7 +4,7 @@ from mathutils import Vector
 W = '/home/user/wolf/ai/jk/'
 TRIS = int(sys.argv[1]) if len(sys.argv) > 1 else 60000
 XC = 0.018                                   # generated mesh is off-centre in x
-bpy.ops.wm.open_mainfile(filepath=W + 'stage9.blend')
+bpy.ops.wm.open_mainfile(filepath=W + 'stage10.blend')
 sc = bpy.context.scene
 o = bpy.data.objects['body']; me = o.data; h7 = bpy.data.objects['head7']
 bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
@@ -17,7 +17,7 @@ from PIL import Image as _PI
 from scipy import ndimage as _ndi
 _c0 = np.asarray(_PI.open(W + 'col_proj.png').convert('RGB'))[::-1].astype(np.float32) / 255; _TR = _c0.shape[0]
 _gm = (_c0[..., 0] > _c0[..., 2] + 0.07) & (_c0[..., 1] > _c0[..., 2] + 0.03) & (_c0 @ np.array((.3, .59, .11), np.float32) > 0.22)
-_gm = _ndi.binary_dilation(_gm, iterations=10)
+_gm = _ndi.binary_dilation(_gm, iterations=22)
 _uv = np.zeros((len(me.vertices), 2)); _ul = me.uv_layers[0].data
 for _l in me.loops:
     _uv[_l.vertex_index] = _ul[_l.index].uv[:]
@@ -26,7 +26,7 @@ _w = (_gm[np.clip((_uv[:, 1] * _TR).astype(int), 0, _TR - 1), np.clip((_uv[:, 0]
 for _ in range(4):
     _a = np.zeros(len(_co)); _n = np.zeros(len(_co)); np.add.at(_a, _ed[:, 0], _w[_ed[:, 1]]); np.add.at(_a, _ed[:, 1], _w[_ed[:, 0]]); np.add.at(_n, _ed[:, 0], 1); np.add.at(_n, _ed[:, 1], 1); _w = np.maximum(_w, 0.7 * _a / np.maximum(_n, 1))
 _P = _co.copy()
-for _ in range(40):
+for _ in range(90):
     _acc = np.zeros_like(_P); _cnt = np.zeros(len(_P)); np.add.at(_acc, _ed[:, 0], _P[_ed[:, 1]]); np.add.at(_acc, _ed[:, 1], _P[_ed[:, 0]]); np.add.at(_cnt, _ed[:, 0], 1); np.add.at(_cnt, _ed[:, 1], 1)
     _P = _P + 0.5 * _w[:, None] * (_acc / np.maximum(_cnt, 1)[:, None] - _P)
 for i, v in enumerate(me.vertices):
@@ -46,7 +46,7 @@ print('decimated', len(me.polygons))
 # ---------- bake the full-resolution shape + leather / seam relief (height map) into the decimated body's normal map
 for p in me.polygons: p.use_smooth = True
 BUMP = float(os.environ.get('BUMP', 0.003))
-_h = np.load(W + 'h.npy'); _R = _h.shape[0]
+_h = np.load(W + 'h10.npy'); _R = _h.shape[0]
 himg = bpy.data.images.new('h', _R, _R, alpha=False, float_buffer=True); himg.colorspace_settings.name = 'Non-Color'
 _buf = np.ones((_R, _R, 4), np.float32); _buf[..., :3] = _h[..., None]; himg.pixels.foreach_set(_buf.ravel())
 hm = bpy.data.materials.new('hi'); hm.use_nodes = True; _nt = hm.node_tree; _bs = _nt.nodes['Principled BSDF']
@@ -69,14 +69,14 @@ bpy.data.objects.remove(hi)
 from PIL import ImageFilter as _IF
 _ao = np.load(W + 'maps.npz')['ao']
 _ao = np.asarray(_PI.fromarray((np.clip(_ao, 0, 1) * 255).astype(np.uint8)).resize((_R, _R), _PI.BICUBIC).filter(_IF.GaussianBlur(_R / 1024)), np.float32) / 255
-_r = np.load(W + 'r.npy'); _m = np.load(W + 'm.npy') if os.path.exists(W + 'm.npy') else np.zeros_like(_r)
+_r = np.load(W + 'r10.npy'); _m = np.load(W + 'm.npy') if os.path.exists(W + 'm.npy') else np.zeros_like(_r)
 _PI.fromarray((np.clip(np.stack([0.35 + 0.65 * _ao, _r, _m], -1), 0, 1) * 255 + 0.5).astype(np.uint8)[::-1]).save(W + 'orm.png')
 SOFT_Z = 1.52; SOFT_IT = int(os.environ.get('SOFT_IT', 0)); exec(open('/home/user/lion/ai/soften.py').read())
 
 # ---------- materials ----------
 mat = me.materials[0]; mat.name = 'wolf'; nt = mat.node_tree; nt.nodes.clear()
 bs = nt.nodes.new('ShaderNodeBsdfPrincipled'); outn = nt.nodes.new('ShaderNodeOutputMaterial'); nt.links.new(bs.outputs[0], outn.inputs['Surface'])
-ci = bpy.data.images.load(W + 'col.png'); oi = bpy.data.images.load(W + 'orm.png'); oi.colorspace_settings.name = 'Non-Color'
+ci = bpy.data.images.load(W + 'col10.png'); oi = bpy.data.images.load(W + 'orm.png'); oi.colorspace_settings.name = 'Non-Color'
 ni = bpy.data.images.load(W + 'nrm9.png'); ni.colorspace_settings.name = 'Non-Color'
 tc = nt.nodes.new('ShaderNodeTexImage'); tc.image = ci; to = nt.nodes.new('ShaderNodeTexImage'); to.image = oi; tnn = nt.nodes.new('ShaderNodeTexImage'); tnn.image = ni
 sep = nt.nodes.new('ShaderNodeSeparateColor'); nm = nt.nodes.new('ShaderNodeNormalMap'); nm.inputs['Strength'].default_value = 1.0
