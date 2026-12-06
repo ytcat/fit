@@ -111,9 +111,8 @@
   // GOTR-0088: the Finisher ("Sunday Punch" — a move name, Latin in every language) above Burst.
   const finisher=make('button','fp-finisher');finisher.type='button';finisher.hidden=true;finisher.dir='ltr';const finName=make('span','fp-finisher-name');finName.textContent='Super Punch';const finKey=make('kbd','fp-key');finKey.textContent='F';finKey.setAttribute('aria-hidden','true');finisher.append(finName,finKey);
   skills.append(finisher,burstSlot,chips);let finReadyAt=null;
-  const arc=make('div','fp-arc'), strikeFace=make('div','fp-strike-face'), strikeHub=make('span','fp-strike-hub'), buttons={};
-  strikeHub.setAttribute('aria-hidden','true');
-  arc.append(strikeFace,strikeHub);
+  const arc=make('div','fp-arc'), strikeFace=make('div','fp-strike-face'), buttons={};
+  arc.append(strikeFace);
   const punchGlyph={
    jab:'<path d="M3 12h12m-4-4 4 4-4 4"/><circle cx="20" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
    cross:'<path d="M4 17 17 7m-6 0h6v6"/><path d="M3 12l4-3" opacity=".50"/>',

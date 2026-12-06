@@ -1533,3 +1533,5 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Acceptance:** four real quick jabs through the contact solver, brief stagger only after three clean contacts in one Burst, no automatic KO or scoring bonus, and Super Punch unavailable before 58% of scheduled fight time even when health and meter are ready. Keep the existing health and full-meter requirements.
 
 - **Visual follow-up (20:48 UTC):** the 2×2 independent circles were rejected. Use the left D-pad as the reference for a unified strike compass. Use the same graphite/recessed style for the two City joysticks without changing inputs.
+
+- **Latest visual direction (20:52–20:53 UTC):** reject the enclosing radial fight pad as well. Both fight clusters must be the same size and use a PlayStation-style cross and diamond. For the City, use the provided thin-ring joystick reference with four subtle directional marks, recolored to the game palette.

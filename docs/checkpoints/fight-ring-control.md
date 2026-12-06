@@ -19,9 +19,10 @@ separate jab/cross on mitts. Burst is four faster jabs; three clean contacts
 produce one short stagger. Super Punch uses its existing health and charge gate
 plus 58% of scheduled fight time; no changes to its contact or KO choreography.
 
-Visual revision: the four individual round keys were rejected. They are now
-quarters in a single radial housing with a recessed hub and distinct glyphs.
-City move/camera use related graphite housings and identification glyphs.
-No City gesture dimensions, JS or sensitivity changed. The exact browser
-checks cover the combat wedges and native dual-touch into the existing city
-movement and camera paths.
+Latest visual revision: both the individual 2×2 circles and the enclosing
+radial disc were rejected. Match the physical gamepad layout instead: direction
+cross and strike diamond have exactly equal footprints, without a circular
+frame; each strike keeps its distinct color, icon and label. The City controllers
+are a separate treatment: thin round rim, a beveled thumb knob and four
+decorative directional marks, inspired by the user’s City reference. Preserve
+City gesture dimensions and sensitivity. Use actual in-game visual evidence.
