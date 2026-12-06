@@ -7,6 +7,7 @@ v1.0 is the build found on 2026-11-10 before this series (`180ecef`). Times are 
 
 | Version | Published | Commit | What changed |
 |---|---|---|---|
+| v2.22.32 | 2026-12-06 (DEV, live) | [PR #141](https://github.com/ytcat/fit/pull/141) `bb5f9ecd` | The player’s Fang KO uses one real crowd cue instead of the bell/tick and short clap overlays. Both encodings and five associated files matched deployment; [public mobile-size Chromium](https://github.com/ytcat/fit/actions/runs/47707681135) passed. |
 | v2.22.31 | 2026-12-06 (DEV, live) | [PR #140](https://github.com/ytcat/fit/pull/140) `be5b299a` | Removes forced Chapter 1 map detours, keeps local Retry and explicit Map, and resumes the night gym sequence from older saves. 13 exact hosted groups passed; seven served runtime files matched and [public phone-size Chromium](https://github.com/ytcat/fit/actions/runs/47705778102) passed. No physical iPhone test. |
 | v2.22.30 | DEV candidate | City footsteps and ambience | Day/night soundscapes for street, Fair and harbor and steps tied to grounded contact; respect shared mute, focus and modal lifecycle. |
 | v2.22.29 | DEV candidate | Bruno’s delivery view | A larger Lion faces the carton stacks and stands grounded; layout leaves all carton targets clear. |

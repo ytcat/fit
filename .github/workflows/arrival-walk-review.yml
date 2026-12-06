@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [normal, apple-cold-entry, bus-pole-review, transient, continue, reload-map, reload-film, interrupt-opening, opening-graphics-recovery, reload-brick, brick-start-recovery, bruno-skip, market, market-natural-intro, market-fault-once, market-reload-fault, market-entry-reload, market-entry-legacy, bag, town-loader, town-loader-reduced, town-loader-fallback]
+        mode: [normal, apple-cold-entry, bus-pole-review, transient, continue, reload-map, reload-film, reload-city-thirty, interrupt-opening, opening-graphics-recovery, reload-brick, brick-start-recovery, bruno-skip, market, market-natural-intro, market-fault-once, market-reload-fault, market-entry-reload, market-entry-legacy, bag, town-loader, town-loader-reduced, town-loader-fallback]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -42,7 +42,7 @@ jobs:
           npm install --prefix "$tools" --no-save playwright@1.56.1
           "$tools/node_modules/.bin/playwright" install --with-deps chromium
           echo "NODE_PATH=$tools/node_modules" >> "$GITHUB_ENV"
-      - if: contains(fromJSON('["normal","apple-cold-entry","transient","continue","reload-map","reload-film","interrupt-opening","opening-graphics-recovery"]'), matrix.mode)
+      - if: contains(fromJSON('["normal","apple-cold-entry","transient","continue","reload-map","reload-film","reload-city-thirty","interrupt-opening","opening-graphics-recovery"]'), matrix.mode)
         run: node qa/free-walk-city/arrival-main-menu.cjs --${{ matrix.mode }}
       - if: matrix.mode == 'bus-pole-review'
         run: node qa/opening-bus/walk-review.cjs "$RUNNER_TEMP/bus-pole-review"
