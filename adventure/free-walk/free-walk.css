@@ -33,27 +33,30 @@
 /* entry on the Adventure map */
 .adv-walk{white-space:nowrap}
 .fw-nav-status:has(.fw-dist:empty){display:none}
-/* GOTR-0122 the stick (owner 2026-11-25: "Even the joystick looks bad"): a floating stick in the lower-left area. It rests at a
-   fixed spot (the hint), dim when idle; a touch anywhere in the area brings it under the thumb; the knob has depth and a glow
-   shows the direction. Colours: the game's HUD (fighter-pad.css: deep navy glass, info blue, white ink). */
+/* City sticks use the ring pad's graphite rim and electric-blue feedback.
+   The move ring floats within its existing touch zone; camera remains anchored. */
 .fw-pad{position:absolute;z-index:2;left:0;bottom:0;width:58%;height:46%;touch-action:none;-webkit-user-select:none;user-select:none}
 .fw-pad[hidden]{display:none}
-.fw-stick{--s:clamp(108px,31vw,140px);position:absolute;left:max(18px,env(safe-area-inset-left));top:calc(100% - var(--s) - max(26px,env(safe-area-inset-bottom)));width:var(--s);height:var(--s);border-radius:50%;pointer-events:none;
-  background:radial-gradient(circle,#19282b37 0 51%,#15282e81 100%);border:1.5px solid #d6e9d87a;
-  box-shadow:inset 0 0 0 5px #e1ecd21a,inset 0 1px 8px #08151952,0 3px 10px #0b171c55;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:.72}
+.fw-stick{--s:clamp(108px,31vw,140px);--fw-stick-accent:#78caff;
+  position:absolute;left:max(18px,env(safe-area-inset-left));top:calc(100% - var(--s) - max(26px,env(safe-area-inset-bottom)));width:var(--s);height:var(--s);border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,#121c28 0 46%,#233747 47% 49%,#0a1119 50% 66%,transparent 67%),linear-gradient(155deg,#687b87,#243640 40%,#0a1118 75%);
+  border:1.5px solid #718692;box-shadow:inset 0 0 0 2px #111f28,inset 0 1px 3px 2px #c3d6e552,0 4px 12px #070c15b3;
+  opacity:.91}
 .fw-pad:not(.active) .fw-stick{transition:left .2s ease,top .2s ease,opacity .3s ease,border-color .3s ease}
-.fw-pad.active .fw-stick{opacity:1;border-color:#f6de9bba}
-.fw-glow{position:absolute;inset:-2px;border-radius:50%;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 4%,#f6d18bc0,#f6d18b4a 22%,#f6d18b00 48%);transition:opacity .12s linear}
-.fw-knob{position:absolute;left:50%;top:50%;width:46%;height:46%;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;
-  background:linear-gradient(157deg,#e6e8d5,#a0ac9b 90%);border:1px solid #f3f4dcaa;
-  box-shadow:0 3px 9px #06131377,inset 0 -2px 4px #18362e44,inset 0 1px 2px #ffffe099}
+.fw-pad.active .fw-stick,.fw-look-pad.active .fw-stick{opacity:1;border-color:var(--fw-stick-accent)}
+.fw-glow{position:absolute;z-index:1;inset:0;border-radius:50%;pointer-events:none;opacity:0;
+  background:radial-gradient(ellipse at 50% 3%,#8ad9ffe8,#39a8ff50 22%,#39a8ff00 48%);transition:opacity .12s linear}
+.fw-knob{position:absolute;z-index:2;left:50%;top:50%;width:46%;height:46%;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,#233645 0 56%,transparent 58%),linear-gradient(150deg,#607d91,#283e50 43%,#102130 82%);
+  border:1px solid #8da7bb;box-shadow:0 3px 7px #000b,inset 0 1px 3px #d1e8ff75,inset 0 -4px 6px #08101d}
+.fw-knob::after{content:"";display:block;width:100%;height:100%;pointer-events:none;
+  background:center/51% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c9eaff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15.8 4.1a1.2 1.2 0 1 0 2.4 0 1.2 1.2 0 0 0-2.4 0ZM14.1 8.1l-3.4 4.8m3.4-4.8 1.8 3 3.2 1.2m-5-4.2-3.2.2-3.3 3.2m3.1 1.4 4 3.5-.6 4.2m-3.4-7.7-2.8 4.4-3.7 1.7'/%3E%3C/svg%3E")}
 .fw-pad:not(.active) .fw-knob{transition:transform .16s ease-out}
-.fw-pad.active .fw-knob{box-shadow:0 3px 9px #06131377,inset 0 -2px 4px #18362e44,inset 0 1px 2px #ffffe099,0 0 0 3px #edc77267,0 0 10px #edc7726b}
+.fw-pad.active .fw-knob,.fw-look-pad.active .fw-knob{border-color:#b7e8ff;box-shadow:0 3px 7px #000b,inset 0 1px 3px #d1e8ff75,inset 0 -4px 6px #08101d,0 0 0 2px #67bbf668}
 .fw-look-pad{--size:clamp(82px,min(27vw,24dvh),126px);position:absolute;z-index:3;bottom:max(26px,env(safe-area-inset-bottom));right:max(18px,env(safe-area-inset-right));width:var(--size);height:var(--size);touch-action:none;user-select:none;-webkit-user-select:none}
 .fw-look-pad[hidden]{display:none}
-.fw-look-pad .fw-stick{inset:0;box-sizing:border-box;width:100%;height:100%;opacity:.83;border-color:#8dd2cb88}
-.fw-look-pad .fw-knob{background:linear-gradient(157deg,#c6e8dc,#76a7a0 90%)}
-.fw-look-pad.active .fw-stick{opacity:1;border-color:#bdf8ef}
+.fw-look-pad .fw-stick{inset:0;box-sizing:border-box;width:100%;height:100%}
+.fw-look-pad .fw-knob::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c9eaff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='6' width='14' height='12' rx='2'/%3E%3Cpath d='m17 10 4-2v8l-4-2'/%3E%3C/svg%3E")}
 .fw-look-pad:not(.active) .fw-knob{transition:transform .15s ease-out}
 @media(max-width:520px){.free-walk[data-input="touch"] .fw-story{bottom:calc(max(26px,env(safe-area-inset-bottom)) + 126px)}}
 .fw-keys{position:absolute;z-index:2;left:max(14px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));margin:0;max-width:min(60vw,420px);padding:7px 11px;font-size:12px;line-height:1.3;color:#e8eef6;background:#14212bd0;border:1px solid #6a838b;border-radius:10px;pointer-events:none}

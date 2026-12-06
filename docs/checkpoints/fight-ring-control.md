@@ -18,3 +18,10 @@ touch observed 1.03 m of reverse travel, 0.56 m rival follow, both guards, and
 separate jab/cross on mitts. Burst is four faster jabs; three clean contacts
 produce one short stagger. Super Punch uses its existing health and charge gate
 plus 58% of scheduled fight time; no changes to its contact or KO choreography.
+
+Visual revision: the four individual round keys were rejected. They are now
+quarters in a single radial housing with a recessed hub and distinct glyphs.
+City move/camera use related graphite housings and identification glyphs.
+No City gesture dimensions, JS or sensitivity changed. The exact browser
+checks cover the combat wedges and native dual-touch into the existing city
+movement and camera paths.

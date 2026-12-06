@@ -111,13 +111,27 @@
   // GOTR-0088: the Finisher ("Sunday Punch" — a move name, Latin in every language) above Burst.
   const finisher=make('button','fp-finisher');finisher.type='button';finisher.hidden=true;finisher.dir='ltr';const finName=make('span','fp-finisher-name');finName.textContent='Super Punch';const finKey=make('kbd','fp-key');finKey.textContent='F';finKey.setAttribute('aria-hidden','true');finisher.append(finName,finKey);
   skills.append(finisher,burstSlot,chips);let finReadyAt=null;
-  const arc=make('div','fp-arc'),buttons={};
-  for(const id of ['uppercut','guard','hook','straight','jab','cross']){
+  const arc=make('div','fp-arc'), strikeFace=make('div','fp-strike-face'), strikeHub=make('span','fp-strike-hub'), buttons={};
+  strikeHub.setAttribute('aria-hidden','true');
+  arc.append(strikeFace,strikeHub);
+  const punchGlyph={
+   jab:'<path d="M3 12h12m-4-4 4 4-4 4"/><circle cx="20" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
+   cross:'<path d="M4 17 17 7m-6 0h6v6"/><path d="M3 12l4-3" opacity=".50"/>',
+   hook:'<path d="M4 17a8 8 0 0 1 15-5m-5-1 5 1 1-5"/>',
+   uppercut:'<path d="M4 19c9 0 12-3 12-12m-5 4 5-5 5 5"/>'
+  };
+  for(const id of ['uppercut','jab','cross','hook','straight','guard']){
    const b=make('button','fp-btn');b.type='button';b.dataset.pad=id;const label=make('span','fp-label');label.dir='auto';
-   if(id==='guard'){const icon=make('span','fp-icon');icon.innerHTML=SHIELD;b.append(icon,label);}
-   else{const handsRow=make('span','fp-hands');handsRow.setAttribute('aria-hidden','true');for(const h of ['lead','rear']){const dot=make('i');dot.dataset.hand=h;handsRow.append(dot);}b.append(label,handsRow);}
-   const key=make('kbd','fp-key');key.textContent=KEYS[id];key.setAttribute('aria-hidden','true');b.append(key);
-   arc.append(b);buttons[id]={b,label};
+   const surface=make('span','fp-strike-ink');
+   if(punchGlyph[id]){
+    const icon=make('span','fp-strike-glyph');icon.setAttribute('aria-hidden','true');
+    icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">'+punchGlyph[id]+'</svg>';
+    surface.append(icon);
+   }
+   if(id==='guard'){const icon=make('span','fp-icon');icon.innerHTML=SHIELD;surface.append(icon,label);}
+   else{const handsRow=make('span','fp-hands');handsRow.setAttribute('aria-hidden','true');for(const h of ['lead','rear']){const dot=make('i');dot.dataset.hand=h;handsRow.append(dot);}surface.append(label,handsRow);}
+   const key=make('kbd','fp-key');key.textContent=KEYS[id];key.setAttribute('aria-hidden','true');surface.append(key);b.append(surface);
+   (punchGlyph[id]?strikeFace:arc).append(b);buttons[id]={b,label};
   }
   right.append(skills,arc);pad.append(left,right);stage.append(pad);
 

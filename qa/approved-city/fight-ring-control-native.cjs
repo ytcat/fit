@@ -22,10 +22,22 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{ser
    e.cameraDirector.place(e.cameraDirector.follow(0,true));fighterPad.paint(true);
   });
   await wait(()=>app.engine.arena.fightView.controlTravel&&fighterPad.shown);
-  const palette=await p.locator('#fighterPad .fp-btn:visible').evaluateAll(nodes=>nodes.map(n=>[n.dataset.pad,getComputedStyle(n).getPropertyValue('--fp-c').trim(),n.getBoundingClientRect().width]));
-  assert.deepEqual(palette.map(x=>x[0]).sort(),['cross','hook','jab','uppercut']);
-  assert.equal(new Set(palette.map(x=>x[1])).size,4);assert.ok(palette.every(x=>x[2]>=44));
-  if(process.env.GOTR_FIGHT_PNG)await p.screenshot({path:process.env.GOTR_FIGHT_PNG,timeout:120000});
+  for(const [width,height] of [[393,852],[320,650],[667,375]]){
+   await p.setViewportSize({width,height});
+   await wait(w=>innerWidth===w&&fighterPad.shown,width);
+   const box=await p.locator('#fighterPad .fp-strike-face').evaluate(face=>{
+    const pad=face.closest('#fighterPad'),arc=face.parentElement,ring=arc.getBoundingClientRect(),d=pad.querySelector('.fp-dpad').getBoundingClientRect();
+    return {arc:{left:ring.left,right:ring.right,bottom:ring.bottom},dRight:d.right,round:getComputedStyle(arc).borderRadius,
+     buttons:[...face.querySelectorAll('button')].filter(n=>!n.hidden).map(n=>{const r=n.getBoundingClientRect(),label=n.querySelector('.fp-label');return [n.dataset.pad,getComputedStyle(n).getPropertyValue('--fp-c').trim(),r.width,
+      document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('button')===n,label.scrollWidth<=label.clientWidth+1];})};
+   });
+   assert.deepEqual(box.buttons.map(x=>x[0]).sort(),['cross','hook','jab','uppercut']);
+   assert.equal(new Set(box.buttons.map(x=>x[1])).size,4);
+   assert.ok(box.buttons.every(x=>x[2]>=44&&x[3]&&x[4]),JSON.stringify({width,height,box}));
+   assert.ok(box.round==='50%'&&box.dRight<box.arc.left&&box.arc.right<=width&&box.arc.bottom<=height,JSON.stringify({width,height,box}));
+   if(width===393&&process.env.GOTR_FIGHT_PNG)await p.screenshot({path:process.env.GOTR_FIGHT_PNG,timeout:120000});
+  }
+  await p.setViewportSize({width:393,height:852});
   await p.evaluate(()=>{const r=app.engine.renderer;r.render=()=>{};r.compile=()=>{};});
   const cdp=await p.context().newCDPSession(p);
   const pointer=async(k)=>p.locator('#fighterPad .fp-dpad').evaluate((n,k)=>{const r=n.getBoundingClientRect(),d={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]}[k];return{x:r.x+r.width*(.5+.30*d[0]),y:r.y+r.height*(.5+.30*d[1]),id:1};},k);

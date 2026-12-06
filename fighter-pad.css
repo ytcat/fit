@@ -147,19 +147,57 @@ body.fighter-pad-on[data-fighter-pad=portrait] #burstTip,body.fighter-pad-on[dat
 /* Slip (up) and Duck (down) are the defences: blue like their combo chips and the pressed D-pad */
 .fp-arrow[data-dir=up]:not([data-pressed=true]) .fp-ink svg,.fp-arrow[data-dir=down]:not([data-pressed=true]) .fp-ink svg,.fp-arrow[data-dir=up]:not([data-pressed=true]) .fp-cap,.fp-arrow[data-dir=down]:not([data-pressed=true]) .fp-cap{color:#5b9bff}
 
-/* Four equally spaced, thumb-sized targets with fixed approach colors. */
+/* One strike compass, with the same machined housing and raised keys as the D-pad. */
 .fp-btn[hidden]{display:none}
-.fighter-pad[data-split=true] .fp-btn {
- width:calc(59px*var(--u));height:calc(59px*var(--u));
- color:#fff;background:radial-gradient(circle at 50% 24%,rgb(255 255 255/.12),transparent 48%),linear-gradient(170deg,var(--fp-fill),#121822 120%);
- box-shadow:inset 0 0 0 calc(2px*var(--u)) var(--fp-c),inset 0 2px 1px rgb(255 255 255/.18),0 5px 12px rgb(0 0 0/.45);
+.fp-strike-face,.fp-strike-ink{display:contents}
+.fp-strike-glyph,.fp-strike-hub{display:none}
+.fighter-pad[data-split=true] .fp-arc {
+ --strike-size:calc(142px*var(--u));width:var(--strike-size);height:var(--strike-size);
+ border-radius:50%;
+ background:radial-gradient(130% 85% at 48% 12%,rgb(255 255 255/.2),transparent 62%),linear-gradient(160deg,#374151,#131a25 57%,#0b1019);
+ box-shadow:0 0 0 1px #586377,inset 0 2px 2px rgb(255 255 255/.19),inset 0 -5px 10px #080d14,0 8px 18px rgb(0 0 0/.52);
 }
-.fighter-pad[data-split=true] [data-pad=jab]{right:calc(72px*var(--u));bottom:calc(5px*var(--u));--fp-c:#36ddd0;--fp-fill:#146c67}
-.fighter-pad[data-split=true] [data-pad=cross]{right:calc(5px*var(--u));bottom:calc(5px*var(--u));--fp-c:#ba94ff;--fp-fill:#6342a2}
-.fighter-pad[data-split=true] [data-pad=hook]{right:calc(72px*var(--u));bottom:calc(72px*var(--u));--fp-c:#ff9f45;--fp-fill:#99461b}
-.fighter-pad[data-split=true] [data-pad=uppercut]{right:calc(5px*var(--u));bottom:calc(72px*var(--u));--fp-c:#ffcf57;--fp-fill:#806015}
-.fighter-pad[data-split=true] .fp-btn:is([data-pressed=true],[data-active=true]) {
- box-shadow:inset 0 0 0 3px var(--fp-c),0 0 14px var(--fp-c);
+.fighter-pad[data-split=true] .fp-arc::before {
+ content:'';position:absolute;inset:calc(6px*var(--u));border-radius:50%;
+ background:#090f17;box-shadow:inset 0 2px 7px #020509,0 1px 0 rgb(255 255 255/.16);pointer-events:none;
 }
-.fighter-pad[data-split=true] .fp-hands i{--gr-accent-text:var(--fp-c)}
+.fighter-pad[data-split=true] .fp-strike-face {
+ position:absolute;inset:calc(11px*var(--u));display:grid;grid-template:1fr 1fr / 1fr 1fr;
+ gap:calc(4px*var(--u));transform:rotate(45deg);
+}
+.fighter-pad[data-split=true] .fp-strike-face .fp-btn:not([hidden]) {
+ position:relative;inset:auto;width:100%;height:100%;min-width:0;min-height:0;
+ display:block;transform:none;overflow:hidden;touch-action:none;
+ border:0;color:var(--fp-c);
+ background:linear-gradient(135deg,var(--fp-bias),#242f3e 54%,#161f2d);
+ box-shadow:inset 0 0 0 1px rgb(255 255 255/.13),inset 0 2px 1px rgb(255 255 255/.09),inset 0 -3px 6px rgb(0 0 0/.42);
+}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=uppercut]{grid-area:1 / 1;border-radius:100% 0 0 0;--fp-c:#ffcf57;--fp-bias:#65502a}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=cross]{grid-area:1 / 2;border-radius:0 100% 0 0;--fp-c:#ba94ff;--fp-bias:#473c71}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=jab]{grid-area:2 / 1;border-radius:0 0 0 100%;--fp-c:#36ddd0;--fp-bias:#1e605d}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=hook]{grid-area:2 / 2;border-radius:0 0 100% 0;--fp-c:#ff9f45;--fp-bias:#5f422d}
+.fighter-pad[data-split=true] .fp-strike-face .fp-btn:is([data-pressed=true],[data-active=true]):not([hidden]) {
+ background:linear-gradient(145deg,var(--fp-bias),color-mix(in srgb,var(--fp-c) 52%,#172233));
+ box-shadow:inset 0 0 0 1px var(--fp-c),inset 0 -4px 10px rgb(0 0 0/.3);
+}
+.fighter-pad[data-split=true] .fp-strike-face .fp-btn:focus-visible{outline:0;box-shadow:inset 0 0 0 2px #fff}
+.fighter-pad[data-split=true] .fp-strike-ink {
+ display:flex;position:absolute;inset:0;align-items:center;justify-content:center;
+ flex-direction:column;gap:calc(2px*var(--u));transform:rotate(-45deg);pointer-events:none;
+}
+.fighter-pad[data-split=true] .fp-strike-glyph{display:block;width:calc(17px*var(--u));height:calc(17px*var(--u));filter:drop-shadow(0 1px 0 #0a111a)}
+.fp-strike-glyph svg{display:block;width:100%;height:100%}
+.fighter-pad[data-split=true] .fp-strike-ink .fp-label{max-width:none;color:#f3f6fa;font-size:calc(9.4px*var(--u));font-weight:800;text-shadow:0 1px 2px #05080c}
+.fighter-pad[data-split=true] .fp-strike-ink .fp-hands i{width:calc(3px*var(--u));height:calc(3px*var(--u));--gr-accent-text:var(--fp-c)}
+.fighter-pad[data-split=true] .fp-strike-ink .fp-key{position:static;min-width:12px;height:12px;font-size:8px;line-height:10px;opacity:.8}
+.fighter-pad[data-split=true] .fp-strike-hub {
+ position:absolute;display:block;left:50%;top:50%;width:22%;height:22%;
+ transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;
+ background:radial-gradient(circle at 50% 28%,#354252,#151f2c 65%,#0a1019);
+ box-shadow:0 0 0 calc(3px*var(--u)) #0a0f17,inset 0 1px 0 #5e687c,inset 0 -2px 5px #090e17;
+}
+.fighter-pad[data-split=true] .fp-strike-hub::after {
+ content:'';position:absolute;inset:35%;transform:rotate(45deg);border-radius:2px;
+ background:#a1aec1;box-shadow:0 0 0 1px #1a2534,0 0 7px rgb(159 183 219/.38);
+}
 .fp-arrow[data-blocked=true]{box-shadow:inset 0 0 0 2px #9fd3ff,0 0 12px rgb(159 211 255/.75)}
