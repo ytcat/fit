@@ -68,8 +68,9 @@ for im in bpy.data.images:
     if s and im.size[0] > s:
         im.scale(s, s)
         print('scaled', im.name, s)
+bpy.data.objects.remove(bpy.data.objects['Wolf_FurCards'])
 sys.path.insert(0, W); import game_tone
-game_tone.run(bpy.data.objects['Wolf'].data, {n: bpy.data.images[n] for n in ('col_h10.png', 'col10.png', 'orm.png', 'handfur.png', 'furcard.png')})
+game_tone.run(bpy.data.objects['Wolf'].data, {n: bpy.data.images[n] for n in ('col_h10.png', 'col10.png', 'orm.png', 'handfur.png')})
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_image_format='JPEG', export_image_quality=int(os.environ.get('Q', 82)), export_yup=True, export_animations=True,
                           export_animation_mode='NLA_TRACKS', export_morph=True, export_morph_normal=False, export_skins=True, export_frame_range=False, export_force_sampling=True,
                           export_tangents=False)

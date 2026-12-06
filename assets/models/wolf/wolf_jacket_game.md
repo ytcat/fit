@@ -1,12 +1,12 @@
 # wolf_jacket_game.glb - integration note
 
-Game build of the realistic wolf in his leather jacket (v11 art, game palette). 5.78 MB, 42,280 triangles.
-Built by `pipeline/jacket_body/game_build.py` from `anim.blend` (the same source as `wolf_jacket_rigged.glb`, which is unchanged). `game_tone.py` (with `game_raster.py`) then repaints for the game camera: charcoal fur (sRGB median 0.33) with lighter grey muzzle sides, cheeks, throat and chest (0.62, slightly warm), black leather lifted to about 0.15 sRGB with grain, jacket roughness about 0.50, trousers about 0.66, gloves base 0.028 and roughness 0.52. Only the game GLB has this palette.
+Game build of the realistic wolf in his leather jacket (v11 art, game palette). 5.14 MB, 35,910 triangles.
+Built by `pipeline/jacket_body/game_build.py` from `anim.blend` (the same source as `wolf_jacket_rigged.glb`, which is unchanged). `game_tone.py` (with `game_raster.py`) then repaints for the game camera: charcoal fur (sRGB median 0.33) with lighter grey muzzle sides, cheeks, throat and chest (0.62, slightly warm), black leather lifted to about 0.15 sRGB with grain, jacket roughness about 0.50, trousers about 0.66, gloves base 0.028 and roughness 0.52. The head/neck colour is de-mottled (large blotches damped, fine strokes kept), the muzzle is lighter than the forehead, the chest light fades out under the lapels, and the ruff fur cards are left out (collar texels under the chin are painted as fur instead). Only the game GLB has this palette.
 
 ## Contents
 - Scene root: `Armature` (one skin, 53 joints). Meshes, all skinned to it:
   `Wolf` (glTF mesh `body`, 26,064 tris, materials `wolf` body/jacket/trousers, `wolf_head`, `mouth`),
-  `Wolf_FurCards` (6,370 tris, alpha MASK neck ruff), `Wolf_Gloves` (5,280), `Wolf_Chain` (3,306, gold metal), `Wolf_Tail` (1,260).
+  `Wolf_Gloves` (5,280), `Wolf_Chain` (3,306, gold metal), `Wolf_Tail` (1,260).
 - Joints: Hips Spine Chest Neck Head Jaw; Shoulder/UpperArm/Forearm/Hand .L/.R; per hand Fingers1-3 (middle), Index1-3, Ring1-3, Pinky1-3, Thumb1-2; Tail1-5; UpLeg/LowLeg/Foot .L/.R.
   three.js strips the dots in node names (`Foot.L` -> `FootL`).
 - Face morphs on `Wolf`: Blink, Smile, Frown, MouthWide, MouthO, BrowUp, BrowInnerUp, BrowDown, EyeWide. Jaw is a bone (`Jaw`).
