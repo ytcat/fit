@@ -3,7 +3,7 @@ import bpy, bmesh, sys, numpy as np, math
 from mathutils import Vector
 W = '/home/user/wolf/ai/jk/'
 TRIS = int(sys.argv[1]) if len(sys.argv) > 1 else 60000
-XC = 0.0                                   # generated mesh is off-centre in x
+XC = 0.018                                   # generated mesh is off-centre in x
 bpy.ops.wm.open_mainfile(filepath=W + 'stage.blend')
 sc = bpy.context.scene
 o = bpy.data.objects['body']; me = o.data

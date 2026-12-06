@@ -43,3 +43,13 @@ Method for clothes changed to generated garments (work folder `/home/user/garm`,
 
 - Fourth pass, lion (version 7): committed. Open: hoodie sleeve/body web under the arm (a cut gave spikes; regenerate the hoodie with arms away from the body), waistband edge. Wolf fourth pass: see next line when done.
 - Fourth pass, wolf (version 7): committed. Open: jeans plain with patch outlines, ragged tear beside the tail root in Cross, jacket grain only in colour.
+
+## Fifth pass, wolf in his jacket as one body (version 8)
+
+The owner rejected the fitted-on garments, so the jacket outfit was generated as a single dressed body, the way the alligator was made. Work folder `/home/user/wolf/ai/jk` (holds the owner's pictures `front.png`, `hi_front.png`; never commit them). Scripts copied to `assets/models/wolf/pipeline/jacket_body/`.
+
+- Shape: `gen_shape.py hunyuan3d-dit-v2-mv 50 512 raw_front512.glb front=front.png` (front view only, no side view was made) -> `decode.py` (VAE only, FlashVDM, octree 512; 640 runs out of memory at about 14 GB) -> `prep2.py` (300k faces, UVs, position/normal/AO bakes).
+- Texture: `project.py` (front picture, `WB=0` so the lapels are not mirrored onto the back) -> `texfix.py` (material labels jacket/pants/fur/glove/gold, synthetic leather or fur where the picture is unseen or grazing, roughness and metal per label) -> `finish2.py`.
+- Rig and clips: `run_all.sh` = `rig_jk.py` (wolf skeleton from `joints.json`, v7 mouth cut, lining, tongue, teeth, face morphs) -> `dress_jk.py` (tail) -> `anim_jk.py` (lion retarget, wrist flex 50 degrees, hands 6 cm forward, `SNR=0.22` so gloves clear the face).
+- Output: `wolf_jacket_rigged.glb` / `.fbx`, `wolf_jacket_static.glb`. Checks `assets/models/wolf/checks/v8_jacket_*.jpg`.
+- Faults seen in the checks: hands are rigid open gloves with no finger bones (25 bones, fist clips do nothing); in Guard and Cross the gloves cover or touch the muzzle; tail root sits against the pants under the jacket hem, with no opening; back of jacket and pants are plain and inferred; hard fur/jacket line and collar ridge at the back of the neck; lumpy gold chain; dark smudges and a pale fur patch on the neck from the picture; ragged spots on the inner lapel edge; small dark dent on the lower back of the jacket; pale spots on the side of the head; soft face with a short muzzle; thin line of teeth in the closed mouth from the side; paw tops partly brown; Blender reports the mesh as not valid at export.

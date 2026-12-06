@@ -42,6 +42,13 @@ if os.environ.get('KEYS'):
 if os.environ.get('HIDE'):
     for n in os.environ['HIDE'].split(','):
         if n in bpy.data.objects: bpy.data.objects[n].hide_render = True
+if os.environ.get('EMIT'):
+    for m in bpy.data.materials:
+        if not m.use_nodes: continue
+        nt = m.node_tree; tex = [n for n in nt.nodes if n.type == 'TEX_IMAGE' and n.image and n.image.colorspace_settings.name != 'Non-Color']
+        outn = [n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL']
+        if tex and outn:
+            em = nt.nodes.new('ShaderNodeEmission'); nt.links.new(tex[0].outputs['Color'], em.inputs['Color']); nt.links.new(em.outputs[0], outn[0].inputs['Surface'])
 H = sc.render.resolution_y
 t = np.linspace(0, 1, H)[:, None, None]
 grad = (np.array((0.86, 0.87, 0.89)) * (1 - t) + np.array((0.46, 0.48, 0.52)) * t) * np.ones((1, res, 1))
