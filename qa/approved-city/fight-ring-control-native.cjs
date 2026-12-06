@@ -22,6 +22,17 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{ser
    e.cameraDirector.place(e.cameraDirector.follow(0,true));fighterPad.paint(true);
   });
   await wait(()=>app.engine.arena.fightView.controlTravel&&fighterPad.shown);
+  const artwork=await p.evaluate(async()=>{
+   const keys=[...document.querySelectorAll('#fighterPad .fp-face .fp-arrow,#fighterPad .fp-strike-face .fp-btn:not([hidden])')];
+   return Promise.all(keys.map(async key=>{
+    const name=key.dataset.dir||key.dataset.pad,style=getComputedStyle(key,'::before').backgroundImage;
+    const img=new Image();img.src=new URL('assets/controls/fight/'+name+'.webp',location.href);
+    await img.decode();
+    return {name,width:img.naturalWidth,height:img.naturalHeight,attached:style.includes('/assets/controls/fight/'+name+'.webp')};
+   }));
+  });
+  assert.equal(artwork.length,8,'four directions and four punches have bitmap art');
+  assert.ok(artwork.every(x=>x.attached&&x.width===168&&x.height===168),JSON.stringify(artwork));
   if(process.env.GOTR_FIGHT_PNG)await p.screenshot({path:process.env.GOTR_FIGHT_PNG,timeout:120000});
   await p.evaluate(()=>{const r=app.engine.renderer;r.render=()=>{};r.compile=()=>{};});
   const cdp=await p.context().newCDPSession(p);

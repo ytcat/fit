@@ -16,6 +16,8 @@ urls+=['./assets/characters/fang/fang-head.glb?v=2026112402','./assets/character
 urls+=['./assets/characters/rourke/rourke-fit.bin.gz?v=2026120303','./assets/adventure/delivery/lion-stocktake-cartons.webp','./assets/adventure/champion-gallery.webp?v=20261201ChampionGallery1','./assets/adventure/kai-roo-campaign.webp?v=20261201Kai1']
 # Compact Blender-baked Fair controls use the same URLs as the game UI.
 urls+=['./assets/adventure/fair-controls/boxing-back.webp','./assets/adventure/fair-controls/boxing-power.webp','./assets/fair/high-striker-medallion.webp']
+# Blender-rendered fight controller artwork. Keep real touch controls offline.
+urls+=['./'+str(p.relative_to(root)) for p in sorted((root/'assets/controls/fight').glob('*.webp'))]
 # Approved stalls are part of the optional offline pack. Larger city assets stay on-demand.
 urls+=['./'+str(p.relative_to(root)) for p in sorted((root/'assets/street/city-review/market-stalls-v1').glob('*.glb'))]
 urls+=['./assets/adventure/dock-weathered-pine.webp']

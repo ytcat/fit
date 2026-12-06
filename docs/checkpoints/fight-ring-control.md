@@ -26,3 +26,13 @@ frame; each strike keeps its distinct color, icon and label. The City controller
 are a separate treatment: thin round rim, a beveled thumb knob and four
 decorative directional marks, inspired by the user’s City reference. Preserve
 City gesture dimensions and sensitivity. Use actual in-game visual evidence.
+
+## Current art direction
+The December 6 reference supersedes the earlier rectangular punch mockups and
+the owner's earlier objection to that circular enclosure: four separate round
+punch faces without an enclosing outline, four faceted directions, equal
+cluster footprints. Original Blender geometry and materials reproduce the
+sculpted titanium, graphite and pigmented ceramic surfaces; the render script
+is `scripts/authoring/fight-controller-blender.py`. Eight alpha WebPs total
+27,496 bytes, with native touch regions, labels and input unchanged. No 3D
+context is added to the HUD. City controllers are not changed by this pass.
