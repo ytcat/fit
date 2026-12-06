@@ -617,7 +617,7 @@
       for (let attempt = 0; attempt < 2; attempt++) {
         if (!currentBout(r) || window.StoryScenes?.playing) return;
         try {
-          if (await F.open(attempt || (fresh&&appleTouch) ? { ...opts, quality: 'low' } : opts)) {
+          if (await F.open(attempt ? { ...opts, quality: 'low' } : opts)) {
             if (currentBout(r)) { run = null; pendingAfter = false; rg().activity = false; }
             return;
           }
