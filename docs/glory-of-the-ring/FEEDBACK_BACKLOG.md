@@ -1519,3 +1519,19 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Status** Candidate for DEV 2.20.1 in [PR #87](https://github.com/ytcat/fit/pull/87).
 - **Reproduction** Mute game audio and open a carton. A native touch still creates an audio oscillator because the delivery reads a retired mute flag.
 - **Acceptance** A carton tap creates no audio while the shared audio engine is muted. Unmuting restores its cue.
+
+### GOTR-0170 — Fight arrows, four punch controls and progressive defence training
+
+- **Opened:** 2026-12-06 · **Status:** IN PROGRESS
+- **Owner report:** the left/right arrows do not move the boxer across the ring; the rival should follow. Give the four punches each a unique colour and expose Jab and Cross separately also in the training sequence.
+- **Acceptance:** in live matches, left/right translate the player in screen directions, within the playable area; opponent follows without teleporting or stacking. Up guards the head and down guards low. Four distinct named and coloured punches. Story drills progress from individual punches to defence to mixed combinations; speed bag, rope and exact-hand Academy lessons retain their specialist input. Verify actual phone-size touch and in-game poses before release.
+
+### GOTR-0171 — Burst rapid jabs and later Super Punch
+
+- **Opened:** 2026-12-06 · **Status:** IN PROGRESS
+- **Owner report:** Burst is unclear. It should be a fast jab sequence that can briefly stagger if it connects. Super Punch currently ends fights too early.
+- **Acceptance:** four real quick jabs through the contact solver, brief stagger only after three clean contacts in one Burst, no automatic KO or scoring bonus, and Super Punch unavailable before 58% of scheduled fight time even when health and meter are ready. Keep the existing health and full-meter requirements.
+
+- **Visual follow-up (20:48 UTC):** the 2×2 independent circles were rejected. Use the left D-pad as the reference for a unified strike compass. Use the same graphite/recessed style for the two City joysticks without changing inputs.
+
+- **Latest visual direction (20:52–20:53 UTC):** reject the enclosing radial fight pad as well. Both fight clusters must be the same size and use a PlayStation-style cross and diamond. For the City, use the provided thin-ring joystick reference with four subtle directional marks, recolored to the game palette.
