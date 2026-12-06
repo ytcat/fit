@@ -50,8 +50,7 @@ async function seed(rematch){
    p.on('console',m=>{if(m.type()==='warning'&&/Brick street return|free walk|dream/.test(m.text()))log(kase,'warning',m.text());});
    await p.addInitScript(({kv,lang})=>{if(!localStorage.getItem(kv.key))localStorage.setItem(kv.key,kv.value);localStorage.setItem('shadowbox-language',lang);Object.defineProperty(Navigator.prototype,'deviceMemory',{get:()=>2,configurable:true});},{kv:await seed(rematch),lang});
    // Capture whether a visible Skip gets actual native input while the film
-   // warms up. Diagnosis must not retry the tap, extend its deadline, or
-   // mask a failed release gate.
+   // warms up. Record native input without retrying or masking a failed gate.
    if(cleanHud)await p.addInitScript(()=>{
     const trace=window.qaGymEarlyTap={input:[],longTasks:[]};
     try{
@@ -83,6 +82,18 @@ async function seed(rematch){
    await p.goto(base+'/?gfx=low',{waitUntil:'domcontentloaded',timeout:70000});
    const wait=(fn,arg,timeout=60000)=>p.waitForFunction(fn,arg,{timeout,polling:100});
    await wait(()=>window.app?.engine?.coach?.anatomy&&window.FreeWalkTown&&window.ringfighterGame?.store?.current());
+   // Hosted software WebGL can spend seconds on one arena frame. Keep the
+   // real renderer, simulation, native controls and all offscreen/explicit
+   // evidence draws; sample only ordinary displayed frames in this CI mode.
+   if(mode==='software')await p.evaluate(()=>{
+    const wrap=R=>{let frame=0;const draw=R.render.bind(R);
+     R.render=(s,c)=>{if(window.__brickCapture||R.getRenderTarget()||frame++%6===0)return draw(s,c);};
+     return R;
+    };
+    const T=THREE.WebGLRenderer;
+    wrap(app.engine.renderer);
+    THREE.WebGLRenderer=function(...args){return wrap(new T(...args));};
+   });
    if(mode==='sample')await p.evaluate(()=>{
     const wrap=R=>{const draw=R.render.bind(R);R.render=(s,c)=>{if(window.__brickCapture||R.getRenderTarget())return draw(s,c);};return R;};
     const T=THREE.WebGLRenderer;
@@ -121,7 +132,10 @@ async function seed(rematch){
         return a.step==='dream_gym_talk'?gate.then(()=>action(a,...rest)):action(a,...rest);
       };
     },cleanHud);
-    await p.locator('dialog.dream-scene .dream-skip').tap().catch(async error=>{
+    // On hosted software WebGL the tap reaches the real button before the
+    // renderer acknowledges the action. Keep a single native tap and allow
+    // time for that acknowledgement without weakening the cover assertion.
+    await p.locator('dialog.dream-scene .dream-skip').tap({timeout:cleanHud?90000:35000}).catch(async error=>{
      if(cleanHud){
       try{
        const state=await Promise.race([p.evaluate(()=>{

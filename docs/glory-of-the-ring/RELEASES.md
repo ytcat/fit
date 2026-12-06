@@ -7,6 +7,7 @@ v1.0 is the build found on 2026-11-10 before this series (`180ecef`). Times are 
 
 | Version | Published | Commit | What changed |
 |---|---|---|---|
+| v2.22.24 | DEV candidate | Fair homecoming recovery | A saved arrival after the Fair resumes the gym film and morning mitts instead of returning to the street. Existing film, walk, purchases and progression rules preserved. |
 | v2.22.23 | DEV candidate | Bruno delivery recovery | Reload or Continue after delivering the paid bag returns to the gym film or the unlocked drill, not the street. No extra purchase, progress credit or change to animation. |
 | v2.22.22 | 2026-12-05 (DEV candidate) | East Quay materials | Approved Blender-baked pier boards, localized animated ripples and edge foam. No story, collision or vessel-route changes. |
 | v2.22.21 | 2026-12-05 (DEV candidate) | Bus aisle clearance | The story coach mounts its real handrails along the seat edges. Aryeh and the camera clear the poles at the same walking pace. |
