@@ -259,7 +259,7 @@ async function seed(rematch){
      });
      const oldLog=await p.evaluate(()=>fighterPad.log.length);
      await punch.tap();
-     await wait(n=>window.fighterPad.log.slice(n).some(r=>r.control==='straight'&&r.ok),oldLog,8000);
+     await wait(n=>window.fighterPad.log.slice(n).some(r=>r.control==='jab'&&r.id==='jab'&&r.ok),oldLog,8000);
      if(mode!=='logic')await p.screenshot({path:path.join(out,'old-bag-practice.png')});
     }
     assert.deepEqual(errors,[]);results.push({kase,...state});log(kase,'stayed in gym; next opened real delivery');await p.close();continue;
