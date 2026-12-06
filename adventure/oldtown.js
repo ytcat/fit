@@ -442,6 +442,7 @@
   async function finishRun() {
     const r = run; if (!r || r.ended) return; r.ended = true; r.ui?.root.remove(); document.getElementById('advCalls')?.remove(); document.body.classList.remove('adv-calling');
     const store = r.ctx.store, before = A().statPoints(store.game()), res = await careerAction(store,{ type: 'adventure', adventure: 'mission', missionId: r.id, measured: { [r.mission.metric]: r.value } });
+    if(!currentBout(r))return; // a save may finish after Home or a different profile
     const after = A().statPoints(store.game()), w = W();
     if (!res.ok) toast(w.err + res.error, 'bad');
     else {
@@ -450,12 +451,12 @@
     }
     stamp();
     window.dispatchEvent(new CustomEvent('adventure-mission-result', { detail: { missionId: r.id, value: r.value, result: res } }));
-    afterRun(r.id, { stars: res.ok ? res.stars : 0 });
+    afterRun(r, { stars: res.ok ? res.stars : 0 });
   }
 
   function begin(ctx, id) {
     const mission = A().missions.find(m => m.id === id), def = DEFS[id]; if (!mission || !def) return false;
-    cleanup(); run = { id, mission, def, ctx, value: 0, target: mission.thresholds[2], ended: false };
+    cleanup(); run = { id, mission, def, ctx, profileId:ctx.store.current()?.id, value: 0, target: mission.thresholds[2], ended: false };
     if (def.calls && window.CallCore) run.caller = new window.CallCore.CallDrill(def.calls, { time: def.duration });
     hook(); strip(run); paintStrip(); paintCalls(); return true;
   }
@@ -974,13 +975,20 @@
     }
     if (d0 && d0.kind === 'scene') { return S ? S.play(d0.scene, { onDone: res => { if(!res?.replaced&&!(id==='bag_drill'&&res?.error)) void coverWhile(()=>sceneDone(id,res)); } }) : false; }
     if (!begin(ctx, id)) return;
-    const d = run.def, e = window.app.engine;
+    const active=run, d = active.def, e = window.app.engine;
     try {
-      await ctx.change({ type: 'venue', venueId: CH[chapterOfId(id)]?.venue || 'default' }); // the chapter's arena (Old Town gym, Market Row street)
+      const changed=await ctx.change({ type: 'venue', venueId: CH[chapterOfId(id)]?.venue || 'default' });
+      if(!currentBout(active))return;
+      if(changed===false)throw Error(W().noStart); // the chapter's arena (Old Town gym, Market Row street)
       if (d.kind === 'training') { window.BagBreak?.training?.(id === 'night_bag'); ctx.startTraining({ mode: d.mode, play: true, duration: d.duration, technique: d.technique }); if (!e.career.active) throw Error(W().noStart); }
       else if (d.kind === 'lesson') { const s2 = window.AcademyStage?.start(d.comboId); if (!s2?.ok) throw Error(s2?.error || W().noStart); }
-      else if (d.kind === 'fight') fightStart(ctx, d, run);
-    } catch (x) { const ui = run.ui; run.ended = true; ui?.txt && (ui.txt.textContent = x.message); setTimeout(() => { if (run?.ended) backToTown(); }, 1800); }
+      else if (d.kind === 'fight') fightStart(ctx, d, active);
+    } catch (x) {
+      if(!currentBout(active))return;
+      const ui=active.ui; active.ended=true;
+      if(ui?.txt)ui.txt.textContent=x.message;
+      setTimeout(()=>{if(currentBout(active)&&active.ended)backToTown();},1800);
+    }
   }
   // Older entry point (Next bar, tests, QA): a story step goes through its BEFORE beat when it is a story step.
   function start(ctx, id) { if (SF()?.find(id) && SF().playable(ctx.store.game(), id)) { if (!before(ctx, id)) launch(ctx, id); } else launch(ctx, id); }
@@ -1009,9 +1017,12 @@
     openMap(CH[chapterOfId(id)]?.pin, () => afterBeat(id, { stars: got || 0, coins: res?.mission?.pay || 0 }));
   }
   // A training step can end with a film (GOTR-0087: the old bag breaks) the first time it is finished; Skip goes straight on.
-  function afterRun(id, at) {
+  function afterRun(active, at) {
+    const id=active.id;
+    if(!currentBout(active))return;
     const S = window.StoryScenes, film = DEFS[id]?.after, first = !!film && at?.stars > 0 && !snaps[id]?.done && !!S && (S.sceneIds || []).includes(film);
     const go = () => {
+      if(!currentBout(active))return;
       pendingAfter = false;
       const firstPass = at?.stars > 0 && !snaps[id]?.done;
       if(firstPass && (id==='fight_prep'||id==='advanced_training') && walkOn()) return;
@@ -1021,7 +1032,7 @@
       if(id==='night_shadow'){cleanup();run=null;afterBeat(id,{...at,inGym:true});return;}
       openMap(CH[chapterOfId(id)]?.pin, () => afterBeat(id, at));
     };
-    pendingAfter = true; setTimeout(() => { if (first) { rg()?.close?.(); mark(film); S.play(film, { onDone: res=>{if(!res?.replaced)void coverWhile(go);} }); } else go(); }, first ? 700 : 1600);
+    pendingAfter = true; setTimeout(() => { if(!currentBout(active))return; if (first) { rg()?.close?.(); mark(film); S.play(film, { onDone: res=>{if(!res?.replaced)void coverWhile(go);} }); } else go(); }, first ? 700 : 1600);
   }
   // AFTER beat: the Coach reacts to the result (fail / 1-2 stars / 3 stars), the step's own line, the stars, level-up, what opened, and Next.
   function afterBeat(id, at = {}) {
