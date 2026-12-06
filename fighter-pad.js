@@ -103,6 +103,20 @@
   const pad=make('div','fighter-pad');pad.id='fighterPad';pad.dir='ltr';pad.hidden=true;pad.setAttribute('role','group');
   const left=make('div','fp-zone fp-left'),right=make('div','fp-zone fp-right');left.setAttribute('role','group');right.setAttribute('role','group');
   const dpad=make('div','fp-dpad'),face=make('div','fp-face'),hub=make('span','fp-hub'),arrows={};
+  // These silhouettes are boxing-game pictograms. Each button keeps its
+  // independent label and hit target; art never creates a second control.
+  const glove='<path d="M1 11V7.2h2l.5-2C4 2.4 6.8.5 10.8.5c4.6 0 7.2 2.6 7.2 6.2 0 3.9-2.6 6-6 6.4l-3.2.6-2.5-.8H3.5V11Z" fill="currentColor" stroke="#182532" stroke-width="1"/><path d="M4.3 7.3v5.3m2-7.9c2 .2 2.7 1.4 3.2 2.4" fill="none" stroke="#182532" stroke-width="1.15"/><path d="M10 2.5c3.2-.3 5.1 1 5.8 2.5" fill="none" stroke="#fff" opacity=".32" stroke-width="1.05"/>';
+  const mitt=(x,y,r=0,k=1)=>`<g transform="translate(${x} ${y}) rotate(${r}) scale(${k})">${glove}</g>`;
+  const pict=(path)=>`<svg class="fp-action-icon" aria-hidden="true" viewBox="0 0 32 29" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+  const torso='<path d="M7 27v-5c0-2 2-3.2 4.8-4.5m13.2 9.5v-5c0-2-2-3.2-4.8-4.5m.4-5.7c0 3.1-2.0 5.4-4.6 5.4s-4.6-2.3-4.6-5.4 2.1-5.4 4.6-5.4 4.6 2.3 4.6 5.4Z" opacity=".70"/>';
+  const step='<path d="M14 8h7l1 6c.2 1 1.1 1.4 2.1 1.9l3.8 1.4c1 .4 1.6 1.3 1.6 2.7H14l-1-3 1-9Z" fill="currentColor" stroke="#182532"/><path d="M17 11h4m-3 2.6h4m-7 5h12" stroke="#182532" stroke-width="1"/><path d="M3 22V11m-2 3 2-3 3 3" opacity=".4"/><path d="M4 25h23m-5-3 5 3-5 3"/>';
+  const directionGlyph={
+   right:pict(step),left:pict(`<g transform="translate(32 0) scale(-1 1)">${step}</g>`),
+   high:pict(torso+mitt(8,7,81,.56)+mitt(26,9,102,.56)),
+   body:pict(torso+mitt(6,14,24,.63)+mitt(25,20,157,.6)),
+   slip:pict(torso+'<path d="M11 5H4m3-3L4 5l3 3"/>'),
+   duck:pict(torso+'<path d="M26 6v7m-3-3 3 3 3-3"/>')
+  };
   for(const dir of ['up','right','left','down']){
    const b=make('button','fp-arrow');b.type='button';b.dataset.dir=dir;b.tabIndex=0;const ink=make('span','fp-ink'),cap=make('span','fp-cap');ink.innerHTML=CHEVRON;cap.dir='auto';ink.append(cap);b.append(ink);face.append(b);arrows[dir]={b,cap};
   }
@@ -114,17 +128,17 @@
   const arc=make('div','fp-arc'), strikeFace=make('div','fp-strike-face'), buttons={};
   arc.append(strikeFace);
   const punchGlyph={
-   jab:'<path d="M3 12h12m-4-4 4 4-4 4"/><circle cx="20" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
-   cross:'<path d="M4 17 17 7m-6 0h6v6"/><path d="M3 12l4-3" opacity=".50"/>',
-   hook:'<path d="M4 17a8 8 0 0 1 15-5m-5-1 5 1 1-5"/>',
-   uppercut:'<path d="M4 19c9 0 12-3 12-12m-5 4 5-5 5 5"/>'
+   jab:pict('<path d="M3 10h7m-8 5h9M5 20h6" opacity=".8"/>'+mitt(10,8,-4,1.04)),
+   cross:pict('<path d="m3 25 9-7m-9 1 6-5m1 12 7-6" opacity=".8"/>'+mitt(11,13,-28,1.06)),
+   hook:pict('<path d="M4 22C1 10 9 3 16 3m-4-2 4 2-3 3M5 17c1-4 4-7 7-8" opacity=".82"/>'+mitt(14,24,-69,.97)),
+   uppercut:pict('<path d="M5 25c11 1 17-5 18-16m-4 4 4-4 4 4M10 23c4-1 7-4 8-7" opacity=".8"/>'+mitt(7,17,-56,.96))
   };
   for(const id of ['uppercut','jab','cross','hook','straight','guard']){
    const b=make('button','fp-btn');b.type='button';b.dataset.pad=id;const label=make('span','fp-label');label.dir='auto';
    const surface=make('span','fp-strike-ink');
    if(punchGlyph[id]){
     const icon=make('span','fp-strike-glyph');icon.setAttribute('aria-hidden','true');
-    icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">'+punchGlyph[id]+'</svg>';
+    icon.innerHTML=punchGlyph[id];
     surface.append(icon);
    }
    if(id==='guard'){const icon=make('span','fp-icon');icon.innerHTML=SHIELD;surface.append(icon,label);}
@@ -319,7 +333,16 @@
 
     buttons.guard.b.setAttribute('aria-label',t.guard+' — '+t.hold);buttons.guard.b.title=t.guard+' — '+t.hold;
    }
-   text(arrows.up.cap,upGuard()?t.high:t.slip);text(arrows.down.cap,lowGuard()?t.low:t.roll);put(arrows.up.b,'aria-label',upGuard()?t.highFull:t.slipFull);put(arrows.down.b,'aria-label',lowGuard()?t.lowFull:t.rollFull);
+   const guardedHigh=upGuard(),guardedLow=lowGuard();
+   for(const [dir,kind] of [['up',guardedHigh?'high':'slip'],['down',guardedLow?'body':'duck'],['left','left'],['right','right']]){
+    const a=arrows[dir],art=split?kind:'legacy',ink=a.cap.parentElement;
+    if(a.b.dataset.glyph!==art){
+     put(a.b,'data-glyph',art);ink.innerHTML=split?directionGlyph[kind]:CHEVRON;ink.append(a.cap);
+    }
+   }
+   const names={en:['Head guard','Body guard'],he:['הגנת ראש','הגנת גוף'],ru:['Блок головы','Блок корпуса']}[app.lang]||['Head guard','Body guard'];
+   text(arrows.up.cap,guardedHigh?(split?names[0]:t.high):t.slip);text(arrows.down.cap,guardedLow?(split?names[1]:t.low):t.roll);
+   put(arrows.up.b,'aria-label',guardedHigh?t.highFull:t.slipFull);put(arrows.down.b,'aria-label',guardedLow?t.lowFull:t.rollFull);
    for(const dir of ['left','right']){const forward=stepFor(dir,facing)==='step_forward',a=arrows[dir];text(a.cap,bout?t[dir]:forward?t.forward:t.back);put(a.b,'aria-label',bout?t[dir]:forward?t.stepIn:t.stepOut);put(a.b,'data-step',bout?dir:forward?'in':'out');}
    const nextHand=hands.hand(now),active=split&&['jab','cross'].includes(b.input)?b.input:familyOf(b.input),flash=lastFlash&&now<lastFlash.until?lastFlash:null;
    for(const [id,{b:btn,label}] of Object.entries(buttons)){

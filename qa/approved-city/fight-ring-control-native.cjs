@@ -33,6 +33,12 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{ser
   });
   assert.equal(artwork.length,8,'four directions and four punches have bitmap art');
   assert.ok(artwork.every(x=>x.attached&&x.width===168&&x.height===168),JSON.stringify(artwork));
+  const legends=await p.evaluate(()=>[...document.querySelectorAll('#fighterPad .fp-face .fp-arrow,#fighterPad .fp-strike-face .fp-btn:not([hidden])')].map(k=>({
+   text:k.querySelector('.fp-cap,.fp-label').textContent,icon:k.querySelector('.fp-action-icon')?.innerHTML,
+   joined:getComputedStyle(k.parentElement,'::before').clipPath.startsWith('polygon')
+  })));
+  assert.deepEqual(legends.map(k=>k.text).sort(),['Body guard','Cross','Head guard','Hook','Jab','Left','Right','Uppercut']);
+  assert.ok(legends.every(k=>k.icon&&k.joined)&&new Set(legends.map(k=>k.icon)).size===8,'each action has its own pictogram, label and shared base');
   if(process.env.GOTR_FIGHT_PNG)await p.screenshot({path:process.env.GOTR_FIGHT_PNG,timeout:120000});
   await p.evaluate(()=>{const r=app.engine.renderer;r.render=()=>{};r.compile=()=>{};});
   const cdp=await p.context().newCDPSession(p);
@@ -81,7 +87,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{ser
    });
    assert.deepEqual(box.buttons.map(x=>x[0]).sort(),['cross','hook','jab','uppercut']);
    assert.equal(new Set(box.buttons.map(x=>x[1])).size,4);
-   const minKey=width===393?59:width===320?50:55;
+   const minKey=width===393?69:width===320?60:60;
    assert.ok(box.buttons.every(x=>x[2]>=minKey&&x[3]&&x[4])&&box.arrows.length===4&&box.arrows.every(x=>x[0]>=minKey&&x[1]),JSON.stringify({width,height,box}));
    assert.ok(box.round==='0px'&&Math.max(...box.sizes)-Math.min(...box.sizes)<.1&&box.dRight<box.arc.left&&box.arc.right<=width&&box.arc.bottom<=height,JSON.stringify({width,height,box}));
   }

@@ -42,3 +42,8 @@ targets are about 60px on a 393px display (minimum 51px at 320px), with the
 Blender art enlarged inside them and larger glyphs/labels. Portrait Burst and
 Super use a separate central lane so they don't cover the left/right touch
 targets. No City art or sensitivity change.
+
+The owner asked that the controls feel like one set rather than isolated
+buttons. Each cluster now has a matching shaped backplate, larger and
+closer keys, and original action-specific pictograms: footwork, head/body
+cover, and four different glove paths. Every key carries visible text.
