@@ -162,13 +162,15 @@ function knownPairs() {
       await page.waitForFunction(n=>document.querySelector('.gym-delivery-count')?.textContent===n+' / 12',index+1,{timeout:10000});
       if(index===5)await capture('delivery-mid-393.png');
     }
-    await dialog.getByRole('button',{name:'Continue',exact:true}).waitFor();
+    await dialog.locator('.gym-delivery-status').filter({hasText:'All gear sorted.'}).waitFor();
+    assert.equal(await dialog.getByRole('button',{name:'Continue',exact:true}).count(),0,'completed delivery cannot wait for Continue');
     assert.equal(await dialog.locator('button.gym-delivery-carton:visible').count(),0);
     assert.equal(await page.evaluate(()=>GameDomain.wallet(ringfighterGame.store.game()).coins),results[2]+15);
     assert.equal(await page.evaluate(()=>ringfighterGame.store.game().ledger.filter(t=>t.rule==='job-pay-v1').length),1);
     await capture('delivery-finish-393.png');
-    await dialog.getByRole('button',{name:'Continue',exact:true}).tap();
     await dialog.waitFor({state:'hidden'});
+    await page.waitForFunction(()=>StoryScenes.playing==='dream_night_training',null,{timeout:60000});
+    assert.equal(await page.locator('dialog.adv-dialog[open],#sfBeat').count(),0,'delivery flows directly into the actual night film, not the map or Next');
     assert.equal(await page.evaluate(()=>StoryFlow.state(ringfighterGame.store.game(),1).current.id),'night_shadow');
     assert.deepEqual(errors,[]);
     assert.ok(await page.evaluate(()=>stockReview.flapPath.some(([l,r,b,f])=>l>.12&&r<-.03&&Math.abs(l+r)>.05&&b===0&&f===0)),'normal motion: independent majors separate first, the tucked end flaps follow');
