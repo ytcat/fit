@@ -1,1 +1,4 @@
 - 12:07Z wolf: v11 fixes done (ruff, five-finger gloves, chain on chest); committing v11, then game build + in-game test left
+- 12:09Z wolf: v11 committed 3d6eb089; now building game GLB; left: in-game test, note, commit, report
+- 12:16Z wolf: game GLB built (5.24 MB, 42.3k tris) and tested in the docks fight; left: note, commit, push, report
+- 12:17Z wolf: game build + in-game frames + note committed and pushed to claude/kind-wright-xjli0v; nothing left but the report (art faults listed in the checkpoint doc)
