@@ -1,7 +1,7 @@
 # wolf_jacket_game.glb - integration note
 
-Game build of the realistic wolf in his leather jacket (v11 art). 5.24 MB, 42,280 triangles.
-Built by `pipeline/jacket_body/game_build.py` from `anim.blend` (the same source as `wolf_jacket_rigged.glb`, which is unchanged).
+Game build of the realistic wolf in his leather jacket (v11 art, game palette). 5.78 MB, 42,280 triangles.
+Built by `pipeline/jacket_body/game_build.py` from `anim.blend` (the same source as `wolf_jacket_rigged.glb`, which is unchanged). `game_tone.py` (with `game_raster.py`) then repaints for the game camera: charcoal fur (sRGB median 0.33) with lighter grey muzzle sides, cheeks, throat and chest (0.62, slightly warm), black leather lifted to about 0.15 sRGB with grain, jacket roughness about 0.50, trousers about 0.66, gloves base 0.028 and roughness 0.52. Only the game GLB has this palette.
 
 ## Contents
 - Scene root: `Armature` (one skin, 53 joints). Meshes, all skinned to it:
