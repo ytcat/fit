@@ -127,7 +127,7 @@
      }
    }});
    if(options.resumePosition&&!options.story&&!chapter1Return&&!first){
-     if(window.AdventureOldTown?.resumeFirstBrickStart?.() || window.AdventureOldTown?.resumeMarketEntry?.() || window.AdventureOldTown?.resumeBagEntry?.() || window.AdventureOldTown?.resumeFairHome?.() || resumePaidBag(F))return;
+     if(window.AdventureOldTown?.resumeFirstBrickStart?.() || window.AdventureOldTown?.resumeMarketEntry?.() || window.AdventureOldTown?.resumeBagEntry?.() || window.AdventureOldTown?.resumeFairHome?.() || window.AdventureOldTown?.resumeMorningGym?.() || window.AdventureOldTown?.resumeReadyRematch?.() || resumePaidBag(F))return;
    }
    if(options.story||chapter1Return||first||!F?.available()||F.busy()&&!F.playing){renderStory();return;}
    if(window.AdventureOldTown?.resumePreWalkFilm?.())return;
