@@ -521,6 +521,7 @@
   }
   function effects(view, events) {
     const e = view.engine, sp = view.sundayPunch, fx = e.impactFx, au = audio(), gym = !!view.gymFight;
+    const fangBout=window.ApprovedFightAudio?.fangBout(view,window.AdventureOldTown?.run);
     for (const ev of events) {
       if (ev.type === 'finisher-start') { try { au?.playSample?.('effort-' + (1 + (ev.id % 2)), .16, .86, 0, 3000); } catch { } }
       if (ev.type === 'finisher-ko') {
@@ -530,14 +531,14 @@
         // sweat flies off the face in a wide fan (in slow motion: impact-fx.js follows the film's time scale)
         try { for (const [v, side] of [[1.9, 0], [1.5, .5], [1.3, -.5]]) { const dn = n.clone().add(V(side, 0, -side).multiplyScalar(.6)).normalize(); fx?.spray(chin.toArray(), dn.toArray(), v, 'head'); } if (fx) fx.kick = { t: 0, amp: .06, phase: 0 }; } catch { }
         flash(e);
-        try { au?.playSample?.('body-2', .8, .55, 0, 520); au?.playSample?.('pad', .62, .80, .002, 3600); au?.playSample?.('body-1', .5, .66, .012, 900); if (!gym) au?.playSample?.('applause', .62, .94, .25); } catch { }
+        try { au?.playSample?.('body-2', .8, .55, 0, 520); au?.playSample?.('pad', .62, .80, .002, 3600); au?.playSample?.('body-1', .5, .66, .012, 900); if (!gym&&!fangBout) au?.playSample?.('applause', .62, .94, .25); } catch { }
       }
     }
     // the crowd at the celebration (not in the gym: Bruno's room is quiet); the basement roars
     const r = view.match.result;
     if (sp?.begun && !sp.cheered && r?.finisher && view.match.time - r.finisherTime >= T.celebrate + .2 && !sp.skip) {
       sp.cheered = true; const end = sp.film?.ending;
-      try { if (end?.crowd) { au?.playSample?.('applause', end.crowd === 'roar' ? .85 : .7, end.crowd === 'roar' ? .82 : 1, 0); au?.playSample?.('clap-' + (1 + (view.match.seed % 3)), .35, 1, .15); if (end.crowd !== 'cheer') au?.playSample?.('applause', .5, .7, .35); } } catch { }
+      try { if (end?.crowd&&!fangBout) { au?.playSample?.('applause', end.crowd === 'roar' ? .85 : .7, end.crowd === 'roar' ? .82 : 1, 0); au?.playSample?.('clap-' + (1 + (view.match.seed % 3)), .35, 1, .15); if (end.crowd !== 'cheer') au?.playSample?.('applause', .5, .7, .35); } } catch { }
     }
     // the landing thud and canvas dust
     if (sp?.begun && !sp.landed && view.match.result?.finisher && view.match.time - view.match.result.finisherTime >= T.land) {
