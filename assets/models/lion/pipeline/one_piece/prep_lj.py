@@ -36,7 +36,7 @@ print('hi', len(hi.data.polygons), 'lo', len(me.polygons), time.time() - t0)
 np.savez(D + 'dense.npz', v=np.array([v.co[:] for v in hi.data.vertices], np.float32), f=np.array([p.vertices[:] for p in hi.data.polygons]))
 bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-bpy.ops.uv.smart_project(angle_limit=np.radians(66), island_margin=0.003, area_weight=0.0); bpy.ops.object.mode_set(mode='OBJECT')
+bpy.ops.uv.smart_project(angle_limit=np.radians(80), island_margin=0.002, area_weight=0.0); bpy.ops.object.mode_set(mode='OBJECT')
 mat = bpy.data.materials.new('skin'); mat.use_nodes = True; me.materials.append(mat)
 nt = mat.node_tree; nt.nodes.clear()
 em = nt.nodes.new('ShaderNodeEmission'); out = nt.nodes.new('ShaderNodeOutputMaterial'); nt.links.new(em.outputs[0], out.inputs['Surface'])

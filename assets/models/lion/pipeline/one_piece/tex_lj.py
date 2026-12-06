@@ -34,6 +34,31 @@ unseen = 1 - np.clip((conf - 0.3) / 0.5, 0, 1)
 unseen = ndimage.gaussian_filter(unseen.reshape(R, R), 2).reshape(-1)
 amp = np.where(warm > 0.5, 1.0, 0.45)
 out = out * (1 + unseen[:, None] * amp[:, None] * (0.10 * streak + 0.06 * lo + 0.04 * gr)[:, None])
+if look == 'wraps':
+    # track pants: projected side stripes smear at grazing angles -> clean dark cloth + a stripe along each leg's outer side
+    pants = (Z > 0.15) & (Z < 1.0) & (warm < 0.5) & (np.abs(X) < 0.36)
+    lw_ = np.array((.3, .59, .11), np.float32)
+    lumo = out @ lw_
+    darkc = pants & (lumo < 0.22)
+    base = np.median(out[darkc], 0); bl_ = float(base @ lw_)
+    bright = pants & (lumo > bl_ + 0.10)
+    sh = np.clip(ndimage.gaussian_filter(np.where(darkc, lumo, bl_).reshape(R, R), 6).reshape(-1) / max(bl_, 1e-3), 0.6, 1.4)
+    out[bright] = base[None] * sh[bright, None]
+    stripe = np.zeros(len(col), np.float32)
+    for sg in (1, -1):
+        legs = [((sg * 0.15, 0.0, 1.00), (sg * 0.19, 0.02, 0.51)), ((sg * 0.19, 0.02, 0.51), (sg * 0.235, 0.045, 0.13))]
+        m = pants & (X * sg > 0.02); mi = np.nonzero(m)[0]
+        Pm = pos[m]; best = np.full(len(mi), 9.0)
+        for A, B in legs:
+            A = np.array(A); B = np.array(B); ab = B - A; t = ((Pm - A) @ ab) / (ab @ ab); tc = np.clip(t, 0, 1); r = Pm - (A + tc[:, None] * ab)
+            u = np.array((sg, 0, 0.0)); u = u - ab * (u @ ab) / (ab @ ab); u /= np.linalg.norm(u); w = np.cross(ab / np.linalg.norm(ab), u)
+            ang = np.arctan2(r @ w, r @ u); arc = np.abs(ang) * np.linalg.norm(r, axis=1)
+            best = np.minimum(best, np.where((t > -0.05) & (t < 1.05), arc, 9.0))
+        stripe[mi] = np.maximum(stripe[mi], np.clip((0.013 - best) / 0.003, 0, 1))
+    stripe[(Z > 0.985) | (Z < 0.17)] = 0
+    stripe = ndimage.gaussian_filter(stripe.reshape(R, R), 0.7).reshape(-1)
+    out = out * (1 - stripe[:, None]) + np.array((0.90, 0.90, 0.88), np.float32)[None] * (0.75 + 0.25 * sh[:, None]) * stripe[:, None]
+    print('pants texels', int(pants.sum()), 'bright replaced', int(bright.sum()), 'stripe', int((stripe > 0.5).sum()))
 rough = np.full(len(col), 0.88, np.float32)
 rough[(Z < 0.26) & (lum < 0.25) & (sat < 0.12)] = 0.42                      # boots / shoe leather
 if look == 'ring':

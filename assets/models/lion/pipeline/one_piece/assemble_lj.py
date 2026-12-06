@@ -9,6 +9,8 @@ look = sys.argv[-1]; D = f'/home/user/lion/ai/lj/{look}/'; t0 = time.time()
 ss = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 KEEP = {'test': ['Lion_Gloves'], 'wraps': ['Lion_Hands', 'Lion_Bands'], 'street': ['Lion_Hands'], 'ring': ['Lion_Gloves']}[look]
 SRC = {'test': ['Lion_Arms', 'Lion_Shorts'], 'wraps': ['Lion_Arms', 'Lion_Pants'], 'street': ['Lion_Hoodie', 'Lion_Jeans', 'Lion_Sneakers'], 'ring': ['Lion_Arms', 'Lion_Shorts']}[look]
+XCUT = {'test': 0.33, 'ring': 0.33, 'wraps': 0.325, 'street': 0.33}[look]
+RAD = {'test': 0.105, 'ring': 0.105, 'wraps': 0.095, 'street': 0.095}[look]
 WRIST = {'test': -0.09, 'wraps': -0.04, 'street': 0.005, 'ring': -0.09}[look]
 bpy.ops.wm.open_mainfile(filepath='/home/user/lion/ai/work/anim.blend')
 sc = bpy.context.scene; arm = bpy.data.objects['Armature']
@@ -118,7 +120,9 @@ for _ in range(4):
 # hands: cut the generated forearm at the wrist (the v7 hand pieces reach 5 cm up into it)
 for sd in ('L', 'R'):
     bn = arm.data.bones['Hand.' + sd]; H = np.array(bn.head_local); dr = np.array(bn.tail_local) - H; dr /= np.linalg.norm(dr)
-    dele |= (((cb - H) @ dr) > WRIST) & (np.linalg.norm(cb - H, axis=1) < 0.30)
+    rel = cb - H; pr = rel @ dr; rad = np.linalg.norm(rel - pr[:, None] * dr[None], axis=1)
+    sg = 1 if sd == 'L' else -1
+    dele |= (pr > WRIST) & (pr < 0.40) & (rad < 0.22) & (cb[:, 0] * sg > XCUT)
 bm = bmesh.new(); bm.from_mesh(bme); bm.verts.ensure_lookup_table()
 bmesh.ops.delete(bm, geom=[bm.verts[i] for i in np.nonzero(dele)[0]], context='VERTS')
 bm.verts.ensure_lookup_table(); seen = set(); comps = []
@@ -161,7 +165,8 @@ G = coo_matrix((np.r_[wl, wl], (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]]
 GEO = {}
 for sd, sg in (('L', 1), ('R', -1)):
     bn = arm.data.bones['Hand.' + sd]; H = np.array(bn.head_local)
-    seeds = np.nonzero(np.linalg.norm(co - H, axis=1) < 0.07)[0]
+    dh = np.linalg.norm(co - H, axis=1); dh[co[:, 0] * (1 if sd == 'L' else -1) < 0.2] = 9
+    seeds = np.nonzero(dh < dh.min() + 0.03)[0]; print('wrist seeds', sd, len(seeds), round(float(dh.min()), 3))
     GEO[sd] = dijkstra(G, indices=seeds, min_only=True, limit=2.0)
 LIM = {'Hand': 0.20, 'Forearm': 0.42, 'UpperArm': 0.80}
 dmin = np.minimum(GEO['L'], GEO['R'])
