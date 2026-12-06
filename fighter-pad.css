@@ -152,7 +152,7 @@ body.fighter-pad-on[data-fighter-pad=portrait] #burstTip,body.fighter-pad-on[dat
 .fp-strike-face,.fp-strike-ink{display:contents}
 .fp-strike-glyph{display:none}
 .fighter-pad[data-split=true] {
- --cluster:max(128px,calc(142px*var(--u)));--button:max(44px,calc(47px*var(--u)));
+ --cluster:clamp(145px,42vw,184px);--button:clamp(51px,15.2vw,66px);
  --hardware-edge:#626c79;--hardware-shadow:0 4px 7px rgb(0 0 0/.56),inset 0 1px 0 rgb(255 255 255/.20),inset 0 -3px #11151d;
 }
 .fighter-pad[data-split=true] :is(.fp-dpad,.fp-arc) {
@@ -181,7 +181,8 @@ body.fighter-pad-on[data-fighter-pad=portrait] #burstTip,body.fighter-pad-on[dat
 .fighter-pad[data-split=true] .fp-face [data-dir=down]{bottom:1px;left:50%;translate:-50% 0;--fp-key-art:url('./assets/controls/fight/down.webp')}
 .fighter-pad[data-split=true] .fp-face .fp-ink{z-index:1;transform:translate(-50%,-52%);gap:1px}
 .fighter-pad[data-split=true] .fp-face .fp-arrow[data-dir=down] .fp-ink{flex-direction:column}
-.fighter-pad[data-split=true] .fp-face .fp-arrow .fp-cap{color:#fff;text-shadow:0 1px 2px #0a0d13,0 0 3px #0a0d13}
+.fighter-pad[data-split=true] .fp-face .fp-ink svg{width:calc(var(--button) * .35);height:calc(var(--button) * .35)}
+.fighter-pad[data-split=true] .fp-face .fp-arrow .fp-cap{color:#fff;font-size:clamp(9px,calc(var(--button) * .18),12px);text-shadow:0 1px 2px #0a0d13,0 0 3px #0a0d13}
 .fighter-pad[data-split=true] .fp-dpad[data-dir]{transform:none}
 .fighter-pad[data-split=true] .fp-strike-face [data-pad=uppercut]{top:1px;left:50%;translate:-50% 0;--fp-c:#ffe085;--fp-key-art:url('./assets/controls/fight/uppercut.webp')}
 .fighter-pad[data-split=true] .fp-strike-face [data-pad=cross]{right:1px;top:50%;translate:0 -50%;--fp-c:#ede0ff;--fp-key-art:url('./assets/controls/fight/cross.webp')}
@@ -192,7 +193,7 @@ body.fighter-pad-on[data-fighter-pad=portrait] #burstTip,body.fighter-pad-on[dat
 }
 .fighter-pad[data-split=true] .fp-strike-face .fp-btn:not([hidden]){color:var(--fp-c)}
 .fighter-pad[data-split=true] :is(.fp-face .fp-arrow,.fp-strike-face .fp-btn)::before{
- content:"";position:absolute;inset:-1px -1px -3px;pointer-events:none;
+ content:"";position:absolute;inset:-4px -4px -5px;pointer-events:none;
  background:var(--fp-key-art) center/100% 100% no-repeat;
  filter:drop-shadow(0 2px 2px rgb(0 0 0/.68));transition:transform .08s,filter .10s;
 }
@@ -206,16 +207,21 @@ body.fighter-pad-on[data-fighter-pad=portrait] #burstTip,body.fighter-pad-on[dat
  display:flex;position:absolute;z-index:1;inset:2px 0 5px;align-items:center;justify-content:center;
  flex-direction:column;gap:1px;pointer-events:none;
 }
-.fighter-pad[data-split=true] .fp-strike-glyph{display:block;width:18px;height:18px;flex:none;filter:drop-shadow(0 1px 1px #090c10)}
+.fighter-pad[data-split=true] .fp-strike-glyph{display:block;width:calc(var(--button) * .36);height:calc(var(--button) * .36);flex:none;filter:drop-shadow(0 1px 1px #090c10)}
 .fp-strike-glyph svg{display:block;width:100%;height:100%}
 .fighter-pad[data-split=true] .fp-strike-ink .fp-label{
- max-width:100%;color:#f9f6ff;font-size:9px;font-weight:800;line-height:1;letter-spacing:-.025em;text-shadow:0 1px 2px #05070b,0 0 2px #05070b;
+ max-width:100%;color:#f9f6ff;font-size:clamp(10px,calc(var(--button) * .19),12px);font-weight:800;line-height:1;letter-spacing:-.025em;text-shadow:0 1px 2px #05070b,0 0 2px #05070b;
 }
-.fighter-pad[data-split=true] .fp-strike-face [data-pad=uppercut] .fp-label{font-size:8px}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=uppercut] .fp-label{font-size:clamp(9px,calc(var(--button) * .17),11px)}
 .fighter-pad[data-split=true] .fp-strike-ink .fp-hands{display:none}
 .fighter-pad[data-split=true] .fp-strike-ink .fp-key{position:absolute;top:0;right:0;min-width:12px;height:12px;font-size:8px;line-height:10px;opacity:.85}
 @media (prefers-reduced-motion:reduce){.fighter-pad[data-split=true] :is(.fp-face .fp-arrow,.fp-strike-face .fp-btn)::before{transition:none}}
-@media (max-width:380px) and (orientation:portrait){
- .fighter-pad[data-split=true] .fp-skills{position:absolute;right:calc(var(--cluster) - 6px);bottom:calc(var(--cluster) * .66);}
+/* Give Burst/Super their own lane above the gap, not between the bigger
+   lateral keys. Landscape retains the compact controls for vertical room. */
+@media (max-width:555px) and (orientation:portrait){
+ .fighter-pad[data-split=true] .fp-skills{position:absolute;width:114px;right:calc(50vw - 8px*var(--u) - env(safe-area-inset-right,0px) - 57px);bottom:calc(var(--cluster) * .79);gap:4px}
+ .fighter-pad[data-split=true] .fp-burst-slot .burst-control{min-height:48px;font-size:11px}
+ .fighter-pad[data-split=true] .fp-finisher{min-height:46px}
 }
+.fighter-pad[data-split=true][data-layout=short]{--cluster:160px;--button:55px}
 .fp-arrow[data-blocked=true]{box-shadow:inset 0 0 0 2px #9fd3ff,0 0 12px rgb(159 211 255/.75)}

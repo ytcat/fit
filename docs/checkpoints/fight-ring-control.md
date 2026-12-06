@@ -36,3 +36,9 @@ sculpted titanium, graphite and pigmented ceramic surfaces; the render script
 is `scripts/authoring/fight-controller-blender.py`. Eight alpha WebPs total
 27,496 bytes, with native touch regions, labels and input unchanged. No 3D
 context is added to the HUD. City controllers are not changed by this pass.
+
+The owner then asked for larger controls on both sides. The portrait hit
+targets are about 60px on a 393px display (minimum 51px at 320px), with the
+Blender art enlarged inside them and larger glyphs/labels. Portrait Burst and
+Super use a separate central lane so they don't cover the left/right touch
+targets. No City art or sensitivity change.
