@@ -7,7 +7,7 @@
     ru: ['Доставка Бруно', 'Откройте две коробки. Сложите одинаковые вещи на полку.', 'Коробка', 'Пара!', 'Это разные вещи.', 'Всё снаряжение разложено.', 'Заработано монет:', 'Далее', 'Выйти', 'Результат не сохранён. Повторите.', 'Сохранить', 'Не удалось запустить трёхмерную сцену.']
   };
   let active = null;
-  function open({ lang, onSave, onDone, devSkip }) {
+  function open({ lang, onSave, onDone, devSkip, autoAdvance = false }) {
     if (active) return false;
     const T=root.THREE, words=copy[lang]||copy.en;
     const [title,intro,cartonWord,matchWord,missWord,doneWord,wageWord,nextWord,leaveWord,saveError,saveWord,graphicsError]=words;
@@ -57,7 +57,7 @@
       for(const item of previewItems)inspectionScene.remove(item);
       previewItems.length=0;inspect.hidden=true;inspectLabels.replaceChildren();
     }
-    let frame=0, deadline=0, width=0,height=0,closed=false,saved=null,busy=false;
+    let frame=0, deadline=0, advanceTimer=0, width=0,height=0,closed=false,saved=null,busy=false;
     const reduce=!!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const smooth=t=>t*t*(3-2*t), p=new T.Vector3(),shelfScale=new T.Vector3(1,1,1);
     const ensureDraw=()=>{if(!frame&&!closed)frame=requestAnimationFrame(draw);};
@@ -87,6 +87,13 @@
       busy=false;
       if(closed)return;
       status.textContent=saved?(saved.pay>0?doneWord+' '+wageWord+' '+saved.pay:doneWord):saveError;
+      // Let the final items reach the shelf and the wage readout appear in place.
+      // A failed save never advances; the same explicit retry remains available.
+      if(saved&&autoAdvance){
+        leave.disabled=true;
+        advanceTimer=window.setTimeout(()=>finish(false),950);
+        return;
+      }
       next.hidden=false;next.textContent=saved?nextWord:saveWord;next.focus({preventScroll:true});
     }
     function tap(i){
@@ -200,12 +207,12 @@
     const resize=new ResizeObserver(layout);
     function finish(skip,silent=false){
       if(closed||busy)return;
-      closed=true; active=null;clearTimeout(deadline);cancelAnimationFrame(frame);resize.disconnect();
+      closed=true; active=null;clearTimeout(deadline);clearTimeout(advanceTimer);cancelAnimationFrame(frame);resize.disconnect();
       renderer.dispose();art.dispose();audio?.close().catch(()=>{});d.remove();
       if(!silent)onDone?.(skip?{skipped:true}:{skipped:false,mission:{stars:saved.stars,pay:saved.pay},saved});
     }
     next.onclick=()=>saved?finish(false):save();
-    leave.onclick=()=>finish(!saved);d.oncancel=e=>{e.preventDefault();finish(!saved);};
+    leave.onclick=()=>finish(!saved);d.oncancel=e=>{e.preventDefault();if(!advanceTimer)finish(!saved);};
     const skip=devSkip?.({allowed:()=>!busy&&!closed&&!saved,dispose:()=>finish(true,true)});if(skip){skip.classList.add('sf-dev-delivery');head.append(skip);}
     active=d;document.body.append(d);d.showModal();resize.observe(viewport);layout();return true;
   }

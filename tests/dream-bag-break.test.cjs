@@ -97,14 +97,27 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     await p.evaluate(() => BagBreak.seek(4.3)); await p.waitForTimeout(1500);
     const mid = await p.evaluate(() => ({ scale: app.engine.coach.root.scale.toArray(), outfit: StoryCast.outfitOf(app.engine.coach), skip: !!document.querySelector('dialog.dream-scene .dream-skip') }));
     assert.deepEqual(mid.scale, [-1, 1, 1], 'mirrored root in the film'); assert.equal(mid.outfit, 'kit'); assert.ok(mid.skip, 'Skip button');
-    await p.evaluate(() => document.querySelector('dialog.dream-scene .dream-skip').click());
-    await wait(() => !BagBreak.playing && !document.querySelector('dialog.dream-scene'));
-    assert.equal(await p.evaluate(() => BagBreak.trainingOn), false, 'the game\'s training bag is put back');
-    const after = await p.evaluate(() => ({ scale: app.engine.coach.root.scale.toArray(), outfit: StoryCast.outfitOf(app.engine.coach), demo: !!app.engine.fightIQDemo, plays: window.__plays.slice() }));
+    // Capture the released rig in the same event turn: the next film may
+    // borrow it immediately, and the story need not pass through an empty screen.
+    const after = await p.evaluate(() => {
+      document.querySelector('dialog.dream-scene[data-scene="dream_bag_break"] .dream-skip').click();
+      return { scale: app.engine.coach.root.scale.toArray(), outfit: StoryCast.outfitOf(app.engine.coach), demo: !!app.engine.fightIQDemo,
+        training: BagBreak.trainingOn, closed: !document.querySelector('dialog.dream-scene[data-scene="dream_bag_break"]'), plays: window.__plays.slice() };
+    });
+    assert.ok(after.closed, 'the bag-break film closes on Skip');
+    assert.equal(after.training, false, 'the game\'s training bag is put back');
     assert.deepEqual(after.scale, before.scale, 'root scale handed back'); assert.equal(after.outfit, before.outfit, 'outfit handed back'); assert.equal(after.demo, false);
     assert.deepEqual(after.plays.filter(id => id === 'dream_bag_break'), ['dream_bag_break'], 'the film played once');
-    // finishing night_bag again does not replay it
-    await p.waitForTimeout(1500); await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); const st = ringfighterGame.store; AdventureOldTown.launch({ store: st, startTraining: ringfighterGame.startTraining, startFight: ringfighterGame.startFight, change: async a => { const r = await st.actionAsync(a); if (r.ok) ringfighterGame.apply?.(); return r.ok; } }, 'night_bag'); });
+    await wait(() => DreamScenes.playing === 'dream_apology' && DreamScenes.debug?.phase === 'play');
+    assert.deepEqual(await p.evaluate(() => window.__plays.slice()), ['dream_bag_break', 'dream_apology'], 'Bruno is the next scene');
+    assert.equal(await p.locator('#sfBeat').count(), 0, 'no result prompt between the films');
+    // Replace the already verified follow-up for this isolated replay check,
+    // without recording completion or starting the route to Market.
+    await p.evaluate(() => {
+      DreamScenes.debug.finish({ replaced: true });
+      const st = ringfighterGame.store;
+      return AdventureOldTown.launch({ store: st, startTraining: ringfighterGame.startTraining, startFight: ringfighterGame.startFight, change: async a => { const r = await st.actionAsync(a); if (r.ok) ringfighterGame.apply?.(); return r.ok; } }, 'night_bag');
+    });
     await wait(() => app.engine.career.active && AdventureOldTown.run?.id === 'night_bag'); await p.evaluate(() => { const r = AdventureOldTown.run; r.value = r.target; });
     await wait(() => !app.engine.career.active); await p.waitForTimeout(2500);
     assert.deepEqual(await p.evaluate(() => window.__plays.filter(id => id === 'dream_bag_break').length), 1, 'not again on the second finish');
@@ -113,6 +126,6 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     assert.equal(gym.state, 'broken'); assert.ok(Math.abs(gym.y - C.BAG.r) < .01 && gym.tilt < .02, 'the bag lies on the floor in the gym: ' + JSON.stringify(gym));
     assert.ok(gym.links.slice(0, C.BAG.keep).every(y => y > 2.5), 'the empty chain hangs from the mount');
     assert.deepEqual(errors, [], 'no page errors');
-    console.log('PASS browser: plays once on finishing night_bag, Skip, rig handed back, bag on the floor afterwards');
+    console.log('PASS browser: plays once on finishing night_bag, Skip releases rig and hands off to Bruno, bag on the floor afterwards');
   } finally { await browser.close(); server.close(); }
 })().catch(x => { console.error(x); process.exit(1); });

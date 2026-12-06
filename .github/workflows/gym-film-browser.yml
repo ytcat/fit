@@ -8,6 +8,8 @@ on:
       - 'adventure/oldtown.css'
       - 'qa/brick-postfight/continuity.cjs'
       - 'qa/approved-city/night-shadow-result-native.cjs'
+      - 'qa/gym-delivery/phone.cjs'
+      - 'adventure/story/gym-delivery.js'
       - 'qa/character-art/brick/brick-dialogue.cjs'
       - 'adventure/story/gym-return-core.js'
       - 'adventure/story/dream-core.js'
@@ -116,3 +118,4 @@ jobs:
           npm install --prefix /tmp/gotr-gym-qa --no-save playwright@1.56.1
           /tmp/gotr-gym-qa/node_modules/.bin/playwright install --with-deps chromium
       - run: node qa/approved-city/night-shadow-result-native.cjs
+      - run: node qa/gym-delivery/phone.cjs
