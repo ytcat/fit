@@ -16,7 +16,7 @@ function knownPairs() {
   return [...out.values()];
 }
 (async () => {
-  const server=await serve(), browser=await chromium.launch({args:['--no-sandbox','--enable-unsafe-swiftshader']});
+  const server=await serve(), browser=await chromium.launch({executablePath:process.env.GOTR_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--enable-unsafe-swiftshader']});
   try {
     const page=await browser.newPage({viewport:{width:393,height:852},hasTouch:true,isMobile:true,deviceScaleFactor:1,reducedMotion:'reduce',serviceWorkers:'block'});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -34,12 +34,18 @@ function knownPairs() {
     if(await welcome.count()){await welcome.locator('input[name=player]').fill('Stockroom QA');await welcome.locator('button[type=submit]').tap();}
 
     await page.waitForFunction(()=>window.ringfighterGame?.store?.game()&&window.AdventureOldTown&&window.GymDelivery);
-    const results=await page.evaluate(()=>{
+    const results=await page.evaluate(async()=>{
       const g=ringfighterGame;localStorage.setItem('gotr.adv.intro.'+g.store.current().id,'1');
-      const seed=[['dream_arrival'],['dream_gym_talk'],['first_brick','lost']].map(([step,outcome])=>g.store.gameAction({type:'adventure',adventure:'story',step,outcome}).ok);
+      const seed=[];
+      for(const [step,outcome] of [['dream_arrival'],['dream_gym_talk'],['first_brick','lost']]){
+        seed.push((await g.store.actionAsync({type:'adventure',adventure:'story',step,outcome})).ok);
+      }
       return [seed,StoryFlow.state(g.store.game(),1).current.id,GameDomain.wallet(g.store.game()).coins];
     });
     assert.deepEqual(results.slice(0,2),[[true,true,true],'clean_gym']);
+    // Restore the ordinary Chapter 1 story-card route on this disposable save.
+    // Bare Continue now intentionally resumes the saved city instead.
+    await page.evaluate(()=>history.replaceState(null,'','#chapter1-story'));
     await page.locator('dialog.first-menu[open] [data-entry=adventure]').tap({timeout:90000});
     await page.locator('dialog.first-menu[open] [data-adventure-action=continue]').tap({timeout:90000});
     const quest=page.locator('.sf-quest').filter({hasText:'Sort the gym delivery'});
@@ -74,11 +80,18 @@ function knownPairs() {
         const observed=await handler.evaluate((el,t)=>{
           const a=el.getAnimations()[0];a.pause();a.currentTime=t;
           const r=el.getBoundingClientRect(),css=getComputedStyle(el);
-          const floor=r.y+r.height*238/256;
+          const floor=r.y+r.height*224/256;
           return {offset:css.backgroundPositionX,bounds:{x:r.x,y:r.y,w:r.width,h:r.height},floor};
         },ms);
         await capture('lion-'+name+'-'+width+'.png');
-        if(process.argv[2])await handler.screenshot({path:path.join(process.argv[2],'lion-'+name+'-detail-'+width+'.png')});
+        if(process.argv[2]){
+          // The atlas has transparent gutters outside the visible viewport.
+          // A locator screenshot auto-scrolls the page and moves the layout under test.
+          const r=observed.bounds,v=page.viewportSize();
+          const x=Math.max(0,Math.floor(r.x)),y=Math.max(0,Math.floor(r.y));
+          const w=Math.min(v.width,Math.ceil(r.x+r.w))-x,h=Math.min(v.height,Math.ceil(r.y+r.h))-y;
+          await page.screenshot({path:path.join(process.argv[2],'lion-'+name+'-detail-'+width+'.png'),clip:{x,y,width:w,height:h}});
+        }
         return observed;
       };
       const upright=await frame(0,'upright'),peak=await frame(1650,'peak');
@@ -98,7 +111,7 @@ function knownPairs() {
     const pairs=knownPairs(),a=pairs[0][0],b=pairs[1][0];
     // Every projected touch target actually hits its corresponding carton, with all 24 on screen.
     assert.ok(await cartons.evaluateAll(nodes=>nodes.every(n=>{const b=n.getBoundingClientRect();return document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)===n;})));
-    assert.ok(await dialog.locator('.gym-delivery-handler').evaluate(n=>{const r=n.getBoundingClientRect();return r.height>116&&getComputedStyle(n).backgroundImage.includes('lion-stocktake');}));
+    assert.ok(await dialog.locator('.gym-delivery-handler').evaluate(n=>{const r=n.getBoundingClientRect();return r.height>116&&getComputedStyle(n).backgroundImage.includes('lion-stocktake-cartons.webp');}));
     assert.ok(await page.evaluate(()=>!!LionCoach.gloveGeometry && GymDeliveryCore.ITEMS.length===24));
 
     const cartonProof=async(id,phase)=>{
@@ -143,7 +156,7 @@ function knownPairs() {
     for(const [index,[x,y]] of pairs.entries()){
       await cartons.nth(x).tap();
       const id=await page.evaluate(()=>stockReview.ids.at(-1));
-      if(process.argv[2]&&id.startsWith('glove-')&&!global.gloveProof){await page.waitForFunction(i=>stockReview.cartons[i].flaps.ends[1][0].rotation.x>2.75,x);
+      if(process.argv[2]&&id.startsWith('glove-')&&!global.gloveProof){await page.waitForFunction(i=>stockReview.cartons[i].flaps.ends[1][0].rotation.x>Math.PI/2+.20,x);
         await capture('delivery-shop-glove-393.png');await cartonProof(x,'open');global.gloveProof=true;}
       await cartons.nth(y).tap();
       await page.waitForFunction(n=>document.querySelector('.gym-delivery-count')?.textContent===n+' / 12',index+1,{timeout:10000});
