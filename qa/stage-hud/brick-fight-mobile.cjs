@@ -17,7 +17,7 @@ function read(probe){
   }
   const stage=document.getElementById('stageContainer'),S=stage.getBoundingClientRect();
   const selectors={objective:'#advGoal',text:'#advGoal .adv-goal-text',quit:'#advGoal .adv-goal-quit',guide:'.fp-guard-tip',
-    band:'#storyFightHud .story-fight-guide', round:'#fightHud',clock:'#fightHud .fight-hud-clock',announcement:'.bout-announcement',pad:'#fighterPad .fp-dpad',guard:probe?.legacy?'#fighterPad [data-pad=guard]':'#fighterPad [data-pad=up]',
+    band:'#storyFightHud .story-fight-guide', round:'#fightHud',clock:'#fightHud .fight-hud-clock',announcement:'.bout-announcement',pad:'#fighterPad .fp-dpad',guard:probe?.legacy?'#fighterPad [data-pad=guard]':'#fighterPad .fp-arrow[data-dir=up]',
     straight:'#fighterPad [data-pad=jab]',pause:'#playBtn',lock:'#camLock',auto:'#gameModes .gm-tool-auto',station:'#gameModes .gm-tool-station',options:'#gameModes .gm-fab'};
   const data=Object.fromEntries(Object.entries(selectors).map(([id,selector])=>{
     const el=document.querySelector(selector);
@@ -105,7 +105,7 @@ function read(probe){
      await p.close();continue;
    }
    assert.deepEqual(start.hit,[]);
-   const guard=await p.locator('#fighterPad [data-pad=up]').boundingBox(),session=await p.context().newCDPSession(p);
+   const guard=await p.locator('#fighterPad .fp-arrow[data-dir=up]').boundingBox(),session=await p.context().newCDPSession(p);
    assert.ok(guard?.width&&guard?.height,'visible high guard arrow has a real touch target');
    const x=guard.x+guard.width/2,y=guard.y+guard.height/2;
    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:42}]});
