@@ -48,7 +48,9 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{ser
    const axis=window.fightProofAxis??=v.screenAxis(1);return {you:c.positions[you].dot(axis),op:c.positions[op].dot(axis),gap:c.positions[you].distanceTo(c.positions[op]),held:v.screenWalk};
   });
   const x=await snapshot();await start('right');
-  await wait(x=>{const v=app.engine.arena.fightView,c=v.controlTravel;return c.positions[c.actor].dot(fightProofAxis)>x+.47;},x.you).catch(async error=>{console.error({x,stalled:await snapshot(),log:await p.evaluate(()=>fighterPad.log.slice(-5))});throw error;});
+  // Walk far enough from the left wall for a full metre on reversal; the
+  // responsive art may change the exact time a previous touch release lands.
+  await wait(x=>{const v=app.engine.arena.fightView,c=v.controlTravel;return c.positions[c.actor].dot(fightProofAxis)>x+.68;},x.you).catch(async error=>{console.error({x,stalled:await snapshot(),log:await p.evaluate(()=>fighterPad.log.slice(-5))});throw error;});
   await stop();await wait(()=>{const v=app.engine.arena.fightView;return !v.screenWalk&&!v.controlTravel.steps[v.controlTravel.actor];});
   const right=await snapshot();
   await start('left');
