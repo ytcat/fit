@@ -40,11 +40,23 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   });
   if(appleLifecycle)await p.evaluate(()=>{
     const api=FreeWalkTown,build=api.build,renderer=app.engine.renderer;
-    const trace=window.appleMarketQA={builds:[],closes:[],contextsLost:0};
+    const trace=window.appleMarketQA={builds:[],closes:[],draws:{},contextsLost:0};
+    const rendered=renderer.render,ordinals=new WeakMap();
     trace.sameRenderer=()=>app.engine.renderer===renderer;
     renderer.domElement.addEventListener('webglcontextlost',()=>trace.contextsLost++);
+    renderer.render=function(scene,camera){
+      const result=rendered.apply(this,arguments),town=FreeWalk.qa.town;
+      // The performance sample skips frame deltas at or over one second. Verify real submitted
+      // draws on the active City scene/camera after readiness, even on throttled software GPUs.
+      if(town?.scene===scene&&FreeWalk.qa.camera===camera&&!FreeWalk.snapshot()?.busy&&!renderer.getContext().isContextLost()){
+        const ordinal=ordinals.get(town);
+        if(ordinal)trace.draws[ordinal]=(trace.draws[ordinal]||0)+1;
+      }
+      return result;
+    };
     api.build=(options)=>{
       const town=build(options),ordinal=trace.builds.length+1,close=town.dispose;
+      ordinals.set(town,ordinal);
       trace.builds.push({ordinal,tier:town.tier,renderer:renderer===options.renderer});
       town.dispose=(...args)=>{
         const result=close.apply(town,args);
@@ -279,7 +291,13 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   const a=await p.evaluate(()=>({where:FreeWalk.snapshot().s,next:FreeWalk.storyPlan().step,profile:ringfighterGame.store.current().id,market:FreeWalk.qa.town.targets.market_stall,openedMap:window.mapDuringMarket,home:!!document.querySelector('.first-menu[open]'),done:ringfighterGame.store.game().adventure.story.done.filter(x=>x==='market_robber')}));
   assert.equal(a.profile,person.id);assert.equal(a.next,'buy_heavy_bag');assert.equal(a.openedMap,false);assert.equal(a.home,false);assert.ok(Math.hypot(a.where.x-a.market.x,a.where.z-a.market.z)<6);assert.deepEqual(a.done,['market_robber']);assert.deepEqual(errors,[]);
   if(appleLifecycle){
-    await wait(()=>FreeWalk.snapshot()?.perf.frames>2,120000);
+    try{
+      await wait(()=>appleMarketQA.draws[2]>=3,120000);
+    }catch(error){
+      const diagnostic=await p.evaluate(()=>({draws:appleMarketQA.draws,city:FreeWalk.snapshot(),
+        builds:appleMarketQA.builds,contextLost:app.engine.renderer.getContext().isContextLost()}));
+      throw new Error('Fresh Market City did not submit three playable draws: '+JSON.stringify(diagnostic),{cause:error});
+    }
     const proved=await p.evaluate(()=>({builds:appleMarketQA.builds,closes:appleMarketQA.closes,
       sameRenderer:appleMarketQA.sameRenderer(),contextsLost:appleMarketQA.contextsLost,
       parked:FreeWalkTown.parked,coins:ringfighterGame.store.wallet().coins,
