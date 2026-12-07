@@ -30,7 +30,7 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/gotr-tools/node_modules" >> "$GITHUB_ENV"
       - name: Play the first gym flow with native touches and verify Old Bag starts
         run: |
-          GOTR_BRICK_RENDER=full node qa/brick-postfight/continuity.cjs "$RUNNER_TEMP/gym-hud" first-hud
+          GOTR_BRICK_RENDER=software node qa/brick-postfight/continuity.cjs "$RUNNER_TEMP/gym-hud" first-hud
       - uses: actions/upload-artifact@v4
         if: always()
         with:

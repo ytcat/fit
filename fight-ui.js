@@ -72,7 +72,8 @@
   // Reconnect fills missing recordings on the existing gesture-unlocked context.
   // It never creates/resumes a context or replays the cue that was missed offline.
   window.addEventListener?.('online',()=>{if(app.audio?.unlocked)loadApproved();});
-  e.onFightEvent=event=>{
+  e.onFightEvent=(event,view)=>{
+   if(approvedAudio?.handleFang(event,app,view,window.AdventureOldTown?.run))return;
    if(event.type==='announcement'){if(!approvedAudio?.handle(event,app))app.audio.applause?.();}
    else if(event.type==='bell'&&event.kind==='start'){app.audio.bell('start');approvedAudio?.handle(event,app);} // referee command once, in the player's language
    else if(!approvedAudio?.handle(event,app))app.audio.bell(event.type==='final-bell'?'final':event.kind||'start');

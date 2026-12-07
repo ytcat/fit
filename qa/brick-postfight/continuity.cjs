@@ -49,6 +49,22 @@ async function seed(rematch){
    p.on('pageerror',e=>{errors.push(e.message);log(kase,'pageerror',e.stack);});
    p.on('console',m=>{if(m.type()==='warning'&&/Brick street return|free walk|dream/.test(m.text()))log(kase,'warning',m.text());});
    await p.addInitScript(({kv,lang})=>{if(!localStorage.getItem(kv.key))localStorage.setItem(kv.key,kv.value);localStorage.setItem('shadowbox-language',lang);Object.defineProperty(Navigator.prototype,'deviceMemory',{get:()=>2,configurable:true});},{kv:await seed(rematch),lang});
+   // Capture whether a visible Skip gets actual native input while the film
+   // warms up. Record native input without retrying or masking a failed gate.
+   if(cleanHud)await p.addInitScript(()=>{
+    const trace=window.qaGymEarlyTap={input:[],longTasks:[]};
+    try{
+     new PerformanceObserver(entries=>{
+      for(const e of entries.getEntries())trace.longTasks.push([Math.round(e.startTime),Math.round(e.duration)]);
+      trace.longTasks.sort((a,b)=>b[1]-a[1]);trace.longTasks.length=Math.min(8,trace.longTasks.length);
+     }).observe({type:'longtask',buffered:true});
+    }catch{}
+    for(const type of ['pointerdown','pointerup','touchstart','touchend','click']){
+     document.addEventListener(type,e=>{
+      if(e.target.closest?.('dialog.dream-scene'))trace.input.push([Math.round(performance.now()),type,e.target.className]);
+     },{capture:true,passive:true});
+    }
+   });
    if(mode==='logic')await p.route('**/assets/vendor/three.min.js*',async q=>{
     const res=await q.fetch();await q.fulfill({response:res,body:await res.text()+`;window.THREE.WebGLRenderer=class {
      constructor(o={}){this.domElement=o.canvas||document.createElement('canvas');this.shadowMap={};this.capabilities={getMaxAnisotropy:()=>1};this.info={render:{calls:0,triangles:0,frame:0},programs:[]};this.width=this.height=this.ratio=1;this.viewport=new THREE.Vector4(0,0,1,1);}
@@ -66,6 +82,18 @@ async function seed(rematch){
    await p.goto(base+'/?gfx=low',{waitUntil:'domcontentloaded',timeout:70000});
    const wait=(fn,arg,timeout=60000)=>p.waitForFunction(fn,arg,{timeout,polling:100});
    await wait(()=>window.app?.engine?.coach?.anatomy&&window.FreeWalkTown&&window.ringfighterGame?.store?.current());
+   // Hosted software WebGL can spend seconds on one arena frame. Keep the
+   // real renderer, simulation, native controls and all offscreen/explicit
+   // evidence draws; sample only ordinary displayed frames in this CI mode.
+   if(mode==='software')await p.evaluate(()=>{
+    const wrap=R=>{let frame=0;const draw=R.render.bind(R);
+     R.render=(s,c)=>{if(window.__brickCapture||R.getRenderTarget()||frame++%6===0)return draw(s,c);};
+     return R;
+    };
+    const T=THREE.WebGLRenderer;
+    wrap(app.engine.renderer);
+    THREE.WebGLRenderer=function(...args){return wrap(new T(...args));};
+   });
    if(mode==='sample')await p.evaluate(()=>{
     const wrap=R=>{const draw=R.render.bind(R);R.render=(s,c)=>{if(window.__brickCapture||R.getRenderTarget())return draw(s,c);};return R;};
     const T=THREE.WebGLRenderer;
@@ -80,17 +108,19 @@ async function seed(rematch){
     else { const f=e.fightIQDemo; f?.frame?.(performance.now(),1/60); }
     window.__brickCapture=false;
    },view);await p.screenshot({path:path.join(out,kase+'-'+name+'.png'),timeout:60000});};
-   if(!rematch||process.env.GOTR_LEGACY!=='1'){
-    await p.locator('.first-menu [data-entry=adventure]').tap();
-    await p.locator('.first-menu [data-adventure-action=continue]').tap();
-    await wait(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy);
-   }else throw Error('baseline expects first bout');
-   log(kase,'Adventure > Continue → actual town');
-   await p.evaluate(()=>{const t=FreeWalk.qa.town,at=t.targets.bruno;if(!FreeWalk.qa.teleport(at.x,at.z))throw Error('real gym door is blocked');});
+   if(rematch&&process.env.GOTR_LEGACY==='1')throw Error('baseline expects first bout');
+   await p.locator('.first-menu [data-entry=adventure]').tap();
+   await p.locator('.first-menu [data-adventure-action=continue]').tap();
    if(rematch){
-    await p.locator('.free-walk .fw-story').tap();
-    await p.locator('.sf-primary').tap();
+    // A completed morning session is saved inside the gym. Check that
+    // Continue reaches the existing film rather than the old street route.
+    await wait(()=>StoryScenes.playing==='dream_fight_night'||FreeWalk.playing);
+    assert.deepEqual(await p.evaluate(()=>({film:StoryScenes.playing,street:FreeWalk.playing})),{film:'dream_fight_night',street:false});
+    log(kase,'Adventure > Continue → real gym rematch film');
    }else{
+    await wait(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy);
+    log(kase,'Adventure > Continue → actual town');
+    await p.evaluate(()=>{const t=FreeWalk.qa.town,at=t.targets.bruno;if(!FreeWalk.qa.teleport(at.x,at.z))throw Error('real gym door is blocked');});
     await wait(()=>StoryScenes.playing==='dream_gym_talk');
     // Force time for browser paints during the actual save; a slow phone
     // must have the opaque transition rather than bare Training.
@@ -104,7 +134,23 @@ async function seed(rematch){
         return a.step==='dream_gym_talk'?gate.then(()=>action(a,...rest)):action(a,...rest);
       };
     },cleanHud);
-    await p.locator('dialog.dream-scene .dream-skip').tap();
+    // On hosted software WebGL the tap reaches the real button before the
+    // renderer acknowledges the action. Keep a single native tap and allow
+    // time for that acknowledgement without weakening the cover assertion.
+    await p.locator('dialog.dream-scene .dream-skip').tap({timeout:cleanHud?90000:35000}).catch(async error=>{
+     if(cleanHud){
+      try{
+       const state=await Promise.race([p.evaluate(()=>{
+        const d=DreamScenes.debug,renderer=app.engine.renderer,button=document.querySelector('dialog.dream-scene .dream-skip'),box=button?.getBoundingClientRect();
+        return {scene:d?.id,phase:d?.phase,t:d?.t,warm:d?.warm,graphicsLost:d?.graphicsLost,
+          contextLost:renderer.getContext()?.isContextLost?.(),sampledAt:Math.round(performance.now()),hit:box&&document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)?.className,
+          dialogs:[...document.querySelectorAll('dialog[open]')].map(x=>x.className),...window.qaGymEarlyTap};
+       }),new Promise(r=>setTimeout(()=>r({rendererUnresponsive:true}),5000))]);
+       log(kase,'early native Skip diagnostic',state);
+      }catch(cause){log(kase,'early native Skip diagnostic unavailable',String(cause));}
+     }
+     throw error;
+    });
    }
    if(!rematch&&process.env.GOTR_LEGACY!=='1'){
     await wait(()=>!!document.querySelector('.sf-gym-transition[open]'));
@@ -133,6 +179,13 @@ async function seed(rematch){
     };
    });
    if(fallback)await p.evaluate(()=>{const open=FreeWalk.open;FreeWalk.open=(o={})=>o.fromGymFight?Promise.resolve(false):open(o);});
+   if(rematch&&!reload&&!fallback&&!cancel)await p.evaluate(()=>{
+    const open=FreeWalk.open,attempts=window.qaBrickReturnAttempts=[];
+    FreeWalk.open=(o={})=>{
+     if(o.fromGymFight)attempts.push(o.quality??null);
+     return open(o);
+    };
+   });
    await p.evaluate(w=>{const v=app.engine.arena.fightView,m=v.match,s=v.careerEntry.species;m.finish(w?s:s==='lion'?'rabbit':'lion','KO',true);},won);
    if(cancel){
     await p.evaluate(()=>GameMainMenu.options());
@@ -177,8 +230,7 @@ async function seed(rematch){
     fs.writeFileSync(path.join(out,'legacy.json'),JSON.stringify(old,null,2));log(kase,'baseline legacy Adventure-home',old);await p.close();continue;
    }
    if(!rematch){
-    await wait(()=>!!document.querySelector('.sf-gym-result[open] #sfBeat .sf-beat-main'));
-    if(cleanHud)await checkPanel('dialog.sf-gym-clean-hud[open]:not([data-gym-prompt])',2,'brick-result.png');
+    await wait(()=>!!document.querySelector('dialog[open].gym-delivery'));
     const state=await p.evaluate(()=>{
      const g=ringfighterGame.store.game();
      return {title:!!document.querySelector('.first-menu[open]'),street:FreeWalk.playing,map:ringfighterGame.modalTab,
@@ -187,10 +239,6 @@ async function seed(rematch){
     });
     assert.deepEqual(state,{title:false,street:false,map:null,next:'clean_gym',first:'lost',dones:1,wage:0,profile:pre.profile});
     if(mode!=='logic')await p.screenshot({path:path.join(out,kase+'-gym-next.png')});
-    await p.locator('.sf-gym-result .sf-beat-acts .adv-alt').tap();
-    await p.locator('.game-player-options [data-option=resume]').tap();
-    assert.equal(await p.locator('.sf-gym-result[open]').count(),1);
-    await p.locator('#sfBeat .sf-beat-main').tap();
     assert.equal(await p.locator('.sf-gym-result').count(),0);
     await wait(()=>!!document.querySelector('dialog[open].gym-delivery'));
     assert.equal(await p.evaluate(()=>ringfighterGame.store.game().adventure.missions.clean_gym??null),null);
@@ -238,6 +286,10 @@ async function seed(rematch){
       post:g.adventure.bosses.brick??null,wage:g.ledger.filter(x=>x.rule==='job-pay-v1').length,history:g.history.length,profile:ringfighterGame.store.current().id,render:st.perf};
    });
    log(kase,'returned to city',ret);
+   if(rematch&&!reload&&!fallback&&!cancel){
+    const attempts=await p.evaluate(()=>window.qaBrickReturnAttempts);
+    assert.deepEqual(attempts,[null],'Bruno street first attempt must run normally, without an exception being caught and forcing the low retry');
+   }
    assert.equal(ret.profile,pre.profile);assert.equal(ret.titleMenu,false);assert.equal(ret.modal,null);assert.ok(ret.at<.05);assert.equal(ret.dones,1);
    assert.equal(ret.next,rematch?(won?'curb_footwork':'brick'):'clean_gym');
    assert.equal(ret.first,'lost');

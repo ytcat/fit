@@ -40,17 +40,29 @@ const near=(a,b,e,msg)=>assert.ok(Math.abs(a-b)<=e,msg||a+' vs '+b);
   const local=city.model;local.updateMatrixWorld(true);
   assert.ok(art.rail?.changedVertices>=10,'adjust the existing tubular cap, not the whole handrail mesh');
   const link=m=>m.getObjectByName('Body').children.find(o=>o.isMesh&&/powder-coated handrails/.test(o.material?.name));
-  const cap=m=>{
+  const cap=(m,z)=>{
     const o=link(m),inv=m.matrixWorld.clone().invert(),p=o.geometry.attributes.position;let x=-Infinity;
     for(let i=0;i<p.count;i++){const v=V().fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
-      if(Math.abs(v.y-2.51)<.026&&Math.abs(v.z+.35)<.026)x=Math.max(x,v.x);
+      if(Math.abs(v.y-2.51)<.026&&Math.abs(v.z-z)<.026)x=Math.max(x,v.x);
     }
     return x;
   };
   base.model.updateMatrixWorld(true);
-  near(cap(base.model),4.55,.004,'stock bus ceiling rail in the real model and untouched in cache');
-  near(cap(local),3.73,.004,'opening-only rail ends at the final supporting pole');
+  near(cap(base.model,-.35),4.55,.004,'stock bus ceiling rail in the real model and untouched in cache');
+  near(cap(local,-.80),3.73,.004,'opening-only rail ends at the final supporting pole');
   assert.notEqual(link(base.model).geometry,link(local).geometry);
+  assert.ok(art.rail.aisleVertices>300,'replace the narrow rail rows and all uprights only in the opening');
+  const throughDeck=(m,z)=>{
+    const o=link(m),M=m.matrixWorld.clone().invert().multiply(o.matrixWorld),p=o.geometry.attributes.position;
+    return Array.from({length:p.count},(_,i)=>V().fromBufferAttribute(p,i).applyMatrix4(M))
+      .filter(v=>v.y<.753 && v.y>.747 && Math.abs(v.z-z)<.026);
+  };
+  for(const side of [-1,1]){
+    assert.ok(throughDeck(base.model,side*.35).length>=45,'stock aisle has five uprights each side');
+    assert.equal(throughDeck(local,side*.35).length,0,'old pole bases no longer occupy the aisle');
+    assert.ok(throughDeck(local,side*.80).length>=45,'same uprights fixed to the seat line');
+  }
+
   const pale=local.getObjectByName('Body').children.find(o=>/warm ivory/.test(o.material?.name)), inv=local.matrixWorld.clone().invert(),P=pale.geometry.attributes.position;
   for(const panel of art.panels){
     const side=panel.userData.side, center=panel.position.x, old=[];
@@ -144,7 +156,8 @@ const near=(a,b,e,msg)=>assert.ok(Math.abs(a-b)<=e,msg||a+' vs '+b);
   const railGap=Math.min(...duck.rows.map(r=>r.probe.stagedRailGap));
   assert.ok(railGap>.22,'also clear the earlier mounted ceiling grab rail by real geometric separation');
   assert.ok(fallback.high<2.31-.030,'physical buffer under the actual generated header: '+fallback.high);
-  near(duck.summary.fighter.slideMax,regular.summary.fighter.slideMax,.012,'same foot grip through the step');
+  // Less sliding is a valid outcome. Do not allow a worse contact than stock.
+  assert.ok(duck.summary.fighter.slideMax<=regular.summary.fighter.slideMax+.012, 'no increased foot sliding through the step');
   near(duck.summary.fighter.dropMax,regular.summary.fighter.dropMax,.008,'no increased drop spike');
   const testReport={actors:art.occupants.marks,triangles:count,lookouts,gripContactM:distance,seatY:heights,authoredRoofThresholdM:header,
     oldPeakM:regular.high,stagedPeakM:duck.high,clearanceM:header-duck.high,railGapM:railGap,formerlyClippedFrames:formerlyClipped.length,fallbackPeakM:fallback.high,bothModesFrames:[duck.rows.length,fallback.rows.length],

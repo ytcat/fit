@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'adventure/oldtown.js'
+      - 'adventure/story/dream-core.js'
+      - 'adventure/story/dream-scenes.js'
+      - 'adventure/story/opening-bus.js'
+      - 'qa/opening-bus/walk-review.cjs'
       - 'adventure/free-walk/free-walk.js'
       - 'game-shell.js'
       - 'loading-gloves.js'
@@ -11,6 +15,8 @@ on:
       - 'qa/free-walk-city/arrival-main-menu.cjs'
       - 'qa/free-walk-city/town-loader.cjs'
       - 'qa/brick-postfight/continuity.cjs'
+      - 'qa/brick-postfight/first-start-recovery.cjs'
+      - 'qa/brick-postfight/bruno-skip-native.cjs'
       - 'qa/free-walk-city/market-fight-handoff.cjs'
       - '.github/workflows/arrival-walk-review.yml'
 permissions:
@@ -18,11 +24,11 @@ permissions:
 jobs:
   arrival:
     runs-on: ubuntu-22.04
-    timeout-minutes: ${{ matrix.mode == 'market-fault-once' && 28 || 17 }}
+    timeout-minutes: ${{ (matrix.mode == 'market-fault-once' || matrix.mode == 'apple-cold-entry' || matrix.mode == 'market-apple-lifecycle') && 28 || 17 }}
     strategy:
       fail-fast: false
       matrix:
-        mode: [normal, transient, continue, reload-map, reload-film, reload-brick, market, market-fault-once, market-reload-fault, bag, town-loader, town-loader-reduced, town-loader-fallback]
+        mode: [normal, apple-cold-entry, bus-pole-review, transient, continue, reload-map, reload-film, reload-city-thirty, interrupt-opening, opening-graphics-recovery, reload-brick, brick-start-recovery, bruno-skip, market, market-natural-intro, market-apple-lifecycle, market-fault-once, market-reload-fault, market-entry-reload, market-entry-legacy, bag, town-loader, town-loader-reduced, town-loader-fallback]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -36,17 +42,31 @@ jobs:
           npm install --prefix "$tools" --no-save playwright@1.56.1
           "$tools/node_modules/.bin/playwright" install --with-deps chromium
           echo "NODE_PATH=$tools/node_modules" >> "$GITHUB_ENV"
-      - if: contains(fromJSON('["normal","transient","continue","reload-map","reload-film"]'), matrix.mode)
+      - if: contains(fromJSON('["normal","apple-cold-entry","transient","continue","reload-map","reload-film","reload-city-thirty","interrupt-opening","opening-graphics-recovery"]'), matrix.mode)
         run: node qa/free-walk-city/arrival-main-menu.cjs --${{ matrix.mode }}
+      - if: matrix.mode == 'bus-pole-review'
+        run: node qa/opening-bus/walk-review.cjs "$RUNNER_TEMP/bus-pole-review"
       - if: matrix.mode == 'reload-brick'
         run: node qa/brick-postfight/continuity.cjs "$RUNNER_TEMP/brick-return" first-reload
+      - if: matrix.mode == 'brick-start-recovery'
+        run: node qa/brick-postfight/first-start-recovery.cjs legacy,reload,continue,before-bruno
+      - if: matrix.mode == 'bruno-skip'
+        run: node qa/brick-postfight/bruno-skip-native.cjs
       - if: matrix.mode == 'market'
         run: GOTR_MARKET_FAST=1 node qa/free-walk-city/market-fight-handoff.cjs
+      - if: matrix.mode == 'market-natural-intro'
+        run: node qa/free-walk-city/market-fight-handoff.cjs --natural-intro
+      - if: matrix.mode == 'market-apple-lifecycle'
+        run: node qa/free-walk-city/market-fight-handoff.cjs --apple-lifecycle
       - if: matrix.mode == 'market-fault-once'
         # Only throttle the reward film's displayed frames on this software-rendered CI host.
         run: GOTR_MARKET_SAMPLE_SOFTWARE=1 node qa/free-walk-city/market-fight-handoff.cjs --fault-once
       - if: matrix.mode == 'market-reload-fault'
         run: node qa/free-walk-city/market-fight-handoff.cjs --reload-fault
+      - if: contains(fromJSON('["market-entry-reload","market-entry-legacy"]'), matrix.mode)
+        run: GOTR_MARKET_FAST=1 node qa/free-walk-city/market-fight-handoff.cjs --${MODE#market-}
+        env:
+          MODE: ${{ matrix.mode }}
       - if: matrix.mode == 'bag'
         run: GOTR_MARKET_FAST=1 node qa/free-walk-city/market-fight-handoff.cjs --bag
       - if: matrix.mode == 'town-loader'

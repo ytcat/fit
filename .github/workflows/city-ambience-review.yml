@@ -1,0 +1,37 @@
+name: Native City sound and footsteps
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'adventure/free-walk/city-ambience.js'
+      - 'adventure/free-walk/free-walk.js'
+      - 'adventure/story/dream-pose.js'
+      - 'qa/free-walk-city/city-ambience.cjs'
+      - '.github/workflows/city-ambience-review.yml'
+permissions:
+  contents: read
+jobs:
+  phone-audio:
+    timeout-minutes: 16
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install pinned Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/gotr-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/gotr-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/gotr-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Verify native touch, world zones, shared mute and Map
+        env:
+          GOTR_SOUND_SAMPLE_RENDER: '1'
+          GOTR_FOOTSTEPS: '1'
+        run: |
+          node --test tests/city-ambience.test.cjs tests/city-footstep.test.cjs
+          node qa/free-walk-city/city-ambience.cjs "$RUNNER_TEMP/city-audio"

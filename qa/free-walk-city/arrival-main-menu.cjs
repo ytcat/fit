@@ -7,8 +7,11 @@ const { serve } = require('./serve.cjs');
 (async () => {
   const server = await serve();
   const browser = await chromium.launch({ executablePath: process.env.GOTR_CHROMIUM_EXECUTABLE, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
+  const appleCold=process.argv.includes('--apple-cold-entry'), reloadThirty=process.argv.includes('--reload-city-thirty');
   const transient = process.argv.includes('--transient'), reloadMap=process.argv.includes('--reload-map'),
-    reloadFilm=process.argv.includes('--reload-film'), resume = reloadMap||process.argv.includes('--continue');
+    reloadFilm=reloadThirty||process.argv.includes('--reload-film'),
+    interruptedOpening=process.argv.includes('--interrupt-opening'),
+    lostGraphics=process.argv.includes('--opening-graphics-recovery'), resume = reloadMap||process.argv.includes('--continue');
   try {
     const page = await browser.newPage({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
     const data = new Map();
@@ -17,16 +20,45 @@ const { serve } = require('./serve.cjs');
     // The CareerStore/data format is unchanged from 2.05. Model the save
     // left by that release after the opening but before the walk to Bruno.
     if (resume) assert.ok((await seed.actionAsync({type:'adventure',adventure:'story',step:'dream_arrival'})).ok);
-    await page.addInitScript(({key,value,completed}) => {
+    await page.addInitScript(({key,value,completed,appleCold}) => {
       if (!localStorage.getItem(key)) localStorage.setItem(key,value);
       if(completed) localStorage.setItem('gotr.adv.intro.'+completed,'1');
-    }, { key: seed.key, value: data.get(seed.key), completed: resume ? seed.current().id : null });
+      if(appleCold){
+        Object.defineProperty(Navigator.prototype,'platform',{configurable:true,get:()=> 'iPhone'});
+        Object.defineProperty(Navigator.prototype,'userAgent',{configurable:true,get:()=> 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit Version/26.0 Mobile Safari'});
+        Object.defineProperty(Navigator.prototype,'deviceMemory',{configurable:true,get:()=>undefined});
+      }
+    }, { key: seed.key, value: data.get(seed.key), completed: resume ? seed.current().id : null, appleCold });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto('http://localhost:' + server.address().port + '/', { timeout: 90000 });
     await page.waitForFunction(() => !!window.FreeWalk && window.app?.engine?.coach?.anatomy, null, {timeout: 120000});
-    await page.evaluate(({transient,reloadFilm}) => {
-      const trace = window.arrivalTrace={tries:[],storyMaps:0,builds:[],discarded:0};
+    await page.evaluate(({transient,reloadFilm,reloadThirty}) => {
+      const trace = window.arrivalTrace={tries:[],storyMaps:0,builds:[],discarded:0,firstStreetDraw:null};
+      const renderer=app.engine.renderer,draw=renderer.render.bind(renderer);
+      const buildSet=StorySets.build;
+      StorySets.build=(...args)=>{
+        const set=buildSet(...args);
+        if(args[2]?.openingBus){
+          const dispose=set.dispose;
+          set.dispose=()=>{
+            let disposed=0;
+            const targets=[...new Set([set.sun?.shadow?.map,set.sun?.shadow?.mapPass].filter(Boolean))];
+            for(const rt of targets)rt.addEventListener('dispose',()=>disposed++);
+            dispose();
+            trace.openingShadow={count:targets.length,disposed,cleared:!set.sun?.shadow?.map&&!set.sun?.shadow?.mapPass,sameRenderer:renderer===app.engine.renderer};
+          };
+        }
+        return set;
+      };
+      renderer.render=(scene,camera)=>{
+        if(!trace.firstStreetDraw&&FreeWalk.qa.town?.scene===scene&&camera===FreeWalk.qa.camera){
+          const cover=document.querySelector('dialog.free-walk[open] .fw-fade');
+          trace.firstStreetDraw={covered:cover?.classList.contains('active')===true,busy:FreeWalk.snapshot().busy,
+            progress:document.querySelector('.fw-town-progress')?.value};
+        }
+        return draw(scene,camera);
+      };
       const observer = new MutationObserver(events => {
         for (const ev of events) for (const n of ev.addedNodes) if (n.matches?.('dialog.game-home')) trace.storyMaps++;
       });
@@ -34,7 +66,18 @@ const { serve } = require('./serve.cjs');
       const open = FreeWalk.open;
       FreeWalk.open = opts => {
         trace.tries.push(opts);
-        if(reloadFilm&&opts.arrivalStart)return new Promise(()=>{}); // reload after actual film completion, before town warmup
+        if(reloadFilm&&opts.arrivalStart){
+          if(!reloadThirty)return new Promise(()=>{}); // interrupt before town prep
+          const prepare=FreeWalkTown.prepare;
+          FreeWalkTown.prepare=async (ms,progress)=>{
+            if(typeof progress!=='function')return prepare(ms);
+            FreeWalkTown.prepare=prepare;
+            // Hold after real asset preparation, at the same visible 30%
+            // boundary as the user's Safari recording.
+            await prepare(ms,progress);progress(1);window.arrivalAtThirty=true;
+            return new Promise(()=>{});
+          };
+        }
         return open(opts);
       };
       if (transient) {
@@ -50,30 +93,92 @@ const { serve } = require('./serve.cjs');
           return town;
         };
       }
-    }, {transient,reloadFilm});
+    }, {transient,reloadFilm,reloadThirty});
     await page.locator('.first-menu [data-entry=adventure]').tap({timeout: 60000});
     await page.locator(resume?'.first-menu [data-adventure-action=continue]':'.first-menu [data-adventure-action=new]').tap({timeout: 60000});
+    if(interruptedOpening){
+      await page.waitForFunction(() => DreamScenes.debug?.phase==='play' && DreamScenes.debug.t>.25, null, {timeout:120000});
+      const player=await page.evaluate(()=>{
+        const id=ringfighterGame.store.current().id;
+        localStorage.setItem('gotr.adv.intro.'+id,'1'); // displaced-2.22.14 marker, intentionally still present
+        if (AdventureProgress.dreamDone(ringfighterGame.store.game(),'dream_arrival')) throw Error('Opening already done before simulated interruption');
+        return id;
+      });
+      await page.reload({waitUntil:'domcontentloaded',timeout:90000});
+      await page.locator('.first-menu [data-entry=adventure]').tap({timeout:60000});
+      await page.locator('.first-menu [data-adventure-action=continue]').tap({timeout:60000});
+      // A fresh renderer after reload has its own asset/shader warmup. A short
+      // bound for opening the actual dialog catches failed Continue separately
+      // from software-renderer startup time. Never advance or Skip this replay.
+      const mountedAt=Date.now();
+      try{
+        await page.waitForFunction(() => window.DreamScenes?.playing==='dream_opening',null,{timeout:35000});
+        console.log('Continue mounted the same opening film',Date.now()-mountedAt,'ms');
+        await page.waitForFunction(() => window.DreamScenes?.playing==='dream_opening' && DreamScenes.debug?.phase==='play',null,{timeout:180000});
+      }catch(error){
+        const details=await page.evaluate(()=>({
+          version:window.APP_VERSION?.number,film:window.DreamScenes?.playing,phase:window.DreamScenes?.debug?.phase,
+          time:window.DreamScenes?.debug?.t,loss:window.app?.engine?.renderer?.getContext?.()?.isContextLost?.(),
+          dialogs:[...document.querySelectorAll('dialog[open]')].map(d=>d.className)
+        }));
+        throw new Error('Opening after Continue: '+JSON.stringify({elapsed:Date.now()-mountedAt,details,errors}),{cause:error});
+      }
+      assert.equal(await page.evaluate(()=>ringfighterGame.store.current().id),player,'Continue keeps the same player');
+    }
+    let graphicsPlayer=null,beforeTownReload=null;
+    if(lostGraphics){
+      await page.waitForFunction(()=>DreamScenes.debug?.phase==='play'&&DreamScenes.debug.t>.25,null,{timeout:150000});
+      graphicsPlayer=await page.evaluate(()=>{
+        const ext=app.engine.renderer.getContext().getExtension('WEBGL_lose_context');
+        if(!ext)throw Error('Native graphics-loss extension is required');
+        ext.loseContext();
+        return {id:ringfighterGame.store.current().id,coins:ringfighterGame.store.wallet().coins};
+      });
+      await page.waitForFunction(()=>app.engine.renderer.getContext().isContextLost()&&document.querySelector('.dream-scene[data-graphics-lost]'),null,{timeout:15000});
+      console.log('Native graphics paused; attempting explicit opening recovery');
+      await Promise.all([
+        page.waitForNavigation({waitUntil:'domcontentloaded',timeout:90000}),
+        page.getByRole('button',{name:'Skip and reload',exact:true}).tap({timeout:15000})
+      ]);
+      console.log('Opening recovery reloaded the same game');
+    }
     const snap = () => page.evaluate(() => ({
       scene:window.StoryScenes?.playing, phase:window.DreamScenes?.debug?.phase, time:window.DreamScenes?.debug?.t,
       city:window.FreeWalk?.snapshot(), map:!!document.querySelector('dialog.game-home[open]'), trace:window.arrivalTrace,
       step:window.FreeWalk?.storyNow()
     }));
     try {
-      if (!resume) {
+      if (!resume && !interruptedOpening && !lostGraphics && !appleCold) {
         await page.waitForFunction(() => DreamScenes.playing==='dream_opening' && DreamScenes.debug?.phase==='play', null, {timeout: 140000});
         await page.evaluate(() => DreamScenes.seek(14.85)); // advance to the visible exit, do not bypass the actual cut
       }
       if(reloadFilm){
-        await page.waitForFunction(()=>JSON.parse(sessionStorage.getItem('gotr.adventure.handoff'))?.kind==='arrival'&&arrivalTrace.tries.some(o=>o.arrivalStart),null,{timeout:45000});
+        await page.waitForFunction(thirty=>JSON.parse(sessionStorage.getItem('gotr.adventure.handoff'))?.kind==='arrival'&&arrivalTrace.tries.some(o=>o.arrivalStart)&&
+          (!thirty||(window.arrivalAtThirty&&document.querySelector('.fw-town-progress')?.value===30)),reloadThirty,{timeout:65000});
+        beforeTownReload=await page.evaluate(()=>({id:ringfighterGame.store.current().id,coins:ringfighterGame.store.wallet().coins}));
         await page.reload({waitUntil:'domcontentloaded',timeout:75000});
       }
       await page.waitForFunction(() => FreeWalk.qa.town && !FreeWalk.snapshot()?.busy && !DreamScenes.playing, null, {timeout: 150000});
     } catch (error) { throw new Error('New Game bus handoff: '+JSON.stringify(await snap()),{cause:error}); }
     const state=await snap();
     assert.equal(state.map,false);
-    if(!reloadFilm)assert.equal(state.trace.storyMaps,0,'no detached story map before or after the opening');
+    if(!reloadFilm&&!interruptedOpening&&!lostGraphics){
+      assert.equal(state.trace.firstStreetDraw?.covered,true,'first real street frame must be behind the cover');
+      assert.equal(state.trace.firstStreetDraw.busy,true,'street inputs must wait for its first frame');
+      assert.ok(state.trace.firstStreetDraw.progress<100,'loading cannot say 100% before the first street draw');
+    }
+    if(!reloadFilm&&!interruptedOpening&&!lostGraphics)assert.equal(state.trace.storyMaps,0,'no detached story map before or after the opening');
     assert.equal(await page.locator('dialog.first-menu[open]').count(),0,'adventure stays active');
     if(resume){assert.equal(state.trace.tries[0].resumePosition,true);assert.equal(state.trace.tries[0].arrivalStart,undefined);}
+    if(lostGraphics){
+      const after=await page.evaluate(()=>({id:ringfighterGame.store.current().id,coins:ringfighterGame.store.wallet().coins,
+        done:AdventureProgress.dreamDone(ringfighterGame.store.game(),'dream_arrival'),token:sessionStorage.getItem('gotr.adventure.handoff')}));
+      assert.deepEqual(after,{...graphicsPlayer,done:true,token:null},'explicit skip preserves profile and wallet and consumes the arrival token');
+    }
+    if(beforeTownReload){
+      const after=await page.evaluate(()=>({id:ringfighterGame.store.current().id,coins:ringfighterGame.store.wallet().coins,token:sessionStorage.getItem('gotr.adventure.handoff')}));
+      assert.deepEqual(after,{...beforeTownReload,token:null},'interrupted city startup resumes same profile and wallet, clears the token');
+    }
     assert.equal(state.city.destination,'bruno');
     assert.equal(state.city.walk,'dream_gym_talk');
     assert.equal(state.city.ticket,'dream_gym_talk');
@@ -106,8 +211,14 @@ const { serve } = require('./serve.cjs');
       await page.reload({waitUntil:'domcontentloaded',timeout:75000});
       await page.locator('dialog.first-menu[open]').waitFor({timeout:120000}); // the recovery token is one-shot
     }
-    if(!reloadFilm)assert.deepEqual(state.trace.tries.map(o=>o.quality||'default'),transient?['default','low']:['default']);
+    if(!reloadFilm&&!interruptedOpening&&!lostGraphics)assert.deepEqual(state.trace.tries.map(o=>o.quality||'default'),transient?['default','low']:appleCold?['low']:['default']);
+    if(appleCold)assert.equal(await page.evaluate(()=>FreeWalk.qa.town.tier),'low','Apple cold arrival uses bounded town tier without a restart');
+    if(!resume&&!reloadFilm&&!interruptedOpening&&!lostGraphics){
+      const discard=state.trace.openingShadow;
+      assert.ok(discard?.cleared&&discard.sameRenderer,JSON.stringify(discard));
+      assert.equal(discard.disposed,discard.count,'each allocated opening shadow target is disposed before City');
+    }
     assert.deepEqual(errors,[]);
-    console.log(resume?'PASS Continue with completed opening':'PASS real New Game bus-to-street',transient?'with one late warmup failure and disposal':'normally',{fromStop,tries:state.trace?.tries??[],recoveredFilmReload:reloadFilm});
+    console.log(resume?'PASS Continue with completed opening':'PASS real New Game bus-to-street',transient?'with one late warmup failure and disposal':'normally',{fromStop,tries:state.trace?.tries??[],recoveredFilmReload:reloadFilm,recoveredAtThirty:reloadThirty});
   } finally { await browser.close(); server.close(); }
 })().catch(error => { console.error(error); process.exitCode=1; });

@@ -1,0 +1,5 @@
+# Bus opening: persistent graphics loss
+Follow-up after normal interrupted-opening recovery in PR #124. In mobile Chromium, injecting a native WebGL loss during opening froze the timer and disabled ordinary skip (the fault is controlled, not a physical iPhone reproduction).
+The initial street-bound opening alone now offers an explicit skip-and-reload command while graphics are suspended. Normal restoration keeps film progress and normal controls; other films and repeat showings are unchanged. The ordinary skip is written before reloading, and the existing one-shot arrival checkpoint restores the same player at the bus stop.
+Gate: `node qa/free-walk-city/arrival-main-menu.cjs --opening-graphics-recovery` must exercise graphics loss, visible touch recovery, same player and wallet, and working city input. Existing film-loss recovery and natural/normal arrival tests must stay green.
+This unversioned branch is a checkpoint only; never merge it directly. Integrate after the interrupted-opening version and run the gates at the exact next release SHA.

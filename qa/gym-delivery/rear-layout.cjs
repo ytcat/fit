@@ -67,7 +67,7 @@ const { serve, boot } = require('../free-walk-city/serve.cjs');
       assert.ok(m.perspective > 1.22 && m.minTouch >= 42, 'real perspective and legible touch targets');
       assert.ok(m.lockerClear && m.cartonGap > .09, 'locker retained without wall gloves; no intersecting carton flap sweeps');
       assert.ok(m.hit && !m.underAvatar, 'all carton touch targets stay clear of the figure');
-      assert.match(m.sprite,/lion-stocktake-rear\.webp/);
+      assert.match(m.sprite,/lion-stocktake-cartons\.webp/);
       if(process.argv[2]) await p.screenshot({path:path.join(process.argv[2],`stockroom-${w}x${h}.png`)});
     }
     await cartons.nth(3).tap();
@@ -79,6 +79,6 @@ const { serve, boot } = require('../free-walk-city/serve.cjs');
     assert.ok(await p.evaluate(()=>window.deliveryAudioVoices)>0,'unmuting restores the carton sound');
     await p.getByRole('button',{name:'Leave',exact:true}).tap();
     assert.deepEqual(errors,[]);
-    console.log('PASS lower-right rear-view character, three phone sizes, all 24 carton hits and inspection');
+    console.log('PASS lower-right inward-facing character, three phone sizes, all 24 carton hits and inspection');
   } finally { await browser.close();server.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});

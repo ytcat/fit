@@ -7,6 +7,7 @@ on:
       - 'qa/free-walk-city/docks-container-scale.cjs'
       - 'qa/first-menu/adventure-press.cjs'
       - 'qa/free-walk-city/marina-*.cjs'
+      - 'qa/dock-visual-pilot/**'
 permissions:
   contents: read
 jobs:
@@ -22,6 +23,7 @@ jobs:
           - node qa/free-walk-city/docks-container-scale.cjs "$RUNNER_TEMP/harbor-proof"
           - node qa/first-menu/adventure-press.cjs
           - node qa/free-walk-city/marina-boat-path.cjs "$RUNNER_TEMP/harbor-proof"
+          - node qa/dock-visual-pilot/render.cjs "$RUNNER_TEMP/harbor-proof"
           - node qa/free-walk-city/marina-adventure-native.cjs "$RUNNER_TEMP/harbor-proof"
     steps:
       - uses: actions/checkout@v6

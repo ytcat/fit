@@ -75,6 +75,7 @@
    if(!pid||F?.storyWalk?.()?.step!=='bag_drill'||!window.GameDomain?.ownsGear?.(game(),'heavy_bag'))return false;
    if(paidBagResume?.pid===pid)return true;
    const request=paidBagResume={pid,panel:null};
+   const reveal=window.AdventureOldTown?.coverHandoff?.();
    const same=()=>paidBagResume===request&&current()?.id===pid&&window.gotrBoot?.mode()!=='train';
    const discard=()=>{request.panel?.close();request.panel?.remove();if(paidBagResume===request)paidBagResume=null;};
    const attempt=async()=>{
@@ -102,7 +103,7 @@
     const status=el('p','',words[1]);status.setAttribute('role','status');
     box.append(el('h2','',words[0]),status,retry,menu);
     document.body.append(box);box.showModal();
-   })();
+   })().finally(()=>reveal?.());
    return true;
   }
   function home(options={}){if(!current()){window.GameMainMenu?.show();return;}window.gotrBoot?.mode('adventure');window.gotrBoot?.adventure?.(current().id);
@@ -110,7 +111,7 @@
    const oldStoryHash=window.location.hash==='#chapter1-story',chapter1Return=oldStoryHash&&!options.freshAdventure;
    if(oldStoryHash)try{window.history.replaceState(window.history.state,'',window.location.pathname+window.location.search);}catch{ /* history unavailable */ }
    const left=window.AdventureOldTown?.leave?.(),pin=chapter1Return?'oldtown':left||homePin(),intro=(()=>{try{return localStorage.getItem('gotr.adv.intro.'+current().id)!=='1';}catch{return false;}})();
-   const F=window.FreeWalk, first=intro&&!window.AdventureProgress?.dreamDone(game(),'dream_arrival');
+   const F=window.FreeWalk, first=!window.AdventureProgress?.dreamDone(game(),'dream_arrival')&&(intro||window.AdventureOldTown?.openingPending?.({store}));
    // The opening film supplies its own map shot. On entry don't also start the separate
    // story-map renderer; the phone needs the film/desktop renderer for the handoff.
    if(first&&!options.story&&!chapter1Return&&window.AdventureOldTown?.onOpen?.({store})){activity=false;close();return;}
@@ -125,7 +126,9 @@
        }
      }
    }});
-   if(options.resumePosition&&!options.story&&!chapter1Return&&!first&&resumePaidBag(F))return;
+   if(options.resumePosition&&!options.story&&!chapter1Return&&!first){
+     if(window.AdventureOldTown?.resumeFirstBrickStart?.() || window.AdventureOldTown?.resumeNightGym?.() || window.AdventureOldTown?.resumeMarketEntry?.() || window.AdventureOldTown?.resumeLateVenue?.() || window.AdventureOldTown?.resumeBagEntry?.() || window.AdventureOldTown?.resumeFairHome?.() || window.AdventureOldTown?.resumeMorningGym?.() || window.AdventureOldTown?.resumeReadyRematch?.() || resumePaidBag(F))return;
+   }
    if(options.story||chapter1Return||first||!F?.available()||F.busy()&&!F.playing){renderStory();return;}
    if(window.AdventureOldTown?.resumePreWalkFilm?.())return;
    activity=false;F.open({start:'resume',resumePosition:options.resumePosition===true}).then(ok=>{if(!ok&&!activity&&!window.StoryScenes?.playing){F.close('quiet');renderStory();}},()=>{if(!activity&&!window.StoryScenes?.playing){F.close('quiet');renderStory();}});}
@@ -238,6 +241,12 @@
     for(let i=0;i<35&&!e.coach?.anatomy;i++)await new Promise(resolve=>setTimeout(resolve,150));
     if(current()?.id!==pid)return false;
     try{
+     if((repair==='first-brick-start'||repair==='film')&&window.AdventureOldTown?.resumeFirstBrickStart?.())return true;
+     if(repair==='first-brick-start'&&window.AdventureOldTown?.resumeFirstBrickGym?.())return true;
+     if(repair==='market-entry'&&window.AdventureOldTown?.resumeMarketEntry?.())return true;
+     if((repair==='docks-entry'||repair==='advanced-entry')&&window.AdventureOldTown?.resumeLateVenue?.(repair==='docks-entry'?'docks_fight':'advanced_training'))return true;
+     if(repair==='bag-entry'&&window.AdventureOldTown?.resumeBagEntry?.())return true;
+     if(repair==='fair-home'&&window.AdventureOldTown?.resumeFairHome?.())return true;
      if(repair==='brick'&&window.AdventureOldTown?.resumeFirstBrickGym?.())return true;
      if((repair==='bag'||repair==='prep')&&await window.AdventureOldTown?.resumeGymAfterFilm?.(repair))return true;
      if(repair==='fair'&&F?.storyWalk?.()?.step==='fair_kai')return !!await F.open({walk:'fair_kai',quality:'low'});

@@ -207,7 +207,7 @@ body.adv-calling .career-drill-cue{display:none!important}
 
 /* Delivery stocktake. The main scene is event driven. Only this baked, transparent
    street-player animation runs at rest; the inspector never blocks another carton. */
-.gym-delivery-handler{position:absolute;pointer-events:none;background:url("../../assets/adventure/delivery/lion-stocktake-rear.webp") 0 0/2400% 100% no-repeat;animation:gym-delivery-stocktake 3.3s steps(24,end) infinite;filter:drop-shadow(1px 2px 2px #35271c77)}
+.gym-delivery-handler{position:absolute;pointer-events:none;background:url("../../assets/adventure/delivery/lion-stocktake-cartons.webp") 0 0/2400% 100% no-repeat;animation:gym-delivery-stocktake 3.3s steps(24,end) infinite;filter:drop-shadow(1px 2px 2px #35271c77)}
 @keyframes gym-delivery-stocktake{to{background-position-x:104.347826%}}
 @media(prefers-reduced-motion:reduce){.gym-delivery-handler{animation:none}}
 .gym-delivery-inspect{position:absolute;pointer-events:none;box-sizing:border-box;border:1px solid #c4a47c;border-radius:3px;box-shadow:0 2px 6px #201a16a0}

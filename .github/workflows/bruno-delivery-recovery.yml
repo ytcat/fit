@@ -1,0 +1,44 @@
+name: Bruno heavy-bag delivery recovery
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'game-shell.js'
+      - 'adventure/oldtown.js'
+      - 'adventure/free-walk/free-walk.js'
+      - 'qa/approved-city/bruno-delivery-to-drill.cjs'
+      - '.github/workflows/bruno-delivery-recovery.yml'
+permissions:
+  contents: read
+jobs:
+  native-touch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { case: uninterrupted, args: '' }
+          - { case: reload-during-film, args: '--reload' }
+          - { case: save-before-film, args: '--saved-door' }
+          - { case: legacy-film-seen, args: '--saved-door --seen' }
+    name: Bruno delivery (${{ matrix.case }})
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install pinned Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/gotr-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/gotr-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/gotr-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Reach the gym and its playable drill without a repeat delivery
+        env:
+          GOTR_DELIVERY_SOFTWARE: '1'
+          QA_ARGS: ${{ matrix.args }}
+        run: node qa/approved-city/bruno-delivery-to-drill.cjs $QA_ARGS

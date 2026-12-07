@@ -389,7 +389,7 @@
     }
     const vel = m.head.clone().sub(last).divideScalar(Math.max(.016, dt)); vel.y = 0;
     // body: keep the mop in front; turn to face it
-    const want = m.body.clone(), dx = m.head.x - want.x, dz = m.head.z - want.z, c0 = -.3, side = .3; // the mop a little to his right (world -x as he faces the camera)
+    const want = m.body.clone(), dx = m.head.x - want.x, dz = m.head.z - want.z, c0 = -.3, side = .20; // the mop a little to his right (world -x as he faces the camera)
     if (dx > c0 + side) want.x = m.head.x - c0 - side; else if (dx < c0 - side) want.x = m.head.x - c0 + side;
     if (dz > 1.15) want.z = m.head.z - 1.15; else if (dz < .8) want.z = m.head.z - .8; // the handle at ~55 degrees
     const atPail = phase !== 'mop' || Core().atBucket(v.point); if (atPail) want.set(R.bucket.x + .12, 0, R.bucket.z - .78); // at the bucket: just behind it, facing it (and the camera)
@@ -429,10 +429,30 @@
     // hands: the top (left) hand in front of the chest, placed from the shoulder so the arm can hold it there; the lower
     // (right) hand further down the line toward the socket, as far down as the right arm reaches (30..44 cm apart)
     const shL = f.point(f.joints.armL), shR = f.point(f.joints.armR), arm = f.joints.elbowL.position.length() + f.joints.handL.position.length();
-    const T = V(clamp(-.02 + (S.x - .3) * .1, -.1, .06), shL.y - .38 - .08 * m.bend - .05 * press + .12 * st, shL.z + .3 + .06 * reach), axis = S.clone().sub(T).normalize();
-    let u = .42, low = T.clone().addScaledVector(axis, u); while (u > .08 && low.distanceTo(shR) > .93 * arm) { u -= .02; low = T.clone().addScaledVector(axis, u); } // as far down the stick as the arm reaches
-    if (low.distanceTo(shR) > .97 * arm) { let best = 9; for (let w = 0; w <= .4; w += .02) { const q = T.clone().addScaledVector(axis, w), d = q.distanceTo(shR); if (d < best) { best = d; low = q; } } } // out of reach: the nearest grip on the stick
-    const gripOff = m.gripOff || { L: V(), R: V() }, ride = V(0, .972 - f.joints.hips.position.y, 0), aimL = T.clone().sub(gripOff.L).add(ride), aimR = low.clone().sub(gripOff.R).add(ride); // DreamPose lets the hands ride with the pelvis: take its drop back out // last frame's grip offset (the grip sits inside the paw)
+    let T = V(clamp(-.02 + (S.x - .3) * .1, -.1, .06), shL.y - .38 - .08 * m.bend - .05 * press + .12 * st, shL.z + .3 + .06 * reach);
+    const gripOff = m.gripOff || { L: V(), R: V() };
+    const fallback = (top, dist) => top.clone().addScaledVector(S.clone().sub(top).normalize(), dist);
+    let u = .42, low = fallback(T, u); while (u > .18 && low.clone().sub(gripOff.R).distanceTo(shR) > .92 * arm) { u -= .02; low = fallback(T, u); }
+    // At the outer end of a stroke a fixed high grip can bring both wrists to the same point.
+    // Pivot the pole around the actual floor socket instead, finding two *separate* reachable grips.
+    if (st <= .5 && low.clone().sub(gripOff.R).distanceTo(shR) > .92 * arm) {
+      const base = T.clone(), limit = .90 * arm; let best = Infinity;
+      for (const x of [0,.07,-.07,.14,-.14]) for (const y of [0,.05,.10,.15]) for (const z of [0,-.06,-.12,-.18]) {
+        const tx = base.x + x, ty = base.y + y, tz = base.z + z;
+        const dx = S.x - tx, dy = S.y - ty, dz = S.z - tz, d = Math.hypot(dx, dy, dz);
+        if (d < .32) continue;
+        const left = Math.hypot(tx - gripOff.L.x - shL.x, ty - gripOff.L.y - shL.y, tz - gripOff.L.z - shL.z);
+        const motion = 1.5 * (x*x+y*y+z*z);
+        if (14 * Math.max(0, left - limit) + motion >= best) continue;
+        for (const span of [.32,.27,.22,.18]) {
+          const f = span / d, lx = tx + dx * f, ly = ty + dy * f, lz = tz + dz * f;
+          const right = Math.hypot(lx - gripOff.R.x - shR.x, ly - gripOff.R.y - shR.y, lz - gripOff.R.z - shR.z);
+          const score = 14 * Math.max(0, left - limit, right - limit) + motion + .12 * (.32 - span);
+          if (score < best) { best = score; T.set(tx, ty, tz); low.set(lx, ly, lz); }
+        }
+      }
+    }
+    const ride = V(0, .972 - f.joints.hips.position.y, 0), aimL = T.clone().sub(gripOff.L).add(ride), aimR = low.clone().sub(gripOff.R).add(ride); // DreamPose lets the hands ride with the pelvis: take its drop back out // last frame's grip offset (the grip sits inside the paw)
     const reachT = st > .5 ? { L: aimL.toArray() } : { L: aimL.toArray(), R: aimR.toArray() };
     Pose.civil(f, { t, dt, walk: 0, feet, arms: { L: 'pole', R: st > .5 ? 'hips' : 'pole' }, reach: reachT, lean, drop, twist, hipYaw: -.3 * twist, shift,
       look: { yaw: clamp(Math.atan2(S.x, Math.max(.2, S.z)) - twist, -.6, .6) * (1 - st), pitch: -.45 * (1 - st) + .32 * st - .1 * m.bend } });

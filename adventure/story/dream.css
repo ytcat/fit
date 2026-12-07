@@ -14,6 +14,7 @@
 .dream-more{font-size:15px;line-height:1;color:var(--gr-gold,#f4c152);opacity:0;height:14px}
 .dream-sub[data-wait=true] .dream-more{opacity:1;animation:dream-more 1s ease-in-out infinite}
 .dream-sub.in .dream-text,.dream-sub.in .dream-name{animation:dream-in .28s ease-out}
+.dream-scene[data-street-cut=true] .dream-fade{background:#141d24}
 .dream-skip{position:absolute;top:0;inset-inline-end:0;height:max(44px,var(--dream-top));padding:0 16px;border:0;background:none;color:#c9d2df;font:inherit;font-size:14px;font-weight:700;letter-spacing:.04em;cursor:pointer;touch-action:manipulation}
 .dream-scene:focus{outline:none}.dream-skip:hover{color:#fff}.dream-skip:focus-visible{color:#fff;outline:2px solid var(--gr-gold,#f4c152);outline-offset:-6px}
 @keyframes dream-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}

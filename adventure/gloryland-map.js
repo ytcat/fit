@@ -20,6 +20,9 @@
 (function (root) {
 'use strict';
 const THREE = root.THREE;
+const dockPilotWood = typeof document !== 'undefined' && document.currentScript?.src
+  ? new URL('../assets/adventure/dock-weathered-pine.webp', document.currentScript.src).href
+  : null;
 
 /* ------------------------------------------------------------------ small math */
 const TAU = Math.PI * 2;
@@ -454,6 +457,10 @@ function waterMaterial(distTex, rect, night, scale = 1, surf = false) {
 varying vec2 vWW; uniform sampler2D wDist; uniform vec4 wRect; uniform float wTime;
 uniform vec3 wShallow, wMid, wDeep, wAbyss, wFoam;
 ${surf ? coastShader : ''}
+${surf ? `float dockPilotMask(vec2 p) {
+  return smoothstep(22.75,23.07,p.x) * (1.0-smoothstep(33.0,39.0,p.x))
+    * smoothstep(38.0,41.0,p.y) * (1.0-smoothstep(52.0,58.0,p.y));
+}` : ''}
 float wHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float wNoise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.0-2.0*f);
   return mix(mix(wHash(i), wHash(i+vec2(1,0)), u.x), mix(wHash(i+vec2(0,1)), wHash(i+vec2(1,1)), u.x), u.y); }`)
@@ -473,6 +480,26 @@ wc *= 0.95 + 0.1 * n2;
 float band = sin(dNat * 2.4 - wTime * 1.6 + n1 * 5.0);
 float foam = smoothstep(0.62, 0.0, dist) * mix(0.45, 0.9, 1.0 - smoothstep(0.0, 2.0, dNat)) + smoothstep(0.82, 0.98, band) * (1.0 - smoothstep(0.4, 3.4, dNat)) * 0.55;
 diffuseColor.rgb = mix(wc, wFoam, clamp(foam, 0.0, 1.0));
+${surf ? `float dm = dockPilotMask(vWW);
+if (dm > .001) {
+  float t = wTime;
+  vec2 p = vWW;
+  float run = sin(p.y * 2.7 + p.x * .6 - .82*t + 1.3*sin(p.x*.74 + p.y*.44));
+  float chop = sin(p.x * 2.1 - p.y * 1.56 + .63*t + run*.28);
+  float high = sin(p.y*7.8 - p.x*1.7 + t*.78 + 1.3*chop);
+  vec3 blue = wAbyss * mix(.92, 1.25, smoothstep(0.7, 6.4, dist));
+  vec3 green = mix(wMid, wShallow, .25) * (.65 + .14*n1);
+  vec3 sea = mix(blue, green, .52*(1.0-smoothstep(1.2,7.5,dist)));
+  sea *= .93 + .10*run + .075*chop + .045*high;
+  float crest = sin(p.y*13.5 - p.x*2.6 + .84*t + 1.8*chop + .6*run);
+  float glint = smoothstep(.80,.99,crest) * smoothstep(.06,.72,.58*run+.42*chop);
+  sea += mix(wShallow,wFoam,.30) * glint * (1.0-smoothstep(4.0,14.0,dist)) * .17;
+  float wall = (1.0-smoothstep(.10,.58,p.x-23.12))*smoothstep(22.97,23.20,p.x);
+  wall *= smoothstep(.29,.92,.50+.28*run+.15*chop+.07*high);
+  float eddy = pow(max(0.0,sin((p.x-23.0)*11.5 + .8*sin(p.y*3.3) - .95*t)),5.0);
+  eddy *= (1.0-smoothstep(.22,1.06,p.x-23.0)) * smoothstep(.25,.88,n1+.20*chop);
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(sea,wFoam,wall*.52+eddy*.10),dm);
+}` : ''}
 ${surf ? `if (inside > .5 && dTex.a > .01 && dist < 16.0) {
   vec3 wave = coastWave(vWW, dTex.ba, wTime);
   float d = max(0.0, wave.z);
@@ -488,11 +515,20 @@ ${surf ? `if (inside > .5 && dTex.a > .01 && dist < 16.0) {
   float crest = wave.y * mix(.99, .45, smoothstep(1.2, 8.5, d));
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(sea, wFoam, crest), coverage);
 }` : ''}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+${surf ? 'roughnessFactor = mix(roughnessFactor, .58, dockPilotMask(vWW));' : ''}`)
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
 { vec2 q = vWW; float t = wTime;
   vec3 wn = vec3(0.0, 1.0, 0.0);
   wn.x += 0.05 * sin(q.x * 0.33 + q.y * 0.19 + t * 1.1) + 0.03 * sin(q.x * 0.71 - q.y * 0.41 + t * 1.7);
   wn.z += 0.05 * sin(q.y * 0.29 - q.x * 0.17 + t * 0.9) + 0.03 * sin(q.y * 0.79 + q.x * 0.27 - t * 1.3);
+  ${surf ? `float dm = dockPilotMask(q);
+  if (dm > .001) {
+    float swell = sin(q.y*2.7 + .6*q.x - .82*t + 1.3*sin(q.x*.74 + q.y*.44));
+    float chop = sin(q.x*2.1 - q.y*1.56 + .63*t);
+    wn.x += dm*(.083*chop + .026*swell);
+    wn.z += dm*(.094*swell - .051*chop);
+  }` : ''}
   normal = normalize((viewMatrix * vec4(normalize(wn), 0.0)).xyz); }`);
   };
   mat.customProgramCacheKey = () => 'gl-water' + (night ? 'n' : 'd') + (surf ? '|walk-coast' : '');
@@ -534,6 +570,7 @@ const QW = [QU[1], -QU[0]];          // inland (north-east) from the downtown qu
 const QL = Math.hypot(Q1[0] - Q0[0], Q1[1] - Q0[1]);
 const qpt = (u, w) => [Q0[0] + QU[0] * u + QW[0] * w, Q0[1] + QU[1] * u + QW[1] * w];
 const HILL = { x: -8, z: -54, r: 24.5, top: 12.6, h: 9.5 };
+const BACKDROP_HILLS = [[152, 14, 34, 12], [130, -52, 30, 11], [-78, -104, 34, 12], [-30, -112, 40, 17], [22, -106, 34, 12], [72, -104, 38, 15], [124, -84, 38, 14], [142, -32, 34, 11], [-58, -88, 22, 7], [100, -76, 24, 8]];
 const FORT = { x: -94, z: -50, poly: [[-110, -64], [-112, -50], [-107, -37], [-96, -35], [-86, -40], [-84, -52], [-90, -62], [-100, -67]], h: 5.2 };
 const ISLAND = { x: -90, z: 52, poly: [] };
 const DOME = (() => { const b = qpt(27, 0); return { x: b[0] - QW[0] * 22, z: b[1] - QW[1] * 22, r: 9.5, bx: b[0], bz: b[1] }; })();
@@ -709,6 +746,18 @@ function build(scene, opts = {}) {
   if (W.ao.tris) { const m = add(new THREE.Mesh(W.ao.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.MultiplyBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })), false, false); m.name = 'contact shadows'; m.renderOrder = 2; }
   buildWater(W, add, disposables);
   if (W.walk) withCoastWash(solidMat, W.waterMat.userData.u);
+  if (W.marina?.deck?.tris && typeof document.createElementNS === 'function') {
+    // Finish the original floating finger; never change its colliders or height.
+    const wood = new THREE.TextureLoader().load(dockPilotWood);
+    wood.encoding = THREE.sRGBEncoding;
+    wood.anisotropy = aniso;
+    wood.name = 'East Quay baked pine';
+    const deck = add(new THREE.Mesh(W.marina.deck.geometry(), new THREE.MeshStandardMaterial({ map: wood, vertexColors: true, roughness: .91 })), false, true);
+    delete W.marina.deck;
+    deck.name = 'East Quay pier finish';
+    deck.userData.fwSolid = false;
+    disposables.push(wood);
+  }
   if (W.marina?.art.tris) {
     const m = add(new THREE.Mesh(marinaGeometry(W.marina.art), new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: .63
@@ -821,7 +870,18 @@ function build(scene, opts = {}) {
     meshes: Object.fromEntries(group.children.filter(o => o.name).map(o => [o.name, o])),
     prepareGalleryArt(player, renderer) { galleryArt?.prepare(player, renderer); },
     animate: step => W.animated.push(step),
-    dispose() { scene.remove(group); for (const d of disposables) d && d.dispose && d.dispose(); }
+    dispose() {
+      scene.remove(group);
+      // This map owns the directional light; an explicitly opened map must
+      // not leave its offscreen target resident when the next scene enters.
+      if(typeof sun.shadow.dispose==='function')sun.shadow.dispose();
+      else {
+        sun.shadow.map?.dispose?.();
+        if(sun.shadow.mapPass!==sun.shadow.map)sun.shadow.mapPass?.dispose?.();
+      }
+      sun.shadow.map = sun.shadow.mapPass = null;
+      for (const d of disposables) d && d.dispose && d.dispose();
+    }
   };
 }
 
@@ -1626,33 +1686,63 @@ function suburbBlock(W, b, fr) {
     const px=lx+rnd(-.3,.3),pz=lz+rnd(-.3,.3),[x,z]=fr.p(px,pz);
     const w = rnd(2.4, 3.2), d = rnd(2.2, 2.8), rot = fr.ry + (sz > 0 ? 0 : Math.PI);
     building(W, { x, z, ry: rot, w, d, floors: rint(1, 2), style: 'plaster', tint: C(pick(PAL.oldTown)), roof: 'hip', roofColor: chance(.7) ? roofCol() : C(PAL.slateRoof), roofH: rnd(.8, 1.1) });
-    // The western plots intersect the existing hillside landform; do not
-    // draw flat front walks through it. The northern blocks are level.
-    if(W.walk&&W.suburbN.includes(b)){
-      const door=pz+sz*d/2,curb=sz*(b.d/2-.04),h=BLOCK_Y;
+    const door=pz+sz*d/2,curb=sz*(b.d/2-.04),h=BLOCK_Y;
+    const west=W.walk&&W.suburbW.includes(b);
+    // West terraces share the normal raised parcel slab only outside the
+    // hill's irregular foot. Approve the whole 0.64 map-unit-wide approach, not a
+    // center line that could hide one side under the grass or cut a corner.
+    const approachClear=west&&Math.abs(curb-door)>.35&&Array.from({length:9},(_,i)=>lerp(door,curb,i/8)).every(v=>
+      [-.32,0,.32].every(u=>{
+        const [a,b0]=fr.p(px+u,v);
+        return inPoly(a,b0,b.walkPts)&&Math.hypot(a-HILL.x,b0-HILL.z)>HILL.r+.20&&landOK(a,b0,1)&&
+          BACKDROP_HILLS.every(([hx,hz,r])=>Math.hypot(a-hx,b0-hz)>r+.42);
+      }));
+    if(W.walk&&(W.suburbN.includes(b)||approachClear)){
       const colors=['#415552','#715043','#584e56','#4b5640'];
       const c=C(colors[Math.floor(hash2(x,z)*colors.length)]),stem=C('#b8a589');
+      const trim=west?W.parkTrim:W.sidewalkTrim;
       const P0=(u,y,n=.018)=>{const [x,z]=fr.p(px+u,door+sz*n);return [x,h+y,z];};
       const normal=[Math.sin(fr.ry)*sz,0,Math.cos(fr.ry)*sz];
-      const face=(u,v,lo,hi,n,top,low)=>W.sidewalkTrim.quadF(P0(u,lo,n),P0(v,lo,n),P0(v,hi,n),P0(u,hi,n),top,low,normal);
+      const face=(u,v,lo,hi,n,top,low)=>trim.quadF(P0(u,lo,n),P0(v,lo,n),P0(v,hi,n),P0(u,hi,n),top,low,normal);
       face(-.23,.23,.009,.77,.022,stem,shade(stem,.86));
       face(-.185,.185,.012,.70,.029,c,shade(c,.78));
       face(-.135,.135,.42,.62,.034,C('#576a6d'),C('#435556'));
       face(.108,.143,.32,.36,.039,C('#b8a36d'),C('#9d8856'));
+      if(west){
+        // Cut-stone jambs, lintel and flush sill are a visual extension of
+        // the facade only; no new blocker enters the town's height bake.
+        const basalt=C('#8f8071'), limestone=C('#c7b59a');
+        const stone=(u,y,n,w,h,d,c)=>trim.add(P.box,M(...P0(u,y,n),w,h,d,rot),c);
+        for(const side of [-1,1]){
+          stone(side*.215,.014,.041,.046,.712,.060,limestone);
+          stone(side*.215,.012,.049,.058,.133,.076,basalt);
+        }
+        stone(0,.716,.047,.498,.064,.086,limestone);
+        stone(0,.004,.075,.518,.013,.147,basalt);
+        face(-.142,.142,.468,.624,.047,C('#65807a'),C('#4e6464'));
+        face(-.011,.011,.471,.624,.051,stem,shade(stem,.88));
+      }
       // Visual only: the real top of this sidewalk remains the same height.
       const point=(u,z)=>{const [x,zz]=fr.p(px+u,z);return [x,h+.006,zz];};
-      const stones=['#afa28a','#bbad94','#b9ad99','#c3b7a0'].map(C);
+      const stones=(west?['#b9a58c','#c4b29a','#aa977f','#cbbc9e']:['#afa28a','#bbad94','#b9ad99','#c3b7a0']).map(C);
       const end=door+sz*.012, L=Math.abs(curb-end),rows=Math.ceil(L/.18);
       for(let k=0;k<rows;k++){
         const a=lerp(end,curb,(k+.04)/rows),b=lerp(end,curb,(k+.96)/rows);
         for(let j=0;j<3;j++){
           const d0=-.28+j*.187+(k%2?.04:0),left=Math.max(-.28,d0),right=Math.min(.28,d0+.175);
           const stone=stones[(j+2*k+Math.floor(Math.abs(lx)))%stones.length];
-          W.sidewalkTrim.quadF(point(left,a),point(right,a),point(right,b),point(left,b),stone,shade(stone,.95),[0,1,0]);
+          trim.quadF(point(left,a),point(right,a),point(right,b),point(left,b),stone,shade(stone,.95),[0,1,0]);
         }
-        if(k%2)W.sidewalkTrim.quadF(point(-.28,a),point(-.24,a),point(-.24,b),point(-.28,b),stones[0],stones[0],[0,1,0]);
+        if(k%2)trim.quadF(point(-.28,a),point(-.24,a),point(-.24,b),point(-.28,b),stones[0],stones[0],[0,1,0]);
       }
-      (b.frontPaths ||= []).push({a:fr.p(px,curb),b:fr.p(px,door+sz*.045),side:sz});
+      if(west){
+        for(const sign of [-1,1]){
+          const l=Math.min(sign*.31,sign*.283),r=Math.max(sign*.31,sign*.283);
+          const c=C('#9d896f');
+          trim.quadF(point(l,end),point(r,end),point(r,curb),point(l,curb),c,c,[0,1,0]);
+        }
+      }
+      (b.frontPaths ||= []).push({a:fr.p(px,curb),b:fr.p(px,door+sz*.045),side:sz,...(west?{western:true}:{})});
     }
     W.inst.trees = W.inst.trees || []; if (chance(.8)) { const [tx, tz] = fr.p(lx + sx * 1.6, lz - sz * 1.3); W.inst.trees.push({ x: tx, y: BLOCK_Y, z: tz, s: rnd(.6, .9) }); }
     if (chance(.4)) { const [px, pz] = fr.p(lx - sx * .8, lz - sz * 1.5); b.pools = b.pools || []; b.pools.push([px, pz, fr.ry]); }
@@ -1952,7 +2042,7 @@ function waterfront(W) {
   // alongside the east quay are close enough to need walking-scale detail.
   const berth = (kind, spec) => {
     if (!W.walk) return addInst(W, kind, spec);
-    (W.marina ||= { boats: [], sailboats: [], art: new Batch() })[kind].push(spec);
+    (W.marina ||= { boats: [], sailboats: [], art: new Batch(), deck: dockPilotWood && new Batch({ uv: true }) })[kind].push(spec);
   };
   for (let z = 41.5; z < 52; z += 1.6) berth('boats', { x: 24.6 + rnd(-.1, .2), y: 0, z, s: rnd(.8, 1), ry: Math.PI / 2 + rnd(-.05, .05), color: pick(['#ffffff', '#f2efe6', '#e4eef5', '#ffffff']) });
   for (let z = 42; z < 51; z += 2.1) berth('sailboats', { x: 27.5, y: 0, z, s: rnd(.85, 1), ry: Math.PI / 2 + rnd(-.1, .1), color: pick(['#ffffff', '#f1ece2']) });
@@ -4889,8 +4979,7 @@ function clouds(W) {
 }
 function backdrop(W) {
   clouds(W);
-  const hills = [[152, 14, 34, 12], [130, -52, 30, 11], [-78, -104, 34, 12], [-30, -112, 40, 17], [22, -106, 34, 12], [72, -104, 38, 15], [124, -84, 38, 14], [142, -32, 34, 11], [-58, -88, 22, 7], [100, -76, 24, 8]];
-  for (const [x, z, r, h] of hills) {
+  for (const [x, z, r, h] of BACKDROP_HILLS) {
     mound(W, x, z, r, h, { seg: 40, color: (px, pz, py) => C('#86b95a').lerp(C('#4f8f4a'), clamp((py - LAND_Y) / 14, 0, 1)) });
     const n = Math.round(r * r / 9);
     for (let k = 0; k < n; k++) {
@@ -5198,11 +5287,15 @@ function buildVegetation(W) {
   }
   const busy = occupancy(W);
   const residential=W.walk?(W.suburbN||[]).flatMap(b=>b.frontPaths||[]):[];
+  const western=W.walk?(W.suburbW||[]).flatMap(b=>(b.frontPaths||[]).map(p=>[p.a,p.b])):[];
   // Preserve the RNG/placement of every unrelated plant.
   const offRoute=(x,z)=>{
     if(!W.walk)return W;
     if(z>=19.84&&z<=31.65&&COAST_PEDESTRIAN_X.some(k=>Math.abs(k-x)<.78))return sinkOf(W);
     if(residential.some(p=>Math.abs(p.a[0]-x)<.57&&z>=Math.min(p.a[1],p.b[1])-.22&&z<=Math.max(p.a[1],p.b[1])+.22))return sinkOf(W);
+    // Unlike the north's axis-aligned frontage, the west is rotated with
+    // the quay. A distance-to-segment envelope follows that rotation.
+    if(parkWalkNear(western,x,z,.57))return sinkOf(W);
     return W;
   };
   for (let x = -126; x < 146; x += 2.1) for (let z = -84; z < 66; z += 2.1) {
@@ -5750,7 +5843,11 @@ function authorMarina(m) {
   // Small deck boards and pilings explain what the wood span is attached to.
   for(let j=0;j<56;j++){
     const z=41.096+j*.202,a=z-.0955,d=z+.0955,u=25.855,v=26.345,h=.544,w=.51,c=C(deckTones[(j*7+2)%5]);
-    B.quadF([u,h,a],[u,h,d],[v,h,d],[v,h,a],c,c,[0,1,0]);
+    if(m.deck){
+      const i = ((j*5 + Math.floor(j/8)*3)%8)/8;
+      const lo=i+.001,hi=i+.124,white=C('#ffffff');
+      m.deck.quadF([u,h,a],[u,h,d],[v,h,d],[v,h,a],white,white,[0,1,0],[0,lo,0,hi,1,hi,1,lo]);
+    }else B.quadF([u,h,a],[u,h,d],[v,h,d],[v,h,a],c,c,[0,1,0]);
     B.quadF([u,w,a],[u,w,d],[u,h,d],[u,h,a],c,shade(c,.75),[-1,0,0]);
     B.quadF([v,w,a],[v,w,d],[v,h,d],[v,h,a],c,shade(c,.75),[1,0,0]);
   }

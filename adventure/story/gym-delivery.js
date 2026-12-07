@@ -7,7 +7,7 @@
     ru: ['Доставка Бруно', 'Откройте две коробки. Сложите одинаковые вещи на полку.', 'Коробка', 'Пара!', 'Это разные вещи.', 'Всё снаряжение разложено.', 'Заработано монет:', 'Далее', 'Выйти', 'Результат не сохранён. Повторите.', 'Сохранить', 'Не удалось запустить трёхмерную сцену.']
   };
   let active = null;
-  function open({ lang, onSave, onDone, devSkip }) {
+  function open({ lang, onSave, onDone, devSkip, autoAdvance = false }) {
     if (active) return false;
     const T=root.THREE, words=copy[lang]||copy.en;
     const [title,intro,cartonWord,matchWord,missWord,doneWord,wageWord,nextWord,leaveWord,saveError,saveWord,graphicsError]=words;
@@ -36,7 +36,7 @@
     scene.background=new T.Color(0x151313);
     scene.add(angular,new T.HemisphereLight(0xfff2dd,0x795541,.92));art.stage(scene);
     renderer.setPixelRatio(Math.min(1.6,root.devicePixelRatio||1));renderer.outputEncoding=T.sRGBEncoding;
-    renderer.domElement.setAttribute('aria-hidden','true');
+    renderer.domElement.setAttribute('aria-hidden','true');renderer.domElement.style.visibility='hidden';
     // Pre-rendered poses of the actual street player, not a second full skinned rig or a second GL context.
     const handler=el('div','gym-delivery-handler');handler.setAttribute('aria-hidden','true');
     const inspect=el('div','gym-delivery-inspect'),inspectLabels=el('div','gym-delivery-labels');
@@ -57,7 +57,7 @@
       for(const item of previewItems)inspectionScene.remove(item);
       previewItems.length=0;inspect.hidden=true;inspectLabels.replaceChildren();
     }
-    let frame=0, deadline=0, width=0,height=0,closed=false,saved=null,busy=false;
+    let frame=0, deadline=0, advanceTimer=0, width=0,height=0,closed=false,saved=null,busy=false;
     const reduce=!!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const smooth=t=>t*t*(3-2*t), p=new T.Vector3(),shelfScale=new T.Vector3(1,1,1);
     const ensureDraw=()=>{if(!frame&&!closed)frame=requestAnimationFrame(draw);};
@@ -87,6 +87,13 @@
       busy=false;
       if(closed)return;
       status.textContent=saved?(saved.pay>0?doneWord+' '+wageWord+' '+saved.pay:doneWord):saveError;
+      // Let the final items reach the shelf and the wage readout appear in place.
+      // A failed save never advances; the same explicit retry remains available.
+      if(saved&&autoAdvance){
+        leave.disabled=true;
+        advanceTimer=window.setTimeout(()=>finish(false),950);
+        return;
+      }
       next.hidden=false;next.textContent=saved?nextWord:saveWord;next.focus({preventScroll:true});
     }
     function tap(i){
@@ -152,8 +159,8 @@
       for(let i=0;i<22;i++){const m=(lo+hi)/2;if(screen(0,.02,m)[1]<height*.934)lo=m;else hi=m;}
       const groundZ=(lo+hi)/2, unit=screen(1,.02,groundZ)[0]-width/2, groundX=.362*width/unit;
       art.setHandlerGround(groundX,groundZ);
-      const [fx,fy]=screen(groundX,.02,groundZ),hh=Math.min(width*.421,height*.250);
-      Object.assign(handler.style,{left:(fx-hh*.375)+'px',top:(fy-hh*238/256)+'px',width:(hh*.75)+'px',height:hh+'px'});
+      const [fx,fy]=screen(groundX,.02,groundZ),hh=Math.min(width*.501,height*.295);
+      Object.assign(handler.style,{left:(fx-hh*.375)+'px',top:(fy-hh*224/256)+'px',width:(hh*.75)+'px',height:hh+'px'});
       const [il,it]=screen(-1.51+art.rackOffset,2.08,-5.36),[ir,ib]=screen(2.94+art.rackOffset,.02,-3.69);
       inspectionRect={x:Math.round(il),y:Math.max(1,Math.round(it)),w:Math.round(ir-il),h:Math.round(ib-it)};
       Object.assign(inspect.style,{left:inspectionRect.x+'px',top:inspectionRect.y+'px',width:inspectionRect.w+'px',height:inspectionRect.h+'px'});
@@ -195,17 +202,17 @@
           if(t===1)b.travel=null;else animating=true;
         }
       }
-      renderer.render(scene,camera);drawInspection();if(animating)ensureDraw();
+      renderer.render(scene,camera);renderer.domElement.style.visibility='';drawInspection();if(animating)ensureDraw();
     }
     const resize=new ResizeObserver(layout);
     function finish(skip,silent=false){
       if(closed||busy)return;
-      closed=true; active=null;clearTimeout(deadline);cancelAnimationFrame(frame);resize.disconnect();
+      closed=true; active=null;clearTimeout(deadline);clearTimeout(advanceTimer);cancelAnimationFrame(frame);resize.disconnect();
       renderer.dispose();art.dispose();audio?.close().catch(()=>{});d.remove();
       if(!silent)onDone?.(skip?{skipped:true}:{skipped:false,mission:{stars:saved.stars,pay:saved.pay},saved});
     }
     next.onclick=()=>saved?finish(false):save();
-    leave.onclick=()=>finish(!saved);d.oncancel=e=>{e.preventDefault();finish(!saved);};
+    leave.onclick=()=>finish(!saved);d.oncancel=e=>{e.preventDefault();if(!advanceTimer)finish(!saved);};
     const skip=devSkip?.({allowed:()=>!busy&&!closed&&!saved,dispose:()=>finish(true,true)});if(skip){skip.classList.add('sf-dev-delivery');head.append(skip);}
     active=d;document.body.append(d);d.showModal();resize.observe(viewport);layout();return true;
   }
