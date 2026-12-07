@@ -1523,7 +1523,8 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 ### GOTR-0170 — Docks port workers: more realistic, less geometric, more variety
 
 - **Reported** 2026-12-07 by the owner: "Redesign better some port workers from Fight with alligator. Make them more realistic and less geometric than now. Make different ones. Add directly to next release."
-- **Status** READY FOR QA. Commit `23d4d05c` on `claude/kind-wright-xjli0v` (one cherry-pickable commit on top of DEV 2.22.34 `3671136d`). Not merged.
+- **Status** READY FOR QA. Commits `23d4d05c` + `2fbd9b58` on `claude/kind-wright-xjli0v` (cherry-pick both, in order, on top of DEV 2.22.34 `3671136d`). Not merged.
+- **Second pass (2026-12-07, owner: "Improve more")** `2fbd9b58`: lofted work boots with heel, instep and steel toe (far crowd: flat-soled wedge instead of a diamond); trouser legs with seat, knee, calf fall and a break over the boot; hard hats with a solid brim and no crown spike; pointed ears fold out under hard hats and caps; rounded closed hands. Same budget (worst 1487, set 56,684).
 - **What changed** New `dock-workers.js` builds the Docks crowd and container-top crews: rounded lofted bodies and heads, 8 species, 7 work outfits, 3 builds, hats, gloves, ear defenders, cups, phones. Only the Docks style uses it; other venues unchanged. Also used by the `dream_docks` films (same set).
 - **Evidence** `tests/dock-workers.test.cjs`, arena-crowd, arena-sets, docks-films, ringless-venues, offline-version-match pass. `qa/dock-crew/before-close.webp`, `after-close.webp`, `after-lineup.webp`; `node qa/dock-crew/film.cjs <port>` runs the films with no page errors.
-- **Known limits** Second ring and container crews use the lowest detail level (triangle budget); hard hats overlap pointed ears on some species.
+- **Known limits** Second ring and container crews use the lowest detail level (triangle budget); open hands are still simple shapes.
