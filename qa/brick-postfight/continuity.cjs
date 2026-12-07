@@ -179,6 +179,13 @@ async function seed(rematch){
     };
    });
    if(fallback)await p.evaluate(()=>{const open=FreeWalk.open;FreeWalk.open=(o={})=>o.fromGymFight?Promise.resolve(false):open(o);});
+   if(rematch&&!reload&&!fallback&&!cancel)await p.evaluate(()=>{
+    const open=FreeWalk.open,attempts=window.qaBrickReturnAttempts=[];
+    FreeWalk.open=(o={})=>{
+     if(o.fromGymFight)attempts.push(o.quality??null);
+     return open(o);
+    };
+   });
    await p.evaluate(w=>{const v=app.engine.arena.fightView,m=v.match,s=v.careerEntry.species;m.finish(w?s:s==='lion'?'rabbit':'lion','KO',true);},won);
    if(cancel){
     await p.evaluate(()=>GameMainMenu.options());
@@ -279,6 +286,10 @@ async function seed(rematch){
       post:g.adventure.bosses.brick??null,wage:g.ledger.filter(x=>x.rule==='job-pay-v1').length,history:g.history.length,profile:ringfighterGame.store.current().id,render:st.perf};
    });
    log(kase,'returned to city',ret);
+   if(rematch&&!reload&&!fallback&&!cancel){
+    const attempts=await p.evaluate(()=>window.qaBrickReturnAttempts);
+    assert.deepEqual(attempts,[null],'Bruno street first attempt must run normally, without an exception being caught and forcing the low retry');
+   }
    assert.equal(ret.profile,pre.profile);assert.equal(ret.titleMenu,false);assert.equal(ret.modal,null);assert.ok(ret.at<.05);assert.equal(ret.dones,1);
    assert.equal(ret.next,rematch?(won?'curb_footwork':'brick'):'clean_gym');
    assert.equal(ret.first,'lost');
