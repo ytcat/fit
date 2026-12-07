@@ -1519,3 +1519,11 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Status** Candidate for DEV 2.20.1 in [PR #87](https://github.com/ytcat/fit/pull/87).
 - **Reproduction** Mute game audio and open a carton. A native touch still creates an audio oscillator because the delivery reads a retired mute flag.
 - **Acceptance** A carton tap creates no audio while the shared audio engine is muted. Unmuting restores its cue.
+
+### GOTR-0170 — Docks port workers: more realistic, less geometric, more variety
+
+- **Reported** 2026-12-07 by the owner: "Redesign better some port workers from Fight with alligator. Make them more realistic and less geometric than now. Make different ones. Add directly to next release."
+- **Status** READY FOR QA. Commit `23d4d05c` on `claude/kind-wright-xjli0v` (one cherry-pickable commit on top of DEV 2.22.34 `3671136d`). Not merged.
+- **What changed** New `dock-workers.js` builds the Docks crowd and container-top crews: rounded lofted bodies and heads, 8 species, 7 work outfits, 3 builds, hats, gloves, ear defenders, cups, phones. Only the Docks style uses it; other venues unchanged. Also used by the `dream_docks` films (same set).
+- **Evidence** `tests/dock-workers.test.cjs`, arena-crowd, arena-sets, docks-films, ringless-venues, offline-version-match pass. `qa/dock-crew/before-close.webp`, `after-close.webp`, `after-lineup.webp`; `node qa/dock-crew/film.cjs <port>` runs the films with no page errors.
+- **Known limits** Second ring and container crews use the lowest detail level (triangle budget); hard hats overlap pointed ears on some species.
