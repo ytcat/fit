@@ -44,6 +44,14 @@
   const SPH = new Map(), sph = (w, h, half) => { const k = w + 'x' + h + (half ? 'h' : ''); if (!SPH.has(k)) SPH.set(k, new THREE.SphereGeometry(1, w, h, 0, 2 * PI, 0, half ? PI / 2 : PI)); return SPH.get(k); };
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
+  // A far-away work boot in unit space: flat sole on the floor, a tall heel at the back (-z), sloping down over the instep to a blunt toe (+z).
+  const BOOT_FAR = (() => {
+    const v = { hl: [-1, 0, -.75], hr: [1, 0, -.75], tl: [-.85, 0, 1], tr: [.85, 0, 1], al: [-.85, 1, -.6], ar: [.85, 1, -.6], il: [-.8, .42, .35], ir: [.8, .42, .35] };
+    const quads = [['hl', 'hr', 'ar', 'al'], ['al', 'ar', 'ir', 'il'], ['il', 'ir', 'tr', 'tl'], ['hr', 'tr', 'ir', 'ar'], ['tl', 'hl', 'al', 'il']], pos = [], idx = [];
+    for (const qd of quads) { const o = pos.length / 3; qd.forEach(k => pos.push(...v[k])); idx.push(o, o + 2, o + 1, o, o + 3, o + 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  })();
+
   class Part {
     constructor() { this.p = []; this.n = []; this.s = []; this.h = []; this.i = []; this.meta = {}; }
     // An indexed geometry with normals, transformed by m; slot and shade may be functions of the unit-space vertex (x,y,z).
@@ -143,6 +151,7 @@
       const [ew, eh, ed, x, y, z, tilt = 0] = D.ear;
       for (const s of [-1, 1]) {
         if (D.ears === 'round' || D.ears === 'tiny') { q.put(sph(...L.ear), M(s * x, y, z, 0, 0, -s * .3, ew, eh, ed), SL.fur, .9); if (L.detail) q.put(sph(4, 2), M(s * x * .98, y - .002, z + ed * .7, 0, 0, -s * .3, ew * .6, eh * .6, ed * .4), SL.inner, .85); }
+        else if ((D.ears === 'point' || D.ears === 'tube') && o.hatLow) q.loft([{ p: [s * a * .86, -.01, z], a: ed, b: ew * .9, slot: SL.fur, shade: .85 }, { p: [s * (a * .86 + eh * .45), .008, z], a: ed * .8, b: ew * (D.ears === 'tube' ? .75 : .55), slot: SL.fur }, { p: [s * (a * .86 + eh * .85), .022, z + .005], a: ed * .3, b: ew * (D.ears === 'tube' ? .45 : .12), slot: SL.fur, shade: .85 }], L.ear[0], { cap1: true, front: new THREE.Vector3(0, 0, 1) }); // under a hard hat or a cap the ears fold out sideways below the brim
         else if (D.ears === 'point' || D.ears === 'tube') q.loft([{ p: [s * x, y - eh * .1, z], a: ed, b: ew, slot: SL.fur, shade: .9 }, { p: [s * (x + eh * Math.sin(tilt) * .5), y + eh * .5, z], a: ed * .8, b: ew * (D.ears === 'tube' ? .8 : .6), slot: SL.fur }, { p: [s * (x + eh * Math.sin(tilt)), y + eh, z + .005], a: ed * .3, b: ew * (D.ears === 'tube' ? .45 : .12), slot: SL.fur, shade: .85 }], L.ear[0], { cap1: true });
         else if (D.ears === 'side') q.put(sph(...L.ear), M(s * x, y, z, 0, s * .4, -s * 1.25, ew, eh, ed), (xx, yy, zz) => (zz > .3 ? SL.inner : SL.fur), .9);
         else q.put(sph(...L.ear), M(s * x, y, z, .15, 0, s * .3, ew, eh, ed), SL.fur2, .8); // flop
@@ -167,8 +176,9 @@
     const [a, b, c] = SPECIES[sp].skull, L = LOD[tier], q = new Part(), lift = SPECIES[sp].horns ? .015 : 0; q.meta.head = true;
     if (kind === 'hard') {
       q.put(sph(L.hat[0], L.hat[1], true), M(0, .035 + lift, -.004, 0, 0, 0, a * 1.15, b * 1.0, c * 1.18), SL.hat, (x, y) => .92 + .14 * y);
-      q.loft([{ p: [0, .035 + lift, .006], a: c * 1.5, ab: c * 1.25, b: a * 1.36, slot: SL.hat, shade: .9 }, { p: [0, .05 + lift, .002], a: c * 1.18, ab: c * 1.18, b: a * 1.15, slot: SL.hat, shade: .8 }], L.hat[0], { front: new THREE.Vector3(0, 0, 1) });
-      if (L.detail) q.put(sph(5, 2), M(0, .035 + lift + b * .98, 0, 0, 0, 0, .02, .02, c * 1.05), SL.hat, 1.05); // the ridge over the crown
+      // The brim is a lip: out from the dome's edge and down its rim (wider over the face).
+      const lip = tier ? [[.035, 1, 1, 1, 1, .86], [.03, 1.27, 1.1, 1.13, 1.18, 1], [.017, 1.25, 1.08, 1.11, 1.16, .74]] : [[.035, 1, 1, 1, 1, .86], [.025, 1.27, 1.1, 1.13, 1.18, .9]];
+      q.loft(lip.map(([y, f, bk, sd, , sh]) => ({ p: [0, y + lift, -.004], a: c * 1.18 * f, ab: c * 1.18 * bk, b: a * 1.15 * sd, slot: SL.hat, shade: sh })), L.hat[0], { front: new THREE.Vector3(0, 0, 1) }); // the ridge over the crown
     } else if (kind === 'beanie') {
       q.put(sph(L.hat[0], L.hat[1], true), M(0, .03, -.006, -.08, 0, 0, a * 1.08, b * 1.02, c * 1.08), SL.hat, (x, y) => .88 + .12 * y);
       q.loft([{ p: [0, .02, -.006], a: c * 1.13, b: a * 1.13, slot: SL.hat2, shade: .85 }, { p: [0, .065, -.012], a: c * 1.12, b: a * 1.12, slot: SL.hat2 }], L.hat[0], { front: new THREE.Vector3(0, 0, 1) });
@@ -284,7 +294,10 @@
       if (L.shoulder && (O.shell === 'vest' || O.sleeve === 'none' || O.bib)) q.put(sph(...L.shoulder), M(...lerp3(Sh, Ex, .08), 0, 0, s * .3, ru * 1.15, ru * 1.05, ru * 1.1), O.sleeve === 'none' ? SL.fur : sleeveSlot, .95); // the shoulder
       // Hands: a palm, curled fingers and a thumb; gloved or bare.
       const dir = sub(H, Wx), len = Math.hypot(...dir), hs = Math.sqrt(ka), hand = pl.gloves ? SL.glove : SL.fur, Hc = lerp3(Wx, H, .045 / len), up = new THREE.Vector3(...dir).normalize();
-      if (hk === 'fist' || hk === 'cup' || hk === 'phone') q.put(sph(...L.hand), Mdir(Hc, dir, .047 * hs, .05 * hs, .043 * hs), hand, .95);
+      // A closed hand is a rounded block: back of the hand flat, knuckles square and broad, a soft heel at the wrist.
+      if ((hk === 'fist' || hk === 'cup' || hk === 'phone') && tier) { const d = new THREE.Vector3(...dir).normalize(), f = [d.x * .048 * hs, d.y * .048 * hs, d.z * .048 * hs], side = Math.abs(d.y) > .9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
+        q.loft([{ p: sub(Hc, f), a: .036 * hs, b: .04 * hs, e: 2.4, slot: hand, shade: .9 }, { p: [Hc[0] + f[0] * .8, Hc[1] + f[1] * .8, Hc[2] + f[2] * .8], a: .043 * hs, b: .048 * hs, e: 3.2, slot: hand, shade: 1 }], L.hand[0], { cap0: true, cap1: true, capBulge: .35, front: side }); }
+      else if (hk === 'fist' || hk === 'cup' || hk === 'phone') q.put(sph(...L.hand), Mdir(Hc, dir, .047 * hs, .05 * hs, .043 * hs), hand, .95);
       else q.put(sph(...L.hand), Mdir(Hc, dir, .044 * hs, .056 * hs, .026 * hs, s * .2), hand, .95);
       if (L.fingers && hk !== 'point') { const fp = lerp3(Wx, H, (hk === 'open' ? .095 : .07) / len), side = new THREE.Vector3().crossVectors(up, new THREE.Vector3(0, 1, 0)).normalize(); q.put(sph(4, 3), Mdir([fp[0] + side.x * .012 * s, fp[1], fp[2] + side.z * .012], dir, .04 * hs, hk === 'open' ? .03 : .022, .024 * hs), hand, .9); }
       if (L.fingers) q.put(sph(3, 2), Mdir([Hc[0] - s * .03 * hs, Hc[1] + .004, Hc[2] + .015], [dir[0] - s * .4, dir[1], dir[2] + .3], .014, .03, .014), hand, .92); // thumb
@@ -295,11 +308,20 @@
     // Legs: work trousers with a crease at the knee and a cuff over the boot; boots with a shaft, a toe cap and a sole.
     for (const s of [-1, 1]) {
       const [hip, knee, ankle] = pl.legPose === 'shiftL' ? LEG.shift(-s).map(p => [-p[0], p[1], p[2]]) : LEG[pl.legPose](s), kw = Math.sqrt(wd);
-      const lr = L.rings === 'far' ? [[hip, .1], [knee, .07], [ankle, .066]] : L.rings === 'mid' ? [[hip, .102], [knee, .071], [lerp3(knee, ankle, .4), .069], [ankle, .067]] : [[hip, .102], [lerp3(hip, knee, .5), .085], [knee, .071], [lerp3(knee, ankle, .45), .069], [ankle, .067]];
-      q.loft(lr.map(([p, r], i) => ({ p: [p[0] * (1 + (wd - 1) * .7), p[1], p[2]], a: r * kw, b: r * kw * (i ? 1 : 1.05), slot: SL.pants, shade: (p === knee ? .84 : 1) * (i === lr.length - 1 ? .78 : 1) })), L.leg);
-      const toe = s * (pl.legPose === 'wide' ? .25 : .12), bx = ankle[0] * (1 + (wd - 1) * .7);
-      q.put(sph(...L.boot), M(bx + Math.sin(toe) * .035, .07, ankle[2] + Math.cos(toe) * .04, 0, toe, 0, .058, .065, .13), SL.boot, (x, y, z) => .85 + .15 * Math.max(0, y) + (z > .7 ? .06 : 0));
-      if (L.sole) q.put(new THREE.BoxGeometry(1, 1, 1), M(bx + Math.sin(toe) * .035, .014, ankle[2] + Math.cos(toe) * .045, 0, toe, 0, .108, .028, .25), SL.sole, .8);
+      // Trouser leg: full at the seat, slimmer at the knee, hanging straight over the calf, a slight break over the boot.
+      // Ring = [point, front radius, back radius, side radius, shade]; the inner leg is in shadow, the front crease catches light.
+      const hem = [ankle[0], .15, ankle[2] + .004], seat = [hip[0] * .97, hip[1] + .01, hip[2] - .004];
+      const lr = L.rings === 'far' ? [[seat, .098, .1, .096, 1], [knee, .074, .07, .07, .9], [hem, .074, .074, .071, .8]]
+        : L.rings === 'mid' ? [[seat, .098, .102, .097, 1], [knee, .074, .07, .07, .88], [lerp3(knee, hem, .42), .071, .078, .07, .96], [hem, .075, .076, .072, .8]]
+        : [[seat, .098, .104, .098, 1], [lerp3(hip, knee, .5), .085, .09, .086, .97], [knee, .074, .07, .071, .88], [lerp3(knee, hem, .42), .071, .079, .07, .96], [hem, .076, .077, .073, .8]];
+      q.loft(lr.map(([p, a, ab, b, sh]) => ({ p: [p[0] * (1 + (wd - 1) * .7), p[1], p[2]], a: a * kw, ab: ab * kw, b: b * kw, e: 2.2, slot: SL.pants,
+        shade: u => sh * (1 - .13 * Math.max(0, s * Math.sin(2 * PI * u))) * (Math.cos(2 * PI * u) > .9 ? 1.05 : 1) })), L.leg, { front: new THREE.Vector3(0, 0, 1) });
+      const toe = s * (pl.legPose === 'wide' ? .25 : .12), bx = ankle[0] * (1 + (wd - 1) * .7), fz = ankle[2], fwd = [Math.sin(toe), 0, Math.cos(toe)];
+      if (!L.sole) { q.put(BOOT_FAR, M(bx + Math.sin(toe) * .035, 0, fz + Math.cos(toe) * .035, 0, toe, 0, .058, .13, .125), SL.boot, (x, y) => .78 + .22 * y); continue; } // far away: a flat-soled wedge, ten triangles
+      // Work boot: a shaft hidden in the trouser hem, the heel, a laced instep, and a broad rounded steel toe; the sole is the dark lower edge.
+      const at = (d, y) => [bx + fwd[0] * d, y, fz + fwd[2] * d], bs = u => (Math.cos(2 * PI * u) < -.55 ? SL.sole : SL.boot), bsh = k => u => (Math.cos(2 * PI * u) < -.55 ? .8 : k * (.9 + .1 * Math.max(0, Math.cos(2 * PI * u))));
+      q.loft([{ p: at(-.05, .072), a: .07, b: .053, e: 2.4, slot: bs, shade: bsh(.9) },
+        { p: at(.075, .046), a: .044, b: .058, e: 2.6, slot: bs, shade: bsh(1) }, { p: at(.14, .036), a: .034, b: .05, e: 2.4, slot: bs, shade: bsh(1.08) }], L.boot[0], { cap0: true, cap1: true, capBulge: .7, front: new THREE.Vector3(0, 1, 0) });
     }
     return q.geometry();
   }
@@ -347,7 +369,7 @@
   function parts(tier, pl) {
     const body = cached(`b${tier}|${pl.outfit}|${pl.build}|${pl.pose}|${pl.mirror ? 1 : 0}|${pl.legPose}|${pl.gloves ? 1 : 0}|${pl.belt ? 1 : 0}|${pl.defenders ? 1 : 0}`, () => bodyPart(tier, pl));
     const lid = Math.round(pl.lid * 4) / 4, brow = Math.round(pl.brow * 4) / 4;
-    const head = cached(`h${tier}|${pl.species}|${lid}|${brow}|${pl.beard ? 1 : 0}`, () => headPart(tier, pl.species, { lid, brow, beard: pl.beard }));
+    const hatLow = pl.hat === 'hard' || pl.hat === 'cap', head = cached(`h${tier}|${pl.species}|${lid}|${brow}|${pl.beard ? 1 : 0}|${hatLow ? 1 : 0}`, () => headPart(tier, pl.species, { lid, brow, beard: pl.beard, hatLow }));
     const hat = pl.hat ? cached(`t${tier}|${pl.hat}|${pl.species}`, () => hatPart(tier, pl.hat, pl.species)) : null;
     return { body, head, hat };
   }
