@@ -6,7 +6,9 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
  try {
   const mem=new Map(), store=new CareerStore({getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,String(v)),removeItem:k=>mem.delete(k)});
   const bag=process.argv.includes('--bag');
-  const naturalIntro=process.argv.includes('--natural-intro');
+  const appleLifecycle=process.argv.includes('--apple-lifecycle');
+  const naturalIntro=appleLifecycle||process.argv.includes('--natural-intro');
+  if(appleLifecycle&&process.env.GOTR_MARKET_FAST==='1')throw Error('Apple lifecycle must warm and render the real City');
   const resumeEntry=process.argv.includes('--entry-reload')||process.argv.includes('--entry-legacy');
   const person=await store.withWrite(()=>store.create('Disposable Market Handoff'));
   for(const step of ['dream_arrival','dream_gym_talk','first_brick','clean_gym','night_shadow','night_bag','dream_apology',...(bag?['market_robber','buy_heavy_bag']:[])]){
@@ -21,7 +23,14 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   p.on('pageerror',err=>{errors.push(err.message);if(naturalIntro)console.error('Market browser error:',err.stack||err.message);});
   p.on('console',m=>{if(/market-return QA|free walk|Market street return/.test(m.text()) || naturalIntro && /dream|adventure venue|adventure|THREE.WebGL/.test(m.text()) && ['warning','error'].includes(m.type())) console.log(m.text());});
   await p.addInitScript(data=>{for(const [k,v] of data)if(localStorage.getItem(k)===null)localStorage.setItem(k,v);localStorage.setItem('shadowbox-language','en');},[...mem]);
-  await p.goto('http://127.0.0.1:'+s.address().port+'/?gfx=low',{waitUntil:'domcontentloaded',timeout:75000});
+  if(appleLifecycle)await p.addInitScript(()=>{
+    // Exercise Apple-specific policy under Chromium, not actual Safari.
+    for(const [k,v] of Object.entries({platform:'iPhone',deviceMemory:undefined,
+      userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit Version/26.0 Mobile Safari'})){
+      Object.defineProperty(Navigator.prototype,k,{get:()=>v,configurable:true});
+    }
+  });
+  await p.goto('http://127.0.0.1:'+s.address().port+'/' +(appleLifecycle?'':'?gfx=low'),{waitUntil:'domcontentloaded',timeout:75000});
   const wait=(fn,to=90000)=>p.waitForFunction(fn,null,{timeout:to,polling:100});
   await wait(()=>window.app?.engine?.coach?.anatomy&&window.FreeWalkTown&&window.ringfighterGame?.store?.current());
   if(process.env.GOTR_MARKET_FAST==='1')await p.evaluate(()=>{
@@ -29,8 +38,36 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
     FreeWalkTown.build=(...a)=>{const t=old(...a);t.ready=async()=>true;return t;};
     e.renderer.render=(scene,camera)=>{if(StoryScenes.playing||e.renderer.getRenderTarget())draw(scene,camera);};
   });
+  if(appleLifecycle)await p.evaluate(()=>{
+    const api=FreeWalkTown,build=api.build,renderer=app.engine.renderer;
+    const trace=window.appleMarketQA={builds:[],closes:[],draws:{},contextsLost:0};
+    const rendered=renderer.render,ordinals=new WeakMap();
+    trace.sameRenderer=()=>app.engine.renderer===renderer;
+    renderer.domElement.addEventListener('webglcontextlost',()=>trace.contextsLost++);
+    renderer.render=function(scene,camera){
+      const result=rendered.apply(this,arguments),town=FreeWalk.qa.town;
+      // The performance sample skips frame deltas at or over one second. Verify real submitted
+      // draws on the active City scene/camera after readiness, even on throttled software GPUs.
+      if(town?.scene===scene&&FreeWalk.qa.camera===camera&&!FreeWalk.snapshot()?.busy&&!renderer.getContext().isContextLost()){
+        const ordinal=ordinals.get(town);
+        if(ordinal)trace.draws[ordinal]=(trace.draws[ordinal]||0)+1;
+      }
+      return result;
+    };
+    api.build=(options)=>{
+      const town=build(options),ordinal=trace.builds.length+1,close=town.dispose;
+      ordinals.set(town,ordinal);
+      trace.builds.push({ordinal,tier:town.tier,renderer:renderer===options.renderer});
+      town.dispose=(...args)=>{
+        const result=close.apply(town,args);
+        trace.closes.push({ordinal,parked:api.parked,removed:!town.map.group.parent});
+        return result;
+      };
+      return town;
+    };
+  });
   await p.locator('.first-menu [data-entry=adventure]').tap();await p.locator('.first-menu [data-adventure-action=continue]').tap();
-  await wait(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy);
+  await wait(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy,appleLifecycle?150000:90000);
   assert.equal(await p.evaluate(()=>FreeWalk.storyPlan().step),bag?'bag_drill':'market_robber');
   if(bag){
     await p.evaluate(()=>{
@@ -63,6 +100,11 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   });
   await wait(()=>DreamScenes.playing==='dream_market_robbery'&&DreamScenes.debug?.phase==='play',120000);
   assert.equal(await p.evaluate(()=>!!AdventureOldTown.run||window.mapDuringMarket),false,'start with the movie; never open a map or start the bout under it');
+  if(appleLifecycle){
+    const first=await p.evaluate(()=>({build:appleMarketQA.builds[0],closes:appleMarketQA.closes,parked:FreeWalkTown.parked}));
+    assert.deepEqual(first,{build:{ordinal:1,tier:'high',renderer:true},closes:[{ordinal:1,parked:null,removed:true}],parked:null},
+      'entering the real robbery film destroys instead of parking the High City');
+  }
   if(resumeEntry){
     const evidence=await p.evaluate(()=>({id:ringfighterGame.store.current().id,coins:ringfighterGame.store.wallet().coins,
       entry:FreeWalk.marketArrived(),kind:JSON.parse(sessionStorage.getItem('gotr.adventure.handoff')||'null')?.kind}));
@@ -248,6 +290,23 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   }
   const a=await p.evaluate(()=>({where:FreeWalk.snapshot().s,next:FreeWalk.storyPlan().step,profile:ringfighterGame.store.current().id,market:FreeWalk.qa.town.targets.market_stall,openedMap:window.mapDuringMarket,home:!!document.querySelector('.first-menu[open]'),done:ringfighterGame.store.game().adventure.story.done.filter(x=>x==='market_robber')}));
   assert.equal(a.profile,person.id);assert.equal(a.next,'buy_heavy_bag');assert.equal(a.openedMap,false);assert.equal(a.home,false);assert.ok(Math.hypot(a.where.x-a.market.x,a.where.z-a.market.z)<6);assert.deepEqual(a.done,['market_robber']);assert.deepEqual(errors,[]);
+  if(appleLifecycle){
+    try{
+      await wait(()=>appleMarketQA.draws[2]>=3,120000);
+    }catch(error){
+      const diagnostic=await p.evaluate(()=>({draws:appleMarketQA.draws,city:FreeWalk.snapshot(),
+        builds:appleMarketQA.builds,contextLost:app.engine.renderer.getContext().isContextLost()}));
+      throw new Error('Fresh Market City did not submit three playable draws: '+JSON.stringify(diagnostic),{cause:error});
+    }
+    const proved=await p.evaluate(()=>({builds:appleMarketQA.builds,closes:appleMarketQA.closes,
+      sameRenderer:appleMarketQA.sameRenderer(),contextsLost:appleMarketQA.contextsLost,
+      parked:FreeWalkTown.parked,coins:ringfighterGame.store.wallet().coins,
+      recovery:sessionStorage.getItem('gotr.adventure.handoff')}));
+    assert.deepEqual(proved,{builds:[{ordinal:1,tier:'high',renderer:true},{ordinal:2,tier:'high',renderer:true}],
+      closes:[{ordinal:1,parked:null,removed:true}],sameRenderer:true,contextsLost:0,parked:null,
+      coins:paid.coins,recovery:null});
+    console.log('PASS Apple-policy High City destroyed before robbery; fresh High City draws after Fang, same renderer/profile/wallet',JSON.stringify(proved));
+  }
   console.log('PASS actual Market walk -> robbery film -> Fang -> reward film -> direct Market walk to Otto',JSON.stringify(a));
  }finally{await b.close();s.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

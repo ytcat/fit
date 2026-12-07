@@ -966,7 +966,12 @@
   /** Builds the town; on any failure everything made so far is released and the error is passed on (the mode shows a notice). */
   let parked = null; // { key, town, timer }: the last town, kept for PARK_MS after the walk closed
   const PARK_MS = 180000;
-  const smallDevice = () => (navigator.deviceMemory && navigator.deviceMemory < 4) || /[?&]gfx=low/.test(location.search);
+  // Safari does not report memory and holding a high-quality parked town
+  // alongside a film/arena can retain its CPU geometry and decoded textures.
+  // Don't change the chosen quality while playing; release the closed town.
+  const smallDevice = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.platform || '') ||
+    (navigator.deviceMemory && navigator.deviceMemory < 4) || /[?&]gfx=low/.test(location.search);
   function drop() { if (!parked) return; clearTimeout(parked.timer); const t = parked.town; parked = null; try { t.destroy(); } catch (x) { console.warn('free walk town', x); } }
   function build(opts = {}) {
     const key = [opts.time, Core().langOf(opts.lang), opts.quality === 'low' ? 'low' : 'high'].join('|');
