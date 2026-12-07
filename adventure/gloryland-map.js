@@ -870,7 +870,18 @@ function build(scene, opts = {}) {
     meshes: Object.fromEntries(group.children.filter(o => o.name).map(o => [o.name, o])),
     prepareGalleryArt(player, renderer) { galleryArt?.prepare(player, renderer); },
     animate: step => W.animated.push(step),
-    dispose() { scene.remove(group); for (const d of disposables) d && d.dispose && d.dispose(); }
+    dispose() {
+      scene.remove(group);
+      // This map owns the directional light; an explicitly opened map must
+      // not leave its offscreen target resident when the next scene enters.
+      if(typeof sun.shadow.dispose==='function')sun.shadow.dispose();
+      else {
+        sun.shadow.map?.dispose?.();
+        if(sun.shadow.mapPass!==sun.shadow.map)sun.shadow.mapPass?.dispose?.();
+      }
+      sun.shadow.map = sun.shadow.mapPass = null;
+      for (const d of disposables) d && d.dispose && d.dispose();
+    }
   };
 }
 

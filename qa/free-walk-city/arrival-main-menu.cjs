@@ -7,9 +7,9 @@ const { serve } = require('./serve.cjs');
 (async () => {
   const server = await serve();
   const browser = await chromium.launch({ executablePath: process.env.GOTR_CHROMIUM_EXECUTABLE, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
-  const appleCold=process.argv.includes('--apple-cold-entry');
+  const appleCold=process.argv.includes('--apple-cold-entry'), reloadThirty=process.argv.includes('--reload-city-thirty');
   const transient = process.argv.includes('--transient'), reloadMap=process.argv.includes('--reload-map'),
-    reloadFilm=process.argv.includes('--reload-film'),
+    reloadFilm=reloadThirty||process.argv.includes('--reload-film'),
     interruptedOpening=process.argv.includes('--interrupt-opening'),
     lostGraphics=process.argv.includes('--opening-graphics-recovery'), resume = reloadMap||process.argv.includes('--continue');
   try {
@@ -33,7 +33,7 @@ const { serve } = require('./serve.cjs');
     page.on('pageerror', e => errors.push(e.message));
     await page.goto('http://localhost:' + server.address().port + '/', { timeout: 90000 });
     await page.waitForFunction(() => !!window.FreeWalk && window.app?.engine?.coach?.anatomy, null, {timeout: 120000});
-    await page.evaluate(({transient,reloadFilm}) => {
+    await page.evaluate(({transient,reloadFilm,reloadThirty}) => {
       const trace = window.arrivalTrace={tries:[],storyMaps:0,builds:[],discarded:0,firstStreetDraw:null};
       const renderer=app.engine.renderer,draw=renderer.render.bind(renderer);
       const buildSet=StorySets.build;
@@ -66,7 +66,18 @@ const { serve } = require('./serve.cjs');
       const open = FreeWalk.open;
       FreeWalk.open = opts => {
         trace.tries.push(opts);
-        if(reloadFilm&&opts.arrivalStart)return new Promise(()=>{}); // reload after actual film completion, before town warmup
+        if(reloadFilm&&opts.arrivalStart){
+          if(!reloadThirty)return new Promise(()=>{}); // interrupt before town prep
+          const prepare=FreeWalkTown.prepare;
+          FreeWalkTown.prepare=async (ms,progress)=>{
+            if(typeof progress!=='function')return prepare(ms);
+            FreeWalkTown.prepare=prepare;
+            // Hold after real asset preparation, at the same visible 30%
+            // boundary as the user's Safari recording.
+            await prepare(ms,progress);progress(1);window.arrivalAtThirty=true;
+            return new Promise(()=>{});
+          };
+        }
         return open(opts);
       };
       if (transient) {
@@ -82,7 +93,7 @@ const { serve } = require('./serve.cjs');
           return town;
         };
       }
-    }, {transient,reloadFilm});
+    }, {transient,reloadFilm,reloadThirty});
     await page.locator('.first-menu [data-entry=adventure]').tap({timeout: 60000});
     await page.locator(resume?'.first-menu [data-adventure-action=continue]':'.first-menu [data-adventure-action=new]').tap({timeout: 60000});
     if(interruptedOpening){
@@ -114,7 +125,7 @@ const { serve } = require('./serve.cjs');
       }
       assert.equal(await page.evaluate(()=>ringfighterGame.store.current().id),player,'Continue keeps the same player');
     }
-    let graphicsPlayer=null;
+    let graphicsPlayer=null,beforeTownReload=null;
     if(lostGraphics){
       await page.waitForFunction(()=>DreamScenes.debug?.phase==='play'&&DreamScenes.debug.t>.25,null,{timeout:150000});
       graphicsPlayer=await page.evaluate(()=>{
@@ -142,7 +153,9 @@ const { serve } = require('./serve.cjs');
         await page.evaluate(() => DreamScenes.seek(14.85)); // advance to the visible exit, do not bypass the actual cut
       }
       if(reloadFilm){
-        await page.waitForFunction(()=>JSON.parse(sessionStorage.getItem('gotr.adventure.handoff'))?.kind==='arrival'&&arrivalTrace.tries.some(o=>o.arrivalStart),null,{timeout:45000});
+        await page.waitForFunction(thirty=>JSON.parse(sessionStorage.getItem('gotr.adventure.handoff'))?.kind==='arrival'&&arrivalTrace.tries.some(o=>o.arrivalStart)&&
+          (!thirty||(window.arrivalAtThirty&&document.querySelector('.fw-town-progress')?.value===30)),reloadThirty,{timeout:65000});
+        beforeTownReload=await page.evaluate(()=>({id:ringfighterGame.store.current().id,coins:ringfighterGame.store.wallet().coins}));
         await page.reload({waitUntil:'domcontentloaded',timeout:75000});
       }
       await page.waitForFunction(() => FreeWalk.qa.town && !FreeWalk.snapshot()?.busy && !DreamScenes.playing, null, {timeout: 150000});
@@ -161,6 +174,10 @@ const { serve } = require('./serve.cjs');
       const after=await page.evaluate(()=>({id:ringfighterGame.store.current().id,coins:ringfighterGame.store.wallet().coins,
         done:AdventureProgress.dreamDone(ringfighterGame.store.game(),'dream_arrival'),token:sessionStorage.getItem('gotr.adventure.handoff')}));
       assert.deepEqual(after,{...graphicsPlayer,done:true,token:null},'explicit skip preserves profile and wallet and consumes the arrival token');
+    }
+    if(beforeTownReload){
+      const after=await page.evaluate(()=>({id:ringfighterGame.store.current().id,coins:ringfighterGame.store.wallet().coins,token:sessionStorage.getItem('gotr.adventure.handoff')}));
+      assert.deepEqual(after,{...beforeTownReload,token:null},'interrupted city startup resumes same profile and wallet, clears the token');
     }
     assert.equal(state.city.destination,'bruno');
     assert.equal(state.city.walk,'dream_gym_talk');
@@ -202,6 +219,6 @@ const { serve } = require('./serve.cjs');
       assert.equal(discard.disposed,discard.count,'each allocated opening shadow target is disposed before City');
     }
     assert.deepEqual(errors,[]);
-    console.log(resume?'PASS Continue with completed opening':'PASS real New Game bus-to-street',transient?'with one late warmup failure and disposal':'normally',{fromStop,tries:state.trace?.tries??[],recoveredFilmReload:reloadFilm});
+    console.log(resume?'PASS Continue with completed opening':'PASS real New Game bus-to-street',transient?'with one late warmup failure and disposal':'normally',{fromStop,tries:state.trace?.tries??[],recoveredFilmReload:reloadFilm,recoveredAtThirty:reloadThirty});
   } finally { await browser.close(); server.close(); }
 })().catch(error => { console.error(error); process.exitCode=1; });
