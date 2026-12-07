@@ -204,7 +204,9 @@ function paintFacades(night, aniso, scaleOf) { // scaleOf(style) -> texture scal
   for (const style of Object.keys(FACADE)) {
     const k = scaleOf ? scaleOf(style) : 1; if (!k) continue;
     const cv = canvas(SZ * k, SZ * k), mk = canvas(SZ * k, SZ * k), em = canvas(EC * N, EC * N);
-    const c = cv.getContext('2d'), m = mk.getContext('2d'), e = em.getContext('2d');
+    // Both canvases are read back synchronously below to author the alpha mask.
+    // Use readback-friendly backing so preparing a map does not wait on GPU draws.
+    const c = cv.getContext('2d', { willReadFrequently: true }), m = mk.getContext('2d', { willReadFrequently: true }), e = em.getContext('2d');
     c.scale(k, k); m.scale(k, k);
     e.fillStyle = '#000'; e.fillRect(0, 0, em.width, em.height);
     const r = mulberry(style.length * 977 + 13);
