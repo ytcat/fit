@@ -1,7 +1,7 @@
 'use strict';
 // Dock crew in the real Docks films (owner 2026-12-07): node qa/dock-crew/film.cjs <out dir>
 // Plays dream_docks (the walk in through the crowd) and dream_docks_after (the win), seeks to the shots that face the crew,
-// renders them with the game's renderer and checks the crowd is the dock-workers.js crew.
+// renders them with the game's renderer and checks the crowd is the realistic crew of dock-crew.js (picture cards).
 const fs = require('node:fs'), assert = require('node:assert/strict');
 const { chromium } = require('playwright'), { serve } = require('../free-walk-city/serve.cjs');
 const out = process.argv[2] || '/tmp/gotr-dock-crew'; fs.mkdirSync(out, { recursive: true });
@@ -13,8 +13,9 @@ const SHOTS = { dream_docks: [4.6, 6.6, 8.0], dream_docks_after: [11.7, 12.6] };
     p.on('pageerror', e => errors.push(e.message));
     await p.goto('http://127.0.0.1:' + server.address().port + '/?gfx=low', { waitUntil: 'commit', timeout: 150000 });
     await p.waitForFunction(() => window.ringfighterGame && window.app?.engine?.coach?.anatomy && window.DreamCore?.scenes?.dream_docks_after, null, { timeout: 150000 });
-    const crew = await p.evaluate(() => { const b = ArenaSets.build('docks', 'en'), s = b.stats.people; b.dispose(); return { loaded: !!window.DockWorkers, species: s.species, tiers: s.tiers, max: s.max }; });
-    assert.ok(crew.loaded && crew.species.walrus && crew.species.rhino, 'the Docks crowd is the dock crew: ' + JSON.stringify(crew));
+    const crew = await p.evaluate(() => { const b = ArenaSets.build('docks', 'en'), s = b.stats.people; b.dispose(); return { loaded: !!window.DockCrew, cards: s.cards, count: s.count, species: s.species }; });
+    assert.ok(crew.loaded && crew.cards === crew.count && crew.species.walrus && crew.species.rhino, 'the Docks crowd is the realistic dock crew (dock-crew.js): ' + JSON.stringify(crew));
+    await p.waitForFunction(() => [...document.images].length >= 0 && performance.getEntriesByType('resource').some(r => r.name.includes('dock-crew/crew.webp')), null, { timeout: 60000 }); await p.waitForTimeout(1500); // the atlas
     const shots = [];
     for (const [film, times] of Object.entries(SHOTS)) {
       await p.evaluate(film => {

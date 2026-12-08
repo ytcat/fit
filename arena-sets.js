@@ -242,9 +242,12 @@
 
  // Dock workers (dock-workers.js, the Docks crew): loaded in the page before this file; under Node it is required on demand.
  const workers=()=>{if(typeof window!=='undefined'&&window.DockWorkers)return window.DockWorkers;if(typeof require==='function'){try{return require('./dock-workers.js');}catch(e){return null;}}return null;};
+ // Dock crew (dock-crew.js, the realistic Docks workers as picture cards): loaded in the page before this file; under Node it is required on demand.
+ const crew=()=>{if(typeof window!=='undefined'&&window.DockCrew!==undefined)return window.DockCrew||null; // DockCrew=false: the procedural crew
+  if(typeof require==='function'){try{return require('./dock-crew.js');}catch(e){return null;}}return null;};
  const partsOf=(pl,t)=>pl.dock?workers().parts(t,pl):{body:bodyProto(t,pl.seated,pl.pose,pl.mirror,pl.outfit,pl.legPose),head:headProto(t,pl.species),hat:pl.hat?hatProto(t,pl.hat,pl.species):null};
  class Kit{
-  constructor(){this.lights=[];this.ambient={sky:[.02,.02,.02],ground:[.02,.02,.02]};this.atlas=new Atlas();this.buffers=new Map();this.v=new THREE.Vector3();this.n=new THREE.Vector3();this.nm=new THREE.Matrix3();this.mat=new THREE.Matrix4();this.base=new THREE.Matrix4();this.local=new THREE.Matrix4();this.q=new THREE.Quaternion();this.e=new THREE.Euler(0,0,0,'YXZ');this.p=new THREE.Vector3();this.s=new THREE.Vector3();this.L=[0,0,0];this.people=[];this.peopleBudget=57000;templates();}
+  constructor(){this.lights=[];this.ambient={sky:[.02,.02,.02],ground:[.02,.02,.02]};this.atlas=new Atlas();this.buffers=new Map();this.v=new THREE.Vector3();this.n=new THREE.Vector3();this.nm=new THREE.Matrix3();this.mat=new THREE.Matrix4();this.base=new THREE.Matrix4();this.local=new THREE.Matrix4();this.q=new THREE.Quaternion();this.e=new THREE.Euler(0,0,0,'YXZ');this.p=new THREE.Vector3();this.s=new THREE.Vector3();this.L=[0,0,0];this.people=[];this.cardBuffers=new Map();this.peopleBudget=57000;templates();}
   buffer(key){let b=this.buffers.get(key);if(!b){b={key,kind:kindOf(key),pos:[],col:[],uv:[],idx:[]};this.buffers.set(key,b);}return b;}
   // Per-vertex Lambert from the set's own virtual lamps plus a sky/ground ambient.
   shade(p,n){
@@ -306,7 +309,9 @@
   person(key,x,z,g,yaw,rnd,st,o={}){(this.people||(this.people=[])).push({key,x,z,g,yaw,st,seed:Math.floor(rnd()*4294967296)>>>0||1,up:g,prio:Math.hypot(x,z)+(g>.5?4:0),glow:o.glow||null,high:!!o.high});}
   // Closest spectators first: the finest level of detail that still fits the set's triangle budget, everyone else the next one down.
   flushPeople(){
-   const list=this.people||[];this.people=[];if(!list.length)return;
+   let list=this.people||[];this.people=[];if(!list.length)return;
+   const cards=crew()?list.filter(sp=>sp.st.workers):[];if(cards.length){list=list.filter(sp=>!sp.st.workers);this.crewCards(cards);} // the Docks crew as picture cards (dock-crew.js)
+   if(!list.length)return;
    let used=-(this.propTris||0);for(const b of this.buffers.values())used+=b.idx.length/3; // Blender props come on top: the crowd keeps its detail
    const tri=g=>g.index.count/3,plans=list.map(planPerson),costs=list.map((sp,i)=>{const pl=plans[i];return [0,1,2].map(t=>{const q=partsOf(pl,t);return tri(q.body)+tri(q.head)+(q.hat?tri(q.hat):0)+(sp.glow?12:0);});});
    const tiers=list.map(()=>0);let spare=this.peopleBudget-used-costs.reduce((s,c)=>s+c[0],0);
@@ -318,6 +323,18 @@
    const stats={count:list.length,tiers:[0,0,0],triangles:0,max:0,species:{},poses:{}};
    list.forEach((sp,i)=>{const pl=plans[i],c=this.buildPerson(sp,pl,tiers[i]);stats.tiers[tiers[i]]++;stats.triangles+=c;stats.max=Math.max(stats.max,c);stats.species[pl.species]=(stats.species[pl.species]||0)+1;stats.poses[pl.pose]=(stats.poses[pl.pose]||0)+1;});
    this.peopleStats=stats;
+  }
+  // Dock crew cards (dock-crew.js): one upright quad per worker at its feet, turned to the camera in the shader; the set's lights
+  // tint it here (the light falling on the worker's front, sides and top, averaged).
+  crewCards(list){
+   const C=crew(),stats=this.peopleStats={count:list.length,tiers:[0,0,list.length],triangles:0,max:2,species:{},poses:{},cards:list.length},n=new THREE.Vector3(),p=new THREE.Vector3();
+   for(const sp of list){
+    const pl=C.plan(sp),b=this.cardBuffers.get(sp.key)||{pos:[],corner:[],info:[],col:[],idx:[]};this.cardBuffers.set(sp.key,b);
+    const L=[0,0,0],fx=Math.sin(sp.yaw),fz=Math.cos(sp.yaw);p.set(sp.x,sp.g+pl.h*.6,sp.z);
+    for(const [x,y,z,w] of [[fx,.25,fz,.4],[fz,.2,-fx,.2],[-fz,.2,fx,.2],[0,1,0,.2]]){const l=this.shade(p,n.set(x,y,z).normalize());L[0]+=l[0]*w*.8;L[1]+=l[1]*w*.8;L[2]+=l[2]*w*.8;}
+    const v=b.pos.length/3;for(const [cx,cy] of [[-.5,0],[.5,0],[.5,1],[-.5,1]]){b.pos.push(sp.x,sp.g,sp.z);b.corner.push(cx,cy);b.info.push(sp.yaw,pl.row,pl.mirror,pl.h);b.col.push(...L);}
+    b.idx.push(v,v+1,v+2,v,v+2,v+3);stats.triangles+=2;stats.species[pl.name]=(stats.species[pl.name]||0)+1;const pose=pl.mirror<0?'idleL':'idle';stats.poses[pose]=(stats.poses[pose]||0)+1;
+   }
   }
   buildPerson(sp,pl,t){
    const B=this.m(sp.x,sp.g,sp.z,pl.lean,sp.yaw,0,pl.sc*pl.bw,pl.sc,pl.sc*pl.bz,new THREE.Matrix4()),q=partsOf(pl,t),body=q.body,head=q.head;
@@ -363,6 +380,12 @@
     const mesh=new THREE.Mesh(g,materials[b.kind]);mesh.name='Arena set '+b.key;mesh.userData.arenaSet=true;mesh.castShadow=false;mesh.receiveShadow=false;if(b.kind==='add')mesh.renderOrder=3;geometries.push(g);triangles+=b.idx.length/3;meshes++;
     const index=/^[sabgd]\d$/.test(b.key)?Number(b.key[1]):-1;if(index<0)group.add(mesh);else{sectors[index].group.add(mesh);if(b.key[0]==='a'||b.key[0]==='b')sectors[index].crowd.push(mesh);}
    }
+   if(this.cardBuffers.size){materials.crew=crew().material();for(const [key,b] of this.cardBuffers){ // the Docks crew cards, in the same sectors and sway groups as the modelled crowd
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(b.pos,3));g.setAttribute('corner',new THREE.Float32BufferAttribute(b.corner,2));g.setAttribute('info',new THREE.Float32BufferAttribute(b.info,4));g.setAttribute('color',new THREE.Float32BufferAttribute(b.col,3));g.setIndex(b.idx);
+    g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),40); // the cards grow upward in the shader
+    const mesh=new THREE.Mesh(g,materials.crew);mesh.name='Arena set crew '+key;mesh.userData.arenaSet=true;mesh.userData.dockCrew=true;geometries.push(g);triangles+=b.idx.length/3;meshes++;
+    const index=/^[sabgd]\d$/.test(key)?Number(key[1]):-1;if(index<0)group.add(mesh);else{sectors[index].group.add(mesh);if(key[0]==='a'||key[0]==='b')sectors[index].crowd.push(mesh);}
+   }}
    return {group,sectors,materials,geometries,triangles,meshes,people:this.peopleStats||null};
   }
  }

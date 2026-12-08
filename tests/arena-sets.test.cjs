@@ -22,8 +22,8 @@ for(const id of built){
  const view=e.arena.fightView,match=JSON.stringify(view.match),ring=snapshot(view.ring).map(s=>({...s,material:undefined})),fighters=[coach.root,view.coaches.rabbit.root,view.referee.root].map(snapshot);
  const before=canvases;assert.equal(venues.apply(e,id,'en').changed,true);assert.equal(canvases-before<=2,true,'one atlas canvas plus the canvas print');
  const group=e.world.arena.children.find(n=>n.userData.arenaSet);assert.ok(group,id+' set attached to the arena group');
- // Budget: a few merged meshes, three shared materials, one small atlas, nothing that lights or casts shadows.
- const meshes=[],materials=new Set(),geometries=new Set();let triangles=0;group.traverse(n=>{assert.equal(n.isLight,undefined);if(!n.isMesh)return;meshes.push(n);materials.add(n.material);geometries.add(n.geometry);triangles+=n.geometry.index.count/3;assert.equal(n.castShadow,false);assert.equal(n.receiveShadow,false);assert.equal(n.userData.arenaSet,true);});
+ // Budget: a few merged meshes, three shared materials (plus the Docks crew cards' picture material, tests/dock-crew.test.cjs), one small atlas, nothing that lights or casts shadows.
+ const meshes=[],materials=new Set(),geometries=new Set();let triangles=0;group.traverse(n=>{assert.equal(n.isLight,undefined);if(!n.isMesh)return;meshes.push(n);if(!n.material.userData.dockCrew)materials.add(n.material);geometries.add(n.geometry);triangles+=n.geometry.index.count/3;assert.equal(n.castShadow,false);assert.equal(n.receiveShadow,false);assert.equal(n.userData.arenaSet,true);});
  assert.ok(meshes.length<=budget.meshes,`${id} meshes ${meshes.length}`);assert.ok(triangles<=budget.triangles,`${id} triangles ${triangles}`);assert.ok(materials.size<=3);
  const maps=new Set([...materials].map(m=>m.map).filter(Boolean));assert.equal(maps.size,1);const image=[...maps][0].image;assert.ok(image.width*image.height<=1024*512);
  for(const m of materials)assert.equal(m.isMeshBasicMaterial,true,'baked light: no per-pixel lighting cost');

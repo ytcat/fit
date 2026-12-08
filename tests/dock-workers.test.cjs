@@ -31,7 +31,9 @@ for (let i = 0; i < 600; i++) {
 assert.ok(worst <= PERSON_MAX, 'worst dock worker ' + worst);
 assert.ok(seen.species.size === 8 && seen.outfit.size >= 7 && seen.pose.size >= 10 && seen.build.size === 3 && seen.hat.size >= 4, 'variety ' + JSON.stringify(Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, [...v]]))));
 
-// The Docks venue uses the crew, the front ring at full detail, inside the venue budget; other venues keep their spectators.
+// Where the realistic crew (dock-crew.js, tests/dock-crew.test.cjs) is switched off, the Docks venue uses this crew: the front ring
+// at full detail, inside the venue budget; other venues keep their spectators.
+window.DockCrew = false;
 const d = sets.build('docks', 'en'), p = d.stats.people;
 assert.ok(p.species.walrus && p.species.rhino && p.species.bull && !p.species.rabbit, 'Docks crowd is the dock crew ' + JSON.stringify(p.species));
 assert.ok(p.tiers[2] >= 15 && p.max <= PERSON_MAX && d.stats.triangles <= 57500, `docks ${p.tiers} ${p.max} ${d.stats.triangles}`);

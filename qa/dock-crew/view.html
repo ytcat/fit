@@ -6,6 +6,7 @@
      ?a=angle&r=radius&h=height&la=look angle&lr=look radius&lh=look height (arena metres, the circle at the origin). -->
 <script src="../../assets/vendor/three.min.js"></script>
 <script src="../../dock-workers.js"></script>
+<script src="../../dock-crew.js"></script>
 <script src="../../arena-sets.js"></script>
 <script>
 (() => {
@@ -15,7 +16,8 @@
   scene.background = new THREE.Color(made.mood.background); scene.fog = new THREE.Fog(made.mood.background, made.mood.fog[0], made.mood.fog[1]);
   const a = n('a', 1.9), rr = n('r', .6), la = n('la', 2.02), lr = n('lr', 3.1), cam = new THREE.PerspectiveCamera(n('fov', 50), W / H, .05, 200);
   cam.position.set(Math.sin(a) * rr, n('h', 1.65), Math.cos(a) * rr); cam.lookAt(Math.sin(la) * lr, n('lh', 1.35), Math.cos(la) * lr);
-  r.render(scene, cam); const i = r.info.render; window.__view = { calls: i.calls, triangles: i.triangles, people: made.stats.people };
+  const go = () => { r.render(scene, cam); const i = r.info.render; window.__view = { calls: i.calls, triangles: i.triangles, people: made.stats.people }; };
+  setTimeout(go, 2500); // the crew atlas (dock-crew.js) loads after the set is built
 })();
 </script>
 </body></html>
