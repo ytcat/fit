@@ -1,0 +1,16 @@
+{
+ "bull":    {"outfit": "vestTee",     "hat": "hard",   "hatc": "e8c21e", "seed": 411, "pal": "0:4a3324,1:cdb7a5,6:2e3a4a,7:e07a1e,9:2b3a52,10:4a3424,12:e8c21e,14:a0703a",
+             "desc": "anthropomorphic dark brown bull dock worker, bull head with short curved horns and a brass nose ring, yellow hard hat, orange high-visibility vest with silver reflective stripes over a navy long-sleeve work shirt, navy work trousers, brown leather work boots, leather work gloves"},
+ "boar":    {"outfit": "jacket",      "hat": "beanie", "hatc": "", "seed": 421, "pal": "0:4b3f37,1:7f6a5b,6:46553e,7:7a5a36,9:3a3a3c,10:2a2422,12:3d4a3a,13:3d4a3a,14:7a7d80",
+             "desc": "anthropomorphic wild boar dock worker, bristly dark grey-brown boar head with a pink snout and small upward tusks, dark green knitted beanie, open brown canvas work jacket over an olive shirt, charcoal work trousers, black work boots"},
+ "walrus":  {"outfit": "rain",        "hat": "beanie", "hatc": "", "seed": 431, "pal": "0:8d6a55,1:c5a68e,6:3c3f46,7:d9b01e,9:2e3742,10:1e1e20,12:c0581e,13:c0581e,14:d8c25a",
+             "desc": "anthropomorphic walrus dock worker, wrinkled tan walrus head with a bushy moustache and two long ivory tusks, orange knitted beanie, long yellow oilskin rain coat, dark grey work trousers, black rubber boots"},
+ "hippo":   {"outfit": "overalls",    "hat": "hard",   "hatc": "2f6fb0", "seed": 441, "pal": "0:7a6f78,1:c8a3a0,6:6b2f2a,7:33445e,9:33445e,10:4a3424,12:2f6fb0,14:c9a46a",
+             "desc": "anthropomorphic hippopotamus dock worker, big grey-pink hippo head with small ears, blue hard hat, blue denim bib overalls over a dark red long-sleeve work shirt, brown leather work boots, tan work gloves"},
+ "rhino":   {"outfit": "hivisJacket", "hat": "hard",   "hatc": "f0ede4", "seed": 451, "pal": "0:8a8b88,1:a9a6a0,6:3c3f46,7:ef8a2a,9:26282c,10:2a2422,12:f0ede4,14:7a7d80",
+             "desc": "anthropomorphic rhinoceros dock worker, grey wrinkled rhino head with two horns on the snout, white hard hat, orange high-visibility work jacket with silver reflective stripes, black work trousers, black work boots, grey work gloves"},
+ "bulldog": {"outfit": "vestHoodie",  "hat": "cap",    "hatc": "", "seed": 461, "pal": "0:c9a27a,1:efe4d2,6:5d5a52,7:e3c12a,9:2e3742,10:5e4430,12:2a3442,13:2a3442,14:c9a46a",
+             "desc": "anthropomorphic bulldog dock worker, tan and white bulldog head with heavy jowls, navy baseball cap, yellow high-visibility vest with silver stripes over a grey hoodie, dark grey work trousers, brown work boots"},
+ "wolf":    {"outfit": "jacket",      "hat": "hard",   "hatc": "e0701c", "seed": 471, "pal": "0:7d7d82,1:e2ddd2,6:a39a88,7:2e3a4a,9:2e3742,10:1e1e20,12:e0701c,14:7a7d80",
+             "desc": "anthropomorphic grey wolf dock worker, grey wolf head with pointed ears, light muzzle and amber eyes, orange hard hat, navy canvas work jacket over a beige shirt, dark navy work trousers, black work boots"}
+}

@@ -1,5 +1,5 @@
 {
-  "version": "v22234-20261206APPLEMEM22234",
+  "version": "v22235-20261209DOCK22235",
   "urls": [
     "./index.html",
     "./fight-iq-content.json",
@@ -39,7 +39,9 @@
     "./adventure/story/gym-delivery-core.js?v=20261129stockroom12",
     "./game-accessories.js?v=20261129stockroom12",
     "./game-venues.js?v=2026111401",
-    "./arena-sets.js?v=20261130rd205",
+    "./dock-workers.js?v=20261207DOCKCREW",
+    "./dock-crew.js?v=20261209DOCK22235",
+    "./arena-sets.js?v=20261209DOCK22235",
     "./ringless-venues.js?v=2026112306",
     "./game-tournament.js?v=2026111112",
     "./academy-lesson.js?v=2026111011",
@@ -59,7 +61,7 @@
     "./occlusion-guard.js?v=2026111302",
     "./club-world.js?v=20261123lang",
     "./club-interface.css?v=20261124lang",
-    "./version.js?v=20261206APPLEMEM22234",
+    "./version.js?v=20261209DOCK22235",
     "./club-interface.js?v=20261124lang",
     "./ringfighter-controls.css?v=2026111012",
     "./ringfighter-controls.js?v=2026111112",
@@ -135,7 +137,7 @@
     "./adventure/kai-campaign.js?v=20261201CH1Film",
     "./adventure/story/dream-sets.js?v=20261203BUSBASKET2225",
     "./adventure/story/market-sets.js?v=20261201CH1Film",
-    "./adventure/story/docks-sets.js?v=20261203DOCKSDUO2210",
+    "./adventure/story/docks-sets.js?v=20261209MOVE",
     "./adventure/story/dog-walker.js?v=20261130rd205",
     "./adventure/story/street-life.js?v=20261130StreetPass212",
     "./adventure/story/street-walk.js?v=20261125sw1",
@@ -143,7 +145,7 @@
     "./adventure/story/overnight-sets.js?v=20261201ChapterOne",
     "./assets/vendor/meshopt-decoder.js?v=024",
     "./adventure/story/rourke-docks-visual.js?v=20261204R",
-    "./adventure/story/dream-scenes.js?v=20261205CALMBUS22220",
+    "./adventure/story/dream-scenes.js?v=20261209MOVE",
     "./adventure/story/gym-fight.js?v=20261201CH1Film",
     "./adventure/story/mop-core.js?v=20261122night",
     "./adventure/story/gym-delivery-art.js?v=20261129lockertrim",
@@ -296,6 +298,7 @@
     "./assets/street/city-review/market-stalls-v1/spice-mid.glb",
     "./assets/street/city-review/market-stalls-v1/spice-near.glb",
     "./assets/street/city-review/market-stalls-v1/textile-mid.glb",
-    "./assets/adventure/dock-weathered-pine.webp"
+    "./assets/adventure/dock-weathered-pine.webp",
+    "./assets/dock-crew/crew.webp?v=20261209FLOW"
   ]
 }

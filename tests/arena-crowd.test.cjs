@@ -61,7 +61,7 @@ for (const id of sets.ids) {
   assert.ok(st.triangles <= SET_MAX, `${id} set ${st.triangles} triangles`);
   assert.ok(st.meshes <= 48, `${id} merged meshes ${st.meshes}`);
   assert.ok(Object.keys(ppl.species).length >= 6, id + ' species ' + JSON.stringify(ppl.species));
-  assert.ok(Object.keys(ppl.poses).length >= 6, id + ' poses ' + JSON.stringify(ppl.poses));
+  if (!ppl.cards) assert.ok(Object.keys(ppl.poses).length >= 6, id + ' poses ' + JSON.stringify(ppl.poses)); // the Docks crew cards (dock-crew.js) stand; tests/dock-crew.test.cjs
   const crowd = b.sectors.flatMap(s => s.crowd); assert.ok(crowd.length > 0 && crowd.every(m => m.geometry.attributes.color), id + ' crowd stays in vertex-coloured sector batches (sway, culling)');
   const again = sets.build(id, 'en'); assert.equal(again.stats.triangles, st.triangles, id + ' deterministic'); again.dispose(); b.dispose();
   console.log(`PASS ${id}: ${ppl.count} spectators (levels ${ppl.tiers.join('/')}), ${ppl.triangles} spectator triangles, max ${ppl.max}/person, set ${st.triangles}`);

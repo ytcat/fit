@@ -1,0 +1,26 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Dock workers lineup</title>
+<style>html,body{margin:0;background:#20232a;overflow:hidden}canvas{display:block}</style></head>
+<body>
+<!-- QA only: dock workers (dock-workers.js) side by side. ?tier=0|1|2&n=8&seed=1&yaw=0&cols=4 -->
+<script src="../../assets/vendor/three.min.js"></script>
+<script src="../../dock-workers.js"></script>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search), tier = +(q.get('tier') ?? 2), n = +(q.get('n') || 8), seed = +(q.get('seed') || 1), yaw = +(q.get('yaw') || 0), DW = window.DockWorkers;
+  const W = innerWidth, H = innerHeight, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.outputEncoding = THREE.sRGBEncoding; document.body.append(r.domElement);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x2a2d34);
+  scene.add(new THREE.HemisphereLight(0xfff1dd, 0x403830, .8)); const key = new THREE.DirectionalLight(0xffe2b8, .9); key.position.set(2, 4, 5); scene.add(key);
+  const mesh = (g, P) => { const s = g.attributes.slot, sh = g.attributes.shade, c = new Float32Array(s.count * 3); for (let i = 0; i < s.count; i++) { const p = P[s.getX(i)], k = sh.getX(i); c.set([p[0] * k, p[1] * k, p[2] * k], i * 3); } const h = g.clone(); h.setAttribute('color', new THREE.BufferAttribute(c, 3)); return new THREE.Mesh(h, new THREE.MeshLambertMaterial({ vertexColors: true })); };
+  const only = q.get('species'), outfit = q.get('outfit'); let tris = 0; const cols = Math.min(n, +(q.get('cols') || 4)), rows = Math.ceil(n / cols), list = [];
+  for (let i = 0; list.length < n && i < 4000; i++) { const pl = DW.plan({ seed: seed * 7919 + i * 104729, st: { cheer: .3 }, up: 0 }); if (only && pl.species !== only) continue; if (outfit && pl.outfit !== outfit) continue; list.push(pl); }
+  list.forEach((pl, i) => {
+    const g = DW.parts(tier, pl), x = ((i % cols) - (cols - 1) / 2) * .8, z = -Math.floor(i / cols) * 1.2, root = new THREE.Group(); root.position.set(x, 0, z); root.rotation.y = yaw; root.scale.setScalar(pl.sc); scene.add(root);
+    root.add(mesh(g.body, pl.palette)); const head = new THREE.Group(); head.position.set(...pl.headAt); head.scale.setScalar(pl.hs / pl.sc); head.rotation.set(pl.headPitch, pl.headYaw, pl.headTilt, 'YXZ'); root.add(head); head.add(mesh(g.head, pl.palette)); if (g.hat) head.add(mesh(g.hat, pl.palette));
+    tris += [g.body, g.head, g.hat].reduce((a, h) => a + (h ? h.index.count / 3 : 0), 0);
+  });
+  const cam = new THREE.PerspectiveCamera(30, W / H, .1, 50), d = 1.2 + cols * .65; cam.position.set(0, 1.4, d); cam.lookAt(0, 1.0 - (rows - 1) * .1, -(rows - 1) * .6);
+  r.render(scene, cam); window.__view = { tris, people: list.map(p => [p.species, p.outfit, p.pose, p.build, p.hat].join('/')) };
+})();
+</script>
+</body></html>

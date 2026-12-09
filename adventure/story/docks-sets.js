@@ -17,9 +17,12 @@
       // the crowd sways while anything renders (a never-culled, invisible helper drives it from the render loop)
       const tick = new THREE.Mesh(new THREE.PlaneGeometry(.01, .01), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
       tick.frustumCulled = false; tick.name = 'docks crowd sway'; const t0 = performance.now();
-      tick.onBeforeRender = () => { const t = (performance.now() - t0) / 1000; crowd.forEach((m, j) => { m.position.y = .014 * Math.sin(t * 2.3 + j * 2.4); }); };
+      // the realistic dock crew (dock-crew.js) clap and pump their fists on the same clock; crowdCheer(v) sets how loud they are
+      const crewMats = [...new Set(made.group.children.flatMap(g => g.children).concat(made.group.children).filter(m => m.userData?.dockCrew).map(m => m.material))];
+      let cheer = .45;
+      tick.onBeforeRender = () => { const t = (performance.now() - t0) / 1000; crowd.forEach((m, j) => { m.position.y = .014 * Math.sin(t * 2.3 + j * 2.4); }); for (const m of crewMats) { m.uniforms.time.value = t; m.uniforms.cheer.value = cheer; } };
       c.add(tick, false, false);
-      c.objects.docks = made; c.objects.crowd = crowd;
+      c.objects.docks = made; c.objects.crowd = crowd; c.objects.crowdCheer = v => { cheer = v; };
       c.objects.tune = (scene, set) => { // night in the hangar: the venue's own light rig (arena-sets.js mood.lights) on the story lights
         const L = made.mood.lights; scene.fog = new THREE.Fog(made.mood.background, made.mood.fog[0], made.mood.fog[1]); scene.background = new THREE.Color(made.mood.background);
         set.group.traverse(o => { if (o.isHemisphereLight) { o.color.setHex(L.hemi[0]); o.intensity = L.hemi[1] * 1.6; o.groundColor.setHex(L.hemi[2]); } else if (o.isAmbientLight) o.intensity = .12; });
