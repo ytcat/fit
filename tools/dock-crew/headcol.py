@@ -18,7 +18,7 @@ rgb = px[..., :3]; lum = rgb @ np.array([0.2126, 0.7152, 0.0722], np.float32)
 sel = m > 0.5; med = np.median(lum[sel]) if sel.any() else 0.2
 lin = lambda c: c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 skin = np.array([lin(int(hx[i:i + 2], 16) / 255) for i in (0, 2, 4)], np.float32)
-new = np.clip(skin[None, None] * (lum / max(med, 1e-3))[..., None] ** 0.8, 0, 1)
+new = np.clip(skin[None, None] * (lum / max(med, 1e-3))[..., None] ** float(os.environ.get("GAMMA", 0.8)), 0, 1)
 k = m.copy()
 if kw: k *= ~((lum > 0.45) & (rgb.max(-1) - rgb.min(-1) < 0.2))
 px[..., :3] = rgb * (1 - k[..., None]) + new * k[..., None]
