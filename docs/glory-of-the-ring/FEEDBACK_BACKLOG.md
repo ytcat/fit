@@ -1519,3 +1519,9 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Status** Candidate for DEV 2.20.1 in [PR #87](https://github.com/ytcat/fit/pull/87).
 - **Reproduction** Mute game audio and open a carton. A native touch still creates an audio oscillator because the delivery reads a retired mute flag.
 - **Acceptance** A carton tap creates no audio while the shared audio engine is muted. Unmuting restores its cue.
+
+### GOTR-0170 — Blender-authored dock crew around Rourke
+- **Reported:** 2026-12-07; smoother motion requested 2026-12-09.
+- **Status:** READY FOR QA — Docks-only 2.22.35 candidate isolated from PR #145; not live.
+- **Scope:** Eight distinct dock workers, animated crowd reactions in both films and the bout. Preserve the procedural crew if the atlas is unavailable. Keep fighter and control changes out.
+- **Handoff:** [Dock crew](../checkpoints/dock-crew.md); verify on phone-size Chromium and report the physical-device limit.
