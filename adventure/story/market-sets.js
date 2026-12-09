@@ -125,8 +125,16 @@
         S.add(P.sph, M(x, 1.48 * h, z, .1 * h, .1 * h, .1 * h), skin); S.add(P.sph, M(x, 1.62 * h, z, .13 * h, .15 * h, .13 * h), skin.clone().multiplyScalar(.92));
         if (i % 3 === 0) S.add(P.cyl12, M(x, 1.72 * h, z, .15 * h, .05 * h, .15 * h), C('#6b3b2b')); shade(x, z, .7, .6);
       };
+      // the realistic town people (town-crew.js) where loaded: sellers and shop keepers behind the counters, shoppers facing them
+      const TC = window.TownCrew?.complete ? window.TownCrew : null;
+      if (TC) {
+        const keep = [[-16.5, -3.9], [-11, -3.9], [5.5, -3.9], [11, -3.9], [16.5, -3.9], [-22, -3.9]].map(([x, z], i) => ({ who: i % 2 ? 'shopkeep' : 'seller', x, z, ry: 0, w: TC.vary('seller', i).wide }));
+        const shop = [[-14.5, -1.4], [-13.9, -1.2], [12.6, -1.3], [18.4, 1.9], [-19.5, 2.2], [20.6, -1.5]].map(([x, z], i) => ({ who: ['mom', 'kid', 'grandpa', 'dad', 'ewe', 'lanky'][i], x, z, ry: z < 0 ? Math.PI : Math.PI * .8, w: TC.vary('mom', i + 6).wide }));
+        const crowd = TC.crowd([...keep, ...shop], { name: 'Market Row people (town crew)' }); c.group.add(crowd); c.disposables.push({ dispose: crowd.userData.dispose });
+      } else {
       [[-16.5, -3.9], [-11, -3.9], [5.5, -3.9], [11, -3.9], [16.5, -3.9], [-22, -3.9]].forEach(([x, z], i) => person(x, z, i, .98)); // behind their counters
       [[-14.5, -1.4], [-13.9, -1.2], [12.6, -1.3], [18.4, 1.9], [-19.5, 2.2], [20.6, -1.5]].forEach(([x, z], i) => person(x, z, i + 2, .96 + (i % 3) * .04));
+      }
       return { x: 0, z: -1, r: 12 };
     });
 

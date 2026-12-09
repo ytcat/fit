@@ -331,6 +331,9 @@
     const people = walkers.map(w => {
       const dw = w.townsperson && window.DogWalker ? (() => { try { return window.DogWalker.build(w.townsperson); } catch (x) { console.warn('dog walker', x); return null; } })() : null;
       if (dw) { group.add(dw.group); owned.push({ dispose: dw.dispose }); return { w, dw, m: dw.person, d: dw.dog }; }
+      // the realistic town people (town-crew.js) where loaded, for the walkers without a dog
+      const tc = !w.dog && window.TownCrew?.complete && { 'rabbit in a coat': 'mom', 'bear with a shopping bag': 'seller', 'dog in a suit': 'suit' }[w.id];
+      if (tc) { const m = window.TownCrew.person(tc); m.name = 'walker ' + w.id; own({ dispose: () => m.userData.townCrew.card.material.dispose() }); group.add(m); return { w, m, d: null }; }
       const m = walker(w); own(m.geometry); own(m.material); group.add(m); let d = null; if (w.dog) { d = dog(w.dog); own(d.geometry); own(d.material); group.add(d); } return { w, m, d };
     });
     const leash = own(new THREE.BufferGeometry().setFromPoints([V(), V()])), leashLine = new THREE.Line(leash, own(new THREE.LineBasicMaterial({ color: 0x2b2420 }))); group.add(leashLine);
@@ -348,7 +351,7 @@
       if (level < 2) return;
       for (const { w, m, d, dw } of people) {
         const p = walkerAt(w, t);
-        if (dw) { dw.update(t, { ...p, speed: Math.abs(w.v) }); continue; } m.position.set(p.x, 0, p.z); m.rotation.y = p.ry; walkPose(m, p.dist / WALK_STRIDE + w.x0 * .13);
+        if (dw) { dw.update(t, { ...p, speed: Math.abs(w.v) }); continue; } m.position.set(p.x, 0, p.z); m.rotation.y = p.ry; if (m.userData.townCrew) window.TownCrew.walkPose(m, p.dist / WALK_STRIDE + w.x0 * .13); else walkPose(m, p.dist / WALK_STRIDE + w.x0 * .13);
         if (d) { const off = w.v > 0 ? 1.15 : -1.15, dx = p.x + off, dz = p.z - .55; d.position.set(dx, 0, dz); d.rotation.y = p.ry; trotPose(d, p.dist / .62, t); m.updateMatrixWorld(true); const hand = m.userData.bones.foreL.localToWorld(V(-.02, -.28, .02)); leash.attributes.position.setXYZ(0, hand.x, hand.y, hand.z); leash.attributes.position.setXYZ(1, dx + off * .2, .5, dz); leash.attributes.position.needsUpdate = true; }
       }
       if (live) { if (t < lastT - 1e-6) track.length = 0; if (fighter) track.push([t, fighter.x, fighter.z]); } lastT = t;

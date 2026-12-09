@@ -41,6 +41,7 @@
     "./game-venues.js?v=2026111401",
     "./dock-workers.js?v=20261207DOCKCREW",
     "./dock-crew.js?v=20261209FLOW",
+    "./town-crew.js?v=20261209TOWN",
     "./arena-sets.js?v=20261209MOVE",
     "./ringless-venues.js?v=2026112306",
     "./game-tournament.js?v=2026111112",

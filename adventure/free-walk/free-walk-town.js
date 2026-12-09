@@ -740,7 +740,12 @@
     let shoreAngler=keep.shoreAngler=mountAngler();
 
     const SL = window.StreetLife, looks = SL?.civilianLooks || SL?.walkers || [], walkers = [], pool = [];
-    if (SL?.walker) for (let k = 0; k < MAX_WALKERS; k++) {
+    // the realistic town people (town-crew.js: one camera-facing card each) where loaded, else the modelled walkers
+    // (every kind of passer-by but the stall keepers; the pool holds MAX_WALKERS of them - one picture each in GPU memory - taken
+    // from a different place in the list each visit, each a little taller or shorter, broader or narrower: TownCrew.vary)
+    const TC = window.TownCrew?.complete ? window.TownCrew : null, TOWN = TC ? TC.cast.filter(w => w !== 'shopkeep' && w !== 'seller') : [];
+    if (TC) { const o = Math.floor(Math.random() * TOWN.length); for (let k = 0; k < Math.min(MAX_WALKERS, TOWN.length); k++) { const who = TOWN[(o + k) % TOWN.length], m = TC.person(who, TC.vary(who, k)); m.visible = false; scene.add(m); pool.push(m); } }
+    else if (SL?.walker) for (let k = 0; k < MAX_WALKERS; k++) {
       const look = looks[k % Math.max(1, looks.length)] || {};
       const m = SL.civilianWalker ? SL.civilianWalker(look) : SL.walker({ ...look, bag: k % 3 === 0 ? look.bag : null });
       m.frustumCulled = true; m.visible = false; scene.add(m); pool.push(m);
@@ -751,7 +756,7 @@
       return { x: L0.pts[0][0], z: L0.pts[0][1], ry: 0 };
     }
     function spawnWalker(p, minD, maxD) {
-      if (!SL?.walker || !loops.length) return null;
+      if (!pool.length || !loops.length) return null;
       const near = loops.filter(l => { const d = Math.hypot(l.x - p.x, l.z - p.z); return d > minD && d < maxD; }); if (!near.length) return null;
       const loop = near[Math.floor(R() * near.length)];
       // a person from the pool made behind the loading cover (making one while walking - its body, skeleton and bone texture -
@@ -767,12 +772,12 @@
         const at0 = loopAt(w.loop, w.d), dir = Math.sign(w.v), fx = Math.sin(at0.ry) * dir, fz = Math.cos(at0.ry) * dir;
         const px = p.x - at0.x, pz = p.z - at0.z, along = px * fx + pz * fz, across = px * fz - pz * fx, near = Math.hypot(px, pz) < 2.4 && along > -.6;
         const want = near ? (across > 0 ? -.85 : .85) : 0; w.side = (w.side || 0) + (want - (w.side || 0)) * Math.min(1, dt * 4);
-        const v = w.v * (near ? .55 : 1); w.d += v * dt; w.ph += Math.abs(v) * dt / (SL.WALK_STRIDE || 1.42);
+        const v = w.v * (near ? .55 : 1); w.d += v * dt; w.ph += Math.abs(v) * dt / (SL?.WALK_STRIDE || 1.42);
         const q = loopAt(w.loop, w.d), qf = [Math.sin(q.ry) * dir, Math.cos(q.ry) * dir], ox = qf[1] * w.side, oz = -qf[0] * w.side;
         let x = q.x + ox, z = q.z + oz; if (!grid.allowed(x, z)) { x = q.x; z = q.z; }
         w.x = x; w.z = z;
         w.m.position.set(x, grid.allowed(x, z) ? grid.height(x, z) : landY, z); w.m.rotation.y = q.ry + (w.v < 0 ? Math.PI : 0) + w.side * .25 * dir;
-        SL.walkPose(w.m, w.ph, 1);
+        if (w.m.userData.townCrew) TC.walkPose(w.m, w.ph, 1); else SL.walkPose(w.m, w.ph, 1);
       }
     }
     /* ---- pigeons: small flocks pecking on open pavement near the player; they burst up and away when the player comes close
@@ -937,7 +942,7 @@
       ms.resumed = Math.round(performance.now() - t0); if (!defer) ms.warm = warm(); ms.resumeTotal = Math.round(performance.now() - t0);
     }
     function dispose() {
-      for (const m of [...pool, ...walkers.map(w => w.m)]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); m.skeleton?.dispose?.(); } walkers.length = 0; pool.length = 0;
+      for (const m of [...pool, ...walkers.map(w => w.m)]) { scene.remove(m); if (m.userData.townCrew) { m.userData.townCrew.card.material.dispose(); continue; } m.geometry.dispose(); m.material.dispose(); m.skeleton?.dispose?.(); } walkers.length = 0; pool.length = 0;
       cityBus?.remove(scene);
       if (carMesh) { scene.remove(carMesh); carMesh.dispose?.(); }
       scene.remove(scene.getObjectByName('detailed moving traffic'));

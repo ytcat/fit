@@ -21,6 +21,8 @@ urls+=['./'+str(p.relative_to(root)) for p in sorted((root/'assets/street/city-r
 urls+=['./assets/adventure/dock-weathered-pine.webp']
 # The Docks crew atlas (dock-crew.js): same URL as the page requests.
 urls+=['./assets/dock-crew/crew.webp?v=20261209FLOW']
+# The town people's pictures (town-crew.js): same URLs as the page requests.
+urls+=['./'+str(p.relative_to(root))+'?v=20261209TOWN' for p in sorted((root/'assets/town-crew').glob('*.webp'))]
 urls=list(dict.fromkeys(urls))
 for url in urls:
     if not (root/url.split('?')[0]).is_file():
