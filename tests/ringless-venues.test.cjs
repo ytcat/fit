@@ -43,8 +43,10 @@ for(const id of [...sets.ids,'default','neon_strip']){
  if(ringless){
   // A loose circle of standing people close round the fighters: crowd meshes with many vertices 2.6-4.4 m from the centre, all round.
   const set=e.world.arena.children.find(n=>n.userData.arenaSet),angles=new Set();let close=0;const v=new THREE.Vector3();
-  set.traverse(n=>{if(!n.isMesh||!/^Arena set [ab]\d$/.test(n.name))return;const p=n.geometry.attributes.position;for(let i=0;i<p.count;i+=9){v.fromBufferAttribute(p,i);const r=Math.hypot(v.x,v.z);if(r>2.6&&r<4.4&&v.y>.3){close++;angles.add(Math.floor((Math.atan2(v.x,v.z)+Math.PI)/(Math.PI/6)));}}});
-  assert.ok(close>500,id+' close crowd '+close);assert.equal(angles.size,12,id+' crowd all the way round');
+  // The Docks crowd is dock-crew.js picture cards (4 vertices on each worker's feet): there, count people instead of vertices.
+  let people=0;
+  set.traverse(n=>{if(!n.isMesh)return;const crew=n.userData.dockCrew&&/^Arena set crew [ab]\d$/.test(n.name);if(!crew&&!/^Arena set [ab]\d$/.test(n.name))return;const p=n.geometry.attributes.position;for(let i=0;i<p.count;i+=crew?4:9){v.fromBufferAttribute(p,i);const r=Math.hypot(v.x,v.z);if(r>2.6&&r<4.4&&(crew||v.y>.3)){if(crew)people++;else close++;angles.add(Math.floor((Math.atan2(v.x,v.z)+Math.PI)/(Math.PI/6)));}}});
+  assert.ok(close>500||people>=24,id+' close crowd '+close+' vertices, '+people+' crew');assert.equal(angles.size,12,id+' crowd all the way round');
   // The bout runs with its own limits: both fighters stay inside the floor circle (radius 2.3), the HUD count works.
   let far=0,t=0;const m=view.match;
   for(let i=0;i<60*24;i++){t=i/60;e.animTime=t;e.arena.update(t,'fight','one_two');if(i%6===0)frame();for(const c of fighters){const p=c.root.position;far=Math.max(far,Math.hypot(p.x,p.z));}if(m.phase==='ceremony')break;}

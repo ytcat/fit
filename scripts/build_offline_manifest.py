@@ -19,6 +19,8 @@ urls+=['./assets/adventure/fair-controls/boxing-back.webp','./assets/adventure/f
 # Approved stalls are part of the optional offline pack. Larger city assets stay on-demand.
 urls+=['./'+str(p.relative_to(root)) for p in sorted((root/'assets/street/city-review/market-stalls-v1').glob('*.glb'))]
 urls+=['./assets/adventure/dock-weathered-pine.webp']
+# The Docks crew atlas (dock-crew.js): same URL as the page requests.
+urls+=['./assets/dock-crew/crew.webp?v=20261209FLOW']
 urls=list(dict.fromkeys(urls))
 for url in urls:
     if not (root/url.split('?')[0]).is_file():

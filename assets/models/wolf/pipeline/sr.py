@@ -1,0 +1,32 @@
+"""Real-ESRGAN x4 (RRDBNet) on CPU, tiled. usage: sr.py in out"""
+import sys, torch, torch.nn as nn, torch.nn.functional as F, numpy as np
+from PIL import Image
+class RDB(nn.Module):
+    def __init__(s, nf=64, gc=32):
+        super().__init__()
+        s.conv1 = nn.Conv2d(nf, gc, 3, 1, 1); s.conv2 = nn.Conv2d(nf + gc, gc, 3, 1, 1); s.conv3 = nn.Conv2d(nf + 2 * gc, gc, 3, 1, 1)
+        s.conv4 = nn.Conv2d(nf + 3 * gc, gc, 3, 1, 1); s.conv5 = nn.Conv2d(nf + 4 * gc, nf, 3, 1, 1); s.l = nn.LeakyReLU(0.2, True)
+    def forward(s, x):
+        x1 = s.l(s.conv1(x)); x2 = s.l(s.conv2(torch.cat((x, x1), 1))); x3 = s.l(s.conv3(torch.cat((x, x1, x2), 1)))
+        x4 = s.l(s.conv4(torch.cat((x, x1, x2, x3), 1))); return s.conv5(torch.cat((x, x1, x2, x3, x4), 1)) * 0.2 + x
+class RRDB(nn.Module):
+    def __init__(s):
+        super().__init__(); s.rdb1 = RDB(); s.rdb2 = RDB(); s.rdb3 = RDB()
+    def forward(s, x):
+        return s.rdb3(s.rdb2(s.rdb1(x))) * 0.2 + x
+class Net(nn.Module):
+    def __init__(s):
+        super().__init__()
+        s.conv_first = nn.Conv2d(3, 64, 3, 1, 1); s.body = nn.Sequential(*[RRDB() for _ in range(23)]); s.conv_body = nn.Conv2d(64, 64, 3, 1, 1)
+        s.conv_up1 = nn.Conv2d(64, 64, 3, 1, 1); s.conv_up2 = nn.Conv2d(64, 64, 3, 1, 1); s.conv_hr = nn.Conv2d(64, 64, 3, 1, 1); s.conv_last = nn.Conv2d(64, 3, 3, 1, 1); s.l = nn.LeakyReLU(0.2, True)
+    def forward(s, x):
+        f = s.conv_first(x); f = f + s.conv_body(s.body(f))
+        f = s.l(s.conv_up1(F.interpolate(f, scale_factor=2, mode='nearest'))); f = s.l(s.conv_up2(F.interpolate(f, scale_factor=2, mode='nearest')))
+        return s.conv_last(s.l(s.conv_hr(f)))
+torch.set_num_threads(1)
+n = Net(); n.load_state_dict(torch.load('/home/user/wolf/ai/sr/x4.pth', map_location='cpu')['params_ema']); n.eval()
+im = np.asarray(Image.open(sys.argv[1]).convert('RGB'), np.float32) / 255
+x = torch.from_numpy(im).permute(2, 0, 1)[None]
+with torch.no_grad():
+    y = n(F.pad(x, (8, 8, 8, 8), mode='reflect'))[..., 32:-32, 32:-32]
+Image.fromarray((y[0].permute(1, 2, 0).clamp(0, 1).numpy() * 255 + .5).astype(np.uint8)).save(sys.argv[2]); print(y.shape)
