@@ -40,3 +40,13 @@ Before this pass they were not: only whole rows bobbed. Commit `57a1745f`.
 - Driven by `arena-sets.js` `tick` in fights (cheer from Super Punch endings) and by `adventure/story/docks-sets.js` in the films (`crowdCheer`: walk-in .45, win 1.3, loss .12, set in `dream-scenes.js`).
 - Checks: all 22 dock/dream/arena/ringless/offline tests plus story-scenes pass; `node qa/dock-crew/motion.cjs <dir>`: in dream_docks (t 4.6) and dream_docks_after (t 11.7) 7 of 7 frames 0.15 s apart change, crew clock runs, no page errors. Each worker's poses checked front, side, 3/4 at 128 px and close-up (bull at 320 px).
 - Known limits: 4 poses, so the motion steps rather than flows; up close the inner arms show some patchy texture where the AI mesh had arms fused to the body.
+
+## Fifth pass: smooth motion and cleaner posed workers (2026-12-09, owner: "Fix / cook all the limits you mentioned")
+Commit `84c161de`. Fixes the four limits listed above.
+- Motion flows: 6 poses (idle, raise, clapA, clapB, pumpMid, cheer). Arms rise through `raise` for 0.18 s before clapping or pumping and on the way down; fists go up through `pumpMid` to `cheer` and back. Test: under 2% of pose changes skip an in-between.
+- Directions blend: 5 rendered directions (front, 45, 90, 135, back), the other 3 drawn mirrored; the shader samples the two nearest views and dithers them together (screen-space noise), so a close card no longer jumps every 45 degrees.
+- Inner arms and sides: the torso sides under the arms (never in the source pictures) are repainted in the trunk's cloth colour; the armhole core is a dark matte cloth colour (it rendered 0.8 grey before: Cycles ignored its vertex-colour attribute); hippo arm radius widened (`ARM_R0/ARM_R1`) so its raised upper arms stay attached.
+- Smears: boar jacket and hippo shirt repainted (`CLEAN_TRUNK`).
+- Atlas 2048x4096, 240 of 256 cells, 704 KB (`?v=20261209FLOW`). Layout: cell i = (worker*6 + pose)*5 + direction, column i % 16, row floor(i/16).
+- Checks: 24 dock/dream/arena/ringless/offline/container/story tests pass; `node qa/dock-crew/motion.cjs <dir>`: 7 of 7 frames change in both films, no page or shader errors; a close orbit round one card shows the blend; every worker's 30 cells viewed.
+- Remaining limits: the hippo's raised arms are thinner than at rest and its hip shows small gaps; clapping still has 2 frames (fast, 3-4 per second).
