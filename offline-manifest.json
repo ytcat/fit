@@ -40,7 +40,7 @@
     "./game-accessories.js?v=20261129stockroom12",
     "./game-venues.js?v=2026111401",
     "./dock-workers.js?v=20261207DOCKCREW",
-    "./dock-crew.js?v=20261209MOVE",
+    "./dock-crew.js?v=20261209FLOW",
     "./arena-sets.js?v=20261209MOVE",
     "./ringless-venues.js?v=2026112306",
     "./game-tournament.js?v=2026111112",
@@ -299,6 +299,6 @@
     "./assets/street/city-review/market-stalls-v1/spice-near.glb",
     "./assets/street/city-review/market-stalls-v1/textile-mid.glb",
     "./assets/adventure/dock-weathered-pine.webp",
-    "./assets/dock-crew/crew.webp?v=20261209MOVE"
+    "./assets/dock-crew/crew.webp?v=20261209FLOW"
   ]
 }

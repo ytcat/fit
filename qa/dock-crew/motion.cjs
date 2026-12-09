@@ -10,6 +10,7 @@ const out = process.argv[2] || '/tmp/gotr-dock-crew-motion'; fs.mkdirSync(out, {
   try {
     const p = await b.newPage({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, serviceWorkers: 'block' }), errors = [];
     p.on('pageerror', e => errors.push(e.message));
+    p.on('console', m => { if (m.type() === 'error' && /WebGLProgram|shader/i.test(m.text())) errors.push(m.text().slice(0, 400)); }); // three.js shader errors
     await p.goto('http://127.0.0.1:' + server.address().port + '/?gfx=low', { waitUntil: 'commit', timeout: 150000 });
     await p.waitForFunction(() => window.ringfighterGame && window.app?.engine?.coach?.anatomy && window.DreamCore?.scenes?.dream_docks_after, null, { timeout: 150000 });
     await p.evaluate(() => ArenaSets.build('docks', 'en').dispose()); // starts the atlas loading

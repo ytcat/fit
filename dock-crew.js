@@ -1,21 +1,24 @@
 /* Dock crew: the realistic dock workers round the bare-knuckle fight in the Dockside Hangar (arena-sets.js 'docks').
  * Owner 2026-12-08: "create them in blender ... cook until all figures look as much realistic as possible (but fit game concept
  * and colors)". Each worker is a sculpted, textured Blender model (fur on the head, glossy eyes, modelled hard hat), rendered
- * from 8 directions into one picture atlas (assets/dock-crew/crew.webp: one row per worker, one column per direction, the
- * worker's feet on the bottom edge of the cell). In the set every worker is one upright card (2 triangles) that turns about its
- * own vertical axis to face the camera and shows the cell drawn from the side the camera is on, so the crowd reads as the
- * modelled people from every view; the set's lights tint each card at bake time, as they shade the rest of the set.
- * Each worker is drawn in four poses (idle, two clapping frames, fists pumped); the shader plays them per card from the material's
- * time and cheer uniforms (arena-sets.js tick), so the crowd claps and cheers, each worker in their own rhythm.
+ * from 5 directions (front, 45, 90, 135 deg, back; the other side's three are drawn mirrored) in each of six poses into one
+ * picture atlas (assets/dock-crew/crew.webp, the worker's feet on the bottom edge of each cell). In the set every worker is one upright card (2 triangles) that turns about its
+ * own vertical axis to face the camera and shows the cells drawn from the two directions nearest the camera, dithered into
+ * each other as the camera moves round (no jump every 45 deg), so the crowd reads as the modelled people from every view; the
+ * set's lights tint each card at bake time, as they shade the rest of the set.
+ * Six poses (idle; arms coming up; two clapping frames; fists halfway and fully up): the shader plays them per card from the
+ * material's time and cheer uniforms (arena-sets.js tick) as sequences, arms rising before clapping or pumping and lowering
+ * after, fists going up through the halfway pose and back, so the crowd claps and cheers, each worker in their own rhythm.
  * API (arena-sets.js, crowd styles with workers:true): DockCrew.plan(sp) -> plan, DockCrew.material() -> the cards' material,
  * DockCrew.rows / .frames / .names. dock-workers.js (the procedural crew) stays the fallback where this file is not loaded. */
 (() => {
   const THREE = typeof window !== 'undefined' && window.THREE || (typeof global !== 'undefined' && global.THREE);
   const NAMES = ['bear', 'bull', 'boar', 'walrus', 'hippo', 'rhino', 'bulldog', 'wolf'];
   const FRAMES = 8, ASPECT = .5, HEIGHT = 1.9; // cell width / height; card height in metres at scale 1 (the cell spans 2.1 model units)
-  const POSES = ['idle', 'clapA', 'clapB', 'cheer'], GRID = 16; // atlas: 16 x 16 cells; worker n, pose p, direction k at column k + 8(n % 2), row p + 4 floor(n / 2)
+  const POSES = ['idle', 'raise', 'clapA', 'clapB', 'pumpMid', 'cheer'], DIRS = 5, GRID = 16;
+  // atlas: 16 x 16 cells; worker n, pose p, stored direction k (0..4) in cell i = (n * 6 + p) * 5 + k at column i % 16, row floor(i / 16)
   const BASE = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src.replace(/[^/]*$/, '') : './';
-  const URL = BASE + 'assets/dock-crew/crew.webp?v=20261209MOVE'; // beside this file (pages in sub-folders load it too)
+  const URL = BASE + 'assets/dock-crew/crew.webp?v=20261209FLOW'; // beside this file (pages in sub-folders load it too)
   const random = seed => () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
 
   // One worker for one spot: who, mirrored or not, size; seeded by the spot so a venue always looks the same.
@@ -30,26 +33,33 @@
     #include <fog_pars_vertex>
     attribute vec2 corner; attribute vec4 info; attribute vec3 color;
     uniform float frames, time, cheer;
-    varying vec2 vUv; varying vec3 vColor;
+    varying vec2 vUv0, vUv1; varying float vBlend; varying vec3 vColor;
+    // the atlas spot of direction f (0..7; 5..7 are 3..1 drawn mirrored) in pose p, for this card corner
+    vec2 cell(float f, float p, float side, vec2 corner, float worker) {
+      float k = f > 4.5 ? frames - f : f, flip = f > 4.5 ? -side : side;
+      float i = (worker * ${POSES.length}.0 + p) * ${DIRS}.0 + k, col = mod(i, ${GRID}.0), row = floor(i / ${GRID}.0);
+      return vec2((col + corner.x * flip + 0.5) / ${GRID}.0, 1.0 - (row + 1.0 - corner.y) / ${GRID}.0);
+    }
     void main() {
       vec4 foot = modelMatrix * vec4(position, 1.0);
       vec2 d = cameraPosition.xz - foot.xz; d = length(d) > 1e-4 ? normalize(d) : vec2(0.0, 1.0);
       vec3 right = vec3(d.y, 0.0, -d.x);
       float h = info.w, w = h * ${ASPECT.toFixed(3)};
       vec4 wp = vec4(foot.xyz + right * (corner.x * w) + vec3(0.0, corner.y * h, 0.0), 1.0);
-      float a = (atan(d.x, d.y) - info.x) * info.z;            // camera bearing in the worker's own frame (0 = in front); a mirrored
-      float f = mod(floor(a / (6.2831853 / frames) + 0.5), frames); // worker (info.z = -1) shows the view from the other side, flipped
-      float u = corner.x * info.z + 0.5;
+      float a = (atan(d.x, d.y) - info.x) * info.z;   // camera bearing in the worker's own frame (0 = in front); a mirrored worker
+      float s = a / (6.2831853 / frames), f0 = floor(s);  // (info.z = -1) shows the view from the other side, flipped
+      vBlend = smoothstep(.3, .7, s - f0);                 // share of the next direction, dithered in the fragment shader
+      f0 = mod(f0, frames);
       // What this worker is doing: everyone has their own rhythm (seeded by where they stand). Part of each few seconds they
       // clap or pump their fists; the louder the crowd (cheer, set by the fight's end), the more of the time and the more pumping.
       float h1 = fract(sin(dot(foot.xz, vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(h1 * 7.13 + .37), h3 = fract(h1 * 13.7 + .71);
-      float ph = fract(time / (5.0 + 4.0 * h2) + h3), act = clamp(.32 + .55 * cheer, 0.0, .95), pose = 0.0;
+      float T = 5.0 + 4.0 * h2, ph = fract(time / T + h3), act = clamp(.32 + .55 * cheer, 0.0, .95), pose = 0.0;
       if (ph < act) {
-        if (h2 < .62 - .3 * min(cheer, 1.0)) pose = fract(time * (3.0 + 1.2 * h3) + h1) < .5 ? 1.0 : 2.0;   // clapping
-        else pose = fract(time * (1.3 + .5 * h3) + h1) < .55 ? 3.0 : 1.0;                                // fist pumps
+        if (min(ph, act - ph) * T < .18) pose = 1.0;                                                    // arms coming up / going down
+        else if (h2 < .62 - .3 * min(cheer, 1.0)) pose = fract(time * (3.0 + 1.2 * h3) + h1) < .5 ? 2.0 : 3.0; // clapping
+        else { float q = fract(time * (1.3 + .5 * h3) + h1); pose = q < .2 ? 4.0 : q < .6 ? 5.0 : q < .8 ? 4.0 : 1.0; } // fist pumps
       }
-      float col = f + 8.0 * mod(info.y, 2.0), row = pose + 4.0 * floor(info.y / 2.0);
-      vUv = vec2((col + u) / ${GRID}.0, 1.0 - (row + 1.0 - corner.y) / ${GRID}.0);
+      vUv0 = cell(f0, pose, info.z, corner, info.y); vUv1 = cell(mod(f0 + 1.0, frames), pose, info.z, corner, info.y);
       vColor = color;
       vec4 mvPosition = viewMatrix * wp;
       gl_Position = projectionMatrix * mvPosition;
@@ -59,9 +69,12 @@
     #include <common>
     #include <fog_pars_fragment>
     uniform sampler2D map;
-    varying vec2 vUv; varying vec3 vColor;
+    varying vec2 vUv0, vUv1; varying float vBlend; varying vec3 vColor;
     void main() {
-      vec4 t = texture2D(map, vUv);
+      // the two nearest directions, mixed by a fixed screen-space dither (both sampled: switching the coordinate per pixel would
+      // break the mipmap choice)
+      float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+      vec4 t0 = texture2D(map, vUv0), t1 = texture2D(map, vUv1), t = n < vBlend ? t1 : t0;
       if (t.a < 0.5) discard;
       gl_FragColor = vec4(sRGBToLinear(t).rgb * vColor, 1.0);
       #include <tonemapping_fragment>
@@ -83,7 +96,7 @@
   });
   const make = () => { const m = material(); m.uniforms.map.value = loadTexture(); m.userData.dockCrew = true; return m; };
 
-  const api = Object.freeze({ plan, material: make, names: NAMES, rows: NAMES.length, frames: FRAMES, poses: POSES, grid: GRID, aspect: ASPECT, height: HEIGHT, url: URL });
+  const api = Object.freeze({ plan, material: make, names: NAMES, rows: NAMES.length, frames: FRAMES, dirs: DIRS, poses: POSES, grid: GRID, aspect: ASPECT, height: HEIGHT, url: URL });
   if (typeof window !== 'undefined') window.DockCrew = api;
   if (typeof module !== 'undefined') module.exports = api;
 })();

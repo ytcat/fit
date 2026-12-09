@@ -101,6 +101,8 @@ def attach_head_parts(ao, body):  # hat, eyes, fur follow the head bone
 # Poses aim each arm segment along a direction in the worker's frame: x outward (s = side), -y forward, z up.
 AIM = {
  'idle': None,
+ 'raise': dict(upper=(0.12, -0.42, -0.90), fore=(0.02, -0.92, 0.38), hand=(0.0, -0.90, 0.40), lean=0),
+ 'pumpMid': dict(upper=(0.28, -0.50, -0.82), fore=(0.05, -0.62, 0.78), hand=(0.0, -0.50, 0.86), lean=-0.025),
  'clapA': dict(upper=(0.10, -0.55, -0.83), fore=(-0.30, -0.80, 0.52), hand=(-0.30, -0.80, 0.52), lean=0),
  'clapB': dict(upper=(0.05, -0.60, -0.80), fore=(-0.62, -0.62, 0.48), hand=(-0.85, -0.35, 0.40), lean=0),
  'cheer': dict(upper=(0.40, -0.50, -0.77), fore=(-0.05, -0.40, 0.92), hand=(-0.08, -0.30, 0.95), lean=-0.05),
@@ -131,7 +133,7 @@ def core(body, rest):
     for z in zs:
         m = trunk & (np.abs(rest[:, 2] - z) < 0.015 * H)
         if m.sum() < 20: continue
-        q = rest[m]; ax = np.percentile(np.abs(q[:, 0] - cx), 85) * 0.95; y0, y1 = np.percentile(q[:, 1], [6, 94]); cy = (y0 + y1) / 2; ay = (y1 - y0) / 2 * 0.95
+        q = rest[m]; ax = np.percentile(np.abs(q[:, 0] - cx), 85) * 0.86; y0, y1 = np.percentile(q[:, 1], [10, 90]); cy = (y0 + y1) / 2; ay = (y1 - y0) / 2 * 0.80
         rings.append([bm.verts.new((cx + ax * math.cos(2 * math.pi * t / K), cy + ay * math.sin(2 * math.pi * t / K), z)) for t in range(K)])
     def tube(rs):
         for a, b in zip(rs[:-1], rs[1:]):
@@ -143,21 +145,106 @@ def core(body, rest):
             m = trunk & (np.abs(rest[:, 2] - z) < 0.015 * H) & (np.sign(rest[:, 0] - cx) == sgn)
             if m.sum() < 20: continue
             q = rest[m]; x0, x1 = np.percentile(q[:, 0], [8, 92]); y0, y1 = np.percentile(q[:, 1], [8, 92])
-            lx, ly, ax, ay = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2 * 0.93, (y1 - y0) / 2 * 0.93
+            lx, ly, ax, ay = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2 * 0.82, (y1 - y0) / 2 * 0.80
             leg.append([bm.verts.new((lx + ax * math.cos(2 * math.pi * t / K), ly + ay * math.sin(2 * math.pi * t / K), z)) for t in range(K)])
         tube(leg)
     me = bpy.data.meshes.new('core'); bm.to_mesh(me); bm.free()
-    # colour: the body's texture sampled at the nearest trunk vertex
-    mat = body.data.materials[0]; me.materials.append(mat); uvl = me.uv_layers.new(name='UVMap')
-    loops_uv = {}; buv = body.data.uv_layers.active.data
-    for l in body.data.loops: loops_uv.setdefault(l.vertex_index, buv[l.index].uv[:])
-    from mathutils.kdtree import KDTree
-    ids = np.nonzero(trunk)[0]; kd = KDTree(len(ids))
-    for n, i in enumerate(ids): kd.insert(rest[i], n)
-    kd.balance()
-    for l in me.loops:
-        co = me.vertices[l.vertex_index].co; _, n, _ = kd.find(co); uvl.data[l.index].uv = loops_uv.get(int(ids[n]), (0, 0))
+    # colour: per height, the median colour of the trunk's front and back at that height (a plain colour, no texture)
+    img = next(n.image for n in body.data.materials[0].node_tree.nodes if n.type == 'TEX_IMAGE' and n.image.colorspace_settings.name != 'Non-Color')
+    W, Hh = img.size; px = np.empty(W * Hh * 4, np.float32); img.pixels.foreach_get(px); px = px.reshape(Hh, W, 4)[..., :3]
+    buv = body.data.uv_layers.active.data; vc = np.zeros((len(rest), 3)); n = np.zeros(len(rest))
+    for l in body.data.loops:
+        u, v = buv[l.index].uv; vc[l.vertex_index] += px[min(Hh - 1, int(v * Hh)), min(W - 1, int(u * W))]; n[l.vertex_index] += 1
+    vc /= np.maximum(n, 1)[:, None]
+    # per height the DOMINANT cloth colour (largest k-means cluster, not a per-channel median, which mixes shirt, vest and
+    # reflective stripes into grey), smoothed along the height so the rings do not show as blocks; a little darker (it is
+    # seen only inside the armhole, in the shade)
+    from scipy.cluster.vq import kmeans2
+    zs_all = sorted({round(v.co.z, 4) for v in me.vertices}); col = {}
+    for z in zs_all:
+        m = trunk & (np.abs(rest[:, 2] - z) < 0.03 * H) & (np.abs(rest[:, 0] - cx) < 0.12 * H); q = vc[m] if m.sum() > 10 else vc[trunk]
+        try:
+            cen, lab = kmeans2(q.astype(np.float64), 3, seed=1, minit='++'); col[z] = cen[np.bincount(lab, minlength=3).argmax()]
+        except Exception: col[z] = np.median(q, 0)
+    zz = np.array(zs_all); cc = np.array([col[z] for z in zs_all])
+    sm = {z: 0.45 * np.median(cc[np.abs(zz - z) < 0.05 * H], 0) for z in zs_all}
+    # two plain materials (torso, legs): Cycles did not read a vertex-colour attribute on this generated mesh (rendered 0.8 grey)
+    for nm, lo_, hi_ in (('core_torso', 0.47, 0.77), ('core_legs', 0.0, 0.47)):
+        c = np.median([sm[z] for z in zs_all if lo_ * H <= z < hi_ * H] or [sm[zs_all[0]]], 0)
+        mat = bpy.data.materials.new(nm); mat.use_nodes = True; b = mat.node_tree.nodes['Principled BSDF']
+        b.inputs['Base Color'].default_value = (1,0,0,1) if os.environ.get('REDCORE') else (*np.clip(c, 0, 1), 1); b.inputs['Roughness'].default_value = 1.0; me.materials.append(mat)
+        for k in ('Specular IOR Level', 'Specular'):
+            if k in b.inputs: b.inputs[k].default_value = 0.0
+    for p in me.polygons:
+        p.use_smooth = True; p.material_index = 0 if p.center.z >= 0.47 * H else 1
     o = bpy.data.objects.new(body.name + '_core_posed', me); o.matrix_world = body.matrix_world.copy(); bpy.context.scene.collection.objects.link(o); return o
+
+def clean_texture(body, zmin=None, zmax=None, groups=('uppe', 'fore', 'hand'), share=0.12, k=5):
+    """Repaint small off-colour patches (smears the picture projection left on the inner arms, or on clothes) in the colour of
+    the part around them, keeping the light and dark detail. Per part (sleeves, hands; or the trunk between zmin and zmax), the
+    texels are clustered; clusters under `share` of the part take the nearest big cluster's colour. Returns texels changed."""
+    from PIL import Image, ImageDraw
+    from scipy.cluster.vq import kmeans2
+    me = body.data; img = next(n.image for n in me.materials[0].node_tree.nodes if n.type == 'TEX_IMAGE' and n.image.colorspace_settings.name != 'Non-Color')
+    W, Hh = img.size; px = np.empty(W * Hh * 4, np.float32); img.pixels.foreach_get(px); px = px.reshape(Hh, W, 4)
+    names = {g.index: g.name for g in body.vertex_groups}; uv = me.uv_layers.active.data
+    Z = np.array([(body.matrix_world @ v.co).z for v in me.vertices]); changed = 0
+    parts = {}
+    for v in me.vertices:
+        best = max(v.groups, key=lambda g: g.weight, default=None)
+        parts[v.index] = names[best.group][:4] if best is not None and best.weight > 0.5 else None
+    def faces_of(test):
+        mask = Image.new('L', (W, Hh), 0); dr = ImageDraw.Draw(mask)
+        for f in me.polygons:
+            if f.material_index == 0 and all(test(me.loops[li].vertex_index) for li in f.loop_indices):
+                dr.polygon([(uv[li].uv[0] * W, uv[li].uv[1] * Hh) for li in f.loop_indices], fill=255)
+        return np.asarray(mask) > 0
+    if zmin is not None: masks = [faces_of(lambda i: zmin < Z[i] < zmax and parts[i] not in ('uppe', 'fore', 'hand'))]
+    else: masks = [faces_of(lambda i, g=g: parts[i] == g) for g in (('uppe',), ('fore',), ('hand',))] if False else [faces_of(lambda i: parts[i] in ('uppe', 'fore')), faces_of(lambda i: parts[i] == 'hand')]
+    for m in masks:
+        if m.sum() < 500: continue
+        rgb = px[..., :3][m]; lum = rgb @ np.array([.2126, .7152, .0722], np.float32) + 1e-4; ch = rgb / lum[:, None]
+        c, l = kmeans2(np.concatenate([ch, lum[:, None] * 2], 1)[::7], k, seed=3, minit='++')
+        d = ((np.concatenate([ch, lum[:, None] * 2], 1)[:, None, :] - c[None]) ** 2).sum(-1); lab = d.argmin(1)
+        frac = np.bincount(lab, minlength=k) / len(lab); big = np.nonzero(frac >= share)[0]
+        if not len(big): continue
+        med = {b: np.median(rgb[lab == b], 0) for b in big}; mlum = {b: np.median(lum[lab == b]) for b in big}
+        out = rgb.copy()
+        for s in np.nonzero(frac < share)[0]:
+            sel = lab == s; b = big[np.argmin([((c[s, :3] - c[bb, :3]) ** 2).sum() for bb in big])]
+            out[sel] = np.clip(med[b][None] * (lum[sel] / mlum[b])[:, None] ** 0.6, 0, 1); changed += int(sel.sum())
+        tmp = px[..., :3].copy(); tmp[m] = out; px[..., :3] = tmp
+    img.pixels.foreach_set(px.ravel()); img.update(); return changed
+
+def clean_flank(body, J):
+    """The torso's sides under the arms were never seen by the pictures (the arms hid them), so their texture is noise. Once the
+    arms lift they show: repaint them in the trunk's own colour at that height (front and back of the same slice), keeping shading."""
+    from PIL import Image, ImageDraw
+    me = body.data; img = next(n.image for n in me.materials[0].node_tree.nodes if n.type == 'TEX_IMAGE' and n.image.colorspace_settings.name != 'Non-Color')
+    W, Hh = img.size; px = np.empty(W * Hh * 4, np.float32); img.pixels.foreach_get(px); px = px.reshape(Hh, W, 4)
+    names = {g.index: g.name for g in body.vertex_groups}; H = J['H']
+    P = np.array([(body.matrix_world @ v.co)[:] for v in me.vertices]); armw = np.zeros(len(P))
+    for v in me.vertices: armw[v.index] = sum(g.weight for g in v.groups if names[g.group][:4] in ('uppe', 'fore', 'hand'))
+    NX = np.array([(body.matrix_world.to_3x3() @ v.normal).normalized().x for v in me.vertices])
+    cx = np.median(P[:, 0]); uv = me.uv_layers.active.data; changed = 0
+    for z0 in np.arange(0.34 * H, 0.78 * H, 0.04 * H):
+        sl = (P[:, 2] >= z0) & (P[:, 2] < z0 + 0.04 * H) & (armw < 0.05)
+        if sl.sum() < 30: continue
+        half = np.percentile(np.abs(P[sl, 0] - cx), 97); flank = sl & (np.abs(P[:, 0] - cx) > 0.62 * half) & (np.abs(NX) > 0.55)   # facing sideways only
+        mid = sl & (np.abs(P[:, 0] - cx) < 0.55 * half)
+        def mask(sel):
+            m = Image.new('L', (W, Hh), 0); dr = ImageDraw.Draw(m)
+            for f in me.polygons:
+                if f.material_index == 0 and sum(sel[me.loops[li].vertex_index] for li in f.loop_indices) >= 2:
+                    dr.polygon([(uv[li].uv[0] * W, uv[li].uv[1] * Hh) for li in f.loop_indices], fill=255)
+            return np.asarray(m) > 0
+        mf, mm = mask(flank), mask(mid)
+        if mf.sum() < 50 or mm.sum() < 50: continue
+        rgb = px[..., :3]; lw = np.array([.2126, .7152, .0722], np.float32)
+        base = np.median(rgb[mm], 0); bl = float(base @ lw) + 1e-4; lum = rgb[mf] @ lw + 1e-4
+        new = np.clip(base[None] * np.clip(lum / np.median(lum), 0.8, 1.15)[:, None] ** 0.5, 0, 1)   # unseen texels are blocky: keep only a little of their light
+        tmp = rgb.copy(); tmp[mf] = new; px[..., :3] = tmp; changed += int(mf.sum())
+    img.pixels.foreach_set(px.ravel()); img.update(); return changed
 
 def posed_copy(body, maxstretch=2.2):
     """the posed body as a plain mesh, without faces the pose stretched past `maxstretch` x their rest size (fused armpits)"""
@@ -171,7 +258,31 @@ def posed_copy(body, maxstretch=2.2):
         r = max(np.linalg.norm(rest[ids[i]] - rest[ids[i - 1]]) for i in range(len(ids)))
         c = max(np.linalg.norm(cur[ids[i]] - cur[ids[i - 1]]) for i in range(len(ids)))
         if c > maxstretch * r + 0.004: kill.append(f)
-    bmesh.ops.delete(bm, geom=kill, context='FACES'); bm.to_mesh(me); bm.free()
+    def islands(faces):
+        seen = set(); out = []
+        for f in faces:
+            if f.index in seen: continue
+            stack = [f]; isl = []; seen.add(f.index)
+            while stack:
+                g = stack.pop(); isl.append(g)
+                for e in g.edges:
+                    for h in e.link_faces:
+                        if h.index not in seen: seen.add(h.index); stack.append(h)
+            out.append(isl)
+        return out
+    killi = [f.index for f in kill]; lay = bm.faces.layers.int.new('rest_island'); bm.faces.ensure_lookup_table(); restsize = {}
+    for n, isl in enumerate(islands(list(bm.faces))):
+        restsize[n] = len(isl)
+        for f in isl: f[lay] = n
+    bm.faces.ensure_lookup_table(); kill = [bm.faces[i] for i in killi]
+    bmesh.ops.delete(bm, geom=kill, context='FACES'); bm.faces.ensure_lookup_table(); bm.faces.index_update()
+    # loose bits the cut left behind (finger tips at the hip, torn armhole edges): small pieces broken off a bigger part.
+    # Parts that were separate in the model already (head, horns, boots) stay.
+    small = []
+    for isl in islands(list(bm.faces)):
+        r = isl[0][lay]
+        if len(isl) < restsize[r] and len(isl) < 0.02 * len(bm.faces): small += isl
+    bmesh.ops.delete(bm, geom=small, context='FACES'); bm.to_mesh(me); bm.free()
     o = bpy.data.objects.new(body.name + '_posed', me); o.matrix_world = body.matrix_world.copy(); bpy.context.scene.collection.objects.link(o)
     if kill: core(body, rest)
     body.hide_render = True; return o, len(kill)

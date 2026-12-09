@@ -12,5 +12,11 @@ Work folder: set `DOCKCREW` (default `.`); pictures go to `ref/`, models to `wor
 3. Cook (look, fix, look again): `render.py` stills; `headcol.py` repaints a head in the skin colour; `recol.py` maps clothing
    colours onto the game palette (no map: lists the texture's main colours); `spots.py` finds eye spots.
 4. `atlas.py <glb> <dir>` (env `FUR=1`, `EYES=x,z;x,z`) renders the 8 directions; `pack.py <out.webp> <8 workers>` packs the atlas.
+5. Moving crowd (current atlas): `atlas2.py <glb> <dir> [128] [20]` rigs the worker (`rig.py`) and renders 6 poses (idle, raise,
+   clapA, clapB, pumpMid, cheer) x 5 directions (the far side's 3 are mirrored in the game); `atlas2_all.sh` runs every worker;
+   `pack2.py <out.webp> <8 workers>` packs them into the 16 x 16 grid `dock-crew.js` reads. Before rendering, `rig.py` repaints
+   off-colour arm patches (`clean_texture`) and the never-photographed torso sides under the arms (`clean_flank`); a dark matte
+   core fills the armholes the raised arms open. Env `CLEAN_TRUNK=z0,z1` also repaints smears on the clothes between two heights;
+   `ONLY=pose,..` / `ONLYK=k,..` render a subset, `NOFLANK=1` skips the flank repaint (for comparing).
 
 Blender scripts run under the `bpy` Python module (`python3 script.py ...`).
