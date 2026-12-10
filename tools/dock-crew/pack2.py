@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import uniform_filter
 POSES = ['idle', 'raise', 'clapA', 'clapB', 'pumpMid', 'cheer']; DIRS = 5; GRID = 16
-out, names = sys.argv[1], sys.argv[2:]; work = os.environ.get('WORK', 'work')
+out, names = sys.argv[1], sys.argv[2:]; work = os.environ.get('WORK', 'work'); AT = os.environ.get('ATLAS', 'atlas2')  # town crowd: ATLAS=atlasT
 def dilate(im):
     a = np.asarray(im).astype(np.float32); rgb, al = a[..., :3], a[..., 3:] / 255
     acc, wsum = rgb * (al > .5), (al > .5).astype(np.float32)
@@ -16,11 +16,11 @@ def dilate(im):
         num = np.concatenate([bl(acc[..., i:i + 1]) for i in range(3)], -1); den = bl(wsum)
         sel = (wsum[..., 0] == 0) & (den[..., 0] > 1e-4); acc[sel] = num[sel] / den[sel]; wsum[sel] = 1
     return Image.fromarray(np.concatenate([np.clip(acc, 0, 255), np.where(al > .5, 255, 0).astype(np.float32)], -1).astype(np.uint8), 'RGBA')
-cw, ch = Image.open(f'{work}/{names[0]}/atlas2/idle_0.png').size
+cw, ch = Image.open(f'{work}/{names[0]}/{AT}/idle_0.png').size
 A = Image.new('RGBA', (cw * GRID, ch * GRID))
 for n, name in enumerate(names):
     for p, pose in enumerate(POSES):
         for k in range(DIRS):
             i = (n * len(POSES) + p) * DIRS + k
-            A.paste(dilate(Image.open(f'{work}/{name}/atlas2/{pose}_{k}.png').convert('RGBA')), ((i % GRID) * cw, (i // GRID) * ch))
+            A.paste(dilate(Image.open(f'{work}/{name}/{AT}/{pose}_{k}.png').convert('RGBA')), ((i % GRID) * cw, (i // GRID) * ch))
 A.save(out, 'WEBP', quality=86, method=6); print(out, A.size, os.path.getsize(out))

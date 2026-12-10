@@ -39,6 +39,7 @@ cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.ob
 cam.data.type = 'ORTHO'; cam.data.ortho_scale = SPAN
 def at(th, dist, z): return (ctr.x + math.sin(th) * dist, ctr.y - math.cos(th) * dist, z)
 for p in POSES:
+    if os.environ.get('SKIP_DONE') and all(os.path.exists(os.path.join(outdir, '%s_%d.png' % (p, k))) for k in DIRS): continue  # resume after a restart
     for o in [o for o in bpy.data.objects if o.name.endswith('_posed')]: bpy.data.objects.remove(o)
     body.hide_render = False; rig.pose(ao, p); pc, nk = rig.posed_copy(body)
     if os.environ.get('FUR'): add_fur(pc, H)

@@ -25,7 +25,7 @@ assert.ok(cards.length >= 8 && cards.every(m => m.material.isShaderMaterial && m
 assert.equal(cards.reduce((s, m) => s + m.geometry.index.count / 3, 0), p.triangles);
 for (const m of cards) { const info = m.geometry.attributes.info; for (let v = 0; v < info.count; v++) { assert.ok(Number.isInteger(info.getY(v)) && info.getY(v) >= 0 && info.getY(v) < 8); assert.ok(Math.abs(info.getZ(v)) === 1); } }
 assert.equal(sets.build('docks', 'en').stats.triangles, d.stats.triangles, 'deterministic');
-assert.ok(!sets.build('street', 'en').stats.people.cards, 'other venues keep their modelled spectators');
+assert.ok(C.townReady || !sets.build('street', 'en').stats.people.cards, 'other venues keep their modelled spectators until the town crowd ships');
 
 // The atlas: a WebP, 16 x 16 cells of 1:2 (8 workers x 6 poses x 5 directions = 240 cells), at most 4096 px a side for phones; the page loads
 // dock-crew.js before arena-sets.js, and the offline cache carries both files.
