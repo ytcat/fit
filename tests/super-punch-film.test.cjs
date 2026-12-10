@@ -73,7 +73,14 @@ const F=SuperPunchFilm,V=(x,y,z)=>new THREE.Vector3(x,y,z);
   const v=arena.fightView,m=v.match,set={cheer:0,close:0};
   if(venue){assert.ok(RinglessVenues.install(v,venue));v.ringless.set=set;}
   while(m.phase==='intro')v.step();for(let i=0;i<40;i++)v.step();
-  m.fighters[O].condition=18;m.fighters[S].burst.charge=1;let k=0;while(!m.requestFinisher(S)&&k++<120)v.step();
+  m.fighters[O].condition=18;m.fighters[S].burst.charge=1;
+  assert.equal(m.finisherState(S).status,'early','a full meter and hurt rival do not unlock an early Super Punch');
+  assert.equal(m.requestFinisher(S),false);
+  // Start the cinematic fixture at a valid late-round clock; leave pose,
+  // opponent, contact, finish and all camera/celebration checks unchanged.
+  m.roundTime=m.roundSeconds*.65;
+  let k=0;while(!m.requestFinisher(S)&&k++<120)v.step();
+  assert.ok(k<=120,'the late-round Super Punch was actually ordered');
   // the film runs through the arena's update (wall clock -> fight clock with the slow motion), as in the game
   let wall=v.tick/60;const tick=()=>{wall+=1/60;v.update(wall);};
   for(let i=0;i<400&&!m.result;i++)tick();
