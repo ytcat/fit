@@ -6,7 +6,7 @@ const C = require('../adventure/story/call-core.js'), A = require('../adventure-
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const R = s => () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
 const play = (kind, react, gap, err, seed = 5) => { const d = new C.CallDrill(kind), r = R(seed); let at = null, last = -1;
-  while (!d.done) { const v = d.view(); if (v.seq && !v.waiting) { if (d.calls !== last) { last = d.calls; at = d.t + react; } if (d.t >= at) { d.input(r() < err ? C.MOVES[Math.floor(r() * 5)] : v.seq[v.at]); at = d.t + gap; } } if (v.waiting) d.power(); d.step(.01); } return d; };
+  while (!d.done) { const v = d.view(); if (v.seq && !v.waiting) { if (d.calls !== last) { last = d.calls; at = d.t + react; } if (d.t >= at) { d.input(r() < err ? C.MOVES[Math.floor(r() * C.MOVES.length)] : v.seq[v.at]); at = d.t + gap; } } if (v.waiting) d.power(); d.step(.01); } return d; };
 const spam = (kind, mv, every = 18) => { const d = new C.CallDrill(kind); let k = 0; while (!d.done) { if (k++ % every === 0) d.input(mv); if (d.view().waiting) d.power(); d.step(.01); } return d.value; };
 const ids = { shadow: 'night_shadow', bag: 'night_bag', mitts: 'fight_prep', counter: 'advanced_training' };
 for (const [kind, id] of Object.entries(ids)) {
@@ -22,9 +22,10 @@ for (const [kind, id] of Object.entries(ids)) {
   const d = new C.CallDrill(kind), seen = {}; let total = 0; while (!d.done) { const v = d.view(); if (v.seq && v.at === 0) { d.input(v.seq[0]); } if (v.waiting) d.power(); d.step(.01); }
   for (const st of C.DRILLS[kind].stages) for (const seq of st) for (const mv of seq) { seen[mv] = (seen[mv] || 0) + 1; total++; }
   assert.ok(Math.max(...Object.values(seen)) / total < .55, kind + ' varies its calls');
+  assert.ok(seen.jab&&seen.cross,kind+' teaches both hands');
 }
 // defences are in the mitts and counter drills; every counter call starts with a defence
-for (const st of C.DRILLS.counter.stages) for (const seq of st) assert.ok(['slip', 'duck'].includes(seq[0]), 'counter calls start with Slip or Duck');
+for (const st of C.DRILLS.counter.stages) for (const seq of st) assert.ok(['slip', 'duck','high_guard','body_guard'].includes(seq[0]), 'counter calls start with Slip or Duck');
 assert.ok(C.DRILLS.mitts.stages.flat().some(s => s.includes('slip')) && C.DRILLS.mitts.stages.flat().some(s => s.includes('duck')));
 // rules: wrong move breaks with a penalty pause; the heavy bag needs the power hit; a call can time out
 { const d = new C.CallDrill('shadow'); while (!d.view().seq) d.step(.01); const v = d.view(); assert.strictEqual(d.input(C.MOVES.find(m => m !== v.seq[0])), 'wrong'); assert.strictEqual(d.misses, 1); const t0 = d.t; while (!d.view().seq) d.step(.01); assert.ok(d.t - t0 >= C.RULES.penalty - .02); }
@@ -32,7 +33,7 @@ assert.ok(C.DRILLS.mitts.stages.flat().some(s => s.includes('slip')) && C.DRILLS
 { const d = new C.CallDrill('bag'); while (!d.view().seq) d.step(.01); for (const mv of d.view().seq) d.input(mv); for (let i = 0; i < 120; i++) d.step(.01); assert.strictEqual(d.value, 0, 'a soft finish does not count'); assert.strictEqual(d.flash?.why, 'soft'); }
 { const d = new C.CallDrill('mitts'); while (!d.view().seq) d.step(.01); for (let i = 0; i < 500 && d.view().seq; i++) d.step(.01); assert.strictEqual(d.misses, 1, 'too slow'); }
 // input mapping (boxing-input.js ids, fighter-pad.js buttons)
-assert.deepStrictEqual(['jab', 'cross', 'hook', 'rear_hook', 'uppercut', 'rear_uppercut', 'slip_left', 'slip_right', 'roll', 'guard', 'step_left'].map(C.moveOf), ['straight', 'straight', 'hook', 'hook', 'uppercut', 'uppercut', 'slip', 'slip', 'duck', null, null]);
+assert.deepStrictEqual(['jab', 'cross', 'hook', 'rear_hook', 'uppercut', 'rear_uppercut', 'slip_left', 'slip_right', 'roll', 'guard', 'step_left'].map(C.moveOf), ['jab', 'cross', 'hook', 'hook', 'uppercut', 'uppercut', 'slip', 'slip', 'duck', null, null]);
 // wiring
 const town = read('adventure/oldtown.js'), html = read('index.html');
 assert.match(town, /run\.caller\.input\(window\.CallCore\.moveOf\(String\(id\)\)\)/, 'real presses feed the drill');
@@ -60,5 +61,6 @@ assert.deepEqual(A.missions.find(m=>m.id==='night_bag').thresholds,[10,18,26]);
 { const pad = read('fighter-pad.css'), css = read('adventure/story/story.css'), col = (src, re) => (src.match(re) || [])[1];
   assert.strictEqual(col(css, /\.adv-call-hook\{border-color:(#[0-9a-f]{6})/), col(pad, /\.fp-btn\[data-pad=hook\]\{--fp-c:(#[0-9a-f]{6})/), 'hook chip = hook button');
   assert.strictEqual(col(css, /\.adv-call-uppercut\{border-color:(#[0-9a-f]{6})/), col(pad, /\.fp-btn\[data-pad=uppercut\]\{--fp-c:(#[0-9a-f]{6})/), 'uppercut chip = uppercut button');
+  assert.match(css, /\.adv-call-jab\{border-color:#36ddd0/);assert.match(css, /\.adv-call-cross\{border-color:#ba94ff/);
   assert.match(css, /\.adv-call-straight\{background:linear-gradient\(180deg,#e63946,#b01321\)/, 'straight chip = the red Straight button'); }
 console.log('call-drills: ok');

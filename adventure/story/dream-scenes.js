@@ -15,9 +15,14 @@
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Core = () => window.DreamCore, Cast = () => window.StoryCast, Pose = () => window.DreamPose;
   const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, smooth = t => { t = clamp(t); return t * t * (3 - 2 * t); };
   const GRAPHICS_PAUSED = {
-    en: 'Graphics paused. The scene will continue if the picture returns. If it stays blank, reload the page.',
-    he: 'התצוגה נעצרה. הסצנה תמשיך כשהתמונה תחזור. אם המסך נשאר ריק, רעננו את הדף.',
-    ru: 'Изображение приостановлено. Сцена продолжится, когда оно вернётся. Если экран остаётся пустым, обновите страницу.'
+    en: ['Graphics paused. Wait for the picture to return, or reload the game from your last save.', 'Reload game', 'Saving your purchase…'],
+    he: ['התצוגה נעצרה. אפשר לחכות שהתמונה תחזור, או לטעון מחדש מהשמירה האחרונה.', 'לטעון מחדש', 'הרכישה נשמרת…'],
+    ru: ['Изображение приостановлено. Подождите или перезагрузите игру с последнего сохранения.', 'Перезагрузить игру', 'Сохраняем покупку…']
+  };
+  const FILM_LOAD_RETRY = {
+    en: ['The scene didn’t load. Try again, or use Skip.', 'Retry scene'],
+    he: ['הסצנה לא נטענה. אפשר לנסות שוב או לדלג.', 'לנסות שוב'],
+    ru: ['Сцена не загрузилась. Попробуйте ещё раз или пропустите её.', 'Повторить загрузку']
   };
   const OPENING_RECOVERY = {
     en: ['Graphics paused. Wait for the picture, or skip the opening and reload at the bus stop.', 'Skip and reload'],
@@ -131,8 +136,17 @@
     Object.assign(buyBtn.style, { position: 'absolute', insetInlineStart: '50%', transform: 'translateX(-50%)', bottom: 'max(10px, env(safe-area-inset-bottom))', minHeight: '44px', padding: '0 22px', border: '0', borderRadius: '22px', background: 'var(--gr-gold,#f4c152)', color: '#16120a', font: 'inherit', fontSize: '16px', fontWeight: '800', letterSpacing: '.02em', cursor: 'pointer', zIndex: '2', touchAction: 'manipulation' });
     d.append(host, el('div', 'story-vignette'), el('div', 'dream-bar dream-bar-top'), el('div', 'dream-bar dream-bar-bottom'), fade, busy, sub, skip, buyBtn); document.body.append(d);
     const recovery = id === 'dream_opening' && opts.recoverOpeningGraphics === true ? OPENING_RECOVERY[lang()] : null;
-    const graphicsNote = el('p', 'dream-context-status', recovery?.[0] || GRAPHICS_PAUSED[lang()]);
-    graphicsNote.hidden = true; graphicsNote.dir = 'auto'; graphicsNote.setAttribute('role','status'); d.append(graphicsNote);
+    const pausedWords = GRAPHICS_PAUSED[lang()];
+    const graphicsNote = el('p', 'dream-context-status', recovery?.[0] || pausedWords[0]);
+    const reload = el('button', 'dream-reload', pausedWords[1]);
+    reload.type = 'button'; reload.dir = 'auto'; reload.hidden = true;
+    graphicsNote.hidden = true; graphicsNote.dir = 'auto'; graphicsNote.setAttribute('role','status'); d.append(graphicsNote, reload);
+    const loadWords = FILM_LOAD_RETRY[lang()];
+    const loadRecovery = el('div', 'dream-load-recovery'),
+      loadNote = el('p', 'dream-load-note', loadWords[0]),
+      retryLoad = el('button', 'dream-load-retry', loadWords[1]);
+    loadRecovery.hidden = true; loadNote.dir = retryLoad.dir = 'auto'; retryLoad.type = 'button';
+    loadNote.setAttribute('role','status'); loadRecovery.append(loadNote, retryLoad); d.append(loadRecovery);
     const paintChapter=window.AdventureOldTown?.mountChapterHeading(d,opts.chapterHeading);
 d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.focus({ preventScroll: true });
     const run = { id, closed: false, t: 0, clock: 0, ack: -1, waiting: false, shot: 0, lineIndex: -1, phase: 'load', mapT: 0, bought: !!opts.owned, buying: false };
@@ -144,15 +158,38 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
     let rourkeVisual = null;
     const canvas = e.renderer.domElement, lostContext = () => e.renderer.getContext?.()?.isContextLost?.() === true;
     let waitOnGraphics = null, endTimer = null, firstFrameAfterRestore = false;
+    let reloadRequested = false;
+    function syncGraphicsControls() {
+      const paused = !!run.graphicsLost, general = paused && !recovery, focused = document.activeElement;
+      skip.disabled = general;
+      skip.hidden = general;
+      reload.hidden = !general;
+      reload.disabled = !general || run.buying || reloadRequested;
+      loadRecovery.hidden = paused || !run.loadFailed;
+      d.toggleAttribute('data-load-failed', !!run.loadFailed);
+      buyBtn.disabled = paused || run.buying;
+      const note = recovery?.[0] || pausedWords[run.buying ? 2 : 0];
+      if (graphicsNote.textContent !== note) graphicsNote.textContent = note;
+      if (recovery) skip.textContent = paused ? recovery[1] : w.skip + ' ▸▸';
+      if (general && focused === skip && !reload.disabled) reload.focus({preventScroll:true});
+      if (!paused && focused === reload) skip.focus({preventScroll:true});
+    }
     function setGraphicsPaused(paused) {
       run.graphicsLost = paused;
       graphicsNote.hidden = !paused;
       d.toggleAttribute('data-graphics-lost', paused);
-      skip.disabled = paused && !recovery;
-      buyBtn.disabled = paused;
-      if(recovery)skip.textContent=paused?recovery[1]:w.skip+' ▸▸';
+      syncGraphicsControls();
       if (paused && endTimer !== null) { clearTimeout(endTimer); endTimer = null; ended = false; }
     }
+    reload.addEventListener('pointerdown', ev => ev.stopPropagation());
+    reload.addEventListener('click', ev => {
+      ev.stopPropagation();
+      if (run.closed || recovery || run.buying || reloadRequested || !run.graphicsLost) return;
+      // Do not call onDone/Skip here. The reload uses only transactions that
+      // already reached the save, never an inferred purchase or story result.
+      reloadRequested = true; syncGraphicsControls();
+      window.location.reload();
+    });
     function onGraphicsLost(ev) { ev.preventDefault(); if (!run.closed) setGraphicsPaused(true); }
     function onGraphicsRestored() {
       if (run.closed || !run.graphicsLost || lostContext()) return;
@@ -186,7 +223,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       d.close?.(); d.remove(); window.removeEventListener('keydown', onKey);
       if(!result.devSilent)done({ id, skipped: false, ...(scene0.outcome ? { outcome: scene0.outcome } : {}), ...(scene0.buy ? { bought: run.bought } : {}), ...result });
     };
-    run.finish = finish; window.AdventureOldTown?.mountDevSceneSkip(d,id,()=>!run.buying);
+    run.finish = finish; window.AdventureOldTown?.mountDevSceneSkip(d,id,()=>!run.buying&&!run.graphicsLost&&!lostContext()&&!run.loadFailed);
     function cleanup() {
       if (e.fightIQDemo === run) e.fightIQDemo = null;
       canvas.removeEventListener('webglcontextlost', onGraphicsLost);
@@ -240,29 +277,55 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
     d.addEventListener('pointerdown', advance);
     buyBtn.addEventListener('pointerdown', ev => ev.stopPropagation());
     buyBtn.addEventListener('click', async ev => {
-      ev.stopPropagation(); if (run.closed || run.graphicsLost || lostContext() || run.bought || run.buying) return; run.buying = true;
+      ev.stopPropagation(); if (run.closed || run.graphicsLost || lostContext() || run.bought || run.buying) return; run.buying = true; syncGraphicsControls();
       let ok = false; try { ok = typeof opts.onBuy === 'function' ? !!(await opts.onBuy()) : true; } catch (x) { console.warn('dream buy', x); }
-      run.buying = false; if(run.closed)return; buyBtn.hidden = true;
+      run.buying = false; if(run.closed)return; buyBtn.hidden = true; syncGraphicsControls();
       if (ok) { run.bought = true; run.ack = Math.max(run.ack, scene0.lines.reduce((n, q, i) => q.t <= scene0.buy.t ? i : n, -1)); } else finish({ skipped: true, bought: false });
     });
 
-    // Street and market films keep generated scenery for assets that fail or miss the load deadline.
-    const city = window.CityAssets;
-    let cityWait = null;
-    if (city && scene0.set === 'dream_street') cityWait = city.ready();
-    if (city && scene0.set === 'dream_market') cityWait = city.ready(undefined, ['hazelStall', 'tree', 'props', 'marketProps']);
-    if (city && scene0.set === 'dream_shop') cityWait = city.ready(undefined, ['props', 'marketProps']); // Blender street props (lamps, bins, planters), Otto's shop (market-props.py)
-    if (city && /^dream_gym/.test(scene0.set)) cityWait = city.ready(undefined, ['gymProps']); // Blender gym props (gym-props.py)
-    if (city && scene0.set === 'dream_docks') cityWait = city.ready(undefined, ['dockProps']); // the hangar's crates, drums, ropes (dock-props.py; arena-sets.js reads the cache)
-    if (cityWait) cityWait = cityWait.catch(() => null);
-    // What the NEXT film needs is fetched and parsed now, while this one loads (at most the same 5 s, in parallel): a model or
-    // Fang's head arriving in the middle of a film froze it while the file was parsed (owner 2026-11-25, PC). The morning in the
-    // gym leads straight into the market (street props, Hazel's stall, Fang's authored head); a gym film into fight night (ringside props).
-    const nextWait = !city ? null : id === 'dream_apology' ? city.ready(undefined, MARKET_MODELS) : /^dream_gym/.test(scene0.set) ? city.ready(undefined, ['ringProps']) : null;
-    // the authored heads (cast-market.js: Fang, Mrs. Hazel): waited for (at most 5 s) when they are in the film or in the next one
-    const heads = headIds(scene0, id), headWait = heads.length ? Promise.all(heads.map(r => window.StoryCast.market.heads[r].ready(5000))).catch(() => null) : null;
-    const rourkeArt = id === "dream_docks" ? window.RourkeDocksVisual?.ready() : null;
-    Promise.all([window.StorySets.ready(), cityWait, headWait, nextWait && nextWait.catch(() => null), rourkeArt]).then(([, city, , , art]) => new Promise(r => requestAnimationFrame(() => r([city, art])))).then(async ([city, art]) => {
+    let loadingAssets = false;
+    retryLoad.addEventListener('pointerdown', ev => ev.stopPropagation());
+    retryLoad.addEventListener('click', ev => {
+      ev.stopPropagation();
+      if(!run.graphicsLost && run.loadFailed){d.focus({preventScroll:true});prepareScene();}
+    });
+    function prepareScene(){
+      if(run.closed || loadingAssets) return;
+      loadingAssets = true;
+      run.loadFailed = false; busy.hidden = false; syncGraphicsControls();
+      // Street and market films keep generated scenery for assets that fail or miss the load deadline.
+      const city = window.CityAssets;
+      let cityWait = null;
+      if (city && scene0.set === 'dream_street') cityWait = city.ready();
+      if (city && scene0.set === 'dream_market') cityWait = city.ready(undefined, ['hazelStall', 'tree', 'props', 'marketProps']);
+      if (city && scene0.set === 'dream_shop') cityWait = city.ready(undefined, ['props', 'marketProps']); // Blender street props (lamps, bins, planters), Otto's shop (market-props.py)
+      if (city && /^dream_gym/.test(scene0.set)) cityWait = city.ready(undefined, ['gymProps']); // Blender gym props (gym-props.py)
+      if (city && scene0.set === 'dream_docks') cityWait = city.ready(undefined, ['dockProps']); // the hangar's crates, drums, ropes (dock-props.py; arena-sets.js reads the cache)
+      if (cityWait) cityWait = cityWait.catch(() => null);
+      // What the NEXT film needs is fetched and parsed now, while this one loads (at most the same 5 s, in parallel): a model or
+      // Fang's head arriving in the middle of a film froze it while the file was parsed (owner 2026-11-25, PC). The morning in the
+      // gym leads straight into the market (street props, Hazel's stall, Fang's authored head); a gym film into fight night (ringside props).
+      const nextWait = !city ? null : id === 'dream_apology' ? city.ready(undefined, MARKET_MODELS) : /^dream_gym/.test(scene0.set) ? city.ready(undefined, ['ringProps']) : null;
+      // the authored heads (cast-market.js: Fang, Mrs. Hazel): waited for (at most 5 s) when they are in the film or in the next one
+      const heads = headIds(scene0, id), headWait = heads.length ? Promise.all(heads.map(r => window.StoryCast.market.heads[r].ready(5000))).catch(() => null) : null;
+      const rourkeArt = id === "dream_docks" ? window.RourkeDocksVisual?.ready() : null;
+      const mapWait = window.StorySets.ready();
+      Promise.all([mapWait, cityWait, headWait, nextWait && nextWait.catch(() => null), rourkeArt]).then(([, city, , , art]) => new Promise(r => requestAnimationFrame(() => r([city, art])))).then(mountScene).catch(x => {
+        if(x?.code === 'STORY_MAP_LOAD'){
+          Promise.resolve(rourkeArt).then(art=>{
+            // A retry or a replacement of the same film may already own the shared pending art.
+            if(!(current?.id===id&&!current.loadFailed))window.RourkeDocksVisual?.releaseUnused(art);
+          },()=>{});
+          if(run.closed)return;
+          loadingAssets = false;
+          run.loadFailed = true; busy.hidden = true; syncGraphicsControls();
+          if (!run.graphicsLost && document.activeElement === d) retryLoad.focus({preventScroll:true});
+          return;
+        }
+        console.warn('dream', x); finish({ skipped: true, error: String(x?.message || x) });
+      });
+    }
+    const mountScene = async ([city, art]) => {
       if (!run.closed && (run.graphicsLost || lostContext())) {
         setGraphicsPaused(true);
         await new Promise(resolve => { waitOnGraphics = resolve; });
@@ -328,7 +391,8 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       run.warm = Math.round(warmUp(e.renderer, scene, camera));
       run.frame = frame; e.fightIQDemo = run; busy.remove(); window.dispatchEvent(new Event('resize'));
       if (scene0.intro === 'map' && !opts.noMap && !reduced) startMap(); else run.phase = 'play';
-    }).catch(x => { console.warn('dream', x); finish({ skipped: true, error: String(x?.message || x) }); });
+    };
+    prepareScene();
 
     /** Indoors: softer sun through the windows, more bounce, no sky fog. */
     function tuneInterior(evening) {

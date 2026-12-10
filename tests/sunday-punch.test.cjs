@@ -6,6 +6,7 @@ global.THREE=require('../assets/vendor/three.min.js');global.window=global;globa
 global.EQUIPMENT_SURFACES=JSON.parse(fs.readFileSync('assets/models/equipment-surfaces-r76.json'));
 for(const f of ['boxing-routines.js','avatar-anatomy.js','avatar-detail.js','boxing-coach-v2.js','contact-response.js','training-arena.js','boxing-fight.js','fight-referee.js','fight-arena.js','ringless-venues.js','super-punch-film.js','sunday-punch.js'])vm.runInThisContext(fs.readFileSync(f,'utf8'),{filename:f});
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const late=m=>{m.roundTime=m.roundSeconds*.60;};
 
 /* 1. availability */
 {
@@ -18,7 +19,8 @@ const V=(x,y,z)=>new THREE.Vector3(x,y,z);
  m.fighters.lion.burst.charge=1;assert.equal(m.finisherState('lion').status,'healthy','full Burst but the Opponent is not hurt');assert.equal(m.requestFinisher('lion'),false);
  m.fighters.rabbit.condition=51;assert.equal(m.finisherState('lion').status,'healthy','51 % is not hurt');assert.equal(m.finisherState('lion').opponent,51,'the pad shows how far the Opponent still has to go');
  m.fighters.rabbit.condition=49;m.fighters.lion.burst.charge=.99;assert.equal(m.finisherState('lion').status,'charging','hurt (under half) but Burst not full');
- m.fighters.lion.burst.charge=1;assert.equal(m.finisherState('lion').status,'ready');
+ m.fighters.lion.burst.charge=1;assert.equal(m.finisherState('lion').status,'early');assert.equal(m.requestFinisher('lion'),false);
+ m.roundTime=m.roundSeconds*.579;assert.equal(m.finisherState('lion').status,'early');late(m);assert.equal(m.finisherState('lion').status,'ready');
  m.fighters.lion.action=null;const used=m.fighters.lion.burst.used;
  assert.equal(m.requestFinisher('lion'),true);assert.equal(m.fighters.lion.burst.charge,0,'pressing spends the whole Burst');assert.equal(m.fighters.lion.burst.used,used+1);
  assert.equal(m.fighters.lion.action.finisher,'sunday_punch');assert.equal(m.fighters.lion.action.move,'rear_uppercut');assert.equal(m.finisherState('lion').status,'active');
@@ -27,13 +29,13 @@ const V=(x,y,z)=>new THREE.Vector3(x,y,z);
  m.contact({actor:'lion',action:m.fighters.lion.action.id,part:'glove',speed:4,side:1});
  assert.ok(m.events.some(e=>e.type==='finisher-miss'&&e.blocked));assert.equal(m.result,null);assert.equal(m.fighters.lion.burst.charge,0);assert.ok(m.fighters.rabbit.condition>0);
  // a miss: the action ends without a contact
- const m2=new BoxingFight({seed:4,preset:'quick',finishers:{lion:['sunday_punch']}});while(m2.phase==='intro')m2.advance(.1);m2.decide=()=>{};
+ const m2=new BoxingFight({seed:4,preset:'quick',finishers:{lion:['sunday_punch']}});while(m2.phase==='intro')m2.advance(.1);m2.decide=()=>{};late(m2);
  m2.fighters.rabbit.condition=10;m2.fighters.lion.burst.charge=1;m2.fighters.lion.action=null;assert.ok(m2.requestFinisher('lion'));for(let i=0;i<120;i++)m2.advance(1/60);
  assert.ok(m2.events.some(e=>e.type==='finisher-miss'&&!e.blocked),'a miss is reported');assert.equal(m2.result,null);assert.ok(m2.fighters.lion.burst.charge<.3,'Burst is gone after a miss (only the slow time charge since)');
  // the opening: a hurt Opponent's guard drops for the dip, unless it was already up high when the button was pressed
- {const g=new BoxingFight({seed:6,preset:'quick',finishers:{lion:['sunday_punch']}});while(g.phase==='intro')g.advance(.1);g.fighters.rabbit.condition=15;g.fighters.lion.burst.charge=1;g.fighters.lion.action=null;
+ {const g=new BoxingFight({seed:6,preset:'quick',finishers:{lion:['sunday_punch']}});while(g.phase==='intro')g.advance(.1);late(g);g.fighters.rabbit.condition=15;g.fighters.lion.burst.charge=1;g.fighters.lion.action=null;
   g.fighters.rabbit.action={id:99,actor:'rabbit',move:'guard',guardStyle:'high',start:g.time,duration:1,attack:false,defend:true};assert.ok(g.requestFinisher('lion'));assert.equal(g.fighters.lion.action.opening,false,'high guard already up: no opening (it can block)');
-  const h=new BoxingFight({seed:6,preset:'quick',finishers:{lion:['sunday_punch']}});while(h.phase==='intro')h.advance(.1);h.fighters.rabbit.condition=15;h.fighters.lion.burst.charge=1;h.fighters.lion.action=null;
+  const h=new BoxingFight({seed:6,preset:'quick',finishers:{lion:['sunday_punch']}});while(h.phase==='intro')h.advance(.1);late(h);h.fighters.rabbit.condition=15;h.fighters.lion.burst.charge=1;h.fighters.lion.action=null;
   h.fighters.rabbit.action={id:98,actor:'rabbit',move:'step',start:h.time,duration:1,attack:false};assert.ok(h.requestFinisher('lion'));assert.equal(h.fighters.lion.action.opening,true);assert.equal(h.fighters.rabbit.action,null,'his guard drops');assert.ok(h.fighters.rabbit.next>=h.time+.7,'no new decision during the dip');}
  // in training stations there is no BoxingFight and no finisher: the pad rule hides it outside fights
  const padModule={exports:{}};vm.runInNewContext(fs.readFileSync('fighter-pad.js','utf8'),{module:padModule});const pad=padModule.exports;
@@ -42,7 +44,7 @@ const V=(x,y,z)=>new THREE.Vector3(x,y,z);
  const lit=pad.finisherView({status:'ready'},{mode:'fight',readyAt:1000,now:2000});assert.ok(lit.show&&lit.enabled&&lit.lit&&lit.pulse,'lit and pulsing when ready');
  assert.equal(pad.finisherView({status:'ready'},{mode:'fight',readyAt:1000,now:1000+pad.PULSE_MS+1}).pulse,false,'pulses for a few seconds only');
  const dim=pad.finisherView({status:'healthy'},{mode:'fight'});assert.ok(dim.show&&!dim.enabled&&!dim.lit);
- console.log('PASS availability: hurt (<50 %) + full Burst; spent on press; block and miss keep it spent; pad rule');
+ console.log('PASS availability: late bout, hurt (<50 %) + full Burst; spent on press; block and miss keep it spent; pad rule');
 }
 
 /* 2. ownership: Shop or story, saved like other owned moves; old saves load */
@@ -83,7 +85,7 @@ const V=(x,y,z)=>new THREE.Vector3(x,y,z);
   const arena=e.arena=new TrainingArena(e,data);e.fightOptions={seed,preset:'quick',finishers:{lion:['sunday_punch'],rabbit:['sunday_punch']}};arena.setTarget('fight');
   const v=arena.fightView,m=v.match;if(venue){assert.ok(RinglessVenues.install(v,venue));assert.equal(v.referee.root.visible,false,'ringless: no referee');}const striker=coach.species==='rabbit'?'rabbit':'lion',fallen=striker==='lion'?'rabbit':'lion';
   while(m.phase==='intro')v.step();for(let i=0;i<60;i++)v.step(); // a natural bout: both fighters keep deciding
-  m.fighters[fallen].condition=20;m.fighters[striker].burst.charge=1;
+  late(m);m.fighters[fallen].condition=20;m.fighters[striker].burst.charge=1;
   let k=0;while(!m.requestFinisher(striker)&&k++<120)v.step();assert.equal(m.fighters[striker].burst.charge,0);
   for(let i=0;i<150&&!m.result;i++){v.step();for(const c of Object.values(v.coaches))assert.equal(c.root.scale.x,1,'scale 1 inside the mirrored cast');}
   assert.ok(m.result,species+': the finisher lands on an undefended hurt Opponent');
@@ -119,7 +121,7 @@ const V=(x,y,z)=>new THREE.Vector3(x,y,z);
   // natural bouts (the Opponent keeps deciding): the hurt Opponent's guard drops for the dip unless it was already up high
  {let landed=0,tried=0,opened=0;for(const seed of [5,7,9,11,13,21]){const coach=new LionCoach(data,{species:'lion'}),e={coach,scene:new THREE.Scene(),camera:new THREE.PerspectiveCamera(38,.6,.1,100),animTime:0,fitCameraToModel(){}};e.demoModel=coach.root;e.scene.add(coach.root);
   const arena=e.arena=new TrainingArena(e,data);e.fightOptions={seed,preset:'quick',finishers:{lion:['sunday_punch']}};arena.setTarget('fight');const v=arena.fightView,m=v.match;while(m.phase==='intro')v.step();for(let i=0;i<60;i++)v.step();
-  m.fighters.rabbit.condition=20;m.fighters.lion.burst.charge=1;let k=0;while(!m.requestFinisher('lion')&&k++<200)v.step();tried++;if(m.events.find(x=>x.type==='finisher-order')?.opening)opened++;
+  late(m);m.fighters.rabbit.condition=20;m.fighters.lion.burst.charge=1;let k=0;while(!m.requestFinisher('lion')&&k++<200)v.step();tried++;if(m.events.find(x=>x.type==='finisher-order')?.opening)opened++;
   for(let i=0;i<150&&!m.events.some(x=>x.type==='finisher-ko'||x.type==='finisher-miss');i++)v.step();if(m.events.some(x=>x.type==='finisher-ko'))landed++;arena.setTarget('none');}
   console.log('natural bouts',{tried,opened,landed});assert.ok(landed>=tried-1,'in natural bouts the Sunday Punch lands like in the staged one (a block only from a guard already up)');}
 console.log('PASS rigs: finisher lands, KO recorded without a count, fallen fighter flat on the canvas (lion and rabbit, ring and ringless street), scale restored');

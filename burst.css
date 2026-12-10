@@ -25,3 +25,5 @@
 .burst-tip::after{content:'';position:absolute;left:-6px;top:50%;width:10px;height:10px;transform:translateY(-50%) rotate(45deg);background:inherit;border-left:1px solid var(--gr-accent-line,rgb(230 57 70/.6));border-bottom:1px solid var(--gr-accent-line,rgb(230 57 70/.6))}
 .burst-tip[hidden],.game-preview-live .burst-control,.game-preview-live .burst-tip{display:none}
 @media(max-height:460px),(max-width:360px){.burst-control{min-width:84px;height:40px;gap:5px;padding:3px 10px 3px 4px;font-size:11px}.burst-control[data-state=ready]{font-size:13px}.burst-meter{width:30px;height:30px}.burst-meter svg{width:15px;height:15px}.burst-tip{font-size:11px;padding:4px 8px}}
+
+.burst-name{display:none}

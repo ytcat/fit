@@ -47,7 +47,19 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   };
   if(process.env.GOTR_DELIVERY_SOFTWARE==='1')await p.evaluate(()=>{
    const renderer=app.engine.renderer,draw=renderer.render.bind(renderer);
-   renderer.render=(...a)=>{if(!FreeWalk.playing)return draw(...a);};
+   const ratio=renderer.getPixelRatio();let lastFilmDraw=-Infinity;
+   renderer.render=(...a)=>{
+    if(FreeWalk.playing)return;
+    const film=DreamScenes.playing==='dream_new_bag';
+    // Sample actual frames of the delivery film on the software runner.
+    // Preserve the clock, controls, transition and camera; drawing every
+    // cinematic frame can starve the real touch before the driver dispatches.
+    if(film){
+     const now=performance.now();if(now-lastFilmDraw<750)return;
+     lastFilmDraw=now;if(renderer.getPixelRatio()!==.6)renderer.setPixelRatio(.6);
+    }else if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
+    return draw(...a);
+   };
   });
   await watch();await enter();
   if(saved){

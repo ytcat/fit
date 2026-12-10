@@ -81,6 +81,19 @@ for(const seed of [11,12,13,14,15,16]){
  assert.equal(severity(true),severity(false));}
 console.log('PASS burst: empty at bell, time+hit+defence charge, Watch order at action boundary only, real faster punches, recovery cost, opponent defends, Play commit, count/round/KO stop');
 
+// Four actual jabs; exactly one brief daze at three legal contacts.
+assert.deepEqual(B.sequence.map(([move])=>move),['jab','jab','jab','jab']);
+for(const [parts,expected] of [[['head','body','head','head'],1],[['head','glove','head','arm'],0]]){
+ const m=new BoxingFight({seed:5,preset:'title'});toRound(m);m.setPlayer('lion');
+ const f=m.fighters.lion,op=m.fighters.rabbit;f.action=null;f.burst.charge=1;m.requestBurst('lion');
+ for(const part of parts){
+  f.action=null;m.burstStep('lion');
+  assert.equal(f.action.move,'jab');m.contact({actor:'lion',action:f.action.id,part,speed:1.8});
+ }
+ assert.equal(m.events.filter(e=>e.type==='burst-stagger').length,expected);
+ assert.equal((op.dazedUntil||0)>m.time,!!expected);
+ assert.ok(!m.result,'burst stagger is not an automatic knockout');
+}
 // 9) Button view: enabled only when ready; every disabled state names its reason (EN/HE/RU words exist).
 vm.runInThisContext(fs.readFileSync('burst-ui.js','utf8'));
 {const V=(status,extra={},opts)=>BurstUI.view({status,charge:.4,step:2,total:5,final:false,...extra},opts);

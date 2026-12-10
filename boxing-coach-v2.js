@@ -1523,6 +1523,7 @@
       if(move==='guard'&&options.guardStyle){
         const style=options.guardStyle,cover=smooth(phase/.12)*(1-smooth((phase-.80)/.20));
         if(style==='body'){lead.add(V(.09,-.40,.055).multiplyScalar(cover));rear.add(V(-.09,-.40,.055).multiplyScalar(cover));}
+        else if(style==='high'&&options.playerGuard){lead.add(V(.042,.115,.035).multiplyScalar(cover));rear.add(V(-.042,.125,.040).multiplyScalar(cover));}
         else if(style==='left'){lead.add(V(-.14,.020,-.18).multiplyScalar(cover));leadPole.lerp(V(-.10,-1,.60),cover).normalize();}
         else if(style==='right'){rear.add(V(.14,.020,-.15).multiplyScalar(cover));rearPole.lerp(V(.10,-1,.60),cover).normalize();}
         else if(style==='parry')rear.add(V(-.055,.025,.075).multiplyScalar(cover));

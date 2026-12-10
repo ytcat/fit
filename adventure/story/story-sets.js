@@ -17,12 +17,37 @@
  * World: metres, y up, the street runs along x, the camera side is +z. Walking surfaces are at y = 0, the road at -0.15. */
 (() => {
   const MAP_SRC = './adventure/gloryland-map.js?v=20261206APPLEMEM';
-  let loader = null;
+  const MAP_WAIT_MS = 10000;
+  let loader = null, failures = 0;
+  const mapReady = () => !!window.GlorylandMap?.kit && typeof window.GlorylandMap?.build === 'function';
   function ready() {
-    if (window.GlorylandMap?.kit) return Promise.resolve();
+    if (mapReady()) return Promise.resolve();
     if (loader) return loader;
-    loader = new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = MAP_SRC; s.onload = () => window.GlorylandMap?.kit ? resolve() : reject(Error('map kit')); s.onerror = () => { loader = null; reject(Error('map script')); }; document.head.append(s); });
-    return loader;
+    const pending = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      // Removal does not guarantee cancellation of an in-progress request.
+      // Give a manual retry a fresh URL so it cannot join the stalled fetch.
+      script.src = MAP_SRC + (failures ? '&storyRetry=' + Date.now() + '-' + failures : '');
+      let done = false;
+      const finish = problem => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        script.onload = script.onerror = null;
+        if (!problem) { resolve(); return; }
+        failures++;
+        script.remove();
+        reject(Object.assign(Error(problem), { code: 'STORY_MAP_LOAD' }));
+      };
+      const timer = setTimeout(() => finish('story map timed out'), MAP_WAIT_MS);
+      script.onload = () => finish(mapReady() ? null : 'story map kit missing');
+      script.onerror = () => finish('story map script unavailable');
+      try { document.head.append(script); } catch { finish('story map script unavailable'); }
+    });
+    loader = pending;
+    const clear = () => { if (loader === pending) loader = null; };
+    pending.then(clear, clear);
+    return pending;
   }
   const U = 3, TAU = Math.PI * 2; // metres per map unit
   const SETS = {};

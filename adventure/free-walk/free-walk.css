@@ -25,6 +25,15 @@
 .fw-notice[hidden]{display:none}
 /* Keep the fixed error notice separate from the shared loading card. */
 .fw-notice-title{margin:0}
+.fw-notice[data-phase="mapUnavailable"]{width:min(310px,calc(100% - 32px));box-sizing:border-box;padding:17px 18px 20px;border:1px solid #6b8394;background:linear-gradient(165deg,#243944,#0f202c 62%,#122a31);box-shadow:0 12px 30px #040a11aa,0 0 0 2px #07141b;top:50%}
+.fw-notice[data-phase="mapUnavailable"]::before{content:"";display:block;width:45px;height:40px;margin:0 auto 9px;background:center/contain no-repeat url("../../assets/brand/logo-gloves.svg?v=2026111101");opacity:.9}
+.free-walk .fw-notice[data-phase="mapUnavailable"] .fw-notice-title{text-align:center;font-size:16px;line-height:1.28;text-wrap:balance}
+.fw-map-recovery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.fw-map-recovery[hidden],.fw-map-recovery button[hidden]{display:none}
+.fw-notice[data-phase="lost"] .fw-map-recovery{grid-template-columns:1fr}
+.fw-map-recovery button{min-height:44px;padding:5px 8px;line-height:1.15;display:grid;place-items:center;font-size:13px;font-weight:750;border-radius:10px}
+.fw-map-recovery .fw-map-retry{color:#172126;background:#eac67e;border-color:#ffe8b7;box-shadow:inset 0 1px 0 #fff3c9}
+
 .fw-notice .gotr-loading-art,.fw-notice .gotr-loading-meter{display:none}
 .fw-notice.gotr-loading-card{top:50%;max-width:none;margin:0;padding:15px 24px 19px;color:#fff3df}
 .fw-notice[data-phase=loading] .gotr-loading-art{display:block}
@@ -33,27 +42,30 @@
 /* entry on the Adventure map */
 .adv-walk{white-space:nowrap}
 .fw-nav-status:has(.fw-dist:empty){display:none}
-/* GOTR-0122 the stick (owner 2026-11-25: "Even the joystick looks bad"): a floating stick in the lower-left area. It rests at a
-   fixed spot (the hint), dim when idle; a touch anywhere in the area brings it under the thumb; the knob has depth and a glow
-   shows the direction. Colours: the game's HUD (fighter-pad.css: deep navy glass, info blue, white ink). */
+/* City's reference silhouette: slim graphite rim, four painted orientation marks and a raised thumb disc.
+   The move ring floats within its existing touch zone; camera remains anchored. */
 .fw-pad{position:absolute;z-index:2;left:0;bottom:0;width:58%;height:46%;touch-action:none;-webkit-user-select:none;user-select:none}
 .fw-pad[hidden]{display:none}
-.fw-stick{--s:clamp(108px,31vw,140px);position:absolute;left:max(18px,env(safe-area-inset-left));top:calc(100% - var(--s) - max(26px,env(safe-area-inset-bottom)));width:var(--s);height:var(--s);border-radius:50%;pointer-events:none;
-  background:radial-gradient(circle,#19282b37 0 51%,#15282e81 100%);border:1.5px solid #d6e9d87a;
-  box-shadow:inset 0 0 0 5px #e1ecd21a,inset 0 1px 8px #08151952,0 3px 10px #0b171c55;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:.72}
+.fw-stick{--s:clamp(108px,31vw,140px);--fw-stick-accent:#78caff;
+  position:absolute;left:max(18px,env(safe-area-inset-left));top:calc(100% - var(--s) - max(26px,env(safe-area-inset-bottom)));width:var(--s);height:var(--s);border-radius:50%;pointer-events:none;
+  background:center/100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='%2379a4b9'%3E%3Cpath d='M50 9l-5 8h10zm41 41-8-5v10zM50 91l5-8H45zM9 50l8 5V45z'/%3E%3C/svg%3E"),radial-gradient(circle at 48% 39%,#243444 0,#101c27 61%,#0a131c 100%);
+  border:1.5px solid #7d96a9;box-shadow:inset 0 1px 4px #0009,0 3px 10px #07111ab0;
+  opacity:.91}
 .fw-pad:not(.active) .fw-stick{transition:left .2s ease,top .2s ease,opacity .3s ease,border-color .3s ease}
-.fw-pad.active .fw-stick{opacity:1;border-color:#f6de9bba}
-.fw-glow{position:absolute;inset:-2px;border-radius:50%;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 4%,#f6d18bc0,#f6d18b4a 22%,#f6d18b00 48%);transition:opacity .12s linear}
-.fw-knob{position:absolute;left:50%;top:50%;width:46%;height:46%;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;
-  background:linear-gradient(157deg,#e6e8d5,#a0ac9b 90%);border:1px solid #f3f4dcaa;
-  box-shadow:0 3px 9px #06131377,inset 0 -2px 4px #18362e44,inset 0 1px 2px #ffffe099}
+.fw-pad.active .fw-stick,.fw-look-pad.active .fw-stick{opacity:1;border-color:var(--fw-stick-accent)}
+.fw-glow{position:absolute;z-index:1;inset:0;border-radius:50%;pointer-events:none;opacity:0;
+  background:radial-gradient(ellipse at 50% 3%,#8ad9ffe8,#39a8ff50 22%,#39a8ff00 48%);transition:opacity .12s linear}
+.fw-knob{position:absolute;z-index:2;left:50%;top:50%;width:56%;height:56%;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle at 48% 46%,transparent 60%,#2f48584a 61%,transparent 65%),linear-gradient(150deg,#9eb9cb,#7896ad 45%,#516e87 100%);
+  border:1px solid #9bb9ce;box-shadow:0 3px 7px #000b,inset 0 1px 3px #d1e8ff92,inset 0 -3px 5px #213c5480}
+.fw-knob::after{content:"";display:block;width:100%;height:100%;pointer-events:none;
+  background:center/39% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2326384b' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15.8 4.1a1.2 1.2 0 1 0 2.4 0 1.2 1.2 0 0 0-2.4 0ZM14.1 8.1l-3.4 4.8m3.4-4.8 1.8 3 3.2 1.2m-5-4.2-3.2.2-3.3 3.2m3.1 1.4 4 3.5-.6 4.2m-3.4-7.7-2.8 4.4-3.7 1.7'/%3E%3C/svg%3E")}
 .fw-pad:not(.active) .fw-knob{transition:transform .16s ease-out}
-.fw-pad.active .fw-knob{box-shadow:0 3px 9px #06131377,inset 0 -2px 4px #18362e44,inset 0 1px 2px #ffffe099,0 0 0 3px #edc77267,0 0 10px #edc7726b}
+.fw-pad.active .fw-knob,.fw-look-pad.active .fw-knob{border-color:#b7e8ff;box-shadow:0 3px 7px #000b,inset 0 1px 3px #d1e8ff92,inset 0 -3px 5px #213c5480,0 0 0 2px #67bbf668}
 .fw-look-pad{--size:clamp(82px,min(27vw,24dvh),126px);position:absolute;z-index:3;bottom:max(26px,env(safe-area-inset-bottom));right:max(18px,env(safe-area-inset-right));width:var(--size);height:var(--size);touch-action:none;user-select:none;-webkit-user-select:none}
 .fw-look-pad[hidden]{display:none}
-.fw-look-pad .fw-stick{inset:0;box-sizing:border-box;width:100%;height:100%;opacity:.83;border-color:#8dd2cb88}
-.fw-look-pad .fw-knob{background:linear-gradient(157deg,#c6e8dc,#76a7a0 90%)}
-.fw-look-pad.active .fw-stick{opacity:1;border-color:#bdf8ef}
+.fw-look-pad .fw-stick{inset:0;box-sizing:border-box;width:100%;height:100%}
+.fw-look-pad .fw-knob::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2326384b' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='6' width='14' height='12' rx='2'/%3E%3Cpath d='m17 10 4-2v8l-4-2'/%3E%3C/svg%3E")}
 .fw-look-pad:not(.active) .fw-knob{transition:transform .15s ease-out}
 @media(max-width:520px){.free-walk[data-input="touch"] .fw-story{bottom:calc(max(26px,env(safe-area-inset-bottom)) + 126px)}}
 .fw-keys{position:absolute;z-index:2;left:max(14px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));margin:0;max-width:min(60vw,420px);padding:7px 11px;font-size:12px;line-height:1.3;color:#e8eef6;background:#14212bd0;border:1px solid #6a838b;border-radius:10px;pointer-events:none}
