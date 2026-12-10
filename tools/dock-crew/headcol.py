@@ -9,8 +9,10 @@ o = max((o for o in bpy.context.scene.objects if o.type == 'MESH'), key=lambda o
 img = next(n.image for n in me.materials[0].node_tree.nodes if n.type == 'TEX_IMAGE' and n.image.colorspace_settings.name != 'Non-Color')
 W, H = img.size; px = np.empty(W * H * 4, np.float32); img.pixels.foreach_get(px); px = px.reshape(H, W, 4)
 P = np.array([v.co[:] for v in me.vertices]); M = o.matrix_world; Z = np.array([(M @ v.co).z for v in me.vertices]); top = Z.max()
-uv = me.uv_layers.active.data; mask = Image.new('L', (W, H), 0); dr = ImageDraw.Draw(mask)
+BACK = float(os.environ.get('BACKONLY', 0)); SKIP = float(os.environ.get('ZSKIP', 0)); print('height', round(top - Z.min(), 3)); uv = me.uv_layers.active.data; mask = Image.new('L', (W, H), 0); dr = ImageDraw.Draw(mask)
 for p in me.polygons:
+    if BACK and (M.to_3x3() @ p.normal).normalized().y < BACK: continue   # BACKONLY=t: only faces turned away from the front (-y)
+    if SKIP and max(Z[me.loops[li].vertex_index] for li in p.loop_indices) > top - SKIP: continue  # ZSKIP=d: a band below the top d
     if p.material_index == 0 and all(Z[me.loops[li].vertex_index] > top - depth for li in p.loop_indices):
         dr.polygon([(uv[li].uv[0] * W, uv[li].uv[1] * H) for li in p.loop_indices], fill=255)
 m = np.asarray(mask.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(2)), np.float32) / 255  # rows bottom-up like pixels
@@ -20,6 +22,10 @@ lin = lambda c: c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 skin = np.array([lin(int(hx[i:i + 2], 16) / 255) for i in (0, 2, 4)], np.float32)
 new = np.clip(skin[None, None] * (lum / max(med, 1e-3))[..., None] ** float(os.environ.get("GAMMA", 0.8)), 0, 1)
 k = m.copy()
+if os.environ.get('HSV'):   # HSV="dh,sat": keep the texture, shift the hue by dh (0..1 turn) and scale saturation (e.g. "0.025,0.8")
+    import cv2; dh, sf = map(float, os.environ['HSV'].split(','))
+    hsv = cv2.cvtColor(np.ascontiguousarray(np.clip(rgb, 0, 1), np.float32), cv2.COLOR_RGB2HSV); hsv[..., 0] = (hsv[..., 0] + dh * 360) % 360; hsv[..., 1] *= sf
+    new = cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB)
 if kw: k *= ~((lum > 0.45) & (rgb.max(-1) - rgb.min(-1) < 0.2))
 px[..., :3] = rgb * (1 - k[..., None]) + new * k[..., None]
 img.pixels.foreach_set(px.ravel()); img.pack()

@@ -41,7 +41,7 @@ def at(th, dist, z): return (ctr.x + math.sin(th) * dist, ctr.y - math.cos(th) *
 for p in POSES:
     if os.environ.get('SKIP_DONE') and all(os.path.exists(os.path.join(outdir, '%s_%d.png' % (p, k))) for k in DIRS): continue  # resume after a restart
     for o in [o for o in bpy.data.objects if o.name.endswith('_posed')]: bpy.data.objects.remove(o)
-    body.hide_render = False; rig.pose(ao, p); pc, nk = rig.posed_copy(body)
+    body.hide_render = False; rig.pose(ao, p); pc, nk = rig.posed_copy(body, float(os.environ.get('MAXSTRETCH', 8)))
     if os.environ.get('FUR'): add_fur(pc, H)
     print('pose', p, 'cut faces', nk)
     for k in DIRS:

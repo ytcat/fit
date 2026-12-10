@@ -15,6 +15,7 @@ white = (vc.min(1) > 0.4) & (vc.max(1) - vc.min(1) < 0.18)
 if colhex.lower() not in ('f2efe8', 'f0ede4', 'ffffff'):
     hc = np.array([int(colhex[i:i + 2], 16) / 255 for i in (0, 2, 4)]); hc = np.where(hc <= 0.04045, hc / 12.92, ((hc + 0.055) / 1.055) ** 2.4)
     white = np.linalg.norm(vc - hc, axis=1) < 0.22
+    if os.environ.get('HATWHITE'): white |= (vc.min(1) > 0.4) & (vc.max(1) - vc.min(1) < 0.18)   # the generated hat was partly white
 hat = (white & (P[:, 2] > ZC)) | (white & (P[:, 2] > ZC - 0.07) & (P[:, 1] > -0.04))   # rear brim hangs lower
 hat |= P[:, 2] > np.percentile(P[hat, 2], 60) if hat.any() else False      # everything above the hat's middle goes too
 horn = np.zeros(len(P), bool)

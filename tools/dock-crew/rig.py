@@ -126,7 +126,7 @@ def attach_head_parts(ao, body):  # hat, eyes, fur follow the head bone
 
 # Poses aim each arm segment along a direction in the worker's frame: x outward (s = side), -y forward, z up.
 AIM = {
- 'idle': None,
+ 'idle': dict(upper=(0.12, -0.04, -1.0), fore=(0.07, -0.16, -1.0), hand=(0.05, -0.18, -1.0), lean=0),  # arms hanging relaxed (the rest pose is an A-pose)
  'raise': dict(upper=(0.12, -0.42, -0.90), fore=(0.02, -0.92, 0.38), hand=(0.0, -0.90, 0.40), lean=0),
  'pumpMid': dict(upper=(0.28, -0.50, -0.82), fore=(0.05, -0.62, 0.78), hand=(0.0, -0.50, 0.86), lean=-0.025),
  'clapA': dict(upper=(0.10, -0.55, -0.83), fore=(-0.30, -0.80, 0.52), hand=(-0.30, -0.80, 0.52), lean=0),
