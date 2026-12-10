@@ -183,10 +183,14 @@ def core(body, rest):
     for v in body.data.vertices: armw[v.index] = sum(g.weight for g in v.groups if names[g.group][:4] in ('uppe', 'fore', 'hand'))
     H = rest[:, 2].max(); cx = np.median(rest[:, 0]); bm = bmesh.new(); rings = []; K = 24
     zs = np.linspace(0.47 * H, 0.76 * H, 14); trunk = armw < 0.05
+    # the core never sticks out past the hips below the chest: at hand height the slice also holds the skin webbing between
+    # the hanging hands and the hips, which made the core's lower rings into wide flaps (boxer, dad)
+    hm = trunk & (rest[:, 2] > 0.40 * H) & (rest[:, 2] < 0.45 * H)
+    hip = np.percentile(np.abs(rest[hm, 0] - cx), 95) if hm.sum() > 20 else np.inf
     for z in zs:
         m = trunk & (np.abs(rest[:, 2] - z) < 0.015 * H)
         if m.sum() < 20: continue
-        q = rest[m]; ax = np.percentile(np.abs(q[:, 0] - cx), 85) * 0.86; y0, y1 = np.percentile(q[:, 1], [10, 90]); cy = (y0 + y1) / 2; ay = (y1 - y0) / 2 * 0.80
+        q = rest[m]; ax = min(np.percentile(np.abs(q[:, 0] - cx), 85) * 0.86, hip * (0.92 + 4.0 * max(0.0, z / H - 0.60))); y0, y1 = np.percentile(q[:, 1], [10, 90]); cy = (y0 + y1) / 2; ay = (y1 - y0) / 2 * 0.80
         rings.append([bm.verts.new((cx + ax * math.cos(2 * math.pi * t / K), cy + ay * math.sin(2 * math.pi * t / K), z)) for t in range(K)])
     def tube(rs):
         for a, b in zip(rs[:-1], rs[1:]):
