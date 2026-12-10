@@ -245,6 +245,9 @@
  // Dock crew (dock-crew.js, the realistic Docks workers as picture cards): loaded in the page before this file; under Node it is required on demand.
  const crew=()=>{if(typeof window!=='undefined'&&window.DockCrew!==undefined)return window.DockCrew||null; // DockCrew=false: the procedural crew
   if(typeof require==='function'){try{return require('./dock-crew.js');}catch(e){return null;}}return null;};
+ // Town crowd (dock-crew.js TownCrowd: the town people of town-crew.js in the crowd poses) for crowd styles with town:true; null
+ // until its pictures ship (then those venues keep their modelled crowd). Tests set window.TownCrowd to the crew to check the wiring.
+ const townCrowd=()=>{if(typeof window!=='undefined'&&window.TownCrowd!==undefined)return window.TownCrowd||null;const c=crew();return c&&c.townReady?c.town:null;};
  const partsOf=(pl,t)=>pl.dock?workers().parts(t,pl):{body:bodyProto(t,pl.seated,pl.pose,pl.mirror,pl.outfit,pl.legPose),head:headProto(t,pl.species),hat:pl.hat?hatProto(t,pl.hat,pl.species):null};
  class Kit{
   constructor(){this.lights=[];this.ambient={sky:[.02,.02,.02],ground:[.02,.02,.02]};this.atlas=new Atlas();this.buffers=new Map();this.v=new THREE.Vector3();this.n=new THREE.Vector3();this.nm=new THREE.Matrix3();this.mat=new THREE.Matrix4();this.base=new THREE.Matrix4();this.local=new THREE.Matrix4();this.q=new THREE.Quaternion();this.e=new THREE.Euler(0,0,0,'YXZ');this.p=new THREE.Vector3();this.s=new THREE.Vector3();this.L=[0,0,0];this.people=[];this.cardBuffers=new Map();this.peopleBudget=57000;templates();}
@@ -311,6 +314,7 @@
   flushPeople(){
    let list=this.people||[];this.people=[];if(!list.length)return;
    const cards=crew()?list.filter(sp=>sp.st.workers):[];if(cards.length){list=list.filter(sp=>!sp.st.workers);this.crewCards(cards);} // the Docks crew as picture cards (dock-crew.js)
+   const town=townCrowd()?list.filter(sp=>sp.st.town):[];if(town.length){list=list.filter(sp=>!sp.st.town);this.crewCards(town,townCrowd());} // the town people (dock-crew.js TownCrowd)
    if(!list.length)return;
    let used=-(this.propTris||0);for(const b of this.buffers.values())used+=b.idx.length/3; // Blender props come on top: the crowd keeps its detail
    const tri=g=>g.index.count/3,plans=list.map(planPerson),costs=list.map((sp,i)=>{const pl=plans[i];return [0,1,2].map(t=>{const q=partsOf(pl,t);return tri(q.body)+tri(q.head)+(q.hat?tri(q.hat):0)+(sp.glow?12:0);});});
@@ -326,10 +330,11 @@
   }
   // Dock crew cards (dock-crew.js): one upright quad per worker at its feet, turned to the camera in the shader; the set's lights
   // tint it here (the light falling on the worker's front, sides and top, averaged).
-  crewCards(list){
-   const C=crew(),stats=this.peopleStats={count:list.length,tiers:[0,0,list.length],triangles:0,max:2,species:{},poses:{},cards:list.length},n=new THREE.Vector3(),p=new THREE.Vector3();
+  crewCards(list,C=crew()){
+   const stats=this.peopleStats={count:list.length,tiers:[0,0,list.length],triangles:0,max:2,species:{},poses:{},cards:list.length},n=new THREE.Vector3(),p=new THREE.Vector3();
    for(const sp of list){
-    const pl=C.plan(sp),b=this.cardBuffers.get(sp.key)||{pos:[],corner:[],info:[],col:[],idx:[]};this.cardBuffers.set(sp.key,b);
+    // one buffer per sector key and atlas: the Docks crew ('crew'), or the town crowd's half 0 / 1 ('town0', 'town1')
+    const pl=C.plan(sp),atlas=pl.half===undefined?'crew':'town'+pl.half,bk=atlas+'|'+sp.key,b=this.cardBuffers.get(bk)||{pos:[],corner:[],info:[],col:[],idx:[],atlas,key:sp.key};this.cardBuffers.set(bk,b);
     const L=[0,0,0],fx=Math.sin(sp.yaw),fz=Math.cos(sp.yaw);p.set(sp.x,sp.g+pl.h*.6,sp.z);
     for(const [x,y,z,w] of [[fx,.25,fz,.4],[fz,.2,-fx,.2],[-fz,.2,fx,.2],[0,1,0,.2]]){const l=this.shade(p,n.set(x,y,z).normalize());L[0]+=l[0]*w*.8;L[1]+=l[1]*w*.8;L[2]+=l[2]*w*.8;}
     const v=b.pos.length/3;for(const [cx,cy] of [[-.5,0],[.5,0],[.5,1],[-.5,1]]){b.pos.push(sp.x,sp.g,sp.z);b.corner.push(cx,cy);b.info.push(sp.yaw,pl.row,pl.mirror,pl.h);b.col.push(...L);}
@@ -380,10 +385,11 @@
     const mesh=new THREE.Mesh(g,materials[b.kind]);mesh.name='Arena set '+b.key;mesh.userData.arenaSet=true;mesh.castShadow=false;mesh.receiveShadow=false;if(b.kind==='add')mesh.renderOrder=3;geometries.push(g);triangles+=b.idx.length/3;meshes++;
     const index=/^[sabgd]\d$/.test(b.key)?Number(b.key[1]):-1;if(index<0)group.add(mesh);else{sectors[index].group.add(mesh);if(b.key[0]==='a'||b.key[0]==='b')sectors[index].crowd.push(mesh);}
    }
-   if(this.cardBuffers.size){materials.crew=crew().material();for(const [key,b] of this.cardBuffers){ // the Docks crew cards, in the same sectors and sway groups as the modelled crowd
+   if(this.cardBuffers.size){for(const b of this.cardBuffers.values()){const key=b.key; // the picture cards, in the same sectors and sway groups as the modelled crowd
+    if(!materials[b.atlas])materials[b.atlas]=b.atlas==='crew'?crew().material():townCrowd().halves[+b.atlas[4]].material();
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(b.pos,3));g.setAttribute('corner',new THREE.Float32BufferAttribute(b.corner,2));g.setAttribute('info',new THREE.Float32BufferAttribute(b.info,4));g.setAttribute('color',new THREE.Float32BufferAttribute(b.col,3));g.setIndex(b.idx);
     g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),40); // the cards grow upward in the shader
-    const mesh=new THREE.Mesh(g,materials.crew);mesh.name='Arena set crew '+key;mesh.userData.arenaSet=true;mesh.userData.dockCrew=true;geometries.push(g);triangles+=b.idx.length/3;meshes++;
+    const mesh=new THREE.Mesh(g,materials[b.atlas]);mesh.name='Arena set '+(b.atlas==='crew'?'crew ':b.atlas+' ')+key;mesh.userData.arenaSet=true;mesh.userData.dockCrew=true;if(b.atlas!=='crew')mesh.userData.townCrowd=true;geometries.push(g);triangles+=b.idx.length/3;meshes++;
     const index=/^[sabgd]\d$/.test(key)?Number(key[1]):-1;if(index<0)group.add(mesh);else{sectors[index].group.add(mesh);if(key[0]==='a'||key[0]==='b')sectors[index].crowd.push(mesh);}
    }}
    return {group,sectors,materials,geometries,triangles,meshes,people:this.peopleStats||null};
@@ -456,7 +462,7 @@
   crate(7.3,-2.2,.9,2);crate(7.2,-1.1,.8,1);crate(-7.3,2.4,.9,3);crate(-7.3,1.2,.8,1);crate(2.6,7.4,.9,2);crate(-3.2,-7.4,.9,2);crate(-4.3,-7.5,.8,1);
   for(const [x,z] of [[7.4,4.2],[-7.4,-4.4],[4.6,-7.5]]){const key='s'+sector(x,z);for(let i=0;i<4;i++)k.tube(key,.34,.2,x+(i%2)*.04,G+.1+i*.2,z,lin('#1f1f21'));}
   // Tight standing crowd inside the fence, and a darker row pressed against it outside.
-  const style={cloth:['#2b2f36','#3a3f45','#4a3b35','#1f2a33','#55504a','#6a2f2c','#2f3d2f','#3d3550','#5f5a52','#243443'].map(lin),fur:FUR,legs:DARK_LEGS,cheer:.3,wear:{hoodie:3.5,tee:3,jacket:3.5},caps:.3};
+  const style={cloth:['#2b2f36','#3a3f45','#4a3b35','#1f2a33','#55504a','#6a2f2c','#2f3d2f','#3d3550','#5f5a52','#243443'].map(lin),fur:FUR,legs:DARK_LEGS,town:true,cheer:.3,wear:{hoodie:3.5,tee:3,jacket:3.5},caps:.3};
   // Oil drums, a crate and old tyres in the circle of people (GOTR-0065), the crowd standing between them.
   const edge=[[.5,'drum'],[2.2,'crate'],[3.7,'drum'],[5.3,'tyres']];
   for(const [a,what] of edge){const x=Math.sin(a)*2.72,z=Math.cos(a)*2.72,key='s'+sector(x,z);if(what==='drum'){k.tube(key,.29,.88,x,G+.44,z,rust);k.tube(key,.3,.03,x,G+.6,z,black);}else if(what==='crate')k.box(key,.7,.56,.7,x,G+.28,z,lin('#7b6248'),a);else for(let i=0;i<2;i++)k.tube(key,.3,.18,x+i*.05,G+.09+i*.18,z,lin('#1c1c1e'));}
@@ -536,7 +542,7 @@
   const edge=[[1.1,'bin'],[2.9,'crate'],[4.4,'bin'],[5.8,'cone']];
   for(const [a,what] of edge){const x=Math.sin(a)*2.75,z=Math.cos(a)*2.75,key='s'+sector(x,z);if(what==='bin'){k.tube(key,.26,.82,x,G+.41,z,lin('#3c4a3e'));k.tube(key,.28,.05,x,G+.84,z,lin('#2a332c'));}else if(what==='crate'){k.box(key,.55,.4,.55,x,G+.2,z,lin('#8a6a48'),a);k.box(key,.5,.36,.5,x+.05,G+.58,z,lin('#7b5c3e'),a+.4);}else{k.cone(key,.03,.17,.5,x,G+.26,z,lin('#d8642a'),{seg:8});k.box(key,.36,.04,.36,x,G+.02,z,lin('#d8642a'));}}
   // Onlookers: a loose circle close round the fighters, with a few on the parked cars and pavements.
-  const style={cloth:['#3d5a7a','#7a3b34','#4f6b4a','#8a7a4c','#3a3f4c','#6b4a6e','#9a5a2c','#2f3f4a','#b0a48c','#5a2f3a','#44556b'].map(lin),fur:FUR,legs:DARK_LEGS.concat([lin('#3c4a66')]),cheer:.36,wear:{tee:3.5,hoodie:3.5,jacket:3},caps:.3};
+  const style={cloth:['#3d5a7a','#7a3b34','#4f6b4a','#8a7a4c','#3a3f4c','#6b4a6e','#9a5a2c','#2f3f4a','#b0a48c','#5a2f3a','#44556b'].map(lin),fur:FUR,legs:DARK_LEGS.concat([lin('#3c4a66')]),town:true,cheer:.36,wear:{tee:3.5,hoodie:3.5,jacket:3},caps:.3};
   k.crowd({seed:31,round:true,rows:3,inner:3.0,step:.52,spacing:.52,rise:.045,g:G,style,lights:{p:.16,colors:[lin('#e8f1ff'),lin('#cfe4ff'),lin('#fff1d0')]},skip:(x,z)=>edge.some(([a])=>Math.hypot(x-Math.sin(a)*2.75,z-Math.cos(a)*2.75)<.45)});
   const rnd=random(77);
   for(const [x,z,y] of [[-1.9,5.2,1.42],[-1.1,5.3,1.42],[2.4,-5.2,1.42],[3.1,-5.3,1.42],[-2.2,-5.3,1.42],[3.3,5.3,1.45],[4.2,5.2,1.45]])k.person('s'+sector(x,z),x,z,G+y,Math.atan2(-x,-z),rnd,style);
@@ -664,7 +670,7 @@
   if(!k.prop('s'+sector(-2.35,-2.2),'Ring_steps',-2.35,G,-2.2,PI)){k.box('s'+sector(-2.35,-2.2),.7,.16,.5,-2.35,G+.08,-2.25,wood);k.box('s'+sector(-2.35,-2.2),.7,.16,.26,-2.35,G+.24,-2.13,wood);}
   k.prop('s'+sector(-6.9,1.2),'Towel_rack',-6.9,G,1.2,PI/2); // model only: a towel rail by the lockers
   // A few members watching from the apron and the mats.
-  const style={cloth:['#8f9499','#27405c','#7a2a24','#d9d5cb','#2f4a3c','#1d1d20','#c9a23a','#5a6068'].map(lin),fur:FUR,legs:DARK_LEGS.concat(['#6a6f76','#27405c'].map(lin)),cheer:.2,wear:{tee:4.5,hoodie:3.5,jacket:2},caps:.25};
+  const style={cloth:['#8f9499','#27405c','#7a2a24','#d9d5cb','#2f4a3c','#1d1d20','#c9a23a','#5a6068'].map(lin),fur:FUR,legs:DARK_LEGS.concat(['#6a6f76','#27405c'].map(lin)),town:true,cheer:.2,wear:{tee:4.5,hoodie:3.5,jacket:2},caps:.25};
   k.crowd({seed:53,rows:2,inner:2.8,step:.7,spacing:.82,g:G,style,thin:.52});
   const rnd=random(61);for(const [x,z] of [[-5.5,-4.4],[-3.0,-4.5],[1.3,-4.5],[5.9,-2.3],[5.9,2.0],[-5.9,-1.7],[-5.7,3.6],[4.7,5.0],[-1.5,5.3]])k.person('s'+sector(x,z),x,z,G,Math.atan2(-x,-z)+(rnd()-.5)*1.6,rnd,style);
   return {background:0x14110e,fog:[20,48],lights:{hemi:[0xfff0dc,.5,0x4a3c30],key:[0xfff4e0,2.8],fill:[0xcfd8e6,.6],rimA:[0xf4f4f4,2],rimB:[0xf4f4f4,2],a:[0xffc890,1.2],b:[0xffe2b8,1.0]}};
@@ -815,7 +821,7 @@
    setLang(next){if(next===this.lang)return;this.lang=next;paint(next);},
    // cx,cz: unit direction from the ring to the camera in arena space.
    // cheer 0..: the people bounce (a Super Punch knockout, super-punch.js crowd); close metres: they step in toward the fight.
-   tick(cx,cz,time){const ch=this.cheer||0,cl=this.close||0;const cm=made.materials.crew;if(cm){cm.uniforms.time.value=time;cm.uniforms.cheer.value=ch;} // the Docks crew claps and cheers (dock-crew.js)
+   tick(cx,cz,time){const ch=this.cheer||0,cl=this.close||0;for(const k of ['crew','town0','town1']){const cm=made.materials[k];if(cm){cm.uniforms.time.value=time;cm.uniforms.cheer.value=ch;}} // the picture crowds clap and cheer (dock-crew.js)
    for(const [i,s] of made.sectors.entries()){s.group.visible=s.x*cx+s.z*cz<.12;if(!s.group.visible)continue;for(const [j,mesh] of s.crowd.entries()){mesh.position.y=.014*Math.sin(time*2.3+i*1.7+j*2.4)+(ch?.055*ch*Math.abs(Math.sin(time*(6.2+.7*(j%3))+i*1.3+j*2.1)):0);if(cl||mesh.position.x||mesh.position.z){mesh.position.x=-s.x*cl;mesh.position.z=-s.z*cl;}}}},
    dispose(){if(disposed)return;disposed=true;made.group.parent?.remove(made.group);for(const g of made.geometries)g.dispose();for(const m of Object.values(made.materials))m.dispose();k.atlas.texture.dispose();}};
  }
@@ -826,7 +832,7 @@
  // the same people and detail levels as the venue crowds, lit by the given lamps (baked into the vertex colours like every set).
  function people(o={}){
   const k=new Kit();k.atlas=new Atlas(32,32);k.ambient=o.ambient||{sky:[.5,.44,.36],ground:[.22,.18,.14]};for(const l of o.lights||[])k.lights.push(l);
-  const style=o.style||{cloth:['#3d5a7a','#7a3b34','#4f6b4a','#8a7a4c','#3a3f4c','#6b4a6e','#9a5a2c','#2f3f4a','#b0a48c','#5a2f3a'].map(lin),fur:FUR,legs:DARK_LEGS,cheer:.34,wear:{tee:3.5,hoodie:3.5,jacket:3},caps:.25};
+  const style=o.style||{cloth:['#3d5a7a','#7a3b34','#4f6b4a','#8a7a4c','#3a3f4c','#6b4a6e','#9a5a2c','#2f3f4a','#b0a48c','#5a2f3a'].map(lin),fur:FUR,legs:DARK_LEGS,town:true,cheer:.34,wear:{tee:3.5,hoodie:3.5,jacket:3},caps:.25};
   k.crowd({seed:o.seed||17,round:true,rows:o.rows||2,inner:o.inner||3.5,step:o.step||.56,spacing:o.spacing||.6,rise:0,g:o.g||0,style,thin:o.thin??.25,skip:o.skip});
   const made=k.finish('people');k.atlas.paint({lang:'en',title:''});made.group.name='Spectators';
   const crowd=made.sectors.flatMap(s=>s.crowd);

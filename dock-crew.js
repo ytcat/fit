@@ -13,19 +13,19 @@
  * DockCrew.rows / .frames / .names. dock-workers.js (the procedural crew) stays the fallback where this file is not loaded. */
 (() => {
   const THREE = typeof window !== 'undefined' && window.THREE || (typeof global !== 'undefined' && global.THREE);
-  const NAMES = ['bear', 'bull', 'boar', 'walrus', 'hippo', 'rhino', 'bulldog', 'wolf'];
   const FRAMES = 8, ASPECT = .5, HEIGHT = 1.9; // cell width / height; card height in metres at scale 1 (the cell spans 2.1 model units)
   const POSES = ['idle', 'raise', 'clapA', 'clapB', 'pumpMid', 'cheer'], DIRS = 5, GRID = 16;
   // atlas: 16 x 16 cells; worker n, pose p, stored direction k (0..4) in cell i = (n * 6 + p) * 5 + k at column i % 16, row floor(i / 16)
   const BASE = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src.replace(/[^/]*$/, '') : './';
-  const URL = BASE + 'assets/dock-crew/crew.webp?v=20261209FLOW'; // beside this file (pages in sub-folders load it too)
   const random = seed => () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
-
+  // One crew = one atlas of up to 8 people in the six crowd poses: the Docks crew, and the town crowd's two halves (TownCrowd below).
+  const makeCrew = (NAMES, URL, heights) => {
   // One worker for one spot: who, mirrored or not, size; seeded by the spot so a venue always looks the same.
   const plan = sp => {
     const rnd = random(sp.seed || 1);
     const row = Math.floor(rnd() * NAMES.length) % NAMES.length, mirror = rnd() < .5 ? -1 : 1, sc = .93 + rnd() * .14;
-    return { crew: true, row, name: NAMES[row], mirror, h: HEIGHT * sc, w: HEIGHT * sc * ASPECT };
+    const H = heights ? heights[row] * 1.05 : HEIGHT; // a town person's own height (the cell spans 1.05 x the model)
+    return { crew: true, row, name: NAMES[row], mirror, h: H * sc, w: H * sc * ASPECT };
   };
 
   const vertex = `
@@ -96,7 +96,20 @@
   });
   const make = () => { const m = material(); m.uniforms.map.value = loadTexture(); m.userData.dockCrew = true; return m; };
 
-  const api = Object.freeze({ plan, material: make, names: NAMES, rows: NAMES.length, frames: FRAMES, dirs: DIRS, poses: POSES, grid: GRID, aspect: ASPECT, height: HEIGHT, url: URL });
-  if (typeof window !== 'undefined') window.DockCrew = api;
-  if (typeof module !== 'undefined') module.exports = api;
+  return Object.freeze({ plan, material: make, names: NAMES, rows: NAMES.length, frames: FRAMES, dirs: DIRS, poses: POSES, grid: GRID, aspect: ASPECT, height: HEIGHT, url: URL });
+  };
+  const api = makeCrew(['bear', 'bull', 'boar', 'walrus', 'hippo', 'rhino', 'bulldog', 'wolf'], BASE + 'assets/dock-crew/crew.webp?v=20261209FLOW');
+  // The town crowd (owner 2026-12-09: the town people "to the arena crowds ... too"): the grown-up town people of town-crew.js in
+  // the same six poses, in two atlases of 8 (assets/town-crew/crowd-a.webp, crowd-b.webp); each spot gets one person from either
+  // half (seeded). Off (null) until both pictures ship, like TownCrew.complete; arena-sets.js keeps its modelled crowd meanwhile.
+  const TOWN = [['suit', 'officecat', 'mom', 'teen', 'skater', 'cleaner', 'builder', 'hyena'], ['shopkeep', 'seller', 'dad', 'lanky', 'boxer', 'grandpa', 'badger', 'ewe']];
+  const TOWN_H = { suit: 1.78, officecat: 1.7, mom: 1.72, teen: 1.74, skater: 1.72, cleaner: 1.86, builder: 1.8, hyena: 1.8, shopkeep: 1.72, seller: 1.84, dad: 1.76, lanky: 1.94, boxer: 1.84, grandpa: 1.68, badger: 1.52, ewe: 1.66 };
+  const TOWN_READY = false; // set when assets/town-crew/crowd-a.webp and crowd-b.webp ship (tools/town-crew/pack_crowd.py)
+  const halves = TOWN.map((names, i) => makeCrew(names, BASE + 'assets/town-crew/crowd-' + 'ab'[i] + '.webp?v=20261209TOWN', names.map(n => TOWN_H[n])));
+  const town = Object.freeze({
+    halves, names: TOWN.flat(), heights: TOWN_H,
+    plan: sp => { const half = (sp.seed || 1) % 2, pl = halves[half].plan({ seed: Math.floor((sp.seed || 1) / 2) || 1 }); return { ...pl, half }; },
+  });
+  if (typeof window !== 'undefined') { window.DockCrew = api; window.TownCrowd = TOWN_READY ? town : null; }
+  if (typeof module !== 'undefined') module.exports = Object.assign({}, api, { town, townReady: TOWN_READY });
 })();
