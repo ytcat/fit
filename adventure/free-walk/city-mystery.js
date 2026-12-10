@@ -30,14 +30,14 @@ const journal=button('▤ '+tr(ui.journal),()=>open());tools.append(journal);
 const near=button('',()=>{const row=nearest();if(!row)return;state.found.push(row[0]);save();open(row[0]);});near.classList.add('cm-near');near.hidden=true;R.d.append(near,panel);
 const allowed=()=>!R.closed&&!R.busy&&!R.lost&&!R.cityMap&&!R.shopOpen&&!R.arcade?.active&&!R.arcade?.busy&&!R.maze?.active&&!R.maze?.pending&&!R.fairChoiceOpen&&!R.pavilionView&&!R.opts.arrivalReplay&&!R.launched;
 function nearest(){if(!allowed()||!R.s||!R.town)return null;return rows.find(r=>!state.found.includes(r[0])&&r[2].every(id=>state.found.includes(id))&&R.town.targets[r[1]]&&Math.hypot(R.s.x-R.town.targets[r[1]].x,R.s.z-R.town.targets[r[1]].z)<9);}
-function close(){panel.hidden=true;R.mysteryOpen=false;journal.focus();}
-function open(highlight){if(!allowed())return;pause();R.mysteryOpen=true;panel.hidden=false;panel.dir=lang()==='he'?'rtl':'ltr';panel.replaceChildren();panel.append(button(tr(ui.close),close),node('h2','',tr(ui.journal)));
+function close(){panel.hidden=true;R.mysteryOpen=false;tools.inert=false;journal.focus();}
+function open(highlight){if(!allowed())return;pause();R.mysteryOpen=true;tools.inert=true;panel.hidden=false;panel.dir=lang()==='he'?'rtl':'ltr';panel.replaceChildren();panel.append(button(tr(ui.close),close),node('h2','',tr(ui.journal)));
 if(highlight)panel.append(node('p','',tr(ui.saved)));
 if(!state.found.length)panel.append(node('p','',tr(ui.empty)));
 const ordered=rows.filter(r=>state.found.includes(r[0])).sort((a,b)=>(b[0]===highlight)-(a[0]===highlight)||Number(state.pins.includes(b[0]))-Number(state.pins.includes(a[0])));
 for(const r of ordered){const a=node('article');a.append(node('h3','',tr(r[3])),node('small','',tr(names[r[1]])),node('p','',tr(r[4])));if(r[5]){a.append(node('p','',tr(ui.lead)+': '+tr(names[r[5]])),button(tr(ui.follow),()=>{close();navigate(r[5]);}));}else a.append(node('p','',tr(ui.wait)));a.append(button(tr(state.pins.includes(r[0])?ui.unpin:ui.pin),()=>{state.pins=state.pins.includes(r[0])?state.pins.filter(x=>x!==r[0]):[...state.pins,r[0]];save();open(highlight);}));panel.append(a);}
 const label=node('label','',tr(ui.theory));const field=node('textarea');field.rows=3;field.maxLength=2000;field.value=state.theory||'';field.oninput=()=>{state.theory=field.value;save();};label.append(field);panel.append(label);panel.querySelector('button').focus();}
-function tick(){journal.textContent='▤ '+tr(ui.journal);journal.disabled=!allowed();const r=nearest();near.hidden=!r||R.mysteryOpen; if(r)near.textContent='◇ '+tr(ui.inspect);}
+function tick(){const label='▤ '+tr(ui.journal)+' · '+state.found.length;if(journal.textContent!==label)journal.textContent=label;journal.disabled=!allowed();const r=nearest();near.hidden=!r||R.mysteryOpen;if(r){const label='◇ '+tr(ui.inspect);if(near.textContent!==label)near.textContent=label;}}
 return {tick,close,get open(){return !panel.hidden;}};
 }
 window.CityMystery={mount,rows};
