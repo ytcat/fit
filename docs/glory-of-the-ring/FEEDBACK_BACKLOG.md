@@ -1531,3 +1531,12 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **What changed** New `dock-workers.js` builds the Docks crowd and container-top crews: rounded lofted bodies and heads, 8 species, 7 work outfits, 3 builds, hats, gloves, ear defenders, cups, phones. Only the Docks style uses it; other venues unchanged. Also used by the `dream_docks` films (same set).
 - **Evidence** `tests/dock-workers.test.cjs`, arena-crowd, arena-sets, docks-films, ringless-venues, offline-version-match pass. `qa/dock-crew/before-close.webp`, `after-close.webp`, `after-lineup.webp`; `node qa/dock-crew/film.cjs <port>` runs the films with no page errors.
 - **Known limits** Second ring and container crews use the lowest detail level (triangle budget); open hands are still simple shapes.
+
+### GOTR-0171 — Realistic town people for every background figure
+
+- **Reported** 2026-12-09 by the owner: "continue with rest of not main figures in all the game in the same style. Remember there are business people, moms kids, criminals, neighborhood teenagers, skaters, shop owners, market sellers, streets cleaners, builders, cops, and more"; then "different sizes, smaller, taller, fat, skinny, muscular, old and gray", "don't make them strange, invest in realism and quality", "add them to the arena crowds and fair too", "finish all, investigate the game if some additional are missing".
+- **Status** IN PROGRESS. Code on `claude/kind-wright-xjli0v` (`415ba30e`, `937a718d`, `6abab9bd`, `30dc13bc`), switched off until the pictures ship; see [checkpoint](../checkpoints/town-crew.md).
+- **What changed** `town-crew.js` (20 walking/standing people) and `dock-crew.js` TownCrowd (16 cheering grown-ups) replace the modelled walkers, market crowds, arena standing crowds, ringside fans, fair families and staff, stall keepers and pub people.
+- **Evidence** `tests/town-crew.test.cjs`, `tests/town-crowd.test.cjs` and the listed regression tests pass.
+- **Known limits** Seated crowds, bus occupants, dog walkers and the shore angler keep their models (cards are standing poses only).
+
