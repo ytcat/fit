@@ -17,8 +17,9 @@ function read(probe){
   }
   const stage=document.getElementById('stageContainer'),S=stage.getBoundingClientRect();
   const selectors={objective:'#advGoal',text:'#advGoal .adv-goal-text',quit:'#advGoal .adv-goal-quit',guide:'.fp-guard-tip',
-    band:'#storyFightHud .story-fight-guide', round:'#fightHud',clock:'#fightHud .fight-hud-clock',announcement:'.bout-announcement',pad:'#fighterPad .fp-dpad',guard:'#fighterPad [data-pad=guard]',
-    straight:'#fighterPad [data-pad=jab]',pause:'#playBtn',lock:'#camLock',auto:'#gameModes .gm-tool-auto',station:'#gameModes .gm-tool-station',options:'#gameModes .gm-fab'};
+    band:'#storyFightHud .story-fight-guide', round:'#fightHud',clock:'#fightHud .fight-hud-clock',announcement:'.bout-announcement',pad:'#fighterPad .fp-dpad',high:'#fighterPad [data-dir=up]',low:'#fighterPad [data-dir=down]',
+    left:'#fighterPad [data-dir=left]',right:'#fighterPad [data-dir=right]',jab:'#fighterPad [data-pad=jab]',
+    cross:'#fighterPad [data-pad=cross]',hook:'#fighterPad [data-pad=hook]',uppercut:'#fighterPad [data-pad=uppercut]',pause:'#playBtn',lock:'#camLock',auto:'#gameModes .gm-tool-auto',station:'#gameModes .gm-tool-station',options:'#gameModes .gm-fab'};
   const data=Object.fromEntries(Object.entries(selectors).map(([id,selector])=>{
     const el=document.querySelector(selector);
     if(!el||el.hidden||!el.checkVisibility({checkVisibilityCSS:true}))return [id,null];
@@ -28,7 +29,7 @@ function read(probe){
   }));
   const cross=(a,b)=>!!(a&&b&&a.b[0]<b.b[0]+b.b[2]-.6&&a.b[0]+a.b[2]>b.b[0]+.6&&a.b[1]<b.b[1]+b.b[3]-.6&&a.b[1]+a.b[3]>b.b[1]+.6);
   const hit=[];
-  for(const label of ['objective','guide','announcement'])for(const other of ['round','auto','station','options','pad','guard','straight','pause','lock'])
+  for(const label of ['objective','guide','announcement'])for(const other of ['round','auto','station','options','pad','jab','cross','hook','uppercut','pause','lock'])
     if(cross(data[label],data[other]))hit.push([label,other]);
   for(const label of ['guide','announcement'])if(cross(data[label],data.objective))hit.push([label,'objective']);
   const match=app.engine.arena.fightView.match;
@@ -90,7 +91,7 @@ function read(probe){
    console.log(variant,'forced display of exact guard opening state');
    await p.waitForFunction(()=>app.engine.arena.fightView.match.phase==='round'&&document.querySelector('.fp-guard-tip')?.checkVisibility({checkVisibilityCSS:true}),null,{timeout:18000,polling:200});
    const start=await p.evaluate(read,{lang:'en'});
-   assert.match(start.data.guide?.text||'',/Hold Guard/,JSON.stringify(start));
+   assert.match(start.data.guide?.text||'',variant==='before'?/Hold Guard/:/Hold ↑ to block/,JSON.stringify(start));
    assert.match(start.data.objective?.text||'',/Box one round with Brick/);
    const shot=async (name,guide=true)=>{
      if(guide)await p.evaluate(()=>{clearInterval(window.__hudTipCapture);fighterPad.guardTip(true);window.__hudTipCapture=setInterval(()=>fighterPad.guardTip(true),1100);});
@@ -105,12 +106,14 @@ function read(probe){
      await p.close();continue;
    }
    assert.deepEqual(start.hit,[]);
-   const guard=await p.locator('#fighterPad [data-pad=guard]').boundingBox(),session=await p.context().newCDPSession(p);
+   const guard=await p.locator('#fighterPad [data-dir=up]').boundingBox(),session=await p.context().newCDPSession(p);
+   assert.ok(guard&&start.data.high?.hit&&start.data.low?.hit,'both directional guards are visible and tappable');
+   const logAt=await p.evaluate(()=>fighterPad.log.length);
    const x=guard.x+guard.width/2,y=guard.y+guard.height/2;
    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:42}]});
    await p.waitForTimeout(220);
    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-   const realGuard=await p.evaluate(()=>fighterPad.log.filter(o=>o.control==='guard'||o.input==='guard').length);
+   const realGuard=await p.evaluate(at=>fighterPad.log.slice(at).filter(o=>o.control==='up'&&o.id==='high_guard'&&o.ok).length,logAt);
    assert.ok(realGuard>0,'real touch Guard reaches normal pad input');
    const rows=[];
    for(const [w,h] of [[393,852],[375,667],[320,568]])for(const lang of ['en','he','ru']){
@@ -124,7 +127,7 @@ function read(probe){
      const upper=tip.data.round.b[1]+tip.data.round.b[3];
      assert.ok(tip.data.objective.b[1]>upper+2,'goal starts below actual clock');
      assert.ok(tip.data.guide.b[1]>=tip.data.objective.b[1]+tip.data.objective.b[3]+1,'guide lives on a different row');
-     assert.ok(tip.data.options.hit&&tip.data.station.hit&&tip.data.auto.hit&&tip.data.guard.hit&&tip.data.straight.hit,'all controls remain hit-testable');
+     assert.ok(['options','station','auto','high','low','left','right','jab','cross','hook','uppercut'].every(key=>tip.data[key]?.hit),'all controls remain hit-testable');
      assert.ok(tip.data.guide.b[0]+tip.data.guide.b[2]<tip.data.auto.b[0]-2);
      if((w===393&&lang==='he')||(w===375&&lang==='ru'))await shot(`after-${lang}-${w}x${h}-guide`);
      // Drive the real presentation at an exact last-seconds state, with no
@@ -161,7 +164,7 @@ function read(probe){
    assert.deepEqual(normal,{tools:true,guide:'stageContainer',announcement:'stageContainer'});
    assert.deepEqual(errors,[]);
    fs.writeFileSync(path.join(out,'after.json'),JSON.stringify({start,realGuard,rows,pause:paused,options,normal,errors},null,2)+'\n');
-   console.log('PASS actual First Brick objective button, real Guard touch, 9 mobile language/layout pairs, countdown, pause/options and real goal dismiss');
+   console.log('PASS actual First Brick objective button, real high-guard touch, 9 mobile language/layout pairs, countdown, pause/options and real goal dismiss');
    await p.close();
   }
  }finally{await browser?.close();s.close();}
