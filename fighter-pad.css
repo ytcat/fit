@@ -58,8 +58,8 @@
 .fp-btn[data-pad=uppercut]{width:calc(56px*var(--u));height:calc(56px*var(--u));right:calc(60px*var(--u));bottom:calc(66px*var(--u))}
 /* Each punch button has its own colour, the same as the coach's combo chips (adventure/story/story.css .adv-call-*):
    Straight red (filled), Hook orange, Uppercut yellow (ring, pressed fill and glow). */
-.fp-btn[data-pad=hook]{--fp-c:#ff8a1f;--fp-c2:#c45a00;--fp-line:rgb(255 138 31/.7)}
-.fp-btn[data-pad=uppercut]{--fp-c:#f5c02e;--fp-c2:#b07d00;--fp-line:rgb(245 192 46/.7)}
+.fp-btn[data-pad=hook]{--fp-c:#ff9f45;--fp-c2:#c45a00;--fp-line:rgb(255 138 31/.7)}
+.fp-btn[data-pad=uppercut]{--fp-c:#ffcf57;--fp-c2:#b07d00;--fp-line:rgb(245 192 46/.7)}
 .fp-btn[data-pad=hook],.fp-btn[data-pad=uppercut]{box-shadow:inset 0 0 0 calc(2.5px*var(--u)) var(--fp-line),inset 0 2px 1px rgb(255 255 255/.12),inset 0 -5px 10px rgb(0 0 0/.4),0 calc(6px*var(--u)) calc(16px*var(--u)) rgb(0 0 0/.5)}
 .fp-btn[data-pad=guard]{width:calc(56px*var(--u));height:calc(56px*var(--u));right:calc(3.5px*var(--u));bottom:calc(82.5px*var(--u));font-size:calc(10px*var(--u));gap:calc(1px*var(--u));
  box-shadow:inset 0 0 0 calc(2px*var(--u)) var(--gr-info-line,rgb(59 130 246/.55)),inset 0 2px 1px rgb(255 255 255/.12),inset 0 -5px 10px rgb(0 0 0/.4),0 calc(6px*var(--u)) calc(16px*var(--u)) rgb(0 0 0/.5)}
@@ -146,3 +146,293 @@ body.fighter-pad-on[data-fighter-pad=portrait] #burstTip,body.fighter-pad-on[dat
 .fp-btn[data-pad=hook]:not([data-pressed=true]) .fp-hands i[data-hand],.fp-btn[data-pad=uppercut]:not([data-pressed=true]) .fp-hands i[data-hand]{--gr-accent-text:var(--fp-c)}
 /* Slip (up) and Duck (down) are the defences: blue like their combo chips and the pressed D-pad */
 .fp-arrow[data-dir=up]:not([data-pressed=true]) .fp-ink svg,.fp-arrow[data-dir=down]:not([data-pressed=true]) .fp-ink svg,.fp-arrow[data-dir=up]:not([data-pressed=true]) .fp-cap,.fp-arrow[data-dir=down]:not([data-pressed=true]) .fp-cap{color:#5b9bff}
+
+/* One cast-metal directional cross, and four backlit physical punches.
+   Keep the real hit targets independent of the lighting and shell. */
+.fp-btn[hidden]{display:none}
+.fp-strike-face,.fp-strike-ink{display:contents}
+.fp-frame,.fp-fist{display:none}
+.fighter-pad[data-split=true]{
+ --cluster:max(143px,calc(156px*var(--u)));
+ --punch-size:max(52px,calc(59px*var(--u)));
+ --diamond-size:calc(.984*var(--cluster));
+ --burst-size:max(48px,calc(60px*var(--u)));
+
+}
+.fighter-pad[data-split=true] :is(.fp-dpad,.fp-arc){
+ width:var(--cluster);height:var(--cluster);border:0;border-radius:0;background:none;box-shadow:none;
+}
+.fighter-pad[data-split=true] .fp-dpad{pointer-events:none}
+.fighter-pad[data-split=true] .fp-arc{width:var(--diamond-size);height:var(--diamond-size)}
+.fighter-pad[data-split=true] .fp-dpad::before,.fighter-pad[data-split=true] .fp-hub{display:none}
+.fighter-pad[data-split=true] .fp-frame{display:block;position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;filter:drop-shadow(0 3px 1px #0e1012) drop-shadow(0 6px 6px #000b)}
+.fighter-pad[data-split=true] :is(.fp-face,.fp-strike-face){position:absolute;inset:0;display:block;transform:none}
+.fighter-pad[data-split=true] .fp-face .fp-arrow{
+ --turn:0deg;position:absolute;inset:auto;display:block;pointer-events:auto;
+ box-sizing:border-box;width:36%;height:36%;margin:0;padding:0;border:1px solid #969da1;
+ background:linear-gradient(151deg,#aeb6b8 -8%,#515a60 28%,#343c42 45%,#202629 80%,#737e83);
+ box-shadow:inset 0 0 0 1px #1e2426,inset 0 1px 2px #e6ebedab,0 3px 2px #07090a,0 5px 5px #090a0bd9;
+ border-radius:21%;transition:filter .10s,box-shadow .10s,color .10s;color:#ffe0a6;
+}
+.fighter-pad[data-split=true] .fp-face .fp-arrow::before{
+ content:"";position:absolute;inset:7%;
+ background:repeating-linear-gradient(142deg,#f9f8e71e 0 1px,#15191b1a 1px 3px),linear-gradient(150deg,#444b50,#262e32 52%,#111619);
+ box-shadow:inset 0 0 0 1px #71777a,inset 0 3px 3px #000e;
+ clip-path:polygon(13% 0,87% 0,100% 14%,100% 73%,50% 100%,0 73%,0 14%);
+ transform:rotate(var(--turn));pointer-events:none;
+}
+.fighter-pad[data-split=true] .fp-face [data-dir=up]{top:1.6%;left:50%;translate:-50% 0}
+.fighter-pad[data-split=true] .fp-face [data-dir=right]{--turn:90deg;right:1.6%;top:50%;translate:0 -50%}
+.fighter-pad[data-split=true] .fp-face [data-dir=left]{--turn:-90deg;left:1.6%;top:50%;translate:0 -50%}
+.fighter-pad[data-split=true] .fp-face [data-dir=down]{--turn:180deg;bottom:1.6%;left:50%;translate:-50% 0}
+.fighter-pad[data-split=true] .fp-face .fp-ink{transform:translate(-50%,-50%);flex-direction:column;gap:0;top:48%}
+.fighter-pad[data-split=true] .fp-face .fp-ink svg{
+ width:calc(29px*var(--u));height:calc(26px*var(--u));color:#ffe0a6;filter:drop-shadow(0 0 1px #fff4bd) drop-shadow(0 0 3px #ff9a434f);
+}
+.fighter-pad[data-split=true] .fp-face .fp-ink .fp-cap{color:#ecece4;font-size:max(8px,calc(8.5px*var(--u)));letter-spacing:.025em;line-height:1}
+.fighter-pad[data-split=true] .fp-face .fp-arrow[data-pressed=true]{filter:brightness(1.34);box-shadow:inset 0 1px 6px #110d09,0 1px 2px #000,0 0 7px #ffae57b5}
+.fighter-pad[data-split=true] .fp-face .fp-arrow[data-blocked=true]{outline:1.5px solid #ffe2a8;box-shadow:0 0 11px #ffd176}
+.fighter-pad[data-split=true] .fp-dpad[data-dir]{transform:none}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=jab]{left:50%;top:0;translate:-50% 0;--fp-c:#67e7f2;--fp-dark:#174b54}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=hook]{left:0;right:auto;bottom:auto;top:50%;translate:0 -50%;--fp-c:#ff6e64;--fp-dark:#612426}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=cross]{right:0;top:50%;translate:0 -50%;--fp-c:#ffbc5f;--fp-dark:#583618}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=uppercut]{left:50%;right:auto;bottom:0;translate:-50% 0;--fp-c:#b98cff;--fp-dark:#41256b}
+.fighter-pad[data-split=true] :is(.fp-strike-face .fp-btn,.fp-burst-between .burst-control):not([hidden]){
+ display:block;position:absolute;width:var(--punch-size);height:var(--punch-size);margin:0;padding:0;box-sizing:border-box;
+ border-radius:50%;border:1px solid #82898e;color:var(--fp-c);isolation:isolate;
+ background:conic-gradient(from 13deg,#8b9395,#303638 19%,#535a5c 28%,#16191b 48%,#343c3e 68%,#929b9d 82%,#d1d6d5 92%,#8b9395);
+ box-shadow:0 3px 0 #111515,0 6px 8px #000c,inset 0 0 0 1.5px #242b2e;
+ touch-action:none;
+}
+.fighter-pad[data-split=true] :is(.fp-strike-face .fp-btn,.fp-burst-between .burst-control):not([hidden])::before,
+.fighter-pad[data-split=true] :is(.fp-strike-face .fp-btn,.fp-burst-between .burst-control):not([hidden])::after{
+ content:"";position:absolute;border-radius:50%;pointer-events:none;
+}
+.fighter-pad[data-split=true] :is(.fp-strike-face .fp-btn,.fp-burst-between .burst-control):not([hidden])::before{
+ inset:6%;z-index:-1;
+ background:repeating-conic-gradient(#394044 0 3.5deg,#1c2226 3.5deg 7deg);
+ box-shadow:inset 0 0 0 .8px #0a0c0e,0 1px 2px #000;
+}
+.fighter-pad[data-split=true] :is(.fp-strike-face .fp-btn,.fp-burst-between .burst-control):not([hidden])::after{
+ inset:12%;z-index:-1;
+ background:radial-gradient(ellipse at 32% 13%,#aebcc759,transparent 45%),linear-gradient(155deg,#252d32,#161c21 49%,var(--fp-dark));
+ box-shadow:inset 0 0 0 1px var(--fp-c),inset 0 2px 6px #030607,0 0 3px var(--fp-c),0 0 0 2.5px #1b2225;
+}
+.fighter-pad[data-split=true] .fp-strike-face .fp-btn:is([data-pressed=true],[data-active=true]):not([hidden]){
+ filter:brightness(1.24);box-shadow:0 1px 0 #111515,inset 0 0 0 1.5px #242b2e,0 0 10px var(--fp-c);
+}
+.fighter-pad[data-split=true] .fp-strike-face .fp-btn[data-pressed=true]{transform:scale(.965)}
+.fighter-pad[data-split=true] .fp-strike-ink{
+ display:flex;position:absolute;inset:12%;align-items:center;justify-content:center;flex-direction:column;gap:0;pointer-events:none;
+}
+.fighter-pad[data-split=true] .fp-fist{
+ display:block;width:85%;height:60%;flex:none;transform:translateY(1px);
+ filter:drop-shadow(0 0 2px currentColor);
+}
+.fighter-pad[data-split=true] .fp-fist-trail{opacity:.76;stroke-width:1.55}
+.fighter-pad[data-split=true] .fp-strike-ink .fp-label{
+ max-width:100%;color:#fbfbfa;font-size:max(10px,calc(11px*var(--u)));font-weight:820;line-height:1;letter-spacing:-.02em;text-shadow:0 1px 2px #07080a;
+}
+.fighter-pad[data-split=true] .fp-strike-ink .fp-hands{position:absolute;bottom:0;gap:3px}
+.fighter-pad[data-split=true] .fp-strike-ink .fp-hands i{width:3px;height:3px;--gr-accent-text:var(--fp-c)}
+.fighter-pad[data-split=true] .fp-strike-ink .fp-key{position:absolute;top:-3px;right:-5px;min-width:12px;height:12px;font-size:8px;line-height:10px;opacity:.8}
+.fighter-pad[data-split=true] :is(.fp-face .fp-arrow,.fp-strike-face .fp-btn):focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media (max-width:530px) and (orientation:portrait){
+ .fighter-pad[data-split=true] .fp-skills{position:absolute;right:0;bottom:calc(var(--diamond-size) + 7px);transform:translateX(-52px)}
+}
+@media (prefers-reduced-motion:reduce){.fighter-pad[data-split=true] .fp-face .fp-arrow{transition:none}}
+/* At 320px the stage already has its own margin. Reclaim a few side
+   pixels, rather than reducing finger targets or the gap between groups. */
+@media (max-width:350px) and (orientation:portrait){
+ .fighter-pad[data-split=true] .fp-left{left:calc(4px + env(safe-area-inset-left,0px))}
+ .fighter-pad[data-split=true] .fp-right{right:calc(3px + env(safe-area-inset-right,0px))}
+}
+/* A 320px-tall landscape puts the new top punch in the old quick-tools
+   row. Dock those secondary controls above the LEFT cluster on this view.
+   Leave the story/training HUD-owned tool groups where their own grid fits. */
+body.fighter-pad-on[data-fighter-pad=short] #gameModes:not(.gm-story-fight-layout):not(.gm-training-layout){
+ left:calc(110px + env(safe-area-inset-left,0px))!important;right:auto!important;
+}
+body.fighter-pad-on[data-fighter-pad=short] :is(.ringside-playback,.camera-lock-toggle){
+ bottom:calc(var(--fp-sys-bottom,170px) - 5px);
+}
+body.fighter-pad-on[data-fighter-pad=short] .camera-lock-toggle{right:calc(62px + env(safe-area-inset-right,0px))}
+/* Clip the inboard key corners, in the same direction as the swept steel
+   tracks, so the four amber diagonal accents remain exposed. */
+.fighter-pad[data-split=true] .fp-face [data-dir=up]{clip-path:polygon(0 11%,11% 0,89% 0,100% 11%,100% 61%,66% 100%,34% 100%,0 61%)}
+.fighter-pad[data-split=true] .fp-face [data-dir=right]{clip-path:polygon(39% 0,89% 0,100% 11%,100% 89%,89% 100%,39% 100%,0 66%,0 34%)}
+.fighter-pad[data-split=true] .fp-face [data-dir=down]{clip-path:polygon(34% 0,66% 0,100% 39%,100% 89%,89% 100%,11% 100%,0 89%,0 39%)}
+.fighter-pad[data-split=true] .fp-face [data-dir=left]{clip-path:polygon(11% 0,61% 0,100% 34%,100% 66%,61% 100%,11% 100%,0 89%,0 11%)}
+.fighter-pad .fp-burst-between{display:none}
+.fighter-pad[data-split=true] .fp-burst-between[data-placement=between]{
+ display:block;position:absolute;left:var(--burst-x,50%);bottom:var(--burst-from-bottom,32px);
+ width:var(--burst-size);height:var(--burst-size);translate:-50% 50%;z-index:1;
+}
+.fighter-pad[data-split=true] .fp-burst-between .burst-control:not([hidden]){
+ --fp-c:#9af7c4;--fp-dark:#245242;
+ display:flex;position:relative;inset:auto;width:100%;height:100%;
+ padding:0;gap:0;flex-direction:column;align-items:center;justify-content:center;line-height:1;
+}
+.fighter-pad[data-split=true] .fp-burst-between .burst-control:not([hidden])::after{
+ background:radial-gradient(ellipse at 29% 15%,#aebcc759,transparent 58%),linear-gradient(155deg,#252d32,#161c21 49%,var(--fp-dark));
+ box-shadow:inset 0 0 0 .8px #8faba2,0 0 0 2.5px #1b2225;
+}
+.fighter-pad[data-split=true] .fp-burst-between .burst-meter{
+ position:absolute;inset:12%;width:auto;height:auto;
+ background:conic-gradient(var(--fp-c) calc(var(--burst-fill)*1turn),transparent 0);
+ mask:radial-gradient(circle,#000 0);isolation:isolate;
+}
+.fighter-pad[data-split=true] .fp-burst-between .burst-meter::before{
+ inset:2px;background:radial-gradient(ellipse at 30% 9%,#728b8959,transparent 52%),linear-gradient(155deg,#252d32,#161c21 50%,var(--fp-dark));
+}
+.fighter-pad[data-split=true] .fp-burst-between .burst-meter svg{
+ width:44%;height:44%;color:var(--fp-c);filter:drop-shadow(0 0 2px var(--fp-dark));transform:translateY(-3px);
+}
+.fighter-pad[data-split=true] .fp-burst-between .burst-control:not([data-state=ready]):not([data-state=active]) .burst-meter svg{color:#c1d5ce}
+.fighter-pad[data-split=true] .fp-burst-between .burst-control:is([data-state=ready],[data-state=active])::after{
+ box-shadow:inset 0 0 0 .8px var(--fp-c),0 0 6px var(--fp-c),0 0 0 2px #1b2225;
+}
+.fighter-pad[data-split=true] .fp-burst-between .burst-caption{display:none}
+.fighter-pad[data-split=true] .fp-burst-between .burst-name{
+ display:block;position:absolute;bottom:19%;left:0;right:0;text-align:center;
+ color:#f8fffb;font-size:max(9px,calc(10px*var(--u)));font-weight:820;text-shadow:0 1px 2px #08130d;
+}
+/* The text status is still present for assistive technology; its old
+   bottom-center visual badge would sit directly on the Burst control. */
+body.fighter-pad-on.fp-burst-middle #manualStatus{
+ display:block;width:1px;height:1px;overflow:hidden;padding:0;clip-path:inset(50%);white-space:nowrap;pointer-events:none;
+}
+.fighter-pad[data-split=true] .fp-strike-ink .fp-label{width:max-content;max-width:calc(100% + 8px);text-align:center}
+
+/* Reviewed steel keycaps and engraved legends. */
+.fighter-pad[data-split=true] .fp-frame{
+ filter:drop-shadow(0 2px 0 #090e14) drop-shadow(0 5px 0 #05070a) drop-shadow(0 8px 7px #020508bf);
+}
+.fighter-pad[data-split=true] .fp-face .fp-arrow:not([data-pressed=true]){
+ background:linear-gradient(145deg,#e1edf0 -6%,#8c9ca3 10%,#4b5961 32%,#313b43 48%,#151f27 78%,#687e88 104%)!important;
+ border-color:#a9bdc6!important;
+ box-shadow:inset 1px 2px 1.5px #f4ffffd1,inset -2px -3px 1px #172027,0 1px #26333d,0 3px #151c26,0 5px 0 #080f18,0 8px 8px #03070be3!important;
+}
+.fighter-pad[data-split=true] .fp-face .fp-arrow::before{
+ background:radial-gradient(ellipse at 29% 15%,#64828c65 0,transparent 58%),repeating-linear-gradient(142deg,#c7e7ec26 0 1px,#14212a12 1px 3px),linear-gradient(150deg,#52646f,#273640 49%,#101a23 100%)!important;
+ box-shadow:inset 0 0 0 1px #85949c,inset 0 -3px 3px #071016,inset 0 1px 1px #bfdae394!important;
+}
+.fighter-pad[data-split=true] .fp-face .fp-ink svg{
+ filter:drop-shadow(0 2px 1px #160e04) drop-shadow(0 0 3px #ffae6685)!important;
+}
+.fighter-pad[data-split=true] .fp-strike-face .fp-btn:not([hidden]){
+ background:conic-gradient(from 13deg,#abb9c2,#516473 19%,#45505a 26%,#131c25 44%,#2c3d4a 68%,#bdced7 83%,#eff8fb 92%,#abb9c2)!important;
+ border-color:#b3c4ce!important;
+ box-shadow:inset 0 1px 1px #fff9,inset 0 -2px 1px #14212c,0 2px #435564,0 4px #1c2a38,0 6px #0a111a,0 9px 10px #02060bc9!important;
+}
+.fighter-pad[data-split=true] .fp-strike-face .fp-btn:not([hidden])::before{
+ inset:6.5%!important;
+ background:repeating-conic-gradient(#4c616d 0 2deg,#263a44 2deg 5deg)!important;
+ box-shadow:inset 0 0 0 1px #14222b,inset 0 1px 2px #dceef080,inset 0 -2px 2px #08131b!important;
+}
+.fighter-pad[data-split=true] .fp-strike-face .fp-btn:not([hidden])::after{
+ inset:14%!important;
+ background:radial-gradient(ellipse at 32% 13%,#d1e6f67d 0,transparent 42%),radial-gradient(ellipse at 55% 83%,var(--fp-dark),transparent 74%),linear-gradient(150deg,#354957,#131f2a 66%,#182c37)!important;
+ box-shadow:inset 0 0 0 1.25px var(--fp-c),inset 0 -2px 5px #040a11,0 0 3px var(--fp-c),0 0 0 2px #1b2b35!important;
+}
+.fighter-pad[data-split=true] .fp-fist{
+ filter:drop-shadow(0 2px 1px #070d15) drop-shadow(0 0 2px currentColor)!important;
+}
+body.fighter-pad-on.fp-burst-middle :is(button#camLock,button#playBtn,.ringside-playback button){
+ background:linear-gradient(150deg,#667a89 0%,#263744 35%,#101b25 72%,#283e4f)!important;
+ border:1px solid #6f8796!important;
+ box-shadow:inset 1px 2px 2px #d8f6ff72,inset -1px -2px 3px #060e18,0 3px 0 #09151f,0 6px 6px #02060a9c!important;
+}
+/* Laser-etched inner action plates, entirely inside each round keycap. */
+.fighter-pad[data-split=true] .fp-strike-ink{
+ inset:10%!important;overflow:visible!important;
+}
+.fighter-pad[data-split=true] .fp-strike-ink .fp-fist{
+ position:absolute!important;left:8%!important;top:3%!important;width:84%!important;height:60%!important;
+ transform:none!important;
+}
+.fighter-pad[data-split=true] .fp-strike-ink .fp-label{
+ position:absolute!important;left:50%!important;bottom:5%!important;transform:translateX(-50%)!important;
+ display:block!important;width:max-content!important;max-width:none!important;min-width:28px!important;padding:1px 3px 1.15px!important;
+ overflow:visible!important;white-space:nowrap!important;text-overflow:clip!important;border-radius:3px!important;
+ margin:0!important;box-sizing:border-box!important;text-align:center!important;
+ background:linear-gradient(180deg,#0d1822 4%,#233341 90%)!important;
+ box-shadow:inset 0 1px 1px #050b12,0 .65px 0 color-mix(in srgb,var(--fp-c),transparent 40%)!important;
+ color:#f6fcff!important;font-family:"DejaVu Sans Condensed","Arial",sans-serif!important;font-size:var(--fp-fit-label,9.1px)!important;
+ font-weight:800!important;line-height:1.04!important;letter-spacing:.25px!important;text-transform:uppercase!important;
+ text-shadow:0 .6px 1px #03070a!important;
+}
+.fighter-pad[data-split=true] [data-pad=uppercut] .fp-label{
+ font-size:var(--fp-fit-label,7.55px)!important;letter-spacing:.03px!important;padding-inline:1.65px!important;
+}
+.fighter-pad[data-split=true] .fp-strike-ink .fp-hands{bottom:-2%!important}
+.fighter-pad[data-split=true] .fp-face .fp-ink{top:46%!important;gap:1px!important}
+.fighter-pad[data-split=true] .fp-face .fp-ink svg{height:calc(23px*var(--u))!important}
+.fighter-pad[data-split=true] .fp-face .fp-ink .fp-cap{
+ display:block!important;box-sizing:border-box!important;text-align:center!important;min-width:25px!important;padding:1px 3px!important;
+ border-radius:3px!important;overflow:visible!important;text-transform:uppercase!important;
+ background:linear-gradient(180deg,#101820,#303c41)!important;box-shadow:inset 0 1px 1px #090e14,0 .7px 0 #b8a48f78!important;
+ font-family:"DejaVu Sans Condensed","Arial",sans-serif!important;font-size:7.8px!important;line-height:1.06!important;letter-spacing:.3px!important;color:#fff4dd!important;
+}
+/* Lateral travel is iced steel; amber still identifies defensive directions. */
+.fighter-pad[data-split=true] .fp-face .fp-arrow:is([data-dir=left],[data-dir=right]):not([data-pressed=true]){
+ background:linear-gradient(145deg,#d9f3ff -6%,#80a1b9 10%,#45637b 32%,#2d4459 48%,#151f2b 78%,#678fa9 104%)!important;
+ border-color:#a1c9e2!important;
+ box-shadow:inset 1px 2px 1.5px #f4ffffd1,inset -2px -3px 1px #172536,0 1px #344c63,0 3px #1a2a3c,0 5px 0 #080f18,0 8px 8px #03070be3!important;
+}
+.fighter-pad[data-split=true] .fp-face .fp-arrow:is([data-dir=left],[data-dir=right])::before{
+ background:radial-gradient(ellipse at 29% 15%,#7fbae374 0,transparent 58%),repeating-linear-gradient(142deg,#b3d9fa32 0 1px,#14212a12 1px 3px),linear-gradient(150deg,#4c667d,#263a4d 49%,#101b2a 100%)!important;
+ box-shadow:inset 0 0 0 1px #92b3ca,inset 0 -3px 3px #071016,inset 0 1px 1px #bfdae394!important;
+}
+.fighter-pad[data-split=true] .fp-face .fp-arrow:is([data-dir=left],[data-dir=right]) .fp-ink svg{
+ color:#a0ddff!important;filter:drop-shadow(0 1px 0 #07152a) drop-shadow(0 0 2px #8bd1ff) drop-shadow(0 0 3px #448affb8)!important;
+}
+.fighter-pad[data-split=true] .fp-face .fp-arrow:is([data-dir=left],[data-dir=right]) .fp-ink .fp-cap{
+ color:#e7f6ff!important;background:linear-gradient(180deg,#0d1828,#263e52)!important;
+ box-shadow:inset 0 1px 1px #070d18,0 .7px 0 #90c6dd9c!important;
+}
+/* Lateral and punch labels share the same type. */
+.fighter-pad[data-split=true] .fp-face .fp-arrow:is([data-dir=left],[data-dir=right]) .fp-ink .fp-cap{
+ font-family:"DejaVu Sans Condensed","Arial",sans-serif!important;font-size:var(--fp-fit-label,9.1px)!important;
+ font-weight:800!important;line-height:1.04!important;letter-spacing:.25px!important;
+ white-space:nowrap!important;width:max-content!important;max-width:none!important;
+}
+
+/* The approved pair is mounted on the existing live buttons, not a clickable
+   duplicate or a screenshot overlay. On very narrow stages leave the original
+   native controls in place rather than reducing or overlapping their hit areas. */
+.fp-special-art,.fp-special-charge{display:none}
+.fighter-pad[data-special=stack] .fp-finisher:not([hidden]),
+.fighter-pad[data-special=stack] .fp-burst-between .burst-control:not([hidden]){
+ display:block;position:absolute;isolation:isolate;width:var(--fp-special-w);height:var(--fp-special-h);
+ min-width:0;max-width:none;min-height:44px;margin:0;padding:0;border:0;border-radius:0;
+ background:none;box-shadow:none;pointer-events:auto;
+}
+.fighter-pad[data-special=stack] .fp-finisher:not([hidden]){
+ left:var(--fp-special-x);bottom:var(--fp-fin-bottom);translate:-50% 0;
+ filter:drop-shadow(0 3px 2px #030912e6) drop-shadow(0 4px 5px #071522a6);
+ clip-path:polygon(2% 2%,98% 2%,100% 10%,100% 43%,72% 45%,73% 68%,64% 98%,36% 98%,27% 68%,28% 45%,0 43%,0 10%);
+}
+.fighter-pad[data-special=stack] .fp-burst-between .burst-control:not([hidden]){
+ inset:auto;left:50%;bottom:var(--fp-burst-offset);translate:-50% 0;
+ filter:drop-shadow(0 3px 2px #030912e6) drop-shadow(0 4px 5px #071522a6);
+ clip-path:polygon(36% 2%,64% 2%,73% 32%,72% 55%,100% 57%,100% 90%,98% 98%,2% 98%,0 90%,0 57%,28% 55%,27% 32%);
+}
+.fighter-pad[data-special=stack] .fp-finisher :is(.fp-finisher-name,.fp-key),
+.fighter-pad[data-special=stack] .fp-burst-between .burst-control :is(.burst-name,.burst-meter,.burst-caption),
+.fighter-pad[data-special=stack] .fp-burst-between .burst-control:not([hidden])::before,
+.fighter-pad[data-special=stack] .fp-burst-between .burst-control:not([hidden])::after{display:none}
+.fighter-pad[data-special=stack] .fp-special-art{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.fighter-pad[data-special=stack] .fp-special-art svg{display:block;width:100%;height:100%}
+.fighter-pad[data-special=stack] :is(.fp-finisher,.fp-burst-between .burst-control):is(:focus-visible,:active) .fp-special-art{filter:brightness(1.33)}
+.fighter-pad[data-special=stack] .fp-finisher:disabled{opacity:.68}
+.fighter-pad[data-special=stack] .fp-finisher[data-lit=true]:active{transform:none}
+.fighter-pad[data-special=stack] .fp-burst-between .fp-special-charge{
+ display:block;position:absolute;left:15%;bottom:10%;width:70%;height:2px;pointer-events:none;
+ background:linear-gradient(to right,#71e6af calc(var(--burst-fill)*100%),#5688764f 0);opacity:.85;
+}
+body.fp-special-stack .burst-tip:not([hidden]){
+ left:50%!important;bottom:calc(var(--fp-sys-bottom,170px) + 32px)!important;translate:-50% 0;
+ width:max-content;max-width:min(66vw,310px)!important;min-height:34px!important;text-align:center;justify-content:center;
+}
+body.fp-special-stack .burst-tip::after{display:none}

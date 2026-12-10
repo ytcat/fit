@@ -14,6 +14,9 @@
   'use strict';
   const L = (en, he, ru) => ({ en, he, ru });
   const COPY = {
+    mapUnavailable: L('Couldn’t load the city map.', 'לא הצלחנו לטעון את מפת העיר.', 'Не удалось загрузить карту города.'),
+    mapRetry: L('Retry city', 'לטעון שוב', 'Загрузить снова'),
+    mapBack: L('Back to menu', 'חזרה לתפריט', 'Назад в меню'),
     loading: L('Building the town…', 'בונים את העיר…', 'Строим город…'),
     failed: L('The city could not load on this device.', 'לא ניתן לטעון את העיר במכשיר הזה.', 'Не удалось загрузить город на этом устройстве.'),
     lost: L('The view stopped. Close and open the walk again.', 'התצוגה נעצרה. סגרו ופתחו שוב את ההליכה.', 'Изображение остановилось. Закройте и снова откройте прогулку.'),

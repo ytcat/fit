@@ -1471,6 +1471,8 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Owner feedback (2026-12-01):** The market destination opened the map and skipped the robbery film, and leaving the Fang fight returned to Home. The new-bag film with Pip also returned to Home. After the two-sided drill the game walked out of Bruno's gym although the next training remains there.
 - **Acceptance:** Arrival at Hazel → robbery film → Fang; once the bout/reward screen ends, remain on Adventure at the market, with Otto next on a win. After the new-bag film, enter the live drill. Continue from the drill into Fight Preparation without opening City or Home; a failed or skipped drill keeps Repeat available.
 
+- **Standalone transition verification, 2026-12-10:** [film recovery lab 6](../checkpoints/film-recovery-lab-6.md) reproduces and fixes two specific cinematic stalls on the private candidate. The opening can retry a hung script without finishing the story step; a non-opening graphics loss can reload without duplicating Otto’s bag purchase. Broader physical iPhone Safari / white-screen reports remain open. No publication.
+
 ### GOTR-0160 — Fair exits, sidewalk seams and bollards in walking paths
 - **Status:** Candidate, not released. [Checkpoint and reproducible checks](../checkpoints/fair-exits.md).
 - **Owner feedback (2026-12-01):** Uneven or interrupted pavers, an exit facing grass and a tree, and short lamps obstructing the middle of Fair paths.
@@ -1525,3 +1527,16 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Status:** READY FOR QA — Docks-only 2.22.35 candidate isolated from PR #145; not live.
 - **Scope:** Eight distinct dock workers, animated crowd reactions in both films and the bout. Preserve the procedural crew if the atlas is unavailable. Keep fighter and control changes out.
 - **Handoff:** [Dock crew](../checkpoints/dock-crew.md); verify on phone-size Chromium and report the physical-device limit.
+
+### GOTR-0171 — Tactile ring controls from the owner's reference
+- **Reported:** 2026-12-10; owner supplied a directional cross and punch diamond reference.
+- **Status:** READY FOR QA — owner-only review; not a public release.
+- **Acceptance:** One connected steel/gunmetal directional cross; amber arrows only for movement and guard. Punch diamond: cyan Jab at top, red Hook left, amber Cross right, purple Uppercut down. Large circular fist controls, useful gaps and accessible secondary buttons at phone sizes. No mirroring by language.
+- **Handoff:** [Tactile controller preview](../checkpoints/tactile-controls-preview.md).
+
+### GOTR-0172 — A stalled city map request can leave Continue at 0%
+
+- **Status:** Private candidate, verified native mobile Chromium Retry and Back. No deployment.
+- **Observed:** Native Home → Adventure → Continue stayed at 0% with no retry after holding the actual map script request. Not a confirmed cause of all white screens or a 30% CPU/GPU build stall.
+- **Acceptance:** Retry opens the same saved profile and city position; Back returns to the Main Menu without changing story/wallet/save. A stale partial map response is retriable and a concurrent lost context does not hide Back.
+- **Handoff:** [City Map Recovery lab 7](../checkpoints/city-map-recovery-lab-7.md).
