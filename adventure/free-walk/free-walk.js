@@ -549,8 +549,9 @@
     R.heard=new Set();
     d.append(host, viewTools, nav, routeHelp, pad, keysHint, lookPad, shop, back, thought, fairGate, fade, notice); document.body.append(d);
     d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.focus({ preventScroll: true });
-    d.addEventListener('cancel', ev => { ev.preventDefault(); if(R.fairChoiceOpen)answerFairChoice(false);else if(R.cityMap)hideCityMap(true);else close('map'); });
+    d.addEventListener('cancel', ev => { ev.preventDefault(); if(R.mysteryOpen)R.mystery?.close();else if(R.fairChoiceOpen)answerFairChoice(false);else if(R.cityMap)hideCityMap(true);else close('map'); });
     Object.assign(R, { d, host, goal, nav, arrow, dist, back, notice, fade, stick, thumb, glow, pad });
+    R.mystery=window.CityMystery?.mount({R,tools:topTools,lang,navigate:id=>openCityMap({id}),pause:()=>blur()});
     // the player's language can change while walking (or be applied after a resumed walk opened at boot): every line follows it
     R.relabel = () => {
       d.lang = lang(); options.setAttribute('aria-label',window.GameMainMenu?.optionLabel()||'Options'); runWord.textContent = t('runButton'); mapWord.textContent = t('exit'); exit.setAttribute('aria-label', t('exitLabel'));
@@ -679,7 +680,7 @@
     if (!opts.arrivalReplay && live && !live.boss && live.target === R.destination) { R.ticket = tickets().arm(live.target) || (walk || opts.fromGymFight ? { ...live, nonce: null, mem: true } : null); R.prevD = null; }
     // input
     const down = ev => {
-      if(R.cityMap||R.shopOpen||R.arcade?.active||R.fairChoiceOpen)return;
+      if(R.mysteryOpen||R.cityMap||R.shopOpen||R.arcade?.active||R.fairChoiceOpen)return;
       if (R.closed) return;
       const k = ev.code;
       if(k==='KeyF'&&atOtto()){ev.preventDefault();if(!ev.repeat)enterOtto();return;}
@@ -1374,7 +1375,7 @@
     R.showThought(next.id,next.copy);
   }
   function guide(ms) {
-    run?.updateOtto?.();run?.updateStreetSkip?.();
+    run?.updateOtto?.();run?.updateStreetSkip?.();run?.mystery?.tick();
     const R = run, town = R.town, at = R.destination && town.targets[R.destination], C = Core();
     if(R.userNav){manualGuide(R,ms);return;}
     if(R.manualFinished)return;
@@ -1429,7 +1430,7 @@
   /** One step of the walk (input, movement, traffic, people, the Fighter's pose, the camera, the HUD). QA calls it without a render. */
   function step(dt, ms, pose) {
     const R = run, C = Core(), town = R.town;
-    if(R.cityMap||R.shopOpen||R.arcade?.active||R.fairChoiceOpen)return;
+    if(R.mysteryOpen||R.cityMap||R.shopOpen||R.arcade?.active||R.fairChoiceOpen)return;
     {
       const K = R.keys, fixedAtFrameStart=!!lockedView(R);
       if (!fixedAtFrameStart) stepLookStick(R,dt);
