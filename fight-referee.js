@@ -306,6 +306,17 @@
  class FightAudience {
   constructor(parent){
    this.root=new THREE.Group();parent.add(this.root);this.hands=[];
+   // The realistic town people (dock-crew.js TownCrowd picture cards, clapping and cheering) once their pictures ship.
+   const TCw=typeof window!=='undefined'?window.TownCrowd:null;
+   if(TCw){
+    this.mats=[0,1].map(i=>TCw.halves[i].material());
+    for(let i=0;i<72;i++){
+     const row=Math.floor((i%18)/9),slot=i%9,side=Math.floor(i/18),lateral=(slot-4)*.39,depth=2.75+row*.38,y=row*.16;
+     const x=side===0||side===2?lateral:(side===1?depth:-depth),z=side===0?-depth:side===2?depth:lateral;
+     const m=TCw.card({seed:((Math.imul(i+1,2654435761)>>>0)%99991)+1,yaw:Math.atan2(-x,-z)},this.mats);m.position.set(x,y,z);m.userData.audienceSide=side;this.root.add(m);
+    }
+    return;
+   }
    const material=new THREE.MeshStandardMaterial({color:0x57617a,roughness:.9});material.color.convertSRGBToLinear();
    const head=new THREE.SphereGeometry(.09,10,8),body=new THREE.SphereGeometry(1,10,8),palm=new THREE.SphereGeometry(.035,8,6);
    // Populate all four sides of the ring, not only the back bleachers.
@@ -320,7 +331,7 @@
     const pair=[];for(const s of [-1,1]){const p=new THREE.Mesh(palm,material);p.position.set(x+s*.1,.92+y,z+.15);p.userData.audienceSide=side;this.root.add(p);pair.push(p);}this.hands.push({pair,x,y,z});
    }
   }
-  update(t,applaud){for(const [i,h] of this.hands.entries())for(const [j,p] of h.pair.entries()){const spread=applaud?.025+.055*(.5+.5*Math.sin(t*15+i)): .10;p.position.set(h.x+(j?1:-1)*spread,(applaud?1.08:.92)+h.y,h.z+.15);}}
+  update(t,applaud){if(this.mats){for(const m of this.mats){m.uniforms.time.value=t;m.uniforms.cheer.value=applaud?1:.15;}return;}for(const [i,h] of this.hands.entries())for(const [j,p] of h.pair.entries()){const spread=applaud?.025+.055*(.5+.5*Math.sin(t*15+i)): .10;p.position.set(h.x+(j?1:-1)*spread,(applaud?1.08:.92)+h.y,h.z+.15);}}
  }
  /* arm-fixes: one timing for the winner's hand raise (ring, gym, Super Punch endings), from the start of the ceremony (s):
   * the referee reaches for the wrist (0-0.5 s), takes it, lifts it with the fighter (0.55-2.05 s), holds it high and lets go

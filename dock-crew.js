@@ -106,9 +106,19 @@
   const TOWN_H = { suit: 1.78, officecat: 1.7, mom: 1.72, teen: 1.74, skater: 1.72, cleaner: 1.86, builder: 1.8, hyena: 1.8, shopkeep: 1.72, seller: 1.84, dad: 1.76, lanky: 1.94, boxer: 1.84, grandpa: 1.68, badger: 1.52, ewe: 1.66 };
   const TOWN_READY = false; // set when assets/town-crew/crowd-a.webp and crowd-b.webp ship (tools/town-crew/pack_crowd.py)
   const halves = TOWN.map((names, i) => makeCrew(names, BASE + 'assets/town-crew/crowd-' + 'ab'[i] + '.webp?v=20261209TOWN', names.map(n => TOWN_H[n])));
-  const town = Object.freeze({
+  let town; town = Object.freeze({
     halves, names: TOWN.flat(), heights: TOWN_H,
     plan: sp => { const half = (sp.seed || 1) % 2, pl = halves[half].plan({ seed: Math.floor((sp.seed || 1) / 2) || 1 }); return { ...pl, half }; },
+    // One standalone card (fight-referee.js FightAudience): a Mesh at the origin (place it with .position) facing yaw (sin, cos),
+    // drawn with mats[half] (one material per half, from halves[i].material(); the caller sets their time / cheer uniforms).
+    card: (sp, mats, light = .9) => {
+      const pl = town.plan(sp), g = new THREE.BufferGeometry(), c = [], i = [];
+      for (let k = 0; k < 4; k++) { c.push(light, light, light); i.push(sp.yaw || 0, pl.row, pl.mirror, pl.h * (sp.scale || 1)); }
+      g.setAttribute('position', new THREE.Float32BufferAttribute(new Array(12).fill(0), 3)); g.setAttribute('corner', new THREE.Float32BufferAttribute([-.5, 0, .5, 0, .5, 1, -.5, 1], 2));
+      g.setAttribute('info', new THREE.Float32BufferAttribute(i, 4)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, pl.h / 2, 0), pl.h);
+      const m = new THREE.Mesh(g, mats[pl.half]); m.name = 'town crowd card ' + pl.name; m.userData.townCrowd = pl.name; return m;
+    },
   });
   if (typeof window !== 'undefined') { window.DockCrew = api; window.TownCrowd = TOWN_READY ? town : null; }
   if (typeof module !== 'undefined') module.exports = Object.assign({}, api, { town, townReady: TOWN_READY });
