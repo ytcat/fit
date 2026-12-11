@@ -45,7 +45,7 @@ def measure(o):
                 zc = np.median(q[:, 2]); q = q[np.abs(q[:, 2] - zc) < 0.06 * H]
                 return np.array([s * x, q[:, 1].mean(), 0.5 * (q[:, 2].min() + q[:, 2].max())])
             sx = float(os.environ.get('APOSE_SH', 0.135)) * H
-            sh = cl(sx); sh[2] = max(sh[2], pit + 0.05 * H)
+            sh = cl(sx); sh[2] = float(os.environ['APOSE_SHZ']) * H if os.environ.get('APOSE_SHZ') else max(sh[2], pit + 0.05 * H)
             el = cl(sx + float(os.environ.get("APOSE_EL", 0.56)) * (tx - 0.045 * H - sx)); wr = cl(tx - 0.045 * H); hd = cl(tx - 0.015 * H)
             hd[2] = min(hd[2], wr[2] - 0.02 * H)
             J[s] = dict(sh=sh, el=el, wr=wr, hd=hd, gaps=np.zeros((0, 2)))

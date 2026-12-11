@@ -20,6 +20,17 @@ for mat in body.data.materials:
     for nd in mat.node_tree.nodes:
         if nd.type == 'TEX_IMAGE' and nd.image and max(nd.image.size) > px: nd.image.scale(px, px)
 J = rig.measure(body)
+if os.environ.get('ARMSTRETCH'):   # lengthen the sleeves along each arm's axis (smooth from the armpit), then measure again
+    import numpy as np
+    f = float(os.environ['ARMSTRETCH']); me = body.data; P = np.array([v.co[:] for v in me.vertices])
+    for s in (-1, 1):
+        sh, hd = J[s]['sh'], J[s]['hd']; u = (hd - sh) / np.linalg.norm(hd - sh); L = np.linalg.norm(hd - sh)
+        t = (P - sh) @ u; c = sh + np.clip(t, 0, L + 0.15)[:, None] * u; d = np.linalg.norm(P - c, axis=1)
+        w = (np.sign(P[:, 0]) == s) * np.clip(t / 0.10, 0, 1) * np.clip((0.17 - d) / 0.05, 0, 1)
+        P += u[None, :] * ((f - 1) * np.clip(t, 0, None) * w)[:, None]
+        for k in ('el', 'wr', 'hd'): J[s][k] = J[s][k] + u * (f - 1) * max(0.0, (J[s][k] - sh) @ u)
+    for v, q in zip(me.vertices, P): v.co = q
+    me.update(); print('arms stretched', f)
 for s in (-1, 1): print('side', s, {k: v.round(3).tolist() for k, v in J[s].items() if k != 'gaps'})
 ao = rig.build(body, J); rig.attach_head_parts(ao, body)
 bpy.ops.object.select_all(action='SELECT')

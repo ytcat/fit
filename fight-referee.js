@@ -288,7 +288,8 @@
    },()=>{RhinoReferee.MODEL.failed=true;});
   }
   // the bone's rotation in root space; aim a bone so its child joint lies along dir (root space), on top of its current pose
-  rootQ(o){return this.root.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(o.getWorldQuaternion(new THREE.Quaternion()));}
+  // (walks the parents up to the root: world quaternions break under the mirrored ring group, whose world scale is -1)
+  rootQ(o){const q=new THREE.Quaternion();for(let p=o;p&&p!==this.root;p=p.parent)q.premultiply(p.quaternion);return q;}
   setRootQ(o,q){o.quaternion.copy(this.rootQ(o.parent).invert().multiply(q));o.updateMatrixWorld(true);}
   aim(bone,child,dir){
    const a=this.root.worldToLocal(bone.getWorldPosition(V())),b=this.root.worldToLocal(child.getWorldPosition(V()));
@@ -383,7 +384,7 @@
  RhinoReferee.RAISE=Object.freeze({reach:.5,lift:.55,liftFor:1.5,release:5.4,releaseFor:.8});
  RhinoReferee.raiseAt=t=>{const R=RhinoReferee.RAISE;return {raise:clamp((t-R.lift)/R.liftFor,0,1),hold:t<0?0:clamp(t/R.reach,0,1)*(1-clamp((t-R.release)/R.releaseFor,0,1))};};
  // GOTR-0172 model (window.__refUrl: QA override): fetched once per page, parsed per referee. Off in node (no document) and if the file is missing.
- RhinoReferee.MODEL={ready:false,url:'assets/characters/referee/rhino-referee.glb?v=20261211REF',height:1.98,buf:null,pending:null,failed:false}; // ready: true once the GLB ships
+ RhinoReferee.MODEL={ready:false,url:'assets/characters/referee/rhino-referee.glb?v=20261211REF2',height:2.05,buf:null,pending:null,failed:false}; // ready: true once the GLB ships
  RhinoReferee.loadModel=()=>{const M=RhinoReferee.MODEL;if(M.buf)return Promise.resolve(M.buf);
   if(!M.pending&&!M.failed&&(M.ready||typeof window!=='undefined'&&window.__refUrl)&&typeof document!=='undefined'&&typeof fetch==='function'&&THREE.GLTFLoader)M.pending=fetch(new URL(M.url,document.baseURI)).then(r=>{if(!r.ok)throw new Error('no referee model');return r.arrayBuffer();}).then(b=>(M.buf=b)).catch(()=>{M.failed=true;return null;});
   return M.pending||Promise.resolve(null);};

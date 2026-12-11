@@ -50,10 +50,10 @@ tr = mask(lambda c, n: 0.30 < c[2] < 0.80); trc = np.median(rgb[tr & (lum < 0.2)
 rgb[ank] = trc * np.clip(lum[ank] / np.median(lum[ank]), 0.6, 1.4)[:, None]; print('sock px', int(ank.sum()))
 # head grey; the horn (top 9 cm, bright) a warm horn colour
 head = mask(lambda c, n: c[2] > 1.665)
-horn = head & mask(lambda c, n: c[2] > TOP - 0.17 and c[1] < 0.0 and abs(c[0]) < 0.08) & (lum > np.median(lum[head]))
+horn = head & mask(lambda c, n: c[2] > TOP - 0.17 and c[1] < float(os.environ.get('HORNY', -0.13)) and abs(c[0]) < 0.06) & (lum > np.median(lum[head]))
 skin = head & ~horn
 sl = lum[skin]; sl2 = np.median(sl) + 0.55 * (sl - np.median(sl)); lum[skin] = np.maximum(sl2, np.median(sl) * 0.5)   # flatten: the back of the head was projected near-black
-paint(skin, os.environ.get('SKIN', '99958d'), ref=np.median(lum[skin]), lo=0.5, hi=1.25)
+paint(skin, os.environ.get('SKIN', 'c4c4c2'), ref=np.median(lum[skin]), lo=0.5, hi=1.25)
 paint(horn, 'b5aa98', ref=np.median(lum[horn]))
 px[..., :3] = rgb; img.pixels.foreach_set(px.ravel()); img.pack()
 # bow tie at the throat
@@ -79,6 +79,22 @@ def bowtie(c, w=0.17, h=0.075, d=0.03):
 # throat: the front surface just under the chin
 fr = V[(np.abs(V[:, 0]) < 0.03) & (np.abs(V[:, 2] - float(os.environ.get('TIEZ', 1.6))) < 0.01)]
 y = fr[:, 1].min() if len(fr) else -0.05
-bowtie((0, y - 0.012, float(os.environ.get('TIEZ', 1.6)))); print('bowtie at y', y)
+def collar(cy, rx, ry, z0, z1, K=40):
+    bm = bmesh.new(); rings = []
+    for i, z in enumerate(np.linspace(z0, z1, 5)):
+        t = i / 4; sx = rx * (1 - 0.06 * t); sy = ry * (1 - 0.06 * t)
+        rings.append([bm.verts.new((sx * math.cos(2 * math.pi * k / K), cy + sy * math.sin(2 * math.pi * k / K), z)) for k in range(K)])
+    for a, b in zip(rings[:-1], rings[1:]):
+        for k in range(K): bm.faces.new([a[k], a[(k + 1) % K], b[(k + 1) % K], b[k]])
+    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.012)
+    me2 = bpy.data.meshes.new('collar'); bm.normal_update(); bm.to_mesh(me2); bm.free()
+    ob = bpy.data.objects.new('spine_collar', me2); bpy.context.scene.collection.objects.link(ob)
+    mt = bpy.data.materials.new('collarcloth'); mt.use_nodes = True; b = mt.node_tree.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = (0.80, 0.80, 0.77, 1); b.inputs['Roughness'].default_value = 0.75
+    me2.materials.append(mt)
+    for f in me2.polygons: f.use_smooth = True
+if not os.environ.get('NOCOLLAR'):
+    collar(float(os.environ.get('COLY', 0.07)), float(os.environ.get('COLX', 0.185)), float(os.environ.get('COLR', 0.11)), 1.585, 1.685)
+bowtie((0, y - float(os.environ.get('TIEDY', 0.03)), float(os.environ.get('TIEZ', 1.6)))); print('bowtie at y', y)
 bpy.ops.export_scene.gltf(filepath=os.path.abspath(out), export_format='GLB', export_image_format='JPEG', export_image_quality=93, export_yup=True, export_apply=True)
 print('exported', os.path.getsize(out) / 1e6, 'MB')

@@ -434,10 +434,16 @@
    this.plantFeet();
    // GOTR-0098: the referee stands in the middle, the two fighters far enough apart for his arms and theirs
    this.referee.root.position.set(ceremony?1.13*(1-ease):1.13,0,ceremony?-.83+.71*ease:-.83);this.referee.root.rotation.y=ceremony?-.55*(1-ease):-.55;
+   // the rigged referee (realistic arm length) walks a short step to the winner to take the wrist, as a real referee does
+   if(this.referee.isModel&&reveal){const go=reveal&&m.result.winner?clamp(m.phaseTime/.7):0,e2=go*go*(3-2*go);this.referee.root.position.x+=(m.result?.winner==='lion'?-1:1)*.30*e2;this.referee.stepPhase=e2;this.referee.stepAmount=go>0&&go<1?.55*Math.sin(Math.PI*go):0;}
    a.group.updateMatrixWorld(true);
    let grip=null,side=1;
-   if(reveal&&m.result.winner){const winner=m.result.winner,coach=this.coaches[winner],hand=coach.joints[winner==='lion'?'handR':'handL'];grip=hand.getWorldPosition(V());side=winner==='lion'?-1:1;}
-   if(reveal&&!m.result.winner)grip={'-1':this.coaches.lion.joints.handR.getWorldPosition(V()),'1':this.coaches.rabbit.joints.handL.getWorldPosition(V())};
+   // the rigged referee's arm is a real arm's length: he takes the forearm as near the wrist as he can reach (never past the wrist)
+   const R=this.referee,take=(coach,k,s)=>{const w=coach.joints['hand'+k].getWorldPosition(V()),M=R.isModel&&R.model?.arm[s],el=M&&coach.joints['elbow'+k];if(!el)return w;
+    const e=el.getWorldPosition(V()),sh=R.root.localToWorld(M.shoulder.clone()),reach=(M.upper+M.fore)*.97*R.root.getWorldScale(V()).x;
+    for(let t=1;t>=.25;t-=.05){const q=e.clone().lerp(w,t);if(q.distanceTo(sh)<=reach)return q;}return e.clone().lerp(w,.25);};
+   if(reveal&&m.result.winner){const winner=m.result.winner,coach=this.coaches[winner];side=winner==='lion'?-1:1;grip=take(coach,winner==='lion'?'R':'L',side);}
+   if(reveal&&!m.result.winner)grip={'-1':take(this.coaches.lion,'R',-1),'1':take(this.coaches.rabbit,'L',1)};
    if(m.phase==='count'){grip=this.referee.root.localToWorld(V(.32,1.76,.27));side=1;}
    const leftReaction=this.reaction('lion')?.amount||0,rightReaction=this.reaction('rabbit')?.amount||0;
    this.referee.update(m.time,grip,side,{lookAt:ceremony?null:this.coaches[leftReaction>rightReaction?'lion':'rabbit'].joints.head.getWorldPosition(V()),alert:Math.max(leftReaction,rightReaction),hold:reveal?raiseAt.hold:1});this.audience.update(m.time,reveal);
