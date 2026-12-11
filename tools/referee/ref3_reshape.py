@@ -33,6 +33,29 @@ HB = E('HB', .035); y = y + HB * ss(YC, YC + .2, y) * np.exp(-((z - 1.30) / .12)
 # shoulders slope down from the neck (shoulder top + arm top), above the armpit only
 sh = ss(1.28, 1.50, z) * ss(.14, .46, ax)
 z = z - KS * sh
+# arms: taper from the upper arm to the wrist (elbow and forearm read, not one even tube); the cuff stays a little fuller
+TA = E('TA', 1.0)
+if TA:
+    A = np.array((0.30, 1.50)); Wr = np.array((0.79, 1.11)); dv = Wr - A; Ln2 = dv @ dv
+    ax0 = np.abs(P[:, 0]); sa = ((ax0 - A[0]) * dv[0] + (P[:, 2] - A[1]) * dv[1]) / Ln2
+    qx = A[0] + sa * dv[0]; qz = A[1] + sa * dv[1]; dperp = np.hypot(ax0 - qx, P[:, 2] - qz)
+    armv = (ax0 > X0 + .03) & (sa > .05) & (sa < 1.0) & (dperp < .19)   # near the arm axis only (not the hips below it)
+    prof = np.interp(sa, [.15, .38, .52, .70, .90, .955, .985], [1, 1, .90, .86, .80, .86, 1.0])
+    prof = 1 - TA * (1 - prof) * np.clip((.19 - dperp) / .05, 0, 1)
+    nb = 40; cen = np.arange(nb) + .5
+    for side in (-1, 1):
+        ms = armv & (np.sign(P[:, 0]) == side); bins = np.clip((sa[ms] * nb).astype(int), 0, nb - 1)
+        C = np.full((nb, 3), np.nan)
+        for bi in range(nb):
+            mm = bins == bi
+            if mm.sum() >= 8: C[bi] = [x[ms][mm].mean(), y[ms][mm].mean(), z[ms][mm].mean()]
+        ok = ~np.isnan(C[:, 0]); C = np.stack([np.interp(cen, cen[ok], C[ok, k]) for k in range(3)], 1)
+        ker = np.ones(7) / 7; C = np.stack([np.convolve(np.pad(C[:, k], 3, mode='edge'), ker, 'valid') for k in range(3)], 1)
+        sv = sa[ms] * nb; c = np.stack([np.interp(sv, cen, C[:, k]) for k in range(3)], 1)   # smooth centre line, no bin steps
+        dirn = np.array([side * dv[0], 0, dv[1]]) / np.sqrt(Ln2)
+        off = np.stack([x[ms], y[ms], z[ms]], 1) - c; along = off @ dirn; perp = off - along[:, None] * dirn
+        new = c + along[:, None] * dirn + perp * prof[ms][:, None]
+        x[ms], y[ms], z[ms] = new[:, 0], new[:, 1], new[:, 2]
 P2 = np.stack([x, y, z], 1); L2 = (P2 - M[:3, 3]) @ np.linalg.inv(M[:3, :3]).T
 o.data.vertices.foreach_set('co', L2.ravel()); o.data.update()
 print('moved max', np.abs(P2 - P).max(0).round(3))

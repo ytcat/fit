@@ -283,7 +283,7 @@
     for(const o of shapes){if(o===this.arms[-1].wrist||o===this.arms[1].wrist)o.children.forEach(c=>{c.visible=false;});else o.visible=false;}
     const rest=new Map();scene.traverse(o=>{if(o.isBone)rest.set(o,o.quaternion.clone());});
     const at=b=>this.root.worldToLocal(b.getWorldPosition(V()));
-    const arm={};for(const [s,k2] of [[-1,'L'],[1,'R']]){const sh=at(B['upper'+k2]),el=at(B['fore'+k2]),wr=at(B['hand'+k2]);arm[s]={k:k2,upper:sh.distanceTo(el),fore:el.distanceTo(wr),shoulder:sh,wrist:wr.clone()};}
+    const arm={};for(const [s,k2] of [[-1,'L'],[1,'R']]){const sh=at(B['upper'+k2]),el=at(B['fore'+k2]),wr=at(B['hand'+k2]);const cl=scene.getObjectByName('clav'+k2);arm[s]={k:k2,upper:sh.distanceTo(el),fore:el.distanceTo(wr),shoulder:sh,wrist:wr.clone(),clav:cl||null,clavHead:cl?at(cl):null};}
     this.model={scene,B,rest,arm,shapes};this.isModel=true;this.update(this.faceTime||0,this.lastGrip||null,this.lastSide||1,this.lastContext||{});
    },()=>{RhinoReferee.MODEL.failed=true;});
   }
@@ -305,6 +305,7 @@
     const n=new THREE.Quaternion().setFromAxisAngle(V(1,0,0),kn);this.setRootQ(B['shin'+k2],n.multiply(this.rootQ(B['shin'+k2])));}
    const h=new THREE.Quaternion().setFromEuler(new THREE.Euler(this.head.rotation.x,this.gaze||0,0,'YXZ'));this.setRootQ(B.head,h.multiply(this.rootQ(B.head)));
    for(const s of [-1,1]){const k2=arm[s].k,p=points[s];
+    if(arm[s].clav&&p.lift)this.setRootQ(arm[s].clav,new THREE.Quaternion().setFromAxisAngle(V(0,0,1),p.lift).multiply(this.rootQ(arm[s].clav))); // the shoulder rises with an arm going overhead
     this.aim(B['upper'+k2],B['fore'+k2],p.elbow.clone().sub(p.shoulder));this.aim(B['fore'+k2],B['hand'+k2],p.wrist.clone().sub(p.elbow));}
   }
   update(time,grip=null,side=1,context={}){
@@ -328,6 +329,9 @@
      const M=this.model?.arm[s],shoulder=M?M.shoulder.clone():V(s*.315,1.49,0),rest=M?shoulder.clone().add(V(s*.17,-(M.upper+M.fore)*.94,.06)):V(s*.365,1.04,.12); // the model's hang: down at his side, just clear of the belly (straight down is inside it, the bind A-pose sticks out into the fighters)
      const goal=held?rest.clone().lerp(this.root.worldToLocal(held.clone()),easeHold):rest;
      if(held&&easeHold<1)goal.x+=s*.10*Math.sin(Math.PI*easeHold); // the open hand comes round from the side, clear of the fighter's forearm
+     // a real shoulder lifts when the arm goes overhead: the model's collar bone turns up (the upper arm alone left a fin of
+     // armpit skin hanging below the raised arm); the IK starts from the lifted shoulder so the hand still lands on the goal
+     let lift=0;if(M&&M.clav){const v0=goal.clone().sub(shoulder),e=clamp((v0.y/Math.max(v0.length(),1e-6)-.10)/.80,0,1);lift=s*.32*e*e*(3-2*e);if(lift)shoulder.sub(M.clavHead).applyAxisAngle(V(0,0,1),lift).add(M.clavHead);}
      const upper=M?M.upper:.395,fore=M?M.fore:.405,v=goal.clone().sub(shoulder),dist=clamp(v.length(),.10,M?(upper+fore)*.985:.79);
      const direction=v.normalize();
      const along=(upper*upper-fore*fore+dist*dist)/(2*dist);
@@ -336,7 +340,7 @@
      const bend=Math.sqrt(Math.max(0,upper*upper-along*along));
      const elbow=shoulder.clone().addScaledVector(direction,along).addScaledVector(pole,bend);
      const wrist=shoulder.clone().addScaledVector(direction,dist);
-     const mesh=this.arms[s];mesh.arm.userData.pose(shoulder,elbow,wrist);mesh.points={shoulder,elbow,wrist};points[s]=mesh.points; // root space (GOTR-0098 clearance test)
+     const mesh=this.arms[s];mesh.arm.userData.pose(shoulder,elbow,wrist);mesh.points={shoulder,elbow,wrist,lift};points[s]=mesh.points; // root space (GOTR-0098 clearance test)
      mesh.wrist.position.copy(wrist);
      const palmForward=V(0,0,1);
      const frame=up=>{if(Math.abs(up.dot(palmForward))>.95)up=V(0,1,0);const right=new THREE.Vector3().crossVectors(up,palmForward).normalize(),corrected=new THREE.Vector3().crossVectors(palmForward,right).normalize();return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right,corrected,palmForward));};
@@ -384,7 +388,7 @@
  RhinoReferee.RAISE=Object.freeze({reach:.5,lift:.55,liftFor:1.5,release:5.4,releaseFor:.8});
  RhinoReferee.raiseAt=t=>{const R=RhinoReferee.RAISE;return {raise:clamp((t-R.lift)/R.liftFor,0,1),hold:t<0?0:clamp(t/R.reach,0,1)*(1-clamp((t-R.release)/R.releaseFor,0,1))};};
  // GOTR-0172 model (window.__refUrl: QA override): fetched once per page, parsed per referee. Off in node (no document) and if the file is missing.
- RhinoReferee.MODEL={ready:true,url:'assets/characters/referee/rhino-referee.glb?v=20261211REF5',height:2.05,buf:null,pending:null,failed:false}; // ready: true once the GLB ships
+ RhinoReferee.MODEL={ready:true,url:'assets/characters/referee/rhino-referee.glb?v=20261211REF6',height:2.05,buf:null,pending:null,failed:false}; // ready: true once the GLB ships
  RhinoReferee.loadModel=()=>{const M=RhinoReferee.MODEL;if(M.buf)return Promise.resolve(M.buf);
   if(!M.pending&&!M.failed&&(M.ready||typeof window!=='undefined'&&window.__refUrl)&&typeof document!=='undefined'&&typeof fetch==='function'&&THREE.GLTFLoader)M.pending=fetch(new URL(M.url,document.baseURI)).then(r=>{if(!r.ok)throw new Error('no referee model');return r.arrayBuffer();}).then(b=>(M.buf=b)).catch(()=>{M.failed=true;return null;});
   return M.pending||Promise.resolve(null);};

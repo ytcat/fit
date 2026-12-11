@@ -36,4 +36,13 @@ review from all views and poses (joins!) -> iterate -> ship GLB, set ready, test
 - Shape (owner: "He looks very square", 2026-12-11): the Hunyuan trunk was a deep box as narrow as the head (half-width .23, depth .52). `tools/referee/ref3_reshape.py` deforms the textured mesh (UVs kept): trunk widened up to 45% at the belly (arms shifted out as one piece), depth -15%, cross-section corners rounded, shoulders sloped 9 cm, rounded upper back. Rig `APOSE_TRUNK=.27` (.24 and .36 tested; .36 tore the shoulders, the widened flanks need .27). Command: `KX=.45 KY=.15 KS=.09 python3 src/ref3_reshape.py -- final.glb reshape2.glb`, then the rig line above with `APOSE_TRUNK=.27`. Cache tag `?v=20261211REF5`.
   Checks: before/after views, join close-ups (collar from below, armpits with the arm raised front and back, count, reach, stride); fight.cjs seed 7 bone error 0.0000, no errors; 12 node tests pass.
   Limit: a faint lighter strip on the back of the upper arms (back-photo texture).
+- Finish pass (owner: "cook until you finish completely"), `?v=20261211REF6`:
+  - Arms: `ref3_reshape.py` tapers each sleeve from the upper arm to the wrist around a smoothed centre line (elbow and forearm read; no bin steps); hips excluded by distance from the arm axis.
+  - Sleeves white down to the wrist on the arm axis (the old box cut left grey up the cuff); hands beyond the wrist.
+  - Head: regional brightness capped to the skin's own, bluish cast removed, painted occlusion on the thick neck behind the jaw (the pale strips beside the face are gone).
+  - Bow tie painted on the bow-tie bump the mesh has (z 1.40-1.445), not as a dark slot on the collar.
+  - Trousers and shoes: one even colour with folds kept; roughness 0.88 trousers, 0.42 polished shoes (no shiny blotches).
+  - Game: the collar bone (`clavL/R`) lifts up to 0.32 rad as the arm goes overhead and the IK starts from the lifted shoulder, so the armpit no longer leaves a fin under the raised arm. Measured in the real fight: lift 0.285, shoulder 1.54 -> 1.63, bone error 0.0000.
+  - `fight.cjs` prints the lift; `rig.py` gained optional `APOSE_TW`/`APOSE_ZA` (tested, not used).
+  - Checks: shots 5 poses x 5 views + joint close-ups viewed; fight.cjs seed 7 PASS, no errors; 12 node tests PASS.
 - Next: the next DEV release (ChatGPT/Codex bumps the version).

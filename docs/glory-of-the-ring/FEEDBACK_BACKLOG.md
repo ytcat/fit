@@ -1543,9 +1543,9 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 ### GOTR-0172 — Rhino referee redesign (realistic, heavy, proportional)
 
 - **Reported** 2026-12 by the owner: "redesign completely the judge in the fight game. The rhino looks terrible"; then "very skinny and doesnt have rhino body ... more realistic", "make it proportional", upper and lower body joined smoothly, "fix the design completely ... only then build the model".
-- **Status** READY (2026-12-11). On `claude/kind-wright-xjli0v`; see [checkpoint](../checkpoints/referee-glb.md).
+- **Status** DONE (2026-12-11), ready for the next DEV release. On `claude/kind-wright-xjli0v`; see [checkpoint](../checkpoints/referee-glb.md).
 - **What changed** New rigged GLB `assets/characters/referee/rhino-referee.glb` driven by `RhinoReferee` in `fight-referee.js` (`MODEL.ready:true`); rest hands hang at his sides. Pipeline and steps in `tools/referee/`.
 - **Evidence** `qa/referee-glb/shots.cjs` (5 poses x 5 views, join close-ups), `qa/referee-glb/fight.cjs` (bone error 0, no errors), referee and fight node tests pass.
 - **Polish** 2026-12-11: collar band, bow tie and white shirt repainted (`?v=20261211REF4`); animation clip tool `qa/referee-glb/anim.cjs`.
 - **Shape** 2026-12-11 (owner: "He looks very square"): rounder, wider trunk, sloping shoulders, rounded back (`tools/referee/ref3_reshape.py`, `?v=20261211REF5`).
-- **Known limits** Faint light streaks at the neck sides from the front; faint lighter strip on the back of the upper arms; raised arm has little elbow shape.
+- **Finish** 2026-12-11 (owner: "cook until you finish completely"): tapered arms with elbow, clean sleeves, head and neck, bow tie on its bump, even trousers, polished shoes, shoulder lift for overhead arms (`?v=20261211REF6`). DONE.
