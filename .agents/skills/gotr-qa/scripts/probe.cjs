@@ -114,7 +114,7 @@ async function run() {
         right <= innerWidth + 1 && bottom <= innerHeight + 1 && row.contains(hit) && !row.disabled
     };
   }));
-  const expectedHome=['adventure','training','fight','settings'];
+  const expectedHome=['adventure','train','fight','settings'];
   check('approved Home actions', layout.map(row=>row.id).join(',')===expectedHome.join(','), layout.map(row=>row.id));
   check('Home actions fit and receive input', layout.length > 0 && layout.every(row => row.usable), layout);
 
