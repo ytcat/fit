@@ -32,7 +32,7 @@ const OUT = __dirname, toWebp = png => { execFileSync('python3', ['-c', `from PI
       let info;
       if (view) {
         info = await p.evaluate(v => { // e.g. close: inside the Docks circle at r = 0.6, eye level 1.65 m, about 2.5 m from the front row (r = 3.1)
-          const e = app.engine, set = e.world.arena.children.find(n => n.userData.arenaSet), g = set, cam = e.camera; set.updateMatrixWorld(true);
+          const e = app.engine, set = (() => { let f = e.world.arena?.children.find(n => n.userData.arenaSet); if (!f) e.scene.traverse(n => { if (!f && n.userData.arenaSet && /^Arena set /.test(n.name) && n.children.some(c => /sector/.test(c.name))) f = n; }); return f; })(), g = set, cam = e.camera; set.updateMatrixWorld(true);
           const at = g.localToWorld(new THREE.Vector3(Math.sin(v.a) * v.r, v.h, Math.cos(v.a) * v.r)), look = g.localToWorld(new THREE.Vector3(Math.sin(v.la) * v.lr, v.lh, Math.cos(v.la) * v.lr));
           e.world.update(e.animTime, 'fight'); const hook = e.scene.onBeforeRender; e.scene.onBeforeRender = function (...q) { hook?.apply(this, q); set.traverse(n => { if (n.name.startsWith('Arena set sector')) n.visible = true; }); }; // the venue hook culls the sectors facing the camera
           const fv = e.arena.fightView, actors = [...Object.values(fv.coaches).map(x => x.root), fv.referee?.root].filter(Boolean), shown = actors.map(x => x.visible); if (v.hide) actors.forEach(x => { x.visible = false; });

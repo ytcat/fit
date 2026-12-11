@@ -1535,8 +1535,8 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 ### GOTR-0171 — Realistic town people for every background figure
 
 - **Reported** 2026-12-09 by the owner: "continue with rest of not main figures in all the game in the same style. Remember there are business people, moms kids, criminals, neighborhood teenagers, skaters, shop owners, market sellers, streets cleaners, builders, cops, and more"; then "different sizes, smaller, taller, fat, skinny, muscular, old and gray", "don't make them strange, invest in realism and quality", "add them to the arena crowds and fair too", "finish all, investigate the game if some additional are missing".
-- **Status** IN PROGRESS. Code on `claude/kind-wright-xjli0v` (`415ba30e`, `937a718d`, `6abab9bd`, `30dc13bc`), switched off until the pictures ship; see [checkpoint](../checkpoints/town-crew.md).
+- **Status** READY (2026-12-11). On `claude/kind-wright-xjli0v` (`415ba30e`, `937a718d`, `6abab9bd`, `30dc13bc`, `e09e892a`, `09a11de7`, `910761f4`, `ee64192b`, `bef791ea`, `f7822882`, `51e246b1`, `7b9f55c5`); all 20 pictures shipped and switched on; see [checkpoint](../checkpoints/town-crew.md).
 - **What changed** `town-crew.js` (20 walking/standing people) and `dock-crew.js` TownCrowd (16 cheering grown-ups) replace the modelled walkers, market crowds, arena standing crowds, ringside fans, fair families and staff, stall keepers and pub people.
-- **Evidence** `tests/town-crew.test.cjs`, `tests/town-crowd.test.cjs` and the listed regression tests pass.
+- **Evidence** `tests/town-crew.test.cjs`, `tests/town-crowd.test.cjs` and the listed regression tests pass; `qa/town-crew/street-walk.webp`, `qa/town-crew/arena-crowds.webp`.
 - **Known limits** Seated crowds, bus occupants, dog walkers and the shore angler keep their models (cards are standing poses only).
 

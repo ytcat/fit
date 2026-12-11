@@ -1,12 +1,14 @@
 # Town people: realistic background figures (GOTR-0171)
 
-**Status:** IN PROGRESS. All code is on `claude/kind-wright-xjli0v` and is **switched off** until the pictures ship:
-`const COMPLETE = false` in `town-crew.js` and `const TOWN_READY = false` in `dock-crew.js`. With both false the game is unchanged
-(every caller keeps its modelled figures). The pictures are generated locally (CPU, about 1 hour per person); this file is updated
-with the final commit that adds `assets/town-crew/*.webp` and sets both flags to `true`.
+**Status:** READY (2026-12-11). All 20 people's pictures are in `assets/town-crew/` (20 person atlases + `crowd-a.webp` /
+`crowd-b.webp`), each reviewed from front, side, back and in motion; both switches are on (`COMPLETE = true` in `town-crew.js`,
+`TOWN_READY = true` in `dock-crew.js`); offline manifest regenerated (322 assets, 22 town-crew entries).
 
-**Commits (in order):** `415ba30e`, `937a718d`, `6abab9bd`, `30dc13bc`, plus the docs commits and the final pictures commit.
+**Commits (in order):** `415ba30e`, `937a718d`, `6abab9bd`, `30dc13bc`, `e09e892a`, `09a11de7`, `910761f4`, `ee64192b`, `bef791ea`, `f7822882`, `51e246b1`, `7b9f55c5`, plus the docs commit that carries this text.
 They sit on top of the GOTR-0170 Docks crew commits (row 5 of the handoff); cherry-pick those first.
+
+**Arena mesh budget:** each arena sector pins one crowd half (`arena-sets.js` `crewCards`, `sp.half` in `TownCrowd.plan`), so a sector
+draws one card buffer; Street went 54 -> 36 meshes (budget 48). Every sector still shows 8 different people, 16 across the venue.
 
 ## Owner requests
 - 2026-12-09: "continue with rest of not main figures in all the game in the same style ... business people, moms kids, criminals,
@@ -56,6 +58,12 @@ free-walk, city-storefronts.
 (`stageA.sh`, `redo.sh`), Hunyuan3D-2mv shape (`gen_shape.py`, resumable per step), project/finish (`stageB.sh`, `rules_town.py`),
 rig and Cycles renders (`atlas2.py`, `SKIP_DONE=1` resumes), pack (`pack_town.py`, `pack_crowd.sh`). `queueB.sh` runs the lot.
 
+## QA evidence
+- `qa/town-crew/walk.cjs` (real free walk, phone viewport): PASS, town people walk on the pavements; `qa/town-crew/street-walk.webp`.
+- `qa/dock-crew/view.html?venue=street|underground` + `shot.cjs`: arena standing crowds; `qa/town-crew/arena-crowds.webp`.
+- Tests after the switch: town-crew, town-crowd, dock-crew, arena-crowd, arena-sets, arena, fight-arena, player-arena,
+  fight-result-raise, referee-raise-motion, fight-lifecycle, fight, quick-fight, fair-families, game-venues, free-walk,
+  city-storefronts, market-stall-late-walk, market-pedestrian-traffic: all PASS.
+
 ## Integrator
-Merge only after the final pictures commit (both flags `true`, 20 + 2 webp files in `assets/town-crew/`, offline manifest
-regenerated). Bump the version and cache-bust as usual; no other release action.
+Ready to merge with row 5 (GOTR-0170). Bump the version and cache-bust as usual; no other release action.

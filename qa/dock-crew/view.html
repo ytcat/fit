@@ -3,7 +3,7 @@
 <style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style></head>
 <body>
 <!-- QA only: the Docks hangar (arena-sets.js 'docks') built on its own, filmed from inside the fight circle.
-     ?a=angle&r=radius&h=height&la=look angle&lr=look radius&lh=look height (arena metres, the circle at the origin). -->
+     ?venue=set id (default docks)&a=angle&r=radius&h=height&la=look angle&lr=look radius&lh=look height (arena metres, the circle at the origin). -->
 <script src="../../assets/vendor/three.min.js"></script>
 <script src="../../dock-workers.js"></script>
 <script src="../../dock-crew.js"></script>
@@ -12,7 +12,7 @@
 (() => {
   const q = new URLSearchParams(location.search), n = (k, d) => +(q.get(k) ?? d);
   const W = innerWidth, H = innerHeight, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.outputEncoding = THREE.sRGBEncoding; document.body.append(r.domElement);
-  const scene = new THREE.Scene(), made = ArenaSets.build('docks', 'en', { en: 'Dockside Hangar' }, { kit: null }); scene.add(made.group);
+  const scene = new THREE.Scene(), made = ArenaSets.build(q.get('venue') || 'docks', 'en', { en: q.get('venue') || 'Dockside Hangar' }, { kit: null }); scene.add(made.group);
   scene.background = new THREE.Color(made.mood.background); scene.fog = new THREE.Fog(made.mood.background, made.mood.fog[0], made.mood.fog[1]);
   const a = n('a', 1.9), rr = n('r', .6), la = n('la', 2.02), lr = n('lr', 3.1), cam = new THREE.PerspectiveCamera(n('fov', 50), W / H, .05, 200);
   cam.position.set(Math.sin(a) * rr, n('h', 1.65), Math.cos(a) * rr); cam.lookAt(Math.sin(la) * lr, n('lh', 1.35), Math.cos(la) * lr);
