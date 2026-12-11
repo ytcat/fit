@@ -49,3 +49,16 @@ test('market recovery adapts shot without revealing Hazel’s medal before the w
  assert.equal(M.dream_market_robbery.carry.handbag.some(k=>k.on==='fang'&&k.snatch),true);
  assert.match(M.dream_otto_shop.lines.find(x=>x.who==='otto'&&/crest/.test(x.text.en)).text.en,/not for sale/);
 });
+
+test('journal layout never mirrors; only prose and input content use bidi auto',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const src=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+ const journal=src('adventure/free-walk/city-mystery.js'),css=src('adventure/free-walk/free-walk.css');
+ assert.match(journal,/panel\.dir='ltr'/);
+ assert.doesNotMatch(journal,/panel\.dir=[^;]*rtl/);
+ assert.match(journal,/textarea\)\$\/\.test\(tag\)\)x\.dir='auto'/);
+ assert.match(journal,/node\('span','cm-theory-label',tr\(UI\.theory\)\)/);
+ assert.doesNotMatch(css,/cm-panel\[dir=rtl\]/);
+ assert.match(css,/\.cm-panel :not\(button\)\[dir=auto\]\{text-align:start\}/);
+ assert.match(css,/\.cm-card-actions\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+});

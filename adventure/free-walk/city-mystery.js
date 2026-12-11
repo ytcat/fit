@@ -272,7 +272,7 @@ const gates={photo:'dream_gym_talk',medal:'market_robber',wrap:'docks_fight',ang
 const closedIds=new Set(['trophy_end','ticket_end','angler_end']);
 const names={bruno:L('Bruno’s gym','המכון של ברונו','Зал Бруно'),otto:L('Otto’s shop','החנות של אוטו','Магазин Отто'),market_stall:L('Market','השוק','Рынок'),docks_quay:L('Quay','הרציף','Причал'),kai_tent:L('Fair exhibition','התצוגה ביריד','Выставка на ярмарке'),bus_stop:L('Bus stop','תחנת האוטובוס','Остановка'),downtown:L('Downtown','מרכז העיר','Центр'),cove:L('Cove','המפרץ','Бухта')};
 const UI={
- journal:L('Clue journal','יומן רמזים','Дневник улик'),close:L('Close','סגור','Закрыть'),empty:L('Look for amber evidence stands when walking in the city.','בהליכה בעיר חפשו עמדות ראיה עם סימון ענברי.','Во время прогулки ищите янтарные стойки с уликами.'),map:L('Open map','פתח מפה','Открыть карту'),
+ journal:L('Clue journal','יומן רמזים','Дневник улик'),journalShort:L('Journal','יומן','Дневник'),close:L('Close','סגור','Закрыть'),empty:L('Look for amber evidence stands when walking in the city.','בהליכה בעיר חפשו עמדות ראיה עם סימון ענברי.','Во время прогулки ищите янтарные стойки с уликами.'),map:L('Open map','פתח מפה','Открыть карту'),
  pin:L('Bookmark','סמן להמשך','Закладка'),unpin:L('Remove bookmark','הסר סימון','Убрать закладку'),theory:L('My theory (not evidence)','ההשערה שלי (לא ראיה)','Моя версия (не факт)'),
  evidence:L('Compare the evidence','השוואת הראיות','Сверить улики'),wrong:L('That conclusion is not supported. Try again.','הראיות לא תומכות במסקנה. אפשר לנסות שוב.','Улики не подтверждают вывод. Попробуйте ещё раз.'),
  resume:L('Case closed','החקירה הושלמה','Дело закрыто'),recorded:L('Observation recorded','התצפית נשמרה','Наблюдение записано'),ack:L('Record evidence and close case','לשמור את הראיה ולסגור את התיק','Записать улику и закрыть дело'),
@@ -371,7 +371,7 @@ function mount({R,tools,lang,navigate,pause,complete,profile,Three}){
  let state=readState(null);try{state=readState(root.localStorage.getItem(key));}catch{/* storage unavailable */}
  let mode='',markerSet=null,locations={},pinnedTown=null;
  const tr=v=>typeof v==='string'?v:v?.[lang()]||v?.en||'';
- const node=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt)x.textContent=txt;return x;};
+ const node=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(/^(h2|h3|small|p|span|textarea)$/.test(tag))x.dir='auto';if(txt)x.textContent=txt;return x;};
  const button=(txt,fn,attr,val='')=>{const b=node('button','cm-btn',txt);b.type='button';b.dir='auto';b.onclick=fn;if(attr)b.setAttribute('data-cm-'+attr,val);return b;};
  const refresh=()=>{try{
   state=mergeState(state,readState(root.localStorage.getItem(key)));
@@ -381,15 +381,17 @@ function mount({R,tools,lang,navigate,pause,complete,profile,Three}){
   root.localStorage.setItem(key,JSON.stringify(merged));state=merged;return true;
  }catch{return false;}};
  const allowed=()=>!R.closed&&!R.busy&&!R.lost&&!R.cityMap&&!R.shopOpen&&!R.arcade?.active&&!R.arcade?.busy&&!R.maze?.active&&!R.maze?.pending&&!R.fairChoiceOpen&&!R.pavilionView&&!R.opts.arrivalReplay&&!R.launched;
- const panel=node('section','cm-panel');panel.dataset.cmPanel='';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','cm-heading');
- const journal=button('▤',()=>openJournal(),'journal');journal.classList.add('cm-journal');journal.setAttribute('aria-label',tr(UI.journal));tools.append(journal);
+ const panel=node('section','cm-panel');panel.dataset.cmPanel='';panel.dir='ltr';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','cm-heading');
+ const journal=button('',()=>openJournal(),'journal');journal.classList.add('cm-journal');journal.setAttribute('aria-label',tr(UI.journal));journal.dir='ltr';journal.hidden=true;
+ const journalIcon=node('span','cm-journal-icon','▤'),journalName=node('span','cm-journal-name',tr(UI.journalShort)),journalCount=node('span','cm-journal-count','0');
+ journalIcon.setAttribute('aria-hidden','true');journalCount.setAttribute('aria-hidden','true');journalName.dir='auto';journal.append(journalIcon,journalName,journalCount);tools.append(journal);
  const near=button('',()=>{const id=nearest();if(id)inspect(id);},'inspect');near.classList.add('cm-near');near.hidden=true;R.d.append(near,panel);
  const others=()=>[...R.d.children].filter(x=>x!==panel&&x!==near&&x.tagName!=='STYLE');
  let inertParts=[];
  function show(heading){
   pause();mode='panel';R.mysteryOpen=true;near.hidden=true;
   if(panel.hidden){inertParts=others().map(x=>[x,x.inert]);inertParts.forEach(([x])=>{x.inert=true;});}
-  panel.hidden=false;panel.dir=lang()==='he'?'rtl':'ltr';panel.lang=lang();panel.scrollTop=0;
+  panel.hidden=false;panel.lang=lang();panel.scrollTop=0;
   const top=node('header','cm-header'),h=node('h2','',heading);h.id='cm-heading';top.append(h,button(tr(UI.close),close,'close'));panel.replaceChildren(top);
  }
  function close(){
@@ -457,7 +459,7 @@ function mount({R,tools,lang,navigate,pause,complete,profile,Three}){
     panel.querySelector('[data-cm-clue="'+id+'"] [data-cm-pin]')?.focus({preventScroll:true});
    },'pin',id));a.append(actions);panel.append(a);
   }
-  const label=node('label','cm-theory',tr(UI.theory));const field=node('textarea');field.rows=2;field.maxLength=2000;field.value=state.theory;
+  const label=node('label','cm-theory');label.append(node('span','cm-theory-label',tr(UI.theory)));const field=node('textarea');field.rows=2;field.maxLength=2000;field.value=state.theory;
   field.oninput=()=>{save({type:'theory',text:field.value});};label.append(field);panel.append(label);panel.querySelector('[data-cm-close]').focus({preventScroll:true});
  }
  panel.addEventListener('keydown',e=>{
@@ -473,7 +475,8 @@ function mount({R,tools,lang,navigate,pause,complete,profile,Three}){
  function tick(){
   const showable=allowed();
   journal.setAttribute('aria-label',tr(UI.journal));journal.title=tr(UI.journal);
-  journal.textContent='▤ '+state.found.length;journal.disabled=!showable;
+  const label=tr(UI.journalShort),count=String(state.found.length);if(journalName.textContent!==label)journalName.textContent=label;if(journalCount.textContent!==count)journalCount.textContent=count;
+  journal.hidden=!showable;journal.disabled=!showable;
   const id=nearest();near.hidden=!id;
   if(id){near.dataset.cmInspect=id;near.textContent='◇ '+tr(rows[id].action);}else delete near.dataset.cmInspect;
   if(markerSet&&R.s)for(const [k,o] of Object.entries(markerSet.groups)){
