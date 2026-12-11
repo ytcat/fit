@@ -14,7 +14,7 @@ urls+=['./assets/venues/'+name+'.png?v=2026110905' for name in ['default','neon_
 # authored character heads (< 1 MB each, unlike the ~19 MB street models): offline play keeps them; same URL as the page requests
 urls+=['./assets/characters/fang/fang-head.glb?v=2026112402','./assets/characters/hazel/hazel-head.glb?v=2026112502','./assets/characters/bruno/bruno-head.glb?v=2026112604','./assets/characters/brick/brick-head.glb?v=20261130brick1']
 urls+=['./assets/characters/rourke/rourke-fit.bin.gz?v=2026120303','./assets/adventure/delivery/lion-stocktake-cartons.webp','./assets/adventure/champion-gallery.webp?v=20261201ChampionGallery1','./assets/adventure/kai-roo-campaign.webp?v=20261201Kai1']
-urls+=['./assets/characters/referee/rhino-referee.glb?v=20261211REF4']
+urls+=['./assets/characters/referee/rhino-referee.glb?v=20261211REF5']
 # Compact Blender-baked Fair controls use the same URLs as the game UI.
 urls+=['./assets/adventure/fair-controls/boxing-back.webp','./assets/adventure/fair-controls/boxing-power.webp','./assets/fair/high-striker-medallion.webp']
 # Approved stalls are part of the optional offline pack. Larger city assets stay on-demand.
