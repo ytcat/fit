@@ -264,6 +264,47 @@
    // Save refs for automated geometry/pose assertions.
    this.validation={head:skull,torso,lower,gloveGeometry};
    this.update(0);
+   // GOTR-0172: the modelled referee (a rigged GLB) replaces these shapes once it has loaded; they stay as the fallback.
+   RhinoReferee.loadModel().then(buf=>{if(buf&&!this.model&&!this.modelOff)this.useModel(buf);});
+  }
+  // The rigged model (assets/characters/referee/rhino-referee.glb, made by tools/referee/): one skinned mesh on the rig of
+  // tools/dock-crew/rig.py (hips, spine, head, clav/upper/fore/hand, thigh/shin/foot; L = -x). The arm IK below drives its bones
+  // to the same shoulder / elbow / wrist points it reports, the head bone takes the gaze, step() swings the legs.
+  useModel(buf){
+   new THREE.GLTFLoader().parse(buf,'',gltf=>{
+    if(this.model||this.modelOff)return;
+    const scene=gltf.scene;scene.name='Rhinoceros referee - model';
+    const box=new THREE.Box3().setFromObject(scene),k=RhinoReferee.MODEL.height/(box.max.y-box.min.y);
+    scene.scale.setScalar(k);scene.position.set(-(box.min.x+box.max.x)/2*k,-box.min.y*k,-(box.min.z+box.max.z)/2*k);
+    scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;}});
+    const shapes=[...this.root.children];this.root.add(scene);this.root.updateMatrixWorld(true);
+    const B={};for(const n of ['hips','spine','head','upperL','foreL','handL','upperR','foreR','handR','thighL','shinL','footL','thighR','shinR','footR'])B[n]=scene.getObjectByName(n);
+    if(Object.values(B).some(b=>!b)){this.root.remove(scene);return;}
+    for(const o of shapes){if(o===this.arms[-1].wrist||o===this.arms[1].wrist)o.children.forEach(c=>{c.visible=false;});else o.visible=false;}
+    const rest=new Map();scene.traverse(o=>{if(o.isBone)rest.set(o,o.quaternion.clone());});
+    const at=b=>this.root.worldToLocal(b.getWorldPosition(V()));
+    const arm={};for(const [s,k2] of [[-1,'L'],[1,'R']]){const sh=at(B['upper'+k2]),el=at(B['fore'+k2]),wr=at(B['hand'+k2]);arm[s]={k:k2,upper:sh.distanceTo(el),fore:el.distanceTo(wr),shoulder:sh};}
+    this.model={scene,B,rest,arm,shapes};this.isModel=true;this.update(this.faceTime||0,this.lastGrip||null,this.lastSide||1,this.lastContext||{});
+   },()=>{RhinoReferee.MODEL.failed=true;});
+  }
+  // the bone's rotation in root space; aim a bone so its child joint lies along dir (root space), on top of its current pose
+  rootQ(o){return this.root.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(o.getWorldQuaternion(new THREE.Quaternion()));}
+  setRootQ(o,q){o.quaternion.copy(this.rootQ(o.parent).invert().multiply(q));o.updateMatrixWorld(true);}
+  aim(bone,child,dir){
+   const a=this.root.worldToLocal(bone.getWorldPosition(V())),b=this.root.worldToLocal(child.getWorldPosition(V()));
+   const d=new THREE.Quaternion().setFromUnitVectors(b.sub(a).normalize(),dir.clone().normalize());this.setRootQ(bone,d.multiply(this.rootQ(bone)));
+  }
+  // one walking step (sunday-punch.js refStep): phase 0..1 per stride, amount 0..1
+  step(phase,amount){this.stepPhase=phase;this.stepAmount=amount;if(this.model)this.update(this.faceTime||0,this.lastGrip||null,this.lastSide||1,this.lastContext||{});}
+  poseModel(points,held){
+   const {B,rest,arm}=this.model;for(const [b,q] of rest)b.quaternion.copy(q);this.root.updateMatrixWorld(true);
+   const ph=(this.stepPhase||0)*Math.PI*2,amt=this.stepAmount||0;
+   if(amt)for(const [k2,off] of [['L',0],['R',Math.PI]]){const a=ph+off,sw=.32*Math.sin(a)*amt,kn=.55*Math.max(0,Math.cos(a))*amt;
+    const t=new THREE.Quaternion().setFromAxisAngle(V(1,0,0),-sw);this.setRootQ(B['thigh'+k2],t.multiply(this.rootQ(B['thigh'+k2])));
+    const n=new THREE.Quaternion().setFromAxisAngle(V(1,0,0),kn);this.setRootQ(B['shin'+k2],n.multiply(this.rootQ(B['shin'+k2])));}
+   const h=new THREE.Quaternion().setFromEuler(new THREE.Euler(this.head.rotation.x,this.gaze||0,0,'YXZ'));this.setRootQ(B.head,h.multiply(this.rootQ(B.head)));
+   for(const s of [-1,1]){const k2=arm[s].k,p=points[s];
+    this.aim(B['upper'+k2],B['fore'+k2],p.elbow.clone().sub(p.shoulder));this.aim(B['fore'+k2],B['hand'+k2],p.wrist.clone().sub(p.elbow));}
   }
   update(time,grip=null,side=1,context={}){
    const dt=time-(this.faceTime??time);this.faceTime=time;
@@ -280,26 +321,28 @@
    // arm-fixes: context.hold 0..1 (default 1) is how far the hand has gone from his side to the grip: the pickup and the
    // release of the winner's wrist are a reach, not a jump (it used to land on the wrist in one frame, 44 cm).
    const hold=clamp(context.hold??1,0,1),easeHold=hold*hold*(3-2*hold);
+   this.lastGrip=grip;this.lastSide=side;this.lastContext=context;const points={};
    for(const s of [-1,1]){
      const held=grip?.isVector3?(s===side?grip:null):grip?.[s];
-     const shoulder=V(s*.315,1.49,0),rest=V(s*.365,1.04,.12);
+     const M=this.model?.arm[s],shoulder=M?M.shoulder.clone():V(s*.315,1.49,0),rest=M?shoulder.clone().add(V(s*.07,-(M.upper+M.fore)*.93,.10)):V(s*.365,1.04,.12);
      const goal=held?rest.clone().lerp(this.root.worldToLocal(held.clone()),easeHold):rest;
      if(held&&easeHold<1)goal.x+=s*.10*Math.sin(Math.PI*easeHold); // the open hand comes round from the side, clear of the fighter's forearm
-     const v=goal.clone().sub(shoulder),dist=clamp(v.length(),.10,.79);
-     const direction=v.normalize(),upper=.395,fore=.405;
+     const upper=M?M.upper:.395,fore=M?M.fore:.405,v=goal.clone().sub(shoulder),dist=clamp(v.length(),.10,M?(upper+fore)*.985:.79);
+     const direction=v.normalize();
      const along=(upper*upper-fore*fore+dist*dist)/(2*dist);
      const pole=V(s*.82,-.07,.29);
      pole.addScaledVector(direction,-pole.dot(direction)).normalize();
      const bend=Math.sqrt(Math.max(0,upper*upper-along*along));
      const elbow=shoulder.clone().addScaledVector(direction,along).addScaledVector(pole,bend);
      const wrist=shoulder.clone().addScaledVector(direction,dist);
-     const mesh=this.arms[s];mesh.arm.userData.pose(shoulder,elbow,wrist);mesh.points={shoulder,elbow,wrist}; // root space (GOTR-0098 clearance test)
+     const mesh=this.arms[s];mesh.arm.userData.pose(shoulder,elbow,wrist);mesh.points={shoulder,elbow,wrist};points[s]=mesh.points; // root space (GOTR-0098 clearance test)
      mesh.wrist.position.copy(wrist);
      const palmForward=V(0,0,1);
      const frame=up=>{if(Math.abs(up.dot(palmForward))>.95)up=V(0,1,0);const right=new THREE.Vector3().crossVectors(up,palmForward).normalize(),corrected=new THREE.Vector3().crossVectors(palmForward,right).normalize();return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right,corrected,palmForward));};
      const q=frame(V(0,1,0));if(held)q.slerp(frame(wrist.clone().sub(elbow).normalize()),easeHold); // the hand turns onto the forearm line as it takes the grip
      mesh.wrist.quaternion.copy(q);
    }
+   if(this.model)this.poseModel(points);
    this.root.updateMatrixWorld(true);
   }
  }
@@ -339,5 +382,10 @@
   * pose eases it), hold = the referee's grip 0..1. */
  RhinoReferee.RAISE=Object.freeze({reach:.5,lift:.55,liftFor:1.5,release:5.4,releaseFor:.8});
  RhinoReferee.raiseAt=t=>{const R=RhinoReferee.RAISE;return {raise:clamp((t-R.lift)/R.liftFor,0,1),hold:t<0?0:clamp(t/R.reach,0,1)*(1-clamp((t-R.release)/R.releaseFor,0,1))};};
+ // GOTR-0172 model (window.__refUrl: QA override): fetched once per page, parsed per referee. Off in node (no document) and if the file is missing.
+ RhinoReferee.MODEL={ready:false,url:'assets/characters/referee/rhino-referee.glb?v=20261211REF',height:1.98,buf:null,pending:null,failed:false}; // ready: true once the GLB ships
+ RhinoReferee.loadModel=()=>{const M=RhinoReferee.MODEL;if(M.buf)return Promise.resolve(M.buf);
+  if(!M.pending&&!M.failed&&(M.ready||window.__refUrl)&&typeof document!=='undefined'&&typeof fetch==='function'&&THREE.GLTFLoader)M.pending=fetch(new URL(M.url,document.baseURI)).then(r=>{if(!r.ok)throw new Error('no referee model');return r.arrayBuffer();}).then(b=>(M.buf=b)).catch(()=>{M.failed=true;return null;});
+  return M.pending||Promise.resolve(null);};
  window.RhinoReferee=RhinoReferee;window.FightAudience=FightAudience;
 })();

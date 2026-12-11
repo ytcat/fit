@@ -304,6 +304,7 @@
   }
   // The rhino referee has one trouser mesh and separate shoes: his walk steps the shoes under the trousers with a body bob and sway.
   function refStep(ref, phase, amount) {
+    if (ref.step) { ref.step(phase, amount); if (ref.isModel) { ref.root.position.y = .012 * Math.abs(Math.sin(phase * Math.PI * 2)) * amount; ref.root.rotation.z = .02 * Math.sin(phase * Math.PI * 2) * amount; return; } }
     const feet = ref.sundayFeet || (ref.sundayFeet = ref.root.children.filter(o => o.isGroup && Math.abs(o.position.y - .102) < .01 && Math.abs(Math.abs(o.position.x) - .148) < .02).map(o => ({ o, p: o.position.clone() })));
     for (const f of feet) { const s = f.p.x < 0 ? 0 : Math.PI, a = phase * Math.PI * 2 + s; f.o.position.set(f.p.x, f.p.y + .055 * Math.max(0, Math.sin(a)) * amount, f.p.z + .16 * Math.cos(a) * amount); }
     ref.root.position.y = .022 * Math.abs(Math.sin(phase * Math.PI * 2)) * amount; ref.root.rotation.z = .035 * Math.sin(phase * Math.PI * 2) * amount;
