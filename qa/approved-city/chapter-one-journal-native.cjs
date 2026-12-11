@@ -48,14 +48,28 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   assert.ok(hud.bookLeft<36&&hud.bookTop>=hud.logoBottom&&(!hud.navVisible||hud.bookRight<hud.navLeft),JSON.stringify(hud));
   await tap('[data-cm-journal]');
   assert.equal(await page.locator('[data-cm-panel]').isVisible(),true);
-  await page.waitForFunction(()=>document.querySelector('[data-cm-panel]').hasAttribute('data-cm-opening'),null,{timeout:350});
+  await page.waitForFunction(()=>document.querySelector('[data-cm-panel]').hasAttribute('data-cm-opening'),null,{timeout:3500});
   assert.equal(await page.locator('[data-cm-journal]').evaluate(n=>n.parentElement.matches('dialog.free-walk[data-cm-journal-active=yes]')),true);
   assert.equal(await page.locator('.cm-brand-mark').isVisible(),true);
+  assert.equal(await page.locator('.cm-journal-name').count(),0,'title belongs on the cover');
+  await page.waitForFunction(()=>document.querySelector('[data-cm-panel]').dataset.cmOpening==='growing',null,{timeout:2000});
+  const trace=await page.evaluate(()=>new Promise(resolve=>{
+   const states=[],p=document.querySelector('[data-cm-panel]');
+   let prior='',base=performance.now();
+   function frame(timestamp){
+    const mode=p.dataset.cmOpening||'open',art=p.querySelector('.cm-book-opening-cover');
+    if(mode!==prior){states.push({mode,t:timestamp-base,src:art?.currentSrc});prior=mode;}
+    if(mode==='growing'||mode==='playing'||mode==='revealing')requestAnimationFrame(frame);
+    else resolve(states);
+   }
+   requestAnimationFrame(frame);
+  }));
+  assert.deepEqual(trace.map(x=>x.mode),['growing','playing','revealing','open']);
+  assert.match(trace[1].src,/notebook-hinge-en\.webp/);
+  assert.ok(trace[1].t-trace[0].t>1100&&trace[1].t-trace[0].t<1900,JSON.stringify(trace));
+  assert.ok(trace[2].t-trace[1].t>=590&&trace[2].t-trace[1].t<=880,JSON.stringify(trace));
+  console.log('PASS independent 1.44s growth and 0.68s hinged opening',JSON.stringify(trace));
   assert.equal(await page.locator('.fw-view-tools').evaluate(x=>x.inert),true);
-  await page.waitForFunction(()=>{
-   const panel=document.querySelector('[data-cm-panel]'),art=panel.querySelector('img.cm-book-opening-cover');
-   return panel.dataset.cmOpening==='playing'&&art?.naturalWidth===480&&art.currentSrc.includes('/notebook-opening.webp');
-  },null,{timeout:7000});
   const origin=await page.locator('[data-cm-panel]').evaluate(el=>{
    const parent=el.parentElement.getBoundingClientRect(), icon=el.parentElement.querySelector('.cm-journal-book').getBoundingClientRect();
    return [parent.left+parent.width/2+parseFloat(el.style.getPropertyValue('--cm-open-from-x'))-icon.left-icon.width/2,
@@ -122,6 +136,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
    await wait(expected=>document.querySelector('[data-cm-journal]').getAttribute('aria-label')===expected,expected);
    await tap('[data-cm-journal]');
    assert.equal(await page.locator('#cm-heading').textContent(),expected);
+   assert.match(await page.locator('.cm-journal-book').getAttribute('src'),new RegExp('notebook-icon-'+lang+'\\.webp'));
    assert.equal(await page.locator('[data-cm-panel]').evaluate(n=>getComputedStyle(n).direction),'ltr');
    await tap('[data-cm-close]');
   };
