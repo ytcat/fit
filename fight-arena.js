@@ -4,6 +4,51 @@
  const travelPlanes=[[1,0,1.2],[-1,0,1.2],[0,1,1.2],[0,-1,1.2],[1,-1,.88]];
  const minimumTravelGap=1.30,minimumTravelGap2=minimumTravelGap**2;
  const other=a=>a==='lion'?'rabbit':'lion',rear=move=>['cross','rear_hook','rear_uppercut'].includes(move);
+ // Only the authored Fight menu may select these rules. Adventure, cup, watch,
+ // and scripted results keep their own pacing and progression.
+ const standalone=opts=>opts.standaloneFight===true&&['quick','six','title','club'].includes(opts.preset)
+  &&!opts.place&&!opts.scriptFirstBrick&&!opts.rivalId&&!opts.cupEntry&&!opts.watch;
+ const RING_DISTANCE=Object.freeze({scale:1.15,stride:.54,stepTime:.47,opponentPause:.42});
+ function refereeRail(camera,cast,ringScale,positions,previous){
+  const eye=cast.worldToLocal(camera.getWorldPosition(V())).setY(0),c=eye.clone();
+  if(c.lengthSq()<.001)return previous||V(-1.48*ringScale,0,-1.48*ringScale);
+  c.normalize();
+  const limit=1.48*ringScale,edge=[];
+  for(const z of [-1,1])for(const x of [-1,-.5,0,.5,1])edge.push(V(x*limit,0,z*limit));
+  for(const x of [-1,1])for(const z of [-.5,0,.5])edge.push(V(x*limit,0,z*limit));
+  const runners=positions.map(a=>a.clone().setY(0)),rays=runners.map(a=>a.clone().sub(eye));
+  const clearance=p=>Math.min(...rays.map(d=>{
+   const t=clamp(p.clone().sub(eye).dot(d)/(d.lengthSq()||1));
+   return p.distanceTo(eye.clone().addScaledVector(d,t));
+  }));
+  const frontFarthest=Math.min(...runners.map(p=>c.dot(p)));
+  const safe=p=>c.dot(p)<=frontFarthest-.20&&clearance(p)>=.65;
+  const score=p=>{
+   const q=cast.localToWorld(p.clone().setY(1.76)).project(camera);
+   const screen=Number.isFinite(q.x)?Math.max(0,Math.abs(q.x)-.79):0;
+   return -.8*c.dot(p)+.20*Math.min(1.7,clearance(p))-2.8*screen;
+  };
+  const valid=edge.filter(safe),clear=edge.filter(p=>clearance(p)>=.68),pool=valid.length?valid:clear.length?clear:edge;
+  const best=pool.reduce((a,b)=>score(b)>score(a)?b:a);
+  return previous&&safe(previous)&&score(previous)>=score(best)-.22?previous:best;
+ }
+ // Fight-only clocks. Landmarks refer to the unchanged authored 3D poses.
+ // Each limb type keeps its own path; a monotone Hermite clock changes how
+ // fast that path is traversed, from load to sharp impact to settled guard.
+ const rhythmClocks={
+  straight:[[0,0,.49],[.33,.218,.76],[.48,.424,1.96],[.58,.520,.62],[.805,.671,.96],[.94,.93,1.12],[1,1,.62]],
+  hook:[[0,0,.46],[.32,.219,.80],[.485,.423,1.86],[.59,.523,.64],[.805,.674,.98],[.94,.936,1.10],[1,1,.62]],
+  upper:[[0,0,.47],[.35,.245,.77],[.50,.461,1.98],[.61,.547,.63],[.81,.687,.95],[.94,.938,1.08],[1,1,.62]]
+ };
+ function attackRhythm(move,phase,finisher){
+  const k=move.includes('hook')?'hook':move.includes('uppercut')?'upper':'straight',a=rhythmClocks[k],x=clamp(phase);
+  for(let i=1;i<a.length;i++){
+   const [b,q,d]=a[i];if(x>b)continue;
+   const [c,p,e]=a[i-1],w=b-c,t=(x-c)/w,t2=t*t,t3=t2*t;
+   return (2*t3-3*t2+1)*p+(t3-2*t2+t)*w*e+(-2*t3+3*t2)*q+(t3-t2)*w*d;
+  }
+  return 1;
+ }
  class FightArena {
   recoveryState(actor){
    const m=this.match,f=m.fighters[actor];this.downStarts=this.downStarts||{};
@@ -79,12 +124,20 @@
    if(low<.004){coach.root.position.y+=.004-low;coach.syncSkin();}
   }
   constructor(arena,options){
+   this.fastLab=standalone(options);
+   this.rhythmLab=this.reachLab=this.fastLab;
+   const venue=arena.engine.career?.store?.game?.()?.venue||'default';
+   this.distanceLab=this.fastLab&&venue==='default'&&options.preset==='quick'?RING_DISTANCE:null;
    options={...options,...arena.engine.career?.fightOptions()};
    // A story finale belongs to this construction, not to a later legacy retry.
    if(options.scriptFirstBrick&&arena.engine.fightOptions?.scriptFirstBrick){
     const {scriptFirstBrick,...regular}=arena.engine.fightOptions;arena.engine.fightOptions=regular;
    }
    this.arena=arena;this.engine=arena.engine;this.match=new BoxingFight(options);this.tick=0;this.previous={};this.compressions={lion:{L:0,R:0},rabbit:{L:0,R:0}};this.contacts=[];this.eventCursor=0;this.pendingSwings=[];this.travelTime=0;this.travelLast=null;this.reach={lion:{shift:0,model:{}},rabbit:{shift:0,model:{}}};
+   if(this.fastLab){
+    this.match.punchTimeScale=.88;this.match.longBurst=true;this.match.finisherLab=true;
+   }
+   if(this.distanceLab)this.match.labPressure={warnUntil:0,openUntil:0,cooldown:0};
    this.careerEntry=options.careerEntry;
    this.coaches=this.engine.coach.species==='rabbit'?{lion:arena.rabbit,rabbit:this.engine.coach}:{lion:this.engine.coach,rabbit:arena.rabbit};
    if(this.engine.player?.enabled)this.match.setPlayer(this.engine.player.actor());
@@ -93,7 +146,8 @@
    // fighter is orthodox (left side forward). Outside the bout a fighter carries the same mirror on its own root.
    this.cast=new THREE.Group();this.cast.name='Ring cast (mirrored)';this.cast.scale.x=-1;arena.group.add(this.cast);
    for(const coach of Object.values(this.coaches)){coach.root.scale.x=1;this.cast.add(coach.root);}
-   this.referee=new RhinoReferee();this.cast.add(this.referee.root);this.audience=new FightAudience(arena.group);
+   this.referee=new RhinoReferee();this.cast.add(this.referee.root);
+   if(this.fastLab){this.introRefOwned=true;this.referee.root.visible=false;}this.audience=new FightAudience(arena.group);
    // GOTR-0083: a story fight on the gym floor (no ring, ropes or crowd; Coach Bruno referees). adventure/story/gym-fight.js
    const gymPlace=this.engine.fightOptions?.place;if((gymPlace==='gym'||gymPlace==='gym_ring')&&window.StoryGymFight)queueMicrotask(()=>{try{if(this.arena.fightView===this||!this.arena.fightView)window.StoryGymFight.install(this,gymPlace==='gym_ring'?'ring':'floor');}catch(error){console.warn('gym fight',error);}});
    this.ring=new THREE.Group();arena.group.add(this.ring);
@@ -102,25 +156,25 @@
    canvas.position.y=-.08;canvas.receiveShadow=true;this.ring.add(canvas);
    const apron=new THREE.Mesh(new THREE.BoxGeometry(3.65,.14,3.65),new THREE.MeshStandardMaterial({color:0x141c2a,roughness:.8,side:THREE.DoubleSide}));
    apron.position.y=-.24;apron.receiveShadow=true;this.ring.add(apron,ringLivery());
-   for(const s of [-1,1])for(const z of [-1.65,1.65]){
-    arena.rod(this.ring,V(s*1.65,.02,z),V(s*1.65,1.30,z),.035).userData.ringPost=true;
-    const pad=arena.mesh(this.ring,new THREE.SphereGeometry(1,20,12),arena.leather,V(s*1.65,1.05,z));pad.scale.set(.065,.23,.065);pad.userData.ringPost=true;
-   }
+   for(const x of [-1.65,1.65])for(const z of [-1.65,1.65])
+    arena.rod(this.ring,V(x,.02,z),V(x,1.30,z),.035).userData.ringPost=true;
    for(const y of [.36,.65,.94,1.23]){
     // All four complete sides, at identical heights, with shared corner posts.
     for(const z of [-1.65,1.65])arena.rod(this.ring,V(-1.65,y,z),V(1.65,y,z),.012,arena.accent);
     for(const x of [-1.65,1.65])arena.rod(this.ring,V(x,y,-1.65),V(x,y,1.65),.012,arena.accent);
    }
-   for(const x of [-1.65,1.65])for(const z of [-1.65,1.65]){
-    // GOTR-0076: red and blue corners face each other across the diagonal (the fighters' corners in the mirrored cast
-    // are cast (-1.65,-1.65) red and (1.65,1.65) blue); the other two are the white neutral corners.
-    const corner=new THREE.MeshStandardMaterial({color:x>0&&z<0?0x973d38:x<0&&z>0?0x315d91:0xd8dce1,roughness:.55});
-    for(const y of [.36,.65,.94,1.23]){
-     const pad=arena.mesh(this.ring,new THREE.BoxGeometry(.13,.10,.13),corner,V(x,y,z));
-     pad.rotation.y=Math.PI/4;
+   this.ring.add(ringCornerFittings());
+   window.GymDetails?.ring(this.ring);
+   if(this.distanceLab){
+    this.ring.scale.set(this.distanceLab.scale,1,this.distanceLab.scale);
+    this.distanceMarker=new THREE.Group();this.distanceMarker.name='Fight distance guide';
+    for(const radius of [.30,.36]){
+     const line=new THREE.Mesh(new THREE.RingGeometry(radius-.018,radius,48),new THREE.MeshBasicMaterial({color:0x9dabbb,transparent:true,opacity:.48,side:THREE.DoubleSide,depthWrite:false}));
+     line.rotation.x=-Math.PI/2;this.distanceMarker.add(line);
     }
+    this.distanceMarker.visible=false;this.ring.add(this.distanceMarker);
    }
-   window.GymDetails?.ring(this.ring);arena.group.rotation.y=.90;
+   arena.group.rotation.y=.90;
    // GOTR-0076: the corner break between rounds (fight-corner.js): walk to the corner, stool, towel, water, back out.
    this.corner=window.FightCorner?.create(this);this.pose();
   }
@@ -146,7 +200,7 @@
    let limit=Infinity;
    for(const [x,z,bound] of travelPlanes){
     const outward=x*direction.x+z*direction.z;
-    if(outward>1e-9)limit=Math.min(limit,Math.max(0,(bound-x*point.x-z*point.z)/outward));
+    if(outward>1e-9)limit=Math.min(limit,Math.max(0,(bound*(this.distanceLab?.scale??1)-x*point.x-z*point.z)/outward));
    }
    return limit;
   }
@@ -235,10 +289,17 @@
      let axis=null,stride=0;
      if(actor===you){
       const direct=this.screenStep||this.screenWalk;this.screenStep=0;
-      if(direct){axis=this.walkAxis||this.screenAxis(direct);stride=.31;}
+      if(direct){axis=this.walkAxis||this.screenAxis(direct);stride=this.distanceLab?.stride??.31;}
      }else{
       const to=positions[you].clone().sub(p),gap=to.length();
-      if(gap>1.92){axis=to.divideScalar(gap);stride=Math.min(.34,gap-1.75);}
+      if(m.labPressure){
+       const lab=m.labPressure;
+       if(m.time>=Math.max(this.resumeOpponentAt||0,lab.warnUntil,lab.openUntil)&&gap>1.79){
+        axis=to.divideScalar(gap);stride=Math.min(.40,gap-1.62);
+       }else if(m.time>=Math.max(lab.warnUntil,lab.openUntil)&&gap<1.37&&gap>.01){
+        axis=to.divideScalar(-gap);stride=Math.min(.20,1.51-gap);
+       }
+      }else if(gap>1.92){axis=to.divideScalar(gap);stride=Math.min(.34,gap-1.75);}
       else if(gap<1.53&&gap>.01){axis=to.divideScalar(-gap);stride=Math.min(.24,1.70-gap);}
       else if(steps[you]||this.screenWalk){
        const track=positions[you].clone().add(trail).sub(p);
@@ -261,7 +322,7 @@
         if(progress>best+.012){best=progress;axis=next;length=cap;}
        }
       }
-      if(length>.015)step=steps[actor]={from:p.clone(),to:p.clone().addScaledVector(axis,length),age:0,duration:actor===you?.39:.44};
+      if(length>.015){if(actor===you&&this.distanceLab)this.resumeOpponentAt=m.time+this.distanceLab.opponentPause;step=steps[actor]={from:p.clone(),to:p.clone().addScaledVector(axis,length),age:0,duration:actor===you?(this.distanceLab?.stepTime??.39):.44};}
      }
     }
     if(!step){paths[actor]={from:p.clone(),to:p.clone(),phase:0,ease:0,weight:0};continue;}
@@ -274,9 +335,13 @@
    this.settleTravel(you,foe,positions,origin,planned,steps,paths);
    return paths;
   }
+  frozenRingTravel(){
+   return Object.fromEntries(Object.entries(this.controlTravel.positions).map(([actor,pos])=>[actor,{from:pos.clone(),to:pos.clone(),phase:0,ease:0,weight:0}]));
+  }
   ringTravel(){
    const m=this.match,dt=this.travelLast==null?0:clamp(m.time-this.travelLast,0,.05);this.travelLast=m.time;
-   if(m.phase==='round'&&m.playerActor)return this.manualRingTravel(dt);
+   if(m.phase==='round'&&m.playerActor&&!m.finisherChallenge)return this.manualRingTravel(dt);
+   if(m.phase==='round'&&m.finisherChallenge&&this.controlTravel)return this.frozenRingTravel();
    m.manualGap=null;
    if(m.phase!=='round'){this.cancelScreenWalk();this.controlTravel=null;}
    else if(this.controlTravel){this.controlTravel=null;this.footPlants={};}
@@ -307,7 +372,7 @@
    this.footPlants=this.footPlants||{};
    for(const actor of ['lion','rabbit']){
     const coach=this.coaches[actor],parent=coach.root.parent;
-    if(this.match.fighters[actor].down||this.match.fighters[actor].action?.finisher){delete this.footPlants[actor+'L'];delete this.footPlants[actor+'R'];continue;} // GOTR-0088: the feet step in with the Sunday Punch
+    if(this.match.fighters[actor].down||this.match.fighters[actor].action?.finisher==='sunday_punch'){delete this.footPlants[actor+'L'];delete this.footPlants[actor+'R'];continue;} // GOTR-0088: the feet step in with the Sunday Punch
     let changed=false;
     for(const plan of coach.metrics.footTargets){
      const side=plan.side,key=actor+side,foot=coach.joints['foot'+side];
@@ -451,7 +516,7 @@
     }
     this.applyReach();
     // GOTR-0088: the Sunday Punch steps inside during the dip (root toward the Opponent), so the forearm stands up under the jaw.
-    for(const actor of ['lion','rabbit']){const act=m.fighters[actor].action;if(!act?.finisher||m.phase!=='round')continue;const p=clamp((m.time-act.start)/act.duration),e=x=>{x=clamp(x);return x*x*(3-2*x);},want=.36*e(p/.30)*(1-e((p-.70)/.30));
+    for(const actor of ['lion','rabbit']){const act=m.fighters[actor].action;if(!act?.finisher||m.phase!=='round')continue;const p=clamp((m.time-act.start)/act.duration),e=x=>{x=clamp(x);return x*x*(3-2*x);},want=(act.finisher==='sunday_punch'?.36:act.finisher==='cyclone_hook'?.13:.095)*e(p/.30)*(1-e((p-.70)/.30));
      const c=this.coaches[actor],o=this.coaches[other(actor)],dir=o.root.position.clone().sub(c.root.position).setY(0);if(dir.lengthSq()<1e-6)continue;dir.normalize();c.root.position.addScaledVector(dir,Math.min(want,this.travelCapacity(c.root.position,dir)));}
    }
    if(!ceremony){for(const actor of ['lion','rabbit']){const c=this.coaches[actor],op=this.coaches[other(actor)];const d=op.root.position.clone().sub(c.root.position);c.ringYaw=Math.atan2(d.x,d.z);}}
@@ -468,6 +533,12 @@
    const specs={lion:this.punchSpec('lion'),rabbit:this.punchSpec('rabbit')},metrics={};
    for(const actor of ['lion','rabbit']){
     const coach=this.coaches[actor],spec=specs[actor],f=m.fighters[actor],state=this.recoveryState(actor),options={stance:1,guardElbowBack:.55,guardWidth:.24,guardHeight:1.72,guardCover:1,keepFaceClear:true,legReachMargin:.002+(m.phase==='round'?.012*(this.straightPreparationWeight||0):0),simulationTime:m.time,defenceSide:spec.defenceSide,stepDirection:spec.stepDirection,stepAdvance:spec.stepAdvance,guardStyle:spec.guardStyle,playerGuard:actor===m.playerActor,brace:spec.brace,hitReaction:this.reaction(actor),damage:f.damage,stamina:f.stamina,down:state.down,duckDepth:.28*(f.footwork||1)};
+    if(this.distanceLab&&m.phase==='round'&&actor===m.playerActor&&!f.down&&!spec.guardStyle){
+     const ease=x=>{x=clamp(x);return x*x*(3-2*x);};
+     const blend=spec.attack?Math.max(1-ease(spec.phase/.20),ease((spec.phase-.60)/.27)):
+       !spec.attack&&(spec.move==='guard'||spec.move==='step')?1:0;
+     const compact=(this.distanceGuard||0)*blend;options.stanceDrop=.10*compact;options.guardTightness=Math.max(options.guardTightness||0,.80*compact);
+    }
     if(m.phase==='round'&&this.footPlants){
      options.plantedContacts={};for(const side of ['L','R']){const anchor=this.footPlants[actor+side];if(anchor)options.plantedContacts[side]=coach.root.worldToLocal(coach.root.parent.localToWorld(anchor.clone())).toArray();}
     }
@@ -492,6 +563,13 @@
      const upper=spec.move.includes('uppercut'),bent=upper||spec.move.includes('hook'),through=target.clone().sub(V(0,target.y,0)).normalize().multiplyScalar(bent?.07:.035);
      options.knuckleTarget=target.add(through).add(V(0,upper?.06:0,0)).toArray();options.strikeHeight=target.y-.035;
      options.advance=spec.move.includes('uppercut')?.08:spec.move.includes('hook')?.065:.025;
+     if(this.reachLab&&(!f.action.finisher||f.action.finisher!=='sunday_punch')){
+      const ramp=x=>{x=clamp(x);return x*x*(3-2*x);},p=spec.phase;
+      const body=ramp((p-.135)/.255)*(1-ramp((p-(upper?.49:.45))/.29));
+      // Actual bone/torso drive in the rig, never extra contact radius.
+      const gap=m.manualGap??this.chestGap(),room=.64+.36*ramp((gap-1.70)/.32);
+      options.bodyReach=body*room*(options.extendStraight?1:upper?.58:.62);
+     }
      if(options.extendStraight)this.reach[actor].aim=options.knuckleTarget;
      else{
       // Hooks and uppercuts are inside punches: step in from boxing range
@@ -519,7 +597,10 @@
       }
      }
      if(f.action?.returnHand){
-      const returned=f.action.returnHand,hold=returned.followReceiver?.055:.025,t=clamp((m.time-f.action.contactTime-hold)/.21),blend=t*t*(3-2*t),point=V(...returned.point);
+      const action=f.action,clock=action.timeScale||1,returned=action.returnHand;
+      const hold=(returned.followReceiver?.055:.025)*clock;
+      const resetTime=this.rhythmLab?clamp(action.start+action.duration-action.contactTime-hold-.025,.115,.44):.21*clock;
+      const t=clamp((m.time-action.contactTime-hold)/resetTime),blend=t*t*(3-2*t),point=V(...returned.point);
       if(returned.followReceiver){
        const receiver=this.coaches[returned.followReceiver],delta=receiver.root.position.clone().sub(V(...returned.receiverRoot)),direction=V(...returned.pushDirection);
        point.addScaledVector(direction,clamp(delta.dot(direction),0,.11)*(1-blend));
@@ -545,7 +626,21 @@
    if(m.phase==='round')this.separateTorso();
    this.plantFeet();
    // GOTR-0098: the referee stands in the middle, the two fighters far enough apart for his arms and theirs
-   this.referee.root.position.set(ceremony?1.13*(1-ease):1.13,0,ceremony?-.83+.71*ease:-.83);this.referee.root.rotation.y=ceremony?-.55*(1-ease):-.55;
+   const ref=this.referee.root;
+   // The intro orbit holds physics, so do not rely on posing or rail
+   // selection during those frozen frames. Hide until the opening bell.
+   if(this.introRefOwned&&m.phase!=='intro'){this.introRefOwned=false;ref.visible=true;}
+   if(m.finisherLab&&m.phase==='intro'){this.introRefOwned=true;ref.visible=false;}
+   if(this.fastLab&&m.playerActor&&(m.phase==='round'||m.phase==='count')){
+    const positions=['lion','rabbit'].map(actor=>this.coaches[actor].root.position);
+    this.refRail=refereeRail(this.engine.camera,this.cast,this.distanceLab?.scale??1,positions,this.refRail);
+    ref.position.copy(this.refRail);
+    const focus=m.phase==='count'&&m.downActor?this.coaches[m.downActor].root.position:positions[0].clone().lerp(positions[1],.5);
+    ref.rotation.y=Math.atan2(focus.x-ref.position.x,focus.z-ref.position.z);
+   }else{
+    this.refRail=null;
+    ref.position.set(ceremony?1.13*(1-ease):1.13,0,ceremony?-.83+.71*ease:-.83);ref.rotation.y=ceremony?-.55*(1-ease):-.55;
+   }
    a.group.updateMatrixWorld(true);
    let grip=null,side=1;
    if(reveal&&m.result.winner){const winner=m.result.winner,coach=this.coaches[winner],hand=coach.joints[winner==='lion'?'handR':'handL'];grip=hand.getWorldPosition(V());side=winner==='lion'?-1:1;}
@@ -578,6 +673,15 @@
    // once its hand is back at the guard, so the next one starts at once.
    const m=this.match,a=m.fighters[actor].action,R=window.BOXING_ROUTINES;
    if(!a?.attack||!R?.punchPhase)return m.spec(actor);
+   if(this.rhythmLab){
+    const spec=m.spec(actor),raw=spec.phase;
+    spec.phase=attackRhythm(spec.move,raw,a.finisher);
+    if(this.match.finisherLab&&a.finisher)a.animationPhase=spec.phase;
+    // Physical swept contact is still measured in real time. Separate the
+    // animation envelope from scoring strength; changing timing isn't a damage buff.
+    a.rhythmRate=Math.max(.7,(attackRhythm(spec.move,raw+.008,a.finisher)-attackRhythm(spec.move,raw-.008,a.finisher))/.016);
+    return spec;
+   }
    if(a.baseDuration==null)a.baseDuration=a.duration;
    if(!a.linked&&m.phase==='round'){
     const next=actor===m.playerActor?m.playerQueue?.[0]||m.pendingPlayerCombo?.commands?.[0]:m.fighters[actor].plan?.[0];
@@ -595,7 +699,7 @@
    // far enough apart for it to land extended on the guard or the head.
    const m=this.match,a=this.coaches.lion,b=this.coaches.rabbit,axis=b.root.position.clone().sub(a.root.position).setY(0),distance=axis.length();
    if(distance<1e-4)return;axis.divideScalar(distance);
-   const inside=['lion','rabbit'].some(x=>m.fighters[x].action?.finisher)?.80:1,near=FightArena.range.near*inside,far=FightArena.range.far,/* GOTR-0088: the Sunday Punch steps inside the normal range */change=distance<near?near-distance:m.phase==='round'&&!this.controlTravel&&distance>far?far-distance:0;
+   const inside=['lion','rabbit'].some(x=>m.fighters[x].action?.finisher==='sunday_punch')?.80:1,near=(this.distanceLab&&this.controlTravel&&inside===1?1.43:FightArena.range.near)*inside,far=FightArena.range.far,/* GOTR-0088: the Sunday Punch steps inside the normal range */change=distance<near?near-distance:m.phase==='round'&&!this.controlTravel&&distance>far?far-distance:0;
    if(!change)return;
    if(change<0){a.root.position.addScaledVector(axis,-change*.5);b.root.position.addScaledVector(axis,change*.5);return;}
    // Opening the range yields to the ropes and the referee's corner: each
@@ -661,7 +765,7 @@
       // path in front of it and close or open the last centimetres.
       const excess=this.straightExcess(actor,true);change=excess==null?gap-state.gap:-(excess-.010)*.7;state.gap=gap+change;
      }
-     state.shift=clamp(state.shift+clamp(change,-FightArena.range.rate,FightArena.range.rate),-FightArena.range.back,FightArena.range.forward);
+     state.shift=clamp(state.shift+clamp(change,-FightArena.range.rate,FightArena.range.rate),-FightArena.range.back,this.reachLab?.10:FightArena.range.forward);
     }else if(!straight||spec.phase>.60||action.recorded&&m.time-action.contactTime>.10)state.shift*=Math.exp(-(1/60)/.16);
    }
   }
@@ -681,7 +785,7 @@
    if(distance>.001)axis.divideScalar(distance);else axis.copy(b.root.getWorldPosition(V()).sub(a.root.getWorldPosition(V()))).setY(0).normalize();
    // Baseline range correction must not absorb the registered impact recoil.
    const offset=this.impactOffset('rabbit').sub(this.impactOffset('lion')),recoil=offset.clone().transformDirection(this.cast.matrixWorld).multiplyScalar(offset.length());
-   const body=['lion','rabbit'].some(x=>this.match.fighters[x].action?.finisher)?.80:1.02; // GOTR-0088: inside the Opponent's chest for the Sunday Punch
+   const body=['lion','rabbit'].some(x=>this.match.fighters[x].action?.finisher==='sunday_punch')?.80:1.02; // GOTR-0088: inside the Opponent's chest for the Sunday Punch
    const clearance=body+Math.max(0,recoil.dot(axis));if(distance>=clearance)return;
    // Preserve mandatory body separation; only the new optional range expansion
    // yields to ropes/referee space. Do not clamp bodies back into each other.
@@ -786,9 +890,37 @@
    this.clearOwnFaces();
    for(const actor of ['lion','rabbit'])for(const side of ['L','R'])this.bendFrames[actor+side]={...this.coaches[actor].armBendReference(side),time:this.match.time};
   }
+  distanceGuide(){
+   const guide=this.distanceMarker,m=this.match,you=m.playerActor;
+   if(!guide||!you||m.phase!=='round'||m.result){if(guide)guide.visible=false;return;}
+   const source=this.coaches[you],op=this.coaches[other(you)],gap=source.root.position.distanceTo(op.root.position);
+   const mode=gap<1.68?'inside':gap<=1.95?'straight':'outside',cue=this.pressureCue();
+   this.distanceGuard=(this.distanceGuard||0)+((mode==='outside'?0:1)-(this.distanceGuard||0))*.13;
+   this.distanceRead={mode,gap};
+   const point=this.ring.worldToLocal(op.root.getWorldPosition(V()));guide.position.set(point.x,.004,point.z);guide.visible=true;
+   const [first,second]=guide.children;
+   first.material.color.setHex(cue==='opening'?0x71eeab:cue?0xff816f:mode==='outside'?0x9dabbb:mode==='straight'?0x68d5e8:0xffcb74);
+   first.material.opacity=!cue&&mode==='outside'?.48:.93;
+   second.visible=mode==='inside';second.material.color.setHex(0xffcb74);second.material.opacity=.90;
+  }
+  pressureCue(){
+   const m=this.match,b=m.labPressure;
+   return !b||m.phase!=='round'||!m.playerActor?'':m.time<b.warnUntil&&m.time>=(m.fighters[other(m.playerActor)].dazedUntil||0)?(b.target==='body'?'bodyWarning':'headWarning'):m.time<b.openUntil?'opening':'';
+  }
   step(){
-   const dt=1/60,m=this.match;m.advance(dt);this.pose();this.contacts=[];
+   const dt=1/60,m=this.match,b=m.labPressure;
+   if(b){
+    const y=m.playerActor,travel=this.controlTravel,step=travel?.steps[y];
+    const intent=step?step.to.clone().sub(step.from):(this.screenStep||this.screenWalk)?this.walkAxis:null;
+    b.advance=!!(intent&&travel&&intent.dot(travel.positions[other(y)].clone().sub(travel.positions[y]))>.10);
+    if(y&&m.time<(m.fighters[other(y)].dazedUntil||0))b.warnUntil=0;
+   }
+   m.advance(dt);
+   this.pose();this.distanceGuide();this.contacts=[];
    if(m.storyFinale){this.pendingSwings.length=0;return this.contacts;}
+   // The KO is already settled. Do not let live-fight glove correction
+   // override the dab's separately clearance-checked cinematic pose.
+   if(m.finisherLab&&m.result?.finisher==='cyclone_hook'&&m.finisherHold())return this.contacts;
    const goals={lion:{L:0,R:0},rabbit:{L:0,R:0}};
    // Capture both fists before resolving either actor so simultaneous trades are fair.
    const samples=[];for(const actor of ['lion','rabbit']){
@@ -878,6 +1010,61 @@
  // Shoulder position (fighter-local) when a fight straight lands; refined
  // from each fighter's own completed punches during a bout.
  FightArena.straightShoulder={jabHead:[-.115,1.491,.512],jabBody:[-.106,1.441,.521],crossHead:[-.035,1.500,.560],crossBody:[-.035,1.450,.560]};
+ // Rounded vinyl pads, their edge binding, and the actual padded rope
+ // junctions. Group all four corners into one mesh instead of 20 pad meshes.
+ // The existing rope centre lines, posts, collision and camera stay unchanged.
+ function ringCornerFittings(){
+  const p=[],col=[],idx=[],segments=8;
+  function sleeve(profile,point,rise,yaw=0){
+   const start=p.length/3,cs=Math.cos(yaw),sn=Math.sin(yaw);
+   for(const [h,r,color,power] of profile){
+    const c=new THREE.Color(color);
+    for(let i=0;i<segments;i++){
+     const a=i/segments*2*Math.PI,u=Math.cos(a),v=Math.sin(a);
+     const x=r*Math.sign(u)*Math.pow(Math.abs(u),power),
+           z=r*Math.sign(v)*Math.pow(Math.abs(v),power);
+     p.push(...point(h,cs*x-sn*z,sn*x+cs*z));col.push(c.r,c.g,c.b);
+    }
+   }
+   for(let j=1;j<profile.length;j++)for(let i=0;i<segments;i++){
+    const a=start+(j-1)*segments+i,b=start+(j-1)*segments+(i+1)%segments,c=b+segments,d=a+segments;
+    if(rise)idx.push(a,d,b,b,d,c);else idx.push(a,b,d,b,c,d);
+   }
+  }
+  for(const x of [-1.65,1.65])for(const z of [-1.65,1.65]){
+   const [vinyl,binding,sleeveColor]=x>0&&z<0?[0x9e393a,0x552529,0x803131]:
+    x<0&&z>0?[0x3c73a8,0x243b59,0x355d84]:[0xc0c7ca,0x5d6975,0xa0abb2];
+   const upright=(h,u,v)=>[x+u,h,z+v];
+   for(const end of [.043,1.275])sleeve([
+    [end-.016,.036,0x323d49,1],[end-.012,.048,0x65727c,1],
+    [end+.012,.048,0x485460,1],[end+.016,.036,0x303a44,1]
+   ],upright,true);
+   for(const y of [.36,.65,.94,1.23]){
+    // Visible rounded vinyl and darker sewn perimeter; no decorative
+    // lighting or texture request on mobile.
+    sleeve([
+     [y-.054,.019,binding,.56],[y-.053,.047,binding,.56],
+     [y-.045,.065,binding,.56],[y-.035,.069,vinyl,.56],
+     [y+.031,.069,vinyl,.56],[y+.044,.065,binding,.56],
+     [y+.053,.047,binding,.56],[y+.054,.019,binding,.56]
+    ],upright,true,Math.PI/4);
+    // Two short protective sleeves lie ON the rope axes, not floating
+    // between square pads. End collars expose the rope continuing through.
+    const wrap=[
+     [.053,.024,binding,1],[.071,.025,sleeveColor,1],
+     [.174,.025,sleeveColor,1],[.187,.023,binding,1],
+     [.196,.023,binding,1],[.207,.013,0x566373,1]
+    ],sx=Math.sign(x),sz=Math.sign(z);
+    sleeve(wrap,(h,u,v)=>[x-sx*h,y+u,z+v],sx>0);
+    sleeve(wrap,(h,u,v)=>[x+u,y+v,z-sz*h],sz>0);
+   }
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.setIndex(idx);geo.computeVertexNormals();
+  const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.71}));
+  mesh.name='Boxing ring padded corner fittings';mesh.castShadow=mesh.receiveShadow=true;return mesh;
+ }
  // One static draw call for canvas markings and sewn apron bands. This sits
  // under the fighters, is discarded with the ring, and changes no collision.
  function ringLivery(){

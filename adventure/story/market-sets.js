@@ -125,8 +125,16 @@
         S.add(P.sph, M(x, 1.48 * h, z, .1 * h, .1 * h, .1 * h), skin); S.add(P.sph, M(x, 1.62 * h, z, .13 * h, .15 * h, .13 * h), skin.clone().multiplyScalar(.92));
         if (i % 3 === 0) S.add(P.cyl12, M(x, 1.72 * h, z, .15 * h, .05 * h, .15 * h), C('#6b3b2b')); shade(x, z, .7, .6);
       };
+      // the realistic town people (town-crew.js) where loaded: sellers and shop keepers behind the counters, shoppers facing them
+      const TC = window.TownCrew?.complete ? window.TownCrew : null;
+      if (TC) {
+        const keep = [[-16.5, -3.9], [-11, -3.9], [5.5, -3.9], [11, -3.9], [16.5, -3.9], [-22, -3.9]].map(([x, z], i) => ({ who: i % 2 ? 'shopkeep' : 'seller', x, z, ry: 0, w: TC.vary('seller', i).wide }));
+        const shop = [[-14.5, -1.4], [-13.9, -1.2], [12.6, -1.3], [18.4, 1.9], [-19.5, 2.2], [20.6, -1.5]].map(([x, z], i) => ({ who: ['mom', 'kid', 'grandpa', 'dad', 'ewe', 'lanky'][i], x, z, ry: z < 0 ? Math.PI : Math.PI * .8, w: TC.vary('mom', i + 6).wide }));
+        const crowd = TC.crowd([...keep, ...shop], { name: 'Market Row people (town crew)' }); c.group.add(crowd); c.disposables.push({ dispose: crowd.userData.dispose });
+      } else {
       [[-16.5, -3.9], [-11, -3.9], [5.5, -3.9], [11, -3.9], [16.5, -3.9], [-22, -3.9]].forEach(([x, z], i) => person(x, z, i, .98)); // behind their counters
       [[-14.5, -1.4], [-13.9, -1.2], [12.6, -1.3], [18.4, 1.9], [-19.5, 2.2], [20.6, -1.5]].forEach(([x, z], i) => person(x, z, i + 2, .96 + (i % 3) * .04));
+      }
       return { x: 0, z: -1, r: 12 };
     });
 
@@ -212,6 +220,15 @@
         for (const s of [-1, 1]) { S.add(P.sph, M(gx + s * .1, gy - .17, Z0 + .14, .095, .125, .09, s * .2), col); S.add(P.sph, M(gx + s * .1 - s * .06, gy - .14, Z0 + .2, .05, .06, .05), col.clone().multiplyScalar(.9)); cyl(S, gx + s * .1, gy - .32, Z0 + .14, .07, .1, '#f4f1ea', P.cyl8); }
         cyl(S, gx, gy - .06, Z0 + .07, .006, .08, '#e9e2cc', P.cyl6);
       }
+      }
+      // Bruno's old gym glove is a separate, nondescript item, not shop stock.
+      { const x=40.18,z=-1.38;
+        box(S,x,.984,z,.27,.03,.20,'#554336');
+        S.add(P.sph,M(x-.05,1.08,z,.103,.071,.074),C('#772c2c'));
+        S.add(P.sph,M(x+.043,1.061,z+.055,.057,.046,.039),C('#6c2829'));
+        box(S,x+.072,1.014,z-.012,.066,.048,.118,'#542c2c');
+        box(S,x-.036,1.144,z+.005,.044,.008,.044,'#c38f4f',Math.PI/4);
+        box(S,x-.036,1.15,z+.005,.029,.006,.007,'#ecd296');
       }
       // heavy bags on chains along the left wall, the new one on display in front of them
       for (const [bx, bz, col, len] of [[37.0, -2.3, '#1d1f24', 1.1], [37.0, -1.1, '#8f2f22', 1.0], [37.05, .1, '#2b3a55', 1.2]]) { cyl(S, bx, 1.0, bz, .2, len, col, P.cyl20); cyl(S, bx, 1.0 + len - .08, bz, .205, .08, '#141418', P.cyl20); cyl(S, bx, 1.0, bz, .205, .07, '#141418', P.cyl20); cyl(S, bx, 1.0 + len, bz, .012, H - 1.0 - len, '#aab2bc', P.cyl6); c.shade(bx, bz, .7, .7); }
@@ -341,15 +358,54 @@
   const BAG_R = .235, HAND_R = BAG_R + .065; // the wrist off the bag's axis: radius + the thickness of the paw under the wrist (measured: the palm on the leather)
   const CARRY = Object.freeze({ reach: 1.1, unhook: .045, settle: .45, mid: [.17, .345, -.045], tilt: .2, arc: .12, grip: Object.freeze({ out: HAND_R, a: 1.48, along: .14 }), pole: [1, -.4, -.05] });
   const DreamPoseHang = () => window.DreamPose?.GESTURES?.hang || { h: [.335, .985, .055], pole: [.25, -.1, -1], palm: [-1, 0, 0] }; // the right hand hanging (DreamPose rig space)
+  // A small dented bronze disk just inside the leather rim. The inset lives on the
+  // handbag (it is not a coin payout, key or independently moving pickup).
+  function recoveredMedal(bag, timing) {
+    const group=new THREE.Group(), bronze=new THREE.MeshStandardMaterial({color:0xb4804b,metalness:.38,roughness:.48,
+      emissive:0x32190a,emissiveIntensity:.23});
+    const edge=new THREE.MeshStandardMaterial({color:0x6a462e,metalness:.33,roughness:.47});
+    const pale=new THREE.MeshStandardMaterial({color:0xc79555,metalness:.42,roughness:.42,emissive:0x47301a,emissiveIntensity:.22});
+    const geom=[],mesh=(geometry,material,x,y,z)=>{geom.push(geometry);const o=new THREE.Mesh(geometry,material);o.position.set(x,y,z);group.add(o);return o;};
+    const outline=new THREE.Shape(), N=40;
+    for(let i=0;i<N;i++){const a=i/N*Math.PI*2,r=.044-.012*Math.exp(-Math.pow((a-.78)/.18,2));outline[i?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r);}
+    outline.closePath();mesh(new THREE.ExtrudeGeometry(outline,{depth:.006,bevelEnabled:false,curveSegments:2}),[bronze,edge],0,0,-.003);
+    mesh(new THREE.TorusGeometry(.026,.002,5,20),pale,0,0,.005);
+    for(const angle of [-.43,.43])mesh(new THREE.BoxGeometry(.004,.026,.002),pale,0,0,.005).rotation.z=angle;
+    group.name='Hazel recovered medal';group.rotation.set(-.35,.17,.22);group.visible=false;bag.add(group);
+    const world=V(), ray=V(), facing=new THREE.Quaternion();
+    function frame(t){
+      group.visible=t>=timing.from&&t<timing.to&&bag.visible;
+      if(!group.visible)return;
+      const phase=(t-timing.from)/(timing.to-timing.from);
+      const shown=smooth(phase/.20)*(1-smooth((phase-.72)/.28));
+      group.position.set(.024,-.122+.085*shown,.040+.010*shown);
+    }
+    function camera(current,look){
+      if(!group.visible)return false;
+      group.getWorldPosition(world);
+      // Look down from the front of the actual bag, not through its leather
+      // back panel. The carried world matrix already cancels mirrored paws.
+      ray.set(.14,0,1).applyQuaternion(bag.getWorldQuaternion(facing)).setY(0).normalize();
+      current.copy(world).addScaledVector(ray,.62);current.y+=.36;
+      look.copy(world);look.y-=.036;return true;
+    }
+    function dispose(){
+      group.parent?.remove(group);geom.forEach(g=>g.dispose());[bronze,edge,pale].forEach(m=>m.dispose());
+    }
+    return {frame,camera,dispose};
+  }
   function create({ scene, set, rigs, carry }) {
     const Cast = window.StoryCast, items = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), UP = V(0, 1, 0);
     const byRig = id => Object.keys(rigs).find(k => rigs[k].character === id || k === id);
+    let medal=null;
     // the handbag: Mrs. Hazel's own prop, given back exactly as found
     if (carry.handbag) {
       const hk = byRig('hazel'), obj = hk ? Cast?.market?.handbag(rigs[hk]) : null;
       const key=carry.handbag.find(k=>k.fallFrom);
       if (obj) items.push({ name: 'handbag', obj, keys: carry.handbag, hang: .0, ground: .02,
         drop:key?makeDrop(key,obj,scene):null, home: { parent: obj.parent, pos: obj.position.clone(), q: obj.quaternion.clone(), visible: obj.visible, auto: obj.matrixAutoUpdate } });
+      if(obj&&carry.recoveredMedal)medal=recoveredMedal(obj,carry.recoveredMedal);
+
     }
     if (carry.pouch) { const p = pouchMesh(); scene.add(p.group); items.push({ name: 'pouch', obj: p.group, keys: carry.pouch, hang: .02, ground: .06, own: p }); }
     let heavy = null;
@@ -395,9 +451,16 @@
       const me = rigs[actor]; if (!me) return null;
       for (const it of items) for (let i = 1; i < it.keys.length; i++) {
         const a = it.keys[i - 1], b = it.keys[i], A = holderOf(a.on), B = holderOf(b.on); if (!A || !B || A === B || (me !== A && me !== B)) continue;
-        const w = smooth((t - (b.t - HAND_IN)) / HAND_IN) * (1 - smooth((t - b.t) / HAND_OUT)); if (w <= 0) continue;
-        const side = me === A ? a.hand || 'R' : b.hand || 'R', mid = () => { const p = A.joints['arm' + (a.hand || 'R')].getWorldPosition(V()), q = B.joints['arm' + (b.hand || 'R')].getWorldPosition(V()); return p.add(q).multiplyScalar(.5).setY(1.3); }; // between the two shoulders, at chest height
-        return { [side]: { at: rig => rig.root.worldToLocal(mid()).toArray(), w, paw: 'grip' } };
+        const snatch = b.snatch === true, taking = me === B;
+        // His earlier reach and her short resistance give the theft a different silhouette from a friendly two-handed exchange.
+        const enter = snatch ? (taking ? .55 : .18) : HAND_IN, leave = snatch ? (taking ? .28 : .13) : HAND_OUT;
+        const w = smooth((t - (b.t - enter)) / enter) * (1 - smooth((t - b.t) / leave)); if (w <= 0) continue;
+        const side = me === A ? a.hand || 'R' : b.hand || 'R', mid = () => {
+          const p = A.joints['arm' + (a.hand || 'R')].getWorldPosition(V()), q = B.joints['arm' + (b.hand || 'R')].getWorldPosition(V());
+          if (!snatch) return p.add(q).multiplyScalar(.5).setY(1.3); // ordinary, friendly exchanges retain their original pose
+          return V(2.12 + .10 * smooth((t - b.t) / .24), 1.28, -1.49); // calibrated at the stall, forward of the actors' coats
+        };
+        return { [side]: { at: rig => rig.root.worldToLocal(mid()).toArray(), w, paw: 'grip', ...(snatch ? { rest: true, pole: [-.85,-.65,.18], palm: [0,-.8,-.4], turn: .55 } : {}) } };
       }
       return null;
     }
@@ -427,7 +490,12 @@
           const hand = holder.joints['hand' + (k.hand || 'R')]; if (o.parent !== hand) hand.add(o);
           // hangs upright under the hand, turned with the holder (independent of the wrist and of the mirrored root)
           holder.root.updateMatrixWorld(true); hand.getWorldPosition(wp); wp.y -= it.hang + .02;
-          wq.setFromAxisAngle(UP, holder.root.rotation.y); m4.compose(wp, wq, ws);
+          wq.setFromAxisAngle(UP, holder.root.rotation.y);
+          if (k.snatch && t < k.t + .28) {
+            const previous = holderOf(it.keys[it.keys.indexOf(k) - 1]?.on);
+            if (previous) wq.slerp(new THREE.Quaternion().setFromAxisAngle(UP, previous.root.rotation.y), 1 - smooth((t - k.t) / .28));
+          }
+          m4.compose(wp, wq, ws);
           o.matrixAutoUpdate = false; o.matrix.copy(hand.matrixWorld).invert().multiply(m4); o.matrixWorldNeedsUpdate = true; o.visible = true; it.drop?.held(t,wp,wq);
         } else if (k.on === 'ground') {
           if (o.parent !== scene) scene.add(o);
@@ -443,6 +511,7 @@
           o.position.set(k.at[0], it.ground + .2, k.at[1]); o.rotation.set(0, k.at[2] || 0, it.name === 'handbag' ? 1.35 : 0); o.visible = true; // the handbag lies on its side
         } else { o.visible = false;it.drop?.hide(); }
       }
+      medal?.frame(t);
       if (heavy) {
         const g = heavy.b.group, c = holderOf('fighter'), k = heavy.keys[keyIndex(t)];
         if (c && c.root.visible === false && k.on !== 'display') { g.visible = false; return; }
@@ -452,6 +521,7 @@
       }
     }
     function dispose() {
+      medal?.dispose();medal=null;
       for (const it of items) {
         const o = it.obj; it.drop?.dispose();
         if (it.home) { o.parent?.remove(o); it.home.parent?.add(o); o.position.copy(it.home.pos); o.quaternion.copy(it.home.q); o.scale.set(1, 1, 1); o.visible = it.home.visible; o.matrixAutoUpdate = it.home.auto; o.updateMatrix(); }
@@ -460,7 +530,7 @@
       if (heavy) { heavy.b.group.parent?.remove(heavy.b.group); heavy.b.dispose(); }
       items.length = 0; heavy = null;
     }
-    return { reach, frame, dispose, get items() { return items; }, get heavy() { return heavy; } };
+    return { reach, frame, dispose, clueCamera:(pos,look)=>!!medal?.camera(pos,look), get items() { return items; }, get heavy() { return heavy; } };
   }
 
   if (window.StorySets) register(); else window.addEventListener('DOMContentLoaded', register);

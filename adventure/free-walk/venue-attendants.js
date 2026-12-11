@@ -24,7 +24,46 @@
     mansion:{species:'wolf',outfit:'jacket',fur:'#817f87',muzzle:'#d0bdbc',top:'#d8b5a1',shirt:'#5e4059',legs:'#3e3b43'}
   };
   const hash = id => Array.from(id).reduce((n,c) => Math.imul(n ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+  // The realistic town people (town-crew.js picture cards) once all their pictures ship: one standing card per attendant, the
+  // stall themes mapped to the cast (market keepers and sellers, fair stewards, riggers, ticket and ride staff).
+  const CARD = Object.freeze({baker:['shopkeep','ewe'],fish:['seller','dad'],spice:['shopkeep','grandpa'],olive:['seller','granny'],
+    textile:['shopkeep','mom'],fruit:['seller','ewe'],game:['teen','lanky'],ride:['lanky','teen'],midway:['seller','dad'],
+    candy:['shopkeep','mom'],tickets:['badger','officecat'],operator:['builder','badger'],fairSteward:['cleaner','boxer'],
+    fairUsher:['badger','teen'],fairRigger:['builder','boxer'],mansion:['suit','grandpa']});
+  function mountCards(TC, parent, entries) {
+    const group = new THREE.Group(); group.name = 'Venue attendants (town people)'; parent.add(group);
+    const all = entries.map(e => {
+      const key = e.profile && CARD[e.profile] ? e.profile : CARD[e.theme] ? e.theme : e.kind === 'attraction' ? 'ride' : 'game', h = hash(e.id);
+      const pick = CARD[key], who = pick[h % 3 === 2 ? 1 : 0], info = TC.info(who), v = TC.vary(who, h % 997);
+      // Heights stay in the venue's own scale: the fair's operators are 2.03 m tall in its 3x map units, the market's 1:1.
+      const height = (e.adultHeight ? e.adultHeight / 1.76 : (e.scale ?? 1)) * v.height;
+      return {...e, key, who, h, worldHeight: height, x: e.x, y: e.y ?? 0, z: e.z, yaw: e.yaw ?? 0, w: v.wide, species: info.animal};
+    });
+    let crowd=null;
+    const addCrowd=()=>{
+      crowd=TC.crowd(all.map(e => ({who:e.who,x:e.x,y:e.y,z:e.z,ry:e.yaw,h:e.worldHeight,w:e.w})),{name:'Venue attendant cards'});
+      crowd.traverse(o => {o.userData.fwSolid=false;o.castShadow=false;}); group.add(crowd);
+    };
+    const clearCrowd=()=>{if(crowd){crowd.parent?.remove(crowd);crowd.userData.dispose();crowd=null;}};
+    const world = new THREE.Vector3(); let rendered = 0, lastLayout = -Infinity;
+    function update(p, camera, t = performance.now() / 1000) {
+      if (!p || (t - lastLayout < .2 && t >= lastLayout)) return; lastLayout = t; parent.updateWorldMatrix(true, false);
+      const distances=all.map(e=>{world.set(e.x,e.y,e.z).applyMatrix4(parent.matrixWorld);return Math.hypot(world.x-p.x,world.z-p.z);});
+      rendered=distances.filter(d=>d<68).length;
+      if(rendered&&!crowd)addCrowd();
+      else if(crowd&&distances.every(d=>d>87))clearCrowd();
+      group.visible=rendered>0;
+    }
+    const stats = () => ({placed: all.length, rendered, animated:0,animationCap:0,staticBatches:new Set(all.map(e=>e.who)).size,rigPool:0,
+      species:[...new Set(all.map(e=>e.species))],ids:all.map(e=>e.id),cards:all.map(e=>e.who)});
+    const dispose=()=>{group.parent?.remove(group);clearCrowd();};
+    group.userData.stats = stats; group.userData.update = update;
+    group.userData.anchors = all.map(({id, x, y, z, yaw, key, worldHeight}) => ({id, x, y, z, yaw, key, worldHeight}));
+    return {group, update, stats, dispose};
+  }
   function mount(parent, entries, {tier='high'}={}) {
+    const TC = tier !== 'low' && window.TownCrew?.complete ? window.TownCrew : null;
+    if (TC && entries.length) return mountCards(TC, parent, entries);
     if (!window.DogWalker?.person || !window.ArenaSets?.spectators || !entries.length) return null;
     const T = THREE, low = tier === 'low', group = new T.Group(), byLook = new Map(), owned = [], matrix = new T.Matrix4(), q = new T.Quaternion(), E = new T.Euler(), scale = new T.Vector3(), world = new T.Vector3(), invisible = new T.Matrix4().makeScale(0,0,0);
     const own = value => { owned.push(value); return value; };

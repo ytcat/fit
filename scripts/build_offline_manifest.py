@@ -21,9 +21,10 @@ urls+=['./'+str(p.relative_to(root)) for p in sorted((root/'assets/street/city-r
 urls+=['./assets/adventure/dock-weathered-pine.webp']
 # The Docks crew atlas (dock-crew.js): same URL as the page requests.
 urls+=['./assets/dock-crew/crew.webp?v=20261209FLOW']
+urls+=['./'+str(p.relative_to(root))+'?v=20261209TOWN' for p in sorted((root/'assets/town-crew').glob('*.webp'))]
 urls=list(dict.fromkeys(urls))
 for url in urls:
     if not (root/url.split('?')[0]).is_file():
         raise SystemExit('Missing offline asset: '+url)
-(root/'offline-manifest.json').write_text(json.dumps({'version':'v22236-20261210DEV22236','urls':urls},indent=2)+'\n')
+(root/'offline-manifest.json').write_text(json.dumps({'version':'v22237-20261211DEV22237','urls':urls},indent=2)+'\n')
 print(len(urls),'offline assets',sum((root/x.split('?')[0]).stat().st_size for x in urls),'bytes')

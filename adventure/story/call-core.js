@@ -3,7 +3,7 @@
  * (shadowboxing, heavy bag, mitts) and tests/call-drills.test.cjs in node.
  *
  * The coach calls a short combination (1-4 moves); press it in order before its window closes. A wrong move breaks it; the next call
- * comes after a short rest. Calls grow from single punches to four-move combinations and the windows shrink as the round goes on.
+ * comes after a short rest. The introductory drills stay on single punches; later drills build toward combinations and shrink their windows.
  * Optional `power`: the last punch of every call must also land hard (power(): the station reports a hit at the power mark).
  * value = completed calls (the mission's metric 'combos').
  *
@@ -12,10 +12,12 @@
   const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
   const rng = seed => { let a = seed >>> 0; return () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a / 4294967296; }; };
   const J = 'jab', C = 'cross', H = 'hook', U = 'uppercut', SL = 'slip', D = 'duck', HG = 'high_guard', LG = 'body_guard';
-  // Pools by stage (real boxing combinations; a stage is picked by the share of the round played)
+  // Early Chapter 1 teaches every basic punch in short, single-input calls.
+  // Later Chapter 1 keeps its defenses and progressively longer sequences.
+  const singles = Object.freeze([J,C,H,U].map(m=>Object.freeze([m])));
   const DRILLS = Object.freeze({
-    shadow: { time: 40, stages: [[[J], [C], [H], [U]], [[HG], [LG], [HG,J], [LG,C]], [[J,C,H], [J,U,H], [C,H,U], [H,U,H], [J,C,U]], [[J,C,H,U], [J,H,C,H], [U,H,J,C], [C,U,H,J]]] },
-    bag: { time: 45, power: true, stages: [[[J], [C], [J,H], [H]], [[C,H], [J,U], [H,U]], [[J,C,H], [J,U,H], [H,U,H]], [[J,C,H,U], [J,H,C,U]]] },
+    shadow: { time: 40, intro: true, rhythm: {base:1.42,squeeze:.10}, stages: [singles] },
+    bag: { time: 45, intro: true, rhythm: {base:1.30,squeeze:.15,powerWait:.85}, power: true, stages: [singles] },
     mitts: { time: 45, stages: [[[HG], [LG]], [[SL], [D], [HG,J], [LG,C]], [[J,C,SL,J], [D,H,U], [C,H,D], [HG,J,H]], [[J,C,H,D,H], [LG,C,H,U], [D,H,H,C], [J,SL,C,H]]] },
     counter: { time: 40, stages: [[[HG,J], [LG,C], [SL,J,C], [D,H]], [[SL,C,H], [D,H,U], [HG,U,H]], [[LG,C,H,U], [D,U,H,C], [SL,J,C,H]], [[D,H,U,H], [HG,C,H,D,H]]] }
   });
@@ -25,15 +27,25 @@
   class CallDrill {
     constructor(kind, o = {}) {
       const d = DRILLS[kind]; if (!d) throw Error('unknown drill ' + kind);
-      this.kind = kind; this.d = d; this.r = { ...RULES, ...o }; this.time = o.time || d.time; this.R = rng(this.r.seed + kind.length * 7);
+      this.kind = kind; this.d = d; this.r = { ...RULES, ...d.rhythm, ...o }; this.time = o.time || d.time; this.R = rng(this.r.seed + kind.length * 7);
       this.t = 0; this.done = false; this.value = 0; this.misses = 0; this.streak = 0; this.best = 0; this.calls = 0; this.flash = null; this.last = null;
-      this.call = null; this.next = this.r.first;
+      this.call = null; this.next = this.r.first; this.deck = [];
     }
     get progress() { return clamp(this.t / this.time); }
     window(len) { return (this.r.base + this.r.perMove * len) * (1 - this.r.squeeze * this.progress); }
     deal() {
       const st = this.d.stages, pool = st[Math.min(st.length - 1, Math.floor(this.progress * st.length))];
-      let seq; do seq = pool[Math.floor(this.R() * pool.length)]; while (pool.length > 1 && this.last && seq.join() === this.last.join());
+      let seq;
+      if (this.d.intro) {
+        // Shuffle a complete deck, not each individual prompt. Every quartet
+        // contains all four punches, even if the player misses or times out.
+        if (!this.deck.length) {
+          this.deck = pool.slice();
+          for (let i=this.deck.length-1;i>0;i--) { const j=Math.floor(this.R()*(i+1));[this.deck[i],this.deck[j]]=[this.deck[j],this.deck[i]]; }
+          if (this.deck[0]===this.last) [this.deck[0],this.deck[1]]=[this.deck[1],this.deck[0]];
+        }
+        seq = this.deck.shift();
+      } else do seq = pool[Math.floor(this.R() * pool.length)]; while (pool.length > 1 && this.last && seq.join() === this.last.join());
       this.last = seq; this.calls++;
       this.call = { seq, at: 0, start: this.t, end: this.t + this.window(seq.length), wait: null };
     }
@@ -43,7 +55,7 @@
     }
     /** A move the player made (a name from moveOf). Returns 'hit' | 'done' | 'wrong' | 'ignored'. */
     input(move) {
-      if (this.done || !move) return 'ignored'; const c = this.call; if (!c || c.wait != null) return 'ignored';
+      if (this.done || !move || (this.d.intro && !singles.some(([p])=>p===move))) return 'ignored'; const c = this.call; if (!c || c.wait != null) return 'ignored';
       if (move !== c.seq[c.at]) { this.end(false, 'wrong'); return 'wrong'; }
       c.at++;
       if (c.at < c.seq.length) return 'hit';

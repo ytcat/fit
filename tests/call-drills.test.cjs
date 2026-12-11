@@ -1,6 +1,6 @@
 // Owner 2026-11-22: "you need to have few combinations and make this in shorter time, so it's not by clicking three times on three
 // buttons in 50 seconds"; "shadow boxing with the same punch 50 times … is not a game. Go over all exercises." The Chapter 1 trainings
-// (night shadowboxing, the old heavy bag, fight preparation on the mitts, advanced training) are coach-called combo drills.
+// First drills call individual punches; fight prep and advanced work keep combinations.
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const C = require('../adventure/story/call-core.js'), A = require('../adventure-progress.js');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
@@ -59,8 +59,39 @@ assert.deepEqual(A.missions.find(m=>m.id==='night_bag').thresholds,[10,18,26]);
 }
 // owner 2026-11-22: the combo chips have the colours of the pad buttons that make the moves
 { const pad = read('fighter-pad.css'), css = read('adventure/story/story.css'), col = (src, re) => (src.match(re) || [])[1];
-  assert.strictEqual(col(css, /\.adv-call-hook\{border-color:(#[0-9a-f]{6})/), col(pad, /\.fp-btn\[data-pad=hook\]\{--fp-c:(#[0-9a-f]{6})/), 'hook chip = hook button');
-  assert.strictEqual(col(css, /\.adv-call-uppercut\{border-color:(#[0-9a-f]{6})/), col(pad, /\.fp-btn\[data-pad=uppercut\]\{--fp-c:(#[0-9a-f]{6})/), 'uppercut chip = uppercut button');
-  assert.match(css, /\.adv-call-jab\{border-color:#36ddd0/);assert.match(css, /\.adv-call-cross\{border-color:#ba94ff/);
+  for(const [move,accent] of Object.entries({jab:'#67e7f2',cross:'#ffbc5f',hook:'#ff6e64',uppercut:'#b98cff'})){
+    assert.equal(col(pad,new RegExp('--fp-'+move+'-accent:(#[0-9a-f]{6})')),accent);
+    assert.ok(pad.includes('--fp-c:var(--fp-'+move+'-accent);--fp-dark:var(--fp-'+move+'-dark)'),move+' pad uses shared tokens');
+    assert.ok(css.includes('.adv-call-'+move+'{border-color:var(--fp-'+move+'-accent);background:var(--fp-'+move+'-dark)}'),move+' chip uses same tokens');
+  }
   assert.match(css, /\.adv-call-straight\{background:linear-gradient\(180deg,#e63946,#b01321\)/, 'straight chip = the red Straight button'); }
+// This is the full 40/45s drill, not a check that only the opening prompts are simple.
+for(const kind of ['shadow','bag']) for(const seed of [1,41,20261211]){
+  const d=new C.CallDrill(kind,{seed}), seen=[];
+  const expected=['cross','hook','jab','uppercut'];
+  for(let calls=0;!d.done;d.step(.01)){
+    const v=d.view();
+    if(v.seq&&v.calls>calls){
+      calls=v.calls;assert.equal(v.seq.length,1,kind+' calls one input throughout');
+      assert.notEqual(v.seq[0],seen.at(-1),'no adjacent repeat (including across decks)');
+      assert.ok(expected.includes(v.seq[0]));
+      const missed=d.misses;
+      for(const offTopic of ['high_guard','body_guard','slip','duck']) assert.equal(d.input(offTopic),'ignored');
+      assert.equal(d.misses,missed,'movement/guard neither advances nor spoils a basic prompt');
+      seen.push(v.seq[0]);const score=d.value;
+      assert.equal(d.input(v.seq[0]),kind==='bag'?'hit':'done');
+      assert.equal(d.value,score+(kind==='shadow'?1:0),'shadow needs one press; bag still verifies the same press landed');
+      if(v.power){d.power();assert.equal(d.value,score+1);}
+    }
+  }
+  for(let i=0;i+4<=seen.length;i+=4)assert.deepEqual(seen.slice(i,i+4).sort(),expected,'each set exposes all four punches');
+}
+for(const group of ['mitts','counter']){
+  assert.ok(C.DRILLS[group].stages.at(-1).some(seq=>seq.length>=4));
+  assert.ok(C.DRILLS[group].stages.flat().some(seq=>seq.some(move=>/^(slip|duck|.*guard)$/.test(move))));
+}
+assert.match(town,/night_shadow: L\(`.*single punches/);
+assert.match(town,/night_bag: L\(`.*clean single punches/);
+assert.match(town,/night_bag:.*after: 'dream_bag_break'/);
+assert.match(town,/morning_prep:.*calls: 'mitts'/);
 console.log('call-drills: ok');

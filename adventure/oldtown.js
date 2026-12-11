@@ -25,8 +25,8 @@
     const t = {
       // GOTR-0078 "The Dream"
       clean_gym: L(`Clean at least ${n}% of the gym floor`, `נקו לפחות ${n}% מרצפת האולם`, `Очистите хотя бы ${n}% пола зала`),
-      night_shadow: L(`${shadow}: hit ${n} called combos`, `${shadow}: בצעו ${n} צירופים שנקראו`, `${shadow}: выполните ${n} названных серий`),
-      night_bag: L(`Complete ${n} called combos on the bag`, `השלימו ${n} שילובים לפי ההנחיות על השק`, `Выполните ${n} названных серий на мешке`),
+      night_shadow: L(`${shadow}: match ${n} single punches`, `${shadow}: בצעו ${n} מכות בודדות לפי הסימן`, `${shadow}: выполните ${n} одиночных ударов по команде`),
+      night_bag: L(`Land ${n} clean single punches on the bag`, `פגעו בשק ${n} פעמים, מכה אחת בכל פעם`, `Нанесите ${n} чистых одиночных ударов по мешку`),
       bag_drill: L(`${n} hits on the new bag in 40 seconds`, `${n} פגיעות בשק החדש ב-40 שניות`, `${n} ударов по новому мешку за 40 секунд`),
       fight_prep: L(`Mitts: ${n} called combos with ${slip} and Duck`, `כפות: ${n} צירופים שנקראו עם ${slip} והתכופפות`, `Лапы: ${n} названных серий со ${slip} и нырком`),
       morning_prep: L(`Morning warm-up: ${n} called combinations`, `חימום בוקר: ${n} צירופים לפי הקריאה`, `Разминка: ${n} серий по команде`),
@@ -141,9 +141,9 @@
   // This is a contact requirement for the last displayed punch, not a fourth
   // input. The real touch pad never has a Power button or a charge gesture.
   const BAG_CALL = {
-    guide: L('Last punch: clean hit at {mark}+ power', 'מכה אחרונה: פגיעה נקייה בעוצמה {mark} ומעלה', 'Последний удар: чистое попадание, сила от {mark}'),
-    waiting: L('Checking the last hit…', 'בודקים את הפגיעה האחרונה…', 'Проверяем последнее попадание…'),
-    short: L('Last hit must reach {mark}', 'הפגיעה האחרונה צריכה להגיע ל־{mark}', 'Последнее попадание: нужно {mark}')
+    guide: L('One clean hit at {mark}+ power', 'פגיעה נקייה אחת בעוצמה {mark} ומעלה', 'Одно чистое попадание, сила от {mark}'),
+    waiting: L('Checking the hit…', 'בודקים את הפגיעה…', 'Проверяем попадание…'),
+    short: L('Hit must reach {mark}', 'הפגיעה צריכה להגיע ל־{mark}', 'Попадание: нужно {mark}')
   };
   function paintCalls() {
     const r = run, host = window.app?.engine?.stage; let box = document.getElementById('advCalls');
@@ -642,7 +642,7 @@
     if(F?.playing)return true;
     for(let attempt=0;attempt<2&&F?.available?.()&&stillHere();attempt++){
       try{
-        if(await F.open({start:'resume',resumePosition:true,...(attempt?{quality:'low'}:{})}))return true;
+        if(await F.open({start:'resume',resumePosition:true,storyReturn:true,...(attempt?{quality:'low'}:{})}))return true;
       }catch(error){console.warn('story return',error);F.close?.('quiet');}
     }
     if(stillHere())fallback?.();

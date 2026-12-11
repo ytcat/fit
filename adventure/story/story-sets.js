@@ -16,7 +16,7 @@
  *       balloon, balloon2 (gold), pigeon, crate, crate2, bar, bar2, basket } (hidden until a scene or trial uses them)
  * World: metres, y up, the street runs along x, the camera side is +z. Walking surfaces are at y = 0, the road at -0.15. */
 (() => {
-  const MAP_SRC = './adventure/gloryland-map.js?v=20261206APPLEMEM';
+  const MAP_SRC = './adventure/gloryland-map.js?v=20261211CH1INTEGRATED1';
   const MAP_WAIT_MS = 10000;
   let loader = null, failures = 0;
   const mapReady = () => !!window.GlorylandMap?.kit && typeof window.GlorylandMap?.build === 'function';
@@ -521,13 +521,23 @@
     });
     // people of the market: simple evening silhouettes (static, merged)
     const SIL = ['#3b3552', '#4b3b4c', '#2f3b57', '#57424c', '#40465e', '#5a4a3f'];
-    const person = (x, z, i, h = 1) => { const col = C(SIL[i % SIL.length]), hd = col.clone().multiplyScalar(1.25); S.add(P.cyl8, M(x, 0, z, .2 * h, .78 * h, .15 * h), col.clone().multiplyScalar(.8)); S.add(P.cyl8, M(x, .76 * h, z, .25 * h, .62 * h, .17 * h), col); S.add(P.sph, M(x, 1.56 * h, z, .15 * h, .17 * h, .15 * h), hd); if (i % 3 === 0) S.add(P.cone8, M(x, 1.66 * h, z, .2 * h, .12 * h, .2 * h), C('#6b3b2b')); shade(x, z, .7, .6); };
-    for (let k = 0; k < 12; k++) { const a = Math.PI * (1.05 + .9 * k / 11); person(13.4 + Math.cos(a) * (2.75 + (k % 2) * .5), -1.0 + Math.sin(a) * (2.0 + (k % 2) * .45) * .78, k, .92 + (k % 4) * .04); } // the crowd circle
-    [[-15.8, -2.0], [-16.6, -1.2], [-16.2, -.3], [-15.2, -2.4]].forEach(([x, z], i) => person(x, z, i + 3, 1.04)); // the Hyena crew behind their king
+    // the realistic town people (town-crew.js: one batched card mesh per kind) where loaded, else these silhouettes
+    const TC = window.TownCrew?.complete ? window.TownCrew : null, folk = [], ROLE = ['teen', 'dad', 'skater', 'mom', 'suit', 'builder', 'ewe', 'cleaner', 'boxer', 'officecat', 'granny', 'lanky', 'girl', 'kid', 'grandpa', 'shopkeep', 'badger', 'seller', 'cop'];
+    let who = null, faceX = null, faceZ = null, y0 = 0;
+    const silhouette = (x, z, i, h = 1) => { const col = C(SIL[i % SIL.length]), hd = col.clone().multiplyScalar(1.25); S.add(P.cyl8, M(x, 0, z, .2 * h, .78 * h, .15 * h), col.clone().multiplyScalar(.8)); S.add(P.cyl8, M(x, .76 * h, z, .25 * h, .62 * h, .17 * h), col); S.add(P.sph, M(x, 1.56 * h, z, .15 * h, .17 * h, .15 * h), hd); if (i % 3 === 0) S.add(P.cone8, M(x, 1.66 * h, z, .2 * h, .12 * h, .2 * h), C('#6b3b2b')); shade(x, z, .7, .6); };
+    const person = (x, z, i, h = 1) => {
+      if (!TC) return silhouette(x, z, i, h);
+      const w = who || ROLE[((i * 7 + Math.round(x * 3)) % ROLE.length + ROLE.length) % ROLE.length], ry = faceX === null ? Math.round(x * 13) % 2 ? Math.PI / 2 : -Math.PI / 2 : Math.atan2(faceX - x, faceZ - z);
+      folk.push({ who: w, x, y: y0, z, ry, h: TC.info(w).height * (w === 'kid' || w === 'girl' ? 1 : h), w: TC.vary(w, i + folk.length).wide });
+    };
+    faceX = 13.4; faceZ = -1.0; for (let k = 0; k < 12; k++) { const a = Math.PI * (1.05 + .9 * k / 11); person(13.4 + Math.cos(a) * (2.75 + (k % 2) * .5), -1.0 + Math.sin(a) * (2.0 + (k % 2) * .45) * .78, k, .92 + (k % 4) * .04); } // the crowd circle
+    who = 'hyena'; faceX = -14; faceZ = 3; [[-15.8, -2.0], [-16.6, -1.2], [-16.2, -.3], [-15.2, -2.4]].forEach(([x, z], i) => person(x, z, i + 3, 1.04)); who = null; faceX = null; // the Hyena crew behind their king
     [[-31, -1.9], [-26, -1.7], [-22.5, -2.0], [-7.6, -2.2], [3.4, -2.1], [6.6, -1.9], [21, -2.0], [24, -1.7], [29.5, -2.1], [33, -1.8], [-3, 4.6], [9, 4.9], [-20, 4.4], [27, 4.7]].forEach(([x, z], i) => person(x, z, i + 1, .95 + (i % 3) * .05));
     // rooftop pranksters on a balcony over the balloon run, with a bucket of balloons
     box(S, -2, 3.6, -4.2, 15, .14, 1.0, '#b3a892'); for (let x = -9.2; x <= 5.3; x += .48) box(S, x, 3.74, -3.74, .05, .7, .05, '#3b4350'); box(S, -2, 4.44, -3.74, 15, .06, .08, '#3b4350');
-    [-7, -2.4, 3.2].forEach((x, i) => { person(x, -4.3, i + 2, .8); S.add(P.sph, M(x + .45, 5.1 - 1.2, -3.9, .16, .19, .16), C(['#3fc1e8', '#ff6b8b', '#ffd166'][i])); });
+    y0 = 3.74; faceX = 0; faceZ = 30; [-7, -2.4, 3.2].forEach((x, i) => { who = ['teen', 'skater', 'teen'][i]; person(x, -4.3, i + 2, .8); S.add(P.sph, M(x + .45, 5.1 - 1.2, -3.9, .16, .19, .16), C(['#3fc1e8', '#ff6b8b', '#ffd166'][i])); });
+    who = null; faceX = null; y0 = 0;
+    if (TC && folk.length) { const crowd = TC.crowd(folk, { name: 'Market people (town crew)', tint: '#e8dccb' }); c.group.add(crowd); c.disposables.push({ dispose: crowd.userData.dispose }); }
     // movable things for the scenes and the three street games
     const Wh = new K.Batch(); Wh.add(P.cyl8, M(0, -.03, 0, .035, .06, .035), C('#e0b84d')); Wh.add(P.box, M(.05, -.02, 0, .08, .035, .03), C('#e0b84d')); Wh.add(P.box, M(-.02, .03, 0, .01, .14, .01), C('#e63946'));
     objects.whistle = movable(Wh, 'whistle'); objects.whistle.visible = false;

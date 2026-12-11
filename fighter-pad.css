@@ -1,5 +1,6 @@
 /* GOTR-0035 Fighter pad: round D-pad bottom-left, punch arc bottom-right, the same in every language.
    Shown while the player boxes (body.fighter-pad-on); the old paged panel is only hidden, not removed. */
+:root{--fp-jab-accent:#67e7f2;--fp-jab-dark:#174b54;--fp-cross-accent:#ffbc5f;--fp-cross-dark:#583618;--fp-hook-accent:#ff6e64;--fp-hook-dark:#612426;--fp-uppercut-accent:#b98cff;--fp-uppercut-dark:#41256b;}
 .fighter-pad{--u:1;position:absolute;left:0;right:0;bottom:0;height:0;z-index:16;direction:ltr;pointer-events:none;font-family:var(--gr-font,system-ui,sans-serif);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .fighter-pad[hidden]{display:none}
 .fp-zone{position:absolute;bottom:calc(10px*var(--u) + env(safe-area-inset-bottom,0px));pointer-events:none}
@@ -193,10 +194,10 @@ body.fighter-pad-on[data-fighter-pad=portrait] #burstTip,body.fighter-pad-on[dat
 .fighter-pad[data-split=true] .fp-face .fp-arrow[data-pressed=true]{filter:brightness(1.34);box-shadow:inset 0 1px 6px #110d09,0 1px 2px #000,0 0 7px #ffae57b5}
 .fighter-pad[data-split=true] .fp-face .fp-arrow[data-blocked=true]{outline:1.5px solid #ffe2a8;box-shadow:0 0 11px #ffd176}
 .fighter-pad[data-split=true] .fp-dpad[data-dir]{transform:none}
-.fighter-pad[data-split=true] .fp-strike-face [data-pad=jab]{left:50%;top:0;translate:-50% 0;--fp-c:#67e7f2;--fp-dark:#174b54}
-.fighter-pad[data-split=true] .fp-strike-face [data-pad=hook]{left:0;right:auto;bottom:auto;top:50%;translate:0 -50%;--fp-c:#ff6e64;--fp-dark:#612426}
-.fighter-pad[data-split=true] .fp-strike-face [data-pad=cross]{right:0;top:50%;translate:0 -50%;--fp-c:#ffbc5f;--fp-dark:#583618}
-.fighter-pad[data-split=true] .fp-strike-face [data-pad=uppercut]{left:50%;right:auto;bottom:0;translate:-50% 0;--fp-c:#b98cff;--fp-dark:#41256b}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=jab]{left:50%;top:0;translate:-50% 0;--fp-c:var(--fp-jab-accent);--fp-dark:var(--fp-jab-dark)}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=hook]{left:0;right:auto;bottom:auto;top:50%;translate:0 -50%;--fp-c:var(--fp-hook-accent);--fp-dark:var(--fp-hook-dark)}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=cross]{right:0;top:50%;translate:0 -50%;--fp-c:var(--fp-cross-accent);--fp-dark:var(--fp-cross-dark)}
+.fighter-pad[data-split=true] .fp-strike-face [data-pad=uppercut]{left:50%;right:auto;bottom:0;translate:-50% 0;--fp-c:var(--fp-uppercut-accent);--fp-dark:var(--fp-uppercut-dark)}
 .fighter-pad[data-split=true] :is(.fp-strike-face .fp-btn,.fp-burst-between .burst-control):not([hidden]){
  display:block;position:absolute;width:var(--punch-size);height:var(--punch-size);margin:0;padding:0;box-sizing:border-box;
  border-radius:50%;border:1px solid #82898e;color:var(--fp-c);isolation:isolate;
