@@ -25,9 +25,9 @@
 .fw-notice[hidden]{display:none}
 /* Keep the fixed error notice separate from the shared loading card. */
 .fw-notice-title{margin:0}
-.fw-notice[data-phase="mapUnavailable"]{width:min(310px,calc(100% - 32px));box-sizing:border-box;padding:17px 18px 20px;border:1px solid #6b8394;background:linear-gradient(165deg,#243944,#0f202c 62%,#122a31);box-shadow:0 12px 30px #040a11aa,0 0 0 2px #07141b;top:50%}
-.fw-notice[data-phase="mapUnavailable"]::before{content:"";display:block;width:45px;height:40px;margin:0 auto 9px;background:center/contain no-repeat url("../../assets/brand/logo-gloves.svg?v=2026111101");opacity:.9}
-.free-walk .fw-notice[data-phase="mapUnavailable"] .fw-notice-title{text-align:center;font-size:16px;line-height:1.28;text-wrap:balance}
+.fw-notice:is([data-phase="mapUnavailable"],[data-phase="cityUnavailable"]){width:min(310px,calc(100% - 32px));box-sizing:border-box;padding:17px 18px 20px;border:1px solid #6b8394;background:linear-gradient(165deg,#243944,#0f202c 62%,#122a31);box-shadow:0 12px 30px #040a11aa,0 0 0 2px #07141b;top:50%}
+.fw-notice:is([data-phase="mapUnavailable"],[data-phase="cityUnavailable"])::before{content:"";display:block;width:45px;height:40px;margin:0 auto 9px;background:center/contain no-repeat url("../../assets/brand/logo-gloves.svg?v=2026111101");opacity:.9}
+.free-walk .fw-notice:is([data-phase="mapUnavailable"],[data-phase="cityUnavailable"]) .fw-notice-title{text-align:center;font-size:16px;line-height:1.28;text-wrap:balance}
 .fw-map-recovery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
 .fw-map-recovery[hidden],.fw-map-recovery button[hidden]{display:none}
 .fw-notice[data-phase="lost"] .fw-map-recovery{grid-template-columns:1fr}
@@ -254,3 +254,22 @@
 
 /* Test shortcut; stays in the controls column, off the route/status text. */
 .fw-view-actions .fw-dev-skip{max-width:46vw;padding:5px 9px;font-size:12px;line-height:1.15;background:#473657;border-color:#b398cc}
+
+/* Optional Chapter One evidence. The journal never replaces Adventure controls. */
+.free-walk .fw-view-tools .cm-journal{color:#ffd993;background:#322b20;border-color:#a9884d;padding:0 10px;min-height:44px;gap:5px;white-space:nowrap}
+.free-walk .cm-journal-count{min-width:1.3em;text-align:center;font-variant-numeric:tabular-nums;color:#242019;background:#e2bb70;border-radius:999px;padding:2px 3px}
+.free-walk .cm-near{position:absolute;z-index:5;left:50%;bottom:max(28%,calc(112px + env(safe-area-inset-bottom)));transform:translateX(-50%);background:#342817;border-color:#d6aa59;box-shadow:0 2px 18px #0009;padding:7px 12px;max-width:62%;line-height:1.15}
+.free-walk .cm-panel{position:absolute;inset:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));z-index:40;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:#141a20;color:#f5e8ce;border:1px solid #aa874a;border-radius:17px;padding:12px;box-shadow:0 0 0 100vmax #0009}
+.free-walk .cm-panel[hidden],.free-walk .cm-near[hidden]{display:none}
+.free-walk .cm-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.free-walk .cm-panel h2,.free-walk .cm-panel h3{margin:0;color:#ffda8c}
+.free-walk .cm-card{padding:10px 12px;margin:9px 0;background:#222933;border:1px solid #766143;border-radius:11px}
+.free-walk .cm-card p,.free-walk .cm-evidence{line-height:1.5;margin:8px 0}
+.free-walk .cm-panel button{padding:8px 12px;margin:3px;text-wrap:pretty}
+.free-walk .cm-panel > [data-cm-answer]{display:block;width:100%;margin:6px 0}
+.free-walk .cm-theory-label{display:block}
+.free-walk .cm-theory textarea{width:100%;margin-top:5px;box-sizing:border-box;font:inherit;color:#fff;background:#202733;border:1px solid #988457;padding:8px;border-radius:7px}
+.free-walk .cm-recorded,.free-walk .cm-closed{color:#ace5ad}
+.free-walk .cm-feedback{color:#ffcbab;border-radius:7px}
+.free-walk .cm-card-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch;margin-block-start:8px}
+.free-walk .cm-card-actions button{margin:0;min-width:44px;max-width:100%;min-height:44px}

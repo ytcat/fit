@@ -128,7 +128,7 @@
     const reduced = opts.reducedMotion ?? !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, w = W[lang()];
     // ---- overlay: bars, subtitle in the bottom bar, Skip
     const d = el('dialog', 'story-scene dream-scene'); d.dir = 'ltr'; d.lang=lang(); d.dataset.kind = 'dream'; if(cut)d.dataset.streetCut='true'; d.dataset.tap = String(!!scene0.tap);
-    const host = el('div', 'story-host'), busy = el('div', 'story-busy', '…'), fade = el('div', 'dream-fade'), sub = el('div', 'dream-sub'), name = el('strong', 'dream-name'), text = el('p', 'dream-text'), more = el('span', 'dream-more', '▸'), skip = el('button', 'dream-skip', w.skip + ' ▸▸');
+    const host = el('div', 'story-host'), busy = el('div', 'story-busy', '…'), fade = el('div', 'dream-fade'), sub = el('div', 'dream-sub'), name = el('strong', 'dream-name'), text = el('p', 'dream-text'), more = el('span', 'dream-more', '▸'), skip = el('button', 'dream-skip gr-skip', w.skip);
     name.dir=text.dir='auto';
     sub.setAttribute('role', 'status'); sub.setAttribute('aria-live', 'polite'); skip.type = 'button'; more.setAttribute('aria-label', w.next); sub.append(name, text, more);
     // GOTR-0096: the purchase in Otto's Corner is confirmed in the scene: a gold button in the bottom bar, under the line
@@ -170,7 +170,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       buyBtn.disabled = paused || run.buying;
       const note = recovery?.[0] || pausedWords[run.buying ? 2 : 0];
       if (graphicsNote.textContent !== note) graphicsNote.textContent = note;
-      if (recovery) skip.textContent = paused ? recovery[1] : w.skip + ' ▸▸';
+      if (recovery) skip.textContent = paused ? recovery[1] : w.skip;
       if (general && focused === skip && !reload.disabled) reload.focus({preventScroll:true});
       if (!paused && focused === reload) skip.focus({preventScroll:true});
     }
@@ -335,7 +335,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       const street = scene0.set === 'dream_street' && !!e.renderer.shadowMap; const kind = run.kind = street ? 'street' : 'look', wasLow = quality === 'auto' && autoLow[kind]; hi = street && quality !== 'low' && !wasLow; if (wasLow) run.quality = 'low (auto)';
       if (street) { const sm = e.renderer.shadowMap; shadowWas = { enabled: sm.enabled, type: sm.type, autoUpdate: sm.autoUpdate }; sm.enabled = hi; if (hi) sm.type = THREE.PCFSoftShadowMap; }
       const BB = window.BagBreak, force0 = BB?.force; if (scene0.gymBag && BB) BB.force = scene0.gymBag; // beat 5: the old bag lies on the floor
-      try { set = window.StorySets.build(scene0.set, scene, { renderer: e.renderer, shadows: !!e.renderer.shadowMap?.enabled, city, openingBus:id==='dream_opening', lang:lang() }); } finally { if (scene0.gymBag && BB) BB.force = force0; }
+      try { set = window.StorySets.build(scene0.set, scene, { renderer: e.renderer, shadows: !!e.renderer.shadowMap?.enabled, city, openingBus:id==='dream_opening', docksWrap:id==='dream_docks_after'&&scene0.outcome==='win', lang:lang() }); } finally { if (scene0.gymBag && BB) BB.force = force0; }
       if (street && hi && set.sun) { set.sun.shadow.mapSize.set(2048, 2048); set.sun.shadow.radius = 3; set.sun.shadow.camera.layers.enable(window.StreetLife?.SHADOW_LAYER ?? 1); }
       if (set.objects.city?.bus && C.withCity) scene0 = C.withCity(scene0);
       if (scene0.gymStrikes && set.objects.oldBag?.state === 'new') gymBagBase = set.objects.oldBag.sample;
@@ -579,8 +579,9 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       if (o.doors && s.props.doors) for (const m of o.doors) m.position.x = m.userData.shut + (m.userData.open - m.userData.shut) * smooth(s.props.doors[0]);
       if (s.bag && rigs.fighter) { Cast().bag(rigs.fighter, s.bag.on === 'shoulder' && rigs.fighter.root.visible ? 'shoulder' : 'off'); if (floorBag) { floorBag.visible = s.bag.on === 'floor'; if (floorBag.visible) { floorBag.position.set(s.bag.at[0], .135, s.bag.at[1]); floorBag.rotation.y = s.bag.at[2] || 0; } } }
       // camera
-      lens(s.camera.fov);
-      camera.position.fromArray(s.camera.pos); look.fromArray(s.camera.look); camera.lookAt(look);
+      camera.position.fromArray(s.camera.pos); look.fromArray(s.camera.look);
+      lens(props?.clueCamera?.(camera.position,look)?41:s.camera.fov);
+      camera.lookAt(look);
       if (set.sun && (hi || rlook?.isHigh && set.sun.castShadow && e.renderer.shadowMap.enabled)) { // the sun's shadow box covers what this shot sees near the camera: between the lens and the subject (indoors too on a high look: same map, a box fitted to the shot instead of the whole set)
         const d = Math.hypot(look.x - camera.position.x, look.z - camera.position.z), k = Math.min(1, 9 / Math.max(1e-3, d)) * .55, r = Math.max(7, Math.min(18, d * .55 + 4)), sc = set.sun.shadow.camera;
         set.focus(camera.position.x + (look.x - camera.position.x) * k, camera.position.z + (look.z - camera.position.z) * k, r);

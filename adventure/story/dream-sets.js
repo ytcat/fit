@@ -191,8 +191,37 @@
       // ---- back wall between the windows: old fight posters, the champion's photo and belt, clock, bell
       const poster = (x, y, w, h, bg, bar) => { box(S, x, y, ZB + .01, w + .08, h + .08, .03, '#3a2b24'); box(S, x, y + .04, ZB + .03, w, h, .02, bg); box(S, x, y + h * .62, ZB + .045, w * .8, h * .16, .01, bar); box(S, x, y + h * .2, ZB + .045, w * .6, h * .08, .01, '#2a2f38'); S.add(P.sph, M(x, y + h * .46, ZB + .05, w * .16, h * .12, .01), C('#2a2f38')); };
       if(!window.KaiCampaign?.mount(c,'training',-5.7,2.80,ZB+.09,1.53,1.1475))
-        poster(-5.7, 1.75, .8, 1.15, '#f3ead8', '#d9473b'); poster(-1.9, 1.75, .8, 1.15, '#f4c152', '#1f3559'); poster(1.9, 2.75, .7, 1.0, '#e9e2cc', '#2f6fc0'); poster(5.7, 1.75, .8, 1.15, '#f3ead8', '#3c5c45');
+        poster(-5.7, 1.75, .8, 1.15, '#f3ead8', '#d9473b'); poster(-1.9, 1.41, .72, .89, '#f4c152', '#1f3559'); poster(1.9, 2.75, .7, 1.0, '#e9e2cc', '#2f6fc0'); poster(5.7, 1.75, .8, 1.15, '#f3ead8', '#3c5c45');
       box(S, 0, 2.0, ZB + .01, 1.5, 1.1, .04, '#5b3a2a'); box(S, 0, 2.06, ZB + .035, 1.36, .98, .02, '#d6cbb4'); S.add(P.sph, M(0, 2.62, ZB + .05, .2, .22, .02), C('#6f4a31')); box(S, 0, 2.1, ZB + .05, .5, .36, .02, '#6f4a31'); // the champion, years ago
+      // The old team print shows three distinct shapes but hides one face.
+      // Paint it once per set build, without network assets or identifiable portraits.
+      const cv = document.createElement('canvas'); cv.width=384; cv.height=256; const g=cv.getContext('2d');
+      const paper=g.createRadialGradient(184,102,34,184,102,230);
+      paper.addColorStop(0,'#e0caa2'); paper.addColorStop(1,'#9f835d');
+      g.fillStyle='#ddcaa6'; g.fillRect(0,0,384,256); g.fillStyle=paper; g.fillRect(12,11,360,224);
+      const shape=(c,pts)=>{g.fillStyle=c; g.beginPath(); g.moveTo(...pts[0]); for (const pt of pts.slice(1)) g.lineTo(...pt); g.closePath(); g.fill();};
+      const oval=(x,y,rx,ry,c)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,0,0,TAU);g.fill();};
+      g.strokeStyle='#86674655'; g.lineWidth=3;
+      for(const y of [122,144,169]){g.beginPath();g.moveTo(14,y);g.lineTo(370,y+8);g.stroke();}
+      for(const [x,y,kind] of [[88,111,0],[192,98,1],[294,113,2]]){
+        const dark=['#65513c','#4d3d31','#66513d'][kind], fur=['#987c58','#927454','#96815e'][kind];
+        shape(dark,[[x-54,229],[x-50,y+68],[x-29,y+48],[x-16,y+43],[x+15,y+43],[x+31,y+47],[x+52,y+64],[x+58,229]]);
+        if(kind===0){oval(x-18,y-16,10,11,dark);oval(x+19,y-17,10,12,dark);}
+        if(kind===1){oval(x,y+9,39,48,dark);oval(x-18,y-19,12,11,dark);oval(x+22,y-17,10,11,dark);}
+        if(kind===2){shape(dark,[[x-27,y-1],[x-22,y-35],[x-5,y-16],[x+12,y-13],[x+22,y-30],[x+28,y+2]]);}
+        oval(x,y+12,26,30,fur);oval(x-4,y+24,19,12,'#baa47d');oval(x-6,y+20,8,4,dark);
+        for(const side of [-1,1])oval(x+side*11,y+7,3.8,2.2,dark);
+        oval(x-23,y+80,16,18,'#8b6351');oval(x+24,y+86,15,18,'#8b6351');
+      }
+      // A scuffed fold crosses only the central face; the corner bears the worn gym mark.
+      shape('#c6ad87',[[156,82],[184,91],[213,81],[229,89],[226,120],[214,116],[197,122],[174,115],[156,120]]);
+      shape('#b2874c',[[37,203],[49,192],[60,203],[49,215]]);g.fillStyle='#e3cfa1';g.fillRect(43,202,13,3);
+      for(let i=0;i<1380;i++){g.fillStyle=i%2?'#fff3d421':'#4d37241b';g.fillRect(14+i*83%355,13+i*97%219,1+i%3,1+(i%13===0));}
+      const tex=new THREE.CanvasTexture(cv);tex.encoding=THREE.sRGBEncoding;
+      const print=new THREE.Mesh(new THREE.PlaneGeometry(.65,.433),new THREE.MeshBasicMaterial({map:tex,color:0xd9cfb6}));
+      print.name='Bruno’s framed team photograph';
+      print.position.set(-2.05,2.74,ZB+.101);c.add(print,false,false);c.disposables.push(tex);
+      box(S,-2.05,2.49,ZB+.062,.72,.5,.061,'#49362d');
       box(S, 0, 1.52, ZB + .06, 1.3, .2, .06, '#8f2f22'); S.add(P.cyl12, M(0, 1.62, ZB + .12, .2, .05, .2, 0, Math.PI / 2), C('#f4c152')); for (const s of [-1, 1]) S.add(P.cyl8, M(s * .42, 1.62, ZB + .11, .1, .04, .1, 0, Math.PI / 2), C('#e0b84d')); // his belt
       if (!c.prop('Wall_clock', -9.4, 3.3, ZB)) { S.add(P.cyl12, M(-9.4, 3.3, ZB + .04, .34, .06, .34, 0, Math.PI / 2), C('#f7f0dc')); box(S, -9.4, 3.3, ZB + .08, .03, .26, .02, '#1d1f24'); box(S, -9.3, 3.3, ZB + .08, .2, .03, .02, '#1d1f24'); }
       if (!c.prop('Ring_bell', 9.5, 2.3, ZB)) { S.add(P.hemi, M(9.5, 2.6, ZB + .12, .16, .14, .16, 0, Math.PI / 2), C('#e0b84d')); box(S, 9.5, 2.3, ZB + .04, .3, .5, .04, '#5b3a2a'); }

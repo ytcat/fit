@@ -307,6 +307,8 @@
   constructor(parent){
    this.root=new THREE.Group();parent.add(this.root);this.hands=[];
    const material=new THREE.MeshStandardMaterial({color:0x57617a,roughness:.9});material.color.convertSRGBToLinear();
+   const tc=typeof window!=='undefined'&&window.TownCrowd;
+   if(tc)this.mats=tc.halves.map(h=>h.material());
    const head=new THREE.SphereGeometry(.09,10,8),body=new THREE.SphereGeometry(1,10,8),palm=new THREE.SphereGeometry(.035,8,6);
    // Populate all four sides of the ring, not only the back bleachers.
    // Keep spectators outside the ropes so rotation never reveals an empty arena.
@@ -315,12 +317,19 @@
     const lateral=(slot-4)*.39,depth=2.75+row*.38,y=row*.16;
     const x=side===0||side===2?lateral:(side===1?depth:-depth);
     const z=side===0?-depth:side===2?depth:lateral;
-    const h=new THREE.Mesh(head,material);h.position.set(x,1.05+y,z);h.userData.audienceSide=side;this.root.add(h);
-    const b=new THREE.Mesh(body,material);b.scale.set(.10,.19,.09);b.position.set(x,.76+y,z);b.userData.audienceSide=side;this.root.add(b);
-    const pair=[];for(const s of [-1,1]){const p=new THREE.Mesh(palm,material);p.position.set(x+s*.1,.92+y,z+.15);p.userData.audienceSide=side;this.root.add(p);pair.push(p);}this.hands.push({pair,x,y,z});
+    const node=new THREE.Group();node.userData.audienceSide=side;node.position.set(x,y,z);this.root.add(node);
+    const fallback=new THREE.Group();node.add(fallback);
+    const h=new THREE.Mesh(head,material);h.position.set(0,1.05,0);fallback.add(h);
+    const b=new THREE.Mesh(body,material);b.scale.set(.10,.19,.09);b.position.set(0,.76,0);fallback.add(b);
+    const pair=[];for(const s of [-1,1]){const p=new THREE.Mesh(palm,material);p.position.set(s*.1,.92,.15);fallback.add(p);pair.push(p);}this.hands.push({pair});
+    if(tc){
+     const m=tc.card({seed:((Math.imul(i+1,2654435761)>>>0)%99991)+1,yaw:Math.atan2(-x,-z)},this.mats);
+     m.visible=false;node.add(m);
+     m.material.userData.onReady(()=>{m.visible=true;fallback.visible=false;});
+    }
    }
   }
-  update(t,applaud){for(const [i,h] of this.hands.entries())for(const [j,p] of h.pair.entries()){const spread=applaud?.025+.055*(.5+.5*Math.sin(t*15+i)): .10;p.position.set(h.x+(j?1:-1)*spread,(applaud?1.08:.92)+h.y,h.z+.15);}}
+  update(t,applaud){for(const m of this.mats||[]){m.uniforms.time.value=t;m.uniforms.cheer.value=applaud?1:.15;}for(const [i,h] of this.hands.entries())for(const [j,p] of h.pair.entries()){const spread=applaud?.025+.055*(.5+.5*Math.sin(t*15+i)): .10;p.position.set((j?1:-1)*spread,applaud?1.08:.92,.15);}}
  }
  /* arm-fixes: one timing for the winner's hand raise (ring, gym, Super Punch endings), from the start of the ceremony (s):
   * the referee reaches for the wrist (0-0.5 s), takes it, lifts it with the fighter (0.55-2.05 s), holds it high and lets go

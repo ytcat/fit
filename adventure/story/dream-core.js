@@ -317,7 +317,7 @@
         {t:3.0,face:.8,act:'guard',look:[.88,1.45,2.85]},
         {t:5.9,act:'box'},{t:7.3,act:'guard'}
       ]}},
-      lines:[{t:3.12,dur:2.72,who:'fighter',text:L('Wait. Move first. Then hit back.','רגע. קודם לזוז. אחר כך להחזיר.','Стоп. Сначала уйти. Потом ответить.')}]
+      lines:[{t:3.12,dur:2.72,who:'fighter',text:L('Back to basics. One punch at a time.','חוזרים לבסיס. מכה אחת בכל פעם.','Начну с основ. По одному удару.')}]
     },
 
     /* Beat 1. The gym hall. He has no money, one bag and a dream. "Words are cheap. Show me." Brick steps forward. */
@@ -414,7 +414,11 @@
         ] : [
           { t: 20, pos: [-1.5, 1.68, 2.3], look: [.9, 1.66, .7], fov: 28, ease: 'linear' }
         ]),
-        { t: 20, cut: true, pos: [0, 1.5, 4.6], look: [0, 1.3, .8] },
+        ...(!win ? [
+          // Show the real three-fighter photograph, not the nearby solo portrait.
+          { t: 20, cut: true, pos: [-1.92, 2.79, -5.82], look: [-2.05, 2.74, -7.38], fov: 43 },
+          { t: 21.12, cut: true, pos: [0, 1.5, 4.6], look: [0, 1.3, .8] }
+        ] : [{ t: 20, cut: true, pos: [0, 1.5, 4.6], look: [0, 1.3, .8] }]),
         { t: 24, pos: [0, 1.5, 4.9], look: [0, 1.3, .8], ease: 'linear' }
       ],
       actors: {
@@ -431,7 +435,12 @@
           { t: 2.8, x: B[0], z: B[1], face: 'fighter' },                                        // keep the loose arm swing through the stop
           { t: 4, arms: { R: 'coachAsk' } }, { t: 4.83, arms: {} },
           { t: 12, arms: { L: 'coachAsk' } }, { t: 12.86, arms: {} },                            // spell out the deal, one hand at a time
-          { t: win ? 16 : 20, arms: { R: 'thumb' } }, { t: win ? 16.80 : 20.80, arms: {} }
+          // He breaks eye contact for a fraction, then looks back before offering
+          // shelter. Keep the line/hold and the scripted First Brick result.
+          { t: win ? 15.84 : 19.89, look: { yaw: -.12, pitch: -.11 } },
+          { t: win ? 16.09 : 20.10, look: { yaw: -.11, pitch: -.10 } },
+          { t: win ? 16.25 : 20.28, arms: { R: 'thumb' }, look: 'fighter' },
+          { t: win ? 16.80 : 20.80, arms: {} }
         ] },
         brick: { rig: 'brick', keys: [{ t: 0, x: 3.9, z: -1.2, face: 'fighter', look: 'fighter', arms: win ? {} : { L: 'pound', R: 'pound' }, lean: win ? .1 : 0 }] }
       },
@@ -450,7 +459,7 @@
         { t: 8.2, who: 'fighter', hold: true, text: L('Does that mean you’ll train me?', 'אז תסכים לאמן אותי?', 'Значит, будете меня тренировать?') },
         { t: 12.2, who: 'bruno', hold: true, text: L('Let’s give it a few days and see.', 'ניתן לזה כמה ימים ונראה.', 'Давай попробуем несколько дней, а там посмотрим.') },
         { t: 16.2, who: 'fighter', hold: true, text: L('I only got here today. I still need to find a place to stay.', 'רק הגעתי היום. אני עוד צריך למצוא איפה לישון.', 'Я только сегодня приехал. Мне ещё надо найти, где остановиться.') },
-        { t: 20.2, who: 'bruno', hold: true, text: L('There’s a bed in the back. Help me around the gym and you can stay here.', 'יש מיטה מאחורה. תעזור לי במכון, ותוכל לישון פה.', 'В подсобке есть койка. Помогай мне по залу, и можешь здесь жить.') },
+        { t: 20.2, who: 'bruno', hold: true, text: L('You look like someone in that old photo. Never mind. There’s a bed. Help me here and you can stay here.', 'אתה מזכיר לי מישהו מהתצלום הישן. לא משנה. יש מיטה מאחורה. תעזור במכון ותוכל להישאר.', 'Ты напоминаешь мне кого-то со старого фото. Неважно. Есть койка. Помогай по залу и оставайся.') },
         { t: 22.4, who: 'fighter', hold: true, text: L('Deal. What do you need me to do first?', 'סגור. במה מתחילים?', 'Договорились. С чего начнём?') },
         { t: 24.6, who: 'bruno', hold: true, text: L('Start with the delivery boxes.', 'תתחיל מהקרטונים של המשלוח.', 'Начни с коробок с поставкой.') }
       ]

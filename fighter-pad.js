@@ -50,10 +50,10 @@
  // GOTR-0088 Finisher button (fights only, when a finisher is owned). state = BoxingFight.finisherState(actor). It lights up when
  // the Opponent is hurt and Burst is full ('ready') and pulses for PULSE_MS from that moment; otherwise it is shown dim (disabled).
  const PULSE_MS=4000;
- function finisherView(state,{mode='fight',readyAt=null,now=0}={}){
+ function finisherView(state,{mode='fight',readyAt=null,now=0,exclusive=false}={}){
   if(mode!=='fight'||!state||state.status==='none')return {show:false,enabled:false,pulse:false,lit:false};
-  const ready=state.status==='ready',live=state.status==='queued'||state.status==='active';
-  return {show:true,enabled:ready,lit:ready||live,pulse:ready&&readyAt!=null&&now-readyAt<PULSE_MS,reason:state.status};
+  const ready=state.status==='ready',live=state.status==='queued'||state.status==='active'||state.status==='challenge';
+  return {show:!exclusive||ready||live,enabled:ready,lit:ready||live,pulse:ready&&readyAt!=null&&now-readyAt<PULSE_MS,reason:state.status};
  }
  const api={RESET_MS,SLIP_RESET_MS,PULSE_MS,PUNCHES,SPEED,createHands,createSlips,stepFor,direction,facingFrom,sector,repeatDue,safeFrame,finisherView};
  if(typeof module!=='undefined')module.exports=api;
@@ -467,8 +467,8 @@ function specialArt(invert,ready=true){
    for(const [dir,{b:btn}] of Object.entries(arrows)){const fam=dir==='up'||dir==='down'?dir:btn.dataset.step==='in'?'forward':'back';off(btn,!can);put(btn,'data-active',String(b.input==='high_guard'&&dir==='up'||b.input==='body_guard'&&dir==='down'||active===fam));}
    put(dpad,'data-disabled',String(!can));
    {const m=finisherMatch(),st=m?.finisherState?.(p.actor()),readyNow=st?.status==='ready';if(readyNow&&finReadyAt==null)finReadyAt=now;if(!readyNow)finReadyAt=null;
-    const fv=finisherView(st,{mode:e.targetMode,readyAt:finReadyAt,now});if(finisher.hidden===fv.show)finisher.hidden=!fv.show;
-    if(fv.show){off(finisher,!fv.enabled||!can&&!readyNow);put(finisher,'data-state',fv.reason);put(finisher,'data-lit',String(fv.lit));put(finisher,'data-pulse',String(fv.pulse));put(finisher,'aria-label','Super Punch — '+(t.finisherHelp||WORDS.en.finisherHelp));put(finisher,'title',t.finisherHelp||WORDS.en.finisherHelp);}}
+    const fv=finisherView(st,{mode:e.targetMode,readyAt:finReadyAt,now,exclusive:m?.finisherLab===true});if(finisher.hidden===fv.show)finisher.hidden=!fv.show;
+    if(fv.show){off(finisher,!fv.enabled||!can&&!readyNow);put(finisher,'data-state',fv.reason);put(finisher,'data-lit',String(fv.lit));put(finisher,'data-pulse',String(fv.pulse));const help=m?.finisherLab===true&&window.SuperPunchChallengeUI?window.SuperPunchChallengeUI.help(app.lang):(t.finisherHelp||WORDS.en.finisherHelp);put(finisher,'aria-label','Super Punch — '+help);put(finisher,'title',help);}}
    paintChips();layout();
   }
   // The camera director keeps placing the camera; in portrait the pad only shifts and widens the lens (setFrame).

@@ -177,11 +177,10 @@ dialog.story-scene,dialog.story-scene[open]{inset:0!important;width:100vw!import
 /* while the coach calls combos, the mitt station's own move text (career-interface.js .career-drill-cue) would be a second, different instruction */
 body.adv-calling .career-drill-cue{display:none!important}
 .adv-calls-row{display:flex;flex-wrap:wrap;justify-content:center;gap:.25rem}
-/* the chips wear the colours of the pad buttons that make the move (fighter-pad.css --fp-c): Straight red (filled, like its
-   button), Hook orange, Uppercut yellow (dark with the coloured ring), Slip/Duck blue like the pressed D-pad, with its arrow */
+/* Match the current split fight pad; defence keeps the directional cues. */
 .adv-call{padding:.26rem .5rem;border-radius:999px;font-weight:800;font-size:.84rem;white-space:nowrap;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.55);background:radial-gradient(circle at 50% 26%,#2c3546,#1a2230 70%);border:2.5px solid rgba(255,255,255,.28);opacity:.78;transition:transform .12s,opacity .12s}
 .adv-call-straight{background:linear-gradient(180deg,#e63946,#b01321);border-color:rgba(0,0,0,.35)}
-.adv-call-hook{border-color:#ff9f45}.adv-call-uppercut{border-color:#ffcf57}
+.adv-call-hook{border-color:var(--fp-hook-accent);background:var(--fp-hook-dark)}.adv-call-uppercut{border-color:var(--fp-uppercut-accent);background:var(--fp-uppercut-dark)}
 .adv-call-slip,.adv-call-duck{border-color:#3b82f6;color:#cfe0ff}
 .adv-bag-call-note{margin:0;color:#fff2cb;font-size:clamp(.68rem,2.9vw,.8rem);line-height:1.2;font-weight:650;text-align:center;text-shadow:0 1px 4px #07090d,0 1px 8px #07090d}
 .adv-bag-call-note[data-state=short]{color:#ffd0c9}
@@ -216,5 +215,5 @@ body.adv-calling .career-drill-cue{display:none!important}
 .gym-delivery-labels span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gym-delivery-labels span+span{border-inline-start:1px solid #88765f}
 
-.adv-call-jab{border-color:#36ddd0;background:#146c67}.adv-call-cross{border-color:#ba94ff;background:#6342a2}
+.adv-call-jab{border-color:var(--fp-jab-accent);background:var(--fp-jab-dark)}.adv-call-cross{border-color:var(--fp-cross-accent);background:var(--fp-cross-dark)}
 .adv-call-high_guard,.adv-call-body_guard{border-color:#3b82f6;color:#e2eeff}

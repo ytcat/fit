@@ -220,10 +220,11 @@
     if (!sp.filmSaved) { sp.filmSaved = true; Film.writeLast(pick); }
     const end = pick.ending, along = V(-Math.sin(yaw + twist), 0, -Math.cos(yaw + twist)), across = V(Math.cos(yaw + twist), 0, -Math.sin(yaw + twist));
     // the struck side of the face (the glove's side in the Opponent's head frame) and the jaw dent in the bind pose of the head
-    const glove = fc.joints.head.worldToLocal(sc.joints.handR.getWorldPosition(V())), hit = glove.x < 0 ? -1 : 1;
+    const glove = fc.joints.head.worldToLocal(sc.joints['hand' + (pick.hand || 'R')].getWorldPosition(V())), hit = glove.x < 0 ? -1 : 1;
     const hi = fc.bones.indexOf(fc.joints.head), bind = hi >= 0 ? fc.skeleton.boneInverses[hi].clone().invert() : null;
     const chin = (typeof FightArena !== 'undefined' && FightArena.chin) || [0, -.04, .20];
-    const dent = bind ? { point: V(chin[0] + hit * .022, chin[1] - .012, chin[2] - .035).applyMatrix4(bind).toArray(), normal: V(hit * .42, -.80, .42).normalize().applyQuaternion(new THREE.Quaternion().setFromRotationMatrix(bind)).toArray() } : null;
+    const contact = m.fighters[fallen]?.reaction;
+    const dent = pick.finisher && contact?.part === 'head' && contact.surfacePoint && contact.surfaceNormal ? { point: contact.surfacePoint, normal: contact.surfaceNormal } : bind ? { point: V(chin[0] + hit * .022, chin[1] - .012, chin[2] - .035).applyMatrix4(bind).toArray(), normal: V(hit * .42, -.80, .42).normalize().applyQuaternion(new THREE.Quaternion().setFromRotationMatrix(bind)).toArray() } : null;
     // the street ending: he comes to and drags himself head first toward the people, never into them
     const rest = start.clone().add(shift).addScaledVector(along, .40), limit = view.ringless ? 2.35 : 1.42;
     let maxDrag = 0; if (end.fallen === 'crawl') { for (let d = 0; d <= 1.6; d += .05) { const h = rest.clone().addScaledVector(along, 1.85 + d); if ((view.ringless ? Math.hypot(h.x, h.z) : Math.max(Math.abs(h.x), Math.abs(h.z))) > limit) break; maxDrag = d; } }
@@ -243,10 +244,10 @@
     // street endings: he stands at the beaten man's feet, seen from the side, so the man is seen dragging himself away from him
     const feet = rest.clone().addScaledVector(along, -.95); feet.y = 0;
     if (end.fallen === 'crawl' && Math.hypot(feet.x, feet.z) < bound) { W = feet; const sideOf = k => across.clone().multiplyScalar(k).addScaledVector(along, .35).normalize(); camDir = roomier(sideOf(pick.mirror), sideOf(-pick.mirror)); }
-    sp.striker = { actor: striker, start: sStart, yaw: sc.ringYaw ?? 0, options: { ...(view.poseOptions?.[striker] || {}) }, phase: clamp((action ? (r.finisherTime - action.start) / action.duration : .4)), corner: W, dist: 0,
+    sp.striker = { actor: striker, start: sStart, yaw: sc.ringYaw ?? 0, options: { ...(view.poseOptions?.[striker] || {}) }, phase: clamp(action?.animationPhase ?? (pick.finisher && view.specs?.[striker]?.attack ? view.specs[striker].phase : action ? (r.finisherTime - action.start) / action.duration : .4)), recipe: pick, corner: W, dist: 0,
       spot: W, camDir, celebYaw: Math.atan2(camDir.x, camDir.z), raise: striker === 'lion' ? 'R' : 'L' };
     delete sp.striker.options.hitReaction; delete sp.striker.options.plantedContacts; delete sp.striker.options.contactReturn; delete sp.striker.options.ringStep; delete sp.striker.options.blockCover;
-    if (sp.striker.options.uppercutBagTarget) { const t = sp.striker.options.uppercutBagTarget.slice(); t[1] += .34; t[2] += .06; sp.striker.options.uppercutBagTarget = t; }
+    if ((!pick.move || pick.move === 'rear_uppercut') && sp.striker.options.uppercutBagTarget) { const t = sp.striker.options.uppercutBagTarget.slice(); t[1] += .34; t[2] += .06; sp.striker.options.uppercutBagTarget = t; }
     // the referee (or Bruno) during the celebration: a step behind the winner and to one side (never between the lens and him),
     // on the side nearer the middle of the ring
     const lateral = V(-camDir.z, 0, camDir.x), byAt = k => W.clone().addScaledVector(camDir, -.55).addScaledVector(lateral, k * 1.0);
@@ -269,9 +270,11 @@
     const sp = view.sundayPunch, s = sp.striker, coach = view.coaches[s.actor], m = view.match, root = coach.root;
     if (u < T.follow) {
       // follow-through: the glove keeps rising past where the chin was, then comes home to the guard
-      const p = u < .45 ? lerp(s.phase, .58, smooth(u / .45)) : lerp(.58, 1, smooth((u - .45) / .5));
+      const recipe = s.recipe, drive = recipe?.followIn ?? .45, finish = recipe?.followOut ?? .50;
+      const peak = recipe?.finisher ? Math.max(s.phase, recipe.followPeak) : .58;
+      const p = u < drive ? lerp(s.phase, peak, smooth(u / drive)) : lerp(peak, 1, smooth((u - drive) / finish));
       root.position.copy(s.start); root.quaternion.setFromEuler(new THREE.Euler(0, s.yaw, 0, 'YXZ'));
-      metrics[s.actor] = coach.update(p * 1.22, 'rear_uppercut', 'one_two', { ...s.options, simulationTime: m.time });
+      metrics[s.actor] = coach.update(p * 1.22, s.recipe?.move || 'rear_uppercut', 'one_two', { ...s.options, simulationTime: m.time });
       return;
     }
     const dt = s.lastT != null ? Math.max(0, m.time - s.lastT) : 0; s.lastT = m.time;
@@ -300,7 +303,7 @@
     }
     root.position.copy(s.spot); root.position.y = st.lift;
     root.quaternion.setFromEuler(new THREE.Euler(0, s.celebYaw + st.yaw, 0, 'YXZ'));
-    metrics[s.actor] = civil(coach, { t: m.time, dt, dist: 0, walk: 0, arms: st.arms, reach: st.reach, paws: st.paws, look: st.look, lean: st.lean, drop: st.drop, talk: st.talk, feet: st.feet });
+    metrics[s.actor] = civil(coach, { t: m.time, dt, dist: 0, walk: 0, arms: st.arms, reach: st.reach, paws: st.paws, look: st.look, lean: st.lean, drop: st.drop, talk: st.talk, feet: st.feet, tilt: st.tilt });
   }
   // The rhino referee has one trouser mesh and separate shoes: his walk steps the shoes under the trousers with a body bob and sway.
   function refStep(ref, phase, amount) {
@@ -389,10 +392,11 @@
     const striker = r?.finisherActor || ['lion', 'rabbit'].find(a => m.fighters[a].action?.finisher) || sp.actor, fallen = other(striker), sc = view.coaches[striker], fc = view.coaches[fallen];
     sp.actor = striker;
     // the side of the striker's rear (punching) hand, perpendicular to the line between the fighters, fixed at the start
+    const pick = filmFor(view, striker), hand = 'hand' + (pick.hand || 'R');
     if (!sp.axis) {
       const a = sc.root.getWorldPosition(V()), b = fc.root.getWorldPosition(V()), line = b.clone().sub(a).setY(0).normalize();
       const rearShoulder = sc.joints.armR.getWorldPosition(V()), leadShoulder = sc.joints.armL.getWorldPosition(V()), across = rearShoulder.sub(leadShoulder).setY(0); // shoulders, not gloves: in the guard the gloves line up along the punch
-      let side = V(-line.z, 0, line.x); if (side.dot(across) < 0) side.negate();
+      let side = V(-line.z, 0, line.x); if (side.dot(across) * (pick.hand === 'L' ? -1 : 1) < 0) side.negate();
       // the referee must not stand between the lens and the punch: take the other side when he would
       const mid = a.clone().lerp(b, .5), ref = view.referee.root.getWorldPosition(V()).sub(mid).setY(0), blocked = sd => { const f = sd.clone().multiplyScalar(Math.cos(-.14)).addScaledVector(line, Math.sin(.14)).normalize(); return ref.length() > .2 && ref.clone().normalize().dot(f) > Math.cos(.75); };
       if (blocked(side) && !blocked(side.clone().negate())) side.negate();
@@ -401,7 +405,7 @@
     const u = r?.finisher ? (sp.skip ? END + (m.time - (sp.skipAt ?? m.time)) : m.time - r.finisherTime) : null;
     const act = ['lion', 'rabbit'].map(a => m.fighters[a].action).find(x => x?.finisher);
     if (u != null && u >= 0) sp.filmT = (sp.filmT || 0) + Math.max(0, dt); // film clock: wall seconds since the glove met the jaw
-    const f = u == null ? (act ? m.time - act.start - .75 : -1) : sp.filmT, pick = filmFor(view, striker);
+    const f = u == null ? (act ? m.time - act.start - .75 : -1) : sp.filmT;
     const fov = THREE.MathUtils.degToRad(cam.fov), tv = Math.tan(fov / 2), th = tv * Math.max(.2, cam.aspect);
     const { side, line } = sp.axis, up = V(0, 1, 0);
     // after the blackout cut: the winner's celebration, seen over the fallen body (and the referee once he comes to raise the hand)
@@ -414,6 +418,7 @@
       dir = D; const right = up.clone().cross(dir).normalize();
       const sw = view.coaches[s.actor], top = Math.max(2.28, sw.joints.head.getWorldPosition(V()).y + (sw.species === "rabbit" ? .72 : .45)); // the rabbit's ears in the picture too
       pts = [W.clone(), W.clone().setY(top), W.clone().addScaledVector(right, .62).setY(1.75), W.clone().addScaledVector(right, -.62).setY(1.75)];
+      if (pick.celebrate === 'dab') add(pts, sw, ['elbowL', 'elbowR', 'handL', 'handR']);
       add(pts, fc, pick.ending.fallen === 'crawl' ? ['hips'] : ['head', 'hips']); // the man dragging himself away may leave the picture
       const judged = pick.ending.raise && m.phase === 'ceremony' && !m.finisherHold() && view.referee?.root && (view.referee.root.visible || view.referee.isBruno);
       if (judged) { const rr = view.referee.root; pts.push(rr.localToWorld(V(0, 2.25, 0)), rr.localToWorld(V(0, 0, 0))); }
@@ -423,9 +428,9 @@
       const flat = side.clone().multiplyScalar(Math.cos(sh.az)).addScaledVector(line, -Math.sin(sh.az)).normalize();
       dir = sh.el != null ? flat.multiplyScalar(Math.cos(sh.el)).addScaledVector(up, Math.sin(sh.el)).normalize() : flat;
       pts = []; add(pts, fc, ['head', 'hips', 'footL', 'footR', 'handL', 'handR']);
-      if (u == null || u < 1.3) add(pts, sc, ['head', 'footL', 'footR', 'handR']); else if (u < 2.1) add(pts, sc, ['hips']);
+      if (u == null || u < 1.3) add(pts, sc, ['head', 'footL', 'footR', hand]); else if (u < 2.1) add(pts, sc, ['hips']);
       // close-up on the impact: both faces and the punching glove
-      tight = [fc.joints.head.localToWorld(V(0, .14, .05)), fc.joints.head.localToWorld(V(0, -.12, .1)), fc.joints.chest.getWorldPosition(V()), sc.joints.handR.getWorldPosition(V()), sc.joints.head.localToWorld(V(0, .12, 0))];
+      tight = [fc.joints.head.localToWorld(V(0, .14, .05)), fc.joints.head.localToWorld(V(0, -.12, .1)), fc.joints.chest.getWorldPosition(V()), sc.joints[hand].getWorldPosition(V()), sc.joints.head.localToWorld(V(0, .12, 0))];
     }
     const right = up.clone().cross(dir).normalize(), camUp = dir.clone().cross(right).normalize();
     const bounds = list => { const c0 = V(); for (const p of list) c0.add(p); c0.divideScalar(list.length); let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity; for (const p of list) { const d = p.clone().sub(c0), x = d.dot(right), y = d.dot(camUp); minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); } return { c0, minX, maxX, minY, maxY }; };
@@ -442,13 +447,13 @@
     else { const kk = 1 - Math.exp(-Math.max(0, dt) / .35); sp.cam.c.lerp(goal.c, kk); sp.cam.d = lerp(sp.cam.d, goal.d, kk); sp.cam.fov = lerp(sp.cam.fov ?? FOV, goal.fov, kk); }
     cam.fov = Math.min(75, sp.cam.fov);
     const position = sp.cam.c.clone().addScaledVector(dir, sp.cam.d);
-    if (celebrating) position.y = 1.28; else if (sh.h != null) position.y = sh.h; // low lens, looking up at the punch; eye level for the celebration
+    if (celebrating) position.y = pick.celebrate === 'dab' ? 1.54 : 1.28; else if (sh.h != null) position.y = sh.h; // low lens, looking up at the punch; eye level for the celebration
     if (sp.ceiling === undefined) { let top = 0; view.engine.scene?.traverse?.(n => { const c = n.userData?.cameraCeiling; if (c > 0 && n.visible !== false && (!top || c < top)) top = c; }); sp.ceiling = top || null; }
     if (sp.ceiling && position.y > sp.ceiling) position.y = sp.ceiling; // the overhead drop stays under the basement's pipes
     cam.position.copy(position); cam.zoom = 1; cam.up.set(0, 1, 0); cam.lookAt(sp.cam.c); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     const grid = []; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) grid.push(c0.clone().addScaledVector(right, lerp(minX, maxX, i / 4)).addScaledVector(camUp, lerp(minY, maxY, j / 4)));
-    clearView(view, position, grid.concat([fc.joints.head, fc.joints.hips, sc.joints.head, sc.joints.handR].map(b => b.getWorldPosition(V()))));
-    refereeClear(view, position, celebrating ? [] : [fc.joints.head, fc.joints.chest, sc.joints.handR, fc.joints.hips, sc.joints.head, sc.joints.hips, sc.joints.chest].map(b => b.getWorldPosition(V())));
+    clearView(view, position, grid.concat([fc.joints.head, fc.joints.hips, sc.joints.head, sc.joints[hand]].map(b => b.getWorldPosition(V()))));
+    refereeClear(view, position, celebrating ? [] : [fc.joints.head, fc.joints.chest, sc.joints[hand], fc.joints.hips, sc.joints.head, sc.joints.hips, sc.joints.chest].map(b => b.getWorldPosition(V())));
   }
   // The referee (or Bruno) walking over must not fill the lens during the punch and the fall: while he stands between the lens
   // and the fighters (a 0.4 m column, 2.1 m tall) or right in front of it he is left out of the picture; he is always back for the celebration.
@@ -461,10 +466,14 @@
   }
   // This fight's film (camera, celebration, ending), chosen once per bout view from the fight itself (super-punch-film.js choose).
   function filmFor(view, striker) {
-    const sp = view.sundayPunch || (view.sundayPunch = {}); if (sp.film) return sp.film;
+    const m = view.match, sp = view.sundayPunch || (view.sundayPunch = {});
+    const action = m.fighters[striker]?.action, id = m.result?.finisher || action?.finisher;
+    const variant = id && (id !== 'sunday_punch' || m.finisherLab || view.finisherLab || action?.finisherVariant || m.result?.finisherAction?.finisherVariant) ? id : null;
+    if (sp.film && sp.filmVariant === variant) return sp.film;
+    sp.filmVariant = variant;
     const fallen = other(striker), fc = view.coaches[fallen], sc = view.coaches[striker];
     const place = view.ringless?.id || (view.gymFight ? 'gym' : 'ring'), venue = view.ringless?.id || (view.gymFight ? 'gym' : (typeof window !== 'undefined' && window.app?.engine?.career?.store?.game?.()?.venue) || 'ring');
-    return (sp.film = Film.choose({ seed: view.match.seed, venue, place, opponent: fc?.character || fallen, striker: sc?.character || striker }));
+    return (sp.film = Film.choose({ seed: view.match.seed, venue, place, opponent: fc?.character || fallen, striker: sc?.character || striker, finisher: variant }));
   }
   // Ropes, posts and corner pads between the lens and the fighters are hidden while the cinematic runs (like a film crew's
   // camera inside the ropes); everything is shown again when it ends.
@@ -591,8 +600,13 @@
     const app = window.app, e = app?.engine, stage = document.getElementById('stageContainer'); if (!e || !stage) { if ((boot.n = (boot.n || 0) + 1) < 100) setTimeout(boot, 200); return; }
     if (window.FightArena) install(window.FightArena);
     const cap = document.createElement('div'); cap.className = 'sp-caption'; cap.hidden = true; cap.setAttribute('role', 'status');
-    const title = document.createElement('strong'); title.textContent = 'Super Punch'; title.dir = 'ltr'; const scene = document.createElement('em'); scene.className = 'sp-scene'; const hint = document.createElement('span'); cap.append(title, scene, hint); stage.append(cap);
-    const SKIP = { en: 'Tap to skip', he: 'הקישו לדילוג', ru: 'Нажмите, чтобы пропустить' };
+    const title = document.createElement('strong'); title.textContent = 'Super Punch'; title.dir = 'ltr'; const scene = document.createElement('em'); scene.className = 'sp-scene'; const hint = document.createElement('button'); hint.type='button'; hint.className='gr-skip'; hint.hidden=true; cap.append(title, scene, hint); stage.append(cap);
+    const names={
+      sunday_punch:{en:'Sunday Uppercut',he:'אפרקאט סאנדיי',ru:'Сандей-апперкот'},
+      thunder_cross:{en:'Thunder Cross',he:'קרוס רעם',ru:'Громовой кросс'},
+      cyclone_hook:{en:'Cyclone Hook',he:'הוק ציקלון',ru:'Хук-циклон'}
+    };
+    const SKIP = { en: 'Skip', he: 'דילוג', ru: 'Пропустить' };
     let seen = false; try { seen = localStorage.getItem(SEEN) === '1'; } catch { }
     let marked = false;
     const view = () => e.targetMode === 'fight' ? e.arena?.fightView : null;
@@ -601,17 +615,22 @@
       document.body.classList.toggle('sunday-punch-on', on);
       const u = r?.finisher ? m.time - r.finisherTime : -1, show = on && !!r?.finisher && u > .25 && Film.blackout(u).black < .2; // the K.O. beat has the black screen to itself
       if (cap.hidden === show) cap.hidden = !show;
+      const recipe=m?.finisherLab?r?.finisher:null;title.textContent=names[recipe]?.[app.lang]||names[recipe]?.en||'Super Punch';title.dir='auto';
       // after the blackout, ringless scenes say who stops it there (nobody): the crowd (super-punch-film.js ENDINGS / STORY)
       const line = u >= F.black[2] && v?.sundayPunch?.film?.ending?.line; scene.textContent = line ? (line[app.lang] || line.en) : ''; scene.dir = document.documentElement.dir || 'ltr';
-      hint.textContent = seen && on ? (SKIP[app.lang] || SKIP.en) : '';
+      hint.hidden = !(seen && show); hint.textContent = SKIP[app.lang] || SKIP.en;
       if (r?.finisher && !marked && !m.finisherHold()) { marked = true; seen = true; try { localStorage.setItem(SEEN, '1'); } catch { } }
       if (!r?.finisher) marked = false;
     }, 120);
-    stage.addEventListener('pointerdown', ev => {
-      const v = view(), m = v?.match; if (!v || !seen || !SundayPunch.presenting(v) || ev.target.closest?.('button,dialog,.fighter-pad')) return;
+    const skipFilm = () => {
+      const v = view(), m = v?.match; if (!v || !seen || !SundayPunch.presenting(v)) return;
       const sp = v.sundayPunch || (v.sundayPunch = {});
       if (m.result?.finisher) { if (!m.finisherHold()) return; sp.skip = true; m.skipFinisher(); sp.cut = true; } else sp.skip = true;
       e.lastRenderStamp = null;
+    };
+    hint.addEventListener('click', skipFilm);
+    stage.addEventListener('pointerdown', ev => {
+      if (!ev.target.closest?.('button,dialog,.fighter-pad')) skipFilm();
     }, true);
     window.sundayPunchUI = { get active() { const v = view(); return !!(v && SundayPunch.presenting(v)); }, resetSeen() { seen = false; try { localStorage.removeItem(SEEN); } catch { } } };
   }

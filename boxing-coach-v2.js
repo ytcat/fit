@@ -1347,6 +1347,16 @@
           hipYaw=.035*transfer;chestYaw=-.025*transfer;break;
         }
       }
+      // A longer fight punch transfers support forward and rolls the
+      // striking shoulder with the existing planted-foot solver.
+      const extendedDrive=clamp(options.bodyReach||0);
+      if(extendedDrive){
+        forward+=.072*extendedDrive;
+        trunkPitch+=.080*extendedDrive;
+        crouch+=.023*extendedDrive;
+        const sign=['cross','rear_hook','rear_uppercut'].includes(move)?-1:1;
+        hipYaw+=sign*.028*extendedDrive;chestYaw+=sign*.054*extendedDrive;
+      }
       if(options.contactReturn){
         const remaining=1-options.contactReturn.blend;
         hipYaw*=remaining;chestYaw*=remaining;forward*=remaining;crouch*=remaining;
@@ -1441,7 +1451,7 @@
       // Scapular elevation/protraction of the striking shoulder protects the chin.
       const leftStrike=(move==='hook'?hookState.rotation:move==='jab'?twist:move==='uppercut'?strike:0)*(options.contactReturn?.side==='L'?1-options.contactReturn.blend:1);
       const rightStrike=(move==='rear_hook'?hookState.rotation:move==='cross'?twist:move==='rear_uppercut'?strike:0)*(options.contactReturn?.side==='R'?1-options.contactReturn.blend:1);
-      const reachShoulder=straight?.095:hookState?.085:move.includes('uppercut')?.055:.045;
+      const reachShoulder=(straight?.095:hookState?.085:move.includes('uppercut')?.055:.045)+.039*extendedDrive;
       const shoulderCover=(move.includes('uppercut')?.005:.055)+(options.shoulderCover||0);
       j.armL.position.set(-.30+.012*leftStrike,.26+shoulderCover*leftStrike,reachShoulder*leftStrike-.012*rightStrike);
       j.armR.position.set(.30-.012*rightStrike,.26+shoulderCover*rightStrike,reachShoulder*rightStrike-.012*leftStrike);
@@ -1486,7 +1496,7 @@
         const kneePole=V(s*.07,0,1).applyAxisAngle(V(0,1,0),pivot*.65);
         footPlans.push({side,pivot,footQ,step,contact,ankle,kneePole});
       }
-      if(options.stanceWidth||options.ringStep||move.includes('uppercut')||hurt>0){
+      if(extendedDrive>.001||options.stanceWidth||options.ringStep||move.includes('uppercut')||hurt>0){
         // A wider planted stance needs a little more knee flexion when a foot
         // steps ahead of the hips. Find support for both feet before solving
         // either leg; moving the pelvis after the first solve causes skating.

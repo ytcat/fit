@@ -65,7 +65,7 @@
     ctx.fillStyle='#f3f2e9';ctx.font='bold 10px system-ui,sans-serif';ctx.textBaseline='middle';ctx.direction=li===1?'rtl':'ltr';ctx.textAlign='center';ctx.fillText(TEXT.channels[k][li],64,62,95);
   }
   function build({ lang='en', tier='high', section='gym' }={}) {
-    const T=window.THREE, group=new T.Group(), resources=new Set(), li=langIndex(lang), actors=[];
+    const T=window.THREE, group=new T.Group(), resources=new Set(), li=langIndex(lang), actors=[], pubCards=[];
     group.name='Old Town local businesses';
     const own = r => (resources.add(r),r);
     const color = h => new T.Color(h).convertSRGBToLinear();
@@ -151,8 +151,14 @@
       for(let i=0;i<3;i++){const x=lx+(i-1)*.18;b.cyl(x,1.16,bar,.036,.045,.25,'#bf8959');b.cyl(x,1.29,bar,.026,.026,.05,'#e7c394');}
       for(let i=0;i<5;i++){const x=lx+(i-2)*span/5.6;b.cyl(x,1.08,bar+.15,.055,.043,.09,i%2?'#c6a26c':'#925639');}
       for(let i=0;i<3;i++){const x=lx+(i-1)*span/3;b.cyl(x,2.42,d-.56,.012,.012,.24,'#a18353');b.cyl(x,2.28,d-.56,.10,.19,.08,'#bf9256');const bulb=add(new T.Mesh(own(new T.SphereGeometry(.047,6,4)),basic('#efc486',{toneMapped:false})),root);bulb.position.set(x,2.219,d-.56);}
-      const W=window.StreetLife?.walker, looks=window.StreetLife?.walkers;
-      if (W&&looks?.length) {
+      const W=window.StreetLife?.walker, looks=window.StreetLife?.walkers, TC=tier!=='low'&&window.TownCrew?.complete?window.TownCrew:null;
+      if (TC) {
+        // The realistic town people (town-crew.js picture cards) once all their pictures ship: the barman and two regulars.
+        for(const [x,z,ry,who] of [[-.3,bar-.31,.11,'shopkeep'],[-1.65,bar+.30,1.63,'builder'],[.93,bar+.25,-1.32,'dad']]){
+          const m=TC.person(who);m.name='Copper Tap '+who;m.position.set(x,0,z);m.rotation.y=ry;m.children[1].visible=false;
+          own({dispose:m.userData.dispose});add(m,root);pubCards.push(m);
+        }
+      } else if (W&&looks?.length) {
         // The same locally generated, fully skinned NPCs as the street, with separate idle poses.
         const pcs=[[-.3,bar-.31,.11,1,'bartender','#eee3c8'],[-1.65,bar+.30,1.63,.93,'patron left','#944d52'],[.93,bar+.25,-1.32,.96,'patron right','#345c65']];
         for(const [i,[x,z,ry,sc,name,top]] of pcs.entries()){
@@ -254,7 +260,7 @@
           });lastActor=t;}
       }
     }
-    return {group,update,dispose:()=>{for(const r of resources)r.dispose?.();resources.clear();},stats:()=>({shops:features.slice(),screens:renderFaces.length?12:0,channels:signal?12:0,patrons:actors.length})};
+    return {group,update,dispose:()=>{for(const r of resources)r.dispose?.();resources.clear();},stats:()=>({shops:features.slice(),screens:renderFaces.length?12:0,channels:signal?12:0,patrons:actors.length||pubCards.length})};
   }
   window.CityStorefronts={build};
 })();

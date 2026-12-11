@@ -1,0 +1,59 @@
+/* Training-style finisher sequence sits under the existing fight status and never captures pad touches. */
+#stageContainer .sp-challenge[hidden],#stageContainer .sp-challenge [hidden]{display:none!important}
+#stageContainer .sp-challenge{
+ position:absolute;z-index:18;top:calc(var(--hud-status-top,74px) + 32px);left:50%;transform:translateX(-50%);
+ box-sizing:border-box;width:min(400px,calc(100% - 24px));padding:6px 9px 7px;
+ border:0;background:transparent;color:#fff4df;box-shadow:none;text-shadow:0 1px 3px #000,0 0 7px #000d;
+ font:600 12px/1.2 system-ui,sans-serif;pointer-events:none
+}
+#stageContainer .sp-challenge-top{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:23px}
+#stageContainer .sp-challenge-title{font-size:clamp(13px,3.8vw,16px);color:#ffd27a}
+#stageContainer .sp-challenge-message{margin:0 0 5px;color:#eef1f5}
+#stageContainer .sp-challenge-cancel{pointer-events:auto;touch-action:manipulation;min-height:30px;padding:4px 8px;border:1px solid #f4cb796b;border-radius:7px;background:#30261a;color:#fff2dc;font:inherit}
+#stageContainer .sp-challenge-cancel:focus-visible{outline:2px solid #ffd27a;outline-offset:2px}
+#stageContainer .sp-challenge-steps{
+ --cue-size:clamp(42px,14vw,62px);display:flex;justify-content:center;align-items:center;gap:clamp(12px,4.6vw,22px);margin:0;padding:0;list-style:none
+}
+#stageContainer .sp-challenge-step{
+ --cue:#f5c980;--cue-dark:#4b352a;position:relative;isolation:isolate;flex:0 0 var(--cue-size);width:var(--cue-size);height:var(--cue-size);box-sizing:border-box;border-radius:50%;
+ border:1px solid #82898e;color:var(--cue);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1px;
+ background:conic-gradient(from 13deg,#8b9395,#303638 19%,#535a5c 28%,#16191b 48%,#343c3e 68%,#929b9d 82%,#d1d6d5 92%,#8b9395);
+ box-shadow:0 2px 3px #000a,inset 0 0 0 1px #242b2e;opacity:.76
+}
+#stageContainer .sp-challenge-step::before{
+ content:"";position:absolute;inset:8%;z-index:-1;border-radius:50%;
+ background:radial-gradient(ellipse at 32% 13%,#aebcc759,transparent 45%),linear-gradient(155deg,#252d32,#161c21 49%,var(--cue-dark));
+ box-shadow:inset 0 0 0 1px var(--cue),inset 0 2px 6px #030607,0 0 4px var(--cue),0 0 0 2.5px #1b2225
+}
+#stageContainer .sp-challenge-step:not(:first-child)::after{
+ content:"→";position:absolute;top:50%;left:0;transform:translate(-120%,-50%);color:#e6cca2;font-size:clamp(11px,3.8vw,16px);line-height:1;font-weight:800
+}
+#stageContainer .sp-challenge-step[data-move=jab]{--cue:var(--boxing-jab,#67e7f2);--cue-dark:var(--boxing-jab-dark,#174b54)}
+#stageContainer .sp-challenge-step[data-move=cross]{--cue:var(--boxing-cross,#ffbc5f);--cue-dark:var(--boxing-cross-dark,#583618)}
+#stageContainer .sp-challenge-step[data-move=hook]{--cue:var(--boxing-hook,#ff6e64);--cue-dark:var(--boxing-hook-dark,#612426)}
+#stageContainer .sp-challenge-step[data-move=uppercut]{--cue:var(--boxing-uppercut,#b98cff);--cue-dark:var(--boxing-uppercut-dark,#41256b)}
+#stageContainer .sp-challenge-fist{width:63%;height:44%;filter:drop-shadow(0 0 1px currentColor)}
+#stageContainer .sp-challenge-index{position:absolute;top:3%;right:13%;font:800 8px/1 system-ui,sans-serif;color:#f5eede;opacity:.74}
+#stageContainer .sp-challenge-step[data-step=pending]{filter:saturate(.68) brightness(.90);opacity:.69}
+#stageContainer .sp-challenge-step[data-step=current]{border-color:var(--cue);box-shadow:0 0 0 1px var(--cue),0 0 6px var(--cue);opacity:.89}
+#stageContainer .sp-challenge-step[data-step=passed]{color:#e4ffeb;border-color:#94ffbb;box-shadow:0 0 0 1px #8effb4,0 0 7px #63e3a8;background:#2c6548;opacity:.89}
+#stageContainer .sp-challenge-step[data-step=passed]::before{background:radial-gradient(ellipse at 31% 18%,#84f5b2, #1a5944 58%,#103324);box-shadow:inset 0 0 0 1px #8effb4,0 0 6px #75ebad}
+#stageContainer .sp-challenge-move{max-width:90%;overflow:hidden;white-space:nowrap;line-height:1;color:#fffbf2;font-size:clamp(8px,2.25vw,10px);font-weight:820;text-shadow:0 1px 3px #010102}
+#stageContainer .sp-challenge-clock{display:flex;align-items:center;gap:6px;margin-top:5px;font:700 10px/1 monospace;color:#ffe2a5}
+#stageContainer .sp-challenge-track{display:block;flex:1;height:4px;overflow:hidden;border-radius:100px;background:#ffdc7734}
+#stageContainer .sp-challenge-bar{display:block;width:100%;height:100%;transform-origin:left center;background:#ffc75c}
+#stageContainer .sp-challenge[data-presentation=feedback][data-has-sequence=false]{width:max-content;max-width:calc(100% - 24px)}
+#stageContainer .sp-challenge-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#fighterPad [data-sp-cue=true]{outline:2px solid var(--fp-c,#ffe0a2);outline-offset:2px;box-shadow:0 0 14px var(--fp-c,#ffe0a2)!important}
+@media (max-height:480px) and (orientation:landscape){
+ #stageContainer .sp-challenge{top:calc(var(--hud-status-top,54px) + 12px);padding-top:3px;padding-bottom:4px}
+ #stageContainer .sp-challenge-message{margin-bottom:3px}
+ #stageContainer .sp-challenge-step{min-height:23px}
+}
+#stageContainer .sp-challenge:is([data-status=wrong],[data-status=expired]) .sp-challenge-steps .sp-challenge-step{filter:none;--cue:#ff978f;--cue-dark:#732722;color:#ffdad5;border-color:#ff8a82;background:#772c2b;box-shadow:0 0 0 1px #ff8b82,0 0 6px #ff493c;opacity:.88}
+#stageContainer .sp-challenge:is([data-status=wrong],[data-status=expired]) .sp-challenge-steps .sp-challenge-step::before{background:radial-gradient(ellipse at 31% 18%,#ff7b71,#7c2927 56%,#501b1b);box-shadow:inset 0 0 0 1px #ff8a82,0 0 6px #ff493c}
+#stageContainer .sp-challenge:is([data-status=wrong],[data-status=expired]) .sp-challenge-step::after{color:#ffaaa4}
+#stageContainer .sp-challenge:is([data-status=ready],[data-status=success]) .sp-challenge-steps{animation:sp-challenge-reward .40s ease-out both}
+@keyframes sp-challenge-reward{0%{scale:1}46%{scale:1.085}100%{scale:1}}
+@media (prefers-reduced-motion:reduce){#stageContainer .sp-challenge:is([data-status=ready],[data-status=success]) .sp-challenge-steps{animation:none}}
+@media (max-height:480px) and (orientation:landscape){#stageContainer .sp-challenge-steps{--cue-size:43px}}

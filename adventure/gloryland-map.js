@@ -852,7 +852,8 @@ function build(scene, opts = {}) {
           const y=LAND_Y+.012,hx=ux*.375,hz=uz*.375,nx=-uz*.11,nz=ux*.11;
           B.quadF([x-hx-nx,y,z-hz-nz],[x+hx-nx,y,z+hz-nz],[x+hx+nx,y,z+hz+nz],[x-hx+nx,y,z-hz+nz],col,col,[0,1,0]);
         }
-        delete cross.bars;
+        if(clear) for(const warning of cross.warnings) paintTactileWarning(B,warning);
+        delete cross.bars; delete cross.warnings;
       }
       if(B.tris){
         const stripes=add(new THREE.Mesh(B.geometry(),new THREE.MeshStandardMaterial({
@@ -5362,9 +5363,9 @@ function sidewalkLandings(W,d,at) {
   return result;
 }
 function buildSidewalkCrossing(W,d,at,ends,n,step) {
-  const B=W.sidewalkRamps,D=W.sidewalkTrim;
-  const concrete=C('#c1b5a2'), wing=C('#b3a798'), studs=C('#9f794b'), base=C('#a99f90');
-  const meta=[];
+  const B=W.sidewalkRamps;
+  const concrete=C('#c1b5a2'), wing=C('#b3a798'), base=C('#a99f90');
+  const meta=[],warnings=[];
   for(const e of ends){
     const {sign,toe,edges,half}=e,plank=[-half,0,half];
     const heel=edges.map(v=>v+sign*.045);
@@ -5372,28 +5373,53 @@ function buildSidewalkCrossing(W,d,at,ends,n,step) {
     const tipY=LAND_Y+.002, topY=BLOCK_Y+.001;
     const tip=t=>at3(t,toe,tipY);
     const top=i=>at3(plank[i],heel[i],topY);
+    const rampStart=B.p.length;
     for(let j=0;j<2;j++) B.quadF(tip(plank[j]),tip(plank[j+1]),top(j+1),top(j),concrete,base,[0,1,0]);
+    const ramp=B.p.slice(rampStart);
+    const warning=(t,f)=>{
+      const h=t<0?lerp(heel[0],heel[1],1+t/half):lerp(heel[1],heel[2],t/half);
+      const [x,z]=at(lerp(toe,h,f),t);
+      // Sample the actual triangles, including the diagonal on a skewed apron.
+      for(let j=0;j<ramp.length;j+=9){
+        const [ax,ay,az,bx,by,bz,cx,cy,cz]=ramp.slice(j,j+9);
+        const dx=bx-ax,dz=bz-az,ex=cx-ax,ez=cz-az,qx=x-ax,qz=z-az,det=dx*ez-dz*ex;
+        const u=(qx*ez-qz*ex)/det,v=(dx*qz-dz*qx)/det;
+        if(Math.min(u,v,1-u-v)>-1e-7)return [x,ay+(by-ay)*u+(cy-ay)*v,z];
+      }
+      return [x,lerp(tipY,topY,f),z];
+    };
+    warnings.push(warning);
     for(const i of [0,2]){
       const t=plank[i], o=heel[i], flank=t+Math.sign(t)*.16;
       const edge=at3(flank,edges[i]+sign*.035,topY);
       B.quadF(tip(t),at3(flank,toe+sign*.125,tipY),edge,top(i),wing,base,[0,1,0]);
     }
-    // Two rows of embedded tactile studs in the same slope, without collider bumps.
-    for(const a of [.24,.42]){
-      for(let k=-3;k<=3;k++){
-        const t=k*.086;
-        const dot=(t,o)=>{
-          const i=t<0?0:1,b=lerp(heel[i],heel[i+1],Math.abs((t-plank[i])/half));
-          return at3(t,lerp(toe,b,o),lerp(tipY,topY,o)+.004);
-        };
-        const r=.015,w=.039;
-        D.quadF(dot(t-r,a-w),dot(t+r,a-w),dot(t+r,a+w),dot(t-r,a+w),studs,studs,[0,1,0]);
-      }
-    }
     meta.push({district:e.b.district,edge:at(edges[1]),toe:at(toe),walk:at(heel[1]+sign*.12),halfWidth:half});
   }
   const bars=Array.from({length:n},(_,k)=>{const [x,z]=at(d.lo+k*step);return {x,z,ux:d.ux,uz:d.uz};});
-  (W.sidewalkCrossings ||= []).push({center:at((d.lo+d.hi)/2),ends:meta,marked:false,bars});
+  (W.sidewalkCrossings ||= []).push({center:at((d.lo+d.hi)/2),ends:meta,marked:false,bars,warnings});
+}
+// A warm inset across each traversable ramp reads distinctly against the
+// pale curb: nothing is added to the physical walking surface. Use the same
+// tiled mark batch as the zebra lines; no texture, light or separate draw.
+function paintTactileWarning(B,at) {
+  const edge=C('#816e48'), tileLow=C('#b68d42'), tileHigh=C('#cca45a');
+  const foot=C('#ad8140'), rim=C('#e3bb6c');
+  const p=(t,f,up)=>{const a=at(t,f);a[1]+=up;return a;};
+  const slab=(lo,hi,near,far,y,c0,c1)=>{
+    // Split at the two ramp halves so the warning follows each slope.
+    for(const [a,b] of [[lo,0],[0,hi]])B.quadF(
+      p(a,near,y),p(b,near,y),p(b,far,y),p(a,far,y),c1,c0,[0,1,0]);
+  };
+  slab(-.31,.31,.25,.86,.0025,edge,edge);
+  slab(-.285,.285,.28,.83,.004,tileLow,tileHigh);
+  // Raised-looking ceramic studs, lit from their pale crowns. Two faces
+  // per stud are enough at a walking camera. Max rise is under 2.2 cm
+  // after world scaling and ignored by movement/height collision.
+  for(const f of [.37,.55,.73])for(let j=-3;j<=3;j++){
+    const t=j*.078,r=.023,w=.053;
+    B.quadF(p(t-r,f,.006),p(t,f-w,.007),p(t+r,f,.006),p(t,f+w,.007),rim,foot,[0,1,0]);
+  }
 }
 // Link planned park entrances to actual public pavement in the next
 // district. Search only along a path's approach axis, and only across a

@@ -72,3 +72,49 @@ console.log('city sidewalks:',layout.sidewalkCrossings.length,'paired crossings,
 const overhead=GlorylandMap.build(new THREE.Scene(),{time:'night'});
 assert.deepEqual(overhead.layout.sidewalkCrossings,[]);
 assert.ok(!overhead.meshes['Sidewalk crossing ramps']&&!overhead.meshes['Sidewalk joints and repair marks'],'no additional overhead detail or collision');
+
+// Every warm entrance inset follows real ramp triangles; no floating or
+// cut-through surface permitted, even on the skewed approaches. Block one
+// real crossing before resolution to exercise the shared stripe/inset gate.
+const rejected=layout.sidewalkCrossings[0].center;
+map.resolveSidewalkCrossings({
+  height:()=>layout.landY*S,
+  allowed:(x,z)=>Math.hypot(x/S-rejected[0],z/S-rejected[1])>.30
+});
+assert.equal(layout.sidewalkCrossings[0].marked,false);
+assert.ok(layout.sidewalkCrossings.some(x=>x.marked));
+const paint=scene.getObjectByName('Verified sidewalk crossing paint');
+assert.equal(paint.userData.fwSolid,false);
+const p=position(paint),colors=paint.geometry.attributes.color.array;
+const insetColors=['#816e48','#b68d42','#cca45a','#ad8140','#e3bb6c'].map(x=>new THREE.Color(x).convertSRGBToLinear().r);
+const isInset=i=>insetColors.some(c=>Math.abs(colors[i]-c)<1e-6);
+const bin=new Map(),add=(k,i)=>{if(!bin.has(k))bin.set(k,[]);bin.get(k).push(i);};
+for(let i=0;i<vertices.length;i+=9){
+  const [a,,d,b,,e,c,,f]=vertices.slice(i,i+9);
+  for(let x=Math.floor(Math.min(a,b,c));x<=Math.floor(Math.max(a,b,c));x++)
+    for(let z=Math.floor(Math.min(d,e,f));z<=Math.floor(Math.max(d,e,f));z++)add(x+':'+z,i);
+}
+function surface(x,z){
+  let y=-Infinity;
+  for(const i of bin.get(Math.floor(x)+':'+Math.floor(z))||[]){
+    const [a,h,d,b,k,e,c,l,f]=vertices.slice(i,i+9);
+    const dx=b-a,dz=e-d,ex=c-a,ez=f-d,det=dx*ez-dz*ex,qx=x-a,qz=z-d;
+    if(Math.abs(det)<1e-10)continue;
+    const u=(qx*ez-qz*ex)/det,v=(dx*qz-dz*qx)/det;
+    if(Math.min(u,v,1-u-v)>-1e-6)y=Math.max(y,h+(k-h)*u+(l-h)*v);
+  }
+  return y;
+}
+let insetTris=0,minGap=Infinity,maxGap=-Infinity;
+for(let i=0;i<p.length;i+=9)if(isInset(i)){
+  insetTris++;
+  for(const w of [[1,0,0],[0,1,0],[0,0,1],[1/3,1/3,1/3],[.5,.5,0],[.5,0,.5],[0,.5,.5]]){
+    const val=d=>p[i+d]*w[0]+p[i+d+3]*w[1]+p[i+d+6]*w[2];
+    const x=val(0),z=val(2),y=val(1),gap=y-surface(x,z);
+    assert.ok(Number.isFinite(gap),'all warning samples sit over actual physical ramp geometry');
+    minGap=Math.min(minGap,gap);maxGap=Math.max(maxGap,gap);
+  }
+}
+assert.equal(insetTris,layout.sidewalkCrossings.filter(x=>x.marked).length*100);
+assert.ok(minGap>0&&maxGap<.012,`no cuts or detached edge: ${minGap}…${maxGap} map units`);
+console.log('crossing tactile insets:',insetTris,'visual triangles; gap',minGap,maxGap);

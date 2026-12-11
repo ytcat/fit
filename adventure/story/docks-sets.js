@@ -14,6 +14,38 @@
       const made = window.ArenaSets.build('docks', lang, NAMES, kit ? { kit } : {}); // no kit: arena-sets.js uses what is loaded
       c.group.add(made.group); c.disposables.push({ dispose: () => made.dispose() });
       const crowd = made.sectors.flatMap(s => s.crowd);
+      if (c.opts?.docksWrap) {
+        // A small partly unrolled hand wrap, left on the rim of the circle.
+        // No identity marker: the only distinct feature is the gold running stitch.
+        const T = THREE, wrap = new T.Group(); wrap.name = 'Discarded gold-stitched hand wrap';
+        wrap.position.set(.42, .012, -1.40); wrap.rotation.y = -.26;
+        const fabric = new T.MeshStandardMaterial({color:0x24262a, roughness:1});
+        const binding = new T.MeshStandardMaterial({color:0x36353a, roughness:1});
+        const gold = new T.MeshStandardMaterial({color:0xe7b663, emissive:0x473017, emissiveIntensity:.35, roughness:.75});
+        c.disposables.push(fabric, binding, gold);
+        const piece = (geo, mat, x, y, z) => {
+          const m = new T.Mesh(geo, mat); m.position.set(x,y,z); wrap.add(m); c.disposables.push(geo); return m;
+        };
+        piece(new T.CylinderGeometry(.047,.047,.086,28),fabric,-.067,.047,0).rotation.x = Math.PI/2;
+        for (const z of [-.044,.044]) {
+          const rim = piece(new T.TorusGeometry(.042,.004,5,26),binding,-.067,.047,z);
+          rim.scale.y = .97;
+        }
+        const points = [[-.071,.094],[-.033,.084],[.009,.045],[.075,.02],[.13,.023],[.158,.029]];
+        const strip = new T.BufferGeometry();
+        strip.setAttribute('position',new T.Float32BufferAttribute(points.flatMap(([x,y])=>[x,y,-.043,x,y,.043]),3));
+        strip.setIndex(points.slice(1).flatMap((_,i)=>[2*i,2*i+1,2*i+2,2*i+1,2*i+3,2*i+2]));
+        strip.computeVertexNormals(); piece(strip,fabric,0,0,0);
+        const stitches = new T.InstancedMesh(new T.BoxGeometry(.01,.003,.003),gold,12);
+        const m = new T.Matrix4();
+        for (let i=0;i<12;i++) {
+          const x = -.057+i*.018, j = points.findIndex(p=>p[0]>=x), a=points[j-1], b=points[j];
+          const y=a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);
+          stitches.setMatrixAt(i,m.makeTranslation(x,y+.003,.035));
+        }
+        stitches.instanceMatrix.needsUpdate=true; wrap.add(stitches); c.disposables.push(stitches.geometry, stitches);
+        c.group.add(wrap);
+      }
       // the crowd sways while anything renders (a never-culled, invisible helper drives it from the render loop)
       const tick = new THREE.Mesh(new THREE.PlaneGeometry(.01, .01), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
       tick.frustumCulled = false; tick.name = 'docks crowd sway'; const t0 = performance.now();
