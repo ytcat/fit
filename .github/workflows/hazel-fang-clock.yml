@@ -1,0 +1,40 @@
+name: Hazel film and Fang touch
+on:
+  pull_request:
+    paths:
+      - 'qa/hazel-fang/**'
+      - '.github/workflows/hazel-fang-clock.yml'
+permissions:
+  contents: read
+jobs:
+  mobile:
+    name: Natural market route (${{ matrix.engine }})
+    runs-on: ${{ matrix.engine == 'webkit' && 'macos-15' || 'ubuntu-24.04' }}
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Play through the market
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/tools/node_modules/.bin/playwright" install --with-deps "$ENGINE"
+          export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
+          node qa/hazel-fang/native.cjs "$ENGINE" "$RUNNER_TEMP/market"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hazel-fang-${{ matrix.engine }}-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/market/
+          retention-days: 14
