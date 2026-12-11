@@ -4,6 +4,8 @@ import os; WD = os.environ['WD']
 src, TRIS, R = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
 t0 = time.time()
 m = trimesh.load(src, force='mesh', process=False)
+# drop degenerate / repeated faces first: one Hunyuan mesh (ewe) hung Blender's edit-mode conversion forever
+m = trimesh.Trimesh(m.vertices, m.faces, process=True); m.update_faces(m.nondegenerate_faces()); m.update_faces(m.unique_faces()); m.remove_unreferenced_vertices()
 V = np.asarray(m.vertices, float); F = np.asarray(m.faces)
 # Hunyuan output: Y up, front = +Z.  Ours: Z up, front = -Y.
 V = np.stack([V[:, 0], -V[:, 2], V[:, 1]], 1)
