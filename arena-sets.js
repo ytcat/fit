@@ -334,7 +334,9 @@
    const stats=this.peopleStats={count:list.length,tiers:[0,0,list.length],triangles:0,max:2,species:{},poses:{},cards:list.length},n=new THREE.Vector3(),p=new THREE.Vector3();
    for(const sp of list){
     // one buffer per sector key and atlas: the Docks crew ('crew'), or the town crowd's half 0 / 1 ('town0', 'town1')
-    const pl=C.plan(sp),atlas=pl.half===undefined?'crew':'town'+pl.half,bk=atlas+'|'+sp.key,b=this.cardBuffers.get(bk)||{pos:[],corner:[],info:[],col:[],idx:[],atlas,key:sp.key};this.cardBuffers.set(bk,b);
+    // the town crowd: one half per sector (alternating as sectors first appear), so a sector draws one card buffer, not two
+    if(C.halves&&!this.townHalf)this.townHalf=new Map();if(C.halves&&!this.townHalf.has(sp.key))this.townHalf.set(sp.key,this.townHalf.size%2);
+    const pl=C.plan(C.halves?{...sp,half:this.townHalf.get(sp.key)}:sp),atlas=pl.half===undefined?'crew':'town'+pl.half,bk=atlas+'|'+sp.key,b=this.cardBuffers.get(bk)||{pos:[],corner:[],info:[],col:[],idx:[],atlas,key:sp.key};this.cardBuffers.set(bk,b);
     const L=[0,0,0],fx=Math.sin(sp.yaw),fz=Math.cos(sp.yaw);p.set(sp.x,sp.g+pl.h*.6,sp.z);
     for(const [x,y,z,w] of [[fx,.25,fz,.4],[fz,.2,-fx,.2],[-fz,.2,fx,.2],[0,1,0,.2]]){const l=this.shade(p,n.set(x,y,z).normalize());L[0]+=l[0]*w*.8;L[1]+=l[1]*w*.8;L[2]+=l[2]*w*.8;}
     const v=b.pos.length/3;for(const [cx,cy] of [[-.5,0],[.5,0],[.5,1],[-.5,1]]){b.pos.push(sp.x,sp.g,sp.z);b.corner.push(cx,cy);b.info.push(sp.yaw,pl.row,pl.mirror,pl.h);b.col.push(...L);}

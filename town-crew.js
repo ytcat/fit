@@ -144,7 +144,7 @@
   const ok = who => !failed.has(who);
   // The callers switch to the town people only when every person's picture ships (assets/town-crew/<who>.webp for the whole cast);
   // until then the game keeps its modelled walkers and silhouettes. Set by the build once the last picture is in.
-  const COMPLETE = false;
+  const COMPLETE = true;
   const api = Object.freeze({ complete: COMPLETE, person, crowd, walkPose, idle, forLook, ok, vary, cast: NAMES, info: who => CAST[who] && { animal: CAST[who][0], role: CAST[who][1], height: CAST[who][2], build: CAST[who][3] || 'average' }, poses: POSES, dirs: DIRS, cols: COLS, rows: ROWS, url });
   if (typeof window !== 'undefined') window.TownCrew = api;
   if (typeof module !== 'undefined') module.exports = api;
