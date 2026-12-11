@@ -1,7 +1,7 @@
 """bpy: recolour texels of faces in a height band that face a given way, by hue, keeping light/dark detail.
 bandfix.py in.glb out.glb zmin zmax 'hlo,hhi,smin' dstHEX [facing: front|back|any] - OpenCV hue 0..179, sat 0..255.
 Use: a colour projected from the wrong view (backpack khaki on a shirt's front flanks)."""
-import bpy, sys, numpy as np, cv2
+import bpy, sys, os, numpy as np, cv2
 from PIL import Image, ImageDraw
 src, out, zmin, zmax, hs, dst = sys.argv[1], sys.argv[2], float(sys.argv[3]), float(sys.argv[4]), sys.argv[5], sys.argv[6]
 facing = sys.argv[7] if len(sys.argv) > 7 else 'any'
@@ -15,6 +15,7 @@ mask = Image.new('L', (W, H), 0); dr = ImageDraw.Draw(mask)
 for p in me.polygons:
     zs = [(M @ me.vertices[v].co).z for v in p.vertices]
     if min(zs) < zmin or max(zs) > zmax: continue
+    if os.environ.get('XMIN') and min(abs((M @ me.vertices[v].co).x) for v in p.vertices) < float(os.environ['XMIN']): continue
     ny = (R @ p.normal).y
     if facing == 'front' and ny > -0.2: continue
     if facing == 'back' and ny < 0.2: continue
