@@ -1,8 +1,8 @@
-import numpy as np, sys
+import numpy as np, sys, os
 from PIL import Image, ImageFilter, ImageDraw
 from scipy import ndimage
 view, src, out, wscale = sys.argv[1], sys.argv[2], sys.argv[3], float(sys.argv[4])
-body=np.array(Image.open(f'work/referee/g_{view}.png').convert('RGB')).copy()
+body=np.array(Image.open(f''+os.environ.get('WD','work/referee/')+f'g_{view}.png').convert('RGB')).copy()
 nb=body.min(-1)<235; rows=nb.sum(1); top=int(np.nonzero(rows)[0][0]); sh=next(y for y in range(top+10,500) if rows[y]<12)
 ys,xs=np.nonzero(nb[:sh]); hb=(xs.min(),ys.min(),xs.max(),ys.max()); body[:sh-4]=255
 h=np.array(Image.open(src).convert('RGB')); m=h.min(-1)<225

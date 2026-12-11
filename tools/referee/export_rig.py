@@ -8,7 +8,7 @@ src, out = a[0], a[1]; faces = int(a[2]) if len(a) > 2 else 40000; px = int(a[3]
 bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=src)
 body = max((o for o in bpy.context.scene.objects if o.type == 'MESH'), key=lambda o: len(o.data.vertices))
 for o in list(bpy.context.scene.objects):
-    if o.type == 'MESH' and o is not body and len(o.data.vertices) < 50: bpy.data.objects.remove(o)
+    if o.type == 'MESH' and o is not body and len(o.data.vertices) < 50 and not o.name.startswith('spine_'): bpy.data.objects.remove(o)
 # apply transforms so the mesh is in metres, Z up, before measuring
 bpy.ops.object.select_all(action='DESELECT'); body.select_set(True); bpy.context.view_layer.objects.active = body
 bpy.ops.object.parent_clear(type='CLEAR_KEEP_TRANSFORM'); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)

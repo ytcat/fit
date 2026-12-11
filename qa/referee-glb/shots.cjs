@@ -22,13 +22,13 @@ const [out = '/tmp/ref-shots', url] = process.argv.slice(2); fs.mkdirSync(out, {
     const shots = [];
     for (const [view, [a, h, d, look]] of Object.entries(VIEWS)) {
       shots.push(await p.evaluate(([P, a, h, d, look]) => {
-        const ref = window.__ref, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(400, 600); r.outputEncoding = THREE.sRGBEncoding; r.setClearColor(0x6d7480, 1);
+        const ref = window.__ref, r = window.__qr || (window.__qr = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })); r.setSize(400, 600); r.outputEncoding = THREE.sRGBEncoding; r.setClearColor(0x6d7480, 1);
         const s = new THREE.Scene(); s.add(ref.root); s.add(new THREE.HemisphereLight(0xfff4e8, 0x3a3530, .75)); const l = new THREE.DirectionalLight(0xffffff, .9); l.position.set(2, 4, 3); s.add(l);
         const V = (x, y, z) => new THREE.Vector3(x, y, z); ref.root.updateMatrixWorld(true);
         if (ref.step) ref.step(P.step || 0, P.step ? 1 : 0);
         ref.update(1, P.g ? ref.root.localToWorld(V(...P.g)) : null, P.s || 1, { hold: 1, lookAt: V(0, 1.6, 3) });
         const c = new THREE.PerspectiveCamera(32, 400 / 600, .05, 50); c.position.set(Math.sin(a) * d, h, Math.cos(a) * d); c.lookAt(0, look, 0); r.render(s, c);
-        const u = r.domElement.toDataURL('image/png'); s.remove(ref.root); r.dispose(); return u;
+        const u = r.domElement.toDataURL('image/png'); s.remove(ref.root); return u;
       }, [P, a, h, d, look]));
     }
     shots.forEach((u, i) => fs.writeFileSync(path.join(out, `${pose}-${Object.keys(VIEWS)[i]}.png`), Buffer.from(u.split(',')[1], 'base64')));
