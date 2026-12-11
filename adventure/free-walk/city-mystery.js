@@ -387,7 +387,7 @@ function mount({R,tools,lang,navigate,pause,complete,profile,Three}){
  const key='gotr.mystery.v2.'+profile;
  let state=readState(null);try{state=readState(root.localStorage.getItem(key));}catch{/* storage unavailable */}
  let mode='',markerSet=null,locations={},pinnedTown=null,selectedClue=null,tracking=null,opening=null,openingSerial=0;
- const openingURL='./assets/adventure/journal/notebook-opening.webp?v=22237book';
+ const openingURL='./assets/adventure/journal/notebook-opening.webp?v=22237book2';
  const tr=v=>typeof v==='string'?v:v?.[lang()]||v?.en||'';
  const node=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(/^(h2|h3|small|p|span|textarea|figcaption)$/.test(tag))x.dir='auto';if(txt)x.textContent=txt;return x;};
  const button=(txt,fn,attr,val='')=>{const b=node('button','cm-btn',txt);b.type='button';b.dir='auto';b.onclick=fn;if(attr)b.setAttribute('data-cm-'+attr,val);return b;};
@@ -476,16 +476,16 @@ function mount({R,tools,lang,navigate,pause,complete,profile,Three}){
    const done=()=>{clearTimeout(opening);delete R.d.dataset.cmJournalOpening;panel.removeAttribute('data-cm-opening');cover.remove();};
    cover.addEventListener('load',()=>{
     if(!cover.isConnected)return;
-    clearTimeout(opening);R.d.dataset.cmJournalOpening='yes';panel.dataset.cmOpening='playing';opening=setTimeout(done,1045);
+    clearTimeout(opening);R.d.dataset.cmJournalOpening='yes';panel.dataset.cmOpening='playing';opening=setTimeout(done,1525);
    },{once:true});
    cover.addEventListener('error',done,{once:true});
-   panel.append(cover);opening=setTimeout(done,1800);
+   panel.append(cover);opening=setTimeout(done,2400);
    cover.src=openingURL+'#opening-'+(++openingSerial);
   }
  }
  function evidenceVisual(id){
   const gallery=root.GOTR_JOURNAL_EVIDENCE;
-  const url=(gallery&&own(gallery,id)?gallery[id]:null)??(id==='photo'?'./assets/adventure/journal/team-photo-3d.webp?v=22237book':null);
+  const url=(gallery&&own(gallery,id)?gallery[id]:null)??(id==='photo'?'./assets/adventure/journal/team-photo-3d.webp?v=22237book2':null);
   const frame=node('figure','cm-book-evidence');
   frame.dataset.cmEvidence=id;
   if(typeof url==='string'&&url.startsWith('./assets/')){

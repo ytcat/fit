@@ -109,11 +109,13 @@ async function run() {
     const hit = document.elementFromPoint(x + width / 2, y + height / 2);
     return {
       text: row.querySelector('span')?.textContent.trim(), x, y, width, height,
+      id: row.dataset.entry ?? (row.classList.contains('first-menu-settings-row') ? 'settings' : null),
       usable: width > 0 && height > 0 && x >= -1 && y >= -1 &&
         right <= innerWidth + 1 && bottom <= innerHeight + 1 && row.contains(hit) && !row.disabled
     };
   }));
-  check('six Home actions', layout.length === 6, layout.length);
+  const expectedHome=['adventure','training','fight','settings'];
+  check('approved Home actions', layout.map(row=>row.id).join(',')===expectedHome.join(','), layout.map(row=>row.id));
   check('Home actions fit and receive input', layout.length > 0 && layout.every(row => row.usable), layout);
 
   stage = 'Adventure submenu';
