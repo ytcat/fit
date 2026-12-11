@@ -28,6 +28,9 @@ def measure(o):
             if m.sum() < 10: continue
             xs = np.sort(np.abs(side[m, 0])); g = np.diff(xs); i = np.argmax(g)
             if g[i] > 0.008 * H and xs[i + 1] > 0.10 * H: gaps.append((z, 0.5 * (xs[i] + xs[i + 1])))
+        # only the unbroken run of gaps that reaches up to the wrist is the hand: a lone gap lower down is a fold or pocket in
+        # wide trousers (badger), and taking it made the outer thigh follow the hand
+        while len(gaps) > 1 and gaps[1][0] - gaps[0][0] > 0.015 * H: gaps.pop(0)
         J[s] = dict(sh=sh, el=el, wr=wr, hd=hd, gaps=np.array(gaps) if gaps else np.zeros((0, 2)))
     J['H'] = H; J['neck'] = np.array([0, np.mean([J[s]['sh'][1] for s in (-1, 1)]), 0.80 * H])
     # legs (for walking): the crotch is the highest slice with a clear gap at the middle; per side the leg's centre at the hip,
@@ -96,6 +99,7 @@ def weigh(o, ao, J):
             gx = np.interp(P[:, 2], g[:, 0], g[:, 1], left=np.inf, right=np.inf)
             gx = np.where(P[:, 2] < g[0, 0], g[0, 1], gx)   # below the lowest measured slice: the fingertips, same line
             hand = side & (np.abs(P[:, 0]) > gx) & (P[:, 2] >= g[0, 0] - 0.06 * H) & (P[:, 2] <= g[-1, 0] + 0.01 * H)
+            hand &= D['hand' + k] < float(os.environ.get('HAND_NEAR', 0.075)) * H   # and near the hand: not a flared hem beside it
             aw = np.where(hand, 1.0, aw); inv[:, hand] = np.array([[0.0], [0.15], [0.85]])
         shd = np.linalg.norm(P - J[-1 if k == 'L' else 1]['sh'], axis=1)   # all-or-nothing, except round the shoulder joint
         aw = np.where(shd < 0.085 * H / 1.9, aw, (aw > 0.5).astype(float))
@@ -185,7 +189,7 @@ def core(body, rest):
     zs = np.linspace(0.47 * H, 0.76 * H, 14); trunk = armw < 0.05
     # the core never sticks out past the hips below the chest: at hand height the slice also holds the skin webbing between
     # the hanging hands and the hips, which made the core's lower rings into wide flaps (boxer, dad)
-    hm = trunk & (rest[:, 2] > 0.40 * H) & (rest[:, 2] < 0.45 * H)
+    hm = trunk & (rest[:, 2] > 0.40 * H) & (rest[:, 2] < 0.45 * H) & (np.abs(rest[:, 0] - cx) < 0.15 * H)   # legs only, not hands
     hip = np.percentile(np.abs(rest[hm, 0] - cx), 95) if hm.sum() > 20 else np.inf
     for z in zs:
         m = trunk & (np.abs(rest[:, 2] - z) < 0.015 * H)
@@ -199,7 +203,7 @@ def core(body, rest):
     for sgn in (-1, 1):   # one slim core in each upper leg, where the hanging hands touched the hips
         leg = []
         for z in np.linspace(0.24 * H, 0.48 * H, 10):
-            m = trunk & (np.abs(rest[:, 2] - z) < 0.015 * H) & (np.sign(rest[:, 0] - cx) == sgn)
+            m = trunk & (np.abs(rest[:, 2] - z) < 0.015 * H) & (np.sign(rest[:, 0] - cx) == sgn) & (np.abs(rest[:, 0] - cx) < 0.15 * H)
             if m.sum() < 20: continue
             q = rest[m]; x0, x1 = np.percentile(q[:, 0], [8, 92]); y0, y1 = np.percentile(q[:, 1], [8, 92])
             lx, ly, ax, ay = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2 * 0.82, (y1 - y0) / 2 * 0.80
