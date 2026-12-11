@@ -1546,4 +1546,5 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Status** READY (2026-12-11). On `claude/kind-wright-xjli0v`; see [checkpoint](../checkpoints/referee-glb.md).
 - **What changed** New rigged GLB `assets/characters/referee/rhino-referee.glb` driven by `RhinoReferee` in `fight-referee.js` (`MODEL.ready:true`); rest hands hang at his sides. Pipeline and steps in `tools/referee/`.
 - **Evidence** `qa/referee-glb/shots.cjs` (5 poses x 5 views, join close-ups), `qa/referee-glb/fight.cjs` (bone error 0, no errors), referee and fight node tests pass.
-- **Known limits** Ragged dark band at the bow tie/collar from below; grey patches on the shoulders; raised arm has little elbow shape.
+- **Polish** 2026-12-11: collar band, bow tie and white shirt repainted (`?v=20261211REF4`); animation clip tool `qa/referee-glb/anim.cjs`.
+- **Known limits** Faint light streaks at the neck sides from the front; raised arm has little elbow shape.

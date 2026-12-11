@@ -1,10 +1,10 @@
-// Real fight in the game page with the rigged referee: node qa/referee-glb/fight.cjs <out dir> [seed]
+// Real fight in the game page with the rigged referee: node qa/referee-glb/fight.cjs <out dir> [seed] [video=1 records out/video/*.webm]
 // A watched quick fight (AI vs AI) from the welcome dialog; shots through the bout, the scoring and the raised-wrist ceremony.
 const { chromium } = require('playwright'), fs = require('fs');
-const [out = '/tmp/ref-fight', seed = '11'] = process.argv.slice(2); fs.mkdirSync(out, { recursive: true });
+const [out = '/tmp/ref-fight', seed = '11', video] = process.argv.slice(2); fs.mkdirSync(out, { recursive: true });
 (async () => {
   const server = await require('../free-walk-city/serve.cjs').serve(), port = server.address().port;
-  const b = await chromium.launch({ args: ['--no-sandbox', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 402, height: 690 } }), errs = [];
+  const b = await chromium.launch({ args: ['--no-sandbox', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 402, height: 690 }, ...(video ? { recordVideo: { dir: out + '/video', size: { width: 402, height: 690 } } } : {}) }), errs = [];
   p.setDefaultTimeout(600000); p.on('pageerror', e => errs.push(e.message));
   await p.addInitScript(() => { try { localStorage.setItem('gotr.adv.nointro', '1'); } catch { } });
   await p.goto(`http://127.0.0.1:${port}/`);
@@ -23,12 +23,12 @@ const [out = '/tmp/ref-fight', seed = '11'] = process.argv.slice(2); fs.mkdirSyn
   await p.waitForFunction(() => ['scoring', 'ceremony'].includes(app.engine.arena.fightView.match.phase), null, { timeout: 300000 }).catch(() => {});
   await p.waitForTimeout(2500); await shot('d-scoring');
   await p.waitForFunction(() => app.engine.arena.fightView.match.phase === 'ceremony' && app.engine.arena.fightView.match.phaseTime > 2.5, null, { timeout: 300000 }).catch(() => {});
-  await shot('e-ceremony');
+  await shot('e-ceremony'); if (video) await p.waitForTimeout(4000);
   console.log('arms', JSON.stringify(await p.evaluate(() => { const r = app.engine.arena.fightView.referee, B = r.model.B, L = o => r.root.worldToLocal(o.getWorldPosition(new THREE.Vector3())).toArray().map(x => +x.toFixed(2)); const out = {}; for (const s of [-1, 1]) { const k = r.model.arm[s].k, pt = r.arms[s].points; out[s] = { want: Object.fromEntries(Object.entries(pt).map(([n, v]) => [n, v.toArray().map(x => +x.toFixed(2))])), upper: L(B['upper' + k]), fore: L(B['fore' + k]), hand: L(B['hand' + k]) }; } out.rootRot = r.root.rotation.y; out.scale = r.root.getWorldScale(new THREE.Vector3()).x; return out; })));
   // the rigged bones must sit on the IK points (root space) - a mirrored parent once sent the arms sideways
   const err = await p.evaluate(() => { const r = app.engine.arena.fightView.referee, B = r.model.B, L = o => r.root.worldToLocal(o.getWorldPosition(new THREE.Vector3())); let e = 0; for (const s of [-1, 1]) { const k = r.model.arm[s].k, pt = r.arms[s].points; e = Math.max(e, L(B['fore' + k]).distanceTo(pt.elbow), L(B['hand' + k]).distanceTo(pt.wrist)); } return e; });
   console.log('bone error', err.toFixed(4), err < .02 ? 'PASS' : 'FAIL');
   console.log('errors', JSON.stringify(errs.slice(0, 5)));
   if (err >= .02 || errs.length) process.exitCode = 1;
-  await b.close(); server.close();
+  await p.close(); await b.close(); server.close();
 })();
