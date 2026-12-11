@@ -10,3 +10,10 @@ Local only, CPU. Run from the dockcrew pipeline checkout.
 6. Stage B: `prep_imgs.py` (rembg on grey), then Hunyuan3D-2mv with `NOPREP=1 town/stageB.sh referee3b`.
 
 The generated pictures are not committed, because the repo is public.
+
+## Build and rig (final)
+
+7. Arms: the stage B mesh fused the arms to the torso. `ref3_arms.py` rotates each arm 16 degrees outward in all three pictures (pad: scale 0.8, offset 51,131), then stage B again (delete `shape.glb*` caches first).
+8. Texture: `RULES=src/rules_ref3.py python3 src/project.py`, then `finish2.py ... 0.003`. The rule repaints leg pixels with the trouser colour.
+9. Rig: `APOSE=1 APOSE_SH=.15 APOSE_SHZ=.75 APOSE_R0=.14 APOSE_R1=.22 APOSE_TRUNK=.24 APOSE_ELMID=.5 python3 src/export_rig.py -- final.glb rhino-referee.glb 26000 2048` (`rig.py` here is the version with APOSE_TRUNK/ELMID).
+10. Check: `node qa/referee-glb/shots.cjs <out>` and `node qa/referee-glb/fight.cjs <out> 7`.

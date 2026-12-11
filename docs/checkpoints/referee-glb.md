@@ -21,5 +21,12 @@ review from all views and poses (joins!) -> iterate -> ship GLB, set ready, test
 - Design: one-piece heavy mannequin (`tools/referee/ref3_guide.py`), photo rhino head transplants, collar, side and back fixes. Steps are in `tools/referee/referee_v3.md`.
   The final front/side/back sheet was sent to the owner (not committed; the repo is public).
 - Stage B build 1 failed: the side picture faced left, but Hunyuan's "right" view must face right (v2's did). The picture was mirrored and the build re-run.
-- Next: check the stage B renders. Then `APOSE=1 APOSE_SHZ=.77 ARMSTRETCH=1.15 export_rig.py`, `qa/referee-glb/shots.cjs` for the joins, and `fight.cjs` in a real fight.
-  Then ship the GLB and set `MODEL.ready`, plus the manifest, tests, docs and PR #145 part 3.
+- Build 2 (side mirrored, caches cleared): the arms fused to the torso, so raising an arm pulled out flat sheets. The design pictures were redone with the arms spread 16 degrees (`ref3_arms.py`) and stage B was re-run.
+- Raise still tore the flank: the APOSE plane weighting took the torso side for steep arm angles. `rig.py` now has `APOSE_TRUNK` (arm weight only outside the trunk half-width) and `APOSE_ELMID` (elbow at the middle of the arm). Proven with a Blender pose test, then in the game.
+- Sleeve white projected onto the hips: `rules_ref3.py` repaints the leg pixels with the trouser colour.
+- The game rest hand was inside the belly and the bind A-pose stuck into the fighters: rest = shoulder + (s*.17, -arm*.94, .06) in `fight-referee.js`.
+- Shipped: `assets/characters/referee/rhino-referee.glb` (2.6 MB, 26k tris, 2048 texture), `MODEL.ready:true`, `?v=20261211REF3`, offline manifest +1 (version not bumped).
+  Rig: `APOSE=1 APOSE_SH=.15 APOSE_SHZ=.75 APOSE_R0=.14 APOSE_R1=.22 APOSE_TRUNK=.24 APOSE_ELMID=.5 export_rig.py -- final.glb out.glb 26000 2048`.
+- Checks: `qa/referee-glb/shots.cjs` (5 poses x 5 views, join close-ups viewed: neck/collar, shoulders, armpits raised front/back, elbows, wrists, waist, knees, ankles); `qa/referee-glb/fight.cjs` seed 7 (bone error 0.0000, no page errors, raise reaches the winner); node tests fight-result-raise, referee-raise-motion, referee-reconnect, fight-arena, fight-lifecycle, sunday-punch, quick-fight, gym-ring-rematch, container-offline, offline-version-match, ring-camera, career-drills, town-crew all pass.
+- Known limits: a ragged dark band where the bow tie meets the collar, seen in close-ups from below; lumpy grey patches on the shoulders and upper back; the raised arm is a smooth sleeve tube with little elbow shape.
+- Next (optional polish): repaint the collar/bow-tie band and the shoulder patches in the texture; then the next DEV release (ChatGPT/Codex bumps the version).

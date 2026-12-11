@@ -125,6 +125,9 @@ def weigh(o, ao, J):
             A0, A1 = float(os.environ.get('APOSE_R0', 0.105)), float(os.environ.get('APOSE_R1', 0.15))
             pl = float(os.environ.get('APOSE_PL', 0.0))
             aw = np.clip((A1 - dm) / (A1 - A0), 0, 1) * side * np.clip(((P - j['sh']) @ u - pl + 0.035) / 0.07, 0, 1)
+            if os.environ.get('APOSE_TRUNK'):   # steep arms beside a fat trunk: the arm is what is nearer its bones than the trunk surface
+                rt = float(os.environ['APOSE_TRUNK']); dtr = np.maximum(0, np.abs(P[:, 0] - J['cx']) - rt)
+                aw = np.clip((0.9 * dtr - dm) / 0.04 + 0.5, 0, 1) * side * (dm < A1)
             inv[:] = np.array([1 / (D[n] ** 2 + 1e-9) for n in arm]); inv /= inv.sum(0)
         else: aw = np.where(shd < 0.085 * H / 1.9, aw, (aw > 0.5).astype(float))
         for i, n in enumerate(arm): out[n] = aw * inv[i]

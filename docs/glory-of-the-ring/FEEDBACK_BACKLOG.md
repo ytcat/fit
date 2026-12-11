@@ -1540,3 +1540,10 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Evidence** `tests/town-crew.test.cjs`, `tests/town-crowd.test.cjs` and the listed regression tests pass; `qa/town-crew/street-walk.webp`, `qa/town-crew/arena-crowds.webp`.
 - **Known limits** Seated crowds, bus occupants, dog walkers and the shore angler keep their models (cards are standing poses only).
 
+### GOTR-0172 — Rhino referee redesign (realistic, heavy, proportional)
+
+- **Reported** 2026-12 by the owner: "redesign completely the judge in the fight game. The rhino looks terrible"; then "very skinny and doesnt have rhino body ... more realistic", "make it proportional", upper and lower body joined smoothly, "fix the design completely ... only then build the model".
+- **Status** READY (2026-12-11). On `claude/kind-wright-xjli0v`; see [checkpoint](../checkpoints/referee-glb.md).
+- **What changed** New rigged GLB `assets/characters/referee/rhino-referee.glb` driven by `RhinoReferee` in `fight-referee.js` (`MODEL.ready:true`); rest hands hang at his sides. Pipeline and steps in `tools/referee/`.
+- **Evidence** `qa/referee-glb/shots.cjs` (5 poses x 5 views, join close-ups), `qa/referee-glb/fight.cjs` (bone error 0, no errors), referee and fight node tests pass.
+- **Known limits** Ragged dark band at the bow tie/collar from below; grey patches on the shoulders; raised arm has little elbow shape.
