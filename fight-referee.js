@@ -283,7 +283,7 @@
     for(const o of shapes){if(o===this.arms[-1].wrist||o===this.arms[1].wrist)o.children.forEach(c=>{c.visible=false;});else o.visible=false;}
     const rest=new Map();scene.traverse(o=>{if(o.isBone)rest.set(o,o.quaternion.clone());});
     const at=b=>this.root.worldToLocal(b.getWorldPosition(V()));
-    const arm={};for(const [s,k2] of [[-1,'L'],[1,'R']]){const sh=at(B['upper'+k2]),el=at(B['fore'+k2]),wr=at(B['hand'+k2]);arm[s]={k:k2,upper:sh.distanceTo(el),fore:el.distanceTo(wr),shoulder:sh};}
+    const arm={};for(const [s,k2] of [[-1,'L'],[1,'R']]){const sh=at(B['upper'+k2]),el=at(B['fore'+k2]),wr=at(B['hand'+k2]);arm[s]={k:k2,upper:sh.distanceTo(el),fore:el.distanceTo(wr),shoulder:sh,wrist:wr.clone()};}
     this.model={scene,B,rest,arm,shapes};this.isModel=true;this.update(this.faceTime||0,this.lastGrip||null,this.lastSide||1,this.lastContext||{});
    },()=>{RhinoReferee.MODEL.failed=true;});
   }
@@ -325,7 +325,7 @@
    this.lastGrip=grip;this.lastSide=side;this.lastContext=context;const points={};
    for(const s of [-1,1]){
      const held=grip?.isVector3?(s===side?grip:null):grip?.[s];
-     const M=this.model?.arm[s],shoulder=M?M.shoulder.clone():V(s*.315,1.49,0),rest=M?shoulder.clone().add(V(s*.07,-(M.upper+M.fore)*.93,.10)):V(s*.365,1.04,.12);
+     const M=this.model?.arm[s],shoulder=M?M.shoulder.clone():V(s*.315,1.49,0),rest=M?M.wrist.clone():V(s*.365,1.04,.12); // the model's own hang (its bind pose): a straight-down rest puts the hand inside his belly
      const goal=held?rest.clone().lerp(this.root.worldToLocal(held.clone()),easeHold):rest;
      if(held&&easeHold<1)goal.x+=s*.10*Math.sin(Math.PI*easeHold); // the open hand comes round from the side, clear of the fighter's forearm
      const upper=M?M.upper:.395,fore=M?M.fore:.405,v=goal.clone().sub(shoulder),dist=clamp(v.length(),.10,M?(upper+fore)*.985:.79);

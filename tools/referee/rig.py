@@ -48,6 +48,7 @@ def measure(o):
             sh = cl(sx); sh[2] = float(os.environ['APOSE_SHZ']) * H if os.environ.get('APOSE_SHZ') else max(sh[2], pit + 0.05 * H)
             el = cl(sx + float(os.environ.get("APOSE_EL", 0.56)) * (tx - 0.045 * H - sx)); wr = cl(tx - 0.045 * H); hd = cl(tx - 0.015 * H)
             hd[2] = min(hd[2], wr[2] - 0.02 * H)
+            if os.environ.get('APOSE_ELMID'): el = sh + float(os.environ['APOSE_ELMID']) * (wr - sh); el[0] += s * 0.012 * H   # steep arms: elbow on the shoulder-wrist line (slicing by x hits the trunk)
             J[s] = dict(sh=sh, el=el, wr=wr, hd=hd, gaps=np.zeros((0, 2)))
     J['H'] = H; J['neck'] = np.array([0, np.mean([J[s]['sh'][1] for s in (-1, 1)]), 0.80 * H])
     # legs (for walking): the crotch is the highest slice with a clear gap at the middle; per side the leg's centre at the hip,
