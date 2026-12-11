@@ -45,4 +45,13 @@ review from all views and poses (joins!) -> iterate -> ship GLB, set ready, test
   - Game: the collar bone (`clavL/R`) lifts up to 0.32 rad as the arm goes overhead and the IK starts from the lifted shoulder, so the armpit no longer leaves a fin under the raised arm. Measured in the real fight: lift 0.285, shoulder 1.54 -> 1.63, bone error 0.0000.
   - `fight.cjs` prints the lift; `rig.py` gained optional `APOSE_TW`/`APOSE_ZA` (tested, not used).
   - Checks: shots 5 poses x 5 views + joint close-ups viewed; fight.cjs seed 7 PASS, no errors; 12 node tests PASS.
+- v4 rebuild (owner: "terrible body", reference picture, "So use artist tool"), `?v=20261211REF7`:
+  - Body: MakeHuman CC0 heavy male (muscle .8, weight 1.5), belly and waist widened, clothes as smooth offsets; trouser legs rebuilt as straight tubes; shoes as rounded solids. `tools/referee/v4/body4.py`.
+  - Head: the v3 rhino head cut at its neck opening, scaled .66 and pitched 10°, joined to the body neck with Blender `bridge_edge_loops` (6 cuts) and a thick neck bulge; stale custom normals cleared (they caused white specks), shade smooth by angle 50°.
+  - Collar: neck faces duplicated, then Smooth, Displace, Solidify and Subdivision modifiers; painted black knit.
+  - Uniform painted per texel: light blue-grey pinstripe shirt (stripes follow the arm on sleeves), black sleeve trims, badge on the left chest, placket line, grey forearms, navy gloves, black belt with buckle, black trousers and shoes.
+  - Rig: game bones from MakeHuman joints and weights, clav bones kept for the shoulder lift; neck blends spine to head.
+  - Build: `tools/referee/v4/make.sh out.glb` (needs MakeHuman base assets and the v3 head GLB; see its README).
+  - Checks: shots rest/raise/reach/step x 5 views; `qa/referee-glb/joins.cjs` seam close-ups of neck, armpit, elbow, wrist, waist, knee, ankle from front, 3/4, side, back, below at rest/raise/reach/step; fight.cjs seed 7 PASS (bone error 0.0000, no errors); anim.cjs clean; 12 node tests PASS.
+  - Known limits: faint vertical streaks in the head texture under the ears; a thin UV seam line at the back of the shirt and trousers.
 - Next: the next DEV release (ChatGPT/Codex bumps the version).
