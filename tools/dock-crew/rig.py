@@ -287,12 +287,13 @@ def clean_flank(body, J):
     P = np.array([(body.matrix_world @ v.co)[:] for v in me.vertices]); armw = np.zeros(len(P))
     for v in me.vertices: armw[v.index] = sum(g.weight for g in v.groups if names[g.group][:4] in ('uppe', 'fore', 'hand'))
     NX = np.array([(body.matrix_world.to_3x3() @ v.normal).normalized().x for v in me.vertices])
+    NY = np.array([(body.matrix_world.to_3x3() @ v.normal).normalized().y for v in me.vertices])
     cx = np.median(P[:, 0]); uv = me.uv_layers.active.data; changed = 0
     for z0 in np.arange(0.34 * H, 0.78 * H, 0.04 * H):
         sl = (P[:, 2] >= z0) & (P[:, 2] < z0 + 0.04 * H) & (armw < 0.05)
         if sl.sum() < 30: continue
         half = np.percentile(np.abs(P[sl, 0] - cx), 97); flank = sl & (np.abs(P[:, 0] - cx) > 0.62 * half) & (np.abs(NX) > 0.55)   # facing sideways only
-        mid = sl & (np.abs(P[:, 0] - cx) < 0.55 * half)
+        mid = sl & (np.abs(P[:, 0] - cx) < 0.55 * half) & (NY < -0.3)   # the front only: a backpack on the back is not the shirt's colour
         def mask(sel):
             m = Image.new('L', (W, Hh), 0); dr = ImageDraw.Draw(m)
             for f in me.polygons:
