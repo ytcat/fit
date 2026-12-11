@@ -260,7 +260,6 @@
 .free-walk .cm-journal-count{min-width:1.3em;text-align:center;font-variant-numeric:tabular-nums;color:#242019;background:#e2bb70;border-radius:999px;padding:2px 3px}
 .free-walk .cm-near{position:absolute;z-index:5;left:50%;bottom:max(28%,calc(112px + env(safe-area-inset-bottom)));transform:translateX(-50%);background:#342817;border-color:#d6aa59;box-shadow:0 2px 18px #0009;padding:7px 12px;max-width:62%;line-height:1.15}
 .free-walk .cm-panel{position:absolute;inset:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));z-index:40;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:#141a20;color:#f5e8ce;border:1px solid #aa874a;border-radius:17px;padding:12px;box-shadow:0 0 0 100vmax #0009}
-.free-walk .cm-panel :not(button)[dir=auto]{text-align:start}
 .free-walk .cm-panel[hidden],.free-walk .cm-near[hidden]{display:none}
 .free-walk .cm-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
 .free-walk .cm-panel h2,.free-walk .cm-panel h3{margin:0;color:#ffda8c}

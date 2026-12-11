@@ -1266,7 +1266,8 @@
     const c=DEV_COPY[lang()]||DEV_COPY.en;
     const eligible=()=>devMode()&&ctx.store.current?.()?.id===source.id&&!devBlock(ctx.store.game(),id)&&
       !SF().doneOf(ctx.store.game(),s)&&(!options.allowed||options.allowed());
-    const b=btn(FW().devSkip,()=>{
+    const label={en:'Skip',he:'דילוג',ru:'Пропустить'}[lang()];
+    const b=btn(label,()=>{
       if(devConfirm||!b.isConnected||!eligible())return;
       const dlg=devConfirm=mk('dialog','sf-dev-skip-dialog'), heading=mk('h2','',FW().devSkip);
       const detail=mk('p','',fill(c.ask,{t:T(s.title),p:source.name}));
@@ -1291,7 +1292,8 @@
       dlg.addEventListener('cancel',ev=>{ev.preventDefault();if(!committing)close();});
       dlg.addEventListener('close',close,{once:true});
       try{dlg.showModal();no.focus({preventScroll:true});}catch{close();}
-    },'sf-dev-skip');
+    },'sf-dev-skip gr-skip');
+    b.setAttribute('aria-label',FW().devSkip);b.title=FW().devSkip;
     b.dataset.devSkipMission=id;
     b.addEventListener('pointerdown',ev=>ev.stopPropagation());
     b.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' ')ev.stopPropagation();});

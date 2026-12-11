@@ -1,6 +1,7 @@
 {
   "about": "Deliberate single-language findings of scripts/lang-audit.cjs (owner rule 2026-11-23: nothing is specific to one language). Each entry needs a reason; tests/lang-generic.test.cjs fails on a finding not listed here and on an entry that no longer matches anything.",
   "entries": [
+    { "file": "skip-visual.css", "rule": "css-text", "match": "Skip", "reason": "The approved City HUD prints Skip beside two right chevrons; the accessible name and confirmation remain localized." },
     { "file": "index.html", "rule": "html-text", "match": "EN", "reason": "The language switcher names each language in that language (EN / עב / РУ)." },
     { "file": "index.html", "rule": "html-text", "match": "עב", "reason": "The language switcher names each language in that language (EN / עב / РУ)." },
     { "file": "index.html", "rule": "html-text", "match": "РУ", "reason": "The language switcher names each language in that language (EN / עב / РУ)." },

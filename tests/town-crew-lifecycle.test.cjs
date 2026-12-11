@@ -43,15 +43,15 @@ for(const Half of Dock.town.halves){
 console.log('PASS Town walking and crowd atlases: cold, shared, failure, retry, late disposal, no persistent decoded texture');
 global.document.createElement=()=>({getContext:()=>new Proxy({measureText:t=>({width:t.length*25})},{get:(o,k)=>o[k]||(()=>{})})});
 const sets=require('../arena-sets.js');
-for(const [venue,tag] of [['street','townCrowd'],['docks','dockCrew']]){
+for(const [venue,tag] of [['street','townCrowd'],['underground','townCrowd'],['docks','dockCrew']]){
  const start=loads.length, set=sets.build(venue,'en'), entries=loads.slice(start);
  const byTag=name=>{const found=[];set.group.traverse(o=>{if(o.userData[name])found.push(o);});return found;};
- assert.equal(entries.length,venue==='street'?2:1);
+ assert.equal(entries.length,tag==='townCrowd'?2:1);
  assert.ok(byTag(tag).length>0&&byTag(tag).every(x=>!x.visible));
  const before=byTag(tag+'Fallback').length; assert.ok(before>0);
  entries[0].ok(entries[0].texture);
- assert.equal(byTag(tag).filter(x=>!x.visible).length>0,venue==='street');
- assert.equal(byTag(tag+'Fallback').length>0,venue==='street');
+ assert.equal(byTag(tag).filter(x=>!x.visible).length>0,tag==='townCrowd');
+ assert.equal(byTag(tag+'Fallback').length>0,tag==='townCrowd');
  if(entries[1])entries[1].fail();
  set.dispose(); assert.ok(entries.every(x=>x.disposed===1&&x.texture.image===null));
 }

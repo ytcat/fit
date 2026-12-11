@@ -600,13 +600,13 @@
     const app = window.app, e = app?.engine, stage = document.getElementById('stageContainer'); if (!e || !stage) { if ((boot.n = (boot.n || 0) + 1) < 100) setTimeout(boot, 200); return; }
     if (window.FightArena) install(window.FightArena);
     const cap = document.createElement('div'); cap.className = 'sp-caption'; cap.hidden = true; cap.setAttribute('role', 'status');
-    const title = document.createElement('strong'); title.textContent = 'Super Punch'; title.dir = 'ltr'; const scene = document.createElement('em'); scene.className = 'sp-scene'; const hint = document.createElement('span'); cap.append(title, scene, hint); stage.append(cap);
+    const title = document.createElement('strong'); title.textContent = 'Super Punch'; title.dir = 'ltr'; const scene = document.createElement('em'); scene.className = 'sp-scene'; const hint = document.createElement('button'); hint.type='button'; hint.className='gr-skip'; hint.hidden=true; cap.append(title, scene, hint); stage.append(cap);
     const names={
       sunday_punch:{en:'Sunday Uppercut',he:'אפרקאט סאנדיי',ru:'Сандей-апперкот'},
       thunder_cross:{en:'Thunder Cross',he:'קרוס רעם',ru:'Громовой кросс'},
       cyclone_hook:{en:'Cyclone Hook',he:'הוק ציקלון',ru:'Хук-циклон'}
     };
-    const SKIP = { en: 'Tap to skip', he: 'הקישו לדילוג', ru: 'Нажмите, чтобы пропустить' };
+    const SKIP = { en: 'Skip', he: 'דילוג', ru: 'Пропустить' };
     let seen = false; try { seen = localStorage.getItem(SEEN) === '1'; } catch { }
     let marked = false;
     const view = () => e.targetMode === 'fight' ? e.arena?.fightView : null;
@@ -618,15 +618,19 @@
       const recipe=m?.finisherLab?r?.finisher:null;title.textContent=names[recipe]?.[app.lang]||names[recipe]?.en||'Super Punch';title.dir='auto';
       // after the blackout, ringless scenes say who stops it there (nobody): the crowd (super-punch-film.js ENDINGS / STORY)
       const line = u >= F.black[2] && v?.sundayPunch?.film?.ending?.line; scene.textContent = line ? (line[app.lang] || line.en) : ''; scene.dir = document.documentElement.dir || 'ltr';
-      hint.textContent = seen && on ? (SKIP[app.lang] || SKIP.en) : '';
+      hint.hidden = !(seen && show); hint.textContent = SKIP[app.lang] || SKIP.en;
       if (r?.finisher && !marked && !m.finisherHold()) { marked = true; seen = true; try { localStorage.setItem(SEEN, '1'); } catch { } }
       if (!r?.finisher) marked = false;
     }, 120);
-    stage.addEventListener('pointerdown', ev => {
-      const v = view(), m = v?.match; if (!v || !seen || !SundayPunch.presenting(v) || ev.target.closest?.('button,dialog,.fighter-pad')) return;
+    const skipFilm = () => {
+      const v = view(), m = v?.match; if (!v || !seen || !SundayPunch.presenting(v)) return;
       const sp = v.sundayPunch || (v.sundayPunch = {});
       if (m.result?.finisher) { if (!m.finisherHold()) return; sp.skip = true; m.skipFinisher(); sp.cut = true; } else sp.skip = true;
       e.lastRenderStamp = null;
+    };
+    hint.addEventListener('click', skipFilm);
+    stage.addEventListener('pointerdown', ev => {
+      if (!ev.target.closest?.('button,dialog,.fighter-pad')) skipFilm();
     }, true);
     window.sundayPunchUI = { get active() { const v = view(); return !!(v && SundayPunch.presenting(v)); }, resetSeen() { seen = false; try { localStorage.removeItem(SEEN); } catch { } } };
   }

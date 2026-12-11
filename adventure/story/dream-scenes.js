@@ -128,7 +128,7 @@
     const reduced = opts.reducedMotion ?? !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, w = W[lang()];
     // ---- overlay: bars, subtitle in the bottom bar, Skip
     const d = el('dialog', 'story-scene dream-scene'); d.dir = 'ltr'; d.lang=lang(); d.dataset.kind = 'dream'; if(cut)d.dataset.streetCut='true'; d.dataset.tap = String(!!scene0.tap);
-    const host = el('div', 'story-host'), busy = el('div', 'story-busy', '…'), fade = el('div', 'dream-fade'), sub = el('div', 'dream-sub'), name = el('strong', 'dream-name'), text = el('p', 'dream-text'), more = el('span', 'dream-more', '▸'), skip = el('button', 'dream-skip', w.skip + ' ▸▸');
+    const host = el('div', 'story-host'), busy = el('div', 'story-busy', '…'), fade = el('div', 'dream-fade'), sub = el('div', 'dream-sub'), name = el('strong', 'dream-name'), text = el('p', 'dream-text'), more = el('span', 'dream-more', '▸'), skip = el('button', 'dream-skip gr-skip', w.skip);
     name.dir=text.dir='auto';
     sub.setAttribute('role', 'status'); sub.setAttribute('aria-live', 'polite'); skip.type = 'button'; more.setAttribute('aria-label', w.next); sub.append(name, text, more);
     // GOTR-0096: the purchase in Otto's Corner is confirmed in the scene: a gold button in the bottom bar, under the line
@@ -170,7 +170,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       buyBtn.disabled = paused || run.buying;
       const note = recovery?.[0] || pausedWords[run.buying ? 2 : 0];
       if (graphicsNote.textContent !== note) graphicsNote.textContent = note;
-      if (recovery) skip.textContent = paused ? recovery[1] : w.skip + ' ▸▸';
+      if (recovery) skip.textContent = paused ? recovery[1] : w.skip;
       if (general && focused === skip && !reload.disabled) reload.focus({preventScroll:true});
       if (!paused && focused === reload) skip.focus({preventScroll:true});
     }

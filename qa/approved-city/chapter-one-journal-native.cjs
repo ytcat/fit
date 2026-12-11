@@ -40,9 +40,31 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   const keys=await page.evaluate(()=>Object.keys(FreeWalk.qa.mysteryAnchors));assert.equal(keys.length,14);
   const story=()=>page.evaluate(()=>{const st=ringfighterGame.store;return {id:st.current().id,coins:st.wallet().coins,adventure:st.game().adventure};});
   const before=await story();
+  const hud=await page.evaluate(()=>{
+   const rect=s=>document.querySelector(s).getBoundingClientRect();
+   const book=rect('[data-cm-journal]'),logo=rect('.cm-brand-mark'),nav=rect('.fw-nav');
+   return {bookLeft:book.left,bookTop:book.top,bookRight:book.right,logoBottom:logo.bottom,navLeft:nav.left,navVisible:nav.width>0};
+  });
+  assert.ok(hud.bookLeft<36&&hud.bookTop>=hud.logoBottom&&(!hud.navVisible||hud.bookRight<hud.navLeft),JSON.stringify(hud));
   await tap('[data-cm-journal]');
   assert.equal(await page.locator('[data-cm-panel]').isVisible(),true);
+  await page.waitForFunction(()=>document.querySelector('[data-cm-panel]').hasAttribute('data-cm-opening'),null,{timeout:350});
+  assert.equal(await page.locator('[data-cm-journal]').evaluate(n=>n.parentElement.matches('dialog.free-walk[data-cm-journal-active=yes]')),true);
+  assert.equal(await page.locator('.cm-brand-mark').isVisible(),true);
   assert.equal(await page.locator('.fw-view-tools').evaluate(x=>x.inert),true);
+  await page.waitForFunction(()=>{
+   const panel=document.querySelector('[data-cm-panel]'),art=panel.querySelector('img.cm-book-opening-cover');
+   return panel.dataset.cmOpening==='playing'&&art?.naturalWidth===480&&art.currentSrc.includes('/notebook-opening.webp');
+  },null,{timeout:7000});
+  const origin=await page.locator('[data-cm-panel]').evaluate(el=>{
+   const parent=el.parentElement.getBoundingClientRect(), icon=el.parentElement.querySelector('.cm-journal-book').getBoundingClientRect();
+   return [parent.left+parent.width/2+parseFloat(el.style.getPropertyValue('--cm-open-from-x'))-icon.left-icon.width/2,
+           parent.top+parent.height/2+parseFloat(el.style.getPropertyValue('--cm-open-from-y'))-icon.top-icon.height/2];
+  });
+  assert.ok(origin.every(x=>Math.abs(x)<=2),JSON.stringify(origin));
+  await page.waitForFunction(()=>!document.querySelector('[data-cm-panel]').hasAttribute('data-cm-opening'),null,{timeout:7000});
+  assert.equal(await page.locator('img.cm-book-opening-cover').count(),0);
+  console.log('PASS Journal top-left HUD, approved Blender image decodes and detaches on time');
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('.fw-view-tools').evaluate(x=>x.inert),false);
   const collect=async clue=>{
@@ -61,7 +83,35 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   assert.match(await page.locator('.cm-evidence').textContent(),/184/);
   await tap('[data-cm-confirm="trophy_end"]');
   assert.equal(await page.locator('[data-cm-clue="trophy_end"]').count(),1);
+  assert.equal(await page.locator('[data-cm-clue]').count(),1,'only one recorded clue is visible');
+  assert.equal(await page.locator('.cm-book-count').textContent(),'01 / 04');
+  assert.equal(await page.locator('[data-cm-prev],[data-cm-next]').count(),0,'no visible pagination buttons');
   await tap('[data-cm-pin="trophy_end"]');
+  const touchWire=await page.context().newCDPSession(page);
+  const swipe=async(dx,dy)=>{
+   const paper=await page.locator('.cm-book-page .cm-book-text').boundingBox();
+   assert.ok(paper);const x=Math.round(paper.x+paper.width/2),y=Math.round(paper.y+paper.height/2);
+   const stream=(type,pts)=>touchWire.send('Input.dispatchTouchEvent',{type,touchPoints:pts});
+   await stream('touchStart',[{x,y,id:1}]);
+   for(let i=1;i<=5;i++)await stream('touchMove',[{x:x+dx*i/5,y:y+dy*i/5,id:1}]);
+   await stream('touchEnd',[]);
+  };
+  await swipe(-82,5);
+  await wait(()=>!!document.querySelector('[data-cm-clue="trophy_tag"]'));
+  assert.equal(await page.locator('.cm-book-count').textContent(),'02 / 04');
+  assert.equal(await page.locator('[data-cm-clue="trophy_tag"]').getAttribute('data-cm-turn'),'next');
+  await swipe(2,55);
+  assert.equal(await page.locator('[data-cm-clue="trophy_tag"]').count(),1,'vertical gesture does not turn');
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await page.locator('[data-cm-clue="trophy_end"]').count(),1);
+  await tap('[data-cm-tab=index]');
+  assert.equal(await page.locator('[data-cm-goto]').count(),4,'contents only include recorded clues');
+  assert.equal(await page.locator('[data-cm-goto=medal]').count(),0);
+  await tap('[data-cm-goto=photo]');
+  assert.equal(await page.locator('[data-cm-clue=photo]').count(),1);
+  assert.equal(await page.locator('[data-cm-map=otto]').count(),1,'clue still has its original map action');
+  await tap('[data-cm-tab=index]');await tap('[data-cm-tab=theory]');
+  assert.equal(await page.locator('[data-cm-clue]').count(),0,'notes are separate from evidence');
   await page.locator('[data-cm-panel] textarea').fill('My test observation');
   await tap('[data-cm-close]');
   assert.deepEqual(await story(),before,'optional cases do not touch story or wallet');
@@ -72,11 +122,12 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
    await wait(expected=>document.querySelector('[data-cm-journal]').getAttribute('aria-label')===expected,expected);
    await tap('[data-cm-journal]');
    assert.equal(await page.locator('#cm-heading').textContent(),expected);
+   assert.equal(await page.locator('[data-cm-panel]').evaluate(n=>getComputedStyle(n).direction),'ltr');
    await tap('[data-cm-close]');
   };
   await locale('he','יומן רמזים');await locale('ru','Дневник улик');await locale('en','Clue journal');
   await page.reload({waitUntil:'domcontentloaded'});await enter();assert.deepEqual(await state(),saved);
-  await tap('[data-cm-journal]');assert.equal(await page.locator('[data-cm-panel] textarea').inputValue(),'My test observation');
+  await tap('[data-cm-journal]');await tap('[data-cm-tab=index]');await tap('[data-cm-tab=theory]');assert.equal(await page.locator('[data-cm-panel] textarea').inputValue(),'My test observation');
   assert.deepEqual(errors,[]);
   if(process.env.GOTR_JOURNAL_SHOT)await page.screenshot({path:process.env.GOTR_JOURNAL_SHOT,timeout:15000});
   console.log('PASS Journal UI: 14 actual anchors, native tap, correct/wrong deduction, no story/wallet change, pin/theory reload, EN/HE/RU; movement simulated only to position fixtures.');

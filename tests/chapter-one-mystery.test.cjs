@@ -53,12 +53,27 @@ test('market recovery adapts shot without revealing Hazel’s medal before the w
 test('journal layout never mirrors; only prose and input content use bidi auto',()=>{
  const fs=require('node:fs'),path=require('node:path');
  const src=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
- const journal=src('adventure/free-walk/city-mystery.js'),css=src('adventure/free-walk/free-walk.css');
+ const journal=src('adventure/free-walk/city-mystery.js'),css=src('adventure/free-walk/free-walk.css')+src('journal-book.css');
  assert.match(journal,/panel\.dir='ltr'/);
  assert.doesNotMatch(journal,/panel\.dir=[^;]*rtl/);
- assert.match(journal,/textarea\)\$\/\.test\(tag\)\)x\.dir='auto'/);
+ assert.match(journal,/textarea\|figcaption\)\$\/\.test\(tag\)\)x\.dir='auto'/);
  assert.match(journal,/node\('span','cm-theory-label',tr\(UI\.theory\)\)/);
  assert.doesNotMatch(css,/cm-panel\[dir=rtl\]/);
- assert.match(css,/\.cm-panel :not\(button\)\[dir=auto\]\{text-align:start\}/);
- assert.match(css,/\.cm-card-actions\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+ assert.doesNotMatch(css,/text-align:\s*(start|end)\b/);
+ assert.match(css,/\.cm-panel\[lang=he\] :is\(h2,h3,\.cm-book-kicker,\.cm-book-text[^}]+\{text-align:right\}/);
+ assert.match(css,/\.cm-panel \.cm-book-controls\{display:flex;justify-content:space-between/);
+ assert.match(journal,/subhead:L\('Journal','יומן','Дневник'\)/);
+});
+
+test('notebook paginates collected clues without revealing the rest or moving bookmarks',()=>{
+ const {notebookPages}=require('../adventure/free-walk/city-mystery.js');
+ const state={found:['photo','trophy','trophy_tag'],pins:['photo'],deduced:[],theory:'A theory'};
+ const layout=notebookPages(state,'clue');
+ assert.deepEqual(layout,{ids:['trophy_tag','trophy','photo'],id:'trophy_tag',index:0,prev:null,next:'trophy',view:'clue'});
+ assert.deepEqual(notebookPages(state,'clue','trophy'),{...layout,id:'trophy',index:1,prev:'trophy_tag',next:'photo'});
+ assert.equal(notebookPages(state,'theory','photo').id,'photo','notes preserve reading position');
+ assert.equal(notebookPages(state,'theory','photo').view,'theory');
+ assert.equal(notebookPages(state,'index','photo').view,'index');
+ assert.equal(notebookPages(state,'clue','medal').id,'trophy_tag','uncollected clue cannot become an active page');
+ assert.equal(notebookPages({...state,found:[]},'clue').view,'empty');
 });

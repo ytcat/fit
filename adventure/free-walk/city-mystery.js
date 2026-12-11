@@ -274,6 +274,15 @@ const names={bruno:L('Bruno’s gym','המכון של ברונו','Зал Бру
 const UI={
  journal:L('Clue journal','יומן רמזים','Дневник улик'),journalShort:L('Journal','יומן','Дневник'),close:L('Close','סגור','Закрыть'),empty:L('Look for amber evidence stands when walking in the city.','בהליכה בעיר חפשו עמדות ראיה עם סימון ענברי.','Во время прогулки ищите янтарные стойки с уликами.'),map:L('Open map','פתח מפה','Открыть карту'),
  pin:L('Bookmark','סמן להמשך','Закладка'),unpin:L('Remove bookmark','הסר סימון','Убрать закладку'),theory:L('My theory (not evidence)','ההשערה שלי (לא ראיה)','Моя версия (не факт)'),
+ subhead:L('Journal','יומן','Дневник'),
+ clueNotes:L('Clues / Notes','רמזים / השערות','Улики / Заметки'),location:L('Location','מיקום','Место'),
+ photoCaption:L('Bruno’s gym · photo 01','המכון של ברונו · תצלום 01','Зал Бруно · фото 01'),
+ trophyRecord:L('Display record','רישום תצוגה','Карточка экспоната'),
+ trophyNumber:L('Trophy No. 184','גביע מס׳ 184','Кубок № 184'),
+ emptyStand:L('The stand is empty','המעמד נמצא ריק','Подставка пуста'),
+ clues:L('Clues','רמזים','Улики'),index:L('Index','תוכן','Указатель'),notes:L('Notes','הערות','Заметки'),
+ swipe:L('Swipe to turn the page','החליקו כדי לדפדף','Листай жестом'),pages:L('Clue pages','דפי רמזים','Страницы улик'),
+ theoryHint:L('Write down what you suspect. Only facts you’ve checked belong on clue pages.','כאן אפשר לרשום השערות. בדפי הרמזים מופיעות רק עובדות שבדקתם.','Запиши свои догадки. На страницах улик остаются только проверенные факты.'),
  evidence:L('Compare the evidence','השוואת הראיות','Сверить улики'),wrong:L('That conclusion is not supported. Try again.','הראיות לא תומכות במסקנה. אפשר לנסות שוב.','Улики не подтверждают вывод. Попробуйте ещё раз.'),
  resume:L('Case closed','החקירה הושלמה','Дело закрыто'),recorded:L('Observation recorded','התצפית נשמרה','Наблюдение записано'),ack:L('Record evidence and close case','לשמור את הראיה ולסגור את התיק','Записать улику и закрыть дело'),
  storage:L('The clue could not be saved on this device.','לא ניתן לשמור את הרמז במכשיר הזה.','Сохранить улику на этом устройстве не удалось.')
@@ -296,6 +305,14 @@ function mergeState(state,persisted,edit){
  if(edit?.type==='pin')pins=edit.on?[...new Set([...pins,edit.id])]:pins.filter(id=>id!==edit.id);
  if(edit?.type==='theory')theory=edit.text;
  return {found,pins,deduced,theory};
+}
+// Page order is stable: bookmarks are annotations, not reorder operations.
+function notebookPages(state, view, selected){
+ const ids=[...state.found].reverse();
+ const id=ids.includes(selected)?selected:(ids[0]||null);
+ const index=ids.indexOf(id);
+ const page=view==='theory'||view==='index'?view:id?'clue':'empty';
+ return {ids,id,index,prev:index>0?ids[index-1]:null,next:index>=0&&index+1<ids.length?ids[index+1]:null,view:page};
 }
 const RADIUS=4.2;
 function placeEvidence(town){
@@ -369,9 +386,10 @@ function mount({R,tools,lang,navigate,pause,complete,profile,Three}){
  if(!profile)return null;
  const key='gotr.mystery.v2.'+profile;
  let state=readState(null);try{state=readState(root.localStorage.getItem(key));}catch{/* storage unavailable */}
- let mode='',markerSet=null,locations={},pinnedTown=null;
+ let mode='',markerSet=null,locations={},pinnedTown=null,selectedClue=null,tracking=null,opening=null,openingSerial=0;
+ const openingURL='./assets/adventure/journal/notebook-opening.webp?v=22237book';
  const tr=v=>typeof v==='string'?v:v?.[lang()]||v?.en||'';
- const node=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(/^(h2|h3|small|p|span|textarea)$/.test(tag))x.dir='auto';if(txt)x.textContent=txt;return x;};
+ const node=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(/^(h2|h3|small|p|span|textarea|figcaption)$/.test(tag))x.dir='auto';if(txt)x.textContent=txt;return x;};
  const button=(txt,fn,attr,val='')=>{const b=node('button','cm-btn',txt);b.type='button';b.dir='auto';b.onclick=fn;if(attr)b.setAttribute('data-cm-'+attr,val);return b;};
  const refresh=()=>{try{
   state=mergeState(state,readState(root.localStorage.getItem(key)));
@@ -383,20 +401,24 @@ function mount({R,tools,lang,navigate,pause,complete,profile,Three}){
  const allowed=()=>!R.closed&&!R.busy&&!R.lost&&!R.cityMap&&!R.shopOpen&&!R.arcade?.active&&!R.arcade?.busy&&!R.maze?.active&&!R.maze?.pending&&!R.fairChoiceOpen&&!R.pavilionView&&!R.opts.arrivalReplay&&!R.launched;
  const panel=node('section','cm-panel');panel.dataset.cmPanel='';panel.dir='ltr';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','cm-heading');
  const journal=button('',()=>openJournal(),'journal');journal.classList.add('cm-journal');journal.setAttribute('aria-label',tr(UI.journal));journal.dir='ltr';journal.hidden=true;
- const journalIcon=node('span','cm-journal-icon','▤'),journalName=node('span','cm-journal-name',tr(UI.journalShort)),journalCount=node('span','cm-journal-count','0');
- journalIcon.setAttribute('aria-hidden','true');journalCount.setAttribute('aria-hidden','true');journalName.dir='auto';journal.append(journalIcon,journalName,journalCount);tools.append(journal);
+ const journalIcon=node('span','cm-journal-book'),journalName=node('span','cm-journal-name',tr(UI.journalShort)),journalCount=node('span','cm-journal-count','0');
+ const brand=node('img','cm-brand-mark');brand.alt='';brand.setAttribute('aria-hidden','true');brand.src='./assets/brand/logo-square.svg?v=2026112304';brand.draggable=false;brand.hidden=true;
+ R.d.append(brand);
+ if(root.matchMedia&&!root.matchMedia('(prefers-reduced-motion: reduce)').matches){const warm=()=>fetch(openingURL,{cache:'force-cache'}).catch(()=>{});journal.addEventListener('pointerover',warm,{once:true,passive:true});journal.addEventListener('focus',warm,{once:true});}
+ journalIcon.setAttribute('aria-hidden','true');journalCount.setAttribute('aria-hidden','true');journalName.dir='auto';journal.append(journalIcon,journalName,journalCount);R.d.append(journal);
  const near=button('',()=>{const id=nearest();if(id)inspect(id);},'inspect');near.classList.add('cm-near');near.hidden=true;R.d.append(near,panel);
  const others=()=>[...R.d.children].filter(x=>x!==panel&&x!==near&&x.tagName!=='STYLE');
  let inertParts=[];
- function show(heading){
+ function show(heading,view='case'){
   pause();mode='panel';R.mysteryOpen=true;near.hidden=true;
   if(panel.hidden){inertParts=others().map(x=>[x,x.inert]);inertParts.forEach(([x])=>{x.inert=true;});}
-  panel.hidden=false;panel.lang=lang();panel.scrollTop=0;
-  const top=node('header','cm-header'),h=node('h2','',heading);h.id='cm-heading';top.append(h,button(tr(UI.close),close,'close'));panel.replaceChildren(top);
+  panel.hidden=false;panel.setAttribute('aria-labelledby','cm-heading');panel.dataset.cmView=view;panel.lang=lang();panel.scrollTop=0;
+  const top=node('header',view==='case'?'cm-header':'cm-header cm-book-masthead'),h=node('h2','',heading);h.id='cm-heading';top.append(h,button(tr(UI.close),close,'close'));panel.replaceChildren(top);
  }
  function close(){
   if(!mode)return;
-  mode='';panel.hidden=true;R.mysteryOpen=false;
+  clearTimeout(opening);delete R.d.dataset.cmJournalOpening;panel.removeAttribute('data-cm-opening');panel.querySelector('.cm-book-opening-cover')?.remove();
+  mode='';clearSwipe();panel.hidden=true;R.mysteryOpen=false;
   inertParts.forEach(([x,b])=>{x.inert=b;});inertParts=[];
   tick();if(!journal.disabled)journal.focus({preventScroll:true});
  }
@@ -437,33 +459,176 @@ function mount({R,tools,lang,navigate,pause,complete,profile,Three}){
   },'answer',String(i)));
   panel.append(feedback);panel.querySelector('[data-cm-close]').focus();
  }
- function openJournal(){if(!allowed()||mode)return;refresh();showJournal();}
- function showJournal(highlight){
-  show(tr(UI.journal));
-  if(highlight){const status=node('p','cm-recorded',tr(UI.recorded));status.role='status';panel.append(status);}
-  if(!state.found.length)panel.append(node('p','',tr(UI.empty)));
-  const ordered=[...state.found].reverse().sort((a,b)=>Number(b===highlight)-Number(a===highlight)||Number(state.pins.includes(b))-Number(state.pins.includes(a)));
-  for(const id of ordered){
-   const r=rows[id], a=node('article','cm-card'), actions=node('div','cm-card-actions');a.dataset.cmClue=id;
-   a.append(node('h3','',tr(r.title)),node('small','',tr(names[r.location])),node('p','',tr(r.note)));
-   if(closedIds.has(id))a.append(node('p','cm-closed',tr(UI.resume)));
-   if(r.next&&R.town?.targets[r.next]){
-    if(r.lead)a.append(node('p','',tr(r.lead)));
-    actions.append(button(tr(UI.map)+' · '+tr(names[r.next]),()=>{
-     const next=Object.entries(rows).find(([,x])=>x.location===r.next&&x.requires.includes(id));
-     const p=next&&locations[next[0]];close();navigate(r.next,p);
-    },'map',r.next));
-   }
-   actions.append(button(tr(state.pins.includes(id)?UI.unpin:UI.pin),()=>{
-    save({type:'pin',id,on:!state.pins.includes(id)});showJournal(highlight);
-    panel.querySelector('[data-cm-clue="'+id+'"] [data-cm-pin]')?.focus({preventScroll:true});
-   },'pin',id));a.append(actions);panel.append(a);
+ function openJournal(){
+  if(!allowed()||mode)return;
+  const icon=journalIcon.getBoundingClientRect();
+  refresh();showJournal();
+  if(!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+   const book=panel.getBoundingClientRect();
+   const dx=icon.left+icon.width/2-book.left-book.width/2;
+   const dy=icon.top+icon.height/2-book.top-book.height/2;
+   const scale=Math.max(.05,Math.min(.35,icon.width/book.width,icon.height/book.height));
+   panel.style.setProperty('--cm-open-from-x',dx+'px');
+   panel.style.setProperty('--cm-open-from-y',dy+'px');
+   panel.style.setProperty('--cm-open-from-scale',String(scale));
+   panel.setAttribute('data-cm-opening','');
+   const cover=node('img','cm-book-opening-cover');cover.alt='';cover.draggable=false;cover.setAttribute('aria-hidden','true');
+   const done=()=>{clearTimeout(opening);delete R.d.dataset.cmJournalOpening;panel.removeAttribute('data-cm-opening');cover.remove();};
+   cover.addEventListener('load',()=>{
+    if(!cover.isConnected)return;
+    clearTimeout(opening);R.d.dataset.cmJournalOpening='yes';panel.dataset.cmOpening='playing';opening=setTimeout(done,1045);
+   },{once:true});
+   cover.addEventListener('error',done,{once:true});
+   panel.append(cover);opening=setTimeout(done,1800);
+   cover.src=openingURL+'#opening-'+(++openingSerial);
   }
-  const label=node('label','cm-theory');label.append(node('span','cm-theory-label',tr(UI.theory)));const field=node('textarea');field.rows=2;field.maxLength=2000;field.value=state.theory;
-  field.oninput=()=>{save({type:'theory',text:field.value});};label.append(field);panel.append(label);panel.querySelector('[data-cm-close]').focus({preventScroll:true});
  }
+ function evidenceVisual(id){
+  const gallery=root.GOTR_JOURNAL_EVIDENCE;
+  const url=(gallery&&own(gallery,id)?gallery[id]:null)??(id==='photo'?'./assets/adventure/journal/team-photo-3d.webp?v=22237book':null);
+  const frame=node('figure','cm-book-evidence');
+  frame.dataset.cmEvidence=id;
+  if(typeof url==='string'&&url.startsWith('./assets/')){
+   const img=node('img','cm-book-evidence-image');
+   img.alt='';img.decoding='async';img.draggable=false;
+   img.addEventListener('error',()=>frame.remove(),{once:true});
+   img.src=url;frame.append(img);
+   if(id==='photo')frame.append(node('figcaption','cm-book-evidence-caption',tr(UI.photoCaption)));
+   return frame;
+  }
+  if(id==='trophy'){
+   frame.classList.add('cm-book-evidence-note');frame.setAttribute('aria-hidden','true');
+   frame.append(node('span','cm-book-paper-kicker',tr(UI.trophyRecord)),node('span','cm-book-paper-serial',tr(UI.trophyNumber)),node('span','cm-book-paper-detail',tr(UI.emptyStand)));
+   return frame;
+  }
+  return null;
+ }
+ function showJournal(highlight,{view='clue',focus='',announce=!!highlight,turn=''}={}){
+  panel.removeAttribute('data-cm-opening');
+  const book=notebookPages(state,view,highlight||selectedClue);
+  selectedClue=book.id;
+  show(tr(UI.journal),book.view);
+  const head=node('div','cm-book-heading-line'),sub=node('span','cm-book-subhead',tr(UI.subhead));
+  head.append(sub);panel.append(head);
+  if(book.view==='clue'){
+   const number=node('span','cm-book-case','CASE / '+String(book.index+1).padStart(2,'0'));number.dir='ltr';head.prepend(number);
+  }
+  const controls=node('nav','cm-book-controls cm-book-sections');controls.setAttribute('aria-label',tr(UI.journal));
+  if(book.view!=='clue')for(const [tab,title] of [['clue',UI.clues],['index',UI.index],['theory',UI.notes]]){
+   const b=button(tr(title),()=>showJournal(null,{view:tab,focus:tab}), 'tab',tab);
+   b.classList.add('cm-book-tab');
+   b.setAttribute('aria-pressed',String(tab===book.view||(tab==='clue'&&book.view==='empty')));
+   controls.append(b);
+  }
+  if(book.view!=='clue')panel.append(controls);
+  if(announce){const status=node('p','cm-recorded',tr(UI.recorded));status.role='status';panel.append(status);}
+  const page=node('article','cm-book-page');
+  if(book.view==='theory'){
+   const label=node('label','cm-theory');label.append(node('span','cm-theory-label',tr(UI.theory)));
+   const field=node('textarea');field.rows=4;field.maxLength=2000;field.value=state.theory;
+   field.setAttribute('aria-describedby','cm-theory-hint');
+   const hint=node('p','cm-book-text',tr(UI.theoryHint));hint.id='cm-theory-hint';
+   field.oninput=()=>{save({type:'theory',text:field.value});};label.append(field);page.append(hint,label);
+  } else if(book.view==='index'){
+   page.append(node('h3','',tr(UI.index)));
+   if(!book.ids.length)page.append(node('p','cm-book-text',tr(UI.empty)));
+   else{
+    const list=node('ol','cm-book-contents');
+    for(const id of book.ids){
+     const li=node('li',''),r=rows[id];
+     const open=button(tr(r.title),()=>showJournal(id,{focus:'page',announce:false}),'goto',id);
+     if(id===book.id)open.setAttribute('aria-current','page');
+     if(state.pins.includes(id)){
+      const star=node('span','cm-book-index-bookmark','★');star.setAttribute('aria-label',tr(UI.pin));li.append(open,star);
+     }else li.append(open);
+     list.append(li);
+    }
+    page.append(list);
+   }
+  } else if(book.view==='clue'){
+   const id=book.id,r=rows[id],actions=node('nav','cm-card-actions cm-book-controls');actions.setAttribute('aria-label',tr(UI.journal));page.dataset.cmClue=id;
+   const title=node('h3','',tr(r.title));title.tabIndex=-1;title.id='cm-clue-title';
+   panel.setAttribute('aria-labelledby','cm-heading cm-clue-title');
+   page.append(title,node('small','cm-book-kicker',tr(names[r.location])));
+   const visual=evidenceVisual(id);if(visual)page.append(visual);
+   page.append(node('p','cm-book-text',tr(r.note)));
+   if(closedIds.has(id))page.append(node('p','cm-closed',tr(UI.resume)));
+   if(r.next&&r.lead)page.append(node('p','cm-book-lead',tr(r.lead)));
+   const pin=button(tr(state.pins.includes(id)?UI.unpin:UI.pin),()=>{
+    save({type:'pin',id,on:!state.pins.includes(id)});showJournal(id,{focus:'pin',announce:false});
+   },'pin',id);
+   pin.classList.add('cm-book-pin');pin.setAttribute('aria-pressed',String(state.pins.includes(id)));
+   const indexButton=button(tr(UI.clueNotes),()=>showJournal(null,{view:'index',focus:'index'}),'tab','index');
+   indexButton.classList.add('cm-book-tab');
+   const destination=r.next&&R.town?.targets[r.next]?r.next:r.location;
+   const locate=button(tr(UI.location),()=>{
+    if(!R.town?.targets[destination])return;
+    const next=destination===r.next&&Object.entries(rows).find(([,x])=>x.location===destination&&x.requires.includes(id));
+    const p=next?locations[next[0]]:destination===r.location?locations[id]:null;close();navigate(destination,p);
+   },'map',destination);
+   locate.classList.add('cm-book-location');locate.disabled=!R.town?.targets[destination];
+   locate.setAttribute('aria-label',tr(UI.map)+' · '+tr(names[destination]));
+   actions.append(pin,indexButton,locate);
+   page.append(actions);
+  }else page.append(node('p','cm-book-text',tr(UI.empty)));
+  panel.append(page);
+  if(book.view==='clue'){
+   const foot=node('nav','cm-book-foot');foot.setAttribute('aria-label',tr(UI.pages));
+   const count=node('span','cm-book-count',String(book.index+1).padStart(2,'0')+' / '+String(book.ids.length).padStart(2,'0'));count.dir='ltr';count.setAttribute('aria-live','polite');
+   foot.append(count);if(book.ids.length>1)foot.append(node('span','cm-book-swipe-hint',tr(UI.swipe)));
+   panel.append(foot);
+   if(turn){
+    page.dataset.cmTurn=turn;
+    const leaf=node('div','cm-turn-leaf');leaf.dataset.cmLeaf=turn;leaf.setAttribute('aria-hidden','true');panel.append(leaf);
+    // Cleanup also works with reduced motion or when the animation is hidden.
+    const clear=()=>{leaf.remove();delete page.dataset.cmTurn;};
+    setTimeout(clear,820);
+   }
+  }
+  const target=focus==='page'?page.querySelector('h3'):focus==='pin'?page.querySelector('[data-cm-pin]'):focus?controls.querySelector(`[data-cm-tab="${focus}"]`):null;
+  (target||panel.querySelector('[data-cm-close]')).focus({preventScroll:true});
+ }
+ function turnPage(turn,focus=''){
+  if(panel.hidden||panel.dataset.cmView!=='clue')return false;
+  const book=notebookPages(state,'clue',selectedClue),target=book[turn];
+  if(!target)return false;
+  showJournal(target,{focus,announce:false,turn});return true;
+ }
+ function clearSwipe(){
+  if(tracking){delete tracking.paper.dataset.cmTurning;tracking.paper.style.removeProperty('--cm-swipe-progress');}
+  tracking=null;
+ }
+ function isControl(target){return !!target.closest('button,a,input,textarea,select,label,[contenteditable]');}
+ panel.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='touch'||panel.dataset.cmView!=='clue')return;
+  if(!e.isPrimary){clearSwipe();return;}
+  const paper=e.target.closest('.cm-book-page');
+  if(isControl(e.target)||!paper)return;
+  tracking={id:e.pointerId,x:e.clientX,y:e.clientY,paper};
+ },{passive:true});
+ panel.addEventListener('pointermove',e=>{
+  if(tracking?.id!==e.pointerId)return;
+  const offset=e.clientX-tracking.x,dx=Math.abs(offset),dy=Math.abs(e.clientY-tracking.y);
+  if(dy>14&&dy>dx){clearSwipe();return;} // leave vertical scrolling to the browser
+  const direction=offset<0?'next':'prev',book=notebookPages(state,'clue',selectedClue);
+  if(dx>14&&dx>dy*1.5&&book[direction]){
+   tracking.paper.dataset.cmTurning=direction;
+   tracking.paper.style.setProperty('--cm-swipe-progress',String(Math.min(1,dx/110)));
+  }else{
+   delete tracking.paper.dataset.cmTurning;tracking.paper.style.removeProperty('--cm-swipe-progress');
+  }
+ },{passive:true});
+ panel.addEventListener('pointercancel',e=>{if(tracking?.id===e.pointerId)clearSwipe();},{passive:true});
+ panel.addEventListener('pointerup',e=>{
+  if(tracking?.id!==e.pointerId)return;
+  const dx=e.clientX-tracking.x,dy=e.clientY-tracking.y;clearSwipe();
+  if(Math.abs(dx)>=48&&Math.abs(dx)>=1.5*Math.abs(dy)&&!isControl(e.target))turnPage(dx<0?'next':'prev');
+ },{passive:true});
  panel.addEventListener('keydown',e=>{
   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();return;}
+  if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.target.closest('input,textarea,select,[contenteditable]')){
+   if(turnPage(e.key==='ArrowRight'?'next':'prev','page')){e.preventDefault();e.stopPropagation();}return;
+  }
   if(e.key!=='Tab')return;
   const list=Array.from(panel.querySelectorAll('button:not([disabled]),textarea'));if(!list.length)return;
   const first=list[0],last=list.at(-1), activeElement=document.activeElement;
@@ -476,14 +641,16 @@ function mount({R,tools,lang,navigate,pause,complete,profile,Three}){
   const showable=allowed();
   journal.setAttribute('aria-label',tr(UI.journal));journal.title=tr(UI.journal);
   const label=tr(UI.journalShort),count=String(state.found.length);if(journalName.textContent!==label)journalName.textContent=label;if(journalCount.textContent!==count)journalCount.textContent=count;
-  journal.hidden=!showable;journal.disabled=!showable;
+  if(showable){if(R.d.dataset.cmJournalActive!=='yes')R.d.dataset.cmJournalActive='yes';}
+  else if(R.d.dataset.cmJournalActive)delete R.d.dataset.cmJournalActive;
+  brand.hidden=!showable;journal.hidden=!showable;journal.disabled=!showable;
   const id=nearest();near.hidden=!id;
   if(id){near.dataset.cmInspect=id;near.textContent='◇ '+tr(rows[id].action);}else delete near.dataset.cmInspect;
   if(markerSet&&R.s)for(const [k,o] of Object.entries(markerSet.groups)){
    const p=locations[k];o.visible=showable&&Math.hypot(R.s.x-p.x,R.s.z-p.z)<24&&active(k);
   }
  }
- return {tick,close,bind,unbind,destroy(){unbind();journal.remove();near.remove();panel.remove();},isWaypoint(id,p){return Object.values(locations).some(q=>q.location===id&&Math.hypot(p.x-q.x,p.z-q.z)<.025);},has(id){return state.found.includes(id);},get anchors(){return {...locations};}};
+ return {tick,close,bind,unbind,destroy(){unbind();delete R.d.dataset.cmJournalActive;brand.remove();journal.remove();near.remove();panel.remove();},isWaypoint(id,p){return Object.values(locations).some(q=>q.location===id&&Math.hypot(p.x-q.x,p.z-q.z)<.025);},has(id){return state.found.includes(id);},get anchors(){return {...locations};}};
 }
-const api={mount,rows,gates,ready,readState,placeEvidence,mergeState};root.CityMystery=api;if(typeof module==='object'&&module.exports)module.exports=api;
+const api={mount,rows,gates,ready,readState,placeEvidence,mergeState,notebookPages};root.CityMystery=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

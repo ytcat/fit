@@ -199,7 +199,7 @@
    const portrait=window.StoryPortraits?.el?.('otto',{name:words.who,mono:'O',accent:'#d1a46a'})||el('span','store-otto-emblem','O');
    const finish=()=>{clearTimeout(timer);cover.remove();for(const n of behind)n.inert=false;};
    caption.setAttribute('aria-live','polite');caption.append(el('strong','',words.who),el('span','',words.line));
-   const skip=button(words.skip,finish,'game-button store-otto-skip');
+   const skip=button(words.skip,finish,'game-button store-otto-skip gr-skip');
    cover.append(portrait,caption,skip);viewer.append(cover);for(const n of behind)n.inert=true;
    const timer=setTimeout(finish,3300);
    const stop=modal.iqCleanup;

@@ -22,6 +22,8 @@ urls+=['./assets/adventure/dock-weathered-pine.webp']
 # The Docks crew atlas (dock-crew.js): same URL as the page requests.
 urls+=['./assets/dock-crew/crew.webp?v=20261209FLOW']
 urls+=['./'+str(p.relative_to(root))+'?v=20261209TOWN' for p in sorted((root/'assets/town-crew').glob('*.webp'))]
+# The approved Blender notebook remains available during offline play.
+urls+=['./'+str(p.relative_to(root))+'?v=22237book' for p in sorted((root/'assets/adventure/journal').glob('*.webp'))]
 urls=list(dict.fromkeys(urls))
 for url in urls:
     if not (root/url.split('?')[0]).is_file():
