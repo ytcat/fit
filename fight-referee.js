@@ -284,7 +284,8 @@
     const rest=new Map();scene.traverse(o=>{if(o.isBone)rest.set(o,o.quaternion.clone());});
     const at=b=>this.root.worldToLocal(b.getWorldPosition(V()));
     const arm={};for(const [s,k2] of [[-1,'L'],[1,'R']]){const sh=at(B['upper'+k2]),el=at(B['fore'+k2]),wr=at(B['hand'+k2]);const cl=scene.getObjectByName('clav'+k2);arm[s]={k:k2,upper:sh.distanceTo(el),fore:el.distanceTo(wr),shoulder:sh,wrist:wr.clone(),clav:cl||null,clavHead:cl?at(cl):null};}
-    this.model={scene,B,rest,arm,shapes};this.isModel=true;this.update(this.faceTime||0,this.lastGrip||null,this.lastSide||1,this.lastContext||{});
+    const face={};for(const n of ['eyeL','eyeR','earL','earR']){const b=scene.getObjectByName(n);if(b)face[n]=b;} // optional face bones (blink, ear flicks)
+    this.model={scene,B,rest,arm,shapes,face};this.isModel=true;this.update(this.faceTime||0,this.lastGrip||null,this.lastSide||1,this.lastContext||{});
    },()=>{RhinoReferee.MODEL.failed=true;});
   }
   // the bone's rotation in root space; aim a bone so its child joint lies along dir (root space), on top of its current pose
@@ -303,7 +304,18 @@
    if(amt)for(const [k2,off] of [['L',0],['R',Math.PI]]){const a=ph+off,sw=.32*Math.sin(a)*amt,kn=.55*Math.max(0,Math.cos(a))*amt;
     const t=new THREE.Quaternion().setFromAxisAngle(V(1,0,0),-sw);this.setRootQ(B['thigh'+k2],t.multiply(this.rootQ(B['thigh'+k2])));
     const n=new THREE.Quaternion().setFromAxisAngle(V(1,0,0),kn);this.setRootQ(B['shin'+k2],n.multiply(this.rootQ(B['shin'+k2])));}
-   const h=new THREE.Quaternion().setFromEuler(new THREE.Euler(this.head.rotation.x,this.gaze||0,0,'YXZ'));this.setRootQ(B.head,h.multiply(this.rootQ(B.head)));
+   // a living face: the head nods while he calls the fight (alert), tilts a little at rest; eyes blink; ears flick now and then
+   // and turn forward when he is alert (owner 2026-12-12: "the face is too static")
+   const t=this.faceTime||0,ex=this.expression||{},al=ex.alert||0;
+   const nod=al*(.05*Math.sin(t*5.3)-.06),roll=.045*Math.sin(t*.41)+.02*Math.sin(t*1.13);
+   const h=new THREE.Quaternion().setFromEuler(new THREE.Euler(this.head.rotation.x+nod,this.gaze||0,roll,'YXZ'));this.setRootQ(B.head,h.multiply(this.rootQ(B.head)));
+   const F=this.model.face||{};
+   for(const k of ['L','R']){
+    const eye=F['eye'+k];if(eye)eye.scale.set(1,Math.max(.12,1-(ex.blink||0)-al*.15),1);
+    const ear=F['ear'+k];if(!ear)continue;
+    const ph=(t+(k==='L'?0:3.7))%(k==='L'?6.3:7.9),flick=ph<.32?Math.sin(ph/.32*Math.PI):0,side=k==='L'?-1:1;
+    const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-.45*flick+.35*al+.05*Math.sin(t*.9+side),0,side*(.12*al-.25*flick),'XYZ'));
+    this.setRootQ(ear,q.multiply(this.rootQ(ear)));}
    for(const s of [-1,1]){const k2=arm[s].k,p=points[s];
     if(arm[s].clav&&p.lift)this.setRootQ(arm[s].clav,new THREE.Quaternion().setFromAxisAngle(V(0,0,1),p.lift).multiply(this.rootQ(arm[s].clav))); // the shoulder rises with an arm going overhead
     this.aim(B['upper'+k2],B['fore'+k2],p.elbow.clone().sub(p.shoulder));this.aim(B['fore'+k2],B['hand'+k2],p.wrist.clone().sub(p.elbow));}
@@ -388,7 +400,7 @@
  RhinoReferee.RAISE=Object.freeze({reach:.5,lift:.55,liftFor:1.5,release:5.4,releaseFor:.8});
  RhinoReferee.raiseAt=t=>{const R=RhinoReferee.RAISE;return {raise:clamp((t-R.lift)/R.liftFor,0,1),hold:t<0?0:clamp(t/R.reach,0,1)*(1-clamp((t-R.release)/R.releaseFor,0,1))};};
  // GOTR-0172 model (window.__refUrl: QA override): fetched once per page, parsed per referee. Off in node (no document) and if the file is missing.
- RhinoReferee.MODEL={ready:true,url:'assets/characters/referee/rhino-referee.glb?v=20261211REF9',height:2.2,buf:null,pending:null,failed:false}; // ready: true once the GLB ships
+ RhinoReferee.MODEL={ready:true,url:'assets/characters/referee/rhino-referee.glb?v=20261212REF10',height:2.2,buf:null,pending:null,failed:false}; // ready: true once the GLB ships
  RhinoReferee.loadModel=()=>{const M=RhinoReferee.MODEL;if(M.buf)return Promise.resolve(M.buf);
   if(!M.pending&&!M.failed&&(M.ready||typeof window!=='undefined'&&window.__refUrl)&&typeof document!=='undefined'&&typeof fetch==='function'&&THREE.GLTFLoader)M.pending=fetch(new URL(M.url,document.baseURI)).then(r=>{if(!r.ok)throw new Error('no referee model');return r.arrayBuffer();}).then(b=>(M.buf=b)).catch(()=>{M.failed=true;return null;});
   return M.pending||Promise.resolve(null);};

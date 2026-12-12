@@ -70,4 +70,13 @@ review from all views and poses (joins!) -> iterate -> ship GLB, set ready, test
   - Head: its neck opening is at the back of the skull, so it hung 10 cm forward; now moved back and pitched up (HY .07, HPITCH -8, HS .70, HZ .05). Head centre y -0.024 vs torso -0.040.
   - Game: `RhinoReferee.MODEL.height` 2.05 -> 2.2; arm IK pole `V(s*.62,-.07,-.42)` (elbow out and back; it was forward).
   - Checks: joins rest/raise/reach/step clean and viewed; fight.cjs seed 7 PASS (bone error 0.0000, no errors); anim.cjs clean; 12 node tests (see log).
+- v6 (owner: "head is completely separated from the body, no neck at all", "face is too static", "more muscular but still have a belly", then "as close as possible to the reference"), `?v=20261212REF10`:
+  - Head: new mesh shaped by Hunyuan3D-2 (local, single view) from the head in the owner's reference picture; the picture's colours projected onto it (`hproj.py`: camera found by outline match, mirrored across the symmetry plane, unseen back filled), colour and normal maps baked in Blender.
+  - Neck: lofted from the skull's rear edge into the shirt, skull edge laid on it with Shrinkwrap; rhino hide (baked shader nodes) on neck and arms, tone taken from the picture.
+  - Clothes: loose polo, wide black cuffs, fold-down black polo collar, shield badge, light pinstripes on blue.
+  - Body: thicker forearms and upper arms, chest and legs more muscular, belly kept.
+  - Face: bones `eyeL/R` (blink) and `earL/R` (flick, prick up when alert) driven in `poseModel`; small head nod and tilt. Close-ups: `qa/referee-glb/face.cjs`.
+  - Build: `tools/referee/v6/` (README).
+  - Checks: shots, joins rest/raise/reach/step, face.cjs, anim.cjs clean; fight.cjs seed 7 PASS (bone error 0.0000, no errors); 12 node tests (see log).
+  - Known limits: the back of the head is a plain filled tone (the picture shows one side); GLB is 9 MB.
 - Next: the next DEV release (ChatGPT/Codex bumps the version).
