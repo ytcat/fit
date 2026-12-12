@@ -21,6 +21,7 @@ urls+=['./'+str(p.relative_to(root)) for p in sorted((root/'assets/street/city-r
 urls+=['./assets/adventure/dock-weathered-pine.webp']
 # The Blender route destination marker is also for offline maps.
 urls+=['./assets/ui/route-destination.webp']
+urls+=['./assets/brand/first-menu-option-3.png?v=20261212plainhome1']
 # The Docks crew atlas (dock-crew.js): same URL as the page requests.
 urls+=['./assets/dock-crew/crew.webp?v=20261209FLOW']
 urls+=['./'+str(p.relative_to(root))+'?v=20261209TOWN' for p in sorted((root/'assets/town-crew').glob('*.webp'))]
@@ -30,5 +31,5 @@ urls=list(dict.fromkeys(urls))
 for url in urls:
     if not (root/url.split('?')[0]).is_file():
         raise SystemExit('Missing offline asset: '+url)
-(root/'offline-manifest.json').write_text(json.dumps({'version':'v22238-20261212FATHER1','urls':urls},indent=2)+'\n')
+(root/'offline-manifest.json').write_text(json.dumps({'version':'v22239-20261212HOMEJOURNAL1','urls':urls},indent=2)+'\n')
 print(len(urls),'offline assets',sum((root/x.split('?')[0]).stat().st_size for x in urls),'bytes')

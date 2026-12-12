@@ -255,13 +255,21 @@ const { serve } = require('./serve.cjs');
       await book.locator('[data-cm-close]').tap();
       await page.locator('button[data-cm-journal]').tap();
       await page.waitForFunction(()=>document.querySelector('.cm-father-art')?.naturalWidth===1155&&!document.querySelector('[data-cm-panel]').hasAttribute('data-cm-opening'),null,{timeout:20000});
-      if(process.env.GOTR_JOURNAL_MAP==='1'){
-        await book.locator('[data-cm-map=bruno]').tap();
-        await page.waitForFunction(()=>FreeWalk.snapshot()?.mapOpen,null,{timeout:30000});
-        await page.locator('.adv-live-go:not([disabled])').tap({timeout:30000});
-        await page.waitForFunction(()=>FreeWalk.snapshot()?.manual?.id==='bruno'&&FreeWalk.snapshot().manual.story,null,{timeout:30000});
-        console.log('FATHER_MAP_OK');
-      }else await book.locator('[data-cm-close]').tap();
+      const beforeWalk=await snap();
+      const continueWalk=book.locator('[data-cm-continue-walk=bruno]');
+      assert.equal(await continueWalk.textContent(),{en:'Back to the street',he:'חזרה לרחוב',ru:'Вернуться на улицу'}[journalLocale]);
+      assert.equal(await book.locator('[data-cm-map]').count(),0);
+      await continueWalk.tap();
+      await book.waitFor({state:'hidden'});
+      const afterWalk=await snap();
+      assert.equal(afterWalk.city.mapOpen,false,'journal never opens the city map');
+      assert.equal(afterWalk.trace.storyMaps,beforeWalk.trace.storyMaps,'journal never opens an overhead map');
+      assert.deepEqual(afterWalk.city.s,beforeWalk.city.s,'journal returns to exactly the same street position');
+      assert.equal(afterWalk.city.headingTarget,beforeWalk.city.headingTarget,'journal does not turn the player');
+      assert.equal(afterWalk.city.destination,'bruno');
+      assert.equal(afterWalk.step.step,'dream_gym_talk');
+      assert.equal(await page.locator('.adv-live-go:visible').count(),0,'no floating map action');
+      console.log('FATHER_STREET_CONTINUE_OK');
     }
     const stick=await page.locator('dialog.free-walk .fw-pad .fw-stick').boundingBox();
     assert.ok(stick?.width&&stick?.height);
@@ -274,6 +282,13 @@ const { serve } = require('./serve.cjs');
       await page.waitForFunction(a=>{const q=FreeWalk.snapshot()?.s;return q&&Math.hypot(a.x-q.x,a.z-q.z)>.18},state.city.s,{timeout:16000,polling:100});
     } finally { await touch('touchEnd',0); }
     assert.equal((await snap()).step.step,'dream_gym_talk','moving does not complete Bruno’s objective');
+    if(!resume){
+      await page.locator('.fw-exit').tap();
+      await page.waitForFunction(()=>FreeWalk.snapshot()?.mapOpen);
+      await page.locator('.fw-city-map .adv-live-back').tap();
+      await page.waitForFunction(()=>!FreeWalk.snapshot()?.mapOpen);
+      console.log('STANDALONE_MAP_OK');
+    }
     if(transient){assert.equal(state.trace.discarded,1);assert.equal(state.trace.builds.at(-1),'low');}
 
     if(reloadMap){

@@ -268,7 +268,7 @@ const local={
  angler_end:{location:'docks_quay',requires:['angler_badge'],next:null,action:L('File the witness record','למסור את רישום העד','Передать запись свидетеля'),title:L('The angler’s name is cleared','הדייג נוקה מהאשמה','Рыбак оправдан'),note:L('The duty record clears the worker. He can ask for his badge back.','רישום המשמרת מנקה את העובד מהאשמה. הוא יכול לבקש את התג בחזרה.','Журнал оправдывает рабочего. Теперь он может вернуть пропуск.'),puzzle:{question:L('What clears the worker?','מה מנקה את העובד מהאשמה?','Что оправдывает рабочего?'),options:[L('His fishing gear','ציוד הדיג שלו','Его рыболовные снасти'),L('The signed duty record','רישום המשמרת החתום','Подписанный журнал смен'),L('The scratched badge','התג השרוט','Поцарапанный пропуск')],correct:1}}
 };
 const fatherTitle=L('A letter from Dad','מכתב מאבא','Письмо от папы');
-const fatherMap=L('Mark the gym on the map','סמן את המכון במפה','Отметить зал на карте');
+const fatherContinue=L('Back to the street','חזרה לרחוב','Вернуться на улицу');
 const fatherText={"en": "My son,\n\nWhen you’re old enough to read this letter, you’ll know where I got my start. I made it to Gloryland, and Bruno is letting me train at his gym.\n\nBoxing is the only thing I’ve ever been good at. Now I’ve got a chance to make something of it. I hope you’ll be proud of me one day.\n\nLove, Dad", "he": "בן שלי,\n\nכשתגדל ותקרא את המכתב הזה, תדע איפה התחלתי. הגעתי לגלורילנד, וברונו נתן לי להתאמן במכון שלו.\n\nאגרוף זה הדבר היחיד שתמיד הייתי טוב בו. עכשיו יש לי הזדמנות לבנות מזה משהו. אני מקווה שיום אחד תהיה גאה בי.\n\nאוהב, אבא", "ru": "Сынок,\n\nКогда ты подрастёшь и прочтёшь это письмо, ты узнаешь, где всё началось. Я добрался до Глориленда. Здесь Бруно взял меня к себе в зал, и я уже начал тренироваться.\n\nНаконец у меня есть шанс стать самым лучшим. Надеюсь, однажды ты будешь мной гордиться.\n\nС любовью,\nпапа"};
 const notebookOnly=new Set(['father_letter','ticket','clock','ticket_end']);
 const rows=Object.freeze({...authored,...local,father_letter:{location:'bus_stop',requires:[],next:'bruno',title:fatherTitle,action:fatherTitle,note:fatherText}});
@@ -276,10 +276,10 @@ const gates={photo:'dream_gym_talk',medal:'market_robber',wrap:'docks_fight',ang
 const closedIds=new Set(['trophy_end','ticket_end','angler_end']);
 const names={bruno:L('Bruno’s gym','המכון של ברונו','Зал Бруно'),otto:L('Otto’s shop','החנות של אוטו','Магазин Отто'),market_stall:L('Market','השוק','Рынок'),docks_quay:L('Quay','הרציף','Причал'),kai_tent:L('Fair exhibition','התצוגה ביריד','Выставка на ярмарке'),bus_stop:L('Bus stop','תחנת האוטובוס','Остановка'),downtown:L('Downtown','מרכז העיר','Центр'),cove:L('Cove','המפרץ','Бухта')};
 const UI={
- journal:L('Clue journal','יומן רמזים','Дневник улик'),journalShort:L('Journal','יומן','Дневник'),close:L('Close','סגור','Закрыть'),empty:L('Look for amber evidence stands when walking in the city.','בהליכה בעיר חפשו עמדות ראיה עם סימון ענברי.','Во время прогулки ищите янтарные стойки с уликами.'),map:L('Open map','פתח מפה','Открыть карту'),
+ journal:L('Clue journal','יומן רמזים','Дневник улик'),journalShort:L('Journal','יומן','Дневник'),close:L('Close','סגור','Закрыть'),empty:L('Look for amber evidence stands when walking in the city.','בהליכה בעיר חפשו עמדות ראיה עם סימון ענברי.','Во время прогулки ищите янтарные стойки с уликами.'),
  pin:L('Bookmark','סמן להמשך','Закладка'),unpin:L('Remove bookmark','הסר סימון','Убрать закладку'),theory:L('My theory (not evidence)','ההשערה שלי (לא ראיה)','Моя версия (не факт)'),
  subhead:L('Journal','יומן','Дневник'),
- clueNotes:L('Clues / Notes','רמזים / השערות','Улики / Заметки'),location:L('Location','מיקום','Место'),
+ clueNotes:L('Clues / Notes','רמזים / השערות','Улики / Заметки'),
  photoCaption:L('Bruno’s gym · photo 01','המכון של ברונו · תצלום 01','Зал Бруно · фото 01'),
  trophyRecord:L('Display record','רישום תצוגה','Карточка экспоната'),
  trophyNumber:L('Trophy No. 184','גביע מס׳ 184','Кубок № 184'),
@@ -387,7 +387,7 @@ function exhibits(town,T,at){
  });
  return {groups,dispose(){Object.values(groups).forEach(o=>town.scene.remove(o));geometries.forEach(o=>o.dispose());materials.forEach(o=>o.dispose());textures.forEach(o=>o.dispose());}};
 }
-function mount({R,tools,lang,navigate,pause,complete,profile,Three}){
+function mount({R,tools,lang,pause,complete,profile,Three}){
  if(!profile)return null;
  const key='gotr.mystery.v2.'+profile;
  let state=readState(null);try{state=readState(root.localStorage.getItem(key));}catch{/* storage unavailable */}
@@ -568,9 +568,10 @@ function mount({R,tools,lang,navigate,pause,complete,profile,Three}){
    art.addEventListener('error',()=>{panel.dataset.cmFather='fallback';art.remove();},{once:true});
    const title=node('h3','cm-father-readable',tr(fatherTitle));title.id='cm-clue-title';title.tabIndex=-1;
    const prose=node('p','cm-father-readable',tr(fatherText));
-   const map=button(tr(fatherMap),()=>{if(R.town?.targets.bruno){close();navigate('bruno',null,true);}},'map','bruno');
-   map.classList.add('cm-father-map');map.disabled=!R.town?.targets.bruno;
-   page.append(art,title,prose,map);panel.append(page);
+   const continueWalk=button('',close,'continue-walk','bruno');
+   continueWalk.classList.add('cm-father-continue');
+   continueWalk.append(node('span','cm-father-destination',tr(fatherContinue)));
+   page.append(art,title,prose,continueWalk);panel.append(page);
    panel.setAttribute('aria-labelledby','cm-heading cm-clue-title');
    (focus==='page'?title:panel.querySelector('[data-cm-close]')).focus({preventScroll:true});
    return;
@@ -627,15 +628,7 @@ function mount({R,tools,lang,navigate,pause,complete,profile,Three}){
    pin.classList.add('cm-book-pin');pin.setAttribute('aria-pressed',String(state.pins.includes(id)));
    const indexButton=button(tr(UI.clueNotes),()=>showJournal(null,{view:'index',focus:'index'}),'tab','index');
    indexButton.classList.add('cm-book-tab');
-   const destination=r.next&&R.town?.targets[r.next]?r.next:r.location;
-   const locate=button(tr(UI.location),()=>{
-    if(!R.town?.targets[destination])return;
-    const next=destination===r.next&&Object.entries(rows).find(([,x])=>x.location===destination&&x.requires.includes(id));
-    const p=next?locations[next[0]]:destination===r.location?locations[id]:null;close();navigate(destination,p);
-   },'map',destination);
-   locate.classList.add('cm-book-location');locate.disabled=!R.town?.targets[destination];
-   locate.setAttribute('aria-label',tr(UI.map)+' · '+tr(names[destination]));
-   actions.append(pin,indexButton,locate);
+   actions.append(pin,indexButton);
    page.append(actions);
   }else page.append(node('p','cm-book-text',tr(UI.empty)));
   panel.append(page);

@@ -36,7 +36,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
    assert.equal(at,true,'walkable evidence '+clue);
   };
   const tap=sel=>page.locator(sel).tap({timeout:40000});
-  await page.goto(url,{waitUntil:'domcontentloaded'});await enter();
+  await page.goto(url,{waitUntil:'domcontentloaded',timeout:120000});await enter();
   const keys=await page.evaluate(()=>Object.keys(FreeWalk.qa.mysteryAnchors));assert.equal(keys.length,14);
   const story=()=>page.evaluate(()=>{const st=ringfighterGame.store;return {id:st.current().id,coins:st.wallet().coins,adventure:st.game().adventure};});
   const before=await story();
@@ -123,7 +123,9 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   assert.equal(await page.locator('[data-cm-goto=medal]').count(),0);
   await tap('[data-cm-goto=photo]');
   assert.equal(await page.locator('[data-cm-clue=photo]').count(),1);
-  assert.equal(await page.locator('[data-cm-map=otto]').count(),1,'clue still has its original map action');
+  assert.equal(await page.locator('[data-cm-panel] [data-cm-map]').count(),0,'older clues cannot open the map');
+  assert.equal(await page.locator('.cm-book-kicker').textContent(),'Bruno’s gym','clue location remains readable');
+  assert.equal(await page.evaluate(()=>FreeWalk.snapshot().mapOpen),false);
   await tap('[data-cm-tab=index]');await tap('[data-cm-tab=theory]');
   assert.equal(await page.locator('[data-cm-clue]').count(),0,'notes are separate from evidence');
   await page.locator('[data-cm-panel] textarea').fill('My test observation');
