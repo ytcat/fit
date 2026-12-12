@@ -12,16 +12,16 @@ mine = [o for o in bpy.data.objects if o.type == 'MESH']
 for im in bpy.data.images:                                    # normal maps as JPEG too (size)
     if im.name.endswith('_nrm') and im.filepath_raw.endswith('.png'):
         sc.render.image_settings.quality = 92; im.filepath_raw = im.filepath_raw[:-4] + '.jpg'; im.file_format = 'JPEG'; im.save()
-# colour grade for the game's bright lights (small fix): charcoal fur, darker brown leather. GRADE=0 turns it off
+# colour grade (small fix), tuned in the game's own market film next to the lion: charcoal fur, dark brown leather. GRADE=0 turns it off
 if os.environ.get('GRADE', '1') == '1':
     from PIL import Image as _I
-    FURK = float(os.environ.get('FURK', '.58')); TRK = [float(x) for x in os.environ.get('TRK', '.62,.66,.70').split(',')]
+    FURK = float(os.environ.get('FURK', '1.13')); TRK = [float(x) for x in os.environ.get('TRK', '1.25,1.22,1.2').split(',')]
     def _ss(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
     for im in bpy.data.images:
         if im.name not in ('wolf_body_col', 'wolf_fur') and 'wolf_fur' not in im.filepath_raw: continue
         src = bpy.path.abspath(im.filepath_raw); raw = src.replace('_g.', '.').rsplit('.', 1); raw = raw[0] + '.' + raw[1]
         a = np.asarray(_I.open(raw).convert('RGBA')).astype(np.float32) / 255; c = a[..., :3]
-        if 'fur' in os.path.basename(raw): c = c * FURK
+        if 'fur' in os.path.basename(raw): c = c * float(os.environ.get('FURCK', '1.0'))
         else:
             mx_ = c.max(-1); mn_ = c.min(-1); sat = (mx_ - mn_) / (mx_ + 1e-4)
             wf = (1 - _ss(.15, .30, sat)) * _ss(.13, .24, mx_)

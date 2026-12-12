@@ -23,7 +23,7 @@ const POSES = { rest: null, idle: ['Idle_Stand', .5], guard: ['Guard_Idle', .3],
       const doc = window.__w, mx = window.__mx, r = window.__qr || (window.__qr = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })); r.setSize(400, 600); r.outputEncoding = THREE.sRGBEncoding; r.setClearColor(0x6d7480, 1);
       const jk = look === 'jacket'; doc.scene.traverse(o => { if (/^Wolf_Jacket/.test(o.name)) o.visible = jk; if (/^Wolf_(Under|FurUnder)/.test(o.name)) o.visible = !jk; if (o.name === 'Wolf_Bag') o.visible = !!(P && P[2]); });
       mx.stopAllAction(); if (P) { const c = doc.animations.find(c => c.name === P[0]); const act = mx.clipAction(c); act.play(); mx.setTime(c.duration * P[1]); } else doc.scene.traverse(o => { if (o.isSkinnedMesh) o.skeleton.pose(); });
-      const s = new THREE.Scene(); s.add(doc.scene); s.add(new THREE.HemisphereLight(0xfff4e8, 0x3a3530, .8)); const l = new THREE.DirectionalLight(0xffffff, .95); l.position.set(2, 4, 3); s.add(l);
+      const s = new THREE.Scene(); s.add(doc.scene); s.add(new THREE.HemisphereLight(0xfff4e8, 0x3a3530, .55)); const l = new THREE.DirectionalLight(0xffffff, .6); l.position.set(2, 4, 3); s.add(l);
       const c = new THREE.PerspectiveCamera(32, 400 / 600, .05, 50); c.position.set(Math.sin(a) * d, h, Math.cos(a) * d); c.lookAt(0, lookY, 0); r.render(s, c);
       const u = r.domElement.toDataURL('image/png'); s.remove(doc.scene); return u;
     }, [look, P, a, h, d, lookY]));
