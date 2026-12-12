@@ -23,6 +23,19 @@ if os.environ.get('GRADE', '1') == '1':
         a = np.asarray(_I.open(raw).convert('RGBA')).astype(np.float32) / 255; c = a[..., :3]
         if 'fur' in os.path.basename(raw): c = c * float(os.environ.get('FURCK', '1.0'))
         else:
+            # the face (painted from the sheet) is darker than the body fur: lifted to the body's grey (owner 2026-12-12); nose and mouth stay dark
+            from PIL import ImageDraw as _D, ImageFilter as _F
+            wo = bpy.data.objects['Wolf'].data; hv = np.zeros(len(wo.vertices)); wo.attributes['m_head'].data.foreach_get('value', hv); uvl = wo.uv_layers.active.data; Hh, Ww = c.shape[:2]
+            mk = _I.new('L', (Ww, Hh), 0); dr = _D.Draw(mk)
+            _hz = min(v.co.z for v in wo.vertices if hv[v.index] > .5); NKD = float(os.environ.get('NKD', '.14'))   # the neck under the jaw too
+            for pl in wo.polygons:
+                if all(hv[v] > .5 or (wo.vertices[v].co.z > _hz - NKD and abs(wo.vertices[v].co.x) < .2) for v in pl.vertices): dr.polygon([(uvl[l].uv[0] * Ww, (1 - uvl[l].uv[1]) * Hh) for l in pl.loop_indices], fill=255)
+            hm = np.asarray(mk.filter(_F.GaussianBlur(3))).astype(np.float32) / 255; hard = np.asarray(mk) > 128
+            mx0 = c.max(-1); sat0 = (mx0 - c.min(-1)) / (mx0 + 1e-4); grey = sat0 < .2
+            bodyv = np.median(mx0[grey & ~hard & (mx0 > .22)]); FK = float(os.environ.get('FACEK', '.8'))
+            keep = _ss(.045, .10, mx0) * (1 - _ss(.2, .35, sat0))      # nose, nostrils, lips, eyes stay
+            tgt = mx0 + np.clip(bodyv - mx0, 0, 1) * FK * hm * keep; c = c * (tgt / np.maximum(mx0, 1e-3))[..., None]
+            print('face lift to body', round(float(bodyv), 3), 'dark head pixels', int((hard & grey & (mx0 < bodyv * .8)).sum()), 'of', int(hard.sum()))
             mx_ = c.max(-1); mn_ = c.min(-1); sat = (mx_ - mn_) / (mx_ + 1e-4)
             wf = (1 - _ss(.15, .30, sat)) * _ss(.13, .24, mx_)
             wt = _ss(.30, .45, sat) * (c[..., 1] < c[..., 0] * .72)
