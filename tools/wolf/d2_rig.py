@@ -8,13 +8,24 @@ A = sys.argv[sys.argv.index('--') + 1:]
 IN, OUT = A[0], A[1]; RIG = A[2] if len(A) > 2 else '/home/user/fit/assets/models/wolf/wolf_rigged.glb'
 E = lambda k, d: float(os.environ.get(k, d))
 bpy.ops.wm.open_mainfile(filepath=os.path.abspath(IN)); sc = bpy.context.scene
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'd15_dress.py')).read())   # tank top and boots as real pieces
+DRESS = os.environ.get('DRESS', '1') == '1'
+if DRESS: dress_meshes()
 mine = [o for o in bpy.data.objects if o.type == 'MESH']
 for im in bpy.data.images:                                    # normal maps as JPEG too (size)
+    if im.name == 'wolf_body_nrm' and os.environ.get('NRMFIX', '1') == '1':   # baked normals gone wild inside creases (black gashes across the elbows, specks on the throat): those texels lie flat
+        from PIL import Image as _In, ImageFilter as _Fn
+        _p = bpy.path.abspath(im.filepath_raw); _p0 = _p.rsplit('.', 1)[0].replace('_fx', '') + '.png'; _a = np.asarray(_In.open(_p0).convert('RGB')).astype(np.float32) / 255
+        _bad = _In.fromarray((((_a[..., 2] * 2 - 1) < float(os.environ.get('NRMZ', '.62'))) * 255).astype(np.uint8)).filter(_Fn.MaxFilter(7)).filter(_Fn.GaussianBlur(1.5)); _w = (np.asarray(_bad).astype(np.float32) / 255)[..., None]
+        _a = _a * (1 - _w) + np.array([.5, .5, 1.], np.float32) * _w; _p1 = _p0[:-4] + '_fx.jpg'; _In.fromarray((_a * 255).clip(0, 255).astype(np.uint8)).save(_p1, quality=90)
+        if im.packed_file: im.unpack(method='REMOVE')
+        im.filepath = _p1; im.filepath_raw = _p1; im.file_format = 'JPEG'; im.reload(); print('normal map cleaned', round(float(_w.mean()), 4))
     if im.name.endswith('_nrm') and im.filepath_raw.endswith('.png'):
         sc.render.image_settings.quality = 92; im.filepath_raw = im.filepath_raw[:-4] + '.jpg'; im.file_format = 'JPEG'; im.save()
 # colour grade (small fix), tuned in the game's own market film next to the lion: charcoal fur, dark brown leather. GRADE=0 turns it off
 if os.environ.get('GRADE', '1') == '1':
     from PIL import Image as _I
+    MAZ = json.load(open(os.path.join(os.path.dirname(os.path.abspath(IN)), 'mouth.json')))['A'][2]
     FURK = float(os.environ.get('FURK', '1.0')); DKK = float(os.environ.get('DKK', '1.6')); JKK = float(os.environ.get('JKK', '2.0')); TRK = [float(x) for x in os.environ.get('TRK', '1.25,1.22,1.2').split(',')]   # owner 2026-12-12: still too dark in the market: lighter fur, charcoal (not black) leather, gloves and under-coat
     def _ss(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
     for im in bpy.data.images:
@@ -38,10 +49,32 @@ if os.environ.get('GRADE', '1') == '1':
             for pl in wo.polygons:
                 if all(hv[v] > .5 or (wo.vertices[v].co.z > _hz - NKD and abs(wo.vertices[v].co.x) < .2) or (wo.vertices[v].co.z > _hz - NKD2 and abs(wo.vertices[v].co.x) < NKX and wo.vertices[v].co.y < 0) for v in pl.vertices): dr.polygon([(uvl[l].uv[0] * Ww, (1 - uvl[l].uv[1]) * Hh) for l in pl.loop_indices], fill=255)
             hard = np.asarray(mk) > 128; mk = mk.filter(_F.MaxFilter(13)); hm = np.asarray(mk.filter(_F.GaussianBlur(2))).astype(np.float32) / 255   # grown over the island padding: no dark seam lines
+            def _rast(rule, grow=13):
+                k_ = _I.new('L', (Ww, Hh), 0); d_ = _D.Draw(k_)
+                for ob in (bpy.data.objects['Wolf'], bpy.data.objects['Wolf_Under']):
+                    me_ = ob.data; ok = rule(ob); ul_ = me_.uv_layers.active.data
+                    for pl in me_.polygons:
+                        if all(ok[v] for v in pl.vertices): d_.polygon([(ul_[l].uv[0] * Ww, (1 - ul_[l].uv[1]) * Hh) for l in pl.loop_indices], fill=255)
+                return np.asarray(k_.filter(_F.MaxFilter(grow)).filter(_F.GaussianBlur(2))).astype(np.float32) / 255
+            def _va(ob, n): a_ = np.zeros(len(ob.data.vertices)); ob.data.attributes[n].data.foreach_get('value', a_); return a_
+            def _vy(ob): a_ = np.zeros(len(ob.data.vertices) * 3); ob.data.vertices.foreach_get('co', a_); return a_.reshape(-1, 3)[:, 1]
+            def _vz(ob): a_ = np.zeros(len(ob.data.vertices) * 3); ob.data.vertices.foreach_get('co', a_); return a_.reshape(-1, 3)[:, 2]
+            _dk = np.asarray(_I.fromarray(((c.max(-1) < .2) * 255).astype(np.uint8)).filter(_F.GaussianBlur(float(os.environ.get('GLVR', '10'))))).astype(np.float32) / 255
+            gm = _rast(lambda ob: _va(ob, 'm_glove') > .5, 9) * _ss(.3, .45, _dk)               # gloves: the labelled part that is leather (the label runs up the forearm fur)
+            fm = _rast(lambda ob: ((_vz(ob) > 1.14) | (_va(ob, 'm_arm') > .5)) & (_va(ob, 'm_head') < .5)) * (1 - gm) if DRESS else 0 * hm   # fur above the belt: the old painted shirt, cracks and dark patches go
+            _mz = MAZ - float(os.environ.get('THROATZ', '.05')); tm = _rast(lambda ob: (_va(ob, 'm_head') > .5) & ((_vz(ob) < _mz) | ((_vy(ob) > float(os.environ.get('THROATY', '-.13'))) & (_vz(ob) < MAZ + .02))), 3) if DRESS else 0 * hm   # under the jaw: fur, no dark patch
             mx0 = c.max(-1); sat0 = (mx0 - c.min(-1)) / (mx0 + 1e-4); grey = sat0 < .2
             bodyv = np.median(mx0[grey & ~hard & (mx0 > .22)]); FK = float(os.environ.get('FACEK', '.8'))
             keep = _ss(.045, .10, mx0) * (1 - _ss(.2, .35, sat0))      # nose, nostrils, lips, eyes stay
             tgt = mx0 + np.clip(bodyv - mx0, 0, 1) * FK * hm * keep; c = c * (tgt / np.maximum(mx0, 1e-3))[..., None]
+            if DRESS:
+                mx1 = c.max(-1); sat1 = (mx1 - c.min(-1)) / (mx1 + .08);   # (near-black texels have no real hue)
+                k1 = np.maximum(fm, tm) * (1 - _ss(.2, .35, sat1)) * (1 - _ss(bodyv * .8, bodyv, mx1))
+                def _vx(ob): a_ = np.zeros(len(ob.data.vertices) * 3); ob.data.vertices.foreach_get('co', a_); return a_.reshape(-1, 3)[:, 0]
+                cm = _rast(lambda ob: (_vz(ob) > 1.45) & (_vz(ob) < MAZ - .05) & (np.abs(_vx(ob)) < .2) & (_va(ob, 'm_arm') < .5), 3)   # neck and upper chest: what the chains left in the bake (dark gold flecks) goes too
+                k1 = np.maximum(k1, cm * (1 - _ss(bodyv * .8, bodyv, mx1)))
+                c = c * (1 - k1)[..., None] + bodyv * k1[..., None]
+                g1 = c.max(-1); gl = np.minimum(g1, float(os.environ.get('GLVMAX', '.10'))) / np.maximum(g1, 1e-3); c = c * (1 - gm + gm * gl)[..., None]   # gloves: the pale patches between the fingers painted leather
             print('face lift to body', round(float(bodyv), 3), 'dark head pixels', int((hard & grey & (mx0 < bodyv * .8)).sum()), 'of', int(hard.sum()))
             mx_ = c.max(-1); mn_ = c.min(-1); sat = (mx_ - mn_) / (mx_ + 1e-4)
             wf = (1 - _ss(.15, .30, sat)) * _ss(.13, .24, mx_)
@@ -83,7 +116,7 @@ mdir = Vector((0, math.cos(TH), -math.sin(TH))); mnor = Vector((0, math.sin(TH),
 # ---- bones: the jaw hinge moves to the new mouth corner; a new bone carries the handbag so it can hang under the hand
 activate(arm); bpy.ops.object.mode_set(mode='EDIT'); eb = arm.data.edit_bones
 jb = eb['Jaw']; roll = jb.roll; jb.head = MA + mdir * SBACK - mnor * .004; jb.tail = MA - mnor * .02; jb.roll = roll
-GRIP = Vector((E('BAGX', -.447), E('BAGY', .012), E('BAGZ', .872)))
+_h, _A, _N, _T = hand_frame(-1); GRIP = Vector(_h + _A * FIST_GRIP[0] + _N * FIST_GRIP[1]) if DRESS else Vector((E('BAGX', -.447), E('BAGY', .012), E('BAGZ', .872)))
 bb = eb.new('Bag'); bb.head = GRIP; bb.tail = GRIP - Vector((0, 0, .18)); bb.parent = eb['Hand.R']; bb.use_connect = False
 bpy.ops.object.mode_set(mode='OBJECT'); bones = [b.name for b in arm.data.bones]
 def mat(name, col, rough, metal=0.):
@@ -197,7 +230,9 @@ def smoothw(o, W, mask, it):
     A = coo_matrix((np.ones(len(ed) * 2), (np.r_[ed[:, 0], ed[:, 1]], np.r_[ed[:, 1], ed[:, 0]])), shape=(n, n)).tocsr(); deg = np.maximum(np.asarray(A.sum(1)).ravel(), 1)[:, None]
     for _ in range(it): W = np.where(mask[:, None], .5 * W + .5 * (A @ W) / deg, W)
     return W
+WB = {}
 for name, o in O.items():
+    if name.startswith('Wolf_Tank') or name in ('Wolf_Boots', 'Wolf_Gloves'): continue
     if name in ('Wolf_TeethUp', 'Wolf_MouthLow', 'Wolf_Bag'):
         W = np.zeros((len(o.data.vertices), len(bones))); W[:, {'Wolf_TeethUp': HEAD, 'Wolf_MouthLow': JAW, 'Wolf_Bag': bones.index('Bag')}[name]] = 1; setw(o, W); print('skinned', name); continue
     transfer(o, src_jk if name.startswith('Wolf_Jacket') else src_body); W = getw(o); W[:, HEAD] += W[:, JAW]; W[:, JAW] = 0; W = regions(o, W)
@@ -222,7 +257,22 @@ for name, o in O.items():
     if name in ('Wolf_Fur', 'Wolf_FurUnder', 'Wolf_Chain', 'Wolf_Claws', 'Wolf_Buckle', 'Wolf_JacketMetal'):
         lab = pieces(o); k = lab.max() + 1; S = np.zeros((k, len(bones))); np.add.at(S, lab, W); cnt = np.bincount(lab, minlength=k)[:, None]; W = (S / cnt)[lab]
     if name == 'Wolf_Buckle': W[:] = 0; W[:, bones.index('Hips')] = 1
+    if name in ('Wolf', 'Wolf_Under'): WB[name] = (co(o), W.copy())
     setw(o, W); print('skinned', name, len(o.data.vertices))
+if DRESS:
+    BC = np.concatenate([WB['Wolf'][0], WB['Wolf_Under'][0]]); BW_ = np.concatenate([WB['Wolf'][1], WB['Wolf_Under'][1]]); bt_ = cKDTree(BC)
+    for name in ('Wolf_Tank', 'Wolf_TankUnder', 'Wolf_Boots', 'Wolf_Gloves'):
+        o = O[name]; C = co(o); dd, ii = bt_.query(C, k=4); w_ = 1 / np.maximum(dd, 1e-4) ** 2; W = (BW_[ii] * w_[..., None]).sum(1) / w_.sum(1)[:, None]
+        if name == 'Wolf_Boots':                                # the foot of the boot is stiff: it follows the Foot bone; the shaft blends up to the shin
+            for s_, sg in (('L', 1), ('R', -1)):
+                m = np.sign(C[:, 0]) == sg; t = (1 - np.clip((C[:, 2] - E('BOOTSTIFF0', .13)) / E('BOOTSTIFFW', .10), 0, 1)) * m; ft = bones.index(f'Foot.{s_}')
+                W = W * (1 - t)[:, None]; W[:, ft] += t
+        if name == 'Wolf_Gloves':                               # the fist is one stiff piece on the Hand bone; the cuff bends with the forearm under it
+            tg_ = glove_t(C); t = np.clip((tg_ + E('CUFFBL0', .02)) / E('CUFFBLW', .04), 0, 1)
+            for s_, sg in (('L', 1), ('R', -1)):
+                m = (np.sign(C[:, 0]) == sg) * t; W = W * (1 - m)[:, None]; W[:, bones.index(f'Hand.{s_}')] += m
+        setw(o, W); print('skinned', name, len(o.data.vertices))
+    for n_ in ('Wolf', 'Wolf_Under'): drop_gone(O[n_])
 for o in old + [src_body, src_jk]: bpy.data.objects.remove(o)
 # ---- new clips, put together in Blender from poses of the existing clips (sampled on the armature) and keyframed:
 #      Shove (two-hand push), Snatch_Bag (reach, grab, pull in), Hold_Bag (standing with the bag), Run_Bag (run with it).

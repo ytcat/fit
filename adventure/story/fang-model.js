@@ -12,7 +12,7 @@
   'use strict';
   if (typeof window === 'undefined' || !window.THREE) return;
   const T = THREE, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
-  const URL_ = './assets/models/wolf/wolf_game.glb?v=20261212FANG10', HIDE_LAYER = 31;
+  const URL_ = './assets/models/wolf/wolf_game.glb?v=20261212FANG11', HIDE_LAYER = 31;
   const KEEP = /handbag|held jacket|pouch|medal/i; // props other code hangs on Fang's hands: stay visible
   const file = { state: 'idle', promise: null, doc: null };
   function load() {
@@ -45,10 +45,10 @@
   // Small look fixes for the game's films (owner 2026-12-12: "still too dark" in the market): a dark-furred wolf in a black jacket goes to a black
   // silhouette in shade, so his own colours glow a little (a fill light only he gets). Fur cards carry the body's normals: the back-face flip of
   // double-sided materials would light every second card from the wrong side (speckled mane).
-  const FILL = { wolf_body: .1, wolf_fur: .1, wolf_jacket: .16 }, dressed = new WeakSet();
+  const FILL = { wolf_body: .1, wolf_fur: .1, wolf_jacket: .16, wolf_tank: .5, boot_leather: .6, boot_sole: .3, wolf_glove: .6 }, dressed = new WeakSet();
   function dress(m, fur) {
     if (!m || dressed.has(m)) return; dressed.add(m);
-    const fill = FILL[m.name]; if (fill && m.map && m.emissive) { m.emissive.setRGB(1, 1, 1); m.emissiveMap = m.map; m.emissiveIntensity = fill; }
+    const fill = FILL[m.name]; if (fill && m.emissive) { if (m.map) { m.emissive.setRGB(1, 1, 1); m.emissiveMap = m.map; } else m.emissive.copy(m.color); m.emissiveIntensity = fill; } // plain-coloured cloth and leather glow in their own colour
     if (m.name === 'wolf_jacket') m.envMapIntensity = 1.8; // leather sheen
     if (fur) { const prev = m.onBeforeCompile; m.onBeforeCompile = function (sh) { prev?.apply(this, arguments); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n\tnormal = normal * ( float( gl_FrontFacing ) * 2.0 - 1.0 );\n#endif'); }; m.customProgramCacheKey = () => 'fang-fur'; }
     m.needsUpdate = true;
@@ -88,7 +88,7 @@
     { const c = clip('Hands_Fist'); for (const [ms] of SIDES) for (const f of FINGERS) { const q = lastQ(c, f + ms); if (q && B[f + ms]) M.fist[f + ms] = q; } }
     { const t = clip('Roar')?.tracks.find(t => t.name === 'Jaw.quaternion'), r = rest.get(B.Jaw).q; let best = null, ang = 0; if (t) for (let i = 0; i < t.values.length; i += 4) { const q = new T.Quaternion(t.values[i], t.values[i + 1], t.values[i + 2], t.values[i + 3]), a = q.angleTo(r); if (a > ang) { ang = a; best = q; } } M.jaw = best; }
     const bag = scene.getObjectByName('Wolf_Bag'); if (bag) bag.visible = false; // the films carry Hazel's own handbag
-    M.parts = { jacket: ['Wolf_Jacket', 'Wolf_JacketMetal'].map(n => scene.getObjectByName(n)).filter(Boolean), under: ['Wolf_Under', 'Wolf_FurUnder'].map(n => scene.getObjectByName(n)).filter(Boolean) };
+    M.parts = { jacket: ['Wolf_Jacket', 'Wolf_JacketMetal'].map(n => scene.getObjectByName(n)).filter(Boolean), under: ['Wolf_Under', 'Wolf_FurUnder', 'Wolf_TankUnder'].map(n => scene.getObjectByName(n)).filter(Boolean) };
     rig.fangModel = M;
     const base = rig.update.bind(rig); rig.update = function () { const r = base(...arguments); if (rig.fangModel === M) { hook(rig, M); sync(rig, M); } return r; };
     sync(rig, M);
@@ -113,12 +113,10 @@
       const r = A.rs; A.fo.position.copy(R.get(A.fo).p); A.ha.position.copy(R.get(A.ha).p);
       if (A.sh) { A.sh.quaternion.copy(R.get(A.sh).q); A.up.position.copy(R.get(A.up).p); const s0 = rootP(A.sh, root), to = JP('arm' + r).add(A.shOff).sub(s0), k = clamp(to.length() / A.shLen, .8, 1.25); aim(A.sh, root, A.dirSh, to); A.up.position.multiplyScalar(k); }
       setRootQ(A.up, root, JQ('arm' + r).multiply(A.baseUp)); setRootQ(A.fo, root, JQ('elbow' + r).multiply(A.baseFo));
-      const qh = JQ('hand' + r).multiply(A.baseHa), hd = A.dirHa.clone().applyQuaternion(qh), S = rootP(A.up, root), wrist = JP('hand' + r).addScaledVector(hd, -A.g);
+      const qh = JQ('hand' + r).multiply(A.baseHa), hd = A.dirHa.clone().applyQuaternion(qh), S = rootP(A.up, root), hold = rig.pawHold?.[r], held = !!(hold && hold.visible && hold.parent), wrist = JP('hand' + r).addScaledVector(hd, -A.g * (held ? 1.3 : 1)); // a held handle runs through the grip, a little further along the fist than its middle
       const hint = JP('elbow' + r).add(S).sub(JP('arm' + r)), k = middle(S, wrist, A.a, A.b, hint, A.last);
       A.fo.position.copy(R.get(A.fo).p).multiplyScalar(k.s); A.ha.position.copy(R.get(A.ha).p).multiplyScalar(k.s);
       aim(A.up, root, A.dirUp, k.E.clone().sub(S)); aim(A.fo, root, A.dirFo, k.end.clone().sub(k.E)); setRootQ(A.ha, root, qh);
-      const hold = rig.pawHold?.[r], f = fight ? 1 : hold && hold.visible && hold.parent ? .85 : .12;
-      for (const b of A.fingers) { const q = M.fist[b.name]; if (q) b.quaternion.copy(R.get(b).q).slerp(q, f); }
     }
     for (const L of M.legs) {
       const r = L.rs; setRootQ(L.up, root, JQ('thigh' + r).multiply(L.baseUp)); setRootQ(L.lo, root, JQ('knee' + r).multiply(L.baseLo));
