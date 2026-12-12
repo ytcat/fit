@@ -30,7 +30,7 @@ if os.environ.get('GRADE', '1') == '1':
             _hz = min(v.co.z for v in wo.vertices if hv[v.index] > .5); NKD = float(os.environ.get('NKD', '.14'))   # the neck under the jaw too
             for pl in wo.polygons:
                 if all(hv[v] > .5 or (wo.vertices[v].co.z > _hz - NKD and abs(wo.vertices[v].co.x) < .2) for v in pl.vertices): dr.polygon([(uvl[l].uv[0] * Ww, (1 - uvl[l].uv[1]) * Hh) for l in pl.loop_indices], fill=255)
-            hm = np.asarray(mk.filter(_F.GaussianBlur(3))).astype(np.float32) / 255; hard = np.asarray(mk) > 128
+            hard = np.asarray(mk) > 128; mk = mk.filter(_F.MaxFilter(13)); hm = np.asarray(mk.filter(_F.GaussianBlur(2))).astype(np.float32) / 255   # grown over the island padding: no dark seam lines
             mx0 = c.max(-1); sat0 = (mx0 - c.min(-1)) / (mx0 + 1e-4); grey = sat0 < .2
             bodyv = np.median(mx0[grey & ~hard & (mx0 > .22)]); FK = float(os.environ.get('FACEK', '.8'))
             keep = _ss(.045, .10, mx0) * (1 - _ss(.2, .35, sat0))      # nose, nostrils, lips, eyes stay

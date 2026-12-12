@@ -26,6 +26,6 @@ hook, walk, run, victory, knockout, talk, roar, shove, snatch reach, snatch pull
 low. All viewed. A stretch test in Blender (edges more than 4x longer than at rest) was used to find and fix weight faults.
 
 ## Open
-1. Not wired into the game: Fang in the story scenes is still the code-built rig (`adventure/story/cast-market.js`). Owner decision.
+1. WIRED (2026-12-12, owner: "1 yes"): `adventure/story/fang-model.js` puts this model on Fang's game rig in the story films and the street fight (the old code-built body is hidden, `window.__fangModelOff = true` brings it back). The model follows the rig's joints: scale 1.14 to the game skeleton, collar bones onto the game's arm joints, two-bone solve for arms and legs, fists in the fight look, jaw from the film's talk call. Face and neck fur lifted to the body grey (owner: "face so dark ... same color like his body"). Checks: `qa/wolf-glb/film.cjs` (market robbery film, `TALK=1`, `CLOSE=1`), `qa/wolf-glb/fight.cjs` (`PAIR=1` shows the old Fang in the same frame), `FangModel.probe(rig)`; pictures `assets/models/wolf/checks/fang_in_game_*.jpg`; node tests story-cast-market, fang-head, dream-market-films, market-handbag-drop, dream-scenes, offline-version-match pass. Not checked: knockdown in the fight, other films with Fang, phones (the old body is still computed, so the frame cost went up). Version not bumped.
 2. No blink or eye morphs.
 3. Jacket sleeves show more arm muscle than the sheet; the jacket stretches under the armpit when both arms go up.

@@ -46,3 +46,8 @@ Sheets: `assets/models/wolf/checks/fang_game_*.jpg`.
 - Jacket sleeves show the arm muscles more than the sheet's smooth bulky sleeves; under the armpit the jacket is one piece with the body side and stretches when the arms go up.
 - Trousers end at mid-shin over the furred shins; fur is cards on head, cheeks, ruff and shoulders only, painted elsewhere.
 - Colours are graded darker for the game's bright lights (`GRADE=0` in `d2_rig.py` turns that off).
+
+
+## In the game (2026-12-12)
+
+WIRED (2026-12-12, owner: "1 yes"): `adventure/story/fang-model.js` puts this model on Fang's game rig in the story films and the street fight (the old code-built body is hidden, `window.__fangModelOff = true` brings it back). The model follows the rig's joints: scale 1.14 to the game skeleton, collar bones onto the game's arm joints, two-bone solve for arms and legs, fists in the fight look, jaw from the film's talk call. Face and neck fur lifted to the body grey (owner: "face so dark ... same color like his body"). Checks: `qa/wolf-glb/film.cjs` (market robbery film, `TALK=1`, `CLOSE=1`), `qa/wolf-glb/fight.cjs` (`PAIR=1` shows the old Fang in the same frame), `FangModel.probe(rig)`; pictures `assets/models/wolf/checks/fang_in_game_*.jpg`; node tests story-cast-market, fang-head, dream-market-films, market-handbag-drop, dream-scenes, offline-version-match pass. Not checked: knockdown in the fight, other films with Fang, phones (the old body is still computed, so the frame cost went up). Version not bumped.
