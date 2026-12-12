@@ -155,6 +155,30 @@ async function run() {
       state.carry === 'duffel' && !state.home, state);
     await shot('street');
 
+    // The opening letter intentionally blocks movement until the player closes it.
+    // Require it when the runtime advertises the feature; older published builds
+    // still use this same probe and go straight to the walking stick.
+    if (await page.evaluate(() => Boolean(window.CityMystery?.rows?.father_letter))) {
+      stage = 'arrival letter';
+      const letter = page.locator('dialog.free-walk[open] [data-cm-panel][data-cm-father]:not([hidden])');
+      await letter.waitFor({ state: 'visible', timeout: 45000 });
+      await page.waitForFunction(() => {
+        const panel = document.querySelector('[data-cm-panel][data-cm-father]:not([hidden])');
+        const art = panel?.querySelector('.cm-father-art');
+        return !!(art?.naturalWidth && !panel.hasAttribute('data-cm-opening'));
+      }, null, { timeout: 45000, polling: 150 });
+      const evidence = await letter.evaluate(panel => {
+        const paper = panel.querySelector('.cm-father-page');
+        const art = panel.querySelector('.cm-father-art');
+        return { image: art.getAttribute('src'), noScroll: paper.scrollHeight === paper.clientHeight };
+      });
+      check('the arrival letter opens in the journal without scrolling',
+        /father-letter-en\.webp(?:\?|$)/.test(evidence.image) && evidence.noScroll, evidence);
+      await tap(letter.locator('[data-cm-close]'), 'Close the arrival letter', 40000);
+      await letter.waitFor({ state: 'hidden', timeout: 25000 });
+      check('the letter closes before returning control to walking', true);
+    }
+
     if (engine === 'chromium') {
       stage = 'street touch';
       const stick = page.locator('dialog.free-walk[open] .fw-pad .fw-stick');
