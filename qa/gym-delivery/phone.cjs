@@ -180,5 +180,8 @@ function knownPairs() {
     assert.equal(checked.families.length,6);assert.deepEqual(checked.bad,[],'all rendered products used the actual Shop constructions');
 
     console.log('PASS browser: real 393×852 adventure touch, 24 visible cartons, mismatch, 12 shelf pairs, one wage and next story beat');
+    if(process.env.GOTR_GYM_NIGHT_FROM_CARTONS==='1'){
+      await require('./stockroom-to-bruno.cjs').check(page,errors);
+    }
   } finally {await browser.close(); server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

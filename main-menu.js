@@ -120,11 +120,13 @@
     pendingChoice = null;
   }
 
-  // Optional decoration. The static approved image is always under this layer.
+  // Keep the requested clip uncropped. Its first frame is the fallback, with
+  // a real, optional tap to start if the browser refuses automatic playback.
   function stopMenuMotion(dispose = false) {
     if (!menuMotion) return;
-    const {art, video} = menuMotion;
+    const {art, video, start} = menuMotion;
     art.classList.remove('is-menu-motion-playing');
+    start.hidden = true;
     video.pause();
     if (dispose) {
       menuMotion = null;
@@ -132,6 +134,7 @@
       video.removeAttribute('src');
       video.load();
       video.remove();
+      start.remove();
     }
   }
   function syncMenuMotion() {
@@ -144,33 +147,54 @@
     if (!menuMotion) {
       const video = make('video', 'first-menu-motion');
       video.muted = video.defaultMuted = video.loop = video.playsInline = true;
+      video.setAttribute('muted', '');
+      video.setAttribute('playsinline', '');
       video.setAttribute('aria-hidden', 'true');
       video.tabIndex = -1;
       video.preload = 'none';
       for (const [ext,type] of [['mp4','video/mp4'],['webm','video/webm']]) {
         const source = make('source');
-        source.src = './assets/brand/menu-lion-motion.' + ext;
+        source.src = './assets/brand/menu-lion-owner.' + ext;
         source.type = type;
         video.append(source);
       }
-      const layer = { art, video, unavailable: false };
+      const artLabel = {en:'Play video',he:'הפעלת הסרטון',ru:'Включить видео'};
+      const start = make('button', 'first-menu-motion-start', '▶︎');
+      start.type = 'button';
+      start.setAttribute('aria-label',artLabel[dialog.lang] || artLabel.en);
+      start.hidden = true;
+      const layer = { art, video, start, unavailable: false, waiting: false };
       menuMotion = layer;
+      const active = () => menuMotion === layer && dialog?.open && view === 'home' &&
+          !document.hidden && !reduceMenuMotion.matches;
+      layer.play = () => {
+        if (!active() || !video.paused || layer.unavailable || layer.waiting) return;
+        layer.waiting = true;
+        video.play().catch(error => {
+          if (!active() || !video.paused) return;
+          art.classList.remove('is-menu-motion-playing');
+          start.hidden = error.name !== 'NotAllowedError';
+        }).finally(() => { layer.waiting = false; });
+      };
+      start.addEventListener('click', () => layer.play());
       video.addEventListener('playing', () => {
-        if (menuMotion === layer && dialog?.open && view === 'home' &&
-            !document.hidden && !reduceMenuMotion.matches) art.classList.add('is-menu-motion-playing');
+        if (!active()) return;
+        art.classList.add('is-menu-motion-playing');
+        start.hidden = true;
+      });
+      video.addEventListener('pause', () => {
+        art.classList.remove('is-menu-motion-playing');
+        if (active() && !layer.unavailable && !layer.waiting) start.hidden = false;
       });
       video.addEventListener('error', () => {
         layer.unavailable = true;
         art.classList.remove('is-menu-motion-playing');
+        start.hidden = true;
       });
       art.prepend(video);
+      art.after(start);
     }
-    const layer = menuMotion;
-    if (layer.video.paused && !layer.unavailable) {
-      layer.video.play().catch(() => {
-        if (menuMotion === layer && layer.video.paused) art.classList.remove('is-menu-motion-playing');
-      });
-    }
+    menuMotion.play();
   }
   document.addEventListener('visibilitychange', syncMenuMotion);
   reduceMenuMotion.addEventListener('change', syncMenuMotion);
