@@ -222,6 +222,17 @@ const { serve } = require('./serve.cjs');
     assert.equal(state.city.carry,'duffel');
     const fromStop=await page.evaluate(() => {const s=FreeWalk.snapshot().s, a=FreeWalk.qa.town.targets.bus_stop; return Math.hypot(s.x-a.x,s.z-a.z);});
     assert.ok(fromStop<1,'the player starts at the bus stop: '+fromStop);
+    // Fresh arrival now displays the journal as a real modal before walking.
+    if (!resume && await page.evaluate(()=>Boolean(window.CityMystery?.rows?.father_letter))) {
+      const letter=page.locator('[data-cm-panel][data-cm-father]:not([hidden])');
+      await letter.waitFor({state:'visible',timeout:45000});
+      await page.waitForFunction(()=>{
+        const panel=document.querySelector('[data-cm-panel][data-cm-father]:not([hidden])');
+        return !!(panel?.querySelector('.cm-father-art')?.naturalWidth&&!panel.hasAttribute('data-cm-opening'));
+      },null,{timeout:45000,polling:150});
+      await letter.locator('[data-cm-close]').tap({timeout:40000});
+      await letter.waitFor({state:'hidden',timeout:25000});
+    }
     const stick=await page.locator('dialog.free-walk .fw-pad .fw-stick').boundingBox();
     assert.ok(stick?.width&&stick?.height);
     const input=await page.context().newCDPSession(page);

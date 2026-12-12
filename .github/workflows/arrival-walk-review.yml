@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [normal, apple-cold-entry, bus-pole-review, transient, continue, reload-map, reload-film, reload-city-thirty, interrupt-opening, opening-graphics-recovery, reload-brick, brick-start-recovery, bruno-skip, market, market-natural-intro, market-apple-lifecycle, market-fault-once, market-reload-fault, market-entry-reload, market-entry-legacy, bag, town-loader, town-loader-reduced, town-loader-fallback]
+        mode: [normal, apple-cold-entry, bus-pole-review, transient, continue, reload-map, reload-film, reload-city-thirty, interrupt-opening, opening-graphics-recovery, reload-brick, brick-start-recovery, bruno-skip, market, market-natural-intro, market-apple-lifecycle, market-fault-once, market-reload-fault, market-legacy-reload-fault, market-entry-reload, market-entry-legacy, bag, town-loader, town-loader-reduced, town-loader-fallback]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -63,6 +63,8 @@ jobs:
         run: GOTR_MARKET_SAMPLE_SOFTWARE=1 node qa/free-walk-city/market-fight-handoff.cjs --fault-once
       - if: matrix.mode == 'market-reload-fault'
         run: node qa/free-walk-city/market-fight-handoff.cjs --reload-fault
+      - if: matrix.mode == 'market-legacy-reload-fault'
+        run: node qa/free-walk-city/market-fight-handoff.cjs --legacy-reload-fault
       - if: contains(fromJSON('["market-entry-reload","market-entry-legacy"]'), matrix.mode)
         run: GOTR_MARKET_FAST=1 node qa/free-walk-city/market-fight-handoff.cjs --${MODE#market-}
         env:

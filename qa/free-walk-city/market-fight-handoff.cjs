@@ -161,13 +161,17 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await p.evaluate(()=>{const v=app.engine.arena.fightView;v.match.finish(v.careerEntry.species,'KO',true);});
   await wait(()=>DreamScenes.playing==='dream_market_reward'&&DreamScenes.debug?.phase==='play',120000);
   const fault=process.argv.includes('--fault-once');
-  const reload=process.argv.includes('--reload-fault');
+  const legacyMarketRetry=process.argv.includes('--legacy-reload-fault');
+  const reload=legacyMarketRetry||process.argv.includes('--reload-fault');
   if(reload){
     const reward=await p.evaluate(()=>({
       profile:ringfighterGame.store.current().id, coins:ringfighterGame.store.wallet().coins,
       checkpoint:JSON.parse(sessionStorage.getItem('gotr.adventure.handoff')||'null')
     }));
     assert.equal(reward.checkpoint?.kind,'market');
+    const victoryMarker='gotr.adv.market-victory.'+reward.profile;
+    assert.equal(await p.evaluate(k=>localStorage.getItem(k),victoryMarker),'1','a saved Market win owns its pending film');
+    if(legacyMarketRetry)await p.evaluate(k=>localStorage.removeItem(k),victoryMarker);
     await p.addInitScript(()=>{
       if(performance.getEntriesByType('navigation')[0]?.type!=='reload')return;
       Object.defineProperty(window,'FreeWalkTown',{configurable:true,set(townApi){
@@ -182,6 +186,24 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
       }});
     });
     await p.reload({waitUntil:'domcontentloaded',timeout:75000});
+    if (!legacyMarketRetry) {
+      await wait(()=>DreamScenes.playing==='dream_market_reward'&&DreamScenes.debug?.phase==='play',120000);
+      assert.deepEqual(await p.evaluate(()=>window.marketBootBuilds),[],'replay the saved film before returning to the city');
+      await p.locator('dialog.dream-scene[open] .dream-skip').tap({timeout:60000});
+      await wait(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy,150000);
+      const restored=await p.evaluate(k=>{
+        const store=ringfighterGame.store, a=store.game().adventure, p=FreeWalk.snapshot().s, target=FreeWalk.qa.town.targets.market_stall;
+        return {profile:store.current().id,coins:store.wallet().coins,builds:window.marketBootBuilds,
+          next:FreeWalk.storyPlan().step,winCount:a.story.done.filter(x=>x==='market_robber').length,
+          nearMarket:Math.hypot(p.x-target.x,p.z-target.z)<6,pending:localStorage.getItem(k),
+          home:!!document.querySelector('dialog.first-menu[open]'),map:!!document.querySelector('.adv-live-map,dialog.game-home[open]')};
+      },victoryMarker);
+      assert.deepEqual(restored,{profile:reward.profile,coins:reward.coins,builds:['low','low'],next:'buy_heavy_bag',
+        winCount:1,nearMarket:true,pending:null,home:false,map:false});
+      assert.deepEqual(errors,[]);
+      console.log('PASS saved Market reward plays before automatic low-tier retry; one win, same wallet and Otto objective');
+      return;
+    }
     const dialog=p.getByRole('dialog',{name:'Adventure',exact:true});
     await dialog.getByText('The city view could not restart. Your progress is saved.').waitFor({timeout:125000});
     assert.equal(await p.locator('dialog.free-walk[open]').count(),0,'no failed city dialog behind Retry');
