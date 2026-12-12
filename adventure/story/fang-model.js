@@ -12,7 +12,7 @@
   'use strict';
   if (typeof window === 'undefined' || !window.THREE) return;
   const T = THREE, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
-  const URL_ = './assets/models/wolf/wolf_game.glb?v=20261212FANG6', HIDE_LAYER = 31;
+  const URL_ = './assets/models/wolf/wolf_game.glb?v=20261212FANG7', HIDE_LAYER = 31;
   const KEEP = /handbag|held jacket|pouch|medal/i; // props other code hangs on Fang's hands: stay visible
   const file = { state: 'idle', promise: null, doc: null };
   function load() {
@@ -40,13 +40,15 @@
   const SIDES = [['L', 'R', 1], ['R', 'L', -1]]; // model side, rig side, sign of x
   const FINGERS = ['Fingers1', 'Fingers2', 'Fingers3', 'Thumb1', 'Thumb2'];
 
+  const SH_Y = .5, SH_Z = .25; // the model's shoulders rest higher and 12 cm further back than the game's arm joints: mostly brought onto them, or the guard is out of reach
+  const SCALE = 1.14; // the model against the game's Fang skeleton: arms, trunk and legs are all about 14 % shorter (FangModel.probe().sizes)
   function build(rig) {
     if (rig.fangModel || !file.doc || window.__fangModelOff) return;
     const scene = (T.SkeletonUtils?.clone ? T.SkeletonUtils.clone(file.doc.scene) : file.doc.scene); scene.name = 'Fang: modelled body';
-    const B = {}; scene.traverse(o => { if (o.isBone) B[o.name] = o; if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; } });
+    const B = {}; scene.traverse(o => { if (o.isBone) B[o.name] = o; if (o.isMesh) { o.frustumCulled = false; const fur = /fur/i.test(o.material?.name || o.name); o.castShadow = !fur; o.receiveShadow = !fur; } }); // fur cards neither cast nor take shadows (black blotches in the mane under the ring lights)
     const need = ['Jaw', ...TRUNK.map(t => t[0]), ...SIDES.flatMap(([m]) => ['UpperArm', 'Forearm', 'Hand', 'Fingers1', 'UpLeg', 'LowLeg', 'Foot'].map(n => n + m))  /* three.js drops the dot of 'UpperArm.L' */];
     if (need.some(n => !B[n])) { file.state = 'failed'; return; }
-    const root = rig.root, j = rig.joints; root.add(scene);
+    const root = rig.root, j = rig.joints; root.add(scene); scene.scale.setScalar(SCALE); scene.updateMatrixWorld(true);
     const rest = new Map(); scene.traverse(o => { if (o.isBone) rest.set(o, { q: o.quaternion.clone(), p: o.position.clone() }); });
     const restRQ = n => rootQ(B[n], root), restRP = n => rootP(B[n], root);
     // the rig's rest pose: every joint unrotated (boxing-coach-v2.js), so a joint's rotation in root space is its change from rest
@@ -59,7 +61,8 @@
       const n = k => k + ms, P = k => restRP(n(k));
       const up = P('UpperArm'), fo = P('Forearm'), ha = P('Hand'), fi = P('Fingers1'), T_ARM = V(sx, 0, 0);
       const grip = .6; // the game's hand joint is the wrist; the model's Hand bone starts at the glove cuff: the fist centre is 60 % along it
-      M.arms.push({ rs, sx, up: B[n('UpperArm')], fo: B[n('Forearm')], ha: B[n('Hand')], a: up.distanceTo(fo), b: fo.distanceTo(ha), g: ha.distanceTo(fi) * grip,
+      const sh = B[n('Shoulder')], shP = sh ? P('Shoulder') : null; // the game's scapula lifts the shoulder in a guard: the model's collar bone follows, so the arm starts where the game's arm does
+      M.arms.push({ rs, sx, sh, shOff: up.clone().sub(jointRest['arm' + rs]).multiply(V(1, SH_Y, SH_Z)), shLen: sh ? shP.distanceTo(up) : 0, dirSh: sh ? up.clone().sub(shP).normalize().applyQuaternion(restRQ(n('Shoulder')).invert()) : null, up: B[n('UpperArm')], fo: B[n('Forearm')], ha: B[n('Hand')], a: up.distanceTo(fo), b: fo.distanceTo(ha), g: ha.distanceTo(fi) * grip,
         baseUp: arc(fo.clone().sub(up), T_ARM).multiply(restRQ(n('UpperArm'))), baseFo: arc(ha.clone().sub(fo), T_ARM).multiply(restRQ(n('Forearm'))), baseHa: arc(fi.clone().sub(ha), T_ARM).multiply(restRQ(n('Hand'))),
         dirUp: fo.clone().sub(up).normalize().applyQuaternion(restRQ(n('UpperArm')).invert()), dirFo: ha.clone().sub(fo).normalize().applyQuaternion(restRQ(n('Forearm')).invert()), dirHa: fi.clone().sub(ha).normalize().applyQuaternion(restRQ(n('Hand')).invert()),
         fingers: FINGERS.map(f => B[n(f)]).filter(Boolean), last: V(0, 0, -1) });
@@ -70,7 +73,7 @@
     }
     // fist and open jaw: read from the model's own clips (Hands_Fist, Roar)
     const clip = name => file.doc.animations.find(c => c.name === name);
-    const lastQ = (c, bone) => { const t = c?.tracks.find(t => t.name === bone + '.quaternion'); if (!t) return null; const v = t.values, i = v.length - 4; return new T.Quaternion(v[i], v[i + 1], v[i + 2], v[i + 3]); };
+    const lastQ = (c, bone) => { const t = c?.tracks.find(t => t.name === bone + '.quaternion'), r = rest.get(B[bone])?.q; if (!t || !r) return null; let best = null, ang = -1; for (let i = 0; i < t.values.length; i += 4) { const q = new T.Quaternion(t.values[i], t.values[i + 1], t.values[i + 2], t.values[i + 3]), a = q.angleTo(r); if (a > ang) { ang = a; best = q; } } return best; }; // the most closed key
     { const c = clip('Hands_Fist'); for (const [ms] of SIDES) for (const f of FINGERS) { const q = lastQ(c, f + ms); if (q && B[f + ms]) M.fist[f + ms] = q; } }
     { const t = clip('Roar')?.tracks.find(t => t.name === 'Jaw.quaternion'), r = rest.get(B.Jaw).q; let best = null, ang = 0; if (t) for (let i = 0; i < t.values.length; i += 4) { const q = new T.Quaternion(t.values[i], t.values[i + 1], t.values[i + 2], t.values[i + 3]), a = q.angleTo(r); if (a > ang) { ang = a; best = q; } } M.jaw = best; }
     const bag = scene.getObjectByName('Wolf_Bag'); if (bag) bag.visible = false; // the films carry Hazel's own handbag
@@ -93,10 +96,11 @@
     const root = rig.root, j = rig.joints, B = M.B, R = M.rest; if (!M.scene.parent) return;
     const fight = rig.castWear === 'fight'; if (M.look !== fight) { M.look = fight; for (const o of M.parts.jacket) o.visible = !fight; for (const o of M.parts.under) o.visible = fight; }
     const JQ = n => rootQ(j[n], root), JP = n => rootP(j[n], root);
-    B.Hips.position.copy(JP('hips').add(M.hipsOff)); // the armature node sits at the root origin, unrotated
+    B.Hips.position.copy(JP('hips').add(M.hipsOff)).multiplyScalar(1 / SCALE); // the armature node sits at the root origin, unrotated
     for (const m of M.map) setRootQ(m.b, root, JQ(m.jn).multiply(m.base));
     for (const A of M.arms) {
       const r = A.rs; A.fo.position.copy(R.get(A.fo).p); A.ha.position.copy(R.get(A.ha).p);
+      if (A.sh) { A.sh.quaternion.copy(R.get(A.sh).q); A.up.position.copy(R.get(A.up).p); const s0 = rootP(A.sh, root), to = JP('arm' + r).add(A.shOff).sub(s0), k = clamp(to.length() / A.shLen, .8, 1.25); aim(A.sh, root, A.dirSh, to); A.up.position.multiplyScalar(k); }
       setRootQ(A.up, root, JQ('arm' + r).multiply(A.baseUp)); setRootQ(A.fo, root, JQ('elbow' + r).multiply(A.baseFo));
       const qh = JQ('hand' + r).multiply(A.baseHa), hd = A.dirHa.clone().applyQuaternion(qh), S = rootP(A.up, root), wrist = JP('hand' + r).addScaledVector(hd, -A.g);
       const hint = JP('elbow' + r).add(S).sub(JP('arm' + r)), k = middle(S, wrist, A.a, A.b, hint, A.last);
@@ -134,5 +138,15 @@
   if (SC?.rig) { const base = SC.rig; SC.rig = (id, engine) => { const c = base(id, engine); if (id === 'fang' && c) attach(c); return c; }; }
   const H = SC?.market?.heads?.fang;
   if (H) { const l = H.load, r = H.ready; H.load = () => { load(); return l(); }; H.ready = (ms = 5000) => Promise.all([r(ms), ready(Math.max(ms, 8000))]).then(a => a[0]); if (SC.market.head) { SC.market.head.load = H.load; SC.market.head.ready = H.ready; } }
-  window.FangModel = { load, ready, attach, off, state: () => file.state, url: URL_ };
+  /** QA: how far the model's fists and ankles sit from the game's joints (root space, metres), and the limb stretch. */
+  function probe(rig) {
+    const M = rig?.fangModel; if (!M) return null; sync(rig, M); const root = rig.root, j = rig.joints, r3 = v => v.toArray().map(x => +x.toFixed(3)), out = { wear: rig.castWear, hips: r3(rootP(j.hips, root)), arms: {}, legs: {} };
+    for (const A of M.arms) { const hd = A.dirHa.clone().applyQuaternion(rootQ(A.ha, root)), fist = rootP(A.ha, root).addScaledVector(hd, A.g); out.arms[A.rs] = { need: +(rootP(A.up, root).distanceTo(rootP(j['hand' + A.rs], root).addScaledVector(hd, -A.g)) / (A.a + A.b)).toFixed(3), shOff: r3(A.shOff), hd: r3(hd), joint: r3(rootP(j['hand' + A.rs], root)), fist: r3(fist), off: +fist.distanceTo(rootP(j['hand' + A.rs], root)).toFixed(3), shoulder: r3(rootP(A.up, root)), jointShoulder: r3(rootP(j['arm' + A.rs], root)), jointElbow: r3(rootP(j['elbow' + A.rs], root)), elbow: r3(rootP(A.fo, root)), stretch: +(A.fo.position.length() / M.rest.get(A.fo).p.length()).toFixed(3), finger: A.fingers[0] ? +A.fingers[0].quaternion.angleTo(M.rest.get(A.fingers[0]).q).toFixed(2) : null }; }
+    const D = (a, b) => +rootP(j[a], root).distanceTo(rootP(j[b], root)).toFixed(3), A0 = M.arms[0], L0 = M.legs[0];
+    out.sizes = { arm: { game: [D('armR', 'elbowR'), D('elbowR', 'handR')], model: [A0.a, A0.b, A0.g].map(x => +x.toFixed(3)) }, leg: { game: [D('thighR', 'kneeR'), D('kneeR', 'footR')], model: [L0.a, L0.b].map(x => +x.toFixed(3)) },
+      trunk: { game: [D('hips', 'chest'), D('chest', 'head'), D('armL', 'armR')], model: [rootP(M.B.Hips, root).distanceTo(rootP(M.B.Chest, root)), rootP(M.B.Chest, root).distanceTo(rootP(M.B.Head, root)), rootP(M.arms[0].up, root).distanceTo(rootP(M.arms[1].up, root))].map(x => +x.toFixed(3)) }, scale: M.scene.scale.x };
+    for (const L of M.legs) out.legs[L.rs] = { joint: r3(rootP(j['foot' + L.rs], root)), ankle: r3(rootP(L.ft, root)), jointKnee: r3(rootP(j['knee' + L.rs], root)), knee: r3(rootP(L.lo, root)), stretch: +(L.lo.position.length() / M.rest.get(L.lo).p.length()).toFixed(3) };
+    return out;
+  }
+  window.FangModel = { load, ready, attach, off, probe, state: () => file.state, url: URL_ };
 })();
