@@ -366,17 +366,6 @@
  class FightAudience {
   constructor(parent){
    this.root=new THREE.Group();parent.add(this.root);this.hands=[];
-   // The realistic town people (dock-crew.js TownCrowd picture cards, clapping and cheering) once their pictures ship.
-   const TCw=typeof window!=='undefined'?window.TownCrowd:null;
-   if(TCw){
-    this.mats=[0,1].map(i=>TCw.halves[i].material());
-    for(let i=0;i<72;i++){
-     const row=Math.floor((i%18)/9),slot=i%9,side=Math.floor(i/18),lateral=(slot-4)*.39,depth=2.75+row*.38,y=row*.16;
-     const x=side===0||side===2?lateral:(side===1?depth:-depth),z=side===0?-depth:side===2?depth:lateral;
-     const m=TCw.card({seed:((Math.imul(i+1,2654435761)>>>0)%99991)+1,yaw:Math.atan2(-x,-z)},this.mats);m.position.set(x,y,z);m.userData.audienceSide=side;this.root.add(m);
-    }
-    return;
-   }
    const material=new THREE.MeshStandardMaterial({color:0x57617a,roughness:.9});material.color.convertSRGBToLinear();
    const tc=typeof window!=='undefined'&&window.TownCrowd;
    if(tc)this.mats=tc.halves.map(h=>h.material());
