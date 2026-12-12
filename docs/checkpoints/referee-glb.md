@@ -88,6 +88,6 @@ review from all views and poses (joins!) -> iterate -> ship GLB, set ready, test
 - v6.2 (owner asked why work stopped with differences left), `?v=20261212REF12`:
   - Skull edge takes the neck's normals (custom normals, fading weight), so shading runs across the join; neck hide lifted 18% because the nape sits under the skull's overhang and read as a darker patch in the game; neck roughness matched to the head; ears smoothed (Smooth modifier on the ears only).
   - Head mesh validated after the stray-fragment removal: this also removed the exporter's "mesh not valid" warning and a Blender crash when writing custom normals.
-  - Checks: shots, joins rest/raise/reach/step, face.cjs, anim.cjs clean. Fight seed 7 and 12 node tests: result in the handoff log.
+  - Checks: shots, joins rest/raise/reach/step, face.cjs, anim.cjs clean. Fight seed 7 PASS (bone error 0.0000, no errors); 12 node tests PASS.
   - Known limits: a hairline edge where the skull lies on the neck is visible in close Cycles renders, not at game size; ears from behind are still simpler than a real rhino's.
 - Next: the next DEV release (ChatGPT/Codex bumps the version).
