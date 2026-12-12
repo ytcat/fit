@@ -126,7 +126,9 @@
       { t: 11.52, cut: true, pos: [-.05, 1.83, 1.08], look: [.43, 1.36, -3.25], fov: 38 },   // from inside the circle into the crowd
       { t: 15.7, pos: [-.10, 1.85, .95], look: [.28, 1.38, -4.2], fov: 38, ease: 'smooth' },
       { t: 15.7, cut: true, pos: [-1.45, 1.87, 1.02], look: [-.28, 1.31, -1.92], fov: 40 },
-      { t: 17, pos: [-1.38, 1.86, .91], look: [-.23, 1.31, -2.27], fov: 40, ease: 'smooth' }
+      // After the stranger leaves, cut to what actually remains on the floor.
+      { t: 15.72, cut: true, pos: [.69, .56, -.72], look: [.42, .048, -1.40], fov: 32 },
+      { t: 17, pos: [.64, .53, -.79], look: [.42, .048, -1.40], fov: 32, ease: 'smooth' }
     ] : [
       { t: 0, pos: [.2, 1.6, -2.2], look: [.2, 1.45, 0], fov: 34 },
       { t: 4.4, pos: [.15, 1.6, -2.1], look: [.2, 1.45, 0], fov: 33, ease: 'linear' },
@@ -136,7 +138,8 @@
     props: {},
     lines: win ? [
       { t: 4.2, who: 'hook', hold: true, text: P('Here. Your share: {prize} coins.', 'קח. החלק שלך: {prize} מטבעות.', 'Вот твоя доля: {prize} монет.') },
-      { ...said('docks_fight', 'outro', 1, 8.8), dur: 2.8 }
+      { ...said('docks_fight', 'outro', 1, 8.8), dur: 2.8 },
+      { t: 15.73, who: 'bruno', dur: 1.22, text: L('A black wrap. Gold stitch.', 'תחבושת שחורה. תפר זהוב.', 'Чёрный бинт. Золотой шов.') }
     ] : [
       said('docks_fight', 'lost', 0, 1.0, 'hook'),                                                   // "The Docks aren't a gym, pup."
       { t: 4.8, who: 'bruno', hold: true, text: L('Get up. We learn and we come back.', 'קום. לומדים וחוזרים.', 'Вставай. Учимся и возвращаемся.') }

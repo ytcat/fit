@@ -77,13 +77,13 @@
     if(!T||!SL?.civilianWalker||!routes.length)return null;
     const group=new T.Group();group.name='Fair families and balloons';parent.add(group);
     let walkerMaterial=null;
-    const TC=window.TownCrew?.complete?window.TownCrew:null;
+    const TC=tier!=='low'&&window.TownCrew?.complete?window.TownCrew:null;
     const low=tier==='low', people=routes.map((r,j)=>({
       route:r, colors:low?[r.balloon[0]]:r.balloon, d:r.len*(.11+.19*j), speed:r.pace, visible:false,
       actors:(j===0&&!low?[0,1,2]:[0,1]).map(i=>{
         // The realistic town people (town-crew.js picture cards) once all their pictures ship: parent, child, second parent.
         if(TC){
-          const who=FAMILY[r.id][i],v=TC.vary(who,j*3+i),m=TC.person(who,{height:v.height*2.03/1.76,wide:v.wide});m.children[1].visible=false; // the soft contacts below are the shadow
+          const who=FAMILY[r.id][i],v=TC.vary(who,j*3+i),m=TC.person(who,{height:v.height*2.03/1.76,wide:v.wide,lazy:true});m.children[1].visible=false; // the soft contacts below are the shadow
           m.userData.fairFamily={route:r.id,role:i===1?'child':'parent',species:TC.info(who).animal,who};group.add(m);
           return {m,i,look:{fit:1},card:true,x:0,z:0,yaw:null};
         }
@@ -154,7 +154,7 @@
         const R=f.route,q=sample(R,f.d);
         const distance=Math.hypot(q.x-player.x,q.z-player.z),next=distance<NEAR;
         f.visible=next;
-        for(const a of f.actors)a.m.visible=next;
+        for(const a of f.actors){a.m.visible=next;a.m.userData.townVisible?.(next);}
         for(const prop of f.props)prop.visible=next;
         // Group continues coherently while off camera; no bones or props run off-screen.
         f.speed+=(R.pace*(next&&distance<1.75?.38:1)-f.speed)*Math.min(1,dt*5);
@@ -209,12 +209,11 @@
     function stats(){
       return {groups:people.length,visible:people.filter(f=>f.visible).length,balloons:shown,maxAnchorError,
         maxActorTriangles:people.flatMap(f=>f.actors).reduce((n,a)=>{const g=a.card?a.m.userData.townCrew.card.geometry:a.m.geometry;return n+(g.index?.count||g.attributes.position.count)/3;},0),
-        routes:people.map(f=>({id:f.route.id,length:f.route.len,center:f.route.center,actors:f.actors.map(a=>({role:a.m.userData.fairFamily.role,species:f.route.species,size:a.m.scale.y,x:a.x,z:a.z}))}))};
+        routes:people.map(f=>({id:f.route.id,length:f.route.len,center:f.route.center,actors:f.actors.map(a=>({role:a.m.userData.fairFamily.role,species:a.m.userData.fairFamily.species,size:a.card?a.m.userData.townCrew.height/2.03:a.m.scale.y,x:a.x,z:a.z}))}))};
     }
     function dispose(){
       group.parent?.remove(group);
-      people.forEach(f=>f.actors.forEach(({m})=>{m.geometry.dispose();m.skeleton?.dispose?.();}));
-      for(const f of people)for(const a of f.actors)if(a.card)a.m.userData.townCrew.card.material.dispose();
+      people.forEach(f=>f.actors.forEach(({m,card})=>{if(card)m.userData.dispose();else{m.geometry.dispose();m.skeleton?.dispose?.();}}));
       walkerMaterial?.dispose();balloonGeo.dispose();for(const mat of latex)mat.dispose();g.dispose();lineMat.dispose();contacts.dispose?.();contactGeo.dispose();contactMat.dispose();contactTex.dispose();
     }
     update(0,{x:Infinity,z:Infinity});

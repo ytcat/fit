@@ -50,3 +50,13 @@ Commit `84c161de`. Fixes the four limits listed above.
 - Atlas 2048x4096, 240 of 256 cells, 704 KB (`?v=20261209FLOW`). Layout: cell i = (worker*6 + pose)*5 + direction, column i % 16, row floor(i/16).
 - Checks: 24 dock/dream/arena/ringless/offline/container/story tests pass; `node qa/dock-crew/motion.cjs <dir>`: 7 of 7 frames change in both films, no page or shader errors; a close orbit round one card shows the blend; every worker's 30 cells viewed.
 - Remaining limits: the hippo's raised arms are thinner than at rest and its hip shows small gaps; clapping still has 2 frames (fast, 3-4 per second).
+
+## DEV integration candidate (2026-12-09)
+Replayed the nine Docks implementation commits of #145 on released 2.22.34. The three
+documentation-only source commits are represented by this handoff and a scoped backlog
+entry; their unrelated context changes are not copied. No lion/wolf fighter or UI changes.
+The atlas is shared only while there are active Docks sets, has a single GPU level, and the
+procedural team covers pending/failed loads. Version and offline pack move together.
+Checks: `node tests/dock-crew.test.cjs`; `node qa/dock-crew/lifecycle.cjs`;
+`node qa/dock-crew/motion.cjs OUT`; also run full Lion validation on the exact candidate.
+Do not report the candidate as live before verifying Pages and gameplay.

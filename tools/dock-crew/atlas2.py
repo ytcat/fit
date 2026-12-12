@@ -7,7 +7,7 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import rig
 a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
 src, outdir = a[0], a[1]; W = int(a[2]) if len(a) > 2 else 128; spp = int(a[3]) if len(a) > 3 else 20
-SPAN = 2.1; POSES = os.environ.get('POSES', '').split(',') if os.environ.get('POSES') else ['idle', 'raise', 'clapA', 'clapB', 'pumpMid', 'cheer']; DIRS = range(5)
+SPAN = 2.1; POSES = ['idle', 'raise', 'clapA', 'clapB', 'pumpMid', 'cheer']; DIRS = range(5)
 if os.environ.get('ONLY'): POSES = os.environ['ONLY'].split(','); DIRS = [int(k) for k in os.environ.get('ONLYK', '0,1,2,3,4').split(',')]  # 5..7 are mirrors of 3..1 (dock-crew.js)
 os.makedirs(outdir, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -39,9 +39,8 @@ cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.ob
 cam.data.type = 'ORTHO'; cam.data.ortho_scale = SPAN
 def at(th, dist, z): return (ctr.x + math.sin(th) * dist, ctr.y - math.cos(th) * dist, z)
 for p in POSES:
-    if os.environ.get('SKIP_DONE') and all(os.path.exists(os.path.join(outdir, '%s_%d.png' % (p, k))) for k in DIRS): continue  # resume after a restart
     for o in [o for o in bpy.data.objects if o.name.endswith('_posed')]: bpy.data.objects.remove(o)
-    body.hide_render = False; rig.pose(ao, p); pc, nk = rig.posed_copy(body, float(os.environ.get('MAXSTRETCH', 8)))
+    body.hide_render = False; rig.pose(ao, p); pc, nk = rig.posed_copy(body)
     if os.environ.get('FUR'): add_fur(pc, H)
     print('pose', p, 'cut faces', nk)
     for k in DIRS:

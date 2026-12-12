@@ -1,0 +1,17 @@
+{
+  "browser": "131.0.6778.0",
+  "physicalIPhone": false,
+  "render": {
+    "duration": 20,
+    "phase": "intro",
+    "draws": 502,
+    "camera": [
+      5.97160475247355,
+      3.9873169079431694,
+      11.638953629812132
+    ],
+    "rods": 8,
+    "wrapped": 16
+  },
+  "errors": []
+}

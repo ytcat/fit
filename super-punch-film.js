@@ -16,6 +16,12 @@
 (() => {
   const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, smooth = t => { t = clamp(t); return t * t * (3 - 2 * t); };
   const LAST = 'gotr-super-punch-last';
+  const VARIANTS = Object.freeze({
+    sunday_punch: Object.freeze({ camera: 'low_orbit', celebrate: 'arms_up', move: 'rear_uppercut', hand: 'R', followPeak: .58, followIn: .45, followOut: .50 }),
+    thunder_cross: Object.freeze({ camera: 'shoulder_push', celebrate: 'double_biceps', move: 'cross', hand: 'R', followPeak: .54, followIn: .25, followOut: .64 }),
+    cyclone_hook: Object.freeze({ camera: 'overhead_drop', celebrate: 'dab', move: 'rear_hook', hand: 'R', followPeak: .64, followIn: .36, followOut: .54 })
+  });
+  const variant = id => Object.prototype.hasOwnProperty.call(VARIANTS,id) ? VARIANTS[id] : null;
   // Film timeline in fight seconds after the impact (the fall itself is in sunday-punch.js T).
   const FILM = Object.freeze({ slow: .22, ramp: .55, refWalk: Object.freeze([.12, 1.0]), wave: Object.freeze([1.0, 1.9]), black: Object.freeze([1.95, 2.12, 2.50, 2.75]), celebrate: 2.3, hold: 5.3, wake: 3.1 });
   // (the winner takes his place for the celebration at FILM.celebrate, inside the black; the picture comes back from black[2])
@@ -54,7 +60,10 @@
   /** Picks this fight's film. f: { seed, venue (set id or 'ring' / 'gym'), place ('ring' | 'gym' | ringless id), opponent, striker, last }. */
   function choose(f = {}) {
     const key = [f.seed >>> 0, f.venue || f.place || 'ring', f.opponent || '', f.striker || ''].join('|'), h = hash(key), h2 = hash(key + '#celebrate'), last = f.last === undefined ? readLast() : f.last;
-    const end = ending(f.place || 'ring', f.opponent);
+    const end = ending(f.place || 'ring', f.opponent), recipe = variant(f.finisher);
+    // Each new finisher has a recognizable film identity. The old, single
+    // finisher remains randomized outside its explicit laboratory opt-in.
+    if (recipe) return { ...recipe, key: key + '|' + f.finisher, mirror: (h >>> 16) & 1 ? -1 : 1, ending: end, finisher: f.finisher };
     let camera = CAMERAS[h % CAMERAS.length];
     if (last?.camera === camera) camera = CAMERAS[(CAMERAS.indexOf(camera) + 1 + (h >>> 8) % (CAMERAS.length - 1)) % CAMERAS.length];
     // the scene's favourites come first (two in three fights), any other celebration otherwise
@@ -106,6 +115,8 @@
     yeah: { h: [.60, 2.00, .16], pole: [1, -.15, -.3], palm: [0, 0, 1], turn: .5 },     // fist thrown up and out: the arms make a V (a straight arm clears the mane)
     flex: { h: [.42, 1.70, .02], pole: [1, -.25, -.35], palm: [-1, 0, 0], turn: .7 },   // double biceps: elbow out at the shoulder
     pump: { h: [.20, 1.45, .32], pole: [.8, -.6, -.2], palm: [0, 0, -1], turn: .6 },     // fists pumping at the chest (the shuffle)
+    dab_sky: { h: [.90, 2.10, .12], pole: [1, -.45, -.20], palm: [0, -.5, .86], turn: .40 },
+    dab_fold: { h: [.05, 1.81, .39], pole: [1, .8, 1], palm: [0, -.4, -.92], turn: .22 },
     sky: { h: [.40, 2.02, .45], pole: [.9, -.3, -.4], palm: [0, -1, 0], turn: .4 }      // arm up and out: pointing at the crowd
   };
   function register(Pose) { const G = Pose?.GESTURES; if (!G) return; for (const [k, v] of Object.entries(GESTURES)) if (!G[k]) G[k] = v; }
@@ -129,6 +140,17 @@
       st.drop = (.05 + .02 * Math.abs(s1)) * k; st.yaw = .16 * Math.sin(c * w / 2) * k; st.look.pitch = .08;
       set('L', 'pump', P(.20, 1.45 + .07 * s1 * k, .32)); set('R', 'pump', P(.20, 1.45 - .07 * s1 * k, .32));
       if (c > 1.5) { const up = smooth((c - 1.5) / .3); set(A, 'yeah', P(lerp(.20, .60, up), lerp(1.45, 2.00, up), lerp(.32, .16, up))); st.talk = .7 * up; }
+    } else if (name === 'dab') {
+      // One readable held dab: the high arm is straight on the diagonal, the near arm crosses
+      // the face, and the head turns and dips into that elbow rather than looking at the lens.
+      const k = smooth((c - .06) / .37) * (1 - smooth((c - 2.18) / .43));
+      const raised = A, folded = B, sign = sx(raised);
+      set(raised, 'dab_sky', P(lerp(.24, .90, k), lerp(1.43, 2.10, k), lerp(.35, .12, k)));
+      set(folded, 'dab_fold', P(lerp(.25, .05, k), lerp(1.43, 1.81, k), lerp(.36, .39, k)));
+      st.drop = .10 * k; st.lean = .22 * k;
+      st.yaw = .035 * sign * k; st.look.yaw = -.75 * sign * k; st.look.pitch = -.50 * k;
+      st.tilt = .26 * sign * k;
+      st.feet = { L: [-.21, 0, .04 * sign], R: [.21, 0, -.04 * sign] };
     } else if (name === 'chest_pound') { // fist into the chest three times, then both arms spread wide with a roar
       const beats = [.30, .74, 1.18], hit = beats.reduce((a, b, i) => Math.max(a, (i % 2 ? 0 : 1) * pulse(c, b - .16, .3)), 0), hit2 = pulse(c, beats[1] - .16, .3);
       const fist = (amt) => P(lerp(.24, .10, amt), lerp(1.52, 1.43, amt), lerp(.50, .27, amt));
@@ -167,7 +189,7 @@
     return root;
   }
 
-  const api = { FILM, CAMERAS, CELEBRATIONS, ENDINGS, STORY, GESTURES, SLOW_HIT, SLOW_DIP, LAST, hash, choose, ending, readLast, writeLast, timeScale, blackout, squash, shot, celebrate, crawl, register, overlay };
+  const api = { FILM, VARIANTS, variant, CAMERAS, CELEBRATIONS, ENDINGS, STORY, GESTURES, SLOW_HIT, SLOW_DIP, LAST, hash, choose, ending, readLast, writeLast, timeScale, blackout, squash, shot, celebrate, crawl, register, overlay };
   if (typeof module !== 'undefined') module.exports = api;
   if (typeof window !== 'undefined') window.SuperPunchFilm = api;
 })();

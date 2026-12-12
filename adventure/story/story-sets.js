@@ -16,13 +16,38 @@
  *       balloon, balloon2 (gold), pigeon, crate, crate2, bar, bar2, basket } (hidden until a scene or trial uses them)
  * World: metres, y up, the street runs along x, the camera side is +z. Walking surfaces are at y = 0, the road at -0.15. */
 (() => {
-  const MAP_SRC = './adventure/gloryland-map.js?v=20261206APPLEMEM';
-  let loader = null;
+  const MAP_SRC = './adventure/gloryland-map.js?v=20261211CH1INTEGRATED1';
+  const MAP_WAIT_MS = 10000;
+  let loader = null, failures = 0;
+  const mapReady = () => !!window.GlorylandMap?.kit && typeof window.GlorylandMap?.build === 'function';
   function ready() {
-    if (window.GlorylandMap?.kit) return Promise.resolve();
+    if (mapReady()) return Promise.resolve();
     if (loader) return loader;
-    loader = new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = MAP_SRC; s.onload = () => window.GlorylandMap?.kit ? resolve() : reject(Error('map kit')); s.onerror = () => { loader = null; reject(Error('map script')); }; document.head.append(s); });
-    return loader;
+    const pending = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      // Removal does not guarantee cancellation of an in-progress request.
+      // Give a manual retry a fresh URL so it cannot join the stalled fetch.
+      script.src = MAP_SRC + (failures ? '&storyRetry=' + Date.now() + '-' + failures : '');
+      let done = false;
+      const finish = problem => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        script.onload = script.onerror = null;
+        if (!problem) { resolve(); return; }
+        failures++;
+        script.remove();
+        reject(Object.assign(Error(problem), { code: 'STORY_MAP_LOAD' }));
+      };
+      const timer = setTimeout(() => finish('story map timed out'), MAP_WAIT_MS);
+      script.onload = () => finish(mapReady() ? null : 'story map kit missing');
+      script.onerror = () => finish('story map script unavailable');
+      try { document.head.append(script); } catch { finish('story map script unavailable'); }
+    });
+    loader = pending;
+    const clear = () => { if (loader === pending) loader = null; };
+    pending.then(clear, clear);
+    return pending;
   }
   const U = 3, TAU = Math.PI * 2; // metres per map unit
   const SETS = {};
@@ -502,7 +527,7 @@
     const silhouette = (x, z, i, h = 1) => { const col = C(SIL[i % SIL.length]), hd = col.clone().multiplyScalar(1.25); S.add(P.cyl8, M(x, 0, z, .2 * h, .78 * h, .15 * h), col.clone().multiplyScalar(.8)); S.add(P.cyl8, M(x, .76 * h, z, .25 * h, .62 * h, .17 * h), col); S.add(P.sph, M(x, 1.56 * h, z, .15 * h, .17 * h, .15 * h), hd); if (i % 3 === 0) S.add(P.cone8, M(x, 1.66 * h, z, .2 * h, .12 * h, .2 * h), C('#6b3b2b')); shade(x, z, .7, .6); };
     const person = (x, z, i, h = 1) => {
       if (!TC) return silhouette(x, z, i, h);
-      const w = who || ROLE[(i * 7 + Math.round(x * 3)) % ROLE.length], ry = faceX === null ? Math.round(x * 13) % 2 ? Math.PI / 2 : -Math.PI / 2 : Math.atan2(faceX - x, faceZ - z);
+      const w = who || ROLE[((i * 7 + Math.round(x * 3)) % ROLE.length + ROLE.length) % ROLE.length], ry = faceX === null ? Math.round(x * 13) % 2 ? Math.PI / 2 : -Math.PI / 2 : Math.atan2(faceX - x, faceZ - z);
       folk.push({ who: w, x, y: y0, z, ry, h: TC.info(w).height * (w === 'kid' || w === 'girl' ? 1 : h), w: TC.vary(w, i + folk.length).wide });
     };
     faceX = 13.4; faceZ = -1.0; for (let k = 0; k < 12; k++) { const a = Math.PI * (1.05 + .9 * k / 11); person(13.4 + Math.cos(a) * (2.75 + (k % 2) * .5), -1.0 + Math.sin(a) * (2.0 + (k % 2) * .45) * .78, k, .92 + (k % 4) * .04); } // the crowd circle

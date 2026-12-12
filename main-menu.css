@@ -275,20 +275,25 @@ body dialog.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) 
   clip-path: polygon(var(--slash-run) 0, 97.1% 0, 100% 50%, 97.1% 100%, 0 100%);
   background: linear-gradient(98deg, #1c1c1c, #111);
 }
-.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) .first-menu-settings-row { padding-inline-start: 53px; }
-.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) .first-menu-settings-row::before {
-  content: '⚙';
+/* Keep Settings distinguishable while Rivals and Academy are paused.
+   Use the available four-row budget without changing Adventure. */
+body dialog.first-menu[data-menu-page="home"] {
+  --settings-gap: clamp(0px, calc(100dvh - var(--scene-height) - env(safe-area-inset-bottom, 0px) - 190px), 8px);
+  --home-row: clamp(40px, calc((100dvh - var(--scene-height) - env(safe-area-inset-bottom, 0px) - 30px - var(--settings-gap)) / 4), 50px);
+}
+.first-menu[data-menu-page="home"] .first-menu-choices > .first-menu-settings-row {
+  margin-block-start: var(--settings-gap); padding-inline-start: 53px;
+}
+.first-menu[data-menu-page="home"] .first-menu-settings-row::before {
+  content: '';
   z-index: 0;
   pointer-events: none;
-  left: 12px;
-  inset-block: 0;
-  display: grid;
-  align-items: center;
-  width: auto;
+  inset: 50% auto auto 15px;
+  width: 21px;
+  height: 21px;
+  transform: translateY(-50%);
   clip-path: none;
-  background: none;
-  font: 24px/1 system-ui, sans-serif;
-  filter: grayscale(1) brightness(1.6);
+  background: center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23eee9dc' stroke-width='1.65' stroke-linejoin='round'%3E%3Cpath d='M9.3 3.8h5.4l.5 2.4 1.8 1 2.3-.8 2.7 4.7-1.8 1.6v2l1.8 1.5-2.7 4.7-2.3-.8-1.8 1-.5 2.4H9.3l-.5-2.4-1.8-1-2.3.8L2 16.2l1.8-1.5v-2L2 11.1l2.7-4.7 2.3.8 1.8-1z' transform='translate(0 -.65) scale(1 .925)'/%3E%3Ccircle cx='12' cy='12' r='3.2'/%3E%3C/svg%3E");
 }
 .first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) .first-menu-choice.is-selected:not(.first-menu-settings-row)::before { background: #ff352e; }
 .first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) .first-menu-choice.is-selected::after {
@@ -316,4 +321,8 @@ dialog.game-player-options{
   body dialog.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]){flex-direction:row;justify-content:center;gap:16px}
   .first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) .first-menu-scene{width:min(44vw,calc((100dvh - 32px)*393/436));--scene-width:min(44vw,calc((100dvh - 32px)*393/436))}
   .first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) .first-menu-choices{width:min(46vw,394px);--home-row:clamp(44px,calc((100dvh - 22px)/6),52px)}
+}
+
+@media (orientation:landscape) and (max-height:500px){
+  body dialog.first-menu[data-menu-page="home"] { --settings-gap: 8px; }
 }

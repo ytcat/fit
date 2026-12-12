@@ -382,3 +382,9 @@ body:has(dialog.game-player-options[open]) #storyFightHud .story-fight-guide{
 #stageContainer.first-brick-film-active :is(#storyFightHud,#fightHealth,#manualControls,.bout-announcement){
   visibility:hidden!important;
 }
+
+.fight-hud-range{display:inline-block;margin-inline-start:.55em;padding-inline-start:.55em;border-inline-start:1px solid #536173;white-space:nowrap;color:#cbd2dc}
+.fight-hud-range[data-range=straight]{color:#8ae6f2}
+.fight-hud-range[data-range=inside]{color:#ffd590}
+.fight-hud-range[data-range$=Warning]{color:#ffb1a3;font-weight:800}
+.fight-hud-range[data-range=opening]{color:#91f5b5;font-weight:800}

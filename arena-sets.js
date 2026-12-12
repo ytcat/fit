@@ -313,8 +313,12 @@
   // Closest spectators first: the finest level of detail that still fits the set's triangle budget, everyone else the next one down.
   flushPeople(){
    let list=this.people||[];this.people=[];if(!list.length)return;
-   const cards=crew()?list.filter(sp=>sp.st.workers):[];if(cards.length){list=list.filter(sp=>!sp.st.workers);this.crewCards(cards);} // the Docks crew as picture cards (dock-crew.js)
-   const town=townCrowd()?list.filter(sp=>sp.st.town):[];if(town.length){list=list.filter(sp=>!sp.st.town);this.crewCards(town,townCrowd());} // the town people (dock-crew.js TownCrowd)
+   const cardSets=[['workers',crew()],['town',townCrowd()]];
+   for(const [style,C] of cardSets){
+    if(!C)continue;
+    const list0=list.filter(sp=>sp.st[style]);if(!list0.length)continue;
+    list=list.filter(sp=>!sp.st[style]);this.crewCards(list0,C);
+   }
    if(!list.length)return;
    let used=-(this.propTris||0);for(const b of this.buffers.values())used+=b.idx.length/3; // Blender props come on top: the crowd keeps its detail
    const tri=g=>g.index.count/3,plans=list.map(planPerson),costs=list.map((sp,i)=>{const pl=plans[i];return [0,1,2].map(t=>{const q=partsOf(pl,t);return tri(q.body)+tri(q.head)+(q.hat?tri(q.hat):0)+(sp.glow?12:0);});});
@@ -337,6 +341,11 @@
     // the town crowd: one half per sector (alternating as sectors first appear), so a sector draws one card buffer, not two
     if(C.halves&&!this.townHalf)this.townHalf=new Map();if(C.halves&&!this.townHalf.has(sp.key))this.townHalf.set(sp.key,this.townHalf.size%2);
     const pl=C.plan(C.halves?{...sp,half:this.townHalf.get(sp.key)}:sp),atlas=pl.half===undefined?'crew':'town'+pl.half,bk=atlas+'|'+sp.key,b=this.cardBuffers.get(bk)||{pos:[],corner:[],info:[],col:[],idx:[],atlas,key:sp.key};this.cardBuffers.set(bk,b);
+    const asset=C.halves?C.halves[pl.half]:C;
+    if(asset.needsFallback?.()){
+     const fallback={...sp,key:'f'+atlas+'-'+sp.key};
+     this.buildPerson(fallback,planPerson(fallback),0);
+    }
     const L=[0,0,0],fx=Math.sin(sp.yaw),fz=Math.cos(sp.yaw);p.set(sp.x,sp.g+pl.h*.6,sp.z);
     for(const [x,y,z,w] of [[fx,.25,fz,.4],[fz,.2,-fx,.2],[-fz,.2,fx,.2],[0,1,0,.2]]){const l=this.shade(p,n.set(x,y,z).normalize());L[0]+=l[0]*w*.8;L[1]+=l[1]*w*.8;L[2]+=l[2]*w*.8;}
     const v=b.pos.length/3;for(const [cx,cy] of [[-.5,0],[.5,0],[.5,1],[-.5,1]]){b.pos.push(sp.x,sp.g,sp.z);b.corner.push(cx,cy);b.info.push(sp.yaw,pl.row,pl.mirror,pl.h);b.col.push(...L);}
@@ -380,20 +389,32 @@
   finish(id){
    this.flushPeople();
    const lit=new THREE.MeshBasicMaterial({map:this.atlas.texture,vertexColors:true,alphaTest:.4}),glow=new THREE.MeshBasicMaterial({map:this.atlas.texture,vertexColors:true,alphaTest:.4,toneMapped:false,fog:false}),add=new THREE.MeshBasicMaterial({vertexColors:true,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,side:THREE.DoubleSide,toneMapped:false,fog:false});
-   const materials={lit,glow,add},group=new THREE.Group(),sectors=[],geometries=[];let triangles=0,meshes=0;group.name='Arena set '+id;group.userData.arenaSet=true;
+   const materials={lit,glow,add},group=new THREE.Group(),sectors=[],geometries=[];let triangles=0,meshes=0;const fallback=[],cards=[];group.name='Arena set '+id;group.userData.arenaSet=true;
    for(let i=0;i<SECTORS;i++){const g=new THREE.Group();g.name='Arena set sector '+i;g.userData.arenaSet=true;group.add(g);sectors.push({group:g,x:Math.sin(i*PI/4),z:Math.cos(i*PI/4),crowd:[]});}
    for(const b of this.buffers.values()){
     if(!b.idx.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(b.pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(b.col,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(b.uv,2));g.setIndex(new THREE.BufferAttribute(b.pos.length/3>65535?new Uint32Array(b.idx):new Uint16Array(b.idx),1));
     const mesh=new THREE.Mesh(g,materials[b.kind]);mesh.name='Arena set '+b.key;mesh.userData.arenaSet=true;mesh.castShadow=false;mesh.receiveShadow=false;if(b.kind==='add')mesh.renderOrder=3;geometries.push(g);triangles+=b.idx.length/3;meshes++;
-    const index=/^[sabgd]\d$/.test(b.key)?Number(b.key[1]):-1;if(index<0)group.add(mesh);else{sectors[index].group.add(mesh);if(b.key[0]==='a'||b.key[0]==='b')sectors[index].crowd.push(mesh);}
+    const mark=/^f(crew|town[01])-(.+)$/.exec(b.key),key=mark?.[2]||b.key;
+    const index=/^[sabgd]\d$/.test(key)?Number(key[1]):-1;
+    if(index<0)group.add(mesh);else{sectors[index].group.add(mesh);if(key[0]==='a'||key[0]==='b')sectors[index].crowd.push(mesh);}
+    if(mark){if(mark[1]==='crew')mesh.userData.dockCrewFallback=true;else mesh.userData.townCrowdFallback=true;fallback.push([mesh,index,mark[1]]);}
    }
    if(this.cardBuffers.size){for(const b of this.cardBuffers.values()){const key=b.key; // the picture cards, in the same sectors and sway groups as the modelled crowd
     if(!materials[b.atlas])materials[b.atlas]=b.atlas==='crew'?crew().material():townCrowd().halves[+b.atlas[4]].material();
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(b.pos,3));g.setAttribute('corner',new THREE.Float32BufferAttribute(b.corner,2));g.setAttribute('info',new THREE.Float32BufferAttribute(b.info,4));g.setAttribute('color',new THREE.Float32BufferAttribute(b.col,3));g.setIndex(b.idx);
     g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),40); // the cards grow upward in the shader
-    const mesh=new THREE.Mesh(g,materials[b.atlas]);mesh.name='Arena set '+(b.atlas==='crew'?'crew ':b.atlas+' ')+key;mesh.userData.arenaSet=true;mesh.userData.dockCrew=true;if(b.atlas!=='crew')mesh.userData.townCrowd=true;geometries.push(g);triangles+=b.idx.length/3;meshes++;
+    const mesh=new THREE.Mesh(g,materials[b.atlas]);mesh.name='Arena set '+(b.atlas==='crew'?'crew ':b.atlas+' ')+key;mesh.userData.arenaSet=true;mesh.userData.dockCrew=b.atlas==='crew';if(b.atlas!=='crew')mesh.userData.townCrowd=true;mesh.visible=materials[b.atlas].userData.ready;cards.push([mesh,b.atlas]);geometries.push(g);triangles+=b.idx.length/3;meshes++;
     const index=/^[sabgd]\d$/.test(key)?Number(key[1]):-1;if(index<0)group.add(mesh);else{sectors[index].group.add(mesh);if(key[0]==='a'||key[0]==='b')sectors[index].crowd.push(mesh);}
    }}
+   for(const atlas of ['crew','town0','town1']) materials[atlas]?.userData.onReady(()=>{
+    for(const [m,k] of cards)if(k===atlas)m.visible=true;
+    for(const [m,index,k] of fallback)if(k===atlas){
+     m.parent?.remove(m);
+     const arr=sectors[index]?.crowd, at=arr?.indexOf(m)??-1;if(at>=0)arr.splice(at,1);
+     const gi=geometries.indexOf(m.geometry);if(gi>=0)geometries.splice(gi,1);
+     m.geometry.dispose();
+    }
+   });
    return {group,sectors,materials,geometries,triangles,meshes,people:this.peopleStats||null};
   }
  }
@@ -670,7 +691,7 @@
   if(!k.prop('shell','Ring_stool',2.35,G,2.35,.6)){k.tube('shell',.17,.04,2.35,G+.5,2.35,lin('#8f231f'));k.tube('shell',.03,.5,2.35,G+.25,2.35,steel);}
   if(!k.prop('shell','Water_bucket',2.75,G,2.05,2.4))k.tube('shell',.13,.28,2.75,G+.14,2.05,lin('#8a9099'));
   if(!k.prop('s'+sector(-2.35,-2.2),'Ring_steps',-2.35,G,-2.2,PI)){k.box('s'+sector(-2.35,-2.2),.7,.16,.5,-2.35,G+.08,-2.25,wood);k.box('s'+sector(-2.35,-2.2),.7,.16,.26,-2.35,G+.24,-2.13,wood);}
-  k.prop('s'+sector(-6.9,1.2),'Towel_rack',-6.9,G,1.2,PI/2); // model only: a towel rail by the lockers
+  k.prop('shell','Towel_rack',-6.9,G,1.2,PI/2); // fixed to the locker wall; outside the intro orbit like the lockers
   // A few members watching from the apron and the mats.
   const style={cloth:['#8f9499','#27405c','#7a2a24','#d9d5cb','#2f4a3c','#1d1d20','#c9a23a','#5a6068'].map(lin),fur:FUR,legs:DARK_LEGS.concat(['#6a6f76','#27405c'].map(lin)),town:true,cheer:.2,wear:{tee:4.5,hoodie:3.5,jacket:2},caps:.25};
   k.crowd({seed:53,rows:2,inner:2.8,step:.7,spacing:.82,g:G,style,thin:.52});

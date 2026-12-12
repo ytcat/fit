@@ -65,7 +65,7 @@
   e.onInputState=()=>paint(true);
   const setLanguage=app.setLanguage.bind(app);app.setLanguage=lang=>{setLanguage(lang);paint(true);};
   document.addEventListener('keydown',event=>{
-   if(!input.enabled||event.altKey||event.ctrlKey||event.metaKey||event.repeat||document.querySelector('dialog[open]')||/INPUT|TEXTAREA|SELECT|BUTTON/.test(event.target.tagName)||event.target.isContentEditable)return;
+   if(event.defaultPrevented||!input.enabled||event.altKey||event.ctrlKey||event.metaKey||event.repeat||document.querySelector('dialog[open]')||/INPUT|TEXTAREA|SELECT|BUTTON/.test(event.target.tagName)||event.target.isContentEditable)return;
    const keys=e.targetMode==='rope'?{'1':'rope_boost'}:page==='combos'?Object.fromEntries(comboPage().visible.map((id,i)=>[String(i+1),id])):e.targetMode==='speed'?{'1':'tap_lead','2':'tap_rear','3':'double_lead','4':'double_rear','5':'triple_lead','6':'triple_rear'}:{'1':'jab','2':'cross','3':'hook','4':'rear_hook','5':'uppercut','6':'rear_uppercut'};
    const id=keys[event.key]||{ArrowLeft:'slip_left',ArrowRight:'slip_right',ArrowDown:'roll',ArrowUp:'guard',a:'step_left',d:'step_right',w:'step_forward',s:'step_back'}[event.key];if(id){event.preventDefault();press(id);}
   });

@@ -253,7 +253,7 @@ async function seed(rematch){
      assert.equal(await p.evaluate(()=>ringfighterGame.store.wallet().coins),wallet,'DEV skips add no wage or coins');
      await p.locator('dialog[data-gym-prompt=night_bag] .sf-beat-main').tap();
      await wait(()=>AdventureOldTown.run?.id==='night_bag'&&!!app.engine.career.active&&!document.querySelector('dialog.sf-gym-clean-hud[open]'));
-     const punch=p.locator('#fighterPad [data-pad=straight]');
+     const punch=p.locator('#fighterPad [data-pad=jab]');
      await punch.waitFor({state:'visible',timeout:12000}).catch(async cause=>{
       const state=await p.evaluate(()=>{
        const e=app.engine,pad=document.getElementById('fighterPad');
@@ -266,7 +266,7 @@ async function seed(rematch){
      });
      const oldLog=await p.evaluate(()=>fighterPad.log.length);
      await punch.tap();
-     await wait(n=>window.fighterPad.log.slice(n).some(r=>r.control==='straight'&&r.ok),oldLog,8000);
+     await wait(n=>window.fighterPad.log.slice(n).some(r=>r.control==='jab'&&r.id==='jab'&&r.ok),oldLog,8000);
      if(mode!=='logic')await p.screenshot({path:path.join(out,'old-bag-practice.png')});
     }
     assert.deepEqual(errors,[]);results.push({kase,...state});log(kase,'stayed in gym; next opened real delivery');await p.close();continue;

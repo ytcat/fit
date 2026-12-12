@@ -102,7 +102,7 @@
       job_1: [S('fighter', 'Not bad. Bruno will still find a few spots.', 'לא רע. ברונו עוד ימצא כמה כתמים.', 'Неплохо. Бруно ещё найдёт пару пятен.')],
       job_2: [S('fighter', 'Clean enough. I can almost see the lamp in it.', 'די נקי. כמעט רואים בה את המנורה.', 'Довольно чисто. В полу почти видна лампа.')],
       job_3: [S('fighter', 'It shines. Bruno won\'t believe it was me.', 'היא מבריקה. ברונו לא יאמין שזה אני.', 'Блестит. Бруно не поверит, что это я.')] },
-    night_shadow: { intro: [S('fighter', 'Wait. Move first. Then hit back.', 'רגע. קודם לזוז. אחר כך להחזיר.', 'Стоп. Сначала уйти. Потом ответить.')],
+    night_shadow: { intro: [S('fighter', 'Back to basics. One punch at a time.', 'חוזרים לבסיס. מכה אחת בכל פעם.', 'Начну с основ. По одному удару.')],
       intro_won: [S('fighter', 'One lucky win means nothing. Tonight I work.', 'ניצחון אחד במזל זה כלום. הלילה עובדים.', 'Одна удачная победа — это ничего. Ночью работаю.')],
       outro: [S('fighter', 'Again. Faster.', 'שוב. יותר מהר.', 'Ещё. Быстрее.')] },
     night_bag: { intro: [S('fighter', 'Come on, old bag. Harder. Harder!', 'יאללה, שק זקן. יותר חזק. יותר חזק!', 'Давай, старый мешок. Сильнее. Сильнее!')],

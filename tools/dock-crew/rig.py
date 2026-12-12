@@ -28,28 +28,8 @@ def measure(o):
             if m.sum() < 10: continue
             xs = np.sort(np.abs(side[m, 0])); g = np.diff(xs); i = np.argmax(g)
             if g[i] > 0.008 * H and xs[i + 1] > 0.10 * H: gaps.append((z, 0.5 * (xs[i] + xs[i + 1])))
-        # only the unbroken run of gaps that reaches up to the wrist is the hand: a lone gap lower down is a fold or pocket in
-        # wide trousers (badger), and taking it made the outer thigh follow the hand
-        while len(gaps) > 1 and gaps[1][0] - gaps[0][0] > 0.015 * H: gaps.pop(0)
         J[s] = dict(sh=sh, el=el, wr=wr, hd=hd, gaps=np.array(gaps) if gaps else np.zeros((0, 2)))
     J['H'] = H; J['neck'] = np.array([0, np.mean([J[s]['sh'][1] for s in (-1, 1)]), 0.80 * H])
-    # legs (for walking): the crotch is the highest slice with a clear gap at the middle; per side the leg's centre at the hip,
-    # knee and ankle (only points inside the legs' span, so a hanging hand is not counted)
-    cx = np.median(P[:, 0]); cz = 0.30 * H
-    for z in np.arange(0.30 * H, 0.52 * H, 0.005 * H):
-        m = (P[:, 2] > z) & (P[:, 2] < z + 0.01 * H) & (np.abs(P[:, 0] - cx) < 0.15 * H)
-        if m.sum() < 20: continue
-        if not (np.abs(P[m, 0] - cx) < 0.012 * H).any(): cz = z
-        else: break
-    J['crotch'] = cz; J['cx'] = cx
-    for s in (-1, 1):
-        def ctr(z):
-            m = (P[:, 2] > z - 0.015 * H) & (P[:, 2] < z + 0.015 * H) & (np.sign(P[:, 0] - cx) == s) & (np.abs(P[:, 0] - cx) < 0.15 * H)
-            q = P[m]; return np.array([np.median(q[:, 0]), np.median(q[:, 1]), z]) if len(q) > 10 else np.array([cx + s * 0.08 * H, 0, z])
-        hip = ctr(min(cz, 0.47 * H) - 0.02 * H); hip[2] = cz + 0.03 * H
-        kn = ctr(0.27 * H); an = ctr(0.075 * H)
-        m = (P[:, 2] < 0.05 * H) & (np.sign(P[:, 0] - cx) == s); toe = np.array([an[0], P[m, 1].min() if m.any() else an[1] - 0.1 * H, 0.025 * H])
-        J[s].update(hip=hip, kn=kn, an=an, toe=toe)
     return J
 
 def build(o, J):
@@ -66,10 +46,9 @@ def build(o, J):
         j = J[s]; bone('clav' + k, J['neck'] - np.array([0, 0, 0.03 * H]), j['sh'], 'spine')
         bone('upper' + k, j['sh'], j['el'], 'clav' + k, True); bone('fore' + k, j['el'], j['wr'], 'upper' + k, True)
         bone('hand' + k, j['wr'], j['wr'] + (j['wr'] - j['el']) * 0.45, 'fore' + k, True)
-    # legs: thigh, shin, foot (still unless a walk pose moves them)
+    # thighs keep the legs still
     for s, k in ((-1, 'L'), (1, 'R')):
-        j = J[s]; bone('thigh' + k, j['hip'], j['kn'], 'hips'); bone('shin' + k, j['kn'], j['an'], 'thigh' + k, True)
-        bone('foot' + k, j['an'], j['toe'], 'shin' + k, True)
+        bone('thigh' + k, (s * 0.09 * H, J['neck'][1], 0.50 * H), (s * 0.09 * H, J['neck'][1], 0.03 * H), 'hips')
     bpy.ops.object.mode_set(mode='OBJECT')
     for m in [x for x in bpy.context.scene.objects if x.type == 'MESH']:
         bpy.ops.object.select_all(action='DESELECT'); m.select_set(True); ao.select_set(True); bpy.context.view_layer.objects.active = ao
@@ -99,24 +78,15 @@ def weigh(o, ao, J):
             gx = np.interp(P[:, 2], g[:, 0], g[:, 1], left=np.inf, right=np.inf)
             gx = np.where(P[:, 2] < g[0, 0], g[0, 1], gx)   # below the lowest measured slice: the fingertips, same line
             hand = side & (np.abs(P[:, 0]) > gx) & (P[:, 2] >= g[0, 0] - 0.06 * H) & (P[:, 2] <= g[-1, 0] + 0.01 * H)
-            hand &= D['hand' + k] < float(os.environ.get('HAND_NEAR', 0.075)) * H   # and near the hand: not a flared hem beside it
             aw = np.where(hand, 1.0, aw); inv[:, hand] = np.array([[0.0], [0.15], [0.85]])
         shd = np.linalg.norm(P - J[-1 if k == 'L' else 1]['sh'], axis=1)   # all-or-nothing, except round the shoulder joint
         aw = np.where(shd < 0.085 * H / 1.9, aw, (aw > 0.5).astype(float))
         for i, n in enumerate(arm): out[n] = aw * inv[i]
         out.setdefault('_arm', np.zeros(len(P))); out['_arm'] += aw
-    trunk = ['hips', 'spine', 'head']
+    trunk = ['hips', 'spine', 'head', 'thighL', 'thighR']
     inv = np.array([1 / (D[n] ** 4 + 1e-9) for n in trunk])
     inv[2] *= P[:, 2] > J['neck'][2] - 0.02 * H   # the head bone only above the neck
     inv /= inv.sum(0); rest = 1 - np.clip(out.pop('_arm'), 0, 1)
-    # legs: below the crotch each side's points follow its own thigh / shin / foot (smooth at the knee and ankle); a band round
-    # the crotch blends into the hips so the seat does not tear
-    cz, cx = J['crotch'], J['cx']; legw = np.clip((cz + 0.035 * H - P[:, 2]) / (0.07 * H), 0, 1)
-    for s, k in ((-1, 'L'), (1, 'R')):
-        side = (np.sign(P[:, 0] - cx) == s).astype(float); lw = legw * side * rest
-        chain = ['thigh' + k, 'shin' + k, 'foot' + k]; li = np.array([1 / (D[n] ** 4 + 1e-9) for n in chain]); li /= li.sum(0)
-        for i, n in enumerate(chain): out[n] = lw * li[i]
-    rest = rest * (1 - legw)
     for i, n in enumerate(trunk): out[n] = rest * inv[i]
     for n, w in out.items():
         g = o.vertex_groups.get(n) or o.vertex_groups.new(name=n)
@@ -130,41 +100,14 @@ def attach_head_parts(ao, body):  # hat, eyes, fur follow the head bone
 
 # Poses aim each arm segment along a direction in the worker's frame: x outward (s = side), -y forward, z up.
 AIM = {
- 'idle': dict(upper=(0.12, -0.04, -1.0), fore=(0.07, -0.16, -1.0), hand=(0.05, -0.18, -1.0), lean=0),  # arms hanging relaxed (the rest pose is an A-pose)
+ 'idle': None,
  'raise': dict(upper=(0.12, -0.42, -0.90), fore=(0.02, -0.92, 0.38), hand=(0.0, -0.90, 0.40), lean=0),
  'pumpMid': dict(upper=(0.28, -0.50, -0.82), fore=(0.05, -0.62, 0.78), hand=(0.0, -0.50, 0.86), lean=-0.025),
  'clapA': dict(upper=(0.10, -0.55, -0.83), fore=(-0.30, -0.80, 0.52), hand=(-0.30, -0.80, 0.52), lean=0),
  'clapB': dict(upper=(0.05, -0.60, -0.80), fore=(-0.62, -0.62, 0.48), hand=(-0.85, -0.35, 0.40), lean=0),
  'cheer': dict(upper=(0.40, -0.50, -0.77), fore=(-0.05, -0.40, 0.92), hand=(-0.08, -0.30, 0.95), lean=-0.05),
 }
-def _aim(ao, name, d):
-    pb = ao.pose.bones[name]; d = Vector(d).normalized(); cur = (pb.tail - pb.head).normalized(); q = cur.rotation_difference(d)
-    M = pb.matrix.copy(); loc = M.to_translation(); pb.matrix = Matrix.Translation(loc) @ q.to_matrix().to_4x4() @ Matrix.Translation(-loc) @ M
-    bpy.context.view_layer.update()
-
-WALK = 8   # frames in one stride (both steps)
-def pose_walk(ao, frame, stride=22.0, knee=48.0, arm=16.0):
-    """walk frame 0..WALK-1: legs swing +-stride deg with the knee bent in the swing, the arms swing against the legs, and the
-    body drops so the lower foot stays on the ground (the bob of a real walk)"""
-    for pb in ao.pose.bones: pb.rotation_mode = 'QUATERNION'; pb.rotation_quaternion = (1, 0, 0, 0); pb.location = (0, 0, 0)
-    ao.location.z = 0; bpy.context.view_layer.update(); r = math.radians
-    for k, s, off in (('L', -1, 0.5), ('R', 1, 0.0)):
-        ph = 2 * math.pi * (frame / WALK + off); th = r(stride) * math.sin(ph)
-        kb = r(5) + r(knee) * max(0.0, math.cos(ph)) ** 1.5      # swing phase (leg moving forward): knee bent
-        _aim(ao, 'thigh' + k, (0, -math.sin(th), -math.cos(th)))
-        _aim(ao, 'shin' + k, (0, -math.sin(th - kb), -math.cos(th - kb)))
-        fa = th - kb + r(90) - r(10) * max(0.0, math.sin(ph))    # foot roughly level, toe up a little on heel strike
-        _aim(ao, 'foot' + k, (0, -math.sin(fa), -math.cos(fa)))
-        al = -r(arm) * math.sin(ph)                                # this side's arm swings against this side's leg
-        _aim(ao, 'upper' + k, (s * 0.10, -math.sin(al), -math.cos(al)))
-        _aim(ao, 'fore' + k, (s * 0.06, -math.sin(al + r(18)), -math.cos(al + r(18))))
-        _aim(ao, 'hand' + k, (s * 0.04, -math.sin(al + r(20)), -math.cos(al + r(20))))
-    posed = min(min((ao.matrix_world @ getattr(ao.pose.bones['foot' + k], e)).z for e in ('head', 'tail')) for k in 'LR')
-    rest = min(min((ao.matrix_world @ getattr(ao.data.bones['foot' + k], e + '_local')).z for e in ('head', 'tail')) for k in 'LR')
-    ao.location.z = rest - posed; bpy.context.view_layer.update()
-
 def pose(ao, name):
-    if name.startswith('walk'): return pose_walk(ao, int(name[4:]))
     for pb in ao.pose.bones: pb.rotation_mode = 'QUATERNION'; pb.rotation_quaternion = (1, 0, 0, 0); pb.location = (0, 0, 0)
     bpy.context.view_layer.update(); a = AIM[name]
     if not a: return
@@ -187,14 +130,10 @@ def core(body, rest):
     for v in body.data.vertices: armw[v.index] = sum(g.weight for g in v.groups if names[g.group][:4] in ('uppe', 'fore', 'hand'))
     H = rest[:, 2].max(); cx = np.median(rest[:, 0]); bm = bmesh.new(); rings = []; K = 24
     zs = np.linspace(0.47 * H, 0.76 * H, 14); trunk = armw < 0.05
-    # the core never sticks out past the hips below the chest: at hand height the slice also holds the skin webbing between
-    # the hanging hands and the hips, which made the core's lower rings into wide flaps (boxer, dad)
-    hm = trunk & (rest[:, 2] > 0.40 * H) & (rest[:, 2] < 0.45 * H) & (np.abs(rest[:, 0] - cx) < 0.15 * H)   # legs only, not hands
-    hip = np.percentile(np.abs(rest[hm, 0] - cx), 95) if hm.sum() > 20 else np.inf
     for z in zs:
         m = trunk & (np.abs(rest[:, 2] - z) < 0.015 * H)
         if m.sum() < 20: continue
-        q = rest[m]; ax = min(np.percentile(np.abs(q[:, 0] - cx), 85) * 0.86, hip * (0.92 + 4.0 * max(0.0, z / H - 0.60))); y0, y1 = np.percentile(q[:, 1], [10, 90]); cy = (y0 + y1) / 2; ay = (y1 - y0) / 2 * 0.80
+        q = rest[m]; ax = np.percentile(np.abs(q[:, 0] - cx), 85) * 0.86; y0, y1 = np.percentile(q[:, 1], [10, 90]); cy = (y0 + y1) / 2; ay = (y1 - y0) / 2 * 0.80
         rings.append([bm.verts.new((cx + ax * math.cos(2 * math.pi * t / K), cy + ay * math.sin(2 * math.pi * t / K), z)) for t in range(K)])
     def tube(rs):
         for a, b in zip(rs[:-1], rs[1:]):
@@ -203,7 +142,7 @@ def core(body, rest):
     for sgn in (-1, 1):   # one slim core in each upper leg, where the hanging hands touched the hips
         leg = []
         for z in np.linspace(0.24 * H, 0.48 * H, 10):
-            m = trunk & (np.abs(rest[:, 2] - z) < 0.015 * H) & (np.sign(rest[:, 0] - cx) == sgn) & (np.abs(rest[:, 0] - cx) < 0.15 * H)
+            m = trunk & (np.abs(rest[:, 2] - z) < 0.015 * H) & (np.sign(rest[:, 0] - cx) == sgn)
             if m.sum() < 20: continue
             q = rest[m]; x0, x1 = np.percentile(q[:, 0], [8, 92]); y0, y1 = np.percentile(q[:, 1], [8, 92])
             lx, ly, ax, ay = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2 * 0.82, (y1 - y0) / 2 * 0.80
@@ -287,13 +226,12 @@ def clean_flank(body, J):
     P = np.array([(body.matrix_world @ v.co)[:] for v in me.vertices]); armw = np.zeros(len(P))
     for v in me.vertices: armw[v.index] = sum(g.weight for g in v.groups if names[g.group][:4] in ('uppe', 'fore', 'hand'))
     NX = np.array([(body.matrix_world.to_3x3() @ v.normal).normalized().x for v in me.vertices])
-    NY = np.array([(body.matrix_world.to_3x3() @ v.normal).normalized().y for v in me.vertices])
     cx = np.median(P[:, 0]); uv = me.uv_layers.active.data; changed = 0
     for z0 in np.arange(0.34 * H, 0.78 * H, 0.04 * H):
         sl = (P[:, 2] >= z0) & (P[:, 2] < z0 + 0.04 * H) & (armw < 0.05)
         if sl.sum() < 30: continue
         half = np.percentile(np.abs(P[sl, 0] - cx), 97); flank = sl & (np.abs(P[:, 0] - cx) > 0.62 * half) & (np.abs(NX) > 0.55)   # facing sideways only
-        mid = sl & (np.abs(P[:, 0] - cx) < 0.55 * half) & (NY < -0.3)   # the front only: a backpack on the back is not the shirt's colour
+        mid = sl & (np.abs(P[:, 0] - cx) < 0.55 * half)
         def mask(sel):
             m = Image.new('L', (W, Hh), 0); dr = ImageDraw.Draw(m)
             for f in me.polygons:

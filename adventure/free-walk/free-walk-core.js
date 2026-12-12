@@ -14,6 +14,10 @@
   'use strict';
   const L = (en, he, ru) => ({ en, he, ru });
   const COPY = {
+    mapUnavailable: L('Couldn’t load the city map.', 'לא הצלחנו לטעון את מפת העיר.', 'Не удалось загрузить карту города.'),
+    cityUnavailable: L('The city couldn’t finish loading.', 'טעינת העיר לא הושלמה.', 'Не удалось завершить загрузку города.'),
+    mapRetry: L('Retry city', 'לטעון שוב', 'Загрузить снова'),
+    mapBack: L('Back to menu', 'חזרה לתפריט', 'Назад в меню'),
     loading: L('Building the town…', 'בונים את העיר…', 'Строим город…'),
     failed: L('The city could not load on this device.', 'לא ניתן לטעון את העיר במכשיר הזה.', 'Не удалось загрузить город на этом устройстве.'),
     lost: L('The view stopped. Close and open the walk again.', 'התצוגה נעצרה. סגרו ופתחו שוב את ההליכה.', 'Изображение остановилось. Закройте и снова откройте прогулку.'),
@@ -47,6 +51,8 @@
       'רגע, אני מכיר את התנועה הזאת. ניסיתי לעשות אותה מול המראה במכון.', 'Стоп, я знаю это движение. Пробовал его перед зеркалом в зале.'),
     fair_trophiesALine: L('He holds it in one hand in the picture. Doesn’t look that light to me.',
       'בתמונה הוא מחזיק אותו ביד אחת. לא נראה לי שהגביע הזה כזה קל.', 'На фото он держит его одной рукой. Не похоже, что этот кубок такой уж лёгкий.'),
+    fair_medalCompareLine: L('That looks like Hazel’s medal. But the rim on this one is smooth.',
+      'זה דומה למדליה של הייזל. אבל השוליים של זו חלקים.', 'Похоже на медаль Хейзел. Но край этой медали гладкий.'),
     fair_trophiesBLine: L('Those must be from when he was just starting out.',
       'אלה בטח מהתקופה שהוא רק התחיל.', 'Наверное, эти кубки ещё с тех времён, когда он только начинал.'),
     fair_statueALine: L('Even the statue keeps its gloves on.',

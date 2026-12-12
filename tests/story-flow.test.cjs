@@ -58,7 +58,7 @@ const DREAM = ['dream_arrival', 'dream_gym_talk', 'first_brick', 'clean_gym', 'n
   ev(g, 'first_brick', 'won'); assert.equal(F.firstBrick(g), 'lost', 'a replay keeps the first result');
   assert.ok(/Lost to Brick/.test(F.journal(g).find(j => j.id === 'first_brick').text));
   // Bruno's later lines follow the first fight.
-  assert.ok(/Move first/.test(S.pick('night_shadow', 'intro', 'lost')[0].text.en)); assert.ok(/lucky win/.test(S.pick('night_shadow', 'intro', 'won')[0].text.en));
+  assert.ok(/One punch at a time/.test(S.pick('night_shadow', 'intro', 'lost')[0].text.en)); assert.ok(/lucky win/.test(S.pick('night_shadow', 'intro', 'won')[0].text.en));
   assert.ok(/mitts/.test(S.pick('fight_prep', 'intro', 'lost')[0].text.en));
   const w = g0(); ev(w, 'dream_arrival'); ev(w, 'dream_gym_talk'); ev(w, 'first_brick', 'won');
   assert.equal(F.firstBrick(w), 'won'); assert.equal(F.nextAfter(w,'first_brick'),'clean_gym'); assert.ok(/Beat Brick on the first day/.test(F.journal(w).find(j => j.id === 'first_brick').text));

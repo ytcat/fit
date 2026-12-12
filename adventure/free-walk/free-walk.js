@@ -23,7 +23,7 @@
  * World: metres, x east, z south, y up. */
 (() => {
   'use strict';
-  const MAP_SRC = './adventure/gloryland-map.js?v=20261206APPLEMEM';
+  const MAP_SRC = './adventure/gloryland-map.js?v=20261211CH1INTEGRATED1';
   const Core = () => window.FreeWalkCore;
   const STORY_IDS = ['bruno', 'market_stall', 'otto', 'docks_quay', 'kai_tent'];
   const PLACE_IDS = ['oldtown', 'market', 'docks', 'downtown', 'neon', 'dome', 'hill', 'tech', 'fair', 'cove', 'fort'];
@@ -42,7 +42,7 @@
     const S=T.S;
     return z<a.frontZ*S+margin && Math.hypot(x-a.x*S,z-a.z*S)<a.radius*S+margin;
   }
-  let run = null, loader = null;
+  let run = null;
 
   const app = () => window.app, engine = () => window.app?.engine, game = () => window.ringfighterGame;
   const lang = () => Core().langOf(app()?.lang);
@@ -50,11 +50,11 @@
   const placeName = id => { const p = window.AdventureUI?.places?.[id]; return p ? (p.name[lang()] || p.name.en) : t('outskirts'); };
   const targetName = id => STORY_IDS.includes(id) ? t(id) : placeName(id);
   function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) { n.textContent = text; n.dir = 'auto'; } return n; }
-  function loadMap() {
-    if (window.GlorylandMap?.build) return Promise.resolve();
-    if (loader) return loader;
-    loader = new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = MAP_SRC; s.onload = () => resolve(); s.onerror = () => { loader = null; reject(Error('map script')); }; document.head.append(s); });
-    return loader;
+  async function loadMap() {
+    // Shared with StorySets and the background model preparation. A failed
+    // script can't poison the city with its own unbounded duplicate request.
+    if (!window.GlorylandMap?.kit || typeof window.GlorylandMap.build !== 'function') await window.StorySets?.ready?.();
+    if (!window.GlorylandMap?.kit || typeof window.GlorylandMap.build !== 'function') throw Error('city map unavailable');
   }
   const profileId = () => { try { return game()?.store?.current?.()?.id || window.app?.engine?.career?.store?.current?.()?.id || null; } catch { return null; } };
   const read = k => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -338,22 +338,50 @@
   }
 
   const contextLost = renderer => renderer?.getContext?.()?.isContextLost?.() === true;
-  function waitForGraphics(renderer) {
+  function waitForGraphics(renderer, patience = 1600) {
     if (!contextLost(renderer)) return Promise.resolve(true);
     const canvas = renderer.domElement;
     return new Promise(resolve => {
       const finish = () => { clearTimeout(timer); canvas.removeEventListener('webglcontextrestored', finish); resolve(!contextLost(renderer)); };
-      const timer = setTimeout(finish, 1600);
+      const timer = setTimeout(finish, patience);
       canvas.addEventListener('webglcontextrestored', finish, { once: true });
       if (!contextLost(renderer)) finish();
     });
   }
+  // The staged town can abandon its GPU warm-up when a context is lost.
+  // Keep the same route, overlay and profile while one replacement warms.
+  // Normal load failures still belong to the caller's existing fallback.
+  async function warmStreet(R, renderer, tryTown, current, restore = waitForGraphics) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (!current()) return false;
+      const epoch = R.graphicsEpoch;
+      const wasLost = R.lost || contextLost(renderer);
+      const ready = !wasLost && await tryTown(attempt > 0);
+      if (!current()) return false;
+      const interrupted = wasLost || R.graphicsEpoch !== epoch || R.lost || contextLost(renderer);
+      if (ready && !interrupted) return true;
+      if (!interrupted || attempt || !await restore(renderer, 3500) || !current() || contextLost(renderer)) return false;
+      R.lost = false;
+    }
+    return false;
+  }
+  const RETRY_STARTUP = Symbol('retryCityStartup');
   async function open(opts = {}) {
+    const id = profileId();
+    // An explicit Retry replaces a partially built view without growing a
+    // pending chain of calls or restarting for a different signed-in player.
+    for (;;) {
+      const result = await openCity(opts);
+      if (result !== RETRY_STARTUP) return result;
+      if (profileId() !== id) return false;
+    }
+  }
+  async function openCity(opts) {
     if (run) return true;
     const e = engine(), C = Core(), id = profileId();
     if (!e?.renderer || !e.coach?.root || !window.FreeWalkTown || !C || e.fightIQDemo || window.StoryScenes?.playing) return false;
     if (!id) { game()?.home?.(); return false; }
-    if ((opts.walk === 'fair_kai' || opts.walk === 'fair_back_gym' || opts.arrivalStart || opts.arrivalReplay || opts.fromGymFight || opts.resumePaidBag || opts.marketReturn) && contextLost(e.renderer)) {
+    if ((opts.walk === 'fair_kai' || opts.walk === 'fair_back_gym' || opts.arrivalStart || opts.arrivalReplay || opts.fromGymFight || opts.resumePaidBag || opts.marketReturn || opts.storyReturn) && contextLost(e.renderer)) {
       if (!await waitForGraphics(e.renderer) || run || profileId() !== id || e.fightIQDemo || window.StoryScenes?.playing) return false;
     }
     const plan = opts.arrivalReplay ? { time: 'morning', target: null, walk: null, done: false } : storyPlan();
@@ -462,10 +490,31 @@
     const percent = el('span', 'fw-town-percent gotr-loading-percent'); percent.setAttribute('aria-hidden', 'true');
     meter.append(progress, percent);
     R.waitArt=window.GOTRLoadingGloves?.mount(notice);
-    notice.append(noticeTitle, meter);
+    const mapActions = el('div', 'fw-map-recovery'), mapRetry = el('button', 'fw-map-retry', t('mapRetry')), mapBack = el('button', 'fw-map-back', t('mapBack'));
+    mapActions.hidden = true; mapRetry.type = mapBack.type = 'button';
+    mapRetry.onclick = () => { if (!R.lost) R.resolveMapRecovery?.(true); };
+    function backToMainMenu() {
+      if (run !== R || R.closed) return;
+      close('quiet');
+      window.gotrBoot?.adventure?.(null);
+      window.GameMainMenu?.show();
+    }
+    mapBack.onclick = backToMainMenu;
+    mapActions.append(mapRetry, mapBack); notice.append(noticeTitle, meter, mapActions);
+    function waitMapRecovery(kind = 'mapUnavailable') {
+      return new Promise(resolve => {
+        R.recoveryKind = kind;
+        R.resolveMapRecovery = retry => {
+          R.resolveMapRecovery = null; R.recoveryKind = null; mapActions.hidden = true; resolve(retry);
+        };
+        if (R.lost) { paintNotice('lost'); mapBack.focus({ preventScroll: true }); }
+        else { paintNotice(kind); mapRetry.focus({ preventScroll: true }); }
+      });
+    }
+
     const loadingTitle=()=>window.GOTRLoadingGloves?.title()||t('loading');
     const noticeText=kind=>kind==='loading'?loadingTitle():t(kind);
-    function hideNotice(){notice.hidden=true;R.waitArt?.setActive(false);}
+    function hideNotice(){notice.hidden=true;mapActions.hidden=true;R.waitArt?.setActive(false);}
     let noticeKind, noticePct = null;
     function paintNotice(kind, value = null) {
       if (noticeKind !== kind || notice.hidden) {
@@ -475,6 +524,11 @@
         notice.classList.toggle('gotr-loading-card',kind==='loading');
         if(kind!=='loading')R.waitArt?.setActive(false);
       }
+      // If the graphics context goes away over these actions, keep a
+      // touch-visible exit even on phones with no Escape key.
+      const canChooseRetry = kind === 'mapUnavailable' || kind === 'cityUnavailable';
+      mapActions.hidden = !canChooseRetry && !(kind === 'lost' && R.resolveMapRecovery);
+      mapRetry.hidden = !canChooseRetry;
       if (kind !== 'loading') return;
       R.waitArt?.setActive(true);
       progress.setAttribute('aria-label', loadingTitle());
@@ -549,7 +603,7 @@
     R.heard=new Set();
     d.append(host, viewTools, nav, routeHelp, pad, keysHint, lookPad, shop, back, thought, fairGate, fade, notice); document.body.append(d);
     d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.focus({ preventScroll: true });
-    d.addEventListener('cancel', ev => { ev.preventDefault(); if(R.fairChoiceOpen)answerFairChoice(false);else if(R.cityMap)hideCityMap(true);else close('map'); });
+    d.addEventListener('cancel', ev => { ev.preventDefault(); if(R.mysteryOpen)R.mystery?.close();else if(R.fairChoiceOpen)answerFairChoice(false);else if(R.cityMap)hideCityMap(true);else if(R.resolveMapRecovery)backToMainMenu();else close('map'); });
     Object.assign(R, { d, host, goal, nav, arrow, dist, back, notice, fade, stick, thumb, glow, pad });
     // the player's language can change while walking (or be applied after a resumed walk opened at boot): every line follows it
     R.relabel = () => {
@@ -559,6 +613,7 @@
       updateGoal();paintRouteHelp();labelThought();gateLabels();R.updateStreetSkip();R.cityMap?.paint();
       if (!notice.hidden) {
         noticeTitle.textContent = noticeText(noticeKind);
+        mapRetry.textContent = t('mapRetry'); mapBack.textContent = t('mapBack');
         progress.setAttribute('aria-label', loadingTitle());
       } R.zone = ''; R.last.hud = -1; R.last.guide = -1;
     };
@@ -572,6 +627,7 @@
       updateGoal();ring();
       if(R.town&&!R.busy)guide(performance.now());
     }
+    R.resumeMysteryRoute=()=>{R.manualFinished=false;R.prevD=null;resetRoute();save();};
     function hideCityMap(focus) {
       if(!R.cityMap)return;
       R.cityMap.close();R.cityMap=null;delete d.dataset.map;window.gotrBoot?.checkpoint?.(null);
@@ -588,7 +644,7 @@
       const target=saved.id==='fair' ? R.town.targets.fair || saved.target : saved.target;
       if(Math.hypot(R.s.x-target.x,R.s.z-target.z)<=1.65&&window.FreeWalkNav.visible(R.town.grid,R.s,target))return;
       const restored=cityPlanner().find(R.s,target,{snap:0});
-      if(restored)R.userNav={...restored,id:saved.id,story:false,requested:target};
+      if(restored)R.userNav={...restored,id:saved.id,story:false,requested:target,mystery:!!R.mystery?.isWaypoint(saved.id,target)};
     }
     function openCityMap(preset=null) {
       if(R.fairChoiceOpen||R.fairAccepted&&R.pavilionView||R.maze?.active||R.maze?.pending||R.arcade?.active||R.arcade?.busy||R.cityMap||!R.s||!R.town)return;
@@ -647,7 +703,7 @@
         Object.assign(R.s,{...at,ry:heading,walking:false});
         R.turn=heading;R.camVX=R.camVZ=0;R.groundY=T.grid.height(at.x,at.z);
         R.yaw=R.camYaw=openYaw(T,R.s,heading+Math.PI);
-        R.userNav=nearby?{...route,...nearby,story:false,step:null}:null;
+        R.userNav=nearby?{...route,...nearby,story:false,step:null,mystery:!!R.mystery?.isWaypoint(route.id,route.target)}:null;
         R.manualFinished=false;R.prevD=null;
         if(R.routeHelp)R.routeHelp.hidden=true;
         hideCityMap(true);place(true);resetRoute();save();
@@ -661,7 +717,7 @@
         metres:n=>t('metres',{n}),label:targetName,nextMission,direct:['fair_kai','fair_back_gym'].includes(plan.step)?null:goDirect,
         go:route=>{
           if(route.story){const next=nextMission();if(!next||route.id!==next.id||route.step!==next.step)return;}
-          R.userNav=route;R.manualFinished=false;R.prevD=null;
+          R.userNav={...route,mystery:!route.story&&!!R.mystery?.isWaypoint(route.id,route.target)};R.manualFinished=false;R.prevD=null;
           hideCityMap(true);resetRoute();save();if(!R.arrived)showRouteHelp();
         },
         close:()=>hideCityMap(true),
@@ -669,7 +725,7 @@
       }});
       if(!city){window.gotrBoot?.checkpoint?.(null);return;}
       R.cityMap=city;d.dataset.map='on';d.append(city.box);city.paint();city.focus();
-      const at=preset?.story?nextMission():preset?.id?mapTarget(preset.id):preset;
+      const at=preset?.story?nextMission():Number.isFinite(preset?.x)?preset:preset?.id?mapTarget(preset.id):preset;
       if(at&&Number.isFinite(at.x)&&Number.isFinite(at.z))city.select(at,preset.id||at.id||null,preset.story?at.step:null);
     }
     // the story ticket: entering the ring of the current step's place opens that step once (re-checked live). A story walk
@@ -679,7 +735,7 @@
     if (!opts.arrivalReplay && live && !live.boss && live.target === R.destination) { R.ticket = tickets().arm(live.target) || (walk || opts.fromGymFight ? { ...live, nonce: null, mem: true } : null); R.prevD = null; }
     // input
     const down = ev => {
-      if(R.cityMap||R.shopOpen||R.arcade?.active||R.fairChoiceOpen)return;
+      if(R.mysteryOpen||R.cityMap||R.shopOpen||R.arcade?.active||R.fairChoiceOpen)return;
       if (R.closed) return;
       const k = ev.code;
       if(k==='KeyF'&&atOtto()){ev.preventDefault();if(!ev.repeat)enterOtto();return;}
@@ -690,6 +746,9 @@
     const up = ev => R.keys.delete(ev.code);
     const release = bindMovement(R, host, pad, stick, thumb, glow, lookPad, lookThumb);
     const blur = () => { R.keys.clear(); release(null, true); setRun(false); };
+    R.mystery=window.CityMystery?.mount({R,tools:actionTools,lang,pause:blur,profile:R.profile,Three:THREE,
+      complete:id=>{const f=window.StoryFlow, g=game()?.store?.game?.(), step=f?.find?.(id);return !!(g&&step&&f.doneOf(g,step));},
+      navigate:(id,point)=>openCityMap(point?{...point,id}: {id})});
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', blur);
     const pause = () => { blur(); save(); };
     const pagehide=()=>{pause();R.maze?.pagehide();R.arcade?.pagehide();};
@@ -733,8 +792,9 @@
     R.oldFit = e.fitCameraToModel; e.fitCameraToModel = () => {};
     if (!e.fightIQDemo) e.fightIQDemo = R.hold = { frame() {} }; // walk-town-look: the arena is not drawn behind the loading cover
     R.camera = new THREE.PerspectiveCamera(FOV, 1, .1, 520);
-    R.onLost = ev => { ev.preventDefault?.(); window.CityAmbience?.mixer.sync(null); blur(); save(); paintNotice('lost'); R.lost = true; };
-    R.onRestored = () => { if (R.closed || !R.lost) return; R.lost = false; if (R.busy) paintNotice('loading'); else hideNotice(); e.lastPoseStamp = null; e.lastRenderStamp = null; window.dispatchEvent(new Event('resize')); };
+    R.graphicsEpoch = 0;
+    R.onLost = ev => { ev.preventDefault?.(); R.graphicsEpoch++; window.CityAmbience?.mixer.sync(null); blur(); save(); paintNotice('lost'); R.lost = true; };
+    R.onRestored = () => { if (R.closed || !R.lost) return; R.lost = false; if (R.resolveMapRecovery) { paintNotice(R.recoveryKind); mapRetry.focus({ preventScroll: true }); } else if (R.busy || R.mapLoading) paintNotice('loading'); else hideNotice(); e.lastPoseStamp = null; e.lastRenderStamp = null; window.dispatchEvent(new Event('resize')); };
     e.renderer.domElement.addEventListener('webglcontextlost', R.onLost);
     e.renderer.domElement.addEventListener('webglcontextrestored', R.onRestored);
     window.dispatchEvent(new Event('resize'));
@@ -743,38 +803,87 @@
     // contact shadow under the Fighter
     { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g2 = cv.getContext('2d'), gr = g2.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(18,13,9,.85)'); gr.addColorStop(.5, 'rgba(18,13,9,.45)'); gr.addColorStop(1, 'rgba(18,13,9,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 64, 64);
       R.blob = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, toneMapped: false })); R.blob.renderOrder = 1; }
-    try { await loadMap(); } catch { return fail(); }
-    if (R.closed) return false;
+    // Normal City entry can stay in the same open view while the player
+    // chooses Retry. Story-driven callers keep their existing fallback and
+    // continuation; a failed network request never acts like a mission Skip.
+    const manualMapRecovery = !opts.walk && !opts.arrivalStart && !opts.arrivalReplay && !opts.fromGymFight && !opts.marketReturn && !opts.storyReturn && !opts.summary;
+    for (;;) {
+      if (R.closed || run !== R) return false;
+      if (profileId() !== R.profile) { close('quiet'); return false; }
+      R.mapLoading = true;
+      if (!R.lost) paintNotice('loading');
+      try { await loadMap(); break; }
+      catch {
+        R.mapLoading = false;
+        if (R.closed || run !== R) return false;
+        if (profileId() !== R.profile) { close('quiet'); return false; }
+        if (!manualMapRecovery) return fail();
+        if (!await waitMapRecovery()) return false;
+      } finally { R.mapLoading = false; }
+    }
+    if (R.closed || run !== R) return false;
+    if (profileId() !== R.profile) { close('quiet'); return false; }
+
     const ok = await buildTown();
-    if (!ok || R.lost || contextLost(e.renderer)) return fail();
+    if (!ok || R.lost || contextLost(e.renderer)) {
+      if (R.closed || run !== R) return false;
+      if (profileId() !== id) { close('quiet'); return false; }
+      if (!manualMapRecovery) return fail();
+      // Keep input and autosave paused. A failed first frame can already own
+      // the rig, scene, canvas, and venue objects. A retry must tear those
+      // down, not rebuild over them or save their provisional spawn.
+      R.busy = true; viewTools.inert = true;
+      fade.classList.add('active');
+      if (!await waitMapRecovery('cityUnavailable') || R.closed || run !== R) return false;
+      if (profileId() !== id) { close('quiet'); return false; }
+      close('quiet');
+      return run !== R ? RETRY_STARTUP : false;
+    }
     R.frame = frame; e.fightIQDemo = R;
     if(opts.navigation)openCityMap(opts.navigation);else window.gotrBoot?.checkpoint?.(null);
     if (walk) walkWrite({ step: walk.step, phase: 'walk', open: true, x: R.s.x, z: R.s.z, ry: R.s.ry });
     return true;
 
-    // A story walk that cannot start leaves nothing open: the story goes on without it (the caller's direct transition).
-    function fail() { if (R.closed) return false; if (opts.walk || walk || opts.arrivalStart || opts.arrivalReplay || opts.fromGymFight || opts.marketReturn) { close('quiet'); return false; } paintNotice('failed'); fade.classList.remove('active'); return false; }
+    // An automatic return must release a failed City before its caller
+    // retries or shows the original result. Manual City entry keeps its notice.
+    function fail() {
+      if (R.closed) return false;
+      if (opts.walk || walk || opts.arrivalStart || opts.arrivalReplay || opts.fromGymFight || opts.marketReturn || opts.storyReturn) {
+        close('quiet'); return false;
+      }
+      paintNotice('failed'); fade.classList.remove('active'); return false;
+    }
     async function buildTown() {
       R.busy = true; fade.classList.add('active'); notice.hidden = false; paintNotice('loading'); clear();
       await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
       if (R.closed) return false;
-      const prev = R.town; leavePavilion(R); R.arcade?.dispose();R.arcade=null;R.town = null;
+      const prev = R.town; R.mystery?.unbind(); leavePavilion(R); R.arcade?.dispose();R.arcade=null;R.town = null;
       let pending = null;
-      const discard = () => { if (pending) try { (pending.destroy || pending.dispose).call(pending); } catch (error) { console.warn('walk startup cleanup', error); } };
+      const discard = () => { const town = pending; pending = null; if (town) try { (town.destroy || town.dispose).call(town); } catch (error) { console.warn('walk startup cleanup', error); } };
       try {
         if (prev) { dropCarry(); prev.scene.remove(c.root, R.blob); if (R.ringMesh) prev.scene.remove(R.ringMesh); prev.dispose(); }
-        const t0 = performance.now();
-        // walk-town-look: the films' street kit and models (never longer than 4 s from the open: a later open has them cached), the build, then the GPU warm-up in slices;
-        // the cover shows how far it got
-        const say = f => { if (!R.closed && !R.lost) paintNotice('loading', f); };
-        await window.FreeWalkTown.prepare?.(4000, f => say(f * .3));
-        if (R.closed) return false;
-        say(.3); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
-        if (R.closed || R.lost || contextLost(e.renderer)) return false;
-        pending = window.FreeWalkTown.build({ renderer: e.renderer, time: R.opts.look || R.time, quality: R.opts.quality === 'low' || lowTier() ? 'low' : 'high', lang: lang(), defer: true });
-        R.buildMs = Math.round(performance.now() - t0);
-        say(.4); const ready = await pending.ready?.(f => say(.4 + f * .54), () => !R.closed && !R.lost && !contextLost(e.renderer));
-        if (ready === false || R.closed || R.lost || contextLost(e.renderer)) { discard(); return false; }
+        const current = () => run === R && !R.closed && profileId() === R.profile;
+        const ok = await warmStreet(R, e.renderer, async recovering => {
+          discard();
+          const t0 = performance.now(), epoch = R.graphicsEpoch;
+          const say = f => { if (current() && !R.lost) paintNotice('loading', f); };
+          await window.FreeWalkTown.prepare?.(4000, f => say(f * .3));
+          if (!current()) return false;
+          say(.3); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+          if (!current() || R.lost || contextLost(e.renderer)) return false;
+          try {
+            pending = window.FreeWalkTown.build({ renderer: e.renderer, time: R.opts.look || R.time, quality: recovering || R.opts.quality === 'low' || lowTier() ? 'low' : 'high', lang: lang(), defer: true });
+            R.buildMs = Math.round(performance.now() - t0);
+            say(.4);
+            return await pending.ready?.(f => say(.4 + f * .54), () => current() && !R.lost && !contextLost(e.renderer)) !== false;
+          } catch (error) {
+            if (R.graphicsEpoch === epoch && !R.lost && !contextLost(e.renderer)) throw error;
+            return false;
+          } finally {
+            if (!current() || R.lost || contextLost(e.renderer)) discard();
+          }
+        }, current);
+        if (!ok) { discard(); return false; }
         R.town = pending; pending = null;
       } catch (x) { discard(); console.warn('free walk', x); R.town = null; R.busy = false; return false; } // the map button still leaves cleanly
       const town = R.town;
@@ -811,6 +920,7 @@
           zoomButtons(); if (R.center) place(true,1/60,resumeYaw); return true;
         }
       });
+      R.mystery?.bind(town);
       if(firstBuild){restoreWaypoint();updateGoal();}
       R.arcade = window.FairArcadeEntry?.mount({
         host:d,town,store:game()?.store,lang,position:()=>R.s,
@@ -1069,7 +1179,7 @@
       const id=next?.id??null;
       if(id!==existing.activeCaption){
         existing.activeCaption=id;
-        if(next)R.showThought?.('fair_'+id,next.copy);
+        if(next)R.showThought?.('fair_'+id,id==='trophiesA'&&R.mystery?.has('medal')?'fair_medalCompareLine':next.copy);
         else if(R.thoughtBeat?.id.startsWith('fair_'))R.hideThought?.();
       }
       return;
@@ -1324,6 +1434,7 @@
       if(R.routeHelp)R.routeHelp.hidden=true;
       arrowTo(R,null);R.dist.textContent=t('arrived');
       if(!P.story){
+        if(P.mystery){R.userNav=null;R.resumeMysteryRoute?.();return;}
         // A completed personal waypoint stays complete if the player walks
         // away again. Don't silently bring back the previous mission arrow.
         if(fairStory(R)){R.userNav=null;resetRoute();save();return;}
@@ -1374,7 +1485,7 @@
     R.showThought(next.id,next.copy);
   }
   function guide(ms) {
-    run?.updateOtto?.();run?.updateStreetSkip?.();
+    run?.updateOtto?.();run?.updateStreetSkip?.();run?.mystery?.tick();
     const R = run, town = R.town, at = R.destination && town.targets[R.destination], C = Core();
     if(R.userNav){manualGuide(R,ms);return;}
     if(R.manualFinished)return;
@@ -1429,7 +1540,7 @@
   /** One step of the walk (input, movement, traffic, people, the Fighter's pose, the camera, the HUD). QA calls it without a render. */
   function step(dt, ms, pose) {
     const R = run, C = Core(), town = R.town;
-    if(R.cityMap||R.shopOpen||R.arcade?.active||R.fairChoiceOpen)return;
+    if(R.mysteryOpen||R.cityMap||R.shopOpen||R.arcade?.active||R.fairChoiceOpen)return;
     {
       const K = R.keys, fixedAtFrameStart=!!lockedView(R);
       if (!fixedAtFrameStart) stepLookStick(R,dt);
@@ -1517,7 +1628,7 @@
     if(R.maze&&!R.maze.leave())return;
     if(R.shopOpen){game()?.close?.();R.shopOpen=false;}
     window.CityAmbience?.mixer.sync(null);
-    leavePavilion(R); R.waitArt?.dispose(); R.closed = true; save(); run = null;
+    R.mystery?.destroy();leavePavilion(R); R.waitArt?.dispose(); R.closed = true; R.resolveMapRecovery?.(false); save(); run = null;
     const e = R.e, c = R.rig;
     try {
       if (e.fightIQDemo === R || (R.hold && e.fightIQDemo === R.hold)) e.fightIQDemo = null;
@@ -1544,7 +1655,7 @@
     if (R.ticket && !R.ticket.mem) tickets().cancel(R.ticket.nonce);
     paintEntry();
     if (how === 'quiet') return;
-    if ((how === 'at-gym' || (how === 'quest' && ['dream_gym_talk','market_robber','bag_drill','docks_fight','advanced_training','fair_kai','fair_back_gym'].includes(ticket?.step))) && ticket) {
+    if ((how === 'at-gym' || (how === 'quest' && ['dream_gym_talk','market_robber','buy_heavy_bag','bag_drill','docks_fight','advanced_training','fair_kai','fair_back_gym'].includes(ticket?.step))) && ticket) {
       // Already at the physical venue; do not allocate a second map or let
       // its automatic story callbacks bypass the arriving player's prelude.
       if(window.AdventureOldTown?.startFromStreet?.(ticket))return;
@@ -1606,5 +1717,5 @@
   }
   const boot = () => { mountEntry(); fromHash(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();
-  window.FreeWalk = { open, close, storyDestination, storyNow, storyWalk, storyArrived, lateVenueAtSavedPosition, marketArrived, storyPlan, willWalk, arrive, available, busy, tickets, snapshot, qa: { walk: qaWalk, set yaw(v) { if (run) { run.yaw = v; run.camYaw = v; } }, view() { if (!run?.town) return null; const g = run.town.grid, s = run.s, y = g.height(s.x, s.z); let best = 0, bd = -1; for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; let d = 0; while (d < 80 && g.top(s.x - Math.sin(a) * (d + 1), s.z - Math.cos(a) * (d + 1)) < y + 2.5) d++; if (d > bd) { bd = d; best = a; } } run.yaw = run.camYaw = best; return { yaw: best, open: bd }; }, teleport(x, z) { if (run?.town?.grid.allowed(x, z)) { run.s.x = x; run.s.z = z; return true; } return false; }, get town() { return run?.town || null; }, get camera() { return run?.camera || null; } }, get playing() { return !!run; }, STORY_IDS, PLACE_IDS, MAP_SRC };
+  window.FreeWalk = { open, close, storyDestination, storyNow, storyWalk, storyArrived, lateVenueAtSavedPosition, marketArrived, storyPlan, willWalk, arrive, available, busy, tickets, snapshot, qa: { walk: qaWalk, set yaw(v) { if (run) { run.yaw = v; run.camYaw = v; } }, view() { if (!run?.town) return null; const g = run.town.grid, s = run.s, y = g.height(s.x, s.z); let best = 0, bd = -1; for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; let d = 0; while (d < 80 && g.top(s.x - Math.sin(a) * (d + 1), s.z - Math.cos(a) * (d + 1)) < y + 2.5) d++; if (d > bd) { bd = d; best = a; } } run.yaw = run.camYaw = best; return { yaw: best, open: bd }; }, teleport(x, z) { if (run?.town?.grid.allowed(x, z)) { run.s.x = x; run.s.z = z; return true; } return false; }, get town() { return run?.town || null; }, get mysteryAnchors() { return run?.mystery?.anchors || {}; }, get camera() { return run?.camera || null; } }, get playing() { return !!run; }, STORY_IDS, PLACE_IDS, MAP_SRC };
 })();

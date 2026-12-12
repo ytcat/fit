@@ -39,23 +39,30 @@
       const height = (e.adultHeight ? e.adultHeight / 1.76 : (e.scale ?? 1)) * v.height;
       return {...e, key, who, h, worldHeight: height, x: e.x, y: e.y ?? 0, z: e.z, yaw: e.yaw ?? 0, w: v.wide, species: info.animal};
     });
-    const crowd = TC.crowd(all.map(e => ({who: e.who, x: e.x, y: e.y, z: e.z, ry: e.yaw, h: e.worldHeight, w: e.w})), {name: 'Venue attendant cards'});
-    crowd.traverse(o => { o.userData.fwSolid = false; o.castShadow = false; }); group.add(crowd);
-    const world = new THREE.Vector3(); let rendered = all.length, lastLayout = -Infinity;
+    let crowd=null;
+    const addCrowd=()=>{
+      crowd=TC.crowd(all.map(e => ({who:e.who,x:e.x,y:e.y,z:e.z,ry:e.yaw,h:e.worldHeight,w:e.w})),{name:'Venue attendant cards'});
+      crowd.traverse(o => {o.userData.fwSolid=false;o.castShadow=false;}); group.add(crowd);
+    };
+    const clearCrowd=()=>{if(crowd){crowd.parent?.remove(crowd);crowd.userData.dispose();crowd=null;}};
+    const world = new THREE.Vector3(); let rendered = 0, lastLayout = -Infinity;
     function update(p, camera, t = performance.now() / 1000) {
       if (!p || (t - lastLayout < .2 && t >= lastLayout)) return; lastLayout = t; parent.updateWorldMatrix(true, false);
-      rendered = all.filter(e => Math.hypot(world.set(e.x, e.y, e.z).applyMatrix4(parent.matrixWorld).x - p.x, world.z - p.z) < 68).length;
-      group.visible = rendered > 0;
+      const distances=all.map(e=>{world.set(e.x,e.y,e.z).applyMatrix4(parent.matrixWorld);return Math.hypot(world.x-p.x,world.z-p.z);});
+      rendered=distances.filter(d=>d<68).length;
+      if(rendered&&!crowd)addCrowd();
+      else if(crowd&&distances.every(d=>d>87))clearCrowd();
+      group.visible=rendered>0;
     }
-    const stats = () => ({placed: all.length, rendered, animated: 0, animationCap: 0, staticBatches: crowd.children.length - 1, rigPool: 0,
-      species: [...new Set(all.map(e => e.species))], ids: all.map(e => e.id), cards: all.map(e => e.who)});
-    const dispose = () => { group.parent?.remove(group); crowd.userData.dispose(); };
+    const stats = () => ({placed: all.length, rendered, animated:0,animationCap:0,staticBatches:new Set(all.map(e=>e.who)).size,rigPool:0,
+      species:[...new Set(all.map(e=>e.species))],ids:all.map(e=>e.id),cards:all.map(e=>e.who)});
+    const dispose=()=>{group.parent?.remove(group);clearCrowd();};
     group.userData.stats = stats; group.userData.update = update;
     group.userData.anchors = all.map(({id, x, y, z, yaw, key, worldHeight}) => ({id, x, y, z, yaw, key, worldHeight}));
     return {group, update, stats, dispose};
   }
   function mount(parent, entries, {tier='high'}={}) {
-    const TC = window.TownCrew?.complete ? window.TownCrew : null;
+    const TC = tier !== 'low' && window.TownCrew?.complete ? window.TownCrew : null;
     if (TC && entries.length) return mountCards(TC, parent, entries);
     if (!window.DogWalker?.person || !window.ArenaSets?.spectators || !entries.length) return null;
     const T = THREE, low = tier === 'low', group = new T.Group(), byLook = new Map(), owned = [], matrix = new T.Matrix4(), q = new T.Quaternion(), E = new T.Euler(), scale = new T.Vector3(), world = new T.Vector3(), invisible = new T.Matrix4().makeScale(0,0,0);

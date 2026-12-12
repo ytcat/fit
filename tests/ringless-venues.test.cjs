@@ -43,17 +43,35 @@ for(const id of [...sets.ids,'default','neon_strip']){
  if(ringless){
   // A loose circle of standing people close round the fighters: crowd meshes with many vertices 2.6-4.4 m from the centre, all round.
   const set=e.world.arena.children.find(n=>n.userData.arenaSet),angles=new Set();let close=0;const v=new THREE.Vector3();
-  // The Docks crowd is dock-crew.js picture cards (4 vertices on each worker's feet): there, count people instead of vertices.
+  // Both Docks workers and TownCrew human-shaped cards use four vertices
+  // per person at the feet. Count either only when the atlas-backed mesh is
+  // ready; otherwise require the original geometry. Ignore sector culling
+  // here: this checks placement around the whole ring, not one camera angle.
   let people=0;
-  set.traverse(n=>{if(!n.isMesh)return;const crew=n.userData.dockCrew&&/^Arena set crew [ab]\d$/.test(n.name);if(!crew&&!/^Arena set [ab]\d$/.test(n.name))return;const p=n.geometry.attributes.position;for(let i=0;i<p.count;i+=crew?4:9){v.fromBufferAttribute(p,i);const r=Math.hypot(v.x,v.z);if(r>2.6&&r<4.4&&(crew||v.y>.3)){if(crew)people++;else close++;angles.add(Math.floor((Math.atan2(v.x,v.z)+Math.PI)/(Math.PI/6)));}}});
-  assert.ok(close>500||people>=24,id+' close crowd '+close+' vertices, '+people+' crew');assert.equal(angles.size,12,id+' crowd all the way round');
+  set.traverse(n=>{
+   if(!n.isMesh||!n.visible)return;
+   const card=n.userData.dockCrew||n.userData.townCrowd;
+   const fallback=n.userData.dockCrewFallback||n.userData.townCrowdFallback;
+   if(!card&&!fallback&&!/^Arena set [ab]\d$/.test(n.name))return;
+   if(card)assert.ok(n.material.userData.ready&&n.geometry.attributes.position.count%4===0,id+' visible crowd atlas and card layout');
+   const p=n.geometry.attributes.position;
+   for(let i=0;i<p.count;i+=card?4:9){
+    v.fromBufferAttribute(p,i);const r=Math.hypot(v.x,v.z);
+    if(r>2.6&&r<4.4&&(card||v.y>.3)){
+     if(card)people++;else close++;
+     angles.add(Math.floor((Math.atan2(v.x,v.z)+Math.PI)/(Math.PI/6)));
+    }
+   }
+  });
+  assert.ok(close>500||people>=24,id+' close crowd '+close+' vertices, '+people+' cards');
+  assert.equal(angles.size,12,id+' crowd all the way round');
   // The bout runs with its own limits: both fighters stay inside the floor circle (radius 2.3), the HUD count works.
   let far=0,t=0;const m=view.match;
   for(let i=0;i<60*24;i++){t=i/60;e.animTime=t;e.arena.update(t,'fight','one_two');if(i%6===0)frame();for(const c of fighters){const p=c.root.position;far=Math.max(far,Math.hypot(p.x,p.z));}if(m.phase==='ceremony')break;}
   assert.ok(far>.3&&far<2.0,id+' fighters inside the circle: '+far.toFixed(2));
   for(const part of view.ring.children)assert.equal(shown(part),false,id+' ring stays hidden through the bout');assert.equal(shown(view.referee.root),false);
   for(const c of fighters)for(const g of gloves(c))assert.equal(shown(g),false,id+' no gloves through the bout');
-  console.log(`PASS ${id}: no ring, no referee, bare hands (${R.outfitFor(id)}), ${close} crowd points close round, fighters within ${far.toFixed(2)} m`);
+  console.log(`PASS ${id}: no ring, no referee, bare hands (${R.outfitFor(id)}), ${close} geometry samples, ${people} atlas people close round, fighters within ${far.toFixed(2)} m`);
  }else console.log(`PASS ${id}: ring, ropes, posts and referee shown; gloves on`);
 }
 // Leaving a ringless venue mid-fight puts the ring, the referee and the kit back; a new fight in a ringless venue is dressed again.

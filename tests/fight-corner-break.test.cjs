@@ -71,9 +71,24 @@ function toRest(view,m,start){let t=start;while(m.phase!=='rest'&&t<start+60){ar
 }
 { // the stools stand in the corners of their colour, seen from the arena (the cast is mirrored)
  const {view,m}=bout({rounds:2,roundSeconds:2,restSeconds:20});let t=toRest(view,m,0);while(view.corner.n<6)arena.update(t+=1/30,'fight','one_two');
- const pads=[];view.ring.traverse(o=>{if(o.isMesh&&o.geometry.type==='BoxGeometry'&&o.geometry.parameters.width===.13)pads.push(o);});
- for(const [actor,hex] of [['lion',0x973d38],['rabbit',0x315d91]]){const stool=view.corner.props[actor].stool.getWorldPosition(V()),near=pads.reduce((a,b)=>a.getWorldPosition(V()).distanceTo(stool)<b.getWorldPosition(V()).distanceTo(stool)?a:b);
-  assert.equal(near.material.color.getHex(),hex,actor+' stool in the corner of its colour');assert.ok(near.getWorldPosition(V()).setY(0).distanceTo(stool.setY(0))<.7);}
+ // The coloured padding is now a single vertex-coloured mesh, not a
+ // separate BoxGeometry per band. Still check the actual world-space
+ // relationship of each mirrored stool to its visible corner colour.
+ const pads=view.ring.getObjectByName('Boxing ring padded corner fittings');
+ const posts=view.ring.children.filter(n=>n.userData.ringPost),{position,color}=pads.geometry.attributes;
+ assert.equal(posts.length,4);assert.ok(pads.material.vertexColors);
+ for(const [actor,hex] of [['lion',0x9e393a],['rabbit',0x3c73a8]]){
+  const stool=view.corner.props[actor].stool.getWorldPosition(V()).setY(0);
+  const nearest=posts.map(p=>p.getWorldPosition(V()).setY(0)).sort((a,b)=>a.distanceTo(stool)-b.distanceTo(stool))[0];
+  assert.ok(nearest.distanceTo(stool)<.7,actor+' stool sits in the corner');
+  const post=pads.worldToLocal(nearest),expected=new THREE.Color(hex),shown=[];
+  for(let i=0;i<position.count;i++){
+   if(Math.abs(position.getY(i)-.391)<1e-5&&Math.hypot(position.getX(i)-post.x,position.getZ(i)-post.z)<.10)shown.push(i);
+  }
+  assert.equal(shown.length,8,actor+' has one visible padded vinyl band at the nearest post');
+  assert.ok(shown.every(i=>Math.abs(color.getX(i)-expected.r)<1e-6&&Math.abs(color.getY(i)-expected.g)<1e-6&&Math.abs(color.getZ(i)-expected.b)<1e-6),
+   actor+' stool remains in the visually matching corner');
+ }
  arena.setTarget('none');assert.equal(coach.root.parent,e.scene,'the rig goes back after the bout');
 }
 console.log('PASS corner break: order and timing, sitting on the stool, props cleared before the bell, seamless bell, short break, skip, one-round bouts, corner colours with the mirrored cast');

@@ -542,7 +542,17 @@ const matchCrocBody=function(rig,donor){
  // Matched on the approved rear-neck preview. This keeps the exact approved Docks appearance in the app.
  const PALETTE=Object.freeze({"tone":[0.07686274509803921,0.06274509803921569,0.03764705882352941],"headY":0.09652329411764705,"bodyY":0.06393443137254902});
  let cached=null, pending=null;
+ // Reduced city graphics should carry through the Docks handoff. Keep the
+ // built-in animated Rourke rather than starting the optional donor fetch
+ // and per-frame skin graft on a device already using the reduced tier.
+ function reducedGraphics(){
+   const search=window.location?.search||'';
+   if (/[?&]gfx=high(?:&|$)/.test(search)) return false;
+   const memory=window.navigator?.deviceMemory;
+   return /[?&]gfx=low(?:&|$)/.test(search) || (Number.isFinite(memory) && memory>0 && memory<4);
+ }
  function prepare(){
+   if(reducedGraphics())return Promise.resolve(null);
    if(cached)return Promise.resolve(cached);
    if(!pending&&window.THREE?.GLTFLoader){
      pending=new THREE.GLTFLoader().loadAsync(URL).then(doc=>(cached=doc)).catch(()=>null).finally(()=>{pending=null;});

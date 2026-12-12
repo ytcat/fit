@@ -4,9 +4,14 @@
 (() => {
  const TIP_KEY='gotr-burst-tip';
  const WORDS={
-  en:{burst:'Burst',charging:'Charging',bell:'After bell',down:'Knockdown',round:'Round over',bout:'Bout over',paused:'Paused',ordered:'Ordered',queued:'Queued',active:'Bursting',tip:'Burst ready — tap to unleash',label:'Burst: a fast, hard run of punches. Fills from clean hits, defences and time; leaves you open for a moment',ready:'Burst ready'},
-  he:{burst:'Burst',charging:'נטען',bell:'אחרי הפעמון',down:'נוקדאון',round:'הסיבוב נגמר',bout:'הקרב נגמר',paused:'מושהה',ordered:'ניתנה פקודה',queued:'בתור',active:'פורץ!',tip:'\u2068Burst\u2069 מוכן — הקישו לשחרור',label:'\u2068Burst\u2069: רצף מכות מהיר וחזק. מתמלא ממכות נקיות, הגנות וזמן; משאיר אתכם חשופים לרגע',ready:'\u2068Burst\u2069 מוכן'},
-  ru:{burst:'Burst',charging:'Заряд',bell:'После гонга',down:'Нокдаун',round:'Раунд окончен',bout:'Бой окончен',paused:'Пауза',ordered:'Приказ дан',queued:'В очереди',active:'Burst!',tip:'Burst готов — нажмите, чтобы выпустить',label:'Burst: быстрая сильная серия ударов. Заряжается от чистых попаданий, защиты и времени; после него вы ненадолго открыты',ready:'Burst готов'}
+  en:{burst:'Burst',charging:'Charging',bell:'After bell',down:'Knockdown',round:'Round over',bout:'Bout over',paused:'Paused',ordered:'Ordered',queued:'Queued',active:'Bursting',tip:'Burst ready — four fast jabs',label:'Burst: four rapid jabs. Three clean hits briefly stagger the opponent. You’re open for a moment afterwards.',ready:'Burst ready'},
+  he:{burst:'Burst',charging:'נטען',bell:'אחרי הפעמון',down:'נוקדאון',round:'הסיבוב נגמר',bout:'הקרב נגמר',paused:'מושהה',ordered:'ניתנה פקודה',queued:'בתור',active:'פורץ!',tip:'\u2068Burst\u2069 מוכן — ארבע מכות Jab מהירות',label:'\u2068Burst\u2069: ארבע מכות Jab מהירות. שלוש פגיעות נקיות מהממות את היריב לרגע. בסוף אתם חשופים לזמן קצר.',ready:'\u2068Burst\u2069 מוכן'},
+  ru:{burst:'Burst',charging:'Заряд',bell:'После гонга',down:'Нокдаун',round:'Раунд окончен',bout:'Бой окончен',paused:'Пауза',ordered:'Приказ дан',queued:'В очереди',active:'Burst!',tip:'Burst готов — четыре быстрых джеба',label:'Burst: четыре быстрых джеба. Три чистых попадания ненадолго ошеломляют соперника. После серии защита открыта.',ready:'Burst готов'}
+ };
+ const SIX={
+  en:{tip:'Burst ready: six alternating punches',label:'Burst: six quick punches, alternating hands. The combination adapts to range. Three clean hits briefly stagger the opponent.'},
+  he:{tip:'Burst מוכן: שש מכות לסירוגין',label:'Burst: שש מכות מהירות לסירוגין בשתי הידיים. הרצף משתנה לפי המרחק. שלוש פגיעות נקיות מהממות את היריב לרגע.'},
+  ru:{tip:'Burst готов: шесть ударов поочерёдно',label:'Burst: шесть быстрых ударов поочерёдно обеими руками. Серия зависит от дистанции. Три чистых попадания ненадолго ошеломляют соперника.'}
  };
  const svg=d=>'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+d+'</svg>';
  const ICONS={
@@ -26,13 +31,14 @@
  }
  function boot(){
   const app=window.app,e=app?.engine,stage=document.getElementById('stageContainer');if(!e||!stage)return;
-  const w=()=>WORDS[app.lang]||WORDS.en;
+  const w=()=>WORDS[app.lang]||WORDS.en,details=state=>state?.total===6?(SIX[app.lang]||SIX.en):w();
   const button=document.createElement('button');button.type='button';button.id='burstControl';button.className='burst-control';button.hidden=true;
   const meter=document.createElement('span');meter.className='burst-meter';meter.setAttribute('aria-hidden','true');
-  const caption=document.createElement('span');caption.className='burst-caption';button.append(meter,caption);
+  const caption=document.createElement('span');caption.className='burst-caption';
+  const name=document.createElement('span');name.className='burst-name';name.setAttribute('aria-hidden','true');name.textContent='Burst';button.append(meter,caption,name);
   const tip=document.createElement('div');tip.className='burst-tip';tip.id='burstTip';tip.setAttribute('role','status');tip.hidden=true;
   stage.append(button,tip);
-  let last='',tipAt=null,tipShown=false;try{tipShown=window.localStorage.getItem(TIP_KEY)==='1';}catch{/* Private mode: tip may repeat per session. */}
+  let last='',tipAt=null,tipShown=new Set();
   const match=()=>e.targetMode==='fight'&&e.arena?.mode==='fight'?e.arena.fightView?.match:null;
   const actor=()=>e.player?.actor?.()||(e.coach?.species==='rabbit'?'rabbit':'lion');
   const suspended=()=>!!(e.fightIQDemo||stage.classList.contains('game-preview-live'));
@@ -44,17 +50,17 @@
    for(const n of [document.getElementById('camLock'),document.getElementById('playBtn')]){if(!n||n.offsetParent===null)continue;const r=n.getBoundingClientRect();if(r.width&&r.bottom>br.top-4&&r.top<br.bottom+4&&r.left>br.right)right=Math.min(right,r.left-8);}
    tip.style.left=Math.round(br.right-sr.left+8)+'px';tip.style.bottom=Math.round(sr.bottom-br.bottom)+'px';tip.style.maxWidth=Math.max(120,Math.round(right-br.right-8))+'px';tip.style.minHeight=Math.round(br.height)+'px';
   }
-  function showTip(time){if(tipShown)return;tipShown=true;try{window.localStorage.setItem(TIP_KEY,'1');}catch{/* Not persisted. */}tip.textContent=w().tip;tip.hidden=false;tipAt=time;placeTip();}
+  function showTip(time,state){const key=state?.total===6?TIP_KEY+'-six':TIP_KEY;if(tipShown.has(key))return;tipShown.add(key);try{if(window.localStorage.getItem(key)==='1')return;window.localStorage.setItem(key,'1');}catch{/* Private mode: once in this session. */}tip.textContent=details(state).tip;tip.hidden=false;tipAt=time;placeTip();}
   function paint(){
    const m=match(),state=m&&!suspended()?m.burstState?.(actor()):null,v=view(state,{paused:!e.isPlaying,watch:!e.player?.enabled});
    if(tipAt!=null&&(!v||v.reason!=='ready'&&v.reason!=='paused'||m.time-tipAt>6))hideTip();
    if(tipAt!=null)tip.hidden=v.reason!=='ready';// kept through a pause, shown again on resume
-   const key=v?[v.reason,Math.round(v.fill*50),app.lang,v.icon].join('|'):'hidden';if(key===last)return v;last=key;
+   const key=v?[v.reason,Math.round(v.fill*50),app.lang,v.icon,state.total].join('|'):'hidden';if(key===last)return v;last=key;
    button.hidden=!v;document.body.classList.toggle('burst-visible',!!v);if(!v){hideTip();return v;}
-   const words=w();button.dataset.state=v.reason;button.disabled=!v.enabled;button.style.setProperty('--burst-fill',v.fill.toFixed(3));
+   const words=w(),copy=details(state);button.dataset.state=v.reason;button.disabled=!v.enabled;button.style.setProperty('--burst-fill',v.fill.toFixed(3));
    meter.innerHTML=ICONS[v.icon];caption.textContent=words[v.caption];
-   button.setAttribute('aria-label',(v.enabled?words.ready:words.burst+' · '+words[v.caption]+(v.reason==='charging'?' '+Math.round(v.fill*100)+'%':''))+'. '+words.label);button.title=words.label;
-   if(v.reason==='ready')showTip(m.time);if(!tip.hidden)placeTip();
+   button.setAttribute('aria-label',(v.enabled?words.ready:words.burst+' · '+words[v.caption]+(v.reason==='charging'?' '+Math.round(v.fill*100)+'%':''))+'. '+copy.label);button.title=copy.label;
+   if(v.reason==='ready')showTip(m.time,state);if(!tip.hidden)placeTip();
    return v;
   }
   function press(){
@@ -67,9 +73,9 @@
    if(event.altKey||event.ctrlKey||event.metaKey||event.repeat||event.key?.toLowerCase()!=='b'||document.querySelector('dialog[open]')||/INPUT|TEXTAREA|SELECT|BUTTON/.test(event.target.tagName)||event.target.isContentEditable||button.hidden)return;
    event.preventDefault();press();
   });
-  const setLanguage=app.setLanguage.bind(app);app.setLanguage=lang=>{setLanguage(lang);last='';if(!tip.hidden)tip.textContent=w().tip;paint();};
+  const setLanguage=app.setLanguage.bind(app);app.setLanguage=lang=>{setLanguage(lang);last='';if(!tip.hidden)tip.textContent=details(match()?.burstState?.(actor())).tip;paint();};
   setInterval(paint,100);paint();
-  window.burstControl={paint,press,view:state=>view(state),resetTip(){tipShown=false;try{window.localStorage.removeItem(TIP_KEY);}catch{/* ignore */}}};
+  window.burstControl={paint,press,view:state=>view(state),resetTip(){tipShown.clear();try{window.localStorage.removeItem(TIP_KEY);window.localStorage.removeItem(TIP_KEY+'-six');}catch{/* ignore */}}};
  }
  window.BurstUI={view,WORDS};
  if(typeof document==='undefined')return;

@@ -5,7 +5,8 @@
     ru: { options:'Настройки игры',devMissions:'Миссии DEV',resume:'Продолжить',mainMenu:'Главное меню',restore:'Выбрать сохранение',slot:'Сохранение {n}', back: 'Назад', settings: 'Настройки', language: 'Язык', sound: 'Звук', player: 'Имя игрока', edit: 'Изменить имя', save: 'Сохранить', cancel: 'Отмена', newGame: 'Новая игра', continueGame: 'Продолжить', saves: 'Сохранённая игра', keep: 'Будет создано отдельное сохранение. Текущее приключение останется.', invalid: 'Введите имя, которое ещё не используется.', saveError: 'Не удалось сохранить. Проверьте хранилище браузера.', saved: 'Имя сохранено.', noProfile:'Нет сохранения. Ниже можно импортировать копию.' }
   };
   const languages = { en: 'English', he: 'עברית', ru: 'Русский' };
-  const entries = ['adventure', 'train', 'fight', 'world', 'learn'];
+  // Rivals & Cup and Fight Academy remain implemented but are paused on Home.
+  const entries = ['adventure', 'train', 'fight'];
   const MENU_SELECTION_MS = 1000;
   let dialog = null, view = 'home', pendingChoice = null;
   const career = () => window.app.engine.career;

@@ -18,7 +18,7 @@ assert.ok(T.info('lanky').height > 1.9 && T.info('badger').height < 1.6, 'tall a
 const vs = Array.from({ length: 40 }, (_, n) => T.vary('cop', n)); assert.deepEqual(T.vary('cop', 7), vs[7]);
 assert.ok(vs.every(v => Math.abs(v.height / 1.84 - 1) <= .06 + 1e-9 && Math.abs(v.wide - 1) <= .08 + 1e-9));
 assert.ok(Math.max(...vs.map(v => v.wide)) - Math.min(...vs.map(v => v.wide)) > .1, 'widths spread');
-assert.equal(T.person('cop', { wide: 1.07 }).userData.townCrew.card.material.uniforms.width.value, 1.07);
+const sizeCheck=T.person('cop', { wide: 1.07 });assert.equal(sizeCheck.userData.townCrew.card.material.uniforms.width.value,1.07);sizeCheck.userData.dispose();
 const roles = new Set(T.cast.map(w => T.info(w).role));
 for (const r of ['business', 'parent', 'child', 'teen', 'worker', 'police', 'crook', 'shop', 'market', 'elder', 'athlete']) assert.ok(roles.has(r), 'role ' + r);
 for (const w of T.cast) { const i = T.info(w); assert.ok(i.height > 1.1 && i.height < 1.95, w + ' height'); assert.ok(!/human|man|woman/.test(i.animal)); }
@@ -46,20 +46,20 @@ assert.equal(used.size, 45);
 // A person: one card (2 triangles) + a soft shadow; walkPose drives the stride phase; the shader picks the view and the walk frame.
 const g = T.person('cop'), card = g.userData.townCrew.card;
 assert.equal(card.geometry.index.count, 6); assert.ok(card.material.isShaderMaterial && card.material.fog);
-assert.equal(g.children.length, 2); assert.equal(card.userData.townCrew, 'cop');
+assert.equal(g.children.length, 3); assert.equal(card.userData.townCrew, 'cop');
 T.walkPose(g, 1.37, 1); assert.equal(card.material.uniforms.phase.value, 1.37); assert.equal(card.material.uniforms.moving.value, 1);
 T.idle(g); assert.equal(card.material.uniforms.moving.value, 0);
 assert.ok(/floor\(fract\(phase\) \* 8\.0\)/.test(card.material.vertexShader), '8 walk frames per stride');
 assert.ok(/f > 4\.5 \? 8\.0 - f : f/.test(card.material.vertexShader), 'directions 5..7 are mirrored cells');
 assert.ok(/n < vBlend \? t1 : t0/.test(card.material.fragmentShader), 'neighbouring directions dithered');
-assert.equal(T.person('kid').userData.townCrew.height, T.info('kid').height);
+const kid=T.person('kid'); assert.equal(kid.userData.townCrew.height, T.info('kid').height); kid.userData.dispose();
 
 // A crowd: one mesh per kind of person + one shadow mesh, every card 2 triangles.
 const c = T.crowd([{ who: 'mom', x: 0, z: 0, w: 1.08 }, { who: 'kid', x: 1, z: 0 }, { who: 'mom', x: 2, z: 1, ry: 1 }, { who: 'nobody', x: 0, z: 0 }], { tint: '#e8dccb' });
-assert.deepEqual(c.userData.townCrewCrowd, { cards: 3, kinds: 2 }); assert.equal(c.children.length, 3);
+assert.deepEqual(c.userData.townCrewCrowd, { cards: 3, kinds: 2 }); assert.equal(c.children.length, 5);
 assert.equal(c.children.filter(m => m.userData.townCrewCrowd).reduce((s, m) => s + m.geometry.index.count / 3, 0), 6);
-assert.ok(c.children.every(m => m.name.includes('shadows') || m.geometry.attributes.wide), 'crowd widths');
-c.userData.dispose();
+assert.ok(c.children.every(m => m.userData.dispose || m.name.includes('shadows') || m.geometry.attributes.wide), 'crowd widths');
+c.userData.dispose(); g.userData.dispose(); assert.equal(T.activeAtlases(),0);
 for (const [sp, k] of [['hare', 0], ['fox', 1], ['bear', 0], ['cat', 1]]) assert.ok(T.cast.includes(T.forLook({ species: sp }, k)));
 
 // Wired into the game, each with the modelled figures kept where town-crew.js is not loaded.

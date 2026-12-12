@@ -70,14 +70,61 @@
       #include <fog_fragment>
     }`;
 
-  const textures = {}, failed = new Set();
-  const texture = who => {
-    if (textures[who]) return textures[who];
-    let t;
-    if (typeof document !== 'undefined' && typeof Image !== 'undefined' && THREE.TextureLoader) t = new THREE.TextureLoader().load(url(who), undefined, undefined, () => failed.add(who));
-    else t = new THREE.Texture(); // Node (tests): no picture
-    t.anisotropy = 4; return textures[who] = t;
+  const textures = new Map();
+  const bindTexture = (mat, who, mesh, fallback) => {
+    const browser = typeof document !== 'undefined' && typeof Image !== 'undefined' && THREE.TextureLoader;
+    let e = textures.get(who);
+    if (!e) {
+      e = { refs: 0, ready: !browser, listeners: new Set(), texture: null };
+      textures.set(who, e);
+      const entry = e;
+      e.texture = browser ? new THREE.TextureLoader().load(url(who), t => {
+        if (textures.get(who) !== entry) { t.dispose(); t.image = null; return; }
+        entry.ready = true;
+        for (const fn of entry.listeners) fn();
+        entry.listeners.clear();
+      }, undefined, () => entry.listeners.clear()) : new THREE.Texture();
+      e.texture.generateMipmaps = false;
+      e.texture.minFilter = THREE.LinearFilter;
+    }
+    e.refs++;
+    mat.uniforms.map.value = e.texture;
+    const reveal = () => { mesh.visible = true; fallback.visible = false; };
+    if (e.ready) reveal(); else { mesh.visible = false; e.listeners.add(reveal); }
+    let released = false;
+    const release = () => {
+      if (released) return; released = true;
+      e.listeners.delete(reveal);
+      mat.uniforms.map.value = null;
+      if (--e.refs === 0) { textures.delete(who); e.texture.dispose(); e.texture.image = null; }
+    };
+    mat.addEventListener('dispose', release);
+    return () => { mat.removeEventListener('dispose', release); release(); mesh.visible=false; fallback.visible=true; };
   };
+  let proxy;
+  function fallbackFor(entries) {
+    if (!proxy) proxy = [
+      [new THREE.CylinderGeometry(.16,.14,1,7), new THREE.MeshStandardMaterial({color:0x34363b})],
+      [new THREE.SphereGeometry(.30, 8,6), new THREE.MeshStandardMaterial({color:0x63616b})],
+      [new THREE.SphereGeometry(.155, 8,6), new THREE.MeshStandardMaterial({color:0x887b71})],
+    ];
+    const group = new THREE.Group(), o = new THREE.Object3D();
+    group.name = 'Town resident loading fallback';
+    for (let k=0;k<proxy.length;k++) {
+      const [g,m] = proxy[k], mesh = new THREE.InstancedMesh(g,m,entries.length);
+      mesh.frustumCulled = false;
+      entries.forEach((p,i) => {
+        const h=p.h, w=p.w||1, y=p.y||0, z=p.z, x=p.x;
+        o.rotation.y=p.ry||0;
+        o.position.set(x,y+h*[.23,.61,.88][k],z);
+        o.scale.set(h*w*[1,.85,.9][k],h*[.48,1.34,1.08][k],h*[.7,.57,1.12][k]);
+        o.updateMatrix(); mesh.setMatrixAt(i,o.matrix);
+      });
+      group.add(mesh);
+    }
+    group.userData.dispose = () => group.children.forEach(m => m.dispose?.());
+    return group;
+  }
   let quad = null, blob = null, blobMat = null;
   const geometry = () => {
     if (quad) return quad;
@@ -102,9 +149,19 @@
   });
   const person = (who, o = {}) => {
     if (!CAST[who]) throw Error('TownCrew: no ' + who);
-    const h = o.height || CAST[who][2], mat = material(who, h); mat.uniforms.map.value = texture(who); mat.uniforms.width.value = o.wide || 1;
+    const h = o.height || CAST[who][2], mat = material(who, h); mat.uniforms.width.value = o.wide || 1;
     const g = new THREE.Group(), card = new THREE.Mesh(geometry(), mat); card.name = 'town crew ' + who; card.frustumCulled = false;
-    card.userData.townCrew = who; g.add(card); g.add(shadow()); g.name = 'town crew ' + who;
+    card.userData.townCrew = who; g.add(card); g.add(shadow());
+    const fallback = fallbackFor([{x:0,z:0,h,w:o.wide||1}]); g.add(fallback);
+    card.visible=false;
+    let release=null, disposed=false;
+    g.userData.townVisible = on => {
+      if(disposed)return;
+      if(on&&!release)release=bindTexture(mat,who,card,fallback);
+      else if(!on&&release){release();release=null;}
+    };
+    if(!o.lazy)g.userData.townVisible(true);
+    g.userData.dispose = () => { if(!disposed){g.userData.townVisible(false);disposed=true;mat.dispose();fallback.userData.dispose();} }; g.name = 'town crew ' + who;
     g.userData.townCrew = { who, card, height: h, wide: o.wide || 1 }; return g;
   };
   // A standing crowd in one go: [{ who, x, y, z, ry, h? }] (set coordinates; ry as a mesh's rotation.y) -> Group with ONE card mesh
@@ -118,15 +175,17 @@
       ps.forEach((p, i) => { for (const [cx, cy] of [[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]]) { pos.push(p.x, p.y || 0, p.z); cor.push(cx, cy); spot.push(p.x, p.y || 0, p.z, p.ry || 0); tall.push((p.h || CAST[who][2]) / CAST[who][2]); wide.push(p.w || 1); } idx.push(4 * i, 4 * i + 1, 4 * i + 2, 4 * i, 4 * i + 2, 4 * i + 3); });
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('corner', new THREE.Float32BufferAttribute(cor, 2));
       geo.setAttribute('spot', new THREE.Float32BufferAttribute(spot, 4)); geo.setAttribute('tall', new THREE.Float32BufferAttribute(tall, 1)); geo.setAttribute('wide', new THREE.Float32BufferAttribute(wide, 1)); geo.setIndex(idx); geo.computeBoundingSphere(); geo.boundingSphere.radius += 2.5;
-      const mat = material(who, CAST[who][2]); mat.uniforms.map.value = texture(who); if (o.tint) mat.uniforms.tint.value.set(o.tint);
+      const mat = material(who, CAST[who][2]); if (o.tint) mat.uniforms.tint.value.set(o.tint);
       const m = new THREE.Mesh(geo, mat); m.name = 'town crew crowd ' + who; m.userData.townCrewCrowd = { who, count: ps.length }; g.add(m); cards += ps.length;
+      const fallback = fallbackFor(ps.map(p => ({...p,h:p.h||CAST[who][2]})));
+      g.add(fallback); bindTexture(mat, who, m, fallback);
     }
     shadow(); const sp = [], si = []; list.forEach((p, i) => { const b = blob.attributes.position, n = b.count, base = sp.length / 3; for (let k = 0; k < n; k++) sp.push(p.x + b.getX(k), (p.y || 0) + .02, p.z + b.getZ(k)); const ix = blob.index.array; for (const v of ix) si.push(base + v); });
     const uv = []; list.forEach(() => { const b = blob.attributes.uv; for (let k = 0; k < b.count; k++) uv.push(b.getX(k), b.getY(k)); });
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); sg.setIndex(si); sg.computeBoundingSphere();
     const sm = new THREE.Mesh(sg, blobMat); sm.name = 'town crew crowd shadows'; sm.renderOrder = 1; g.add(sm);
     g.userData.townCrewCrowd = { cards, kinds: Object.keys(by).length };
-    g.userData.dispose = () => { g.traverse(m => { if (m.isMesh && m.material !== blobMat) m.material.dispose(); if (m.isMesh) m.geometry.dispose(); }); };
+    g.userData.dispose = () => { g.children.forEach(m => { if (m.userData.dispose) m.userData.dispose(); else if (m.isMesh) { if(m.material !== blobMat) m.material.dispose(); m.geometry.dispose(); } }); };
     return g;
   };
   // Same contract as StreetLife.walkPose(mesh, ph, bob): ph counts strides (one stride = both steps)
@@ -141,11 +200,11 @@
   // narrower (the cast's own builds - fat, skinny, muscular, stout, old - are modelled; this only spreads each one a little).
   const vary = (who, n = 0) => { const r = k => { const x = Math.sin((n + 1) * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
     const kid = CAST[who] && CAST[who][1] === 'child'; return { height: (CAST[who] ? CAST[who][2] : 1.75) * (1 + (r(1) - .5) * (kid ? .2 : .12)), wide: 1 + (r(2) - .5) * .16 }; };
-  const ok = who => !failed.has(who);
+  const ok = who => textures.get(who)?.ready ?? true;
   // The callers switch to the town people only when every person's picture ships (assets/town-crew/<who>.webp for the whole cast);
   // until then the game keeps its modelled walkers and silhouettes. Set by the build once the last picture is in.
   const COMPLETE = true;
-  const api = Object.freeze({ complete: COMPLETE, person, crowd, walkPose, idle, forLook, ok, vary, cast: NAMES, info: who => CAST[who] && { animal: CAST[who][0], role: CAST[who][1], height: CAST[who][2], build: CAST[who][3] || 'average' }, poses: POSES, dirs: DIRS, cols: COLS, rows: ROWS, url });
+  const api = Object.freeze({ complete: COMPLETE, activeAtlases: () => textures.size, person, crowd, walkPose, idle, forLook, ok, vary, cast: NAMES, info: who => CAST[who] && { animal: CAST[who][0], role: CAST[who][1], height: CAST[who][2], build: CAST[who][3] || 'average' }, poses: POSES, dirs: DIRS, cols: COLS, rows: ROWS, url });
   if (typeof window !== 'undefined') window.TownCrew = api;
   if (typeof module !== 'undefined') module.exports = api;
 })();

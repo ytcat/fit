@@ -333,7 +333,7 @@
       if (dw) { group.add(dw.group); owned.push({ dispose: dw.dispose }); return { w, dw, m: dw.person, d: dw.dog }; }
       // the realistic town people (town-crew.js) where loaded, for the walkers without a dog
       const tc = !w.dog && window.TownCrew?.complete && { 'rabbit in a coat': 'mom', 'bear with a shopping bag': 'seller', 'dog in a suit': 'suit' }[w.id];
-      if (tc) { const m = window.TownCrew.person(tc); m.name = 'walker ' + w.id; own({ dispose: () => m.userData.townCrew.card.material.dispose() }); group.add(m); return { w, m, d: null }; }
+      if (tc) { const m = window.TownCrew.person(tc); m.name = 'walker ' + w.id; own({ dispose: () => m.userData.dispose() }); group.add(m); return { w, m, d: null }; }
       const m = walker(w); own(m.geometry); own(m.material); group.add(m); let d = null; if (w.dog) { d = dog(w.dog); own(d.geometry); own(d.material); group.add(d); } return { w, m, d };
     });
     const leash = own(new THREE.BufferGeometry().setFromPoints([V(), V()])), leashLine = new THREE.Line(leash, own(new THREE.LineBasicMaterial({ color: 0x2b2420 }))); group.add(leashLine);

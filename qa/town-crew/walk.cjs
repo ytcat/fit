@@ -23,9 +23,9 @@ process.env.GOTR_CIVILIAN_SOFTWARE='1';
   await p.addInitScript(({key,value})=>{
    if(!localStorage.getItem(key))localStorage.setItem(key,value);
    localStorage.setItem('shadowbox-language','en');
-   Object.defineProperty(Navigator.prototype,'deviceMemory',{get:()=>2,configurable:true});
+   Object.defineProperty(Navigator.prototype,'deviceMemory',{get:()=>8,configurable:true});
   },{key:store.key,value:data.get(store.key)});
-  await p.goto(base+'/?gfx=low',{waitUntil:'domcontentloaded',timeout:100000});
+  await p.goto(base+'/?gfx=high',{waitUntil:'domcontentloaded',timeout:100000});
   const software=process.env.GOTR_CIVILIAN_SOFTWARE==='1';
   if(software){
    await p.waitForFunction(()=>window.app?.engine?.renderer&&window.FreeWalkTown,null,{timeout:90000});
@@ -47,17 +47,15 @@ process.env.GOTR_CIVILIAN_SOFTWARE='1';
   await p.locator('.first-menu [data-adventure-action=continue]').tap({timeout:110000});
   console.log('native Adventure > Continue tapped');
   await p.waitForFunction(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy&&FreeWalk.snapshot().town.walkers>=4,null,{timeout:220000});
-  const pop=()=>p.evaluate(()=>{
-   const {scene}=FreeWalk.qa.town;
-   const m=scene.children.filter(o=>o.isSkinnedMesh&&o.name.startsWith('walker ')),st=FreeWalk.snapshot();
-   return {p:st.s,w:st.town.walkers,draw:st.perf,pool:m.map(o=>({name:o.name,meta:o.userData.civilian,visible:o.visible,pos:o.position.toArray()}))};
-  });
   const people=()=>p.evaluate(()=>{const {scene}=FreeWalk.qa.town;return scene.children.filter(o=>o.userData.townCrew&&o.visible).map(o=>({who:o.userData.townCrew.who,pos:o.position.toArray(),ry:o.rotation.y,ph:o.userData.townCrew.card.material.uniforms.phase.value}));});
   const a=await people();await p.waitForTimeout(1500);const b2=await people();
   console.log('town crew visible',a.length,JSON.stringify(a.map(x=>x.who)));
   assert.ok(a.length>=4,'people on the pavements are town-crew cards');
   const moved=b2.filter(x=>{const y=a.find(q=>q.who===x.who);return y&&Math.hypot(x.pos[0]-y.pos[0],x.pos[2]-y.pos[2])>.05&&x.ph!==y.ph;});
   assert.ok(moved.length>=2,'they walk: position and walk phase change '+moved.length);
+  await p.waitForFunction(()=>FreeWalk.qa.town.scene.children.filter(o=>o.visible&&o.userData.townCrew?.card.visible).length>=3,null,{timeout:30000});
+  const activeAtlases=await p.evaluate(()=>TownCrew.activeAtlases());
+  assert.ok(activeAtlases>=3&&activeAtlases<16,'visible city load is bounded: '+activeAtlases);
   const shots=await p.evaluate(()=>{
    window.__civilianReadback=true;
    const T=THREE,{scene}=FreeWalk.qa.town,R=app.engine.renderer,s=FreeWalk.snapshot(),out={};
@@ -69,6 +67,8 @@ process.env.GOTR_CIVILIAN_SOFTWARE='1';
   for(const [k,v] of Object.entries(shots))save(k,v);
   assert.deepEqual(errors,[]);
   await p.evaluate(()=>FreeWalk.close('quiet'));
+  await p.waitForFunction(()=>TownCrew.activeAtlases()===0,null,{timeout:15000});
+  console.log('Active city atlases:',activeAtlases,'after true exit:',await p.evaluate(()=>TownCrew.activeAtlases()));
   console.log('PASS town crew walk',Object.keys(shots).length,'shots');
  }finally{await b.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

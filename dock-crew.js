@@ -18,14 +18,14 @@
   // atlas: 16 x 16 cells; worker n, pose p, stored direction k (0..4) in cell i = (n * 6 + p) * 5 + k at column i % 16, row floor(i / 16)
   const BASE = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src.replace(/[^/]*$/, '') : './';
   const random = seed => () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
-  // One crew = one atlas of up to 8 people in the six crowd poses: the Docks crew, and the town crowd's two halves (TownCrowd below).
-  const makeCrew = (NAMES, URL, heights) => {
+
+  function makeCrew(NAMES, URL, heights) {
   // One worker for one spot: who, mirrored or not, size; seeded by the spot so a venue always looks the same.
   const plan = sp => {
     const rnd = random(sp.seed || 1);
     const row = Math.floor(rnd() * NAMES.length) % NAMES.length, mirror = rnd() < .5 ? -1 : 1, sc = .93 + rnd() * .14;
-    const H = heights ? heights[row] * 1.05 : HEIGHT; // a town person's own height (the cell spans 1.05 x the model)
-    return { crew: true, row, name: NAMES[row], mirror, h: H * sc, w: H * sc * ASPECT };
+    const h = heights ? heights[row] * 1.05 * sc : HEIGHT * sc;
+    return { crew: true, row, name: NAMES[row], mirror, h, w: h * ASPECT };
   };
 
   const vertex = `
@@ -82,22 +82,52 @@
       #include <fog_fragment>
     }`;
 
-  let texture = null;
-  const loadTexture = () => {
-    if (texture) return texture;
-    if (typeof document !== 'undefined' && typeof Image !== 'undefined' && THREE.TextureLoader) texture = new THREE.TextureLoader().load(URL);
-    else texture = new THREE.Texture(); // Node (tests): no picture
-    texture.anisotropy = 4; // sRGB picture, decoded in the shader
-    return texture;
+  const browser = typeof document !== 'undefined' && typeof Image !== 'undefined' && !!THREE.TextureLoader;
+  let active = null;
+  const acquire = () => {
+    if (active) { active.refs++; return active; }
+    const entry = active = { refs: 1, ready: !browser, texture: null, listeners: new Set() };
+    if (browser) {
+      entry.texture = new THREE.TextureLoader().load(URL, t => {
+        if (active !== entry) { t.dispose(); t.image = null; return; }
+        entry.ready = true;
+        for (const listener of entry.listeners) listener();
+        entry.listeners.clear();
+      }, undefined, () => { entry.listeners.clear(); });
+    } else entry.texture = new THREE.Texture();
+    // Only one 32 MiB RGBA level, without atlas mip bleed or a persistent GPU allocation.
+    entry.texture.generateMipmaps = false;
+    entry.texture.minFilter = THREE.LinearFilter;
+    return entry;
   };
   const material = () => new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: null }, frames: { value: FRAMES }, time: { value: 0 }, cheer: { value: 0 } }]),
     vertexShader: vertex, fragmentShader: fragment, fog: true, side: THREE.DoubleSide,
   });
-  const make = () => { const m = material(); m.uniforms.map.value = loadTexture(); m.userData.dockCrew = true; return m; };
-
-  return Object.freeze({ plan, material: make, names: NAMES, rows: NAMES.length, frames: FRAMES, dirs: DIRS, poses: POSES, grid: GRID, aspect: ASPECT, height: HEIGHT, url: URL });
+  const make = () => {
+    const m = material(), entry = acquire(), listeners = new Set();
+    m.uniforms.map.value = entry.texture; m.userData.dockCrew = true;
+    m.userData.ready = entry.ready;
+    m.userData.onReady = listener => {
+      if (entry.ready) { listener(); return; }
+      const notify = () => { m.userData.ready = true; listener(); };
+      listeners.add(notify); entry.listeners.add(notify);
+    };
+    m.addEventListener('dispose', () => {
+      if (m.userData.released) return;
+      m.userData.released = true; m.uniforms.map.value = null;
+      for (const listener of listeners) entry.listeners.delete(listener);
+      listeners.clear();
+      if (--entry.refs === 0) {
+        if (active === entry) active = null;
+        entry.texture.dispose(); entry.texture.image = null;
+      }
+    });
+    return m;
   };
+
+  return Object.freeze({ plan, material: make, needsFallback: () => browser && !active?.ready, names: NAMES, rows: NAMES.length, frames: FRAMES, dirs: DIRS, poses: POSES, grid: GRID, aspect: ASPECT, height: HEIGHT, url: URL });
+}
   const api = makeCrew(['bear', 'bull', 'boar', 'walrus', 'hippo', 'rhino', 'bulldog', 'wolf'], BASE + 'assets/dock-crew/crew.webp?v=20261209FLOW');
   // The town crowd (owner 2026-12-09: the town people "to the arena crowds ... too"): the grown-up town people of town-crew.js in
   // the same six poses, in two atlases of 8 (assets/town-crew/crowd-a.webp, crowd-b.webp); each spot gets one person from either

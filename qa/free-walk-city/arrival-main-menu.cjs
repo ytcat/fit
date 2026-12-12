@@ -10,6 +10,7 @@ const { serve } = require('./serve.cjs');
   const appleCold=process.argv.includes('--apple-cold-entry'), reloadThirty=process.argv.includes('--reload-city-thirty');
   const transient = process.argv.includes('--transient'), reloadMap=process.argv.includes('--reload-map'),
     reloadFilm=reloadThirty||process.argv.includes('--reload-film'),
+    cityGl=process.argv.includes('--city-warm-graphics-recovery'),
     interruptedOpening=process.argv.includes('--interrupt-opening'),
     lostGraphics=process.argv.includes('--opening-graphics-recovery'), resume = reloadMap||process.argv.includes('--continue');
   try {
@@ -33,7 +34,7 @@ const { serve } = require('./serve.cjs');
     page.on('pageerror', e => errors.push(e.message));
     await page.goto('http://localhost:' + server.address().port + '/', { timeout: 90000 });
     await page.waitForFunction(() => !!window.FreeWalk && window.app?.engine?.coach?.anatomy, null, {timeout: 120000});
-    await page.evaluate(({transient,reloadFilm,reloadThirty}) => {
+    await page.evaluate(({transient,reloadFilm,reloadThirty,cityGl}) => {
       const trace = window.arrivalTrace={tries:[],storyMaps:0,builds:[],discarded:0,firstStreetDraw:null};
       const renderer=app.engine.renderer,draw=renderer.render.bind(renderer);
       const buildSet=StorySets.build;
@@ -80,6 +81,31 @@ const { serve } = require('./serve.cjs');
         }
         return open(opts);
       };
+      if(cityGl){
+        trace.loss={lost:0,restored:0,protectedCover:false};
+        const build=FreeWalkTown.build;
+        FreeWalkTown.build=opts=>{
+          const town=build(opts);
+          trace.builds.push(opts.quality);
+          if(trace.builds.length===1){
+            trace.playerAtLoss={id:ringfighterGame.store.current().id,coins:ringfighterGame.store.wallet().coins};
+            const gl=renderer.getContext(), ext=gl.getExtension('WEBGL_lose_context');
+            if(!ext) throw Error('Native WebGL loss extension is required');
+            const canvas=renderer.domElement;
+            canvas.addEventListener('webglcontextlost',()=>{trace.loss.lost++;trace.loss.protectedCover=document.querySelector('dialog.free-walk[open] .fw-fade')?.classList.contains('active')===true},{once:true});
+            canvas.addEventListener('webglcontextrestored',()=>trace.loss.restored++,{once:true});
+            const ready=town.ready.bind(town),dispose=town.destroy.bind(town);
+            town.destroy=()=>{trace.discarded++;return dispose();};
+            town.ready=(...a)=>{
+              const pending=ready(...a);
+              ext.loseContext();
+              setTimeout(()=>ext.restoreContext(),750);
+              return pending;
+            };
+          }
+          return town;
+        };
+      }
       if (transient) {
         const build = FreeWalkTown.build;
         FreeWalkTown.build = opts => {
@@ -93,7 +119,7 @@ const { serve } = require('./serve.cjs');
           return town;
         };
       }
-    }, {transient,reloadFilm,reloadThirty});
+    }, {transient,reloadFilm,reloadThirty,cityGl});
     await page.locator('.first-menu [data-entry=adventure]').tap({timeout: 60000});
     await page.locator(resume?'.first-menu [data-adventure-action=continue]':'.first-menu [data-adventure-action=new]').tap({timeout: 60000});
     if(interruptedOpening){
@@ -150,7 +176,8 @@ const { serve } = require('./serve.cjs');
     try {
       if (!resume && !interruptedOpening && !lostGraphics && !appleCold) {
         await page.waitForFunction(() => DreamScenes.playing==='dream_opening' && DreamScenes.debug?.phase==='play', null, {timeout: 140000});
-        await page.evaluate(() => DreamScenes.seek(14.85)); // advance to the visible exit, do not bypass the actual cut
+        if(cityGl) await page.locator('dialog.dream-scene .dream-skip').tap({timeout:20000});
+        else await page.evaluate(() => DreamScenes.seek(14.85)); // advance to the visible exit, do not bypass the actual cut
       }
       if(reloadFilm){
         await page.waitForFunction(thirty=>JSON.parse(sessionStorage.getItem('gotr.adventure.handoff'))?.kind==='arrival'&&arrivalTrace.tries.some(o=>o.arrivalStart)&&
@@ -162,6 +189,16 @@ const { serve } = require('./serve.cjs');
     } catch (error) { throw new Error('New Game bus handoff: '+JSON.stringify(await snap()),{cause:error}); }
     const state=await snap();
     assert.equal(state.map,false);
+    if(cityGl){
+      assert.deepEqual(state.trace.loss,{lost:1,restored:1,protectedCover:true},JSON.stringify(state.trace));
+      assert.equal(state.trace.tries.length,1,'recover the existing handoff instead of restarting it from the caller: '+JSON.stringify(state.trace));
+      assert.equal(state.trace.discarded,1,'retire the interrupted town once');
+      assert.deepEqual(state.trace.builds,[state.trace.builds[0],'low'],'recover once with the existing low-memory tier');
+      assert.deepEqual(await page.evaluate(()=>({id:ringfighterGame.store.current().id,coins:ringfighterGame.store.wallet().coins})),state.trace.playerAtLoss,'same player and wallet after recovery');
+      if(process.env.GOTR_RECOVERY_CAPTURE)await page.screenshot({path:process.env.GOTR_RECOVERY_CAPTURE,timeout:20000});
+      console.log('CITY_WARM_GL_RECOVERY',JSON.stringify(state.trace));
+    }
+
     if(!reloadFilm&&!interruptedOpening&&!lostGraphics){
       assert.equal(state.trace.firstStreetDraw?.covered,true,'first real street frame must be behind the cover');
       assert.equal(state.trace.firstStreetDraw.busy,true,'street inputs must wait for its first frame');

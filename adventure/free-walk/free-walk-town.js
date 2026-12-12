@@ -743,8 +743,8 @@
     // the realistic town people (town-crew.js: one camera-facing card each) where loaded, else the modelled walkers
     // (every kind of passer-by but the stall keepers; the pool holds MAX_WALKERS of them - one picture each in GPU memory - taken
     // from a different place in the list each visit, each a little taller or shorter, broader or narrower: TownCrew.vary)
-    const TC = window.TownCrew?.complete ? window.TownCrew : null, TOWN = TC ? TC.cast.filter(w => w !== 'shopkeep' && w !== 'seller') : [];
-    if (TC) { const o = Math.floor(Math.random() * TOWN.length); for (let k = 0; k < Math.min(MAX_WALKERS, TOWN.length); k++) { const who = TOWN[(o + k) % TOWN.length], m = TC.person(who, TC.vary(who, k)); m.visible = false; scene.add(m); pool.push(m); } }
+    const TC = tier !== 'low' && window.TownCrew?.complete ? window.TownCrew : null, TOWN = TC ? TC.cast.filter(w => w !== 'shopkeep' && w !== 'seller') : [];
+    if (TC) { const o = Math.floor(Math.random() * TOWN.length); for (let k = 0; k < Math.min(MAX_WALKERS, TOWN.length); k++) { const who = TOWN[(o + k) % TOWN.length], m = TC.person(who, {...TC.vary(who,k),lazy:true}); m.visible = false; scene.add(m); pool.push(m); } }
     else if (SL?.walker) for (let k = 0; k < MAX_WALKERS; k++) {
       const look = looks[k % Math.max(1, looks.length)] || {};
       const m = SL.civilianWalker ? SL.civilianWalker(look) : SL.walker({ ...look, bag: k % 3 === 0 ? look.bag : null });
@@ -761,11 +761,11 @@
       const loop = near[Math.floor(R() * near.length)];
       // a person from the pool made behind the loading cover (making one while walking - its body, skeleton and bone texture -
       // was a visible hitch): the pool is shuffled so the street does not repeat the same order
-      if (!pool.length) return null; const m = pool.splice(Math.floor(R() * pool.length), 1)[0]; m.visible = true;
+      if (!pool.length) return null; const m = pool.splice(Math.floor(R() * pool.length), 1)[0]; m.visible = true; m.userData.townVisible?.(true);
       return { m, loop, d: R() * loop.len, v: (.95 + R() * .45) * (R() < .5 ? 1 : -1), ph: R(), wait: 0 };
     }
     function updateWalkers(dt, p) {
-      for (let i = walkers.length - 1; i >= 0; i--) { const w = walkers[i]; if (Math.hypot(w.x - p.x, w.z - p.z) > 95) { w.m.visible = false; pool.push(w.m); walkers.splice(i, 1); } }
+      for (let i = walkers.length - 1; i >= 0; i--) { const w = walkers[i]; if (Math.hypot(w.x - p.x, w.z - p.z) > 95) { w.m.visible = false; w.m.userData.townVisible?.(false); pool.push(w.m); walkers.splice(i, 1); } }
       if (walkers.length < (opts.quality === 'low' ? 6 : MAX_WALKERS) && pool.length) { const w = spawnWalker(p, walkers.length < 3 ? 8 : 30, 80); if (w) walkers.push(w); }
       for (const w of walkers) {
         // a walker meeting the player steps aside (to the side away from the player) and slows; nobody blocks anybody
@@ -923,6 +923,7 @@
     let parkedAt = 0;
     function park() {
       parkedAt = performance.now();
+      for(const {m} of walkers)m.userData.townVisible?.(false);
       keep.streetBins?.park();
       shoreAngler?.dispose();shoreAngler=keep.shoreAngler=null;
       fairStaff?.dispose();fairStaff=keep.fairStaff=null;
@@ -934,6 +935,7 @@
     }
     function resume(defer) { // defer: the caller warms up with ready()
       const t0 = performance.now(); parkedAt = 0;
+      for(const {m} of walkers)m.userData.townVisible?.(true);
       fairStaff=keep.fairStaff=mountFairStaff();
       fairFamilies=keep.fairFamilies=mountFairFamilies();
       shoreAngler=keep.shoreAngler=mountAngler();
@@ -942,7 +944,7 @@
       ms.resumed = Math.round(performance.now() - t0); if (!defer) ms.warm = warm(); ms.resumeTotal = Math.round(performance.now() - t0);
     }
     function dispose() {
-      for (const m of [...pool, ...walkers.map(w => w.m)]) { scene.remove(m); if (m.userData.townCrew) { m.userData.townCrew.card.material.dispose(); continue; } m.geometry.dispose(); m.material.dispose(); m.skeleton?.dispose?.(); } walkers.length = 0; pool.length = 0;
+      for (const m of [...pool, ...walkers.map(w => w.m)]) { scene.remove(m); if (m.userData.townCrew) { m.userData.dispose(); continue; } m.geometry.dispose(); m.material.dispose(); m.skeleton?.dispose?.(); } walkers.length = 0; pool.length = 0;
       cityBus?.remove(scene);
       if (carMesh) { scene.remove(carMesh); carMesh.dispose?.(); }
       scene.remove(scene.getObjectByName('detailed moving traffic'));

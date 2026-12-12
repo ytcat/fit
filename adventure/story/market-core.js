@@ -89,12 +89,14 @@
      * takes his jacket off. The film ends with the two facing each other: the street fight starts (oldtown.js). */
     dream_market_robbery: {
       set: 'dream_market', place: 'street', duration: 18.8, chapter: 1, outfit: { fighter: 'street' },
-      carry: { handbag: [{ t: 0, on: 'hazel', hand: 'L' }, { t: 6.05, on: 'fang', hand: 'L' }, { t: 13.9, on: 'ground', at: [-1.73, .33, .6], fallFrom: [-1.978, 1.011, .273, -1.53235] }] },
+      carry: { handbag: [{ t: 0, on: 'hazel', hand: 'L' }, { t: 6.05, on: 'fang', hand: 'L', snatch: true }, { t: 13.9, on: 'ground', at: [-1.73, .33, .6], fallFrom: [-1.978, 1.011, .273, -1.53235] }] },
       camera: [
         { t: 0, pos: [-3.2, 2.5, 8.6], look: [.2, 1.25, -2.4] },                               // Market Row by day
         { t: 3.6, pos: [-2.2, 2.15, 7.4], look: [.8, 1.25, -2.0], ease: 'smooth' },
         { t: 3.6, cut: true, pos: [.2, 1.55, 2.6], look: [2.35, 1.25, -1.4], fov: 36 },      // Mrs. Hazel; Fang walks up, grabs the bag
-        { t: 6.8, pos: [.45, 1.55, 2.4], look: [2.2, 1.2, -1.3], fov: 36, ease: 'linear' },
+        { t: 5.4, pos: [.32, 1.50, 2.47], look: [2.27, 1.30, -1.44], fov: 36, ease: 'linear' },
+        { t: 5.4, cut: true, pos: [.98, 1.42, 1.67], look: [2.27, 1.15, -1.47], fov: 37 }, // both faces, two paws and the handle
+        { t: 6.8, pos: [.94, 1.40, 1.71], look: [2.25, 1.15, -1.44], fov: 37, ease: 'linear' },
         { t: 6.8, cut: true, pos: [-6.3, 1.5, 2.8], look: [-1.2, 1.25, -.6] },              // past the Fighter: Fang runs at him
         { t: 9.4, pos: [-6.0, 1.5, 2.8], look: [-1.9, 1.3, -.4], ease: 'linear' },
         { t: 9.4, cut: true, pos: [-2.4, 1.55, 3.6], look: [-2.4, 1.48, -.25], fov: 32 },    // side two-shot: the stand-off
@@ -122,10 +124,12 @@
           { t: 0, x: 9.5, z: 1.4, act: 'off' },
           { t: 1.6, act: 'idle' },
           { t: 1.6, x: 9.5, z: 1.4 },
-          { t: 5.6, x: 2.75, z: -1.2, face: 'hazel', look: 'hazel' },                            // "Nice bag, lady."
-          { t: 6.05, arms: { L: 'carry' } },                                                     // the snatch
-          { t: 6.4, x: 2.75, z: -1.2 },
-          { t: 8.6, x: -1.75, z: -.25, face: 'fighter', look: 'fighter' },                       // runs, stops short
+          { t: 4.65, x: 3.42, z: -.95, face: 'hazel', look: [.75,1.10,-2.62], arms: { R: 'point' } }, // looks like a customer
+          { t: 5.6, x: 2.60, z: -1.65, face: 'hazel', look: [1.95, .97, -1.61], arms: {} },       // checks where the handle is
+          { t: 6.05, arms: { L: 'carry' }, lean: .10 },                                            // grip + sharp pull
+          { t: 6.21, face: [-2.5,-.2], look: [-2.5,1.4,-.2], lean: .05 },                        // turns to flee only after gripping
+          { t: 6.4, x: 2.60, z: -1.65 },
+          { t: 8.6, x: -1.75, z: -.25, face: 'fighter', look: 'fighter', lean: 0 },                // runs, stops short
           { t: 11.2, arms: { L: 'carry', R: 'hips' }, lean: .06 },                               // "Move, kid."
           { t: 13.5, arms: { L: 'low', R: 'hang' }, lean: 0 },                                   // drops the bag
           { t: 14.19, act: 'jacketoff' },                                                   // ch1-motion: the jacket changes hands on the cut at 14.95 (cast-market.js J_CUT)
@@ -135,8 +139,10 @@
           { t: 0, x: HZ[0], z: HZ[1], face: [-1.5, 2.2], arms: {}, look: { yaw: 0, pitch: 0 } },
           { t: 1.2, arms: { R: 'open' } },                                                       // "Pears! Sweet pears!"
           { t: 3.4, arms: {} },
-          { t: 5.0, face: 'fang', look: 'fang' },
-          { t: 6.3, arms: { R: 'point' }, lean: .06 },                                           // "Hey! My bag!"
+          { t: 4.3, face: 'fang', look: 'fang' },
+          { t: 5.06, face: -.75, look: [.55,1.14,-2.58], arms: { R: 'open' } },                              // picks out pears, not watching the bag
+          { t: 6.05, look: [2.23,1.07,-1.47], arms: {}, lean: .13 },                             // feels the pull
+          { t: 6.3, arms: { R: 'point' }, lean: .07 },                                           // sees him run
           { t: 6.6, face: [-2.5, -.2], look: 'fang' },
           { t: 9.0, arms: {}, lean: 0 }
         ] }
@@ -144,6 +150,7 @@
       props: {},
       lines: [
         { t: 1.2, who: 'hazel', dur: 2.6, text: L('Pears! Sweet pears! Best on Market Row!', 'אגסים! אגסים מתוקים! הכי טובים בשוק!', 'Груши! Сладкие груши! Лучшие на рынке!') },
+        { t: 4.25, who: 'fang', dur: 1.23, text: L('Could I get two of those pears?', 'אפשר שני אגסים משם?', 'Можно мне две груши вон оттуда?') },
         { t: 6.3, who: 'hazel', dur: 2.6, text: L('Hey! My bag! Stop him!', 'היי! התיק שלי! תעצרו אותו!', 'Эй! Моя сумка! Держите его!') },
         { t: 9.5, who: 'fighter', dur: 1.7, text: L('You can go. The bag stays.', 'אתה יכול ללכת. התיק נשאר.', 'Можешь идти. Сумка остаётся.') },
         { t: 11.3, who: 'fang', dur: 2.0, text: L('You don’t know who you’re getting in the way of.', 'אין לך מושג למי אתה מפריע.', 'Ты не знаешь, у кого встал на пути.') },
@@ -157,6 +164,8 @@
       set: 'dream_market', place: 'street', duration: 26, chapter: 1, tap: true, playDialogueGaps: true, playTailAfterDialogue: true, outfit: { fighter: 'street' },
       carry: {
         handbag: [{ t: 0, on: 'fighter', hand: 'R' }, { t: 2.3, on: 'hazel', hand: 'L' }], // ch1-motion: his right hand to her left (the hands on the same side meet)
+        recoveredMedal: { from: 5.02, to: 6.24 }, // only on the already recovered bag, inside the existing bag-check cut
+
         pouch: [{ t: 0, on: 'off' }, { t: 12.0, on: 'hazel', hand: 'R' }, { t: 14.1, on: 'fighter', hand: 'L' }] // her right hand to his left (ch1-motion)
       },
       camera: [
@@ -230,7 +239,8 @@
         { t: 11.0, pos: [SHOP + 2.9, 1.78, 1.4], look: [SHOP + 1.15, 1.45, -2.1], fov: 29, ease: 'linear' },
         { t: 11.0, cut: true, pos: [SHOP + .55, 1.75, -2.85], look: [SHOP + 1.5, 1.5, -.35], fov: 32 }, // past Otto, on the Fighter
         { t: 14.2, pos: [SHOP + .5, 1.75, -2.85], look: [SHOP + 1.5, 1.52, -.35], fov: 31, ease: 'linear' },
-        { t: 14.2, cut: true, pos: [SHOP + 2.4, 1.6, 3.0], look: [SHOP - .4, 1.3, -.6] },      // Otto shows the bag
+        { t: 14.2, cut: true, pos: [SHOP + .36, 1.58, -.56], look: [SHOP + .17, 1.10, -1.38], fov: 33 },
+        { t: 15.23, cut: true, pos: [SHOP + 2.4, 1.6, 3.0], look: [SHOP - .4, 1.3, -.6] },     // back to the bag
         { t: 17.8, pos: [SHOP + 1.9, 1.6, 2.7], look: [SHOP - .8, 1.35, -.2], ease: 'smooth' },
         { t: 17.8, cut: true, pos: [SHOP - 1.6, 1.5, 3.1], look: [SHOP - .55, 1.35, -.05], fov: 40 }, // the new bag between them
         { t: 22.4, pos: [SHOP - 1.5, 1.5, 2.95], look: [SHOP - .55, 1.35, -.05], fov: 39, ease: 'linear' },
@@ -289,6 +299,7 @@
         { t: 7.35, who: 'fighter', hold: true, text: L('Bruno sent me to ask how much a new bag costs.', 'ברונו שלח אותי לברר כמה עולה שק חדש.', 'Бруно послал меня узнать, сколько стоит новый мешок.') },
         { t: 8.8, who: 'otto', hold: true, text: L('The old bear’s finally replacing it? That bag was done for last time I saw it. So, how much have you got?', 'הדוב הזקן סוף סוף מחליף את השק? הוא כבר היה גמור בפעם האחרונה שהייתי אצלו. נו, כמה יש לך?', 'Старый медведь наконец-то меняет мешок? В прошлый раз он уже разваливался. Ну, сколько у тебя есть?') },
         { t: 11.2, who: 'fighter', hold: true, dur: 3, text: L('{spokenPriceUpper} coins. Hazel gave them to me at the market. That’s all I’ve got.', '{spokenPriceUpper} מטבעות. הייזל נתנה לי אותם בשוק. זה כל מה שיש לי.', '{spokenPriceUpper} монет. Хейзел дала мне их на рынке. Больше у меня нет.') },
+        { t: 14.45, who: 'otto', hold: true, text: L('That old glove? Bruno’s gym crest. It’s not for sale.', 'הכפפה הישנה? הסמל של המכון של ברונו. היא לא למכירה.', 'Старая перчатка? Эмблема зала Бруно. Она не продаётся.') },
         { t: 18.0, who: 'otto', hold: true, text: L('I usually ask more for this. But Hazel’s a good friend. I saw what you did for her. It’s yours for {spokenPrice}.', 'בשביל השק הזה אני בדרך כלל מבקש יותר. אבל הייזל חברה טובה שלי. ראיתי מה עשית בשבילה. ב{spokenPrice} הוא שלך.', 'Обычно он стоит дороже. Но Хейзел — моя хорошая подруга. Я видел, как ты ей помог. За {spokenPrice} он твой.') },
         { t: 22.5, who: 'fighter', hold: true, text: L('Really? Thanks, Otto. I thought I was going back without a bag.', 'באמת? תודה, אוטו. כבר חשבתי שאני חוזר בלי שק.', 'Правда? Спасибо, Отто. Я уже думал, что вернусь без мешка.') },
         { t: 24.1, who: 'otto', hold: true, dur: 3, text: L('Just tell that old bear he’s lucky he found you.', 'רק תגיד לדוב הזקן שהיה לו מזל שמצא אותך.', 'Передай старому медведю, что ему повезло тебя найти.') }

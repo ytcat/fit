@@ -11,9 +11,9 @@
   v[key]=((v[key]||0)-omega*step)*decay;pose[key]=target+(change+step)*decay;if(angle)pose[key]=wrap(pose[key]);
  }
  const WORDS={
-  en:{lock:'Side lock',label:'Lock the camera to a side view',skip:'Tap to skip',front:'Front lock',frontLabel:'Lock the camera to a front view'},
-  he:{lock:'נעילת צד',label:'נעילת המצלמה למבט מהצד',skip:'הקישו לדילוג',front:'נעילה מלפנים',frontLabel:'נעילת המצלמה למבט מלפנים'},
-  ru:{lock:'Вид сбоку',label:'Закрепить камеру сбоку',skip:'Нажмите, чтобы пропустить',front:'Вид спереди',frontLabel:'Закрепить камеру спереди'}
+  en:{lock:'Side lock',label:'Lock the camera to a side view',skip:'Skip',front:'Front lock',frontLabel:'Lock the camera to a front view'},
+  he:{lock:'נעילת צד',label:'נעילת המצלמה למבט מהצד',skip:'דילוג',front:'נעילה מלפנים',frontLabel:'נעילת המצלמה למבט מלפנים'},
+  ru:{lock:'Вид сбоку',label:'Закрепить камеру сбоку',skip:'Пропустить',front:'Вид спереди',frontLabel:'Закрепить камеру спереди'}
  };
  const INTRO={seconds:5.2,countdown:3,turn:TAU,pullBack:3.2,rise:2.4,lookRise:.35};
  // Distance at which a width x height box fills the view, with the arena framing's own margins.
@@ -60,7 +60,8 @@
    const b=document.createElement('button');b.type='button';b.id='camLock';b.className='camera-lock-toggle';
    b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 10V7a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="5" y="10" width="14" height="10" rx="2.5" fill="currentColor"/></svg>';const caption=document.createElement('span');b.append(caption);this.caption=caption;
    b.setAttribute('aria-pressed',String(this.locked));b.addEventListener('click',()=>this.setLock(!this.locked));
-   const hint=document.createElement('div');hint.className='camera-intro-skip';hint.hidden=true;hint.setAttribute('aria-hidden','true');
+   const hint=document.createElement('button');hint.type='button';hint.className='camera-intro-skip gr-skip';hint.hidden=true;
+   hint.addEventListener('click',()=>this.skipIntro());
    stage.append(b,hint);this.button=b;this.hint=hint;this.paint();
   }
   paint(){

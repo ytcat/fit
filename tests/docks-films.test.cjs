@@ -26,7 +26,7 @@ assert.ok(D.scenes.dream_docks_after.lines[0].text.en.includes(String(prize)), '
 // Keep the mystery: only a generic label and a partial face are shown after
 // a win; fighter looks before the stranger retreats, and the loss is unchanged.
 const docksWin=D.variants.dream_docks_after.win, docksLoss=D.variants.dream_docks_after.loss;
-const warning=docksWin.lines.at(-1);
+const warning=docksWin.lines.find(l=>l.who==='offscreen');
 assert.equal(warning.text.he, 'היית אמור לסיים את זה מהר.');
 assert.equal(warning.text.en, 'You were supposed to end it fast.');
 assert.equal(warning.text.ru, 'Ты должен был быстро с этим покончить.');
@@ -49,6 +49,9 @@ assert.ok(Math.abs(aisle.x-.15)<.3 && aisle.z< -3);
 assert.equal(C.sample(docksWin,16.1).actors.offscreen.act,'off');
 assert.equal(docksWin.playTailAfterDialogue,true);
 assert.equal(docksWin.intro,undefined,'no automatic map in the victory film');
+assert.equal(docksWin.lines.at(-1).text.en,'A black wrap. Gold stitch.');
+assert.equal(docksWin.camera.find(k=>k.t===15.72).cut,true,'win has a separate insert of the hand wrap');
+assert.ok(!docksLoss.lines.some(l=>l.text.en==='A black wrap. Gold stitch.'),'loss does not reveal wrap');
 assert.ok(!docksLoss.actors.offscreen && !docksLoss.lines.some(l=>l.who==='offscreen'));
 assert.ok(docksWin.lines.every(l=>l.who!=='fighter'));
 assert.deepEqual(D.scenes.dream_advanced_training.lines.map(l=>l.text.he),[
