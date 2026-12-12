@@ -78,7 +78,7 @@ for v0 in bm_.verts:
             if o_.index not in seen: seen.add(o_.index); st.append(o_); grp.append(o_)
     isl.append(grp)
 isl.sort(key=len); junk = [v_ for g_ in isl[:-1] for v_ in g_]; print('head pieces', len(isl), 'stray verts removed', len(junk))
-bmesh.ops.delete(bm_, geom=junk, context='VERTS'); bm_.to_mesh(ho.data); bm_.free(); ho.data.update()
+bmesh.ops.delete(bm_, geom=junk, context='VERTS'); bm_.to_mesh(ho.data); bm_.free(); ho.data.update(); print('head mesh repaired' if ho.data.validate() else 'head mesh valid'); ho.data.update()
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.003); bpy.ops.object.mode_set(mode='OBJECT')
 bpy.ops.object.shade_smooth()
 hmat = bpy.data.materials.new('rhino_head'); hmat.use_nodes = True; ho.data.materials.clear(); ho.data.materials.append(hmat)
@@ -117,7 +117,13 @@ for k, sd in (('L', -1), ('R', 1)):
     for i in np.where(w_ > 0)[0]:
         a_ = -ang * w_[i]; q = HV[i] - eb_; HV[i] = eb_ + np.array([q[0] * math.cos(a_) + q[2] * math.sin(a_), q[1], -q[0] * math.sin(a_) + q[2] * math.cos(a_)])
     print('ear', k, 'was', round(math.degrees(cur)), 'deg from vertical')
+    ge_ = ho.vertex_groups.get('earsm') or ho.vertex_groups.new(name='earsm')
+    for i in np.where(w_ > .02)[0]: ge_.add([int(i)], float(w_[i]), 'REPLACE')
 ho.data.vertices.foreach_set('co', HV.ravel()); ho.data.update()
+# the generated ears are lumpy on the side the picture does not show: Smooth modifier on the ears only
+if E('EARSM', 4) > 0:
+    ls_ = ho.modifiers.new('earsm', 'SMOOTH'); ls_.iterations = int(E('EARSM', 4)); ls_.factor = E('EARLAM', .5); ls_.vertex_group = 'earsm'
+    apply_all(ho); HV = np.array([v.co[:] for v in ho.data.vertices])
 # ---- neck: a loft from the back opening of the skull down into the shirt (rings, quads, Subdivision), own UVs for the hide bake
 an = np.array([0, E('NKAY', .72), -E('NKAZ', .69)]); an /= np.linalg.norm(an); hc_ = HV.mean(0); e1 = np.array([1., 0, 0]); e2 = np.cross(an, e1)
 q = HV - hc_; s_ = q @ an; ph = np.arctan2(q @ e2, q @ e1); NS = 40; rim = []; tin = []
@@ -146,14 +152,21 @@ uvl = nme.uv_layers.new(name='UVMap')
 for l in nme.loops: uvl.data[l.index].uv = NUV[l.vertex_index]
 activate(nko); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
 sb_ = nko.modifiers.new('sub', 'SUBSURF'); sb_.levels = 1; apply_all(nko); bpy.ops.object.shade_smooth()
-nmat = bpy.data.materials.new('neck'); nmat.use_nodes = True; nko.data.materials.append(nmat)
+nmat = bpy.data.materials.new('neck'); nmat.use_nodes = True; nmat.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .78; nko.data.materials.append(nmat)
 # the skull's rear edge is laid onto the neck (Shrinkwrap on a vertex group that fades out 7 cm from the edge): no lip, no gap
 from scipy.spatial import cKDTree
 rd = np.concatenate([rim * (1 - f_) + np.roll(rim, -1, 0) * f_ for f_ in (0, .25, .5, .75)]); dr_, _ = cKDTree(rd).query(HV)
 gw = ss_(E('RIMR', .09), .01, dr_); g_ = ho.vertex_groups.new(name='rim')
 for i in np.where(gw > 0)[0]: g_.add([int(i)], float(gw[i]), 'REPLACE')
 sw_ = ho.modifiers.new('lay', 'SHRINKWRAP'); sw_.target = nko; sw_.wrap_method = 'NEAREST_SURFACEPOINT'; sw_.wrap_mode = 'ABOVE_SURFACE'; sw_.offset = .0025; sw_.vertex_group = 'rim'
-apply_all(ho); HV = np.array([v.co[:] for v in ho.data.vertices])
+apply_all(ho)
+# shading across the join: the skull's edge takes the neck's normals (custom normals, same fading weight), so no crease shows
+HV = np.array([v.co[:] for v in ho.data.vertices]); VN = np.array([v.normal[:] for v in ho.data.vertices])
+for i in np.where(gw > 0)[0]:
+    ok_, _p, n_, _f = nko.closest_point_on_mesh(Vector(HV[i]))
+    if ok_:
+        n_ = np.array(n_[:]); n_ = n_ if n_ @ VN[i] > -.2 else -n_; v_ = VN[i] * (1 - gw[i]) + n_ * gw[i]; VN[i] = v_ / max(np.linalg.norm(v_), 1e-9)
+ho.data.normals_split_custom_set_from_vertices([tuple(n_) for n_ in VN])
 print('neck: rim centre', rc.round(3), 'rim radius', np.linalg.norm(rim - rc, axis=1).mean().round(3), 'base', bc.round(3))
 # ---- face landmarks (stage 5 puts the eye and ear bones there)
 LM = {}

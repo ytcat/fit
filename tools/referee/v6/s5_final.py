@@ -188,7 +188,7 @@ def bake_hide(obj, mat, base, dark, res):
     t2 = N('ShaderNodeTexImage'); t2.image = ni; nm = N('ShaderNodeNormalMap'); Lk(t2.outputs['Color'], nm.inputs['Color']); Lk(nm.outputs['Normal'], b.inputs['Normal'])
     ci.pack(); ni.pack(); print('hide baked', res)
 _hb = E3('SKINLIN', tuple(L['skin_base']) if 'skin_base' in L else (.30, .215, .155)); _hd = E3('SKINDARK', tuple(L['skin_dark']) if 'skin_dark' in L else (.12, .085, .06))
-if E('HIDE', 1) and 'neck' in bpy.data.materials: bake_hide(fig, bpy.data.materials['neck'], _hb, _hd, 512)
+if E('HIDE', 1) and 'neck' in bpy.data.materials: bake_hide(fig, bpy.data.materials['neck'], tuple(c_ * E('NECKLIFT', 1.18) for c_ in _hb), tuple(c_ * E('NECKLIFT', 1.18) for c_ in _hd), 512)   # the nape sits under the skull's overhang: lifted a little so it does not read as a darker patch
 if E('HIDE', 1): bake_hide(fig, skin, E3('SKINLIN', tuple(L['skin_base']) if 'skin_base' in L else (.30, .215, .155)), E3('SKINDARK', tuple(L['skin_dark']) if 'skin_dark' in L else (.12, .085, .06)), int(E('SKINTEX', 1024)))
 # ---------------- clothes weights
 DECIMATE_LATER = True

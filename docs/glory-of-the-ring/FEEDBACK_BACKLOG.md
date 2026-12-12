@@ -1554,3 +1554,4 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **v5 fixes** 2026-12-12 (owner: taller, too skinny, neck too long, elbow forward, head too far forward): heavier torso, short neck, head over the shoulders, height 2.2, elbow points back (`?v=20261211REF9`). DONE.
 - **v6** 2026-12-12 (owner: no neck, static face, more muscular with belly; match the reference picture): head and neck rebuilt from the reference, rhino hide skin, loose polo with collar and shield badge, thicker arms, blinking eyes and moving ears (`?v=20261212REF10`).
 - **v6.1** 2026-12-12 (owner: fix all open gaps, match the reference): back of head and neck one hide surface, horn and ears fixed, black trousers and lace-up sneakers, red badge crest, matching hide tone (`?v=20261212REF11`).
+- **v6.2** 2026-12-12: join shading, nape tone and ears finished (`?v=20261212REF12`).
