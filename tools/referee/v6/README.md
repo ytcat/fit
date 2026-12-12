@@ -1,4 +1,6 @@
-# Rhino referee v6 (REF10)
+# Rhino referee v6 (REF12)
+
+Before building another character read `docs/character-playbook.md` (route, order of work, mistakes to avoid).
 
 Built to the owner's reference picture (rhino referee in a pinstripe polo). Body and clothes are Blender operations on a
 MakeHuman base; the head is an AI mesh shaped from the head in that picture and coloured from it.
@@ -15,8 +17,9 @@ Stages (bpy 5.x as a Python module, numpy, scipy, trimesh, Pillow):
    finds the picture's camera by outline match, projects the picture's colours onto the visible side, mirrors them across the
    head's symmetry plane, fills the unseen back from neighbours, and turns the head to front = -y, up = z.
 5. `s4_bust.py` scales and seats the head, Decimate + Smart UV, bakes colour and normal maps from the dense mesh (Cycles, selected
-   to active), turns the ears upright, lofts the neck from the skull's rear edge into the shirt, lays the skull edge on it
-   (Shrinkwrap), builds the fold-down polo collar, measures eye and ear landmarks.
+   to active), turns the ears upright and smooths them, removes stray fragments and validates the mesh, bakes AO into the colour,
+   lofts the neck from the skull's rear edge along the skull's surface direction into the shirt, lays the skull edge on it
+   (Shrinkwrap) and gives it the neck's normals, builds the fold-down polo collar, measures eye and ear landmarks.
 6. `s5_final.py` shirt pinstripes and rhino hide (arms, neck) baked from shader nodes, weights, armature with the game bones
    (`hips spine head clavL/R upperL/R foreL/R handL/R thighL/R shinL/R footL/R` + face bones `eyeL/R earL/R`), GLB.
 
