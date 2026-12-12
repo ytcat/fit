@@ -43,6 +43,9 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/gotr-tools" --no-save playwright@1.56.1
           "$RUNNER_TEMP/gotr-tools/node_modules/.bin/playwright" install --with-deps "$ENGINE"
           echo "NODE_PATH=$RUNNER_TEMP/gotr-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Verify the original Home loop and tap-to-play fallback
+        if: matrix.engine == 'chromium'
+        run: node qa/first-menu/owner-motion.cjs
       - name: Enter Adventure with a fresh touch profile
         env:
           ENGINE: ${{ matrix.engine }}

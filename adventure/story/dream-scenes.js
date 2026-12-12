@@ -331,6 +331,9 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
         await new Promise(resolve => { waitOnGraphics = resolve; });
       }
       if (run.closed) { window.RourkeDocksVisual?.releaseUnused(art); return; }
+      // The Home screen never builds street geometry in the background. When the player
+      // starts this film, reuse the same clothes cache while its loading cover is active.
+      if (scene0.outfit?.fighter === 'street') Cast().streetWear?.prewarm(e.coach);
       scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(36, 1, .1, 260);
       const street = scene0.set === 'dream_street' && !!e.renderer.shadowMap; const kind = run.kind = street ? 'street' : 'look', wasLow = quality === 'auto' && autoLow[kind]; hi = street && quality !== 'low' && !wasLow; if (wasLow) run.quality = 'low (auto)';
       if (street) { const sm = e.renderer.shadowMap; shadowWas = { enabled: sm.enabled, type: sm.type, autoUpdate: sm.autoUpdate }; sm.enabled = hi; if (hi) sm.type = THREE.PCFSoftShadowMap; }

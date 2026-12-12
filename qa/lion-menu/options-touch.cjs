@@ -55,8 +55,11 @@ const words={
    assert.equal(await adventure.locator('.first-menu-choices button').count(),2);
    assert.deepEqual(await adventure.locator('.first-menu-choices button span:first-child').allTextContents(),labels.slice(0,2));
    assert.equal(await adventure.locator('.first-menu-adventure-back').count(),1);
-   for(const item of await adventure.locator('button').all()){
-    const r=await item.boundingBox(); assert.ok(r.height>=43.9&&r.y>=0&&r.y+r.height<=height+1,JSON.stringify({lang,width,height,r}));
+   assert.equal(await adventure.locator('.first-menu-motion-start:visible').count(),0,'the optional video control must never appear on Adventure');
+   const visibleButtons=await adventure.locator('button:visible').all();
+   assert.equal(visibleButtons.length,3,'the two save actions and Back are the only Adventure controls');
+   for(const item of visibleButtons){
+    const r=await item.boundingBox(); assert.ok(r&&r.height>=43.9&&r.y>=0&&r.y+r.height<=height+1,JSON.stringify({lang,width,height,r}));
    }
   };
   await adventurePage();await tap(adventure.locator('.first-menu-adventure-back'));await home.waitFor();

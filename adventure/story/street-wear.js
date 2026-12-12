@@ -507,9 +507,8 @@
     if (mode === 'shoulder' && st && !st.bag && !rig.cast && st.outfit === 'street' && SKIN_CACHE.get(rig)) st.bag = bagFor(rig);
     return baseBag(rig, mode);
   };
-  /** Build the Fighter's clothes ahead of time (idle, after load), so the film does not wait for them. */
+  /** Prime Fighter street clothes only when an actual story scene needs them. */
   function prewarm(rig) { try { if (!rig?.skin || rig.cast || SKIN_CACHE.get(rig) || (rig.storyCast && rig.storyCast.outfit !== 'kit')) return false; const st = rig.storyCast || (rig.storyCast = { outfit: 'kit', built: {}, hidden: [], base: null, bag: null }); const g = rig.skin.geometry; if (!st.fullIndex) st.fullIndex = g.index;
       const base = st.base; if (!base) st.base = { position: g.attributes.position, normal: g.attributes.normal, temp: true }; clothFor(rig, ''); if (st.base?.temp) st.base = null; return true; } catch (e) { return false; } }
-  if (typeof window.addEventListener === 'function') window.addEventListener('load', () => setTimeout(() => { const go = () => prewarm(window.app?.engine?.coach); window.requestIdleCallback ? window.requestIdleCallback(go, { timeout: 6000 }) : go(); }, 1500));
   SC.streetWear = { prewarm, buildShape, dressMesh, skinSoup, clothFor, sneaker, def, BAG, lines: { HEM, CUFF, neckY, waistY, beltY, hemJ, LEG_X } };
 })();

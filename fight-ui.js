@@ -29,6 +29,8 @@
   const panel=make('section','fight-results');panel.id='fightResults';panel.hidden=true;document.querySelector('footer').prepend(panel);
   function dialog(title){const d=make('dialog','training-dialog fight-dialog'),head=make('div','practice-control-heading');head.append(make('h2','',title));const close=make('button','', '×');close.type='button';close.setAttribute('aria-label',w().close);close.onclick=()=>d.close();head.append(close);d.append(head);d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();return d;}
   function configure(){
+   // Start only when entering Fight, not during unrelated Home or Adventure.
+   window.RhinoReferee?.loadModel();
    const d=dialog(w().choose),grid=make('div','routine-grid');
    if(typeof location!=='undefined'){
     const q=new URLSearchParams(location.search);

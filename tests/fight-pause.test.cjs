@@ -50,11 +50,28 @@ arena.setTarget('none');
 engine.fightOptions={standaloneFight:true,preset:'quick',seed:17,playerActor:'lion'};
 arena.setTarget('fight');
 const view=arena.fightView;
+// Actual authored stock floor, not a magic expected position.
+vm.runInThisContext(read('club-world.js'),{filename:'club-world.js'});
+const layout=Object.create(ClubWorld.prototype);
+Object.assign(layout,{arena:new THREE.Group(),materials:{dark:new THREE.MeshBasicMaterial()},boxGeometry:new THREE.BoxGeometry(1,1,1),label(){},rod(){}});
+layout.buildArena();
+const floor=new THREE.Box3().setFromObject(layout.arena.getObjectByName('Arena floor'));
+assert.equal(view.audience.root.children.length,72);
+for(const person of view.audience.root.children) {
+ assert.ok(Math.abs(person.position.y-floor.max.y)<1e-6,'the spectator stands on the stock arena floor');
+ assert.ok(person.position.x>=floor.min.x&&person.position.x<=floor.max.x&&person.position.z>=floor.min.z&&person.position.z<=floor.max.z,'spectators remain in bounds');
+}
 assert.equal(view.fastLab,true);
-assert.equal(view.referee.root.visible,false,'standalone intro must not be obscured by the referee');
+assert.equal(view.referee.root.visible,true,'standalone referee is already visible in the intro');
+assert.equal(view.referee.canShowModel(),true,'approved model may be ready before the bell');
+const introMark=view.referee.root.position.clone();
+assert.ok(['lion','rabbit'].every(n=>view.coaches[n].root.position.distanceTo(introMark)>1.1),'intro referee starts outside the fighters’ space');
+view.pose();
+assert.ok(view.referee.root.position.distanceTo(introMark)<1e-9,'frozen intro holds his spot');
 view.match.setPlayer('lion');
 view.match.phase='round';view.pose();
-assert.ok(view.referee.root.visible&&view.refRail,'opening bell restores the referee on the play rail');
+assert.ok(view.referee.root.visible&&view.refRail,'opening bell keeps the referee visible on the play rail');
+assert.equal(view.referee.canShowModel(),false,'do not replace the visible referee after the bell');
 assert.ok(view.referee.root.position.distanceTo(home)>.1,'standalone play does not reuse Bruno’s story position');
 const rail=view.referee.root.position.clone();
 view.pose();assert.ok(view.referee.root.position.distanceTo(rail)<1e-9,'paused standalone frame keeps its safe rail position');

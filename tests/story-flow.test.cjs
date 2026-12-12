@@ -191,4 +191,9 @@ for (const lang of ['he', 'ru']) {
   for (const v of Object.values(F.opener)) assert.ok(!latin(v[lang]), v[lang]);
 }
 assert.equal(F.fill(F.copy.en.gate, { n: 5, l: 3, k: 6, list: 'step 2 or step 4' }), 'Level 5 needed, you are 3: earn 6 more stars. Replay step 2 or step 4.');
+// Otto should point to the real paid stockroom job, not the retired mopping task.
+for (const [lang, expected] of Object.entries({en:/12.*pairs|delivery/i,he:/המשלוח/,ru:/доставк/})) {
+  assert.match(F.fill(F.copy[lang].short,{k:7}),expected,lang+' points to the stockroom');
+  assert.match(F.fill(F.copy[lang].short,{k:7}),/7 ◈/);
+}
 console.log('story-flow ok');
