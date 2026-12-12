@@ -28,7 +28,7 @@ arm = isleg('upper') | isleg('fore') | isleg('hand') | isleg('clav')
 zb = jp('spine05', 'tail')[2] + .015                      # belt line
 crotch = z[(np.abs(x) < .015) & (z < zb) & (z > .5)].min()
 an = {s: jp('foot.' + ('L' if s > 0 else 'R'), 'head') for s in (1, -1)}
-hemz = E('HEMZ', .055)
+hemz = E('HEMZ', .078)
 print('zb', round(zb, 3), 'crotch', round(crotch, 3))
 # ---------------- trousers: a hull per leg (cloth hangs straight from the widest point to a wide hem) + a hull over the seat
 parts = []
@@ -64,8 +64,9 @@ def shoe(s):
     heel, toe = Q[:, 1].max(), Q[:, 1].min(); cx = np.median(Q[Q[:, 2] < .05, 0])
     L = (heel - toe) + E('SHOEL', .04); hw0 = (np.percentile(Q[:, 0], 98) - np.percentile(Q[:, 0], 2)) / 2 + .012
     # section: u along the foot (0 heel .. 1 toe), half width, top height, upper bottom (sits on the sole/heel)
-    S = [(0., .62, .070, .026), (.10, .84, .092, .026), (.30, .92, .100, .022), (.50, .98, .080, .016), (.68, 1.0, .058, .013),
-         (.84, .93, .048, .013), (.95, .70, .040, .014), (1.0, .38, .034, .016)]
+    # sneaker: high rounded toe box, padded collar, thick flat sole
+    S = [(0., .68, .088, .034), (.10, .88, .104, .034), (.30, .95, .108, .034), (.50, .99, .092, .034), (.68, 1.0, .074, .034),
+         (.84, .97, .064, .034), (.95, .80, .056, .034), (1.0, .50, .046, .034)]
     V, F, ring = [], [], 8
     for u, w, top, bot in S:
         hw = hw0 * w
@@ -87,7 +88,7 @@ def shoe(s):
     # sole + heel: outline from the bottom points, extruded slab, bevelled
     SV, SF = [], []
     for u, w, top, bot in S:
-        hw = hw0 * w * 1.04
+        hw = hw0 * w * 1.07
         for px, pz in ((-1, 0), (1, 0), (1, 1), (-1, 1)): SV.append([px * hw, -u * L, pz * bot])
     for i in range(n - 1):
         for j in range(4):
@@ -100,7 +101,13 @@ def shoe(s):
         ang = math.atan2(ev[0], -ev[1])
         ob_.matrix_world = Matrix.Translation((cx, heel + .012, 0)) @ Matrix.Rotation(-ang * .6, 4, 'Z')
     apply_all(o); apply_all(so_)
-    activate(o); so_.select_set(True); bpy.ops.object.join(); o.name = 'shoe' + k
+    # laces: five crossed bars over the instep and a tongue ridge (cylinders), joined to the shoe
+    Mx = o.matrix_world.copy(); us = np.array([q[0] for q in S]); extra = []
+    for i in range(5):
+        u = .34 + .075 * i; top = float(np.interp(u, us, [q[2] for q in S])); hwl = hw0 * float(np.interp(u, us, [q[1] for q in S])) * .50
+        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=.0045, depth=2 * hwl); c_ = bpy.context.object
+        c_.matrix_world = Mx @ Matrix.Translation((0, -u * L, top * 1.03 + .003)) @ Matrix.Rotation((.32 if i % 2 else -.32), 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'Y'); extra.append(c_)
+    activate(o); so_.select_set(True); [c_.select_set(True) for c_ in extra]; bpy.ops.object.join(); o.name = 'shoe' + k
     bpy.ops.object.shade_smooth_by_angle(angle=math.radians(40))
     return o
 shoes = [shoe(1), shoe(-1)]
@@ -121,9 +128,9 @@ bpy.ops.mesh.primitive_cube_add(size=1, location=(0, fy - .003, zb - .004)); bk 
 bv = bk.modifiers.new('bevel', 'BEVEL'); bv.width = .004; bv.segments = 3; apply_all(bk); bpy.ops.object.transform_apply(scale=True)
 for o in (tr, belt, bk): activate(o); bpy.ops.object.shade_smooth_by_angle(angle=math.radians(40))
 # hide the body under the trousers/shoes (kept for weights; deleted at export)
-for o, c in ((tr, (.05, .05, .06, 1)), (belt, (.02, .02, .02, 1)), (bk, (.7, .7, .72, 1)), (shoes[0], (.02, .02, .02, 1)), (shoes[1], (.02, .02, .02, 1))):
+for o, c in ((tr, (.022, .022, .026, 1)), (belt, (.02, .02, .02, 1)), (bk, (.7, .7, .72, 1)), (shoes[0], (.02, .02, .02, 1)), (shoes[1], (.02, .02, .02, 1))):
     mt = bpy.data.materials.new(o.name); mt.diffuse_color = c; mt.use_nodes = True
-    b_ = mt.node_tree.nodes['Principled BSDF']; b_.inputs['Base Color'].default_value = c; b_.inputs['Roughness'].default_value = .35 if 'shoe' in o.name or o is bk else .8
+    b_ = mt.node_tree.nodes['Principled BSDF']; b_.inputs['Base Color'].default_value = c; b_.inputs['Roughness'].default_value = .62 if 'shoe' in o.name else .35 if o is bk else .8
     if o is bk: b_.inputs['Metallic'].default_value = 1
     o.data.materials.clear(); o.data.materials.append(mt)
 np.savez(os.path.splitext(OUT)[0] + '_lvl.npz', zb=zb, crotch=crotch, hemz=hemz)

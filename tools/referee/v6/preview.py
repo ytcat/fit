@@ -18,6 +18,7 @@ for o in sc.objects:
 P = np.array(pts); lo, hi = P.min(0), P.max(0)
 if zr: m = (P[:, 2] >= zr[0]) & (P[:, 2] <= zr[1]); lo, hi = P[m].min(0), P[m].max(0); lo[2], hi[2] = zr
 c = (lo + hi) / 2; size = max(hi[2] - lo[2], (hi[:2] - lo[:2]).max()) * 1.08
+size = float(os.environ.get('SIZE', size)); c[0] = float(os.environ.get('CX', c[0]))
 sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = int(os.environ.get('SAMPLES', 24)); sc.cycles.use_denoising = True
 sc.render.resolution_x = int(os.environ.get('RX', 420)); sc.render.resolution_y = int(os.environ.get('RY', 640))
 sc.world = bpy.data.worlds.new('w'); sc.world.use_nodes = True; sc.world.node_tree.nodes['Background'].inputs[0].default_value = (.32, .34, .38, 1); sc.world.node_tree.nodes['Background'].inputs[1].default_value = .8

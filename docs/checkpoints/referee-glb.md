@@ -78,5 +78,11 @@ review from all views and poses (joins!) -> iterate -> ship GLB, set ready, test
   - Face: bones `eyeL/R` (blink) and `earL/R` (flick, prick up when alert) driven in `poseModel`; small head nod and tilt. Close-ups: `qa/referee-glb/face.cjs`.
   - Build: `tools/referee/v6/` (README).
   - Checks: shots, joins rest/raise/reach/step, face.cjs, anim.cjs clean; fight.cjs seed 7 PASS (bone error 0.0000, no errors); 12 node tests PASS.
-  - Known limits: the back of the head is a plain filled tone (the picture shows one side); GLB is 9 MB.
+  - Known limits: GLB is 8.5 MB.
+- v6.1 (owner: "fix all of them, cook until it matches the reference" - the three open gaps of v6), `?v=20261212REF11`:
+  - Back of head: the unseen side now carries the same rhino hide as the neck and arms (shared shader nodes, faded in by a smoothed weight); neck leaves the skull along the skull's own surface direction (Hermite loft), so the back reads as one surface; stray fragments of the generated shape removed.
+  - Horn and ears: the horn's unseen flank takes the picture's horn colour by height (interpolated, smoothed); ambient occlusion baked into the head colour for the ear hollows and folds.
+  - Legs and feet: black trousers with a higher hem, matte black lace-up sneakers (thick sole, laces).
+  - Badge: red crest under the gold star. Hide tone on neck and arms lifted to the head's tone. Collar outline now comes from its own guide tube, so it does not depend on the neck curve.
+  - Checks: shots, joins rest/raise/reach/step, face.cjs, anim.cjs clean; fight.cjs seed 7 and 12 node tests: see the commit message.
 - Next: the next DEV release (ChatGPT/Codex bumps the version).

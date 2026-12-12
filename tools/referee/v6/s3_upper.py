@@ -79,19 +79,19 @@ def shield(name, sc_, th, off):
     m1 = o_.modifiers.new('thick', 'SOLIDIFY'); m1.thickness = th; m1.offset = 1
     m2 = o_.modifiers.new('bevel', 'BEVEL'); m2.width = .0012; m2.segments = 2; m2.limit_method = 'ANGLE'
     apply_all(o_); bpy.ops.object.shade_smooth_by_angle(angle=math.radians(40)); return o_
-bd = shield('badge', 1.0, .004, .003); rg = shield('badge_ring', 1.13, .003, .002)
+bd = shield('badge', 1.0, .004, .003); rg = shield('badge_ring', 1.13, .003, .002); cr = shield('badge_crest', .66, .0045, .003)
 # star: a 5-point star face, given thickness (Solidify)
 sv = [(.015 * (1 if i % 2 == 0 else .42) * math.sin(i * math.pi / 5), .015 * (1 if i % 2 == 0 else .42) * math.cos(i * math.pi / 5), 0) for i in range(10)]
 sme = bpy.data.meshes.new('badge_star'); sme.from_pydata(sv + [(0, 0, 0)], [], [(10, i, (i + 1) % 10) for i in range(10)])
 star = bpy.data.objects.new('badge_star', sme); sc.collection.objects.link(star)
-star.matrix_world = Matrix.Translation(loc + nor * .0072) @ nor.to_track_quat('Z', 'Y').to_matrix().to_4x4()
+star.matrix_world = Matrix.Translation(loc + nor * .0086) @ nor.to_track_quat('Z', 'Y').to_matrix().to_4x4()
 ss_ = star.modifiers.new('thick', 'SOLIDIFY'); ss_.thickness = .0012; apply_all(star)
 # delete the body where clothes cover it (torso, upper arms, legs, feet) -- keep neck/head, forearms, hands
 keep = (st('fore') | st('hand') | (isarm & (t > SLV - .03))) | (z > zneck + E('BODYKEEP', .0))
 bm = bmesh.new(); bm.from_mesh(body.data)
 bmesh.ops.delete(bm, geom=[f for f in bm.faces if not any(keep[v.index] for v in f.verts)], context='FACES')
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bm.to_mesh(body.data); bm.free()
-mats = {'shirt': (.62, .70, .80, 1), 'trims': (.02, .02, .025, 1), 'badge': (.015, .015, .02, 1), 'badge_ring': (.80, .62, .20, 1), 'badge_star': (.80, .62, .20, 1)}
+mats = {'shirt': (.62, .70, .80, 1), 'trims': (.02, .02, .025, 1), 'badge': (.015, .015, .02, 1), 'badge_ring': (.80, .62, .20, 1), 'badge_star': (.80, .62, .20, 1), 'badge_crest': (.50, .035, .04, 1)}
 for n, c in mats.items():
     o = bpy.data.objects[n]; mt = bpy.data.materials.new(n); mt.use_nodes = True; mt.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = c
     mt.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .8; (o.data.materials.__setitem__(0, mt) if len(o.data.materials) else o.data.materials.append(mt))
