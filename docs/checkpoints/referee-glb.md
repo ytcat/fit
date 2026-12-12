@@ -77,6 +77,6 @@ review from all views and poses (joins!) -> iterate -> ship GLB, set ready, test
   - Body: thicker forearms and upper arms, chest and legs more muscular, belly kept.
   - Face: bones `eyeL/R` (blink) and `earL/R` (flick, prick up when alert) driven in `poseModel`; small head nod and tilt. Close-ups: `qa/referee-glb/face.cjs`.
   - Build: `tools/referee/v6/` (README).
-  - Checks: shots, joins rest/raise/reach/step, face.cjs, anim.cjs clean; fight.cjs seed 7 PASS (bone error 0.0000, no errors); 12 node tests (see log).
+  - Checks: shots, joins rest/raise/reach/step, face.cjs, anim.cjs clean; fight.cjs seed 7 PASS (bone error 0.0000, no errors); 12 node tests PASS.
   - Known limits: the back of the head is a plain filled tone (the picture shows one side); GLB is 9 MB.
 - Next: the next DEV release (ChatGPT/Codex bumps the version).
