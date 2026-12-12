@@ -1522,6 +1522,21 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Reproduction** Mute game audio and open a carton. A native touch still creates an audio oscillator because the delivery reads a retired mute flag.
 - **Acceptance** A carton tap creates no audio while the shared audio engine is muted. Unmuting restores its cue.
 
+### GOTR-0172 — Rhino referee redesign (realistic, heavy, proportional)
+
+- **Reported** 2026-12 by the owner: "redesign completely the judge in the fight game. The rhino looks terrible"; then "very skinny and doesnt have rhino body ... more realistic", "make it proportional", upper and lower body joined smoothly, "fix the design completely ... only then build the model".
+- **Status** DONE (2026-12-11), ready for the next DEV release. On `claude/rhino-referee` (own PR); see [checkpoint](../checkpoints/referee-glb.md).
+- **What changed** New rigged GLB `assets/characters/referee/rhino-referee.glb` driven by `RhinoReferee` in `fight-referee.js` (`MODEL.ready:true`); rest hands hang at his sides. Pipeline and steps in `tools/referee/`.
+- **Evidence** `qa/referee-glb/shots.cjs` (5 poses x 5 views, join close-ups), `qa/referee-glb/fight.cjs` (bone error 0, no errors), referee and fight node tests pass.
+- **Polish** 2026-12-11: collar band, bow tie and white shirt repainted (`?v=20261211REF4`); animation clip tool `qa/referee-glb/anim.cjs`.
+- **Shape** 2026-12-11 (owner: "He looks very square"): rounder, wider trunk, sloping shoulders, rounded back (`tools/referee/ref3_reshape.py`, `?v=20261211REF5`).
+- **Finish** 2026-12-11 (owner: "cook until you finish completely"): tapered arms with elbow, clean sleeves, head and neck, bow tie on its bump, even trousers, polished shoes, shoulder lift for overhead arms (`?v=20261211REF6`). DONE.
+- **Rebuild v4** 2026-12-11 (owner: "terrible body", reference picture, "So use artist tool"): new realistic human body (MakeHuman CC0) with the rhino head, pinstripe short-sleeve referee shirt with black collar and badge, grey forearms, navy gloves, black trousers, belt and shoes; Blender modifiers for collar and shading (`tools/referee/v4/`, `?v=20261211REF7`). Seam close-ups: `qa/referee-glb/joins.cjs`.
+- **Rebuild v5** 2026-12-12 (owner: flat back, women's legs, heels, no shoes, no neck; "core is always blender"): rebuilt with Blender operations only: round back, thick neck, straight male trousers, men's dress shoes, Solidify shirt with baked pinstripes (`tools/referee/v5/`, `?v=20261211REF8`). DONE.
+- **v5 fixes** 2026-12-12 (owner: taller, too skinny, neck too long, elbow forward, head too far forward): heavier torso, short neck, head over the shoulders, height 2.2, elbow points back (`?v=20261211REF9`). DONE.
+- **v6** 2026-12-12 (owner: no neck, static face, more muscular with belly; match the reference picture): head and neck rebuilt from the reference, rhino hide skin, loose polo with collar and shield badge, thicker arms, blinking eyes and moving ears (`?v=20261212REF10`).
+- **v6.1** 2026-12-12 (owner: fix all open gaps, match the reference): back of head and neck one hide surface, horn and ears fixed, black trousers and lace-up sneakers, red badge crest, matching hide tone (`?v=20261212REF11`).
+- **v6.2** 2026-12-12: join shading, nape tone and ears finished (`?v=20261212REF12`).
 ### GOTR-0170 — Blender-authored dock crew around Rourke
 - **Reported:** 2026-12-07; smoother motion requested 2026-12-09.
 - **Status:** READY FOR QA — Docks-only 2.22.35 candidate isolated from PR #145; not live.
