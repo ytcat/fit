@@ -84,5 +84,6 @@ review from all views and poses (joins!) -> iterate -> ship GLB, set ready, test
   - Horn and ears: the horn's unseen flank takes the picture's horn colour by height (interpolated, smoothed); ambient occlusion baked into the head colour for the ear hollows and folds.
   - Legs and feet: black trousers with a higher hem, matte black lace-up sneakers (thick sole, laces).
   - Badge: red crest under the gold star. Hide tone on neck and arms lifted to the head's tone. Collar outline now comes from its own guide tube, so it does not depend on the neck curve.
-  - Checks: shots, joins rest/raise/reach/step, face.cjs, anim.cjs clean; fight.cjs seed 7 and 12 node tests: see the commit message.
+  - Checks on the shipped build: shots, joins rest/raise/reach/step, face.cjs, anim.cjs clean; fight.cjs seed 7 PASS (bone error 0.0000, no errors); 12 node tests PASS.
+  - Known limits: a thin crease where skull meets neck at the back; back of the neck reads slightly darker than the head in game lighting; ears are rounder than a real rhino from behind.
 - Next: the next DEV release (ChatGPT/Codex bumps the version).
