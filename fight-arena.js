@@ -146,8 +146,11 @@
    // fighter is orthodox (left side forward). Outside the bout a fighter carries the same mirror on its own root.
    this.cast=new THREE.Group();this.cast.name='Ring cast (mirrored)';this.cast.scale.x=-1;arena.group.add(this.cast);
    for(const coach of Object.values(this.coaches)){coach.root.scale.x=1;this.cast.add(coach.root);}
-   this.referee=new RhinoReferee();this.cast.add(this.referee.root);
-   if(this.fastLab){this.introRefOwned=true;this.referee.root.visible=false;}this.audience=new FightAudience(arena.group);
+   this.referee=new RhinoReferee({
+    canUseModel:()=>!this.fastLab||this.match.phase==='intro',
+    maxAnisotropy:this.engine.renderer?.capabilities?.getMaxAnisotropy?.()||1
+   });this.cast.add(this.referee.root);
+   this.audience=new FightAudience(arena.group);
    // GOTR-0083: a story fight on the gym floor (no ring, ropes or crowd; Coach Bruno referees). adventure/story/gym-fight.js
    const gymPlace=this.engine.fightOptions?.place;if((gymPlace==='gym'||gymPlace==='gym_ring')&&window.StoryGymFight)queueMicrotask(()=>{try{if(this.arena.fightView===this||!this.arena.fightView)window.StoryGymFight.install(this,gymPlace==='gym_ring'?'ring':'floor');}catch(error){console.warn('gym fight',error);}});
    this.ring=new THREE.Group();arena.group.add(this.ring);
@@ -182,6 +185,7 @@
    window.BrickVisual?.detach(this);
    this.restoreFirstBrickCamera();
    this.corner?.dispose();
+   this.referee.modelOff=true;
    for(const coach of Object.values(this.coaches||{})){coach.root.scale.x=-1;if(coach.root.parent===this.cast)this.arena.group.add(coach.root);}this.cast?.parent?.remove(this.cast);
    const materials=new Set();for(const root of [this.referee.root,this.audience.root,this.ring]){
     root.traverse(node=>{if(!node.isMesh)return;node.geometry.dispose();for(const material of (Array.isArray(node.material)?node.material:[node.material])){if(root!==this.ring||![this.arena.dark,this.arena.leather,this.arena.accent].includes(material))materials.add(material);}});
@@ -627,11 +631,12 @@
    this.plantFeet();
    // GOTR-0098: the referee stands in the middle, the two fighters far enough apart for his arms and theirs
    const ref=this.referee.root;
-   // The intro orbit holds physics, so do not rely on posing or rail
-   // selection during those frozen frames. Hide until the opening bell.
-   if(this.introRefOwned&&m.phase!=='intro'){this.introRefOwned=false;ref.visible=true;}
-   if(m.finisherLab&&m.phase==='intro'){this.introRefOwned=true;ref.visible=false;}
-   if(this.fastLab&&m.playerActor&&(m.phase==='round'||m.phase==='count')){
+   if(this.fastLab&&m.phase==='intro'){
+    // Set by the very first pose (also when the intro orbit freezes physics).
+    // The third figure stays beside the ropes, not between the fighters.
+    const edge=1.24*(this.distanceLab?.scale??1);
+    ref.position.set(edge,0,-edge);ref.rotation.y=Math.atan2(-edge,edge);
+   }else if(this.fastLab&&m.playerActor&&(m.phase==='round'||m.phase==='count')){
     const positions=['lion','rabbit'].map(actor=>this.coaches[actor].root.position);
     this.refRail=refereeRail(this.engine.camera,this.cast,this.distanceLab?.scale??1,positions,this.refRail);
     ref.position.copy(this.refRail);

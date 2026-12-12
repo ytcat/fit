@@ -6,7 +6,9 @@
  const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
  class RhinoReferee {
-  constructor(){
+  constructor({canUseModel=()=>true,maxAnisotropy=1}={}){
+   this.canUseModel=canUseModel;
+   this.anisotropy=Math.min(4,Math.max(1,maxAnisotropy));
    this.root=new THREE.Group();
    this.root.name='Rhinoceros referee - sculpted';
    const mat=(color,roughness=.87,extra={})=>{
@@ -265,21 +267,39 @@
    this.validation={head:skull,torso,lower,gloveGeometry};
    this.update(0);
    // GOTR-0172: the modelled referee (a rigged GLB) replaces these shapes once it has loaded; they stay as the fallback.
-   RhinoReferee.loadModel().then(buf=>{if(buf&&!this.model&&!this.modelOff)this.useModel(buf);});
+   RhinoReferee.loadModel().then(buf=>{if(buf&&this.canShowModel())this.useModel(buf);});
+  }
+  canShowModel(){return !this.model&&!this.modelOff&&this.canUseModel();}
+  discardModel(scene){
+   const textures=new Set();
+   scene.traverse(o=>{if(!o.isMesh)return;o.geometry.dispose();
+    for(const m of (Array.isArray(o.material)?o.material:[o.material])){
+     for(const k of ['map','normalMap'])if(m[k])textures.add(m[k]);m.dispose();
+    }
+    if(o.isSkinnedMesh)o.skeleton?.dispose?.();
+   });
+   for(const t of textures)t.dispose();
   }
   // The rigged model (assets/characters/referee/rhino-referee.glb, made by tools/referee/): one skinned mesh on the rig of
   // tools/dock-crew/rig.py (hips, spine, head, clav/upper/fore/hand, thigh/shin/foot; L = -x). The arm IK below drives its bones
   // to the same shoulder / elbow / wrist points it reports, the head bone takes the gaze, step() swings the legs.
   useModel(buf){
    new THREE.GLTFLoader().parse(buf,'',gltf=>{
-    if(this.model||this.modelOff)return;
-    const scene=gltf.scene;scene.name='Rhinoceros referee - model';
+    const scene=gltf.scene;
+    if(!this.canShowModel()){this.discardModel(scene);return;}
+    scene.name='Rhinoceros referee - model';
     const box=new THREE.Box3().setFromObject(scene),k=RhinoReferee.MODEL.height/(box.max.y-box.min.y);
     scene.scale.setScalar(k);scene.position.set(-(box.min.x+box.max.x)/2*k,-box.min.y*k,-(box.min.z+box.max.z)/2*k);
-    scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;}});
+    scene.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;
+     // Preserve approved pixels/mipmaps; retain detail on the angled head/shirt
+     // without raising render resolution, changing the shared renderer or adding passes.
+     for(const m of (Array.isArray(o.material)?o.material:[o.material]))for(const k of ['map','normalMap']){
+      if(m[k]&&m[k].anisotropy!==this.anisotropy){m[k].anisotropy=this.anisotropy;m[k].needsUpdate=true;}
+     }
+    });
     const shapes=[...this.root.children];this.root.add(scene);this.root.updateMatrixWorld(true);
     const B={};for(const n of ['hips','spine','head','upperL','foreL','handL','upperR','foreR','handR','thighL','shinL','footL','thighR','shinR','footR'])B[n]=scene.getObjectByName(n);
-    if(Object.values(B).some(b=>!b)){this.root.remove(scene);return;}
+    if(Object.values(B).some(b=>!b)){this.root.remove(scene);this.discardModel(scene);return;}
     for(const o of shapes){if(o===this.arms[-1].wrist||o===this.arms[1].wrist)o.children.forEach(c=>{c.visible=false;});else o.visible=false;}
     const rest=new Map();scene.traverse(o=>{if(o.isBone)rest.set(o,o.quaternion.clone());});
     const at=b=>this.root.worldToLocal(b.getWorldPosition(V()));
@@ -374,7 +394,8 @@
    // Keep spectators outside the ropes so rotation never reveals an empty arena.
    for(let i=0;i<72;i++){
     const row=Math.floor((i%18)/9),slot=i%9,side=Math.floor(i/18);
-    const lateral=(slot-4)*.39,depth=2.75+row*.38,y=row*.16;
+    // Both rows stand on the stock arena floor; there is no riser at these depths.
+    const lateral=(slot-4)*.39,depth=2.75+row*.38,y=-.31;
     const x=side===0||side===2?lateral:(side===1?depth:-depth);
     const z=side===0?-depth:side===2?depth:lateral;
     const node=new THREE.Group();node.userData.audienceSide=side;node.position.set(x,y,z);this.root.add(node);

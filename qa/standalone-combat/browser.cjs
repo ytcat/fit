@@ -14,7 +14,7 @@ try{
  const state=()=>p.evaluate(()=>{const e=app.engine,v=e.arena.fightView,m=v.match,y=m.playerActor,o=y==='lion'?'rabbit':'lion';return {draws:e.renderer.info.render.calls,width:v.ring.scale.x,phase:m.phase,foe:m.fighters[o].condition,locked:m.finisherState(y).status,hidden:v.referee.root.visible===false,ga:m.manualGap}});
  await p.waitForFunction(gui=>app.engine.arena.fightView?.match?.phase==='intro'&&(gui||app.engine.renderer.info.render.calls>0),guiOnly,{timeout:60000,polling:100});
  const pre=await state();console.log('natural rendered intro',pre);
- if(!guiOnly)assert.ok(pre.draws>0);assert.equal(pre.width,1.15);assert.equal(pre.foe,100);assert.equal(pre.locked,'none');assert.ok(pre.hidden);
+ if(!guiOnly)assert.ok(pre.draws>0);assert.equal(pre.width,1.15);assert.equal(pre.foe,100);assert.equal(pre.locked,'none');assert.equal(pre.hidden,false,'the referee is visible before the opening bell');
  await p.evaluate(()=>{const e=app.engine;e.renderer.render=()=>{};e.speed=0;e.animTime=3.13;e.arena.fightView.update(3.13);});
  console.log('real bell model',await state());assert.ok(!(await state()).hidden);
  await p.evaluate(()=>{const e=app.engine,v=e.arena.fightView,m=v.match,y=m.playerActor,o=y==='lion'?'rabbit':'lion';m.finisherOwned[y]=['sunday_punch'];m.fighters[o].condition=16;m.fighters[o].next=120;m.fighters[o].action=null;v.controlTravel.positions[y].set(-.825,0,0);v.controlTravel.positions[o].set(.825,0,0);v.controlTravel.steps={};v.footPlants={};v.pose();v.distanceGuide();window.fighterPad.paint(true);});
