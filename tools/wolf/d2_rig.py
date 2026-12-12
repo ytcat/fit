@@ -1,0 +1,313 @@
+"""Wolf stage D2 (Blender): skeleton, skin weights and clips, then the game GLB.
+The 35-bone skeleton and its 36 clips come from the earlier wolf (assets/models/wolf/wolf_rigged.glb, same sculpt, same rest pose).
+Weights are copied with Blender's Data Transfer modifier (body from the old body parts, jacket from the old jacket);
+small fixes after it: the lifted head follows the Head bone, every fur card and chain link moves as one piece, 4 bones per vertex."""
+import bpy, bmesh, os, sys, json, struct, numpy as np
+from scipy.spatial import cKDTree
+A = sys.argv[sys.argv.index('--') + 1:]
+IN, OUT = A[0], A[1]; RIG = A[2] if len(A) > 2 else '/home/user/fit/assets/models/wolf/wolf_rigged.glb'
+E = lambda k, d: float(os.environ.get(k, d))
+bpy.ops.wm.open_mainfile(filepath=os.path.abspath(IN)); sc = bpy.context.scene
+mine = [o for o in bpy.data.objects if o.type == 'MESH']
+for im in bpy.data.images:                                    # normal maps as JPEG too (size)
+    if im.name.endswith('_nrm') and im.filepath_raw.endswith('.png'):
+        sc.render.image_settings.quality = 92; im.filepath_raw = im.filepath_raw[:-4] + '.jpg'; im.file_format = 'JPEG'; im.save()
+# colour grade for the game's bright lights (small fix): charcoal fur, darker brown leather. GRADE=0 turns it off
+if os.environ.get('GRADE', '1') == '1':
+    from PIL import Image as _I
+    FURK = float(os.environ.get('FURK', '.58')); TRK = [float(x) for x in os.environ.get('TRK', '.62,.66,.70').split(',')]
+    def _ss(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+    for im in bpy.data.images:
+        if im.name not in ('wolf_body_col', 'wolf_fur') and 'wolf_fur' not in im.filepath_raw: continue
+        src = bpy.path.abspath(im.filepath_raw); raw = src.replace('_g.', '.').rsplit('.', 1); raw = raw[0] + '.' + raw[1]
+        a = np.asarray(_I.open(raw).convert('RGBA')).astype(np.float32) / 255; c = a[..., :3]
+        if 'fur' in os.path.basename(raw): c = c * FURK
+        else:
+            mx_ = c.max(-1); mn_ = c.min(-1); sat = (mx_ - mn_) / (mx_ + 1e-4)
+            wf = (1 - _ss(.15, .30, sat)) * _ss(.13, .24, mx_)
+            wt = _ss(.30, .45, sat) * (c[..., 1] < c[..., 0] * .72)
+            fur = c * FURK - .12 * np.clip(c - .42, 0, 1)
+            c = c * (1 - wf - wt)[..., None] + fur * wf[..., None] + c * np.array(TRK, np.float32) * wt[..., None]
+        ext = raw.rsplit('.', 1)[1]; dst = raw.rsplit('.', 1)[0] + '_g.' + ext
+        out_ = (np.dstack([c, a[..., 3:]]) * 255).clip(0, 255).astype(np.uint8)
+        (_I.fromarray(out_) if ext == 'png' else _I.fromarray(out_[..., :3])).save(dst, quality=92)
+        if im.packed_file: im.unpack(method='REMOVE')
+        im.filepath = dst; im.filepath_raw = dst; im.reload(); print('graded', im.name, dst)
+bpy.ops.import_scene.gltf(filepath=RIG)
+arm = [o for o in bpy.data.objects if o.type == 'ARMATURE'][0]; old = [o for o in bpy.data.objects if o.type == 'MESH' and o not in mine]
+bones = [b.name for b in arm.data.bones]
+def activate(o, others=()):
+    if bpy.context.object and bpy.context.object.mode != 'OBJECT': bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.ops.object.select_all(action='DESELECT')
+    for x in others: x.select_set(True)
+    o.select_set(True); bpy.context.view_layer.objects.active = o
+def co(o): a = np.zeros(len(o.data.vertices) * 3); o.data.vertices.foreach_get('co', a); return a.reshape(-1, 3)
+def source(names, tag):
+    cs = []
+    for n in names:
+        o = next(x for x in old if x.name.split('.')[0] == n or x.name == n); c = o.copy(); c.data = o.data.copy(); sc.collection.objects.link(c)
+        if c.data.shape_keys: c.shape_key_clear()
+        for m in list(c.modifiers): c.modifiers.remove(m)
+        c.parent = None; c.matrix_world = o.matrix_world.copy(); cs.append(c)
+    activate(cs[0], cs[1:]); bpy.ops.object.join(); s = bpy.context.object; s.name = tag; bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); return s
+
+import math
+from mathutils import Matrix, Vector, Quaternion
+MJ = json.load(open(os.path.join(os.path.dirname(os.path.abspath(IN)), 'mouth.json'))); MA = Vector(MJ['A']); TH = math.radians(MJ['tilt'])
+mdir = Vector((0, math.cos(TH), -math.sin(TH))); mnor = Vector((0, math.sin(TH), math.cos(TH))); SBACK = (MJ['back'] - MA.y) / math.cos(TH); GAP = MJ.get('gap', .003)
+# ---- bones: the jaw hinge moves to the new mouth corner; a new bone carries the handbag so it can hang under the hand
+activate(arm); bpy.ops.object.mode_set(mode='EDIT'); eb = arm.data.edit_bones
+jb = eb['Jaw']; roll = jb.roll; jb.head = MA + mdir * SBACK - mnor * .004; jb.tail = MA - mnor * .02; jb.roll = roll
+GRIP = Vector((E('BAGX', -.447), E('BAGY', .012), E('BAGZ', .872)))
+bb = eb.new('Bag'); bb.head = GRIP; bb.tail = GRIP - Vector((0, 0, .18)); bb.parent = eb['Hand.R']; bb.use_connect = False
+bpy.ops.object.mode_set(mode='OBJECT'); bones = [b.name for b in arm.data.bones]
+def mat(name, col, rough, metal=0.):
+    m = bpy.data.materials.new(name); m.use_nodes = True; p = m.node_tree.nodes['Principled BSDF']
+    p.inputs['Base Color'].default_value = (*col, 1); p.inputs['Roughness'].default_value = rough; p.inputs['Metallic'].default_value = metal; return m
+def join(objs, name):
+    activate(objs[0], objs[1:]); bpy.ops.object.join(); o = bpy.context.object; o.name = name; bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); return o
+# ---- mouth parts: teeth along the lip outline of the cut, and a tongue
+wolf = bpy.data.objects['Wolf']; mi = [i for i, m in enumerate(wolf.data.materials) if m.name == 'wolf_mouth'][0]
+mv = np.array([wolf.data.vertices[v].co[:] for p in wolf.data.polygons if p.material_index == mi for v in p.vertices]); rel = mv - np.array(MA)
+dn = rel @ np.array(mnor); ms = rel @ np.array(mdir); S0 = ms.min()
+def halfw(sv, sg=1):
+    """Half width of the mouth at distance sv from the front, on one side: the narrower of the upper and lower jaw there."""
+    out = []
+    for wall in (dn > 0, dn < 0):
+        t = wall & (np.abs(ms - sv) < .012) & (rel[:, 0] * sg > 0); out.append((rel[t, 0] * sg).max() if t.any() else 0.)
+    return min(out)
+ivory = mat('wolf_teeth', (.80, .76, .62), .35); pink = mat('wolf_tongue', (.55, .16, .17), .4)
+def tooth(sv, xv, up, h, r):
+    base = MA + mdir * sv + Vector((xv, 0, 0)) + mnor * (GAP / 2 if up else -GAP / 2); d = -mnor if up else mnor
+    bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=r, radius2=r * .12, depth=h); c = bpy.context.object
+    c.matrix_world = Matrix.Translation(base + d * (h / 2 - .001)) @ d.to_track_quat('Z', 'Y').to_matrix().to_4x4(); c.data.materials.append(ivory); bpy.ops.object.shade_smooth(); return c
+up, lw = [], []
+for sv in np.linspace(S0 + .014, S0 + .085, 7):
+    big = abs(sv - (S0 + .026)) < .007
+    for sg in (1, -1):
+        w = halfw(sv, sg) - E('TINSET', .014)
+        if w < .006: continue
+        up.append(tooth(sv, sg * w, True, .012 if big else .0055, .0045 if big else .003)); lw.append(tooth(sv + .006, sg * (w - .003), False, .010 if big else .005, .004 if big else .0028))
+for xv in (-.015, -.005, .005, .015):
+    if abs(xv) < min(halfw(S0 + .016, 1), halfw(S0 + .016, -1)) - .012: up.append(tooth(S0 + .016, xv, True, .005, .0028)); lw.append(tooth(S0 + .019, xv, False, .0045, .0026))
+bpy.ops.mesh.primitive_uv_sphere_add(segments=14, ring_count=8, radius=1); tg = bpy.context.object; tw = max(.012, min(halfw(S0 + .06, 1), halfw(S0 + .06, -1)) - .016)
+tg.matrix_world = Matrix.Translation(MA + mdir * (S0 + .062) - mnor * (GAP / 2 - .001)) @ Matrix.Rotation(-TH, 4, 'X') @ Matrix.Diagonal((tw, .05, .006, 1)); tg.data.materials.append(pink); bpy.ops.object.shade_smooth()
+TU = join(up, 'Wolf_TeethUp'); ML = join(lw + [tg], 'Wolf_MouthLow'); print('teeth', len(up), len(lw), 'S0', round(S0, 3), 'SBACK', round(SBACK, 3))
+# ---- handbag (new design): tapered leather body, top band, flap with a gold clasp, two handles on rings; hangs from bone Bag
+leath = mat('bag_leather', (.30, .115, .045), .5); trim = mat('bag_trim', (.13, .05, .02), .45); gold = mat('bag_gold', (.83, .62, .22), .3, 1.)
+BH, BW, BT, HH = .20, .27, .095, .125; top = GRIP.z - HH; parts = []
+bpy.ops.mesh.primitive_cube_add(size=1); bd = bpy.context.object; bd.matrix_world = Matrix.Translation((GRIP.x, GRIP.y, top - BH / 2)) @ Matrix.Diagonal((BT, BW, BH, 1)); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+for v in bd.data.vertices:
+    if v.co.z > top - .01: v.co.x = GRIP.x + (v.co.x - GRIP.x) * .55; v.co.y = GRIP.y + (v.co.y - GRIP.y) * .88
+m_ = bd.modifiers.new('b', 'BEVEL'); m_.width = .022; m_.segments = 3; m_ = bd.modifiers.new('s', 'SUBSURF'); m_.levels = 1
+activate(bd); [bpy.ops.object.modifier_apply(modifier=x.name) for x in list(bd.modifiers)]; bpy.ops.object.shade_smooth(); bd.data.materials.append(leath); parts.append(bd)
+def box(c, sz, m, bev=.004):
+    bpy.ops.mesh.primitive_cube_add(size=1); o = bpy.context.object; o.matrix_world = Matrix.Translation(c) @ Matrix.Diagonal((*sz, 1)); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    x = o.modifiers.new('b', 'BEVEL'); x.width = bev; x.segments = 2; bpy.ops.object.modifier_apply(modifier='b'); bpy.ops.object.shade_smooth_by_angle(angle=math.radians(50)); o.data.materials.append(m); parts.append(o); return o
+box((GRIP.x, GRIP.y, top - .012), (BT * .62, BW * .90, .022), trim, .006)                      # top band
+box((GRIP.x, GRIP.y, top - BH + .012), (BT * 1.02, BW * 1.01, .02), trim, .006)                # base band
+box((GRIP.x - BT * .40, GRIP.y, top - .055), (.012, BW * .5, .10), trim, .005)                 # flap on the outer face
+box((GRIP.x - BT * .40 - .008, GRIP.y, top - .10), (.008, .03, .022), gold, .003)              # clasp
+def tube(pts, r, m, name):
+    cu = bpy.data.curves.new(name, 'CURVE'); cu.dimensions = '3D'; sp = cu.splines.new('NURBS'); sp.points.add(len(pts) - 1); sp.use_endpoint_u = True; sp.order_u = 3
+    for i, p_ in enumerate(pts): sp.points[i].co = (*p_, 1)
+    cu.bevel_depth = r; cu.bevel_resolution = 2; cu.resolution_u = 6; o = bpy.data.objects.new(name, cu); sc.collection.objects.link(o); activate(o); bpy.ops.object.convert(target='MESH'); o = bpy.context.object
+    bpy.ops.object.shade_smooth(); o.data.materials.append(m); parts.append(o)
+for sx in (1, -1):
+    x0 = GRIP.x + sx * BT * .22
+    tube([(x0, GRIP.y - .075, top - .01), (x0, GRIP.y - .07, top + HH * .55), (x0 * .5 + GRIP.x * .5, GRIP.y - .03, GRIP.z + .006), (x0 * .5 + GRIP.x * .5, GRIP.y + .03, GRIP.z + .006), (x0, GRIP.y + .07, top + HH * .55), (x0, GRIP.y + .075, top - .01)], .0065, trim, 'handle')
+    for sy in (1, -1):
+        bpy.ops.mesh.primitive_torus_add(major_radius=.011, minor_radius=.003, major_segments=10, minor_segments=5, location=(x0, GRIP.y + sy * .075, top + .004), rotation=(0, math.radians(90), 0)); r_ = bpy.context.object; r_.data.materials.append(gold); bpy.ops.object.shade_smooth(); parts.append(r_)
+BAG = join(parts, 'Wolf_Bag'); BAG.data.calc_loop_triangles(); print('bag tris', len(BAG.data.loop_triangles))
+mine += [TU, ML, BAG]
+print('old meshes', [o.name for o in old])
+src_body = source(['body', 'Wolf_Arms', 'Wolf_Hands', 'Wolf_Top', 'Wolf_Jeans', 'Wolf_Shoes'], 'src_body'); src_jk = source(['Wolf_Jacket'], 'src_jacket')
+def transfer(dst, src):
+    activate(dst); dst.vertex_groups.clear(); m = dst.modifiers.new('dt', 'DATA_TRANSFER'); m.object = src; m.use_vert_data = True; m.data_types_verts = {'VGROUP_WEIGHTS'}
+    m.vert_mapping = 'POLYINTERP_NEAREST'; m.layers_vgroup_select_src = 'ALL'; m.layers_vgroup_select_dst = 'NAME'
+    bpy.ops.object.datalayout_transfer(modifier='dt'); bpy.ops.object.modifier_apply(modifier='dt')
+def getw(o):
+    W = np.zeros((len(o.data.vertices), len(bones))); ix = {g.index: bones.index(g.name) for g in o.vertex_groups if g.name in bones}
+    for v in o.data.vertices:
+        for g in v.groups:
+            if g.group in ix: W[v.index, ix[g.group]] = g.weight
+    return W
+def setw(o, W):
+    drop = [bones.index(b) for b in bones if b.startswith('Tail')]; W = W.copy(); W[:, drop] = 0
+    th = np.sort(W, axis=1)[:, -4][:, None]; W[W < th] = 0; s = W.sum(1, keepdims=True); W = np.where(s > 1e-6, W / np.maximum(s, 1e-9), 0); W[s[:, 0] <= 1e-6, bones.index('Chest')] = 1
+    o.vertex_groups.clear(); gs = [o.vertex_groups.new(name=b) for b in bones]
+    for j in range(len(bones)):
+        nz = np.where(W[:, j] > 1e-4)[0]
+        for i in nz: gs[j].add([int(i)], float(W[i, j]), 'REPLACE')
+    for m in list(o.modifiers): o.modifiers.remove(m)
+    o.parent = arm; o.matrix_parent_inverse = arm.matrix_world.inverted(); am = o.modifiers.new('Armature', 'ARMATURE'); am.object = arm
+def pieces(o):
+    """Label of the connected piece each vertex belongs to."""
+    n = len(o.data.vertices); ed = np.zeros(len(o.data.edges) * 2, int); o.data.edges.foreach_get('vertices', ed); ed = ed.reshape(-1, 2)
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    return connected_components(coo_matrix((np.ones(len(ed)), (ed[:, 0], ed[:, 1])), shape=(n, n)), directed=False)[1]
+O = {o.name: o for o in mine}; HEAD = bones.index('Head'); JAW = bones.index('Jaw')
+def jawf(C):
+    rel = C - np.array(MA); sv = rel @ np.array(mdir); dv = rel @ np.array(mnor)
+    f = np.clip((SBACK - sv) / E('JAWRAMP', .04), 0, 1) * np.clip((dv + E('JAWDEEP', .075)) / .03, 0, 1) * (dv < 0) * (np.abs(rel[:, 0]) < .11) * (sv > -.03)
+    return f
+body = O['Wolf']; hb = np.zeros(len(body.data.vertices)); body.data.attributes['m_head'].data.foreach_get('value', hb); BP = co(body); btree = cKDTree(BP)
+def attr(o, n): a = np.zeros(len(o.data.vertices)); o.data.attributes[n].data.foreach_get('value', a); return a
+AP = np.concatenate([co(O['Wolf']), co(O['Wolf_Under'])]); AARM = np.concatenate([attr(O['Wolf'], 'm_arm'), attr(O['Wolf_Under'], 'm_arm')]) > .5
+AGLV = np.concatenate([attr(O['Wolf'], 'm_glove'), attr(O['Wolf_Under'], 'm_glove')]) > .5; atree = cKDTree(AP)
+LOWER = lambda s_: [bones.index(f'{b}.{s_}') for b in ('Forearm', 'Hand', 'Fingers1', 'Fingers2', 'Fingers3', 'Thumb1', 'Thumb2')]
+UPPER = lambda s_: [bones.index(f'{b}.{s_}') for b in ('Shoulder', 'UpperArm')]
+def regions(o, W):
+    """Small fix after the transfer: arm points follow only their own arm's bones, gloves only forearm/hand/fingers, the rest never follows a hand."""
+    C = co(o); ni = atree.query(C)[1]; a = AARM[ni]; g = AGLV[ni]; W = W.copy()
+    for s_, sg in (('L', 1), ('R', -1)):
+        side = a & (np.sign(C[:, 0]) == sg); ok = np.zeros(len(bones), bool); ok[LOWER(s_) + UPPER(s_) + [bones.index('Chest')]] = True
+        W[np.ix_(side, ~ok)] = 0; gl = side & g; okg = np.zeros(len(bones), bool); okg[LOWER(s_)] = True; W[np.ix_(gl, ~okg)] = 0
+        e = side & (W.sum(1) < 1e-6); W[e & g, bones.index(f'Hand.{s_}')] = 1; W[e & ~g, bones.index(f'UpperArm.{s_}')] = 1
+    W[np.ix_(~a, LOWER('L') + LOWER('R'))] = 0; return W
+def smoothw(o, W, mask, it):
+    """Weights of the masked points averaged with their edge neighbours, it rounds (takes out single stray points)."""
+    from scipy.sparse import coo_matrix
+    n = len(o.data.vertices); ed = np.zeros(len(o.data.edges) * 2, int); o.data.edges.foreach_get('vertices', ed); ed = ed.reshape(-1, 2)
+    A = coo_matrix((np.ones(len(ed) * 2), (np.r_[ed[:, 0], ed[:, 1]], np.r_[ed[:, 1], ed[:, 0]])), shape=(n, n)).tocsr(); deg = np.maximum(np.asarray(A.sum(1)).ravel(), 1)[:, None]
+    for _ in range(it): W = np.where(mask[:, None], .5 * W + .5 * (A @ W) / deg, W)
+    return W
+for name, o in O.items():
+    if name in ('Wolf_TeethUp', 'Wolf_MouthLow', 'Wolf_Bag'):
+        W = np.zeros((len(o.data.vertices), len(bones))); W[:, {'Wolf_TeethUp': HEAD, 'Wolf_MouthLow': JAW, 'Wolf_Bag': bones.index('Bag')}[name]] = 1; setw(o, W); print('skinned', name); continue
+    transfer(o, src_jk if name.startswith('Wolf_Jacket') else src_body); W = getw(o); W[:, HEAD] += W[:, JAW]; W[:, JAW] = 0; W = regions(o, W)
+    if name in ('Wolf', 'Wolf_Under'):                         # small fix: torso sides below the armpit do not follow the arm; stray glove points evened out
+        C = co(o); na = ~(attr(o, 'm_arm') > .5); t = na * (np.abs(C[:, 0]) < E('TORX', .27)) * np.clip((E('BPITZ', 1.30) - C[:, 2]) / .06, 0, 1); ub = UPPER('L') + UPPER('R')
+        W[:, ub] *= (1 - t)[:, None]; e = W.sum(1) < 1e-6; W[e, bones.index('Spine')] = 1; W = smoothw(o, W, attr(o, 'm_glove') > .5, int(E('GLSM', 10)))
+        for s_ in 'LR':                                         # the gloved thumb lies against the fist: it follows the hand more than its own bones
+            tb = [bones.index(f'Thumb1.{s_}'), bones.index(f'Thumb2.{s_}')]; mv = W[:, tb].sum(1) * E('THK', 0.); W[:, tb] *= 1 - E('THK', 0.); W[:, bones.index(f'Hand.{s_}')] += mv
+    if name in ('Wolf', 'Wolf_Fur', 'Wolf_FurUnder', 'Wolf_Chain'):
+        h = hb if name == 'Wolf' else hb[btree.query(co(o))[1]]
+        if name == 'Wolf_Chain': h = h * 0
+        W = W * (1 - h[:, None]); W[:, HEAD] += h
+        if name != 'Wolf_Chain': jf = jawf(co(o)) * W[:, HEAD]; W[:, HEAD] -= jf; W[:, JAW] += jf
+    if name.startswith('Wolf_Jacket'):                       # small fix: sleeves end at the wrist, and the front panels and lapels stay with the torso
+        for s_ in 'LR':
+            lw = LOWER(s_); fa = bones.index(f'Forearm.{s_}'); tot = W[:, lw].sum(1); W[:, lw] = 0; W[:, fa] = tot
+        C = co(o); t = (1 - np.clip((np.abs(C[:, 0]) - E('FRX0', .17)) / E('FRXW', .10), 0, 1)) * (C[:, 1] < E('FRY', .0)); ab = UPPER('L') + UPPER('R') + [bones.index('Forearm.L'), bones.index('Forearm.R')]
+        W[:, ab] *= (1 - t)[:, None]; e = W.sum(1) < 1e-6; W[e, bones.index('Chest')] = 1; W /= W.sum(1, keepdims=True)
+        t = (1 - np.clip((np.abs(C[:, 0]) - E('WEBX', .25)) / E('WEBW', .05), 0, 1)) * np.clip((E('PITZ', 1.40) - C[:, 2]) / .05, 0, 1)   # under the armpit the torso side stays on the torso
+        W[:, ab] *= (1 - t)[:, None]; e = W.sum(1) < 1e-6; W[e & (C[:, 2] > 1.30), bones.index('Chest')] = 1; W[e & (C[:, 2] <= 1.30), bones.index('Spine')] = 1; W /= W.sum(1, keepdims=True)
+        if name == 'Wolf_Jacket': W = smoothw(o, W, (np.abs(C[:, 0]) > .15) & (C[:, 2] < 1.48), int(E('JKSM', 6)))
+    if name in ('Wolf_Fur', 'Wolf_FurUnder', 'Wolf_Chain', 'Wolf_Claws', 'Wolf_Buckle', 'Wolf_JacketMetal'):
+        lab = pieces(o); k = lab.max() + 1; S = np.zeros((k, len(bones))); np.add.at(S, lab, W); cnt = np.bincount(lab, minlength=k)[:, None]; W = (S / cnt)[lab]
+    if name == 'Wolf_Buckle': W[:] = 0; W[:, bones.index('Hips')] = 1
+    setw(o, W); print('skinned', name, len(o.data.vertices))
+for o in old + [src_body, src_jk]: bpy.data.objects.remove(o)
+# ---- new clips, put together in Blender from poses of the existing clips (sampled on the armature) and keyframed:
+#      Shove (two-hand push), Snatch_Bag (reach, grab, pull in), Hold_Bag (standing with the bag), Run_Bag (run with it).
+#      The Bag bone is keyed so the bag hangs straight down under the hand with a little swing.
+ad = arm.animation_data or arm.animation_data_create(); PB = arm.pose.bones
+for p_ in PB: p_.rotation_mode = 'QUATERNION'
+ACT = {a.name: a for a in bpy.data.actions}
+def use(act):
+    ad.action = act
+    if hasattr(ad, 'action_slot') and act is not None and len(act.slots): ad.action_slot = act.slots[0]
+def grab():
+    return {p_.name: (np.array(p_.rotation_quaternion), np.array(p_.location)) for p_ in PB}
+def sample(name, frac=None, frame=None):
+    act = ACT[name]; use(act); f0, f1 = act.frame_range; f = frame if frame is not None else f0 + (f1 - f0) * frac
+    sc.frame_set(int(f), subframe=f - int(f)); bpy.context.view_layer.update(); return grab()
+def frames(name): f0, f1 = ACT[name].frame_range; return int(round(f0)), int(round(f1))
+def mirror(P):
+    out = {}
+    for k, (q, l) in P.items():
+        k2 = k[:-2] + ('.R' if k.endswith('.L') else '.L') if k[-2:] in ('.L', '.R') else k
+        out[k2] = (q * np.array([1, 1, -1, -1]), l * np.array([-1, 1, 1]))
+    return out
+def nl(a, b, t):
+    out = {}
+    for k in a:
+        qa, la = a[k]; qb, lb = b[k]; qb = qb if qa @ qb >= 0 else -qb; q = qa * (1 - t) + qb * t; out[k] = (q / np.linalg.norm(q), la * (1 - t) + lb * t)
+    return out
+def take(base, other, names): o = dict(base); o.update({k: other[k] for k in names if k in other}); return o
+ARM = lambda s_: [f'{b}.{s_}' for b in ('Shoulder', 'UpperArm', 'Forearm', 'Hand')]
+FIN = lambda s_: [f'{b}.{s_}' for b in ('Fingers1', 'Fingers2', 'Fingers3', 'Thumb1', 'Thumb2')]
+CEN = ['Hips', 'Spine', 'Chest', 'Neck', 'Head']
+def hand_y(side): return (arm.matrix_world @ PB[f'Hand.{side}'].head).y
+# the Jab: which arm, and the frame where the fist is furthest forward (front is -y)
+jf0, jf1 = frames('Jab'); best = (9, None, None)
+for f in range(jf0, jf1 + 1):
+    sample('Jab', frame=f)
+    for sd in 'LR':
+        if hand_y(sd) < best[0]: best = (hand_y(sd), sd, f)
+LEAD, JF = best[1], best[2]; OFF = 'R' if LEAD == 'L' else 'L'; print('jab arm', LEAD, 'peak frame', JF)
+J = sample('Jab', frame=JF); G = sample('Guard_Idle', frac=0.); I0 = sample('Idle_Stand', frac=0.); FIST = sample('Hands_Fist', frac=.5)
+REST = {k: (np.array([1., 0, 0, 0]), np.zeros(3)) for k in G}
+sym = nl(J, mirror(J), .5)
+def setpose(P):
+    for p_ in PB:
+        if p_.name in P: p_.rotation_quaternion = Quaternion(P[p_.name][0]); p_.location = Vector(P[p_.name][1])
+    bpy.context.view_layer.update()
+def ik(P, targets):
+    """Blender's IK solver puts each wrist on its target (armature space); the solved arm rotations are read back into the pose."""
+    setpose(P); cons = []
+    for s_, t in targets.items():
+        em = bpy.data.objects.new('ikt', None); sc.collection.objects.link(em); em.location = arm.matrix_world @ Vector(t); pb = PB[f'Forearm.{s_}']
+        c = pb.constraints.new('IK'); c.target = em; c.chain_count = 2; cons.append((pb, c, em))
+    bpy.context.view_layer.update(); solved = {}
+    for s_ in targets:
+        for b in (f'UpperArm.{s_}', f'Forearm.{s_}'): solved[b] = PB[b].matrix.copy()
+    for pb, c, em in cons: pb.constraints.remove(c); bpy.data.objects.remove(em)
+    for s_ in targets:
+        for b in (f'UpperArm.{s_}', f'Forearm.{s_}'): PB[b].matrix = solved[b]; bpy.context.view_layer.update()
+    return grab()
+use(None)
+PUSH = ik(take(take(J, sym, CEN), REST, ARM('L') + ARM('R') + FIN('L') + FIN('R')), {'L': (E('PUSHX', .17), E('PUSHY', -.85), E('PUSHZ', 1.42)), 'R': (-E('PUSHX', .17), E('PUSHY', -.85), E('PUSHZ', 1.42))})   # both palms out in front, body square
+JR = J if LEAD == 'R' else mirror(J)                                                             # the reach is with the right hand (the Bag bone is on it)
+REACH = ik(take(JR, REST, ARM('R') + FIN('R')), {'R': (E('RCHX', -.20), E('RCHY', -.85), E('RCHZ', 1.12))}); GRABP = take(REACH, FIST, FIN('R'))
+CARRY = take(take(I0, FIST, FIN('R')), nl(I0, G, .25), ARM('R'))                                 # bag in the right fist, arm a little bent
+PULL = take(nl(G, I0, .35), CARRY, ARM('R') + FIN('R'))
+ease = lambda t: t * t * (3 - 2 * t)
+BREST = arm.data.bones['Bag'].matrix_local.to_3x3().to_4x4()
+def write(name, poses, bag=None):
+    """poses: list of (frame, pose). bag: None or function frame -> swing angle (rad) about the side axis."""
+    act = bpy.data.actions.new(name); use(None); ad.action = act
+    for f, P in poses:
+        for p_ in PB:
+            if p_.name == 'Bag' or p_.name not in P: continue
+            q, l = P[p_.name]; p_.rotation_quaternion = Quaternion(q); p_.location = Vector(l)
+        if bag is not None:
+            bpy.context.view_layer.update(); pb = PB['Bag']; pb.rotation_quaternion = Quaternion(); bpy.context.view_layer.update()
+            pb.matrix = Matrix.Translation(pb.head.copy()) @ Matrix.Rotation(bag(f), 4, 'X') @ BREST; bpy.context.view_layer.update()
+        for p_ in PB:
+            p_.keyframe_insert('rotation_quaternion', frame=f)
+            if p_.name == 'Hips': p_.keyframe_insert('location', frame=f)
+    tr = ad.nla_tracks.new(); tr.name = name; tr.strips.new(name, int(poses[0][0]), act); ACT[name] = act; print('clip', name, len(poses), 'frames')
+def seq(keys):
+    """keys: list of (frame, pose) -> every frame, eased between keys."""
+    out = []
+    for (fa, pa), (fb, pb_) in zip(keys, keys[1:]): out += [(f, nl(pa, pb_, ease((f - fa) / (fb - fa)))) for f in range(fa, fb)]
+    return out + [keys[-1]]
+write('Shove', seq([(0, G), (5, nl(G, PUSH, -.12)), (11, PUSH), (15, PUSH), (30, G)]))
+write('Snatch_Bag', seq([(0, I0), (9, REACH), (12, GRABP), (15, GRABP), (24, PULL), (40, CARRY)]), bag=lambda f: 0. if f < 12 else math.radians(22) * math.exp(-(f - 12) / 9.) * math.cos((f - 12) * .55))
+i0, i1 = frames('Idle_Stand')
+write('Hold_Bag', [(f - i0, take(sample('Idle_Stand', frame=f), CARRY, ARM('R') + FIN('R'))) for f in range(i0, i1 + 1)], bag=lambda f: math.radians(2.5) * math.sin(f / max(1, i1 - i0) * 2 * math.pi))
+r0, r1 = frames('Run'); RN = r1 - r0
+def runpose(f):
+    R = sample('Run', frame=f); return take(take(R, nl(R, CARRY, E('RUNARM', .55)), ARM('R')), FIST, FIN('R'))
+write('Run_Bag', [(f - r0, runpose(f)) for f in range(r0, r1 + 1)], bag=lambda f: math.radians(14) * math.sin(f / RN * 4 * math.pi + .6))
+use(None)
+for p_ in PB: p_.rotation_quaternion = Quaternion(); p_.location = Vector()
+sc.frame_set(0)
+
+for o in list(bpy.data.objects):
+    if o.type not in ('MESH', 'ARMATURE') or (o.type == 'MESH' and o.name not in O): bpy.data.objects.remove(o)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(OUT)); print('saved', OUT, 'actions', len(bpy.data.actions))
+GLB = os.path.abspath(OUT)[:-6] + '.glb'
+bpy.ops.object.select_all(action='DESELECT')
+bpy.ops.export_scene.gltf(filepath=GLB, export_format='GLB', export_animations=True, export_animation_mode='ACTIONS', export_force_sampling=True, export_optimize_animation_size=True,
+                          export_image_format='AUTO', export_morph=False, export_skins=True, export_yup=True, export_apply=False, export_vertex_color='ACTIVE', export_all_vertex_colors=False)
+# small fix in the GLB header: fur cards are cut-out, two-sided
+d = open(GLB, 'rb').read(); n = struct.unpack('<I', d[12:16])[0]; j = json.loads(d[20:20 + n]); rest = d[20 + n:]
+for m in j['materials']:
+    if m['name'] == 'wolf_fur': m['alphaMode'] = 'MASK'; m['alphaCutoff'] = E('CUT', .35); m['doubleSided'] = True
+js = json.dumps(j, separators=(',', ':')).encode(); js += b' ' * ((4 - len(js) % 4) % 4)
+open(GLB, 'wb').write(d[:8] + struct.pack('<I', 12 + 8 + len(js) + len(rest)) + struct.pack('<I', len(js)) + b'JSON' + js + rest)
+print('glb', GLB, round(os.path.getsize(GLB) / 1e6, 2), 'MB', 'clips', len(j.get('animations', [])), 'joints', len(j['skins'][0]['joints']), [(m['name']) for m in j['meshes']],
+      [(m['name'], m.get('alphaMode'), m.get('doubleSided')) for m in j['materials']])

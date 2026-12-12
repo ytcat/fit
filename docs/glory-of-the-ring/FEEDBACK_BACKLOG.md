@@ -1569,6 +1569,14 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Acceptance:** One connected steel/gunmetal directional cross; amber arrows only for movement and guard. Punch diamond: cyan Jab at top, red Hook left, amber Cross right, purple Uppercut down. Large circular fist controls, useful gaps and accessible secondary buttons at phone sizes. No mirroring by language.
 - **Handoff:** [Tactile controller preview](../checkpoints/tactile-controls-preview.md).
 
+### GOTR-0173 — Fang (wolf) rebuilt to the owner's reference sheet
+
+- **Reported** 2026-12-12 by the owner: "start [on] the wolf, it's still not done"; "cook until it matches the reference"; too furry, reduce; mouth black under the nose; "finish everything. do not leave leftovers"; "he is talking as well ... very violent ... steal a bag from Hazel ... push the lion ... run ... will be in many places"; the bag can be designed from scratch; use Blender and external tools.
+- **Status** ASSET READY (2026-12-12), not wired into the game. On `claude/kind-wright-xjli0v`; see [checkpoint](../checkpoints/wolf-rebuild.md).
+- **What changed** New `assets/models/wolf/wolf_game.glb` (5.7 MB, 36 joints, 39 clips): charcoal wolf, tank top, two gold chains, gloves, brown leather trousers, claws; biker jacket as a second look; opening jaw with teeth and tongue; handbag on its own bone; new clips `Shove`, `Snatch_Bag`, `Hold_Bag`, `Run_Bag` next to Talk, Roar, Run and the boxing set. Notes and node names: `assets/models/wolf/wolf_game.md`. Build scripts: `tools/wolf/`.
+- **Evidence** `qa/wolf-glb/shots.cjs` in the game's three.js: no page errors, two looks, 18 poses, 5 views, all viewed; sheets `assets/models/wolf/checks/fang_game_*.jpg`.
+- **Open** Wiring into the game (Fang in scenes is still the code-built rig in `adventure/story/cast-market.js`): owner decision. No blink. Jacket sleeves show more muscle than the sheet.
+
 ### GOTR-0172 — A stalled city map request can leave Continue at 0%
 
 - **Status:** Private candidate, verified native mobile Chromium Retry and Back. No deployment.
