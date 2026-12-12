@@ -1522,6 +1522,41 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Reproduction** Mute game audio and open a carton. A native touch still creates an audio oscillator because the delivery reads a retired mute flag.
 - **Acceptance** A carton tap creates no audio while the shared audio engine is muted. Unmuting restores its cue.
 
+### GOTR-0170 — Docks port workers: more realistic, less geometric, more variety
+
+- **Reported** 2026-12-07 by the owner: "Redesign better some port workers from Fight with alligator. Make them more realistic and less geometric than now. Make different ones. Add directly to next release."
+- **Status** READY FOR QA. On `claude/kind-wright-xjli0v`, cherry-pick in order: `23d4d05c`, `2fbd9b58`, `62ef58a4`, `8b698913`, `e7a9cc7d`, `32ecbff5`, `ceffdf68`, `a146b4b7`, `57a1745f`, `b48a0173`, `84c161de` and the docs commit after them (on top of DEV 2.22.34 `3671136d`). Not merged.
+- **Third pass (2026-12-08/09, owner: "create them in blender ... cook until all figures look as much realistic as possible")** The Docks crowd is now eight realistic Blender workers shown as camera-facing picture cards (`dock-crew.js`, atlas `assets/dock-crew/crew.webp`); `dock-workers.js` is the fallback. Details and checks: `docs/checkpoints/dock-crew.md`.
+- **Fifth pass (2026-12-09, owner: "Fix / cook all the limits you mentioned")** `84c161de`: motion flows through in-between poses (arms rise before clapping, fists go up through a halfway pose), the two nearest views are blended (no 45-degree jumps), torso sides and armholes clean, boar and hippo smears repainted.
+- **Fourth pass (2026-12-09, owner: "are they moving naturally and cheering and clapping naturally?")** `57a1745f`: every worker claps and pumps fists in their own rhythm (4 rigged Blender poses x 8 directions), more of them as the crowd cheers; films: walk-in lively, win roars, loss quiet. `qa/dock-crew/motion.cjs` proves the motion in the real films.
+- **Second pass (2026-12-07, owner: "Improve more")** `2fbd9b58`: lofted work boots with heel, instep and steel toe (far crowd: flat-soled wedge instead of a diamond); trouser legs with seat, knee, calf fall and a break over the boot; hard hats with a solid brim and no crown spike; pointed ears fold out under hard hats and caps; rounded closed hands. Same budget (worst 1487, set 56,684).
+- **What changed** New `dock-workers.js` builds the Docks crowd and container-top crews: rounded lofted bodies and heads, 8 species, 7 work outfits, 3 builds, hats, gloves, ear defenders, cups, phones. Only the Docks style uses it; other venues unchanged. Also used by the `dream_docks` films (same set).
+- **Evidence** `tests/dock-workers.test.cjs`, arena-crowd, arena-sets, docks-films, ringless-venues, offline-version-match pass. `qa/dock-crew/before-close.webp`, `after-close.webp`, `after-lineup.webp`; `node qa/dock-crew/film.cjs <port>` runs the films with no page errors.
+- **Known limits** Second ring and container crews use the lowest detail level (triangle budget); open hands are still simple shapes.
+
+### GOTR-0171 — Realistic town people for every background figure
+
+- **Reported** 2026-12-09 by the owner: "continue with rest of not main figures in all the game in the same style. Remember there are business people, moms kids, criminals, neighborhood teenagers, skaters, shop owners, market sellers, streets cleaners, builders, cops, and more"; then "different sizes, smaller, taller, fat, skinny, muscular, old and gray", "don't make them strange, invest in realism and quality", "add them to the arena crowds and fair too", "finish all, investigate the game if some additional are missing".
+- **Status** READY (2026-12-11). On `claude/kind-wright-xjli0v` (`415ba30e`, `937a718d`, `6abab9bd`, `30dc13bc`, `e09e892a`, `09a11de7`, `910761f4`, `ee64192b`, `bef791ea`, `f7822882`, `51e246b1`, `7b9f55c5`); all 20 pictures shipped and switched on; see [checkpoint](../checkpoints/town-crew.md).
+- **What changed** `town-crew.js` (20 walking/standing people) and `dock-crew.js` TownCrowd (16 cheering grown-ups) replace the modelled walkers, market crowds, arena standing crowds, ringside fans, fair families and staff, stall keepers and pub people.
+- **Evidence** `tests/town-crew.test.cjs`, `tests/town-crowd.test.cjs` and the listed regression tests pass; `qa/town-crew/street-walk.webp`, `qa/town-crew/arena-crowds.webp`.
+- **Known limits** Seated crowds, bus occupants, dog walkers and the shore angler keep their models (cards are standing poses only).
+
+### GOTR-0172 — Rhino referee redesign (realistic, heavy, proportional)
+
+- **Reported** 2026-12 by the owner: "redesign completely the judge in the fight game. The rhino looks terrible"; then "very skinny and doesnt have rhino body ... more realistic", "make it proportional", upper and lower body joined smoothly, "fix the design completely ... only then build the model".
+- **Status** DONE (2026-12-11), ready for the next DEV release. On `claude/kind-wright-xjli0v`; see [checkpoint](../checkpoints/referee-glb.md).
+- **What changed** New rigged GLB `assets/characters/referee/rhino-referee.glb` driven by `RhinoReferee` in `fight-referee.js` (`MODEL.ready:true`); rest hands hang at his sides. Pipeline and steps in `tools/referee/`.
+- **Evidence** `qa/referee-glb/shots.cjs` (5 poses x 5 views, join close-ups), `qa/referee-glb/fight.cjs` (bone error 0, no errors), referee and fight node tests pass.
+- **Polish** 2026-12-11: collar band, bow tie and white shirt repainted (`?v=20261211REF4`); animation clip tool `qa/referee-glb/anim.cjs`.
+- **Shape** 2026-12-11 (owner: "He looks very square"): rounder, wider trunk, sloping shoulders, rounded back (`tools/referee/ref3_reshape.py`, `?v=20261211REF5`).
+- **Finish** 2026-12-11 (owner: "cook until you finish completely"): tapered arms with elbow, clean sleeves, head and neck, bow tie on its bump, even trousers, polished shoes, shoulder lift for overhead arms (`?v=20261211REF6`). DONE.
+- **Rebuild v4** 2026-12-11 (owner: "terrible body", reference picture, "So use artist tool"): new realistic human body (MakeHuman CC0) with the rhino head, pinstripe short-sleeve referee shirt with black collar and badge, grey forearms, navy gloves, black trousers, belt and shoes; Blender modifiers for collar and shading (`tools/referee/v4/`, `?v=20261211REF7`). Seam close-ups: `qa/referee-glb/joins.cjs`.
+- **Rebuild v5** 2026-12-12 (owner: flat back, women's legs, heels, no shoes, no neck; "core is always blender"): rebuilt with Blender operations only: round back, thick neck, straight male trousers, men's dress shoes, Solidify shirt with baked pinstripes (`tools/referee/v5/`, `?v=20261211REF8`). DONE.
+- **v5 fixes** 2026-12-12 (owner: taller, too skinny, neck too long, elbow forward, head too far forward): heavier torso, short neck, head over the shoulders, height 2.2, elbow points back (`?v=20261211REF9`). DONE.
+- **v6** 2026-12-12 (owner: no neck, static face, more muscular with belly; match the reference picture): head and neck rebuilt from the reference, rhino hide skin, loose polo with collar and shield badge, thicker arms, blinking eyes and moving ears (`?v=20261212REF10`).
+- **v6.1** 2026-12-12 (owner: fix all open gaps, match the reference): back of head and neck one hide surface, horn and ears fixed, black trousers and lace-up sneakers, red badge crest, matching hide tone (`?v=20261212REF11`).
+- **v6.2** 2026-12-12: join shading, nape tone and ears finished (`?v=20261212REF12`).
 ### GOTR-0170 — Blender-authored dock crew around Rourke
 - **Reported:** 2026-12-07; smoother motion requested 2026-12-09.
 - **Status:** READY FOR QA — Docks-only 2.22.35 candidate isolated from PR #145; not live.
@@ -1533,6 +1568,14 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Status:** READY FOR QA — owner-only review; not a public release.
 - **Acceptance:** One connected steel/gunmetal directional cross; amber arrows only for movement and guard. Punch diamond: cyan Jab at top, red Hook left, amber Cross right, purple Uppercut down. Large circular fist controls, useful gaps and accessible secondary buttons at phone sizes. No mirroring by language.
 - **Handoff:** [Tactile controller preview](../checkpoints/tactile-controls-preview.md).
+
+### GOTR-0173 — Fang (wolf) rebuilt to the owner's reference sheet
+
+- **Reported** 2026-12-12 by the owner: "start [on] the wolf, it's still not done"; "cook until it matches the reference"; too furry, reduce; mouth black under the nose; "finish everything. do not leave leftovers"; "he is talking as well ... very violent ... steal a bag from Hazel ... push the lion ... run ... will be in many places"; the bag can be designed from scratch; use Blender and external tools.
+- **Status** ASSET READY (2026-12-12), not wired into the game. On `claude/kind-wright-xjli0v`; see [checkpoint](../checkpoints/wolf-rebuild.md).
+- **What changed** New `assets/models/wolf/wolf_game.glb` (5.7 MB, 36 joints, 39 clips): charcoal wolf, tank top, two gold chains, gloves, brown leather trousers, claws; biker jacket as a second look; opening jaw with teeth and tongue; handbag on its own bone; new clips `Shove`, `Snatch_Bag`, `Hold_Bag`, `Run_Bag` next to Talk, Roar, Run and the boxing set. Notes and node names: `assets/models/wolf/wolf_game.md`. Build scripts: `tools/wolf/`.
+- **Evidence** `qa/wolf-glb/shots.cjs` in the game's three.js: no page errors, two looks, 18 poses, 5 views, all viewed; sheets `assets/models/wolf/checks/fang_game_*.jpg`.
+- **Open** Wiring into the game (Fang in scenes is still the code-built rig in `adventure/story/cast-market.js`): owner decision. No blink. Jacket sleeves show more muscle than the sheet.
 
 ### GOTR-0172 — A stalled city map request can leave Continue at 0%
 

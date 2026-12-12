@@ -1,0 +1,159 @@
+{
+ "_about": "Face presets. Values are morph-target (shape key) weights 0-1 on the body mesh; jaw_deg is the Jaw bone opening. Every body clip already carries a matching face track; use these to pose the face directly (dialogue portraits, cut-scenes, UI).",
+ "neutral": {
+  "use": "default, menus, listening",
+  "keys": {
+   "Smile": 0.2
+  },
+  "jaw_deg": 0
+ },
+ "smile": {
+  "use": "greeting, agreeing, winning a round",
+  "keys": {
+   "Smile": 0.8,
+   "BrowUp": 0.4
+  },
+  "jaw_deg": 0
+ },
+ "laugh": {
+  "use": "jokes, celebration",
+  "keys": {
+   "Smile": 1,
+   "MouthWide": 0.6,
+   "Blink": 0.7,
+   "BrowUp": 0.5
+  },
+  "jaw_deg": 14
+ },
+ "talk_a": {
+  "use": "speech, open vowel",
+  "keys": {
+   "MouthWide": 0.8,
+   "Smile": 0.35
+  },
+  "jaw_deg": 12
+ },
+ "talk_o": {
+  "use": "speech, round vowel",
+  "keys": {
+   "MouthO": 0.9
+  },
+  "jaw_deg": 9
+ },
+ "talk_e": {
+  "use": "speech, narrow vowel",
+  "keys": {
+   "MouthWide": 0.5,
+   "Smile": 0.5
+  },
+  "jaw_deg": 6
+ },
+ "shock": {
+  "use": "surprise, bad news, opponent's big move",
+  "keys": {
+   "EyeWide": 1,
+   "BrowUp": 1,
+   "MouthO": 0.9
+  },
+  "jaw_deg": 14
+ },
+ "hit_head": {
+  "use": "taking a punch to the head",
+  "keys": {
+   "Blink": 1,
+   "Frown": 0.9,
+   "MouthWide": 0.5
+  },
+  "jaw_deg": 6
+ },
+ "hit_body": {
+  "use": "taking a body shot, winded",
+  "keys": {
+   "Blink": 0.7,
+   "MouthO": 0.9,
+   "BrowInnerUp": 0.6
+  },
+  "jaw_deg": 10
+ },
+ "angry": {
+  "use": "trash talk, argument, comeback",
+  "keys": {
+   "BrowDown": 1,
+   "Frown": 0.6
+  },
+  "jaw_deg": 0
+ },
+ "angry_shout": {
+  "use": "shouting, roar",
+  "keys": {
+   "BrowDown": 1,
+   "MouthWide": 0.9
+  },
+  "jaw_deg": 22
+ },
+ "focus": {
+  "use": "guard, between punches",
+  "keys": {
+   "BrowDown": 0.4
+  },
+  "jaw_deg": 0
+ },
+ "effort": {
+  "use": "moment a punch lands",
+  "keys": {
+   "BrowDown": 0.9,
+   "MouthWide": 0.55
+  },
+  "jaw_deg": 4
+ },
+ "sad": {
+  "use": "losing, bad story beat",
+  "keys": {
+   "BrowInnerUp": 1,
+   "Frown": 1,
+   "Blink": 0.3
+  },
+  "jaw_deg": 0
+ },
+ "worried": {
+  "use": "before a hard fight, concern",
+  "keys": {
+   "BrowInnerUp": 0.8,
+   "Frown": 0.4
+  },
+  "jaw_deg": 0
+ },
+ "tired": {
+  "use": "late rounds, out of breath",
+  "keys": {
+   "Blink": 0.55,
+   "BrowInnerUp": 0.6,
+   "MouthO": 0.4
+  },
+  "jaw_deg": 8
+ },
+ "dizzy": {
+  "use": "stunned, about to fall",
+  "keys": {
+   "Blink": 0.6,
+   "BrowInnerUp": 0.7,
+   "MouthO": 0.3
+  },
+  "jaw_deg": 5
+ },
+ "knocked_out": {
+  "use": "on the floor, fainted",
+  "keys": {
+   "Blink": 1,
+   "MouthO": 0.3
+  },
+  "jaw_deg": 4
+ },
+ "blink": {
+  "use": "layer on anything every 3-5 s",
+  "keys": {
+   "Blink": 1
+  },
+  "jaw_deg": 0
+ }
+}

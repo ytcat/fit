@@ -1,0 +1,18 @@
+# Wolf (Fang) build scripts
+
+Blender (bpy as a Python module) scripts that build `assets/models/wolf/wolf_game.glb`. Run `./make.sh`.
+
+| Step | Script | Does |
+|---|---|---|
+| a1 | `a1_label.py` | labels the sculpt (`wolf_static.glb`): fur, top, trousers, gloves, belt |
+| a15 | `a15_shape.py` | head lift, ears, face projected from a crop of the owner's sheet (`out/face_ref.png`, not in the repo) |
+| a2 | `a2_mat.py` | node materials (fur, leather, top, gloves) |
+| b0, b1 | `b0_tuft.py`, `b1_fur.py` | fur tuft picture and fur cards |
+| b2 | `b2_props.py` | two gold chains, belt buckle, claws |
+| c1 | `c1_jacket.py` | biker jacket: voxel-remeshed shell, cut openings, collar, lapels, hem belt, cuffs, zips, snaps, epaulettes |
+| d1 | `d1_game.py` | game mesh: Decimate, xatlas UV atlas, Cycles bakes (colour, roughness, normal), mouth cut, split into parts |
+| d2 | `d2_rig.py` | skin to the 36-clip rig of `wolf_rigged.glb`, jaw + teeth + tongue, handbag on a `Bag` bone, new clips (Shove, Snatch_Bag, Hold_Bag, Run_Bag), colour grade, GLB export |
+
+`preview.py -- in.blend out.png [zmin zmax] [views]` renders check pictures (env SAMPLES, SIZE, HIDE, ATTR).
+Use xatlas for the atlas: Blender's Smart UV Project overlapped islands and printed trouser colour onto the gloves.
+Check the result in the game's own three.js with `node qa/wolf-glb/shots.cjs <outdir>` (two looks, 18 poses, 5 views).

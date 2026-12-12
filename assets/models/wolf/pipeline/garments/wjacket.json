@@ -1,0 +1,28 @@
+{
+ "raw": "/home/user/garm/raw/wjacket.glb",
+ "ref": "/home/user/garm/ref/wjacket_cut.png",
+ "ref_back": "/home/user/garm/ref/wjacketb_cut_41.png",
+ "frame": "/home/user/garm/px/wjacket.json",
+ "body_blend": "/home/user/wolf/ai/work/anim.blend",
+ "body": [
+  "Wolf",
+  "Wolf_Arms",
+  "Wolf_Top",
+  "Wolf_Hands"
+ ],
+ "proxy": [
+  "Wolf_Jacket"
+ ],
+ "name": "Wolf_Jacket",
+ "out": "/home/user/wolf/ai/work/jacket_gen.blend",
+ "col": "/home/user/wolf/ai/work/jacket_gen_col.png",
+ "tris": 46000,
+ "margin": 0.009,
+ "rough": 0.55,
+ "gamma": 1.5,
+ "gain": 0.75,
+ "knee": 0.22,
+ "relax": "(gn[:,1] > 0.2) & (P[:,2] > 1.40) & (P[:,2] < 1.62) & (np.abs(P[:,0]) < 0.33)",
+ "relax_it": 120,
+ "grain_all": 0.1
+}
