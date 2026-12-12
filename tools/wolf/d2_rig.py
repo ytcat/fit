@@ -15,21 +15,28 @@ for im in bpy.data.images:                                    # normal maps as J
 # colour grade (small fix), tuned in the game's own market film next to the lion: charcoal fur, dark brown leather. GRADE=0 turns it off
 if os.environ.get('GRADE', '1') == '1':
     from PIL import Image as _I
-    FURK = float(os.environ.get('FURK', '1.13')); TRK = [float(x) for x in os.environ.get('TRK', '1.25,1.22,1.2').split(',')]
+    FURK = float(os.environ.get('FURK', '1.0')); DKK = float(os.environ.get('DKK', '1.6')); JKK = float(os.environ.get('JKK', '2.0')); TRK = [float(x) for x in os.environ.get('TRK', '1.25,1.22,1.2').split(',')]   # owner 2026-12-12: still too dark in the market: lighter fur, charcoal (not black) leather, gloves and under-coat
     def _ss(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
     for im in bpy.data.images:
-        if im.name not in ('wolf_body_col', 'wolf_fur') and 'wolf_fur' not in im.filepath_raw: continue
+        if im.name not in ('wolf_body_col', 'wolf_fur', 'wolf_jacket_col') and 'wolf_fur' not in im.filepath_raw: continue
         src = bpy.path.abspath(im.filepath_raw); raw = src.replace('_g.', '.').rsplit('.', 1); raw = raw[0] + '.' + raw[1]
         a = np.asarray(_I.open(raw).convert('RGBA')).astype(np.float32) / 255; c = a[..., :3]
-        if 'fur' in os.path.basename(raw): c = c * float(os.environ.get('FURCK', '1.0'))
+        if 'fur' in os.path.basename(raw):
+            c = c * float(os.environ.get('FURCK', '1.12'))
+            # fuller tufts: the pin holes and thin gaps inside a tuft showed the black jacket behind the mane as speckles
+            from PIL import ImageFilter as _F2
+            _al = _I.fromarray((a[..., 3] * 255).astype(np.uint8)); _bl = np.asarray(_al.filter(_F2.GaussianBlur(float(os.environ.get('FURFILL', '2.5'))))).astype(np.float32) / 255
+            a = a.copy(); a[..., 3] = np.maximum(a[..., 3], np.clip(_bl * 1.7 - .25, 0, 1))
+            _m = a[..., 3] > .05; c[~_m] = c[_m].mean(0)   # colour under the new alpha
+        elif 'jacket' in os.path.basename(raw): c = c * JKK
         else:
             # the face (painted from the sheet) is darker than the body fur: lifted to the body's grey (owner 2026-12-12); nose and mouth stay dark
             from PIL import ImageDraw as _D, ImageFilter as _F
             wo = bpy.data.objects['Wolf'].data; hv = np.zeros(len(wo.vertices)); wo.attributes['m_head'].data.foreach_get('value', hv); uvl = wo.uv_layers.active.data; Hh, Ww = c.shape[:2]
             mk = _I.new('L', (Ww, Hh), 0); dr = _D.Draw(mk)
-            _hz = min(v.co.z for v in wo.vertices if hv[v.index] > .5); NKD = float(os.environ.get('NKD', '.14'))   # the neck under the jaw too
+            _hz = min(v.co.z for v in wo.vertices if hv[v.index] > .5); NKD = float(os.environ.get('NKD', '.14')); NKD2 = float(os.environ.get('NKD2', '.22')); NKX = float(os.environ.get('NKX', '.09'))   # and the throat strip down to the chains   # the neck under the jaw too
             for pl in wo.polygons:
-                if all(hv[v] > .5 or (wo.vertices[v].co.z > _hz - NKD and abs(wo.vertices[v].co.x) < .2) for v in pl.vertices): dr.polygon([(uvl[l].uv[0] * Ww, (1 - uvl[l].uv[1]) * Hh) for l in pl.loop_indices], fill=255)
+                if all(hv[v] > .5 or (wo.vertices[v].co.z > _hz - NKD and abs(wo.vertices[v].co.x) < .2) or (wo.vertices[v].co.z > _hz - NKD2 and abs(wo.vertices[v].co.x) < NKX and wo.vertices[v].co.y < 0) for v in pl.vertices): dr.polygon([(uvl[l].uv[0] * Ww, (1 - uvl[l].uv[1]) * Hh) for l in pl.loop_indices], fill=255)
             hard = np.asarray(mk) > 128; mk = mk.filter(_F.MaxFilter(13)); hm = np.asarray(mk.filter(_F.GaussianBlur(2))).astype(np.float32) / 255   # grown over the island padding: no dark seam lines
             mx0 = c.max(-1); sat0 = (mx0 - c.min(-1)) / (mx0 + 1e-4); grey = sat0 < .2
             bodyv = np.median(mx0[grey & ~hard & (mx0 > .22)]); FK = float(os.environ.get('FACEK', '.8'))
@@ -39,8 +46,13 @@ if os.environ.get('GRADE', '1') == '1':
             mx_ = c.max(-1); mn_ = c.min(-1); sat = (mx_ - mn_) / (mx_ + 1e-4)
             wf = (1 - _ss(.15, .30, sat)) * _ss(.13, .24, mx_)
             wt = _ss(.30, .45, sat) * (c[..., 1] < c[..., 0] * .72)
-            fur = c * FURK - .12 * np.clip(c - .42, 0, 1)
-            c = c * (1 - wf - wt)[..., None] + fur * wf[..., None] + c * np.array(TRK, np.float32) * wt[..., None]
+            # owner 2026-12-12 ("looks like he has gray hair ... smoother"): one even charcoal coat as on the sheet: strand contrast and light/dark patches
+            # pulled in (low-pass + value compression round the coat's median), set to the sheet's charcoal instead of a pale grey
+            TG = float(os.environ.get('TG', '.45')); SMK = float(os.environ.get('SMK', '.4')); VC = float(os.environ.get('VC', '.65'))
+            _bl = np.asarray(_I.fromarray((c * 255).clip(0, 255).astype(np.uint8)).filter(_F.GaussianBlur(float(os.environ.get('SMR', '5'))))).astype(np.float32) / 255
+            _md = float(np.median(mx_[wf > .5])); fur = TG * FURK + ((c * (1 - SMK) + _bl * SMK) - _md) * VC; print('coat median', round(_md, 3), '->', TG * FURK)
+            wd = (1 - _ss(.13, .24, mx_)) * (1 - _ss(.15, .30, sat)) * _ss(.03, .07, mx_) * (1 - hm)   # tank top, gloves, under-coat: off black (not the nose and lips)
+            c = c * (1 - wf - wt - wd)[..., None] + fur * wf[..., None] + c * np.array(TRK, np.float32) * wt[..., None] + c * DKK * wd[..., None]
         ext = raw.rsplit('.', 1)[1]; dst = raw.rsplit('.', 1)[0] + '_g.' + ext
         out_ = (np.dstack([c, a[..., 3:]]) * 255).clip(0, 255).astype(np.uint8)
         (_I.fromarray(out_) if ext == 'png' else _I.fromarray(out_[..., :3])).save(dst, quality=92)

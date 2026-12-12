@@ -12,7 +12,7 @@
   'use strict';
   if (typeof window === 'undefined' || !window.THREE) return;
   const T = THREE, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
-  const URL_ = './assets/models/wolf/wolf_game.glb?v=20261212FANG8', HIDE_LAYER = 31;
+  const URL_ = './assets/models/wolf/wolf_game.glb?v=20261212FANG10', HIDE_LAYER = 31;
   const KEEP = /handbag|held jacket|pouch|medal/i; // props other code hangs on Fang's hands: stay visible
   const file = { state: 'idle', promise: null, doc: null };
   function load() {
@@ -42,10 +42,21 @@
 
   const SH_Y = .5, SH_Z = .25; // the model's shoulders rest higher and 12 cm further back than the game's arm joints: mostly brought onto them, or the guard is out of reach
   const SCALE = 1.14; // the model against the game's Fang skeleton: arms, trunk and legs are all about 14 % shorter (FangModel.probe().sizes)
+  // Small look fixes for the game's films (owner 2026-12-12: "still too dark" in the market): a dark-furred wolf in a black jacket goes to a black
+  // silhouette in shade, so his own colours glow a little (a fill light only he gets). Fur cards carry the body's normals: the back-face flip of
+  // double-sided materials would light every second card from the wrong side (speckled mane).
+  const FILL = { wolf_body: .1, wolf_fur: .1, wolf_jacket: .16 }, dressed = new WeakSet();
+  function dress(m, fur) {
+    if (!m || dressed.has(m)) return; dressed.add(m);
+    const fill = FILL[m.name]; if (fill && m.map && m.emissive) { m.emissive.setRGB(1, 1, 1); m.emissiveMap = m.map; m.emissiveIntensity = fill; }
+    if (m.name === 'wolf_jacket') m.envMapIntensity = 1.8; // leather sheen
+    if (fur) { const prev = m.onBeforeCompile; m.onBeforeCompile = function (sh) { prev?.apply(this, arguments); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n\tnormal = normal * ( float( gl_FrontFacing ) * 2.0 - 1.0 );\n#endif'); }; m.customProgramCacheKey = () => 'fang-fur'; }
+    m.needsUpdate = true;
+  }
   function build(rig) {
     if (rig.fangModel || !file.doc || window.__fangModelOff) return;
     const scene = (T.SkeletonUtils?.clone ? T.SkeletonUtils.clone(file.doc.scene) : file.doc.scene); scene.name = 'Fang: modelled body';
-    const B = {}; scene.traverse(o => { if (o.isBone) B[o.name] = o; if (o.isMesh) { o.frustumCulled = false; const fur = /fur/i.test(o.material?.name || o.name); o.castShadow = !fur; o.receiveShadow = !fur; } }); // fur cards neither cast nor take shadows (black blotches in the mane under the ring lights)
+    const B = {}; scene.traverse(o => { if (o.isBone) B[o.name] = o; if (o.isMesh) { o.frustumCulled = false; const fur = /fur/i.test(o.material?.name || o.name); o.castShadow = !fur; o.receiveShadow = !fur; dress(o.material, fur); } }); // fur cards neither cast nor take shadows (black blotches in the mane under the ring lights)
     const need = ['Jaw', ...TRUNK.map(t => t[0]), ...SIDES.flatMap(([m]) => ['UpperArm', 'Forearm', 'Hand', 'Fingers1', 'UpLeg', 'LowLeg', 'Foot'].map(n => n + m))  /* three.js drops the dot of 'UpperArm.L' */];
     if (need.some(n => !B[n])) { file.state = 'failed'; return; }
     const root = rig.root, j = rig.joints; root.add(scene); scene.scale.setScalar(SCALE); scene.updateMatrixWorld(true);
