@@ -1,0 +1,95 @@
+"""Stage 3 (Blender): shirt from the body's torso/upper-arm surface (Displace, Corrective Smooth, Shrinkwrap, Solidify, Subdivision),
+black sleeve trims (edge band + Solidify), badge (bevelled cylinder). Body parts under the clothes are deleted."""
+import bpy, bmesh, os, sys, math, numpy as np
+from mathutils import Vector, Matrix
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import body_data
+A = sys.argv[sys.argv.index('--') + 1:]
+IN, OUT = A[0], A[1]
+E = lambda k, d: float(os.environ.get(k, d))
+bpy.ops.wm.open_mainfile(filepath=os.path.abspath(IN))
+body, P, J, jp, W, dom = body_data(os.path.dirname(os.path.abspath(IN)))
+L = np.load(os.path.splitext(os.path.abspath(IN))[0] + '_lvl.npz'); zb, crotch = float(L['zb']), float(L['crotch'])
+x, y, z = P.T; sc = bpy.context.scene
+def activate(o):
+    if bpy.context.object and bpy.context.object.mode != 'OBJECT': bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+def apply_all(o):
+    activate(o)
+    for m in list(o.modifiers): bpy.ops.object.modifier_apply(modifier=m.name)
+def dup_faces(src, name, keepv):
+    bm = bmesh.new(); bm.from_mesh(src.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if not all(keepv[v.index] for v in f.verts)], context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new(name, me); sc.collection.objects.link(o); return o
+st = lambda pre: np.char.startswith(dom.astype(str), pre)
+# arm parameter t (0 shoulder .. 1 wrist)
+t = np.zeros(len(P))
+for s, mh in ((1, 'L'), (-1, 'R')):
+    a_ = jp('upperarm01.' + mh, 'head'); b_ = jp('wrist.' + mh, 'head'); d = b_ - a_
+    m = np.sign(x) == s; t[m] = (((P - a_) @ d) / (d @ d))[m]
+isarm = st('upper') | st('fore') | st('hand') | st('clav')
+SLV = E('SLV', .40)
+zneck = jp('neck01', 'head')[2] + E('NECKUP', .015)
+shirt_v = (z > zb - .07) & (z < zneck + .03) & ~st('hand') & ~(isarm & (t > SLV + .08))
+shirt = dup_faces(body, 'shirt', shirt_v)
+def bisect_sel(o, sel, co, no):
+    activate(o); bpy.ops.object.mode_set(mode='EDIT'); bm_ = bmesh.from_edit_mesh(o.data)
+    for v in bm_.verts: v.select_set(bool(sel(v.co)))
+    bm_.select_flush(True); bmesh.update_edit_mesh(o.data)
+    bpy.ops.mesh.bisect(plane_co=tuple(co), plane_no=tuple(no), clear_outer=True); bpy.ops.object.mode_set(mode='OBJECT')
+for s_, mh in ((1, 'L'), (-1, 'R')):
+    a_ = jp('upperarm01.' + mh, 'head'); b_ = jp('wrist.' + mh, 'head'); d_ = (b_ - a_); n_ = d_ / np.linalg.norm(d_)
+    bisect_sel(shirt, lambda c, a_=a_, d_=d_, s_=s_: c.x * s_ > .12 and ((np.array(c) - a_) @ d_) / (d_ @ d_) > .05 and np.linalg.norm(np.cross(np.array(c) - a_, d_)) / np.linalg.norm(d_) < E('ARMR', .11), a_ + SLV * d_, n_)
+bisect_sel(shirt, lambda c: True, (0, 0, zneck), (0, 0, 1))
+m_ = shirt.modifiers
+d = m_.new('ease', 'DISPLACE'); d.strength = E('SOUT', .014); d.mid_level = 0
+cs = m_.new('relax', 'CORRECTIVE_SMOOTH'); cs.iterations = int(E('SCS', 10)); cs.use_only_smooth = True; cs.smooth_type = 'LENGTH_WEIGHTED'; cs.use_pin_boundary = False
+sw = m_.new('clear', 'SHRINKWRAP'); sw.target = body; sw.wrap_mode = 'OUTSIDE'; sw.offset = .007; sw.wrap_method = 'NEAREST_SURFACEPOINT'
+sm = m_.new('soften', 'SMOOTH'); sm.factor = .4; sm.iterations = 6
+apply_all(shirt); bpy.ops.object.shade_smooth()
+# sleeve trims: shirt faces next to each sleeve opening, duplicated, pushed out a little and thickened (Solidify)
+bm = bmesh.new(); bm.from_mesh(shirt.data); bm.verts.ensure_lookup_table()
+bnd = [v for v in bm.verts if v.is_boundary and abs(v.co.x) > .18 and v.co.z > zb + .1 and v.co.z < zneck - .05]
+BP = np.array([v.co[:] for v in bnd]); SPs = np.array([v.co[:] for v in bm.verts])
+from scipy.spatial import cKDTree
+dd, _ = cKDTree(BP).query(SPs); near = dd < E('TRIMW', .03)
+bmesh.ops.delete(bm, geom=[f for f in bm.faces if not all(near[v.index] for v in f.verts)], context='FACES')
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+tme = bpy.data.meshes.new('trims'); bm.to_mesh(tme); bm.free(); trims = bpy.data.objects.new('trims', tme); sc.collection.objects.link(trims)
+dd_ = trims.modifiers.new('push', 'DISPLACE'); dd_.strength = .0015; dd_.mid_level = 0
+s2 = trims.modifiers.new('thick', 'SOLIDIFY'); s2.thickness = .003; s2.offset = 1; s2.use_rim = True
+t3 = trims.modifiers.new('sub', 'SUBSURF'); t3.levels = 1
+apply_all(trims); bpy.ops.object.shade_smooth()
+shirt.data.materials.append(bpy.data.materials.new('slot0')); shirt.data.materials.append(bpy.data.materials.new('slot1'))
+so = shirt.modifiers.new('thick', 'SOLIDIFY'); so.thickness = .004; so.offset = -1; so.material_offset = 1; so.material_offset_rim = 1
+sd = shirt.modifiers.new('sub', 'SUBSURF'); sd.levels = 1
+apply_all(shirt); bpy.ops.object.shade_smooth()
+# badge: bevelled disc on the left chest (game left = -x), set on the shirt surface
+bx = E('BADGEX', .10); bz = E('BADGEZ', 1.30)
+dg = bpy.context.evaluated_depsgraph_get()
+ok, loc, nor, _ = shirt.ray_cast(Vector((bx, -1, bz)), Vector((0, 1, 0)))
+bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=.024, depth=.005, location=loc + nor * .002)
+bd = bpy.context.object; bd.name = 'badge'; bd.rotation_euler = nor.to_track_quat('Z', 'Y').to_euler()
+bv = bd.modifiers.new('bevel', 'BEVEL'); bv.width = .0015; bv.segments = 3; apply_all(bd); bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35))
+bpy.ops.mesh.primitive_torus_add(major_radius=.024, minor_radius=.0028, major_segments=48, minor_segments=8, location=loc + nor * .0045)
+rg = bpy.context.object; rg.name = 'badge_ring'; rg.rotation_euler = bd.rotation_euler; apply_all(rg); bpy.ops.object.shade_smooth()
+# star: a 5-point star face, given thickness (Solidify)
+sv = [(.013 * (1 if i % 2 == 0 else .42) * math.sin(i * math.pi / 5), .013 * (1 if i % 2 == 0 else .42) * math.cos(i * math.pi / 5), 0) for i in range(10)]
+sme = bpy.data.meshes.new('badge_star'); sme.from_pydata(sv + [(0, 0, 0)], [], [(10, i, (i + 1) % 10) for i in range(10)])
+star = bpy.data.objects.new('badge_star', sme); sc.collection.objects.link(star)
+star.matrix_world = Matrix.Translation(loc + nor * .0052) @ nor.to_track_quat('Z', 'Y').to_matrix().to_4x4()
+ss_ = star.modifiers.new('thick', 'SOLIDIFY'); ss_.thickness = .0012; apply_all(star)
+# delete the body where clothes cover it (torso, upper arms, legs, feet) -- keep neck/head, forearms, hands
+keep = (st('fore') | st('hand') | (isarm & (t > SLV - .03))) | (z > zneck - .03)
+bm = bmesh.new(); bm.from_mesh(body.data)
+bmesh.ops.delete(bm, geom=[f for f in bm.faces if not any(keep[v.index] for v in f.verts)], context='FACES')
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bm.to_mesh(body.data); bm.free()
+mats = {'shirt': (.62, .70, .80, 1), 'trims': (.02, .02, .025, 1), 'badge': (.05, .07, .20, 1), 'badge_ring': (.80, .62, .20, 1), 'badge_star': (.92, .92, .90, 1)}
+for n, c in mats.items():
+    o = bpy.data.objects[n]; mt = bpy.data.materials.new(n); mt.use_nodes = True; mt.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = c
+    mt.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .8; (o.data.materials.__setitem__(0, mt) if len(o.data.materials) else o.data.materials.append(mt))
+    if n == 'trims': trim_mat = mt
+shirt.data.materials[1] = trim_mat  # inner shell (Solidify material offset) is black
+np.savez(os.path.splitext(OUT)[0] + '_lvl.npz', zb=zb, crotch=crotch, zneck=zneck)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(OUT)); print('saved', OUT, {o.name: len(o.data.vertices) for o in sc.objects if o.type == 'MESH'})

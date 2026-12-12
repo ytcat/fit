@@ -54,4 +54,14 @@ review from all views and poses (joins!) -> iterate -> ship GLB, set ready, test
   - Build: `tools/referee/v4/make.sh out.glb` (needs MakeHuman base assets and the v3 head GLB; see its README).
   - Checks: shots rest/raise/reach/step x 5 views; `qa/referee-glb/joins.cjs` seam close-ups of neck, armpit, elbow, wrist, waist, knee, ankle from front, 3/4, side, back, below at rest/raise/reach/step; fight.cjs seed 7 PASS (bone error 0.0000, no errors); anim.cjs clean; 12 node tests PASS.
   - Known limits: faint vertical streaks in the head texture under the ears; a thin UV seam line at the back of the shirt and trousers.
+- v5 rebuild (owner: flat back, women's legs, heels, no shoes, no neck; "core is always blender"), `?v=20261211REF8`:
+  - Body: MakeHuman CC0 mesh with MakeHuman targets as Blender shape keys (heavy young male, round back, thick tall neck, narrow male hips), mix applied.
+  - Trousers: convex hull per leg, Remesh, Corrective Smooth, Bisect at waist and hem, Shrinkwrap, Solidify. Straight male legs.
+  - Shoes: men's dress shoes from a subdivided cage (creased sole) and a bevelled sole slab; flat heel.
+  - Shirt: torso surface cut by Bisect at the sleeves and neck, Displace, Shrinkwrap, Solidify with a black inner shell; black sleeve trims; badge on the left chest; pinstripes from shader nodes (a whole number of stripes around each part) baked by Cycles.
+  - Head: v3 rhino head cut, nape rounded with Cast, joined to the body neck by `bridge_edge_loops` (same vertex count both sides); black knit collar lofted around the neck.
+  - Rig: MakeHuman weights moved to the clothes with Data Transfer + Smooth Vertex Weights; same game bones; Decimate to 40k verts, 7 MB.
+  - Build: `tools/referee/v5/make.sh <name>` (README lists the inputs).
+  - Checks: shots; `joins.cjs` neck, armpit, elbow, wrist, waist, knee, ankle close-ups at rest/raise/reach/step; fight.cjs seed 7 PASS (bone error 0.0000, no errors); anim.cjs clean; 12 node tests PASS.
+  - Known limit: stripes fan slightly at the shoulder cap.
 - Next: the next DEV release (ChatGPT/Codex bumps the version).
