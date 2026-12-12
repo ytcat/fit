@@ -10,10 +10,13 @@ process.chdir(path.join(__dirname, '..'));
 {
   const src = fs.readFileSync('adventure/oldtown.js', 'utf8'), a = src.indexOf('function storyFightDone('), b = src.indexOf('\n  }\n', a), body = src.slice(a, b);
   assert.ok(a > 0 && b > a, 'storyFightDone found');
-  const calls = body.split('\n').filter(l => /RinglessVenues\?*\.release|handBack\(\)/.test(l) && !/^\s*\/\//.test(l));
-  const deferredRelease = /setTimeout\(\(\) => \{ if \(!currentBout\(r\)\) return; handBack\(\);/;
-  for (const l of calls) assert.ok(/const handBack = \(\) =>/.test(l) || deferredRelease.test(l), 'release only at the start of the deferred step: ' + l.trim());
-  assert.equal(calls.filter(l => deferredRelease.test(l)).length, 2, 'both outcomes (film, map) hand the gear back in their own step');
+  // Count every release, not just ones formatted on a single line. Both
+  // outcomes must still validate bout ownership before releasing the gear.
+  const deferredRelease = /setTimeout\(\(\) => \{\s*if \(!currentBout\(r\)\) return;\s*handBack\(\);\s*restoreCast\(r\);/g;
+  const deferred = [...body.matchAll(deferredRelease)];
+  assert.equal(deferred.length, 2, 'both outcomes hand the gear back only in their owned deferred step');
+  assert.equal((body.match(/\bhandBack\(\)/g) || []).length, deferred.length, 'no other path releases the gear before a transition');
+  assert.equal((body.match(/RinglessVenues\?*\.release/g) || []).length, 1, 'only the deferred helper releases the ringless venue');
   assert.ok(!/else \{ restoreCast\(r\); setTimeout/.test(body), 'the Opponent stays the story character until the map covers the bout');
   console.log('PASS part 1: storyFightDone keeps the ringless look until the next screen');
 }

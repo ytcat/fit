@@ -9,6 +9,8 @@
   const entries = ['adventure', 'train', 'fight'];
   const MENU_SELECTION_MS = 1000;
   let dialog = null, view = 'home', pendingChoice = null;
+  const reduceMenuMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let menuMotion = null;
   const career = () => window.app.engine.career;
   const store = () => window.ringfighterGame.store;
 
@@ -98,8 +100,64 @@
     pendingChoice.row.classList.remove('is-selected');
     pendingChoice = null;
   }
+
+  // Optional decoration. The static approved image is always under this layer.
+  function stopMenuMotion(dispose = false) {
+    if (!menuMotion) return;
+    const {art, video} = menuMotion;
+    art.classList.remove('is-menu-motion-playing');
+    video.pause();
+    if (dispose) {
+      menuMotion = null;
+      video.replaceChildren();
+      video.removeAttribute('src');
+      video.load();
+      video.remove();
+    }
+  }
+  function syncMenuMotion() {
+    const art = dialog?.querySelector('.first-menu-art');
+    if (!art || (menuMotion && menuMotion.art !== art)) stopMenuMotion(true);
+    if (!art || !dialog?.open || view !== 'home' || document.hidden || reduceMenuMotion.matches) {
+      stopMenuMotion(reduceMenuMotion.matches);
+      return;
+    }
+    if (!menuMotion) {
+      const video = make('video', 'first-menu-motion');
+      video.muted = video.defaultMuted = video.loop = video.playsInline = true;
+      video.setAttribute('aria-hidden', 'true');
+      video.tabIndex = -1;
+      video.preload = 'none';
+      for (const [ext,type] of [['mp4','video/mp4'],['webm','video/webm']]) {
+        const source = make('source');
+        source.src = './assets/brand/menu-lion-motion.' + ext;
+        source.type = type;
+        video.append(source);
+      }
+      const layer = { art, video, unavailable: false };
+      menuMotion = layer;
+      video.addEventListener('playing', () => {
+        if (menuMotion === layer && dialog?.open && view === 'home' &&
+            !document.hidden && !reduceMenuMotion.matches) art.classList.add('is-menu-motion-playing');
+      });
+      video.addEventListener('error', () => {
+        layer.unavailable = true;
+        art.classList.remove('is-menu-motion-playing');
+      });
+      art.prepend(video);
+    }
+    const layer = menuMotion;
+    if (layer.video.paused && !layer.unavailable) {
+      layer.video.play().catch(() => {
+        if (menuMotion === layer && layer.video.paused) art.classList.remove('is-menu-motion-playing');
+      });
+    }
+  }
+  document.addEventListener('visibilitychange', syncMenuMotion);
+  reduceMenuMotion.addEventListener('change', syncMenuMotion);
   function close() {
     clearChoice();
+    stopMenuMotion(true);
     const open = dialog;
     dialog = null;
     open?.close();
@@ -256,6 +314,7 @@
       dialog.append(badge);
     }
     dialog.dataset.menuPage = page;
+    syncMenuMotion();
     dialog.classList.toggle('first-menu-settings-open', page === 'settings');
     if (focus) (back || dialog.querySelector('.first-menu-art'))?.focus({preventScroll:true});
   }
@@ -274,6 +333,7 @@
     draw();
     document.body.append(dialog);
     dialog.showModal();
+    syncMenuMotion();
     const art=dialog.querySelector('.first-menu-art');
     if(art&&document.activeElement!==art)art.focus({preventScroll:true});
     return true;

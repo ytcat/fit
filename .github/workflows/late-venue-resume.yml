@@ -6,6 +6,8 @@ on:
       - 'game-shell.js'
       - 'adventure/oldtown.js'
       - 'qa/approved-city/late-venue-resume.cjs'
+      - 'qa/approved-city/docks-victory-film-resume.cjs'
+      - 'qa/approved-city/market-reward-film-resume.cjs'
       - '.github/workflows/late-venue-resume.yml'
 permissions:
   contents: read
@@ -20,6 +22,12 @@ jobs:
           - { case: docks, args: '' }
           - { case: advanced, args: '--advanced' }
           - { case: fair-roam, args: '--roam' }
+          - { case: docks-victory, args: '' }
+          - { case: docks-no-win, args: '--unwon' }
+          - { case: docks-already-advanced, args: '--advanced-done' }
+          - { case: market-victory, args: '' }
+          - { case: market-no-win, args: '--unwon' }
+          - { case: market-already-advanced, args: '--advanced-done' }
     name: Late venue recovery (${{ matrix.case }})
     steps:
       - uses: actions/checkout@v6
@@ -37,5 +45,13 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/gotr-tools/node_modules" >> "$GITHUB_ENV"
       - name: Restore the original cinematic and activity
         env:
+          QA_CASE: ${{ matrix.case }}
           QA_ARGS: ${{ matrix.args }}
-        run: node qa/approved-city/late-venue-resume.cjs $QA_ARGS
+        run: |
+          case "$QA_CASE" in
+            docks-victory|docks-no-win|docks-already-advanced)
+              node qa/approved-city/docks-victory-film-resume.cjs $QA_ARGS ;;
+            market-victory|market-no-win|market-already-advanced)
+              node qa/approved-city/market-reward-film-resume.cjs $QA_ARGS ;;
+            *) node qa/approved-city/late-venue-resume.cjs $QA_ARGS ;;
+          esac

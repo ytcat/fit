@@ -267,7 +267,11 @@ const local={
  angler_badge:{location:'cove',requires:['angler'],next:'docks_quay',action:L('Check the duty record','לבדוק את רישום המשמרת','Проверить журнал смен'),title:L('The missing entry','הרישום החסר','Пропущенная запись'),note:L('A signed duty record places the worker in the cove when the quay gate opened.','רישום משמרת חתום מציב את העובד במפרץ כששער הרציף נפתח.','Подписанный журнал ставит рабочего в бухту в момент открытия ворот причала.')},
  angler_end:{location:'docks_quay',requires:['angler_badge'],next:null,action:L('File the witness record','למסור את רישום העד','Передать запись свидетеля'),title:L('The angler’s name is cleared','הדייג נוקה מהאשמה','Рыбак оправдан'),note:L('The duty record clears the worker. He can ask for his badge back.','רישום המשמרת מנקה את העובד מהאשמה. הוא יכול לבקש את התג בחזרה.','Журнал оправдывает рабочего. Теперь он может вернуть пропуск.'),puzzle:{question:L('What clears the worker?','מה מנקה את העובד מהאשמה?','Что оправдывает рабочего?'),options:[L('His fishing gear','ציוד הדיג שלו','Его рыболовные снасти'),L('The signed duty record','רישום המשמרת החתום','Подписанный журнал смен'),L('The scratched badge','התג השרוט','Поцарапанный пропуск')],correct:1}}
 };
-const rows=Object.freeze({...authored,...local});
+const fatherTitle=L('A letter from Dad','מכתב מאבא','Письмо от папы');
+const fatherMap=L('Mark the gym on the map','סמן את המכון במפה','Отметить зал на карте');
+const fatherText={"en": "My son,\n\nWhen you’re old enough to read this letter, you’ll know where I got my start. I made it to Gloryland, and Bruno is letting me train at his gym.\n\nBoxing is the only thing I’ve ever been good at. Now I’ve got a chance to make something of it. I hope you’ll be proud of me one day.\n\nLove, Dad", "he": "בן שלי,\n\nכשתגדל ותקרא את המכתב הזה, תדע איפה התחלתי. הגעתי לגלורילנד, וברונו נתן לי להתאמן במכון שלו.\n\nאגרוף זה הדבר היחיד שתמיד הייתי טוב בו. עכשיו יש לי הזדמנות לבנות מזה משהו. אני מקווה שיום אחד תהיה גאה בי.\n\nאוהב, אבא", "ru": "Сынок,\n\nКогда ты подрастёшь и прочтёшь это письмо, ты узнаешь, где всё началось. Я добрался до Глориленда. Здесь Бруно взял меня к себе в зал, и я уже начал тренироваться.\n\nНаконец у меня есть шанс стать самым лучшим. Надеюсь, однажды ты будешь мной гордиться.\n\nС любовью,\nпапа"};
+const notebookOnly=new Set(['father_letter','ticket','clock','ticket_end']);
+const rows=Object.freeze({...authored,...local,father_letter:{location:'bus_stop',requires:[],next:'bruno',title:fatherTitle,action:fatherTitle,note:fatherText}});
 const gates={photo:'dream_gym_talk',medal:'market_robber',wrap:'docks_fight',angler:'docks_fight'};
 const closedIds=new Set(['trophy_end','ticket_end','angler_end']);
 const names={bruno:L('Bruno’s gym','המכון של ברונו','Зал Бруно'),otto:L('Otto’s shop','החנות של אוטו','Магазин Отто'),market_stall:L('Market','השוק','Рынок'),docks_quay:L('Quay','הרציף','Причал'),kai_tent:L('Fair exhibition','התצוגה ביריד','Выставка на ярмарке'),bus_stop:L('Bus stop','תחנת האוטובוס','Остановка'),downtown:L('Downtown','מרכז העיר','Центр'),cove:L('Cove','המפרץ','Бухта')};
@@ -318,6 +322,7 @@ const RADIUS=4.2;
 function placeEvidence(town){
  const placed={};
  for(const [id,r] of Object.entries(rows)){
+  if(notebookOnly.has(id))continue; // keep old journal entries readable without their roadside detour
   const a=town.targets[r.location];if(!a)continue;
   const fits=p=>town.grid.allowed(p.x,p.z)&&!town.blocked(p.x,p.z)&&Object.values(placed).every(q=>Math.hypot(p.x-q.x,p.z-q.z)>1.65);
   let p=null;
@@ -386,7 +391,8 @@ function mount({R,tools,lang,navigate,pause,complete,profile,Three}){
  if(!profile)return null;
  const key='gotr.mystery.v2.'+profile;
  let state=readState(null);try{state=readState(root.localStorage.getItem(key));}catch{/* storage unavailable */}
- let mode='',markerSet=null,locations={},pinnedTown=null,selectedClue=null,tracking=null,opening=null,openingSerial=0;
+ let mode='',markerSet=null,locations={},pinnedTown=null,selectedClue=null,tracking=null,opening=null,openingSerial=0,preparedCover=null,coverRetryAt=0;
+ const animatable=()=>!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const journalArt=(kind)=>'./assets/adventure/journal/notebook-'+kind+'-'+(['he','ru'].includes(lang())?lang():'en')+'.webp?v=22237book3';
  const tr=v=>typeof v==='string'?v:v?.[lang()]||v?.en||'';
  const node=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(/^(h2|h3|small|p|span|textarea|figcaption)$/.test(tag))x.dir='auto';if(txt)x.textContent=txt;return x;};
@@ -405,13 +411,25 @@ function mount({R,tools,lang,navigate,pause,complete,profile,Three}){
  journalIcon.alt='';journalIcon.draggable=false;
  const brand=node('img','cm-brand-mark');brand.alt='';brand.setAttribute('aria-hidden','true');brand.src='./assets/brand/logo-square.svg?v=2026112304';brand.draggable=false;brand.hidden=true;
  R.d.append(brand);
- if(root.matchMedia&&!root.matchMedia('(prefers-reduced-motion: reduce)').matches){const warm=()=>Promise.all([journalArt('hinge'),journalArt('cover')].map(url=>fetch(url,{cache:'force-cache'}).catch(()=>{})));journal.addEventListener('pointerover',warm,{once:true,passive:true});journal.addEventListener('focus',warm,{once:true});}
+ // Only the visible locale's small closed cover is prepared when the real
+ // City HUD is usable. Reuse the same decoded image on tap even without HTTP cache.
+ const coverArt=(interactive=false)=>{
+  const url=journalArt('cover'),now=Date.now();
+  if(preparedCover?.getAttribute('src')===url&&
+   (!preparedCover.complete||preparedCover.naturalWidth||!interactive||now<coverRetryAt))return preparedCover;
+  const image=node('img','cm-book-opening-cover');image.alt='';image.draggable=false;
+  image.setAttribute('aria-hidden','true');image.fetchPriority=interactive?'auto':'low';
+  preparedCover=image;coverRetryAt=now+2500;image.src=url;return image;
+ };
+ const hintHinge=()=>{if(animatable()&&allowed())fetch(journalArt('hinge'),{cache:'force-cache'}).catch(()=>{});};
+ journal.addEventListener('pointerover',hintHinge,{once:true,passive:true});journal.addEventListener('focus',hintHinge,{once:true});
  journalIcon.setAttribute('aria-hidden','true');journalCount.setAttribute('aria-hidden','true');journal.append(journalIcon,journalCount);R.d.append(journal);
  const near=button('',()=>{const id=nearest();if(id)inspect(id);},'inspect');near.classList.add('cm-near');near.hidden=true;R.d.append(near,panel);
  const others=()=>[...R.d.children].filter(x=>x!==panel&&x!==near&&x.tagName!=='STYLE');
  let inertParts=[];
  function show(heading,view='case'){
   pause();mode='panel';R.mysteryOpen=true;near.hidden=true;
+  delete panel.dataset.cmFather;
   if(panel.hidden){inertParts=others().map(x=>[x,x.inert]);inertParts.forEach(([x])=>{x.inert=true;});}
   panel.hidden=false;panel.setAttribute('aria-labelledby','cm-heading');panel.dataset.cmView=view;panel.lang=lang();panel.scrollTop=0;
   const top=node('header',view==='case'?'cm-header':'cm-header cm-book-masthead'),h=node('h2','',heading);h.id='cm-heading';top.append(h,button(tr(UI.close),close,'close'));panel.replaceChildren(top);
@@ -460,11 +478,17 @@ function mount({R,tools,lang,navigate,pause,complete,profile,Three}){
   },'answer',String(i)));
   panel.append(feedback);panel.querySelector('[data-cm-close]').focus();
  }
- function openJournal(){
+ function openArrivalLetter(){
+  if(!R.opts.arrivalStart||!R.town||!allowed()||mode||root.DreamScenes?.playing)return false;
+  refresh();if(state.found.includes('father_letter'))return false;
+  state.found.push('father_letter');save();
+  tick();hintHinge();openJournal('father_letter');return true;
+ }
+ function openJournal(highlight){
   if(!allowed()||mode)return;
   const icon=journalIcon.getBoundingClientRect();
-  refresh();showJournal();
-  if(!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+  refresh();showJournal(highlight,{announce:false});
+  if(animatable()){
    const book=panel.getBoundingClientRect();
    const dx=icon.left+icon.width/2-book.left-book.width/2;
    const dy=icon.top+icon.height/2-book.top-book.height/2;
@@ -473,19 +497,19 @@ function mount({R,tools,lang,navigate,pause,complete,profile,Three}){
    panel.style.setProperty('--cm-open-from-y',dy+'px');
    panel.style.setProperty('--cm-open-from-scale',String(scale));
    panel.dataset.cmOpening='waiting';
-   const cover=node('img','cm-book-opening-cover');cover.alt='';cover.draggable=false;cover.setAttribute('aria-hidden','true');
+   const cover=coverArt(true),serial=++openingSerial;
    const done=()=>{
-    if(!cover.isConnected)return;
+    if(serial!==openingSerial||!cover.isConnected)return;
     clearTimeout(opening);delete R.d.dataset.cmJournalOpening;panel.removeAttribute('data-cm-opening');cover.remove();
    };
-   const hingeURL=journalArt('hinge')+'#opening-'+(++openingSerial);
+   const hingeURL=journalArt('hinge')+'#opening-'+serial;
    const hinge=node('img','cm-book-opening-cover');hinge.alt='';hinge.draggable=false;hinge.setAttribute('aria-hidden','true');
    const playHinge=()=>{
-    if(!cover.isConnected||panel.dataset.cmOpening!=='growing')return;
+    if(serial!==openingSerial||!cover.isConnected||panel.dataset.cmOpening!=='growing')return;
     clearTimeout(opening);
-    opening=setTimeout(done,1400);
+    opening=setTimeout(done,highlight==='father_letter'?2800:1400);
     hinge.addEventListener('load',()=>{
-     if(!cover.isConnected||panel.dataset.cmOpening!=='growing')return;
+     if(serial!==openingSerial||!cover.isConnected||panel.dataset.cmOpening!=='growing')return;
      clearTimeout(opening);
      panel.dataset.cmOpening='playing';cover.replaceWith(hinge);
      opening=setTimeout(()=>{
@@ -500,13 +524,14 @@ function mount({R,tools,lang,navigate,pause,complete,profile,Three}){
     hinge.addEventListener('error',done,{once:true});
     hinge.src=hingeURL;
    };
-   cover.addEventListener('load',()=>{
-    if(!cover.isConnected||panel.dataset.cmOpening!=='waiting')return;
+   const grow=()=>{
+    if(serial!==openingSerial||!cover.isConnected||panel.dataset.cmOpening!=='waiting')return;
     clearTimeout(opening);R.d.dataset.cmJournalOpening='yes';panel.dataset.cmOpening='growing';
     opening=setTimeout(playHinge,1440);
-   },{once:true});
-   cover.addEventListener('error',done,{once:true});
-   panel.append(cover);opening=setTimeout(done,1200);cover.src=journalArt('cover');
+   };
+   panel.append(cover);opening=setTimeout(done,1200);
+   if(cover.complete){if(cover.naturalWidth)grow();else done();}
+   else{cover.addEventListener('load',grow,{once:true});cover.addEventListener('error',done,{once:true});}
   }
  }
  function evidenceVisual(id){
@@ -534,6 +559,22 @@ function mount({R,tools,lang,navigate,pause,complete,profile,Three}){
   const book=notebookPages(state,view,highlight||selectedClue);
   selectedClue=book.id;
   show(tr(UI.journal),book.view);
+  if(book.view==='clue'&&book.id==='father_letter'){
+   panel.dataset.cmFather='yes';
+   const page=node('article','cm-book-page cm-father-page');page.dataset.cmClue=book.id;
+   const l=['he','ru'].includes(lang())?lang():'en';
+   const art=node('img','cm-father-art');art.alt='';art.draggable=false;
+   art.src='./assets/adventure/journal/father-letter-'+l+'.webp?v=22238father1';
+   art.addEventListener('error',()=>{panel.dataset.cmFather='fallback';art.remove();},{once:true});
+   const title=node('h3','cm-father-readable',tr(fatherTitle));title.id='cm-clue-title';title.tabIndex=-1;
+   const prose=node('p','cm-father-readable',tr(fatherText));
+   const map=button(tr(fatherMap),()=>{if(R.town?.targets.bruno){close();navigate('bruno',null,true);}},'map','bruno');
+   map.classList.add('cm-father-map');map.disabled=!R.town?.targets.bruno;
+   page.append(art,title,prose,map);panel.append(page);
+   panel.setAttribute('aria-labelledby','cm-heading cm-clue-title');
+   (focus==='page'?title:panel.querySelector('[data-cm-close]')).focus({preventScroll:true});
+   return;
+  }
   const head=node('div','cm-book-heading-line'),sub=node('span','cm-book-subhead',tr(UI.subhead));
   head.append(sub);panel.append(head);
   if(book.view==='clue'){
@@ -670,13 +711,14 @@ function mount({R,tools,lang,navigate,pause,complete,profile,Three}){
   if(showable){if(R.d.dataset.cmJournalActive!=='yes')R.d.dataset.cmJournalActive='yes';}
   else if(R.d.dataset.cmJournalActive)delete R.d.dataset.cmJournalActive;
   brand.hidden=!showable;journal.hidden=!showable;journal.disabled=!showable;
+  if(showable&&animatable())coverArt();
   const id=nearest();near.hidden=!id;
   if(id){near.dataset.cmInspect=id;near.textContent='◇ '+tr(rows[id].action);}else delete near.dataset.cmInspect;
   if(markerSet&&R.s)for(const [k,o] of Object.entries(markerSet.groups)){
    const p=locations[k];o.visible=showable&&Math.hypot(R.s.x-p.x,R.s.z-p.z)<24&&active(k);
   }
  }
- return {tick,close,bind,unbind,destroy(){unbind();delete R.d.dataset.cmJournalActive;brand.remove();journal.remove();near.remove();panel.remove();},isWaypoint(id,p){return Object.values(locations).some(q=>q.location===id&&Math.hypot(p.x-q.x,p.z-q.z)<.025);},has(id){return state.found.includes(id);},get anchors(){return {...locations};}};
+ return {tick,close,bind,unbind,openArrivalLetter,destroy(){unbind();delete R.d.dataset.cmJournalActive;brand.remove();journal.remove();near.remove();panel.remove();},isWaypoint(id,p){return Object.values(locations).some(q=>q.location===id&&Math.hypot(p.x-q.x,p.z-q.z)<.025);},has(id){return state.found.includes(id);},get anchors(){return {...locations};}};
 }
 const api={mount,rows,gates,ready,readState,placeEvidence,mergeState,notebookPages};root.CityMystery=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

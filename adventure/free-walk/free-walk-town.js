@@ -739,6 +739,50 @@
     const mountAngler=()=>anglerAPI?.mount(scene,anglerSite,{tier})||null;
     let shoreAngler=keep.shoreAngler=mountAngler();
 
+    // Candidate block loops are deliberately generous for prop placement. For people,
+    // split them on the FINAL grid (bins and angler have just reserved their cells).
+    // Visit the interior of every grid cell crossed by an edge, even at a diagonal.
+    function edgeCells(A, B) {
+      const cuts = [0, 1];
+      for (const [axis, origin] of [[0,grid.x0],[1,grid.z0]]) {
+        const a=A[axis], b=B[axis], n=b-a;
+        if (Math.abs(n)<1e-9) continue;
+        for (let i=Math.floor((Math.min(a,b)-origin)/CELL)+1;i*CELL+origin<Math.max(a,b);i++){
+          const t=(origin+i*CELL-a)/n;
+          if (t>0&&t<1) cuts.push(t);
+        }
+      }
+      cuts.sort((a,b)=>a-b);
+      const at=t=>[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t];
+      return {cuts,at};
+    }
+    function clearEdge(A,B) {
+      if (!grid.allowed(...A)||!grid.allowed(...B)) return false;
+      const {cuts,at}=edgeCells(A,B);
+      return cuts.slice(1).every((t,i)=>t-cuts[i]<1e-9||grid.allowed(...at((t+cuts[i])*.5)));
+    }
+    const walks = [];
+    for (const loop of loops) {
+      if(loop.pts.every((A,i)=>clearEdge(A,loop.pts[(i+1)%4]))) { walks.push(loop); continue; }
+      // Keep the continuous parts of a blocked loop instead of dropping that whole
+      // neighborhood. At a safe end, the pedestrian walks back the way they came.
+      for (const [i,A] of loop.pts.entries()) {
+        const B=loop.pts[(i+1)%4], length=Math.hypot(B[0]-A[0],B[1]-A[1]);
+        const {cuts,at}=edgeCells(A,B);
+        let start=null;
+        for(let j=1;j<=cuts.length;j++){
+          const a=cuts[j-1],b=cuts[j];
+          if(j<cuts.length&&b-a<1e-9)continue;
+          if(j<cuts.length&&grid.allowed(...at((a+b)*.5))){ start??=a; continue; }
+          if(start!==null&&(a-start)*length>5.3){
+            const u=at(start+.15/length),v=at(a-.15/length);
+            if(clearEdge(u,v))walks.push({pts:[u,v],len:2*Math.hypot(v[0]-u[0],v[1]-u[1]),x:(u[0]+v[0])*.5,z:(u[1]+v[1])*.5});
+          }
+          start=null;
+        }
+      }
+    }
+
     const SL = window.StreetLife, looks = SL?.civilianLooks || SL?.walkers || [], walkers = [], pool = [];
     // the realistic town people (town-crew.js: one camera-facing card each) where loaded, else the modelled walkers
     // (every kind of passer-by but the stall keepers; the pool holds MAX_WALKERS of them - one picture each in GPU memory - taken
@@ -752,17 +796,23 @@
     }
     function loopAt(L0, d) {
       d = ((d % L0.len) + L0.len) % L0.len;
-      for (let k = 0; k < 4; k++) { const A = L0.pts[k], B = L0.pts[(k + 1) % 4], l = Math.hypot(B[0] - A[0], B[1] - A[1]); if (d <= l) { const t = d / l; return { x: A[0] + (B[0] - A[0]) * t, z: A[1] + (B[1] - A[1]) * t, ry: Math.atan2(B[0] - A[0], B[1] - A[1]) }; } d -= l; }
+      for (let k = 0; k < L0.pts.length; k++) { const A = L0.pts[k], B = L0.pts[(k + 1) % L0.pts.length], l = Math.hypot(B[0] - A[0], B[1] - A[1]); if (d <= l) { const t = d / l; return { x: A[0] + (B[0] - A[0]) * t, z: A[1] + (B[1] - A[1]) * t, ry: Math.atan2(B[0] - A[0], B[1] - A[1]) }; } d -= l; }
       return { x: L0.pts[0][0], z: L0.pts[0][1], ry: 0 };
     }
     function spawnWalker(p, minD, maxD) {
-      if (!pool.length || !loops.length) return null;
-      const near = loops.filter(l => { const d = Math.hypot(l.x - p.x, l.z - p.z); return d > minD && d < maxD; }); if (!near.length) return null;
-      const loop = near[Math.floor(R() * near.length)];
+      if (!pool.length || !walks.length) return null;
+      const near = walks.filter(l => { const d = Math.hypot(l.x - p.x, l.z - p.z); return d > minD && d < maxD; }); if (!near.length) return null;
+      let loop,d;
+      for(let k=0;k<8;k++){
+        const path=near[Math.floor(R()*near.length)], at=R()*path.len,q=loopAt(path,at);
+        const distance=Math.hypot(q.x-p.x,q.z-p.z);
+        if(grid.allowed(q.x,q.z)&&distance>minD&&distance<maxD){loop=path;d=at;break;}
+      }
+      if(!loop)return null;
       // a person from the pool made behind the loading cover (making one while walking - its body, skeleton and bone texture -
       // was a visible hitch): the pool is shuffled so the street does not repeat the same order
       if (!pool.length) return null; const m = pool.splice(Math.floor(R() * pool.length), 1)[0]; m.visible = true; m.userData.townVisible?.(true);
-      return { m, loop, d: R() * loop.len, v: (.95 + R() * .45) * (R() < .5 ? 1 : -1), ph: R(), wait: 0 };
+      return { m, loop, d, v: (.95 + R() * .45) * (R() < .5 ? 1 : -1), ph: R(), wait: 0 };
     }
     function updateWalkers(dt, p) {
       for (let i = walkers.length - 1; i >= 0; i--) { const w = walkers[i]; if (Math.hypot(w.x - p.x, w.z - p.z) > 95) { w.m.visible = false; w.m.userData.townVisible?.(false); pool.push(w.m); walkers.splice(i, 1); } }
@@ -771,13 +821,38 @@
         // a walker meeting the player steps aside (to the side away from the player) and slows; nobody blocks anybody
         const at0 = loopAt(w.loop, w.d), dir = Math.sign(w.v), fx = Math.sin(at0.ry) * dir, fz = Math.cos(at0.ry) * dir;
         const px = p.x - at0.x, pz = p.z - at0.z, along = px * fx + pz * fz, across = px * fz - pz * fx, near = Math.hypot(px, pz) < 2.4 && along > -.6;
-        const want = near ? (across > 0 ? -.85 : .85) : 0; w.side = (w.side || 0) + (want - (w.side || 0)) * Math.min(1, dt * 4);
-        const v = w.v * (near ? .55 : 1); w.d += v * dt; w.ph += Math.abs(v) * dt / (SL?.WALK_STRIDE || 1.42);
-        const q = loopAt(w.loop, w.d), qf = [Math.sin(q.ry) * dir, Math.cos(q.ry) * dir], ox = qf[1] * w.side, oz = -qf[0] * w.side;
-        let x = q.x + ox, z = q.z + oz; if (!grid.allowed(x, z)) { x = q.x; z = q.z; }
-        w.x = x; w.z = z;
-        w.m.position.set(x, grid.allowed(x, z) ? grid.height(x, z) : landY, z); w.m.rotation.y = q.ry + (w.v < 0 ? Math.PI : 0) + w.side * .25 * dir;
-        if (w.m.userData.townCrew) TC.walkPose(w.m, w.ph, 1); else SL.walkPose(w.m, w.ph, 1);
+        const want = near ? (across > 0 ? -.85 : .85) : 0;
+        const prior=w.side||0,side=prior+(want-prior)*Math.min(1,dt*4);
+        const v=w.v*(near?.55:1), d=w.d+v*dt;
+        const q=loopAt(w.loop,d), qf=[Math.sin(q.ry)*dir,Math.cos(q.ry)*dir];
+        const from=[w.x??at0.x,w.z??at0.z];
+        let next=null,offset=0,advance=true;
+        for(const f of [side,side*.5,0]){
+          const a=[q.x+qf[1]*f,q.z-qf[0]*f];
+          if(clearEdge(from,a)){next=a;offset=f;break;}
+        }
+        if(!next){
+          // Recover toward the current safe centre before advancing past a corner.
+          const a=[at0.x,at0.z];
+          next=clearEdge(from,a)?a:from;advance=false;
+        }
+        let moved=Math.hypot(next[0]-from[0],next[1]-from[1]);
+        const maxStep=(Math.abs(v)+3.4)*dt;
+        if(moved>maxStep){ // no sudden lateral snap when a corner asks for an inward step
+          const a=maxStep/moved;
+          next=[from[0]+(next[0]-from[0])*a,from[1]+(next[1]-from[1])*a];
+          moved=maxStep;advance=false;
+        }
+        if(advance)w.d=d;
+        else offset=(next[0]-at0.x)*fz-(next[1]-at0.z)*fx;
+        w.ph+=moved/(SL?.WALK_STRIDE||1.42);w.side=offset;
+        w.x=next[0];w.z=next[1];
+        w.m.position.set(w.x,grid.height(w.x,w.z),w.z);
+        const ry=(advance?q:at0).ry+(w.v<0?Math.PI:0)+offset*.25*dir;
+        const turn=Math.atan2(Math.sin(ry-(w.ry??ry)),Math.cos(ry-(w.ry??ry)));
+        w.ry=(w.ry??ry)+turn*Math.min(1,dt*9);
+        w.m.rotation.y=w.ry;
+        if(w.m.userData.townCrew)TC.walkPose(w.m,w.ph,moved>1e-6);else SL.walkPose(w.m,w.ph,moved>1e-6?1:0);
       }
     }
     /* ---- pigeons: small flocks pecking on open pavement near the player; they burst up and away when the player comes close

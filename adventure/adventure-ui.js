@@ -228,7 +228,9 @@
     function cleanup() {
       if(!alive)return;
       alive = false; cancelAnimationFrame(raf); window.removeEventListener('resize', resize); stage.__ro?.disconnect();
-      routeTimers.forEach(clearTimeout);routeTimers=[];clearRoute3d();ptrs.clear();clearPinGraphics();disposeMap();
+      routeTimers.forEach(clearTimeout);routeTimers=[];clearRoute3d();
+      destinationArt?.dispose();destinationArt=null;destinationArtReady=false;
+      ptrs.clear();clearPinGraphics();disposeMap();
       if (renderer) { renderer.domElement.removeEventListener('webglcontextlost',contextLost); renderer.domElement.removeEventListener('webglcontextrestored',contextRestored); renderer.dispose(); renderer.forceContextLoss?.(); renderer.domElement.remove(); } renderer = null; scene = null;
     }
     modal.adventureCleanup = cleanup;
@@ -284,6 +286,36 @@
     }
     let routeTimers = [], routeGroup = null, routeMarks = [], focusPending = false;
     const navigationCssHeight={value:1};
+    let destinationArt=null,destinationArtReady=false,routeEndPin=null;
+    function sizeRouteEndPin(){
+      if(!routeEndPin||!camera)return;
+      const size=2*37/(Math.max(1,stage.clientHeight)*camera.projectionMatrix.elements[5]);
+      routeEndPin.scale.set(size,size,1);
+    }
+    function markLiveDestination(end,heightAt,scale,group){
+      if(!navigation||!THREE.Sprite)return null;
+      if(!destinationArt){
+        destinationArt=new THREE.TextureLoader().load('assets/ui/route-destination.webp',()=>{
+          if(!alive)return;
+          destinationArtReady=true;
+          if(routeEndPin?.userData.routeRevealed)routeEndPin.visible=true;
+          dirty=true;
+        });
+        destinationArt.encoding=THREE.sRGBEncoding;
+        destinationArt.generateMipmaps=false;destinationArt.minFilter=THREE.LinearFilter;
+      }
+      const mat=new THREE.SpriteMaterial({map:destinationArt,transparent:true,depthTest:false,depthWrite:false,
+        toneMapped:false,fog:false,sizeAttenuation:false});
+      const pin=new THREE.Sprite(mat),height=heightAt?.(end.x,end.z);
+      pin.name='Navigation destination marker';
+      pin.position.set(end.x/scale,(Number.isFinite(height)?height/scale:map.layout.blockY)+.087,end.z/scale);
+      // The art's pointed tip is the exact walkable endpoint, not the
+      // requested location if the street planner had to snap it.
+      pin.center.set(.5,.086);pin.renderOrder=1003;pin.visible=reduced&&destinationArtReady;
+      pin.userData.routeRevealed=reduced;
+      pin.userData.routeTarget={x:end.x,z:end.z};pin.userData.routeScale=scale;
+      group.add(pin);routeEndPin=pin;sizeRouteEndPin();return pin;
+    }
     function readableGroundDots(material){
       material.onBeforeCompile=shader=>{
         shader.uniforms.navigationCssHeight=navigationCssHeight;
@@ -315,7 +347,7 @@
         });
         for(const item of owned)item.dispose?.();
       }
-      routeGroup=null;routeMarks=[];
+      routeGroup=null;routeEndPin=null;routeMarks=[];
     }
     function pickRoute(point,id,step) {
       selectedMission=point&&step?{id,step}:null;
@@ -359,12 +391,14 @@
       routeGroup=new THREE.Group();routeGroup.name='Navigation dots';
       const rims=new THREE.InstancedMesh(edge,rim,positions.length), fills=new THREE.InstancedMesh(fill,blue,positions.length), matrix=new THREE.Matrix4();
       rims.frustumCulled=fills.frustumCulled=false;routeGroup.add(rims,fills);
+      const endPin=markLiveDestination(end,heightAt,S,routeGroup);
       positions.forEach(([x,z],i)=>{
         const height=heightAt?.(x,z),y=Number.isFinite(height)?height/S+.065:map.layout.blockY+.065;
         rims.setMatrixAt(i,matrix.makeTranslation(x/S,y,z/S));
         fills.setMatrixAt(i,matrix.makeTranslation(x/S,y+.012,z/S));
         if(!reduced)routeTimers.push(setTimeout(()=>{if(alive){
-          rims.count=fills.count=i+1;stage.dataset.routeRevealed=String(i+1);dirty=true;
+          rims.count=fills.count=i+1;stage.dataset.routeRevealed=String(i+1);
+          if(endPin&&i===positions.length-1){endPin.userData.routeRevealed=true;endPin.visible=destinationArtReady;}dirty=true;
         }},Math.min(1800,28*i)));
       });
       rims.instanceMatrix.needsUpdate=fills.instanceMatrix.needsUpdate=true;
@@ -482,6 +516,7 @@
     const v3 = window.THREE ? new THREE.Vector3() : null;
     function placePins() {
       const W = stage.clientWidth, H = stage.clientHeight;
+      sizeRouteEndPin();
       if(playerAt&&map){
         const S=navigation?.scale||(map.layout.scale===1?3:map.layout.scale||3);
         v3.set(playerAt.x/S,map.layout.blockY+.1,playerAt.z/S).project(camera);

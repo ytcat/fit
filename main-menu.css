@@ -326,3 +326,97 @@ dialog.game-player-options{
 @media (orientation:landscape) and (max-height:500px){
   body dialog.first-menu[data-menu-page="home"] { --settings-gap: 8px; }
 }
+
+/* Overlay sits under the exact existing logo; title, menu and profile remain untouched. */
+.first-menu-art .first-menu-motion{
+ position:absolute;inset:auto 0 0;display:block;z-index:2;width:100%;height:auto;
+ pointer-events:none;visibility:hidden;background:transparent;
+ mask-image:linear-gradient(transparent, #000 3.5%,#000 94%, transparent);
+}
+.first-menu[data-menu-page="home"] .first-menu-art.is-menu-motion-playing .first-menu-motion{visibility:visible}
+.first-menu[data-menu-page="home"] .first-menu-art.is-menu-motion-playing .first-menu-logo-overlay{z-index:3}
+@media (prefers-reduced-motion:reduce){.first-menu-art .first-menu-motion{display:none!important}}
+/* Settings is separate from game modes and stays above the device safe area. */
+body dialog.first-menu[data-menu-page="home"] {
+  --settings-footer-height: max(44px, var(--home-row));
+  --settings-footer-bottom: max(16px, calc(env(safe-area-inset-bottom, 0px) + 8px));
+}
+body dialog.first-menu[data-menu-page="home"] .first-menu-choices > .first-menu-settings-row {
+  margin-block-start: max(11px, calc(100dvh - var(--scene-height) - 27px - 4px - 3 * var(--home-row) - var(--settings-footer-height) - var(--settings-footer-bottom)));
+  border-top: 1px solid #715a478c;
+  min-height: var(--settings-footer-height);
+  color: #fff0d9;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 650;
+  filter: none;
+}
+body dialog.first-menu[data-menu-page="home"] .first-menu-settings-row::after { content: none; }
+body dialog.first-menu[data-menu-page="home"] .first-menu-settings-row.is-selected {
+  color: #fff; border-top-color: #e5604b; background: #282120;
+}
+body dialog.first-menu[data-menu-page="home"] .first-menu-settings-row .first-menu-arrow { font-size: 20px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  body dialog.first-menu[data-menu-page="home"] .first-menu-choices > .first-menu-settings-row { margin-block-start: var(--settings-gap); transform: translateY(6px); }
+}
+/* Owner preview: use spare vertical space to separate the three play modes. */
+body dialog.first-menu[data-menu-page="home"] {
+  --play-mode-gap: clamp(0px, calc((100dvh - var(--scene-height) - var(--settings-footer-height) - 3 * var(--home-row) - var(--settings-footer-bottom) - 56px) / 2), 14px);
+}
+body dialog.first-menu[data-menu-page="home"] .first-menu-choices > [data-entry] + [data-entry] {
+  margin-block-start: var(--play-mode-gap);
+}
+body dialog.first-menu[data-menu-page="home"] .first-menu-choices > .first-menu-settings-row {
+  margin-block-start: max(11px, calc(100dvh - var(--scene-height) - 27px - 4px - 3 * var(--home-row) - 2 * var(--play-mode-gap) - var(--settings-footer-height) - var(--settings-footer-bottom)));
+}
+@media (orientation: landscape) and (max-height:500px) {
+  body dialog.first-menu[data-menu-page="home"] { --play-mode-gap: clamp(0px, calc((100dvh - 290px) / 12), 8px); }
+  body dialog.first-menu[data-menu-page="home"] .first-menu-choices > .first-menu-settings-row { margin-block-start: var(--settings-gap); }
+}
+/* Owner preview: whole logo, protected top inset, at least two-thirds for the hero and name. */
+body dialog.first-menu[data-menu-page="home"] .first-menu-logo-overlay {
+  inset: max(15px, calc(env(safe-area-inset-top, 0px) + 4px)) 0 auto;
+  height: auto;
+  aspect-ratio: 393 / 120;
+  background-position: center 8.06%;
+  background-size: 100% auto;
+  clip-path: none;
+}
+@media (orientation:portrait), (min-height:501px) {
+  body dialog.first-menu[data-menu-page="home"] {
+    --scene-height: max(calc(var(--scene-width) * 436 / 393), calc(66.8dvh - 27px));
+  }
+  body dialog.first-menu[data-menu-page="home"] .first-menu-art {
+    height: var(--scene-height);
+    aspect-ratio: auto;
+  }
+  body dialog.first-menu[data-menu-page="home"] .first-menu-art::before,
+  body dialog.first-menu[data-menu-page="home"] .first-menu-art::after {
+    inset: auto 0 0;
+    aspect-ratio: 393 / 316;
+    background-size: 100% auto;
+    background-position: center 34.1%;
+  }
+  body dialog.first-menu[data-menu-page="home"] .first-menu-art::before {
+    filter: blur(18px) brightness(.78);
+    mask-image: linear-gradient(transparent, #000 36%, #000 88%, transparent);
+  }
+  body dialog.first-menu[data-menu-page="home"] .first-menu-art::after {
+    mask-image: linear-gradient(transparent, #000 5%, #000 94%, transparent);
+  }
+  body dialog.first-menu[data-menu-page="home"] .first-menu-motion {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: 111%;
+    max-width: none;
+    mask-image: linear-gradient(transparent, #000 2%, #000 96%, transparent);
+  }
+}
+@media (max-height:640px) and (orientation:portrait) {
+  body dialog.first-menu[data-menu-page="home"] .first-menu-logo-overlay {
+    max-height: 28%;
+    background-position: center 8.1%;
+  }
+  body dialog.first-menu[data-menu-page="home"] .first-menu-motion { width: 100%; }
+}
