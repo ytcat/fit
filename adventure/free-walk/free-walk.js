@@ -747,8 +747,7 @@
     const release = bindMovement(R, host, pad, stick, thumb, glow, lookPad, lookThumb);
     const blur = () => { R.keys.clear(); release(null, true); setRun(false); };
     R.mystery=window.CityMystery?.mount({R,tools:actionTools,lang,pause:blur,profile:R.profile,Three:THREE,
-      complete:id=>{const f=window.StoryFlow, g=game()?.store?.game?.(), step=f?.find?.(id);return !!(g&&step&&f.doneOf(g,step));},
-      navigate:(id,point,story=false)=>openCityMap(point?{...point,id}:{id,story:story&&storyNow()?.target===id})});
+      complete:id=>{const f=window.StoryFlow, g=game()?.store?.game?.(), step=f?.find?.(id);return !!(g&&step&&f.doneOf(g,step));}});
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', blur);
     const pause = () => { blur(); save(); };
     const pagehide=()=>{pause();R.maze?.pagehide();R.arcade?.pagehide();};

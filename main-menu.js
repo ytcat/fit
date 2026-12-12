@@ -48,6 +48,25 @@
     return form;
   }
 
+  // A plain image crop is the Home fallback on iPhone. It does not depend
+  // on successful autoplay, a multi-mask composite or a local SVG filter.
+  function plainHomeArt(kind) {
+    const layer = make('span', 'first-menu-plain-art first-menu-plain-' + kind);
+    const picture = make('img');
+    picture.alt = '';
+    picture.width = 393; picture.height = 852;
+    picture.decoding = 'async';
+    picture.fetchPriority = 'high';
+    const source = './assets/brand/first-menu-option-3.png';
+    picture.addEventListener('error', () => {
+      picture.src = source + '?v=20261128menu1';
+    }, { once: true });
+    picture.src = source + '?v=20261212plainhome1';
+    layer.setAttribute('aria-hidden', 'true');
+    layer.append(picture);
+    return layer;
+  }
+
   function logoChromaKey() {
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
@@ -264,6 +283,10 @@
       art.tabIndex = -1;
       art.setAttribute('autofocus', '');
       art.append(make('span', 'first-menu-gym-ceiling'), make('span', 'first-menu-logo-overlay'), logoChromaKey());
+      if (window.CSS?.supports?.('-webkit-touch-callout', 'none') || /iPhone|iPad|iPod/.test(navigator.userAgent)) {
+        art.classList.add('first-menu-plain');
+        art.append(plainHomeArt('hero'), plainHomeArt('logo'));
+      }
       const profile = make('div', 'first-menu-home-profile');
       const name = make('span', 'first-menu-player-name', window.CareerProgress.displayName(store().current(), lang));
       name.dir = 'auto';

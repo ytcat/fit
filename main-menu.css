@@ -420,3 +420,26 @@ body dialog.first-menu[data-menu-page="home"] .first-menu-logo-overlay {
   }
   body dialog.first-menu[data-menu-page="home"] .first-menu-motion { width: 100%; }
 }
+
+/* iPhone-safe crop of the approved original image; keep the video optional.
+   The clips contain only art pixels, never the source mockup's menu buttons. */
+.first-menu-art.first-menu-plain::after,
+.first-menu-plain .first-menu-logo-overlay { display: none; }
+.first-menu-plain-art {
+  display: block;
+  position: absolute;
+  left: 0; right: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.first-menu-plain-art img {
+  position: absolute;
+  left: 0; width: 100%; height: auto; max-width: none;
+}
+.first-menu-plain-hero { bottom: 0; aspect-ratio: 393 / 316; z-index: 1; }
+.first-menu-plain-hero img { top: -57.9114%; }
+.first-menu-plain-logo {
+  top: max(15px, calc(env(safe-area-inset-top, 0px) + 4px));
+  aspect-ratio: 393 / 120; z-index: 3;
+}
+.first-menu-plain-logo img { top: -49.1667%; }
