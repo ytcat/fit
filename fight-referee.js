@@ -335,7 +335,7 @@
      const upper=M?M.upper:.395,fore=M?M.fore:.405,v=goal.clone().sub(shoulder),dist=clamp(v.length(),.10,M?(upper+fore)*.985:.79);
      const direction=v.normalize();
      const along=(upper*upper-fore*fore+dist*dist)/(2*dist);
-     const pole=V(s*.82,-.07,.29);
+     const pole=V(s*.62,-.07,-.42); // the elbow points out and back, as a real elbow does (it pointed forward: owner 2026-12-12)
      pole.addScaledVector(direction,-pole.dot(direction)).normalize();
      const bend=Math.sqrt(Math.max(0,upper*upper-along*along));
      const elbow=shoulder.clone().addScaledVector(direction,along).addScaledVector(pole,bend);
@@ -388,7 +388,7 @@
  RhinoReferee.RAISE=Object.freeze({reach:.5,lift:.55,liftFor:1.5,release:5.4,releaseFor:.8});
  RhinoReferee.raiseAt=t=>{const R=RhinoReferee.RAISE;return {raise:clamp((t-R.lift)/R.liftFor,0,1),hold:t<0?0:clamp(t/R.reach,0,1)*(1-clamp((t-R.release)/R.releaseFor,0,1))};};
  // GOTR-0172 model (window.__refUrl: QA override): fetched once per page, parsed per referee. Off in node (no document) and if the file is missing.
- RhinoReferee.MODEL={ready:true,url:'assets/characters/referee/rhino-referee.glb?v=20261211REF8',height:2.05,buf:null,pending:null,failed:false}; // ready: true once the GLB ships
+ RhinoReferee.MODEL={ready:true,url:'assets/characters/referee/rhino-referee.glb?v=20261211REF8',height:2.2,buf:null,pending:null,failed:false}; // ready: true once the GLB ships
  RhinoReferee.loadModel=()=>{const M=RhinoReferee.MODEL;if(M.buf)return Promise.resolve(M.buf);
   if(!M.pending&&!M.failed&&(M.ready||typeof window!=='undefined'&&window.__refUrl)&&typeof document!=='undefined'&&typeof fetch==='function'&&THREE.GLTFLoader)M.pending=fetch(new URL(M.url,document.baseURI)).then(r=>{if(!r.ok)throw new Error('no referee model');return r.arrayBuffer();}).then(b=>(M.buf=b)).catch(()=>{M.failed=true;return null;});
   return M.pending||Promise.resolve(null);};

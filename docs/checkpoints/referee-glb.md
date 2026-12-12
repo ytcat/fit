@@ -64,4 +64,10 @@ review from all views and poses (joins!) -> iterate -> ship GLB, set ready, test
   - Build: `tools/referee/v5/make.sh <name>` (README lists the inputs).
   - Checks: shots; `joins.cjs` neck, armpit, elbow, wrist, waist, knee, ankle close-ups at rest/raise/reach/step; fight.cjs seed 7 PASS (bone error 0.0000, no errors); anim.cjs clean; 12 node tests PASS.
   - Known limit: stripes fan slightly at the shoulder cap.
+- v5 fixes (owner: taller, too skinny, neck too long "he is rhino not a giraffe", elbow folds forward, head too far forward), `?v=20261211REF9`:
+  - Body targets: belly 1.0, torso depth .9, waist circumference .6, torso width .55; neck height target decreased .8 (was increased .8).
+  - Shirt neckline 3 cm lower (`NECKUP -.015`) so the black collar sits at the base of a short thick neck.
+  - Head: its neck opening is at the back of the skull, so it hung 10 cm forward; now moved back and pitched up (HY .07, HPITCH -8, HS .70, HZ .05). Head centre y -0.024 vs torso -0.040.
+  - Game: `RhinoReferee.MODEL.height` 2.05 -> 2.2; arm IK pole `V(s*.62,-.07,-.42)` (elbow out and back; it was forward).
+  - Checks: joins rest/raise/reach/step clean and viewed; fight.cjs seed 7 PASS (bone error 0.0000, no errors); anim.cjs clean; 12 node tests (see log).
 - Next: the next DEV release (ChatGPT/Codex bumps the version).

@@ -9,10 +9,11 @@ OUT = A[0] if A else 'body.blend'
 # MakeHuman settings: macro (male, young, muscle .75, max weight) + body modifiers
 MUS = float(os.environ.get('MUS', .85)); WGT = float(os.environ.get('WGT', 1.0))
 MODS = json.loads(os.environ.get('MODS', '{}')) or {
-    'stomach/stomach-pregnant-incr': .7, 'hip/hip-scale-horiz-decr': .6, 'torso/measure-hips-circ-decr': .5,
-    'buttocks/buttocks-volume-incr': .35, 'torso/torso-scale-depth-incr': .45, 'torso/measure-shoulder-dist-incr': .45,
-    'torso/torso-muscle-dorsi-incr': .5, 'neck/measure-neck-circ-incr': 1.0, 'neck/measure-neck-height-incr': .8,
-    'torso/torso-scale-horiz-incr': .35, 'neck/neck-scale-horiz-incr': .6, 'neck/neck-scale-depth-incr': .6, 'torso/torso-vshape-decr': .2}
+    'stomach/stomach-pregnant-incr': 1.0, 'hip/hip-scale-horiz-decr': .5, 'torso/measure-hips-circ-decr': .3,
+    'buttocks/buttocks-volume-incr': .45, 'torso/torso-scale-depth-incr': .9, 'torso/measure-shoulder-dist-incr': .5,
+    'torso/torso-muscle-dorsi-incr': .6, 'neck/measure-neck-circ-incr': 1.0, 'neck/measure-neck-height-decr': .8,
+    'torso/torso-scale-horiz-incr': .55, 'torso/measure-waist-circ-incr': .6, 'neck/neck-scale-horiz-incr': .7,
+    'neck/neck-scale-depth-incr': .7, 'torso/torso-vshape-decr': .1}
 def tgt(path):
     d = {}
     for l in gzip.open(f'{T}/{path}.target.gz', 'rt'):

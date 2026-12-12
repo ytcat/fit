@@ -30,7 +30,7 @@ for s, mh in ((1, 'L'), (-1, 'R')):
     m = np.sign(x) == s; t[m] = (((P - a_) @ d) / (d @ d))[m]
 isarm = st('upper') | st('fore') | st('hand') | st('clav')
 SLV = E('SLV', .40)
-zneck = jp('neck01', 'head')[2] + E('NECKUP', .015)
+zneck = jp('neck01', 'head')[2] + E('NECKUP', -.015)
 shirt_v = (z > zb - .07) & (z < zneck + .03) & ~st('hand') & ~(isarm & (t > SLV + .08))
 shirt = dup_faces(body, 'shirt', shirt_v)
 def bisect_sel(o, sel, co, no):
