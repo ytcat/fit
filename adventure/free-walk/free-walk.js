@@ -748,7 +748,7 @@
     const blur = () => { R.keys.clear(); release(null, true); setRun(false); };
     R.mystery=window.CityMystery?.mount({R,tools:actionTools,lang,pause:blur,profile:R.profile,Three:THREE,
       complete:id=>{const f=window.StoryFlow, g=game()?.store?.game?.(), step=f?.find?.(id);return !!(g&&step&&f.doneOf(g,step));},
-      navigate:(id,point)=>openCityMap(point?{...point,id}: {id})});
+      navigate:(id,point,story=false)=>openCityMap(point?{...point,id}:{id,story:story&&storyNow()?.target===id})});
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', blur);
     const pause = () => { blur(); save(); };
     const pagehide=()=>{pause();R.maze?.pagehide();R.arcade?.pagehide();};
@@ -959,21 +959,31 @@
         // opaque cover and let it present before uncovering the controls.
         // Keep movement, saves and arrival checks paused during this draw.
         const paint = () => new Promise(resolve => requestAnimationFrame(resolve));
-        const stillLoading = () => run === R && !R.closed && !R.lost && !contextLost(e.renderer);
-        await paint();
-        if (!stillLoading()) return false;
-        // The normal game step also sets the skinned street pose. Do that
-        // here without stepping movement, the clock or mission tickets.
-        try {
-          paintWalkerPose(R, 0);
-          R.blob.position.set(R.s.x, R.groundY + .03, R.s.z);
-          frame(0);
-          paintNotice('loading', 1);
-        } catch (error) { console.warn('first street frame', error); return false; }
-        await paint();
-        if (!stillLoading()) return false;
+        const current = () => run === R && !R.closed && profileId() === R.profile;
+        const interrupted = epoch => !current() || R.graphicsEpoch !== epoch || R.lost || contextLost(e.renderer);
+        // GPU warm-up can finish just before mobile graphics is suspended.
+        // If that happens during the first visible draw, repaint this same
+        // street under the cover after restoration, not a stale/blank buffer.
+        const presented = await warmStreet(R, e.renderer, async () => {
+          const epoch = R.graphicsEpoch;
+          await paint();
+          if (interrupted(epoch)) return false;
+          try {
+            paintWalkerPose(R, 0);
+            R.blob.position.set(R.s.x, R.groundY + .03, R.s.z);
+            frame(0);
+            if (!interrupted(epoch)) paintNotice('loading', 1);
+          } catch (error) {
+            if (!interrupted(epoch)) console.warn('first street frame', error);
+            return false;
+          }
+          await paint();
+          return !interrupted(epoch);
+        }, current);
+        if (!presented) return false;
       }
       hideNotice(); fade.classList.remove('active'); R.busy = false; R.last.hud = -1; R.last.guide = -1; R.route = null;
+      R.mystery?.openArrivalLetter?.();
       return true;
     }
     function clear() { R.keys.clear(); release(); }
@@ -1665,7 +1675,9 @@
       game()?.open?.('adventure',{onReady:h=>{h.select?.('oldtown');setTimeout(()=>h.story?.(ticket),350);}});
       return;
     }
-    if (how === 'story') { try { history.replaceState(history.state, '', location.pathname + location.search + '#chapter1-story'); } catch { /* history unavailable */ } }
+    // The in-game route returns to the player's current earned chapter card.
+    // A legacy #chapter1-story link still deliberately selects Old Town in GameShell.
+    if (how === 'story') { game()?.home?.({story:true}); return; }
     game()?.home?.();
   }
   function snapshot() {

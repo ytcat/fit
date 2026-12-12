@@ -608,27 +608,35 @@
   const currentBout = r => run === r && !!r.profileId && r.ctx.store.current()?.id === r.profileId;
   // Both bouts end inside Bruno's gym. Continue on its doorstep, not on
   // the legacy chapter map. Keep the chapter result available on request.
+  async function openBrickStreet(stillHere, summary) {
+    const F = FWalk();
+    if (!F?.available?.() || F.busy?.()) return false;
+    const opts = { start: 'bruno', fromGymFight: true, ...(summary ? { summary } : {}) };
+    for (let attempt = 0; attempt < 2 && stillHere(); attempt++) {
+      try {
+        if (await F.open(attempt ? { ...opts, quality: 'low' } : opts)) return true;
+      } catch (err) { console.warn('Brick street return', err); F.close?.('quiet'); }
+    }
+    return false;
+  }
   async function brickStreet(r, fallback, summary = null) {
     if (!currentBout(r)) return;
-    const F = FWalk();
     cleanup(); closeBeat();
-    if (F?.available?.() && !F.busy?.()) {
-      const opts = { start: 'bruno', fromGymFight: true, ...(summary ? { summary } : {}) };
-      for (let attempt = 0; attempt < 2; attempt++) {
-        if (!currentBout(r) || window.StoryScenes?.playing) return;
-        try {
-          if (await F.open(attempt ? { ...opts, quality: 'low' } : opts)) {
-            if (currentBout(r)) { run = null; pendingAfter = false; rg().activity = false; }
-            return;
-          }
-        } catch (err) { console.warn('Brick street return', err); F.close?.('quiet'); }
-      }
+    const stillHere = () => currentBout(r) && !window.StoryScenes?.playing;
+    const opened = await openBrickStreet(stillHere, summary);
+    // A failed town renderer must still leave a usable Next/Retry result.
+    if (stillHere()) {
+      run = null; pendingAfter = false;
+      if (opened) rg().activity = false;
+      else fallback();
     }
-    // If town/WebGL cannot reopen, keep a usable story result and Next/Retry
-    // on the current stage instead of trying a second renderer or opening Home.
-    if (currentBout(r) && !window.StoryScenes?.playing) {
-      run = null; pendingAfter = false; fallback();
-    }
+  }
+  function brickChapterReturn(ctx, profile, cinematic) {
+    const fallback = () => chapterSummary(1, !cinematic || !!cinematic.error || !!cinematic.skipped);
+    return {fallback,summary:{
+      label: () => fill(FW().complete, { n: 1 }),
+      open: () => { if (ctx.store.current()?.id === profile) openMap(pinOf(1), fallback); }
+    }};
   }
   // An automatic Chapter 1 exit uses the saved street/quest rather than
   // constructing the map behind a modal. Explicit Map and replay controls are
@@ -656,6 +664,51 @@
     if(!g || !['clean_gym','night_shadow','night_bag','dream_apology','first_brick'].includes(next))return false;
     const panel=afterBeat('first_brick',{...at,inGym:true});
     return !!panel;
+  }
+  // The outcome of the first paid victory is already saved. Keeping the
+  // presentation latch separate means restarting a scene can never pay again.
+  const victoryFilms={
+    docks_fight:{key:'docks',scene:'dream_docks_after',next:'advanced_training',checkpoint:'film'},
+    market_robber:{key:'market',scene:'dream_market_reward',next:'buy_heavy_bag',checkpoint:'market'},
+    brick:{key:'brick',scene:'dream_chapter_end',next:'curb_footwork',chapter:2,checkpoint:'brick'}
+  };
+  const victoryFilmKey=(profile,id)=>'gotr.adv.'+victoryFilms[id].key+'-victory.'+profile;
+  function markVictoryFilm(profile,id,pending){
+    if(!profile)return;
+    try {
+      const key=victoryFilmKey(profile,id);
+      if(pending)localStorage.setItem(key,'1');
+      else localStorage.removeItem(key);
+    }catch{ /* film still runs in the live bout */ }
+  }
+  function resumeVictoryFilm(){
+    const ctx=gameCtx(),g=ctx.store.game(),profile=ctx.store.current()?.id,S=window.StoryScenes;
+    if(!profile||!g||FWalk()?.playing||run||S?.playing)return false;
+    for(const [id,v] of Object.entries(victoryFilms)){
+      if(lsGet(victoryFilmKey(profile,id))!=='1')continue;
+      // A marker can survive a failed save; never fake a win or rewind a later step.
+      if(!A().dreamDone(g,id)||SF()?.state(g,v.chapter??1)?.current?.id!==v.next){markVictoryFilm(profile,id,false);continue;}
+      if(!S?.sceneIds?.includes(v.scene))return false;
+      window.gotrBoot?.checkpoint?.(v.checkpoint);
+      rg()?.close?.();
+      S.play(v.scene,{outcome:'win',onDone(result){
+        if(result?.replaced||ctx.store.current()?.id!==profile)return;
+        if(!result?.error)markVictoryFilm(profile,id,false);
+        const panel=()=>afterBeat(id,{ok:true,won:true,coins:0,inGym:id!=='market_robber'});
+        void coverWhile(async()=>{
+          if(id==='docks_fight')return returnToStoryCity(ctx,panel);
+          const stillHere=()=>ctx.store.current()?.id===profile&&!FWalk()?.playing&&!run&&!S.playing&&window.gotrBoot?.mode?.()!=='train';
+          if(!stillHere())return;
+          cleanup();closeBeat();rg()?.close?.();
+          if(id==='brick'){
+            const {fallback,summary}=brickChapterReturn(ctx,profile,result);
+            if(!await openBrickStreet(stillHere,summary)&&stillHere())fallback();
+          }else if(!await openMarketStreet(stillHere)&&stillHere())panel();
+        });
+      }});
+      return true;
+    }
+    return false;
   }
   function resumeMarketEntry() {
     if(!FWalk()?.marketArrived?.() || window.StoryScenes?.playing)return false;
@@ -747,23 +800,26 @@
     const previous={night_shadow:'clean_gym',night_bag:'night_shadow',dream_apology:'night_bag'}[step];
     return !!previous&&!!continueNightGym(previous,step);
   }
-  // After Fang, end at the actual market on both outcomes, never on a
-  // background map. The saved result controls whether the next stop is Otto.
+  async function openMarketStreet(stillHere){
+    const F=FWalk();
+    for(let i=0;i<2&&F?.available?.()&&stillHere();i++){
+      try{
+        // Close a failed City run before retrying once in low graphics.
+        if(await F.open({start:'market_stall',marketReturn:true,...(i?{quality:'low'}:{})}))return true;
+      }catch(err){console.warn('Market street return',err);F.close?.('quiet');}
+    }
+    return false;
+  }
+  // After Fang, return directly to the market on either outcome.
   async function marketStreet(r,fallback){
     if(!currentBout(r))return;
-    const F=FWalk();cleanup();closeBeat();
-    for(let i=0;i<2&&F?.available?.();i++){
-      if(!currentBout(r)||window.StoryScenes?.playing)return;
-      try{
-        // Unlike manual free roam, a failed story return must release the
-        // incomplete city run before the low-graphics fallback tries to open it.
-        if(await F?.open?.({start:'market_stall',marketReturn:true,...(i?{quality:'low'}:{})})){
-          if(currentBout(r)){run=null;pendingAfter=false;rg().activity=false;}
-          return;
-        }
-      }catch(err){console.warn('Market street return',err);F?.close?.('quiet');}
+    cleanup();closeBeat();
+    const opened=await openMarketStreet(()=>currentBout(r)&&!window.StoryScenes?.playing);
+    if(currentBout(r)){
+      run=null;pendingAfter=false;
+      if(opened)rg().activity=false;
+      else fallback();
     }
-    if(currentBout(r)){run=null;pendingAfter=false;fallback();}
   }
   // The arrival film ends when the Fighter sets off from the bus (dream-core.js: he leaves the kerb at 14.8 s, the walk cut at 15.6 s);
   // the player walks on to the gym in the town.
@@ -1174,7 +1230,13 @@
   async function bossDone(view) {
     const r = run; if (!r || r.ended || view !== r.view) return; r.ended = true; r.ui?.root.remove(); restoreCast(r);
     const entry = view.careerEntry, won = view.match.result.winner === entry.species, store = r.ctx.store, w = W();
+    const firstVictory=r.id==='brick'&&won&&!A().bossWon(store.game(),'brick');
+    if(firstVictory){
+      markVictoryFilm(r.profileId,'brick',true);
+      window.gotrBoot?.checkpoint?.('brick');
+    }
     const res = await careerAction(store,{ type: 'adventure', adventure: 'boss', bossId: r.id, won });
+    if(firstVictory&&!res?.ok)markVictoryFilm(r.profileId,'brick',false);
     if (r.id === 'brick' && !currentBout(r)) return;
     toast(res.ok ? (won ? w.bossWin : w.bossLoss) : w.err + res.error, won ? 'gold' : 'bad');
     stamp(); pendingAfter = true;
@@ -1184,11 +1246,13 @@
       const result = withOutro => chapterSummary(chp, withOutro);
       const go = cinematic => {
         if(cinematic?.replaced)return;
+        if(r.id==='brick'){
+          if(!currentBout(r))return;
+          if(firstVictory&&!cinematic?.error)markVictoryFilm(r.profileId,'brick',false);
+          const {fallback,summary}=brickChapterReturn(r.ctx,r.profileId,cinematic);
+          return brickStreet(r,fallback,summary);
+        }
         const summary=()=>result(!cinematic || !!cinematic.error || !!cinematic.skipped);
-        if (r.id === 'brick') return brickStreet(r, summary, {
-          label: () => fill(FW().complete, { n: chp }),
-          open: () => { if (store.current()?.id === r.profileId) openMap(pin, summary); }
-        });
         pendingAfter = false; openMap(pin, summary);
       };
       setTimeout(() => { if (r.id === 'brick' && !currentBout(r)) return; if (S && out) S.play(out, { onDone: go }); else go(); }, 600);
@@ -1301,6 +1365,8 @@
   }
   function mountDevSceneSkip(host,scene,allowed) {
     if(!devMode()||!host)return;
+    // The film control skips only the scene; mission completion stays in developer tools.
+    if(host.querySelector('button.dream-skip, button.story-hint:not([hidden])'))return;
     const aliases={dream_market_robbery:'market_robber',dream_docks:'docks_fight',dream_new_bag:'bag_drill',dream_advanced_training:'advanced_training',dream_fight_night:'brick'};
     const id=aliases[scene]||Object.keys(walkFilms).find(x=>walkFilms[x]===scene)||
       Object.keys(DEFS).find(x=>DEFS[x].scene===scene||DEFS[x].film===scene)||
@@ -1455,7 +1521,13 @@
     // The first Brick fight records either outcome; the others only a win (a loss can be retried).
     const market=r.id==='market_robber';
     if(market)window.gotrBoot?.checkpoint?.('market');
+    const firstVictory=!!victoryFilms[r.id]&&won&&!A().dreamDone(ctx.store.game(),r.id);
+    if(firstVictory){
+      markVictoryFilm(r.profileId,r.id,true);
+      window.gotrBoot?.checkpoint?.(victoryFilms[r.id].checkpoint);
+    }
     const res = d.any || won ? await recordStory(ctx, r.id, won ? 'won' : 'lost') : null;
+    if(firstVictory&&!res?.ok)markVictoryFilm(r.profileId,r.id,false);
     if (!currentBout(r)) return;
     if (res?.ok && res.coins) toast(fill(W().coins, { n: res.coins }), 'coin');
     pendingAfter = true; const at = { ok: d.any ? !!res?.ok : won && !!res?.ok, won, coins: res?.ok ? res.coins : 0 };
@@ -1484,7 +1556,15 @@
     // boxing kit in the street (owner report on v1.97: after the KO of Fang the ring, the referee and the gloves came back).
     const handBack = () => window.RinglessVenues?.release(window.app?.engine, true);
     const S = window.StoryScenes;
-    if (d.after && res?.ok && S && (S.sceneIds || []).includes(d.after)) setTimeout(() => { if (!currentBout(r)) return; handBack(); restoreCast(r); rg()?.close?.(); S.play(d.after, { outcome: won ? 'win' : 'loss', onDone: res=>{if(!res?.replaced)void coverWhile(()=>after(res));} }); }, 600); // Brick stays in the room until the scene takes over
+    if (d.after && res?.ok && S && (S.sceneIds || []).includes(d.after)) setTimeout(() => {
+      if (!currentBout(r)) return;
+      handBack(); restoreCast(r); rg()?.close?.();
+      S.play(d.after,{outcome:won?'win':'loss',onDone:result=>{
+        if(result?.replaced||!currentBout(r))return;
+        if(firstVictory&&!result?.error)markVictoryFilm(r.profileId,r.id,false);
+        void coverWhile(()=>after(result));
+      }});
+    },600); // Brick stays in the room until the scene takes over
     else setTimeout(() => { if (!currentBout(r)) return; handBack(); restoreCast(r); after(); }, 1200);
   }
   // ---- story flow (GOTR-0060): title cards, first open, Continue button, chapter goal, recap ----
@@ -1667,5 +1747,5 @@
     rest.push(sofar);
     return { tiles: [], rest, quest, goal: null, primary: null, recap: null };
   }
-  window.AdventureOldTown = { coverHandoff, resumeMarketEntry, resumeNightGym, resumeLateVenue, resumeBagEntry, resumeFairHome, resumeMorningGym, resumeReadyRematch, resumeFirstBrickStart, resumePreWalkFilm(){const w=FWalk()?.storyWalk?.(); return !!(w && needsWalkFilm(w.step) && walkGate(w.step));}, devSkipAction, devSkip, devSkipButton, mountStreetMissionControl:devSkipButton, mountDevSceneSkip, devMode, recordStory, storyFightStart, storyFightDone, playFilm, shop, before, resumeFirstBrickGym, resumeGymAfterFilm, afterBeat, chapterSummary, launch, closeBeat, onOpen, openingPending, chapterIntro, titleCard, chapterTitle, mountChapterHeading, SHORT, CH, BOSS, toastLog, reward, render, start, startFromStreet, bossStart, goalText, leave, defs: DEFS, get run() { return run; }, copy };
+  window.AdventureOldTown = { coverHandoff, resumeVictoryFilm, resumeMarketEntry, resumeNightGym, resumeLateVenue, resumeBagEntry, resumeFairHome, resumeMorningGym, resumeReadyRematch, resumeFirstBrickStart, resumePreWalkFilm(){const w=FWalk()?.storyWalk?.(); return !!(w && needsWalkFilm(w.step) && walkGate(w.step));}, devSkipAction, devSkip, devSkipButton, mountStreetMissionControl:devSkipButton, mountDevSceneSkip, devMode, recordStory, storyFightStart, storyFightDone, playFilm, shop, before, resumeFirstBrickGym, resumeGymAfterFilm, afterBeat, chapterSummary, launch, closeBeat, onOpen, openingPending, chapterIntro, titleCard, chapterTitle, mountChapterHeading, SHORT, CH, BOSS, toastLog, reward, render, start, startFromStreet, bossStart, goalText, leave, defs: DEFS, get run() { return run; }, copy };
 })();

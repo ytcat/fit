@@ -3,6 +3,7 @@
 // The scene and renderer are real; bypass warm-only work to isolate reveal order.
 const assert=require('node:assert/strict'),{chromium}=require('playwright'),{serve}=require('../free-walk-city/serve.cjs');
 const {CareerStore}=require('../../career-progress.js'),C=require('../../adventure/free-walk/free-walk-core.js'),A=require('../../adventure-progress.js');
+const loss=process.argv.includes('--first-draw-loss');
 (async()=>{
  const server=await serve();let browser;
  try{
@@ -24,7 +25,7 @@ const {CareerStore}=require('../../career-progress.js'),C=require('../../adventu
   await page.goto('http://127.0.0.1:'+server.address().port+'/',{waitUntil:'domcontentloaded'});
   const wait=(fn,a=null)=>page.waitForFunction(fn,a,{timeout:90000,polling:100});
   await wait(()=>window.app?.engine?.coach?.anatomy&&window.FreeWalkTown&&window.FreeWalk);
-  await page.evaluate(()=>{
+  await page.evaluate(loss=>{
    const build=FreeWalkTown.build,r=app.engine.renderer,draw=r.render;
    FreeWalkTown.build=(...a)=>{const town=build(...a);town.ready=async()=>true;return town;};
    let frame=0;const q=window.cityRevealQA=[];
@@ -33,9 +34,17 @@ const {CareerStore}=require('../../career-progress.js'),C=require('../../adventu
     if(scene!==FreeWalk.qa.town?.scene||r.getRenderTarget()!==null||q.length>=10)return draw.call(this,scene,camera);
     const d=document.querySelector('dialog.free-walk[open]'),n=d?.querySelector('.fw-notice'),f=d?.querySelector('.fw-fade');
     const v={frame,cover:f?.classList.contains('active'),opacity:f?Number(getComputedStyle(f).opacity):null,notice:!!n&&!n.hidden,busy:FreeWalk.snapshot()?.busy};
-    draw.call(this,scene,camera);v.calls=r.info.render.calls;v.tris=r.info.render.triangles;q.push(v);
+    draw.call(this,scene,camera);v.calls=r.info.render.calls;v.tris=r.info.render.triangles;
+    v.restored=!!window.cityRevealRestored;q.push(v);
+    if(loss&&q.length===1){
+     const ext=r.getContext().getExtension('WEBGL_lose_context');
+     if(!ext)throw new Error('actual WebGL loss extension is unavailable');
+     r.domElement.addEventListener('webglcontextrestored',()=>{window.cityRevealRestored=true;},{once:true});
+     ext.loseContext();
+     setTimeout(()=>ext.restoreContext(),350);
+    }
    };
-  });
+  },loss);
   await page.locator('.first-menu [data-entry=adventure]').tap();
   await page.locator('.first-menu [data-adventure-action=continue]').tap();
   try{await wait(()=>FreeWalk.qa.town&&!FreeWalk.snapshot()?.busy&&cityRevealQA.some(x=>!x.cover&&x.calls>10));}
@@ -47,8 +56,13 @@ const {CareerStore}=require('../../career-progress.js'),C=require('../../adventu
   assert.ok(f[0].cover&&f[0].notice&&f[0].busy&&f[0].opacity>=.99,'first real 3D frame must be behind the opaque loader');
   assert.ok(f[0].calls>10&&f[0].tris>10000,'the visible buffer received city geometry');
   const shown=f.find(x=>!x.cover&&x.calls>10);
+  if(loss){
+   const repaint=f.find(x=>x.restored&&x.busy&&x.cover&&x.notice&&x.calls>10);
+   assert.ok(repaint,JSON.stringify(f));
+   assert.ok(shown.restored&&shown.frame>repaint.frame,'graphics must repaint under cover before reveal');
+  }
   assert.ok(shown.frame>f[0].frame);assert.equal(shown.notice,false);assert.equal(shown.busy,false);
   assert.equal(await page.evaluate(()=>FreeWalk.snapshot().destination),'bruno');
-  assert.deepEqual(errs,[]);console.log('PASS first rendered 3D street frame precedes loader removal; Bruno walk stays playable');
+  assert.deepEqual(errs,[]);console.log('PASS first rendered 3D street frame precedes loader removal; Bruno walk stays playable',JSON.stringify({loss,frames:f}));
  }finally{if(browser)await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -3,8 +3,9 @@ const test=require('node:test'), assert=require('node:assert/strict');
 const {rows,gates,ready,placeEvidence,readState,mergeState}=require('../adventure/free-walk/city-mystery.js');
 const M=require('../adventure/story/market-core.js').scenes;
 
-test('fourteen optional entries are localized and prerequisite chains are acyclic',()=>{
- assert.equal(Object.keys(rows).length,14);
+test('the opening letter and legacy evidence remain localized with acyclic prerequisites',()=>{
+ assert.equal(Object.keys(rows).length,15);
+ assert.equal(rows.father_letter.next,'bruno');
  function visit(id,seen){
   assert.ok(rows[id],'missing prerequisite '+id);
   assert.ok(!seen.includes(id),'cyclic prerequisite '+id);
@@ -38,7 +39,9 @@ test('3D evidence placement rejects blocked cells and gives each marker a separa
  const names=[...new Set(Object.values(rows).map(x=>x.location))];
  const targets=Object.fromEntries(names.map((id,i)=>[id,{x:i*45,z:0}]));
  const town={targets,grid:{allowed:(x,z)=>z>=0},blocked:(x,z)=>z<2};
- const placed=Object.values(placeEvidence(town));assert.equal(placed.length,14);
+ const anchors=placeEvidence(town),placed=Object.values(anchors);assert.equal(placed.length,11);
+ for(const id of ['father_letter','ticket','clock','ticket_end'])assert.ok(!anchors[id],id);
+ assert.deepEqual(readState('{"found":["ticket","clock","ticket_end"]}').found,['ticket','clock','ticket_end']);
  placed.forEach((p,i)=>{assert.ok(!town.blocked(p.x,p.z));for(const q of placed.slice(0,i))assert.ok(Math.hypot(p.x-q.x,p.z-q.z)>1.65);});
 });
 test('market recovery adapts shot without revealing Hazel’s medal before the win',()=>{

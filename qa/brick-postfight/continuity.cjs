@@ -26,7 +26,8 @@ async function seed(rematch){
  try{
   const base=process.env.GOTR_BRICK_URL||'http://127.0.0.1:'+server.address().port,results=[];
   for(const kase of cases){
-   const rematch=kase.startsWith('rematch'),won=kase.endsWith('win'),cancel=kase.endsWith('cancel'),fallback=kase.endsWith('fallback'),reload=kase.endsWith('reload'),step=rematch?'brick':'first_brick';
+   const filmReload=kase==='rematch-win-film-reload';
+   const rematch=kase.startsWith('rematch'),won=filmReload||kase.endsWith('win'),cancel=kase.endsWith('cancel'),fallback=kase.endsWith('fallback'),reload=!filmReload&&kase.endsWith('reload'),step=rematch?'brick':'first_brick';
    const scene=rematch?'dream_chapter_end':'dream_after_brick',p=await b.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,serviceWorkers:'block',deviceScaleFactor:1}),errors=[];
    const lang=process.env.GOTR_BRICK_LANG||'en', cleanHud=kase==='first-hud';p.setDefaultTimeout(35000);
    const checkPanel=async(selector,buttons,image)=>{
@@ -179,7 +180,7 @@ async function seed(rematch){
     };
    });
    if(fallback)await p.evaluate(()=>{const open=FreeWalk.open;FreeWalk.open=(o={})=>o.fromGymFight?Promise.resolve(false):open(o);});
-   if(rematch&&!reload&&!fallback&&!cancel)await p.evaluate(()=>{
+   if(rematch&&!reload&&!filmReload&&!fallback&&!cancel)await p.evaluate(()=>{
     const open=FreeWalk.open,attempts=window.qaBrickReturnAttempts=[];
     FreeWalk.open=(o={})=>{
      if(o.fromGymFight)attempts.push(o.quality??null);
@@ -208,6 +209,24 @@ async function seed(rematch){
       }
       throw error;
     });
+    if(filmReload){
+     const snapshot=()=>p.evaluate(()=>{const g=ringfighterGame.store.game();return {
+      id:ringfighterGame.store.current().id,coins:ringfighterGame.store.wallet().coins,
+      history:g.history.length,brick:g.adventure.bosses.brick
+     };});
+     const before=await snapshot();assert.equal(before.brick?.wins,1);
+     await p.reload({waitUntil:'domcontentloaded',timeout:75000});
+     await wait(()=>window.app?.engine?.coach?.anatomy&&window.ringfighterGame?.store?.current());
+     if(await p.locator('.first-menu [data-entry=adventure]').isVisible()){
+      await p.locator('.first-menu [data-entry=adventure]').tap();
+      await p.locator('.first-menu [data-adventure-action=continue]').tap();
+     }
+     await wait(id=>StoryScenes.playing===id||FreeWalk.playing,scene);
+     const next=await p.evaluate(()=>({scene:StoryScenes.playing,street:FreeWalk.playing}));
+     assert.deepEqual(next,{scene,street:false},'Continue after reload must restore the committed Chapter 1 finale before entering Chapter 2');
+     assert.deepEqual(await snapshot(),before,'replaying the finale never duplicates the victory or reward');
+     log(kase,'reloaded the active finale without rewarding again');
+    }
     if(mode!=='logic'){await wait(()=>DreamScenes.debug?.phase==='play');await draw('film','film');}
     if(process.env.GOTR_BRICK_NATURAL==='1'){
      // Advance holds with the same actual pointer target; the film finishes by itself.
@@ -286,7 +305,7 @@ async function seed(rematch){
       post:g.adventure.bosses.brick??null,wage:g.ledger.filter(x=>x.rule==='job-pay-v1').length,history:g.history.length,profile:ringfighterGame.store.current().id,render:st.perf};
    });
    log(kase,'returned to city',ret);
-   if(rematch&&!reload&&!fallback&&!cancel){
+   if(rematch&&!reload&&!filmReload&&!fallback&&!cancel){
     const attempts=await p.evaluate(()=>window.qaBrickReturnAttempts);
     assert.deepEqual(attempts,[null],'Bruno street first attempt must run normally, without an exception being caught and forcing the low retry');
    }
