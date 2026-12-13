@@ -88,6 +88,14 @@ console.log('PASS GOTR-0075 judges cards only when the bout goes to the cards');
 {app.setLanguage('en');const btns=v=>{const p=footer.children.find(n=>n.id==='fightResults');ui.render(v);const a=p.children.find(n=>n.className==='fight-result-actions');return a.children.map(b=>b.textContent);};
  const mk=story=>{const k=new ctx.BoxingFight({rounds:1});k.phase='round';k.finish('lion','KO');for(let i=0;i<30&&k.phase!=='ceremony';i++)k.advance(.5);const v={match:k,storyFight:story};e.arena.fightView=v;ctx.trainingControls.chooseTarget('fight');e.arena.fightView=v;return v;};
  const free=btns(mk(false)),story=btns(mk(true));assert.equal(free.length,2,'free fight keeps details and New fight');assert.equal(story.length,1,'story fight: details only');assert.ok(!story.includes(ui.words().new));
+ let returned=0;ctx.GameMainMenu={returnToMainMenu(){returned++;}};e.fightOptions={standaloneFight:true};
+ const active=new ctx.BoxingFight({rounds:1});active.phase='round';const av={match:active};e.arena.fightView=av;ui.render(av);
+ assert.equal(footer.children.find(n=>n.id==='fightResults').hidden,true,'no standalone result action during a round');
+ const standalone=mk(false);e.fightOptions={standaloneFight:true};assert.ok(btns(standalone).includes('Main menu'),'standalone results have an explicit exit');
+ const result=footer.children.find(n=>n.id==='fightResults'),home=result.children.find(n=>n.className==='fight-result-actions').children.find(n=>n.textContent==='Main menu');
+ home.click();assert.equal(returned,1,'the actual result button uses the shared Home handler');
+ const storyResult=mk(true);e.fightOptions={standaloneFight:true};assert.ok(!btns(storyResult).includes('Main menu'),'story results keep existing story routing');
+ delete ctx.GameMainMenu;e.fightOptions={};
  const r=new ctx.BoxingFight({rounds:2,restSeconds:20});r.phase='rest';r.phaseTime=0;const rv={match:r};e.arena.fightView=rv;ui.render(rv);const find=(n,id)=>n.id===id?n:n.children.map(c=>find(c,id)).find(Boolean),hud=find(get('stageContainer'),'fightHud');assert.ok(hud,'hud present');assert.ok(/next round/i.test(text(hud)),'break HUD line says next round: '+text(hud));}
 console.log('PASS GOTR-0095 story fight has no New fight; break line in the HUD');
 // GOTR-0099: a bout on the gym floor (the first Brick fight, GOTR-0083 place 'gym') is a story fight even before the story's

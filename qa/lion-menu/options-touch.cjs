@@ -93,9 +93,16 @@ const words={
   await tap(p.locator('#openPracticeControls'));await options.waitFor();
   assert.equal(await p.locator('.ringside-drawer[open],#practiceControls[open]').count(),0);
   await tap(options.locator('[data-option=resume]'));await p.waitForFunction(()=>app.engine.isPlaying);
-  await p.evaluate(()=>app.engine.targetMode='fight');
-  await tap(p.locator('#gameModes .gm-fab'));await options.waitFor();
-  await tap(options.locator('[data-option=home]'));await home.waitFor();
+  // An active fight has no Options or manual Pause. A stale event must not open Options either.
+  await p.evaluate(()=>{app.engine.targetMode='fight';GameModes.paint();});
+  await p.locator('#gameModes .gm-fab').waitFor({state:'hidden'});
+  await p.locator('#playBtn').waitFor({state:'hidden'});
+  await p.evaluate(()=>document.querySelector('#gameModes .gm-fab').click());
+  assert.equal(await options.count(),0,'no Options panel from a hidden fight control');
+  assert.equal(await p.evaluate(()=>app.engine.isPlaying),true,'fight keeps playing');
+  // The completed result button is tested in fight-ui.test.cjs. Verify its
+  // real destination handler here without reopening removed mid-bout UI.
+  assert.equal(await p.evaluate(()=>GameMainMenu.returnToMainMenu()),true);await home.waitFor();
   assert.equal(await p.evaluate(()=>app.engine.targetMode),'none');
   await p.evaluate(()=>{window.originalScene=document.querySelector('.first-menu-scene');});
   await adventurePage();
