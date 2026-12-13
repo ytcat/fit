@@ -271,6 +271,32 @@ if True:
     def _border(o):
         bm_ = bmesh.new(); bm_.from_mesh(o.data); r = sorted({v.index for e in bm_.edges if e.is_boundary for v in e.verts}); bm_.free(); return np.array(r, int)
     bw, bu = _border(O['Wolf']), _border(O['Wolf_Under']); Pw, Ww = WB['Wolf']; Pu, Wu = WB['Wolf_Under']
+    if E('MHLEGS', 1):                                        # leg weights from the MakeHuman base body (real knee, hip and ankle blends), as for the referee
+        try:
+            import sys as _sys; _mh = os.environ.get('MH_DIR', '/home/user/dockcrew/ref6'); _sys.path.insert(0, _mh); import rig4 as _r4, mhbody as _mb
+            _tob = lambda Q: np.stack([Q[..., 0], -Q[..., 2], Q[..., 1]], -1) * .1
+            Vm = _mb.load_obj()[0]; Jm = {k: _tob(v) for k, v in _r4.joints(Vm).items()}; Vb = _tob(Vm); Wm = _r4.weights(len(Vm)); jm = lambda b, e: Jm[_r4.SK['bones'][b][e]]
+            def _rot(a_, b_):                                  # smallest rotation taking direction a_ to b_
+                a_ = a_ / np.linalg.norm(a_); b_ = b_ / np.linalg.norm(b_); v_ = np.cross(a_, b_); c_ = float(a_ @ b_); K = np.array([[0, -v_[2], v_[1]], [v_[2], 0, -v_[0]], [-v_[1], v_[0], 0]]); return np.eye(3) + K + K @ K / (1 + c_)
+            def _seg(P_, a_, b_): d_ = b_ - a_; t = ((P_ - a_) @ d_) / (d_ @ d_); return t, P_ - (a_ + t[:, None] * d_)
+            hl = lambda n: np.array(arm.data.bones[n].head_local[:]); nfix = 0
+            for s_, sg in (('L', 1), ('R', -1)):
+                hm, km, am = jm(f'upperleg01.{s_}', 'head'), jm(f'lowerleg01.{s_}', 'head'), jm(f'foot.{s_}', 'head'); hf, kf, af = hl(f'UpLeg.{s_}'), hl(f'LowLeg.{s_}'), hl(f'Foot.{s_}')
+                cols = np.stack([Wm['hips'] + Wm.get('spine', 0), Wm[f'thigh{s_}'], Wm[f'shin{s_}'], Wm[f'foot{s_}']], 1); sel = (cols[:, 1:].sum(1) > .02) | ((cols[:, 0] > .5) & (np.sign(Vb[:, 0]) == sg) & (Vb[:, 2] < hm[2] + .12) & (Vb[:, 2] > hm[2] - .2))
+                Pm = Vb[sel]; Cm = cols[sel]; Cm = Cm / np.maximum(Cm.sum(1, keepdims=True), 1e-6)
+                for o_, (P_, W_) in (('Wolf', (Pw, Ww)), ('Wolf_Under', (Pu, Wu))):
+                    ar_ = (attr(O[o_], 'm_arm') > .5) | (attr(O[o_], 'm_glove') > .5); leg = (np.sign(P_[:, 0]) == sg) & (P_[:, 2] < 1.03) & ~ar_ & (np.abs(P_[:, 0]) < .42)
+                    if not leg.any(): continue
+                    tT, rT = _seg(P_[leg], hf, kf); tS, rS = _seg(P_[leg], kf, af); tmT, rmT = _seg(Pm, hm, km); tmS, rmS = _seg(Pm, km, am)
+                    gT = np.median(np.linalg.norm(rT[(tT > .3) & (tT < .7)], axis=1)) / np.median(np.linalg.norm(rmT[(tmT > .3) & (tmT < .7)], axis=1)); gS = np.median(np.linalg.norm(rS[(tS > .3) & (tS < .7)], axis=1)) / np.median(np.linalg.norm(rmS[(tmS > .3) & (tmS < .7)], axis=1))
+                    RT, RS = _rot(km - hm, kf - hf), _rot(am - km, af - kf)
+                    up = tmT < 1; M_ = np.where(up[:, None], hf + tmT[:, None] * (kf - hf) + (rmT @ RT.T) * gT, kf + np.minimum(tmS, 1)[:, None] * (af - kf) + (rmS @ RS.T) * gS + np.maximum(tmS - 1, 0)[:, None] * ((am - km) @ RS.T) * gS)   # the MakeHuman leg laid on his leg: same place along each bone, his girth
+                    dd, ii = cKDTree(M_).query(P_[leg], k=4); w_ = 1 / np.maximum(dd, 1e-4) ** 2; C4 = (Cm[ii] * w_[..., None]).sum(1) / w_.sum(1)[:, None]
+                    New = np.zeros((leg.sum(), len(bones))); keepc = [bones.index(b) for b in ('Hips', 'Spine')] ; old_c = W_[leg][:, keepc]; oc = old_c / np.maximum(old_c.sum(1, keepdims=True), 1e-6); oc[old_c.sum(1) < 1e-6, 0] = 1
+                    New[:, keepc] = oc * C4[:, :1]; New[:, bones.index(f'UpLeg.{s_}')] = C4[:, 1]; New[:, bones.index(f'LowLeg.{s_}')] = C4[:, 2]; New[:, bones.index(f'Foot.{s_}')] = C4[:, 3]
+                    m_ = (1 - np.clip((P_[leg][:, 2] - E('MHZ0', .92)) / .11, 0, 1))[:, None]; W_[leg] = W_[leg] * (1 - m_) + New * m_; nfix += int(leg.sum())
+            print('leg weights from MakeHuman, verts', nfix)
+        except Exception as e_: import traceback; traceback.print_exc(); print('MakeHuman leg weights skipped', e_)
     if DRESS:                                                 # the lower lip of the fur roll at the nape moves with the back under it (it tore into teeth over the shirt when the arms came up)
         zr_ = (Pw[:, 1] > -.02) & (np.abs(Pw[:, 0]) < .26) & (Pw[:, 2] > 1.40) & (Pw[:, 2] < 1.70); t_ = np.where(zr_, 1 - np.clip((Pw[:, 2] - E('ROLLW0', 1.57)) / E('ROLLWW', .09), 0, 1), 0)[:, None]
         Ww[:] = Ww * (1 - t_) + Wu[cKDTree(Pu).query(Pw)[1]] * t_; Ww[:] = smoothw(O['Wolf'], Ww, zr_, int(E('ROLLSM2', 8)))
@@ -423,11 +449,127 @@ def gcycle(f):
         'Shoulder.L': (6 + 10 * kl, 0, 0), 'Shoulder.R': (6 - 10 * kl, 0, 0),
         'UpperArm.L': (-14 * k, -E('GWELB', 13), 8), 'UpperArm.R': (14 * k, E('GWELB', 13), -8), 'Forearm.L': (-14 - 8 * k, 0, 0), 'Forearm.R': (-14 + 8 * k, 0, 0),
         'UpLeg.L': (0, -3, E('GWTOE', 11)), 'UpLeg.R': (0, 3, -E('GWTOE', 11))})
-write('Gang_Walk_Cycle', [(f - w0, take(gcycle(f), FIST, FIN('L') + FIN('R'))) for f in range(w0, w1 + 1)])
+# The legs of the walk are not taken from the Walk clip (its lifted knee swung in across the body): each foot is planted and carried on a real gait path
+# (heel strike, flat stance, heel-off, swing with the toes clearing the ground) and the knee is solved from hip and ankle (two-bone IK, knee over the toes).
+BL = arm.data.bones; _M3 = lambda n: BL[n].matrix_local.to_3x3()
+def _frame(d, n): d = d.normalized(); n = (n - d * n.dot(d)).normalized(); return Matrix((d, n, d.cross(n))).transposed()
+def _aim(name, head, d, n):        # the bone points along d with its bend axis on n; everything else as in the rest pose
+    d0 = (BL[name].tail_local - BL[name].head_local).normalized(); M = (_frame(d, n) @ _frame(d0, Vector((1, 0, 0))).inverted() @ _M3(name)).to_4x4(); M.translation = head
+    PB[name].matrix = M; bpy.context.view_layer.update()
+GA = E('GAITA', .17); GST = E('GAITST', .6); GH = E('GAITH', .07); GTOE = E('GAITTOE', 13); GWID = E('GAITWID', .03)
+def _foot(q, sx):                  # q: 0 = heel strike .. GST = toe-off .. 1; returns ankle (armature space), toes-up angle, toe-out angle
+    a0 = BL['Foot.L'].head_local; yc = .05 + E('GAITYC', .035); x = sx * (abs(a0.x) + GWID)
+    if q < GST:
+        t = q / GST; y = yc - GA + 2 * GA * t; up = 14 * max(0, 1 - t / .14) - E('GAITOFF', 30) * max(0, (t - .68) / .32) ** 1.5; z = a0.z
+    else:
+        t = (q - GST) / (1 - GST); e = (1 - math.cos(math.pi * t)) / 2; y = yc + GA - 2 * GA * e; z = a0.z + GH * math.sin(math.pi * min(1, t * 1.15)) ** 1.2
+        up = -E('GAITOFF', 30) * (1 - t) ** 2 + 14 * t ** 2 - 12 * math.sin(math.pi * t) * (1 - t); x += sx * .02 * math.sin(math.pi * t)
+    z += .17 * math.sin(math.radians(max(0, -up)))                      # heel off the ground: the ankle rises over the ball of the foot
+    return Vector((x, y, z)), up, sx * GTOE
+def ikwalk(f):
+    ph = 2 * math.pi * (f - w0) / WN + WPH; k = math.sin(ph); c2 = math.cos(2 * ph); kl = math.sin(ph - .5); p = ((ph - math.pi / 2) / (2 * math.pi)) % 1   # p = 0: left heel strikes
+    P = dict(sample('Walk', frame=f)); P['Hips'] = REST['Hips']
+    turned(P, {'shift': (E('GWSWAY2', .032) * math.cos(2 * math.pi * (p - .3)), 0, -E('GAITDROP', .018) + .016 * math.cos(4 * math.pi * (p - .3))),
+        'Hips': (0, -3 * math.cos(2 * math.pi * (p - .3)), -6 * math.cos(2 * math.pi * p)),
+        'Spine': (-2, 5 * kl, 6 * kl), 'Chest': (-4 + 1.5 * c2, 5 * kl, 11 * kl + 6 * math.cos(2 * math.pi * p)), 'Neck': (5, 0, 0), 'Head': (2 + 2 * c2, 4 - 5 * kl, -12 * kl),
+        'Shoulder.L': (6 + 10 * kl, 0, 0), 'Shoulder.R': (6 - 10 * kl, 0, 0),
+        'UpperArm.L': (-14 * k, -E('GWELB', 13), 8), 'UpperArm.R': (14 * k, E('GWELB', 13), -8), 'Forearm.L': (-14 - 8 * k, 0, 0), 'Forearm.R': (-14 + 8 * k, 0, 0)})
+    for s_, sx, q in (('L', 1, p), ('R', -1, (p + .5) % 1)):
+        an, up, out = _foot(q, sx); h = PB[f'UpLeg.{s_}'].head.copy(); L1 = BL[f'UpLeg.{s_}'].length; L2 = BL[f'LowLeg.{s_}'].length
+        v = an - h; D = min(v.length, L1 + L2 - .004); u = v.normalized(); an = h + u * D
+        kd = Vector((math.sin(math.radians(out)), -math.cos(math.radians(out)), 0)); kp = (kd - u * kd.dot(u)).normalized(); ca = (L1 * L1 + D * D - L2 * L2) / (2 * L1 * D); kn = h + (u * ca + kp * math.sqrt(max(0, 1 - ca * ca))) * L1
+        n = kd.cross(u).normalized(); _aim(f'UpLeg.{s_}', h, kn - h, n); _aim(f'LowLeg.{s_}', kn, an - kn, n)
+        M = (Matrix.Rotation(math.radians(out), 3, 'Z') @ Matrix.Rotation(math.radians(-up), 3, 'X') @ _M3(f'Foot.{s_}')).to_4x4(); M.translation = an; PB[f'Foot.{s_}'].matrix = M; bpy.context.view_layer.update()
+    return grab()
+write('Gang_Walk_Cycle', [(f - w0, take(ikwalk(f), FIST, FIN('L') + FIN('R'))) for f in range(w0, w1 + 1)])
 write('Gang_Walk', [(f, gwalk(-1 + 2 * f / 20)) for f in range(21)])
 use(None)
 for p_ in PB: p_.rotation_quaternion = Quaternion(); p_.location = Vector()
 sc.frame_set(0)
+
+
+# ---- eyes: an open socket cut into the head under the brow, a real eyeball in it (amber iris, pupil, glint), dark lid rim painted round it
+if E('EYES', 1):
+    import bmesh
+    from mathutils.bvhtree import BVHTree
+    from PIL import Image as _PI
+    wolf_ = O['Wolf']; bm = bmesh.new(); bm.from_mesh(wolf_.data); bvh_ = BVHTree.FromBMesh(bm)
+    HW, HT, HB, ED = E('EYHW', .0215), E('EYHT', .0075), E('EYHB', .006), E('EYDEPTH', .010)
+    fr = []
+    for s_, ex, ez in ((-1, E('EYRX', -.055), E('EYRZ', 1.916)), (1, E('EYLX', .040), E('EYLZ', 1.913))):
+        C_ = bvh_.ray_cast(Vector((ex, -1, ez)), Vector((0, 1, 0)))[0]; g_ = Vector((s_ * E('EYOUT', .15), -1, E('EYDOWN', -.04))).normalized()
+        r_ = (Vector((1, 0, 0)) - g_ * g_.x).normalized(); u_ = r_.cross(g_)
+        if u_.z < 0: u_ = -u_
+        sl = math.radians(E('EYSLANT', 12)); fr.append((s_, C_, g_, r_ * math.cos(sl) + u_ * (s_ * math.sin(sl)), u_ * math.cos(sl) - r_ * (s_ * math.sin(sl))))
+    def alm(p, f):
+        """> 0 inside the eye opening (metres from its edge), < 0 outside."""
+        d_ = p - f[1]; la = d_.dot(f[3]); lb = d_.dot(f[4]); t = abs(la) / HW
+        if t >= 1: return -math.hypot((t - 1) * HW, lb)
+        k = 1 - t * t; return min(HT * k ** .7 - lb, lb + HB * k)
+    near = lambda p, rad: any((p - f[1]).length < rad for f in fr)
+    for _ in range(4):
+        es = [e for e in bm.edges if e.calc_length() > E('EYEDGE', .003) and near((e.verts[0].co + e.verts[1].co) / 2, E('EYREG', .034))]
+        if not es: break
+        bmesh.ops.subdivide_edges(bm, edges=es, cuts=1, use_grid_fill=True); bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+    bm.verts.ensure_lookup_table(); bm.verts.index_update(); P0 = {v.index: v.co.copy() for v in bm.verts if near(v.co, .05)}
+    ref = []
+    for f in fr:
+        ins = [v for v in bm.verts if v.index in P0 and alm(P0[v.index], f) > 0 and (P0[v.index] - f[1]).length < .04]
+        ref.append(f[1] + f[2] * (float(np.median([P0[v.index].dot(f[2]) for v in ins])) - f[1].dot(f[2])) if ins else f[1])
+        for v in bm.verts:
+            if v.index not in P0 or (P0[v.index] - f[1]).length > .04: continue
+            m_ = alm(P0[v.index], f); lb = (P0[v.index] - f[1]).dot(f[4])
+            if m_ > 0: v.co = P0[v.index] - f[2] * ED * min(1, m_ / E('EYSOFT', .0025)) ** .6
+            else: v.co = P0[v.index] + f[2] * (E('EYBROW', .003) if lb > 0 else E('EYLOW', .001)) * math.exp(-((m_ + .003) / .0035) ** 2)
+    # paint: socket and lid rim dark, the old painted smudges back to fur
+    im_ = bpy.data.images['wolf_body_col']; ip = bpy.path.abspath(im_.filepath_raw); A_ = np.asarray(_PI.open(ip).convert('RGB')).astype(np.float32) / 255; H_, W_ = A_.shape[:2]; uvl = bm.loops.layers.uv.active
+    G_ = np.array([(i, j) for i in range(25) for j in range(25 - i)], float) / 24; G_ = np.c_[G_, 1 - G_.sum(1)]; jobs = []
+    for fc in bm.faces:
+        if not all(v.index in P0 for v in fc.verts) or not near(P0[fc.verts[0].index], .04): continue
+        pts = G_ @ np.array([P0[v.index] for v in fc.verts]); uvs = G_ @ np.array([l[uvl].uv[:] for l in fc.loops])
+        jobs.append((pts, np.clip(((1 - uvs[:, 1]) * H_).astype(int), 0, H_ - 1), np.clip((uvs[:, 0] * W_).astype(int), 0, W_ - 1)))
+    allc = np.concatenate([A_[r, c] for _, r, c in jobs]); furc = np.median(allc[allc.max(1) > .3], axis=0); RIM = E('EYRIM', .003); B_ = A_.copy()
+    for pts, r, c in jobs:
+        mm = np.array([max(alm(Vector(p), f) for f in fr) for p in pts]); old = A_[r, c]
+        k = np.clip((mm + RIM) / (RIM * .6), 0, 1)[:, None]; fur = np.where((old.max(1) < .25)[:, None], furc[None], old)
+        B_[r, c] = fur * (1 - k) + np.where((mm > 0)[:, None], np.array([.03, .024, .022]), np.array([.075, .068, .062])) * k
+    # nose pad one even black (the lift to the coat colour had left a blot on a grey nose); the blot inside the ear becomes soft shadow
+    NC = bvh_.ray_cast(Vector((E('NOSEX', -.008), -1, E('NOSEZ', 1.873))), Vector((0, 1, 0)))[0] + Vector((0, E('NOSEBACK', .014), 0)); NR = np.array([E('NOSERX', .037), E('NOSERY', .03), E('NOSERZ', .02)])
+    for fc in bm.faces:
+        cz = fc.calc_center_median()
+        if (cz - NC).length < .07:
+            pts = G_ @ np.array([v.co for v in fc.verts]); uvs = G_ @ np.array([l[uvl].uv[:] for l in fc.loops]); r = np.clip(((1 - uvs[:, 1]) * H_).astype(int), 0, H_ - 1); c = np.clip((uvs[:, 0] * W_).astype(int), 0, W_ - 1)
+            q = np.sqrt((((pts - np.array(NC)) / NR) ** 2).sum(1)); k = np.clip((1 - q) / E('NOSESOFT', .12), 0, 1)[:, None]; B_[r, c] = B_[r, c] * (1 - k) + np.array([.04, .038, .04]) * k
+        elif cz.z > E('EARZ', 1.97):
+            uvs = G_ @ np.array([l[uvl].uv[:] for l in fc.loops]); r = np.clip(((1 - uvs[:, 1]) * H_).astype(int), 0, H_ - 1); c = np.clip((uvs[:, 0] * W_).astype(int), 0, W_ - 1)
+            dk = (A_[r, c].max(1) < .25)[:, None]; B_[r, c] = np.where(dk, furc[None] * E('EARIN', .6), B_[r, c])
+    _PI.fromarray((np.clip(B_, 0, 1) * 255).astype(np.uint8)).save(ip, quality=95); im_.reload()
+    bm.to_mesh(wolf_.data); bm.free(); wolf_.data.update()
+    # eyeballs
+    bb = bmesh.new(); R_ = E('EYR', .014); mats = {}
+    for nm, colr, rough, em in (('eye_white', (.86, .83, .77), .25, 0), ('eye_iris', (.98, .60, .06), .2, E('EYGLOW', .35)), ('eye_pupil', (.01, .01, .01), .1, 0), ('eye_glint', (1, 1, 1), .1, 1.5)):
+        m = bpy.data.materials.new(nm); m.use_nodes = True; p_ = m.node_tree.nodes['Principled BSDF']; p_.inputs['Base Color'].default_value = (*colr, 1); p_.inputs['Roughness'].default_value = rough
+        if em: p_.inputs['Emission Color'].default_value = (*colr, 1); p_.inputs['Emission Strength'].default_value = em
+        mats[nm] = len(mats)
+    A1, A2, A3 = (math.radians(E(k, d)) for k, d in (('EYPUP', 13), ('EYIRIS', 31), ('EYLIMB', 35)))
+    for f, rf in zip(fr, ref):
+        s_, C_, g_, a_, b_ = f; M_ = Matrix((a_, b_, g_)).transposed().to_4x4(); M_.translation = rf - g_ * (R_ + E('EYSINK', .0025))
+        geo = bmesh.ops.create_uvsphere(bb, u_segments=24, v_segments=16, radius=R_, matrix=M_)
+        cen = M_.translation; kill = []
+        for fc in {fc for v in geo['verts'] for fc in v.link_faces}:
+            d_ = (fc.calc_center_median() - cen).normalized(); an = math.acos(max(-1, min(1, d_.dot(g_))))
+            if an > math.radians(100): kill.append(fc); continue
+            fc.material_index = mats['eye_pupil'] if an < A1 else mats['eye_iris'] if an < A2 else mats['eye_pupil'] if an < A3 else mats['eye_white']; fc.smooth = True
+        bmesh.ops.delete(bb, geom=kill, context='FACES')
+        gd = (g_ + a_ * (s_ * 0 + E('EYGX', .22)) + b_ * E('EYGY', .2)).normalized(); t1 = gd.cross(b_).normalized(); t2 = gd.cross(t1)
+        ring = [bb.verts.new(cen + gd * (R_ + .0004) + (t1 * math.cos(q) + t2 * math.sin(q)) * E('EYGR', .0016)) for q in np.linspace(0, 2 * math.pi, 9)[:-1]]
+        gf = bb.faces.new(ring); gf.material_index = mats['eye_glint']
+        if gf.normal.dot(gd) < 0: gf.normal_flip()
+    bmesh.ops.recalc_face_normals(bb, faces=[fc for fc in bb.faces if fc.material_index != mats['eye_glint']])
+    em_ = bpy.data.meshes.new('Wolf_Eyes'); bb.to_mesh(em_); bb.free()
+    for nm in mats: em_.materials.append(bpy.data.materials[nm])
+    eo = bpy.data.objects.new('Wolf_Eyes', em_); sc.collection.objects.link(eo); W_e = np.zeros((len(em_.vertices), len(bones))); W_e[:, HEAD] = 1; setw(eo, W_e); O['Wolf_Eyes'] = eo
+    print('eyes', [tuple(round(x, 3) for x in r) for r in ref], 'verts', len(em_.vertices))
 
 for o in list(bpy.data.objects):
     if o.type not in ('MESH', 'ARMATURE') or (o.type == 'MESH' and o.name not in O): bpy.data.objects.remove(o)

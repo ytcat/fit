@@ -12,7 +12,7 @@
   'use strict';
   if (typeof window === 'undefined' || !window.THREE) return;
   const T = THREE, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
-  const URL_ = './assets/models/wolf/wolf_game.glb?v=20261212FANG17', HIDE_LAYER = 31;
+  const URL_ = './assets/models/wolf/wolf_game.glb?v=20261212FANG18', HIDE_LAYER = 31;
   const KEEP = /handbag|held jacket|pouch|medal/i; // props other code hangs on Fang's hands: stay visible
   const file = { state: 'idle', promise: null, doc: null };
   function load() {
@@ -42,7 +42,7 @@
 
   const SH_Y = .5, SH_Z = .25; // the model's shoulders rest higher and 12 cm further back than the game's arm joints: mostly brought onto them, or the guard is out of reach
   const GANG = ['Spine', 'Chest', 'Neck', 'Head', 'ShoulderL', 'ShoulderR'], GANG_FIGHT = .3, GANG_HANDS = .8; // the swagger layer: its share in a bout, and how far free hands follow the rolling shoulders
-  const CYCLE = ['Hips', 'Spine', 'Chest', 'Neck', 'Head', ...['L', 'R'].flatMap(m => ['Shoulder', 'UpperArm', 'Forearm', 'Hand', 'UpLeg', 'LowLeg', 'Foot'].map(n => n + m))], STRIDE = .87, WALK_V = [.25, .6, 2.6, 3.2], CADENCE_V = 1.25; // metres a cycle; walking pace: in from, full from, full to, out at (m/s)
+  const CYCLE = ['Hips', 'Spine', 'Chest', 'Neck', 'Head', ...['L', 'R'].flatMap(m => ['Shoulder', 'UpperArm', 'Forearm', 'Hand', 'UpLeg', 'LowLeg', 'Foot'].map(n => n + m))], STRIDE = .57, WALK_V = [.25, .6, 2.6, 3.2], CADENCE_V = .75; // metres a cycle; walking pace: in from, full from, full to, out at (m/s)
   const WRIST = .9; // how far the fist is brought onto the forearm's line (0 = the game's own wrist bend)
   const SCALE = 1.14; // the model against the game's Fang skeleton: arms, trunk and legs are all about 14 % shorter (FangModel.probe().sizes)
   // Small look fixes for the game's films (owner 2026-12-12: "still too dark" in the market): a dark-furred wolf in a black jacket goes to a black
