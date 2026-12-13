@@ -212,6 +212,18 @@
   function attach(rig) { if (!rig || rig.fangModel || window.__fangModelOff) return; if (file.doc) build(rig); else { waiting.add(rig); load(); } }
   function off(rig) { const M = rig?.fangModel; if (!M) return; rig.fangModel = null; M.scene.parent?.remove(M.scene); rig.root.traverse(o => { if (o.layers.mask === (1 << HIDE_LAYER)) o.layers.set(0); }); }
 
+  let shared = window.__castShared === true; try { shared = shared || localStorage.getItem('gotr.cast.shared') === '1'; } catch (x) { }
+  if (shared && window.CastModel) { // the same wolf on the shared cast layer (cast-model.js)
+    const api = CastModel.register({ id: 'fang', name: 'Fang: modelled body', alias: 'fangModel', headAlias: 'head', url: URL_, scale: SCALE, hideLayer: HIDE_LAYER, keep: KEEP,
+      gaits: GAITS.map(g => g.clip === 'Gang_Run_Cycle' ? { ...g, still: true } : g), swagger: { stand: 'Gang_Stand', walk: 'Gang_Walk', bones: GANG, fight: GANG_FIGHT, hands: GANG_HANDS }, fight: true,
+      parts: { worn: ['Wolf_Jacket', 'Wolf_JacketMetal'], under: ['Wolf_Under', 'Wolf_FurUnder', 'Wolf_TankUnder'], loose: 'Wolf_JacketLoose' },
+      looseMove: { name: JK_MOVE, from: JK_FROM, down: JK_DOWN, bones: 'Jk', anchor: 'JkChest', held: 'castJacketHeld', ground: 'castJacketGround' },
+      moveIn: MOVE_IN, moveOut: MOVE_OUT, moveFps: MOVE_FPS, shoulderStill: SHOULDER_STILL, jaw: { clip: 'Roar', open: .7 }, fist: 'Hands_Fist',
+      tint: o => { const fur = /fur/i.test(o.material?.name || o.name); o.castShadow = !fur; o.receiveShadow = !fur; dress(o.material, fur); },
+      onBuilt: M => { const bag = M.scene.getObjectByName('Wolf_Bag'); if (bag) bag.visible = false; },
+      disabled: () => !!window.__fangModelOff, clock: () => window.__fangClock, gait: () => window.__fangGait });
+    window.FangModel = api; return;
+  }
   // Fang's rig asks for the model when it is first made; the films wait for it with his other files (dream-scenes.js headWait)
   const SC = window.StoryCast;
   if (SC?.rig) { const base = SC.rig; SC.rig = (id, engine) => { const c = base(id, engine); if (id === 'fang' && c) attach(c); return c; }; }
