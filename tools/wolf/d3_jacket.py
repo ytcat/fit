@@ -63,6 +63,7 @@ ramp = lambda f, a, b: sm((f - a) / (b - a))
 # when what happens (frames of the clip, 30 a second)
 OPEN_L = (E('OL0', 28), E('OL1', 42)); SLIDE_L = (E('SL0', 32), E('SL1', 47)); FREE_L = E('FL', 47); OPEN_R = (E('OR0', 58), E('OR1', 70)); SLIDE_R = (E('SR0', 63), E('SR1', 84))
 SHEETK = (E('SK0', 28), E('SK1', 40)); HANG = (E('HG0', 40), E('HG1', 60)); LIMP = (E('LP0', 78), E('LP1', 92)); REL = int(E('REL', 110)); TH = math.radians(E('THETA', 55)); HX, HY = E('HX', .26), E('HY', .1)
+YB = max(v.co.y for v in j.data.vertices if any(g.group in sheet_i and g.weight > .3 for g in v.groups)); PV = Vector((AR0.x, YB, AR0.z)); BK, OUTK, THIN = E('BK', .22), E('OUTK', .16), E('THIN', .62); print('jacket back y', round(YB, 3))
 frames = list(range(f0, f1 + 1)); BODY = []
 for f in frames: sc.frame_set(f); BODY.append(body())
 # pass 1: where the two armholes are (right one first: the jacket hangs on it)
@@ -83,25 +84,30 @@ e = None; ev = Vector(); prevN = Vector((0, 1, 0)); prevq = {}; KEYS = []; Rland
 for i, f in enumerate(frames):
     P = BODY[i]; D = {n: P[n] @ RB[n].inverted() for n in P}; ar = ARw[i]; flying = f > REL
     dL = ramp(f, *SLIDE_L) * (LARM + .12)
+    ax = P['Hips'].translation; outv = Vector((ar.x - ax.x, ar.y - ax.y, 0)); backv = (D['Chest'].to_3x3() @ Vector((0, 1, 0))); backv.z = 0; backv.normalize(); rightv = (D['Chest'].to_3x3() @ Vector((-1, 0, 0))); rightv.z = 0; rightv.normalize()
+    side = max(0., E('RAD', .36) - Vector((ar.x - ax.x, ar.y - ax.y, 0)).dot(rightv)); outv = (rightv + backv * .3).normalized()   # it hangs at his right side, a little behind: never in front of him or through him
+    kfree = ramp(f, FREE_L + 1, FREE_L + 14); gone = 1 - (ramp(f, REL - 2, REL + 3) if f > REL - 2 else 0.)
     if f < FREE_L: al = chain(P, 'L', dL)[0]; e = (al - ar).normalized(); ev = Vector()
     else:                                                                       # the free side hangs from the held side and swings with it
-        a_ = acc[i] if not flying else Vector(); tgt = (DOWN * G - a_ * E('SWING', .5)); tgt = tgt.normalized() if tgt.length > 1e-6 else DOWN
+        a_ = acc[i] if not flying else Vector(); tgt = (DOWN * G - a_ * E('SWING', .5)) + (outv * (G * E('OUTG', .3)) if not flying else Vector()); tgt = tgt.normalized() if tgt.length > 1e-6 else DOWN
         if land is not None and f >= land: tgt = Vector((e.x, e.y, 0)).normalized()                     # on the ground: lies along the ground
         ev = ev * (1 - E('PDAMP', .3)) + (tgt - e) * E('PK', .1); e = (e + ev).normalized(); al = ar + e * WID
     x = (al - ar).normalized(); cd = (D['Chest'].to_3x3() @ DOWN).normalized(); dn = cd.lerp(DOWN, ramp(f, *HANG)).normalized(); ns = x.cross(dn); s_ = ns.length
     n_ = (ns.normalized() * s_ + prevN * (1 - s_)) if s_ > 1e-4 else prevN.copy()
     if land is not None and f >= land - 2: n_ = n_.lerp(-UP if E('FACEUP', 1) else UP, ramp(f, land - 2, land + 3))
+    if kfree > 0 and not (land is not None and f >= land - 2): n_ = n_.lerp(outv, kfree * gone + (1 - gone) * 0)
     n_ = (n_ - x * n_.dot(x)).normalized(); prevN = n_; up = x.cross(n_); Rf = Matrix((x, n_, up)).transposed()
     limp = ramp(f, *LIMP); flat = ramp(f, land - 1, land + 4) if land is not None else 0.
-    Sv = Vector((1 - .2 * limp + .2 * flat, 1 - .5 * limp - .25 * flat, 1)); S4 = Matrix.Diagonal(Sv).to_4x4(); R4 = Rf.to_4x4()
-    Dsheet = T4(ar) @ R4 @ S4 @ T4(-AR0); k = ramp(f, *SHEETK); tg = {}
+    thin = ramp(f, SHEETK[0] + 4, FREE_L + 8); Sv = Vector((1 - .2 * limp + .2 * flat, 1 - THIN * thin - .1 * flat, 1)); S4 = Matrix.Diagonal(Sv).to_4x4(); R4 = Rf.to_4x4()
+    ars = ar + (backv * (BK * ramp(f, *SHEETK) * (1 - kfree)) + (outv * OUTK + rightv * side) * kfree) * gone   # off his back, then clear of his side: the jacket never passes through him
+    Dsheet = T4(ars) @ R4 @ T4(PV - AR0) @ S4 @ T4(-PV); k = ramp(f, *SHEETK); tg = {}
     for n in SHEET: tg[n] = mix(D[n] @ RB['Jk' + n], Dsheet @ RB['Jk' + n], k)
     for s, sg, win in (('L', 1, OPEN_L), ('R', -1, OPEN_R)):
-        th = sg * TH * ramp(f, *win) * (1 - .75 * flat) * (1 - .5 * limp * (s == 'R')); h = Vector((sg * HX, HY, 0)); hs = Vector(((h.x - AR0.x) * Sv.x, (h.y - AR0.y) * Sv.y, (h.z - AR0.z) * Sv.z))
-        Df = T4(ar) @ R4 @ T4(hs) @ Matrix.Rotation(th, 4, 'Z') @ S4 @ T4(-h); tg['Front.' + s] = mix(D['Chest'] @ RB['JkFront.' + s], Df @ RB['JkFront.' + s], k)
+        th = sg * TH * ramp(f, *win) * (1 - .75 * flat) * (1 - .5 * limp * (s == 'R')); h = Vector((sg * HX, HY, 0)); hs = (PV - AR0) + Vector(((h.x - PV.x) * Sv.x, (h.y - PV.y) * Sv.y, (h.z - PV.z) * Sv.z))
+        Df = T4(ars) @ R4 @ T4(hs) @ Matrix.Rotation(th, 4, 'Z') @ S4 @ T4(-h); tg['Front.' + s] = mix(D['Chest'] @ RB['JkFront.' + s], Df @ RB['JkFront.' + s], k)
     for s in 'LR':
         d = dL if s == 'L' else ramp(f, *SLIDE_R) * grip; loose = ramp(f, FREE_L - 2, FREE_L + 5) if s == 'L' else (ramp(f, REL, REL + 3) if flying else 0.)
-        arm_hole = al if s == 'L' else ar; rd = (E0[s] - S0[s]).normalized()
+        arm_hole = (al if s == 'L' else ar) + (ars - ar); rd = (E0[s] - S0[s]).normalized()
         for bn in ('UpperArm', 'Forearm'):
             ub = UB[bn]; p, q = chain(P, s, ub + d); M1 = T4(p) @ q.to_matrix().to_4x4() @ T4(-pos0(s, ub)) @ RB['Jk' + bn + '.' + s]
             if loose > 0:                                                       # off the arm: the sleeve dangles from its armhole

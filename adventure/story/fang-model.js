@@ -12,7 +12,7 @@
   'use strict';
   if (typeof window === 'undefined' || !window.THREE) return;
   const T = THREE, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
-  const URL_ = './assets/models/wolf/wolf_game.glb?v=20261213FANG24', HIDE_LAYER = 31;
+  const URL_ = './assets/models/wolf/wolf_game.glb?v=20261213FANG25', HIDE_LAYER = 31;
   const KEEP = /handbag|held jacket|pouch|medal/i; // props other code hangs on Fang's hands: stay visible
   const file = { state: 'idle', promise: null, doc: null };
   function load() {
@@ -42,7 +42,7 @@
 
   const SH_Y = .5, SH_Z = .25; // the model's shoulders rest higher and 12 cm further back than the game's arm joints: mostly brought onto them, or the guard is out of reach
   const GANG = ['Spine', 'Chest', 'Neck', 'Head', 'ShoulderL', 'ShoulderR'], GANG_FIGHT = .3, GANG_HANDS = .8; // the swagger layer: its share in a bout, and how far free hands follow the rolling shoulders
-  const MOVE_FPS = 30, MOVE_IN = .22, MOVE_OUT = .3; // the recordings are 30 frames a second whatever rate the file was written at; // seconds a recorded movement takes to come in and to hand back to the game's pose
+  const MOVE_FPS = 30, SHOULDER_STILL = .7, MOVE_IN = .32, MOVE_OUT = .45; // the recordings are 30 frames a second whatever rate the file was written at; // seconds a recorded movement takes to come in and to hand back to the game's pose
   const CYCLE = ['Hips', 'Spine', 'Chest', 'Neck', 'Head', ...['L', 'R'].flatMap(m => ['Shoulder', 'UpperArm', 'Forearm', 'Hand', 'UpLeg', 'LowLeg', 'Foot'].map(n => n + m))], GAITS = [{ clip: 'Gang_Walk_Cycle', stride: 1.334, band: [.25, .6, 1.5, 1.9], cad: 1.28 }, { clip: 'Gang_Run_Cycle', stride: 1.474, band: [1.5, 1.9, 98, 99], cad: 2.6 }]; // recorded human walk and run (100STYLE motion capture, retargeted in tools/wolf/d2_rig.py): metres a cycle, pace band in/full/full/out (m/s), pace up to which the step length holds
   const JK_MOVE = 'jacket_throw', JK_FROM = .3, JK_DOWN = 4.2; // the movement in which his jacket comes off, and from when the loose jacket stands in for the worn one (they sit exactly alike until 0.9 s)
   const WRIST = .9; // how far the fist is brought onto the forearm's line (0 = the game's own wrist bend)
@@ -104,6 +104,7 @@
     { const t = clip('Roar')?.tracks.find(t => t.name === 'Jaw.quaternion'), r = rest.get(B.Jaw).q; let best = null, ang = 0; if (t) for (let i = 0; i < t.values.length; i += 4) { const q = new T.Quaternion(t.values[i], t.values[i + 1], t.values[i + 2], t.values[i + 3]), a = q.angleTo(r); if (a > ang) { ang = a; best = q; } } M.jaw = best; }
     const bag = scene.getObjectByName('Wolf_Bag'); if (bag) bag.visible = false; // the films carry Hazel's own handbag
     M.parts = { jacket: ['Wolf_Jacket', 'Wolf_JacketMetal'].map(n => scene.getObjectByName(n)).filter(Boolean), under: ['Wolf_Under', 'Wolf_FurUnder', 'Wolf_TankUnder'].map(n => scene.getObjectByName(n)).filter(Boolean), loose: scene.getObjectByName('Wolf_JacketLoose') || null }; if (M.parts.loose) M.parts.loose.visible = false;
+    M.parts.loose?.traverse(o => { if (o.material) for (const m of [].concat(o.material)) { m.side = T.DoubleSide; m.transparent = false; m.depthWrite = true; } }); // seen from inside too once it is off him
     M.jk = Object.keys(B).filter(n => n.startsWith('Jk'));
     rig.fangModel = M;
     const base = rig.update.bind(rig); rig.update = function () { const r = base(...arguments); if (rig.fangModel === M) { hook(rig, M); sync(rig, M); } return r; };
@@ -130,6 +131,7 @@
     else if (!off && M.jkAt && rig.castJacketGround?.visible && rig.castJacketGround.parent) { const g = rig.castJacketGround, q = g.parent.worldToLocal(M.jkAt.clone()); g.position.x = q.x; g.position.z = q.z; }
     if (!off) for (const n of M.jk) { const b = B[n], r = R.get(b); b.position.copy(r.p); b.quaternion.copy(r.q); b.scale.set(1, 1, 1); }
     const JQ = n => rootQ(j[n], root), JP = n => rootP(j[n], root);
+    const follow = A => { const jh = j['hand' + A.rs], qh = rootQ(A.ha, root), hd = A.dirHa.clone().applyQuaternion(qh), p = rootP(A.ha, root).addScaledVector(hd, A.g * 1.3); if (isNaN(p.x + qh.x)) return; jh.parent.updateWorldMatrix(true, false); jh.position.copy(jh.parent.worldToLocal(root.localToWorld(p))); setRootQ(jh, root, qh.multiply(A.baseHa.clone().invert())); jh.updateMatrixWorld(true); }; // what he holds goes where the model's hand goes
     B.Hips.position.copy(JP('hips').add(M.hipsOff)).multiplyScalar(1 / SCALE); // the armature node sits at the root origin, unrotated
     for (const m of M.map) setRootQ(m.b, root, JQ(m.jn).multiply(m.base));
     const gs = M.gang?.Gang_Stand, gw = M.gang?.Gang_Walk, gd = M.gd = {}; let bout = false;
@@ -164,15 +166,17 @@
       L.lo.position.copy(R.get(L.lo).p).multiplyScalar(k.s); L.ft.position.copy(R.get(L.ft).p).multiplyScalar(k.s);
       aim(L.up, root, L.dirUp, k.E.clone().sub(S)); aim(L.lo, root, L.dirLo, k.end.clone().sub(k.E)); setRootQ(L.ft, root, JQ('foot' + r).multiply(L.baseFt));
     }
-    if (M.cycles.length && !bout) { // on the move his recorded walk or run takes over, the stride following the ground he covers; a hand that holds something stays where the game put it
-      const ov = window.__fangGait, v = ov ? ov.speed : (M.spd ?? 0), skip = new Set(); for (const A of M.arms) { if (holding(rig, M, A.rs)) for (const n of ['Shoulder', 'UpperArm', 'Forearm', 'Hand']) skip.add(n + (A.sx > 0 ? 'L' : 'R')); }
+    if (M.cycles.length && !bout) { // on the move his recorded walk or run takes over, the stride following the ground he covers; a hand that holds something stays where the game put it at a walk; at a run the arm swings as recorded and what it holds goes with it
+      const ov = window.__fangGait, v = ov ? ov.speed : (M.spd ?? 0), skip = new Set(), held = M.arms.filter(A => holding(rig, M, A.rs)); M.hw = (M.hw ?? 1) + ((v < 1.5 ? 1 : 0) - (M.hw ?? 1)) * clamp((M.dt ?? 0) * 5, 0, 1); for (const A of held) for (const n of ['Shoulder', 'UpperArm', 'Forearm', 'Hand']) skip.add(n + (A.sx > 0 ? 'L' : 'R'));
       let tot = 0; for (const cy of M.cycles) { const b = cy.g.band, w = clamp((v - b[0]) / (b[1] - b[0]), 0, 1) * clamp((b[3] - v) / (b[3] - b[2]), 0, 1);
-        cy.w = ov ? w : cy.w + (w - cy.w) * clamp((M.dt ?? 0) * 6, 0, 1); cy.ph = (((ov?.phase ?? (cy.ph + (M.step ?? 0) / (cy.g.stride * Math.max(1, v / cy.g.cad)))) % 1) + 1) % 1; tot += cy.w; }
+        cy.w = ov ? w : cy.w + (w - cy.w) * clamp((M.dt ?? 0) * 4, 0, 1); cy.ph = (((ov?.phase ?? (cy.ph + (M.step ?? 0) / (cy.g.stride * Math.max(1, v / cy.g.cad)))) % 1) + 1) % 1; tot += cy.w; }
       M.cw = Math.min(1, tot); M.cph = M.cycles[0].ph; let done = 0;
       for (const cy of M.cycles) { if (cy.w < .01) continue; const share = done ? cy.w / (done + cy.w) : cy.w; done += cy.w;
-        for (const bn in cy.bones) { if (skip.has(bn)) continue; const q = cy.bones[bn], f = cy.ph * (q.length - 1), i = Math.floor(f), b = B[bn]; b.quaternion.slerp(q[i].clone().slerp(q[Math.min(i + 1, q.length - 1)], f - i), share * (bn === 'Head' || bn === 'Neck' ? .5 : 1));
-          if (bn !== 'Hips') b.position.lerp(R.get(b).p, share); }
+        for (const bn in cy.bones) { const sk = skip.has(bn) ? 1 - M.hw : 1; if (sk < .001) continue; const q = cy.bones[bn], f = cy.ph * (q.length - 1), i = Math.floor(f), b = B[bn], sh = bn.startsWith('Shoulder'); if (sh && cy.g.clip === 'Gang_Run_Cycle') { b.quaternion.slerp(R.get(b).q, share * sk * SHOULDER_STILL); continue; } // his shoulders do not pump when he runs
+          b.quaternion.slerp(q[i].clone().slerp(q[Math.min(i + 1, q.length - 1)], f - i), share * sk * (bn === 'Head' || bn === 'Neck' ? .5 : 1));
+          if (bn !== 'Hips') b.position.lerp(R.get(b).p, share * sk); }
         if (cy.hips.length) { const f = cy.ph * (cy.hips.length - 1), i = Math.floor(f), hp = cy.hips[i].clone().lerp(cy.hips[Math.min(i + 1, cy.hips.length - 1)], f - i); B.Hips.position.lerp(hp, share); } }
+      if (held.length && M.hw < .999 && M.cw > .01) { M.scene.updateMatrixWorld(true); for (const A of held) follow(A); }
     }
     let mv = !bout && rig.filmMove && M.moves[rig.filmMove.name] ? rig.filmMove : null; M.mw = 0; const clockNow = window.__fangClock ?? performance.now() / 1000;
     if (mv) M.mvLast = { name: mv.name, t: mv.t, at: clockNow }; else if (M.mvLast && !bout) { const c = M.moves[M.mvLast.name], gone = clockNow - M.mvLast.at; if (gone >= 0 && gone < MOVE_OUT && c) mv = { name: M.mvLast.name, t: Math.max(M.mvLast.t, c.dur) + gone, tail: true }; else M.mvLast = null; } // the film went back to its own pose: the movement lets go over MOVE_OUT
@@ -187,8 +191,7 @@
       M.scene.updateMatrixWorld(true);
       if (mv.at) { const A = M.arms.find(A => A.rs === mv.at.hand), k = clamp(1 - Math.abs(t - mv.at.t) / mv.at.span); // contact: around that moment the hand goes to the given place (world), whatever the performer's reach was
         if (A && k > 0) { const e = k * k * (3 - 2 * k), S = rootP(A.up, root), W = rootP(A.ha, root), tg = root.worldToLocal(V(...mv.at.p)), wr = W.clone().lerp(tg, e), kk = middle(S, wr, A.a, A.b, rootP(A.fo, root), A.last); aim(A.up, root, A.dirUp, kk.E.clone().sub(S)); aim(A.fo, root, A.dirFo, kk.end.clone().sub(kk.E)); M.scene.updateMatrixWorld(true); } }
-      for (const A of M.arms) { const r = A.rs; if (!holding(rig, M, r)) continue; // what he holds goes where the recorded hand goes
-        const jh = j['hand' + r], qh = rootQ(A.ha, root), hd = A.dirHa.clone().applyQuaternion(qh), p = rootP(A.ha, root).addScaledVector(hd, A.g * 1.3); if (isNaN(p.x + qh.x)) continue; jh.parent.updateWorldMatrix(true, false); jh.position.copy(jh.parent.worldToLocal(root.localToWorld(p))); setRootQ(jh, root, qh.multiply(A.baseHa.clone().invert())); jh.updateMatrixWorld(true); }
+      for (const A of M.arms) if (holding(rig, M, A.rs)) follow(A);
     } else M.mvName = null;
     { const o = M.out && M.out !== M.mvFrom ? M.out : { q: {} }; for (const bn of CYCLE) if (B[bn]) (o.q[bn] ??= new T.Quaternion()).copy(B[bn].quaternion); o.hy = B.Hips.position.y; o.at = clockNow; M.out = o; }
     if (M.jaw) { const cm = rig.castMouth, a = cm?.lower ? clamp(Math.abs(cm.lower.rotation.x) / (cm.angle || .26)) : 0; B.Jaw.quaternion.copy(R.get(B.Jaw).q).slerp(M.jaw, a * .7); }
