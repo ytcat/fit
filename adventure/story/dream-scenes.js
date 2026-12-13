@@ -486,6 +486,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       finale?.before?.(run.t);
       for (const [k, a] of Object.entries(s.actors)) {
         const c = rigs[k]; if (!c) continue; c.root.visible = a.act !== 'off'; if (!c.root.visible) continue;
+        c.filmMove = typeof a.act === 'string' && a.act.startsWith('move:') ? { name: a.act.slice(5), t: a.actT, at: scene0.moveAt?.[a.act] } : a.act === 'jacketoff' && k === 'fang' ? window.MarketCore?.jacketMove?.(a.actT) || null : null; // recorded movements (fang-model.js)
         // turn in place: the body comes round over a few steps of time instead of snapping to the new direction
         let ry = a.ry; const prev = turn.get(c); if (prev != null && dt > 0) { let d = a.ry - prev; d = Math.atan2(Math.sin(d), Math.cos(d)); ry = prev + d * (1 - Math.exp(-dt * (a.walking ? 9 : 5))); } turn.set(c, ry);
         c.root.position.set(a.x, a.y || 0, a.z); c.root.rotation.set(0, ry, 0); c.root.updateMatrixWorld(true);

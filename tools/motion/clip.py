@@ -4,7 +4,7 @@ One-shot: starts at the origin facing -y, keeps the steps the performer takes.  
 import numpy as np, argparse
 from scipy.ndimage import gaussian_filter1d as gf
 ap = argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('out'); ap.add_argument('--t0', type=float, default=0); ap.add_argument('--t1', type=float, default=1e9)
-ap.add_argument('--loop', action='store_true'); ap.add_argument('--reverse', action='store_true'); ap.add_argument('--mirror', action='store_true'); ap.add_argument('--name', default=''); ap.add_argument('--tags', default=''); ap.add_argument('--smooth', type=float, default=20)
+ap.add_argument('--loop', action='store_true'); ap.add_argument('--reverse', action='store_true'); ap.add_argument('--mirror', action='store_true'); ap.add_argument('--name', default=''); ap.add_argument('--tags', default=''); ap.add_argument('--smooth', type=float, default=20); ap.add_argument('--rate', type=float, default=1)
 a = ap.parse_args(); d = np.load(a.src); P = d['P'].copy(); H = d['H'].copy(); J = list(d['joints']); ix = J.index; fps = int(d['fps']); rest = d['rest'].copy()
 def rz(t): c, s = np.cos(t), np.sin(t); R = np.zeros(t.shape + (3, 3)); R[..., 0, 0] = c; R[..., 0, 1] = -s; R[..., 1, 0] = s; R[..., 1, 1] = c; R[..., 2, 2] = 1; return R
 def heading(P): s = P[:, ix('hipL')] - P[:, ix('hipR')]; return np.unwrap(np.arctan2(s[:, 1], s[:, 0]))
@@ -35,6 +35,9 @@ if a.loop:
 else:
     i, j = int(a.t0 * fps), min(len(P) - 1, int(a.t1 * fps)); P = P[i:j + 1]; H = H[i:j + 1]
     if a.reverse: P = P[::-1].copy(); H = H[::-1].copy()
+    if a.rate != 1:                                                              # play faster or slower: frames are re-timed, the path stays
+        from scipy.spatial.transform import Rotation as Rr, Slerp
+        t0_ = np.arange(len(P)); t1_ = np.arange(0, len(P) - 1 + 1e-6, a.rate); P = np.stack([[np.interp(t1_, t0_, P[:, j_, c_]) for c_ in range(3)] for j_ in range(P.shape[1])]).transpose(2, 0, 1); H = Slerp(t0_, Rr.from_matrix(H))(t1_).as_matrix()
     psi0 = heading(P)[0]; R = rz(np.array(-psi0)); o = P[0, ix('hips')] * np.array([1, 1, 0]); P = np.einsum('ij,nkj->nki', R, P - o); H = np.einsum('ij,njk->nik', R, H)
 if a.mirror:
     sw = [J.index(k[:-1] + ('R' if k.endswith('L') else 'L')) if k[-1] in 'LR' and k[:-1] + 'L' in J else n_ for n_, k in enumerate(J)]; P = P[:, sw] * np.array([-1, 1, 1]); S = np.diag([-1., 1, 1]); H = S @ H @ S

@@ -14,7 +14,7 @@
  * MarketCore.scenes / ids ; in the browser they are registered into DreamCore (DreamCore.register). */
 (() => {
   const L = (en, he, ru) => ({ en, he, ru });
-  const JACKET_T = 2.2; // seconds of Fang's jacket-off beat (StoryCast.market.jacketOff u = 0..1)
+  const JACKET_T = 6.4; // seconds of Fang's jacket-off beat (StoryCast.market.jacketOff u = 0..1)
   // ---- places (set coordinates)
   const BAG_FLOOR = [3.0, -2.7];                  // where the old bag lies in Bruno's Gym (BagBreakCore.rest(), dream_gym)
   const HZ = [1.85, -1.75];                       // Mrs. Hazel beside her fruit stall (dream_market, stall at x 0)
@@ -88,25 +88,30 @@
     /* Beat 6. Day, Market Row: Fang snatches Mrs. Hazel's handbag and runs; the Fighter blocks his way; Fang drops the bag,
      * takes his jacket off. The film ends with the two facing each other: the street fight starts (oldtown.js). */
     dream_market_robbery: {
-      set: 'dream_market', place: 'street', duration: 18.8, chapter: 1, outfit: { fighter: 'street' },
-      carry: { handbag: [{ t: 0, on: 'hazel', hand: 'L' }, { t: 6.05, on: 'fang', hand: 'L', snatch: true }, { t: 13.9, on: 'ground', at: [-1.73, .33, .6], fallFrom: [-1.978, 1.011, .273, -1.53235] }] },
+      set: 'dream_market', place: 'street', duration: 25.4, chapter: 1, outfit: { fighter: 'street' },
+      // Fang's body plays recorded human movement at each beat (act 'move:<name>', tools/motion; fang-model.js). A move that travels is
+      // followed by a key at start + its own travel (snatch .78 m forward in 1.43 s; pushed_back 2.01 m back and .41 m to his left in 1.9 s).
+      carry: { handbag: [{ t: 0, on: 'hazel', hand: 'L' }, { t: 6.05, on: 'fang', hand: 'L', snatch: true }, { t: 12.1, on: 'ground', at: [-1.73, .33, .6], fallFrom: [-.718, 1.011, .683, -1.53235] }] },
+      moveAt: { 'move:snatch': { hand: 'L', t: .67, span: .28, p: [1.95, .97, -1.61] } },              // the grabbing paw meets the handle
       camera: [
         { t: 0, pos: [-3.2, 2.5, 8.6], look: [.2, 1.25, -2.4] },                               // Market Row by day
         { t: 3.6, pos: [-2.2, 2.15, 7.4], look: [.8, 1.25, -2.0], ease: 'smooth' },
-        { t: 3.6, cut: true, pos: [.2, 1.55, 2.6], look: [2.35, 1.25, -1.4], fov: 36 },      // Mrs. Hazel; Fang walks up, grabs the bag
-        { t: 5.4, pos: [.32, 1.50, 2.47], look: [2.27, 1.30, -1.44], fov: 36, ease: 'linear' },
-        { t: 5.4, cut: true, pos: [.98, 1.42, 1.67], look: [2.27, 1.15, -1.47], fov: 37 }, // both faces, two paws and the handle
-        { t: 6.8, pos: [.94, 1.40, 1.71], look: [2.25, 1.15, -1.44], fov: 37, ease: 'linear' },
-        { t: 6.8, cut: true, pos: [-6.3, 1.5, 2.8], look: [-1.2, 1.25, -.6] },              // past the Fighter: Fang runs at him
-        { t: 9.4, pos: [-6.0, 1.5, 2.8], look: [-1.9, 1.3, -.4], ease: 'linear' },
-        { t: 9.4, cut: true, pos: [-2.4, 1.55, 3.6], look: [-2.4, 1.48, -.25], fov: 32 },    // side two-shot: the stand-off
-        { t: 13.4, pos: [-2.4, 1.55, 3.35], look: [-2.4, 1.48, -.25], fov: 31, ease: 'linear' },
-        { t: 13.4, cut: true, pos: [-2.65, 1.6, 4.0], look: [-2.22, .92, .02], fov: 42 },     // continuous view of Fang’s left paw, ground contact and contents
-        { t: 14.95, pos: [-2.65, 1.6, 4.0], look: [-2.22, .92, .02], fov: 42 },
-        { t: 14.95, cut: true, pos: [-4.0, 1.5, 2.0], look: [-1.75, 1.4, -.3], fov: 32 },    // resume the original jacket closeup
-        { t: 16.4, pos: [-3.85, 1.48, 1.8], look: [-1.75, 1.38, -.3], fov: 30, ease: 'linear' },
-        { t: 16.4, cut: true, pos: [-2.2, .95, 4.4], look: [-2.3, 1.4, -.6] },               // low and wide: Mrs. Hazel behind them
-        { t: 18.8, pos: [-2.25, .95, 4.0], look: [-2.3, 1.42, -.6], ease: 'linear' }
+        { t: 3.6, cut: true, pos: [.2, 1.55, 2.6], look: [2.35, 1.25, -1.4], fov: 36 },      // Mrs. Hazel; Fang runs in and grabs the bag
+        { t: 6.85, pos: [.45, 1.50, 2.35], look: [2.3, 1.22, -1.45], fov: 36, ease: 'linear' },
+        { t: 6.85, cut: true, pos: [-6.3, 1.5, 2.8], look: [-1.2, 1.25, -.6] },             // past the Fighter: Fang runs at him
+        { t: 8.7, pos: [-6.1, 1.5, 2.8], look: [-1.7, 1.3, -.4], ease: 'linear' },
+        { t: 8.7, cut: true, pos: [-2.1, 1.5, 4.5], look: [-2.5, 1.3, -.25], fov: 40 },      // side two-shot: the push, he staggers back
+        { t: 10.9, pos: [-1.6, 1.5, 4.7], look: [-1.8, 1.25, -.1], fov: 40, ease: 'smooth' },
+        { t: 10.9, cut: true, pos: [-1.15, 1.5, 5.5], look: [-1.15, .85, .3], fov: 40 },      // from the side: Fang throws the bag down, it lands and spills
+        { t: 13.5, pos: [-1.15, 1.45, 5.2], look: [-1.15, .85, .3], fov: 40, ease: 'linear' },
+        { t: 13.5, cut: true, pos: [-2.9, 1.5, 2.6], look: [-.49, 1.3, .11], fov: 36 },       // the jacket comes off
+        { t: 15.71, pos: [-2.8, 1.5, 2.5], look: [-.49, 1.3, .11], fov: 36, ease: 'linear' },
+        { t: 15.71, cut: true, pos: [-2.3, 1.3, 3.2], look: [-.3, 1.05, .2], fov: 38 },       // the jacket changes hands on this cut (cast-market.js J_CUT), then is thrown down
+        { t: 17.6, pos: [-2.3, 1.3, 3.2], look: [-.3, 1.05, .2], fov: 38 },
+        { t: 17.6, cut: true, pos: [-1.95, 1.2, 7.4], look: [-1.95, 1.2, -.1] },             // wide on both: arms open at the Fighter
+        { t: 19.9, pos: [-1.95, 1.2, 7.2], look: [-1.95, 1.2, -.1], ease: 'linear' },
+        { t: 21.6, pos: [-2.7, 1.3, 5.2], look: [-2.85, 1.3, -.2], ease: 'smooth' },          // closes in as he walks up to him
+        { t: 25.4, pos: [-2.75, 1.3, 4.9], look: [-2.85, 1.32, -.2], ease: 'linear' }
       ],
       actors: {
         fighter: { rig: 'fighter', keys: [
@@ -114,26 +119,27 @@
           { t: 6.2, x: -4.3, z: .75 },
           { t: 6.4, look: [2.0, 1.6, -1.6], face: [0, -1] },                                     // "Stop him!"
           { t: 6.55, x: -4.3, z: .75 },
-          { t: 8.25, x: -3.05, z: -.2, face: 'fang', look: 'fang' },                             // steps into his way
-          { t: 9.6, arms: { L: 'open' } },                                                       // "Going somewhere?"
-          { t: 11.4, arms: {} },
-          { t: 13.5, arms: { R: 'low' } },                                                       // "Give the lady her bag back."
-          { t: 15.0, arms: {} }
+          { t: 8.25, x: -3.4, z: -.2, face: 'fang', look: 'fang' },                              // steps into his way
+          { t: 8.82, arms: { L: 'open', R: 'open' }, lean: .14 },                                // both paws out: stops him with a push
+          { t: 9.5, arms: {}, lean: 0 },
+          { t: 10.0, arms: { R: 'low' } },                                                       // "The bag stays."
+          { t: 11.2, arms: {} }
         ] },
         fang: { rig: 'fang', keys: [
           { t: 0, x: 9.5, z: 1.4, act: 'off' },
-          { t: 1.6, act: 'idle' },
-          { t: 1.6, x: 9.5, z: 1.4 },
-          { t: 4.65, x: 3.42, z: -.95, face: 'hazel', look: [.75,1.10,-2.62], arms: { R: 'point' } }, // looks like a customer
-          { t: 5.6, x: 2.60, z: -1.65, face: 'hazel', look: [1.95, .97, -1.61], arms: {} },       // checks where the handle is
-          { t: 6.05, arms: { L: 'carry' }, lean: .10 },                                            // grip + sharp pull
-          { t: 6.21, face: [-2.5,-.2], look: [-2.5,1.4,-.2], lean: .05 },                        // turns to flee only after gripping
-          { t: 6.4, x: 2.60, z: -1.65 },
-          { t: 8.6, x: -1.75, z: -.25, face: 'fighter', look: 'fighter', lean: 0 },                // runs, stops short
-          { t: 11.2, arms: { L: 'carry', R: 'hips' }, lean: .06 },                               // "Move, kid."
-          { t: 13.5, arms: { L: 'low', R: 'hang' }, lean: 0 },                                   // drops the bag
-          { t: 14.19, act: 'jacketoff' },                                                   // ch1-motion: the jacket changes hands on the cut at 14.95 (cast-market.js J_CUT)
-          { t: 16.4, act: 'idle', arms: { L: 'hang', R: 'hang' }, lean: .05, look: 'fighter' }   // "You asked for it."
+          { t: 2.2, act: 'idle' },
+          { t: 2.2, x: 9.5, z: 1.4 },
+          { t: 5.38, x: 3.24, z: -1.65, face: [1.95, -1.61], look: [1.95, .97, -1.61], act: 'move:snatch' }, // runs in and grabs in his stride
+          { t: 6.81, x: 2.46, z: -1.65, act: 'idle', arms: { L: 'carry' }, face: [-2.5, -.2], look: [-2.5, 1.4, -.2] },
+          { t: 8.95, x: -2.5, z: -.25, face: 'fighter', look: 'fighter', act: 'move:pushed_back' }, // runs into the Fighter's paws
+          { t: 10.85, x: -.49, z: .16, act: 'idle', arms: { L: 'carry' } },                        // thrown back two metres
+          { t: 11.2, act: 'move:throw_down' },                                                   // slams the bag down
+          { t: 13.4, act: 'idle', arms: { L: 'hang', R: 'hang' } },
+          { t: 13.5, act: 'jacketoff' },                                                         // the jacket changes hands on the cut at 15.71 (cast-market.js J_CUT), lands at 17.3; then arms open
+          { t: 19.9, act: 'idle', arms: { L: 'hang', R: 'hang' }, lean: .05, look: 'fighter' },
+          { t: 19.95, x: -.49, z: .16 },
+          { t: 21.55, x: -2.3, z: -.2, face: 'fighter', act: 'move:point' },                       // walks up to him: "You don't know who you're messing with."
+          { t: 24.35, act: 'idle', arms: { L: 'hang', R: 'hang' }, lean: .05 }
         ] },
         hazel: { rig: 'hazel', keys: [
           { t: 0, x: HZ[0], z: HZ[1], face: [-1.5, 2.2], arms: {}, look: { yaw: 0, pitch: 0 } },
@@ -150,11 +156,10 @@
       props: {},
       lines: [
         { t: 1.2, who: 'hazel', dur: 2.6, text: L('Pears! Sweet pears! Best on Market Row!', 'אגסים! אגסים מתוקים! הכי טובים בשוק!', 'Груши! Сладкие груши! Лучшие на рынке!') },
-        { t: 4.25, who: 'fang', dur: 1.23, text: L('Could I get two of those pears?', 'אפשר שני אגסים משם?', 'Можно мне две груши вон оттуда?') },
         { t: 6.3, who: 'hazel', dur: 2.6, text: L('Hey! My bag! Stop him!', 'היי! התיק שלי! תעצרו אותו!', 'Эй! Моя сумка! Держите его!') },
-        { t: 9.5, who: 'fighter', dur: 1.7, text: L('You can go. The bag stays.', 'אתה יכול ללכת. התיק נשאר.', 'Можешь идти. Сумка остаётся.') },
-        { t: 11.3, who: 'fang', dur: 2.0, text: L('You don’t know who you’re getting in the way of.', 'אין לך מושג למי אתה מפריע.', 'Ты не знаешь, у кого встал на пути.') },
-        { t: 13.5, who: 'fighter', dur: 2.6, text: L('I know whose bag it is. Give it back.', 'אני יודע של מי התיק. תחזיר אותו.', 'Зато я знаю, чья это сумка. Верни.') }
+        { t: 9.3, who: 'fighter', dur: 1.7, text: L('You can go. The bag stays.', 'אתה יכול ללכת. התיק נשאר.', 'Можешь идти. Сумка остаётся.') },
+        { t: 21.5, who: 'fang', dur: 2.3, text: L('You don’t know who you’re messing with.', 'אין לך מושג עם מי אתה מתעסק.', 'Ты не знаешь, с кем связался.') },
+        { t: 23.9, who: 'fighter', dur: 1.3, text: L('I know whose bag that is.', 'אני יודע של מי התיק הזה.', 'Зато я знаю, чья это сумка.') }
       ]
     },
 
@@ -328,7 +333,10 @@
     };
     return { ...scene, lines: scene.lines.map(l => ({ ...l, text: Object.fromEntries(Object.entries(l.text).map(([lang,value])=>[lang,format(lang,value)])) })) };
   };
-  const api = { scenes, ids: Object.keys(scenes), fill, JACKET_T, places: { BAG_FLOOR, HZ, SHOP } };
+  // Fang's jacket beat as recorded movement: the jacket comes off his arms up to the cut (cast-market.js J_CUT = .346 of the beat), leaves his
+  // hand and lands (J_LAND = .6); then he opens his arms at the Fighter. Returns the clip and its time for a time into the beat.
+  const jacketMove = s => { const cut = .346 * JACKET_T, land = .6 * JACKET_T; return s < cut ? { name: 'jacket_off', t: s / cut * 3.1 } : s < land ? { name: 'jacket_off', t: 3.1 + (s - cut) / (land - cut) * .9 } : s < land + .25 ? { name: 'jacket_off', t: 4 + (s - land) } : { name: 'come_on', t: s - land - .25 }; };
+  const api = { scenes, ids: Object.keys(scenes), fill, JACKET_T, jacketMove, places: { BAG_FLOOR, HZ, SHOP } };
   if (typeof module !== 'undefined') module.exports = api;
   else { window.MarketCore = api; window.DreamCore?.register?.(scenes); }
 })();

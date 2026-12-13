@@ -9,6 +9,8 @@ One recorded human movement, cut once, plays on any character body type. A new o
 
 `characters/<type>.json` is the whole description of a body type: bone names, foot spacing, sole outline, toe turn-out, arm clearance, which action gives the finger pose. A character of the same type with other clothes uses the same file.
 
+In the game (Fang today): clips named `Move_*` in the character's model file are played by a film key `act: 'move:<name>'` (`adventure/story/fang-model.js`). The film moves the actor along the clip's own travel; `moveAt` on the scene can pin a hand to a place at a moment (a grab). What he holds follows the recorded hand.
+
 Always judge a clip as video (`tools/wolf/walkvid.py`), never from single pictures.
 
 Sources: 100STYLE (Ian Mason, CC BY 4.0). CMU Graphics Lab Motion Capture Database: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."

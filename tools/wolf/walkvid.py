@@ -29,7 +29,7 @@ k = 0; tr = {'L': [], 'R': []}
 for i in range(0, int(n * cyc), step):
     f = f0 + (i % n); sc.frame_set(int(f)); y = -speed * i / FPS; arm.location = (0, y, 0)
     for v in os.environ.get('VIEWS', 'side,q').split(','):
-        dx, dy, dz = VIEWS[v]; cam.location = (dx, y + dy, 1.0 + dz * 2); d = Vector((0, y, .98)) - cam.location; cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
+        dx, dy, dz = VIEWS[v]; hp = arm.matrix_world @ arm.pose.bones['Hips'].head if os.environ.get('FOLLOW') else Vector((0, y, 0)); cam.location = (hp.x + dx, hp.y + dy, 1.0 + dz * 2); d = Vector((hp.x, hp.y, .98)) - cam.location; cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
         sc.render.filepath = os.path.join(out, f'{v}_{k:03d}.jpg'); bpy.ops.render.render(write_still=True)
     k += 1
     for s_ in 'LR': p = arm.matrix_world @ arm.pose.bones['Foot.' + s_].head; tr[s_].append((p.y, p.z))

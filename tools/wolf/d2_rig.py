@@ -525,9 +525,16 @@ def mocap_cycle(path, GAIN, DROP=.015):
         return grab()
     print('mocap walk', os.path.basename(path), 'frames', n, 'scale', round(k, 3), 'stride m', round(float(d['speed']) * n / 30 * k * GAIN, 3), 'speed m/s', round(float(d['speed']) * k * GAIN, 3))
     return [(i, take(pose(i), FIST, FIN('L') + FIN('R'))) for i in range(n + 1)]
-MCD = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mocap')
-write('Gang_Walk_Cycle', mocap_cycle(os.path.join(MCD, os.environ.get('MOCAP', 'heavy') + '_loop.npz'), E('MCGAIN', 1.2)))
-write('Gang_Run_Cycle', mocap_cycle(os.path.join(MCD, 'heavyrun_loop.npz'), E('MCRGAIN', 1.4), E('MCRDROP', .02)))
+# recorded human movement, through the shared movement library (tools/motion): one neutral clip + his body description
+MOT = os.environ.get('MOTION', '/home/user/fit/tools/motion'); sys.path.insert(0, MOT)
+import json as _json
+from retarget import retarget as _retarget
+_CH = _json.load(open(os.path.join(MOT, 'characters', 'fang.json')))
+def lib(clipname, stride=1., drop=.015):
+    poses, info = _retarget(arm, _CH, os.path.join(MOT, 'clips', clipname + '.npz'), stride, drop); return [(i, take(p, FIST, FIN('L') + FIN('R'))) for i, p in enumerate(poses)]
+write('Gang_Walk_Cycle', lib('walk_heavy', E('MCGAIN', 1.2)))
+write('Gang_Run_Cycle', lib('run_heavy', E('MCRGAIN', 1.4), E('MCRDROP', .02)))
+for _m in ('snatch', 'pushed_back', 'throw_down', 'jacket_off', 'come_on', 'point'): write('Move_' + _m.title(), lib(_m))
 write('Gang_Walk', [(f, gwalk(-1 + 2 * f / 20)) for f in range(21)])
 use(None)
 for p_ in PB: p_.rotation_quaternion = Quaternion(); p_.location = Vector()
