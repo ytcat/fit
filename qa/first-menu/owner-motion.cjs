@@ -12,11 +12,13 @@ const source='<html><head><meta charset="utf-8"><meta name="viewport" content="w
   assert.equal(createHash('sha256').update(fs.readFileSync(path.join(root,'assets/brand/menu-lion-owner.mp4'))).digest('hex'),'363bccbeb6188127e12c483d412e4237d652ea90495a5797d2a6e4bc3e9e14ef','unchanged original clip');
   const manifest=require('../../offline-manifest.json');
   assert.ok(manifest.urls.includes('./assets/brand/menu-lion-owner-poster.jpg'));
+  assert.ok(manifest.urls.includes('./assets/brand/menu-lion-owner-fallback.webp'));
+  assert.equal(createHash('sha256').update(fs.readFileSync(path.join(root,'assets/brand/menu-lion-owner-fallback.webp'))).digest('hex'),'ece8398e601f7ad464bb8bcedb180aceeb894eeb4b00a803203278f0d0eb5e6c','exact fallback rendered from the selected movie');
   const server=await serve();
   let browser;
   try{
     browser=await chromium.launch({executablePath:process.env.GOTR_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--enable-unsafe-swiftshader']});
-    const visit=async({language='en',reduce=false,blockAuto=false,blockMedia=false,width=393,height=852}={})=>{
+    const visit=async({language='en',reduce=false,blockAuto=false,blockMedia=false,blockAnimation=false,width=393,height=852}={})=>{
       const p=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,reducedMotion:reduce?'reduce':'no-preference',serviceWorkers:'block'});
       await p.addInitScript(({language,blockAuto})=>{
         localStorage.lang=language;
@@ -31,6 +33,7 @@ const source='<html><head><meta charset="utf-8"><meta name="viewport" content="w
       },{language,blockAuto});
       await p.route('**'+route,r=>r.fulfill({contentType:'text/html',body:source.replace('localStorage.lang||"en"',JSON.stringify(language))}));
       if(blockMedia)await p.route('**/assets/brand/menu-lion-owner.{mp4,webm}',r=>r.abort());
+      if(blockAnimation)await p.route('**/assets/brand/menu-lion-owner-fallback.webp',r=>r.abort());
       await p.goto('http://127.0.0.1:'+server.address().port+route);
       return p;
     };
@@ -47,19 +50,49 @@ const source='<html><head><meta charset="utf-8"><meta name="viewport" content="w
       const versions=await p.locator('.first-menu-choice').evaluateAll(rows=>rows.map(x=>x.getBoundingClientRect().bottom));
       assert.ok(versions.every(bottom=>bottom<=p.viewportSize().height),'all menu choices stay in the phone viewport');
     };
-    const home=await visit();await asserts(home);await home.close();
-    for(const [language,name] of [['en','Play video'],['he','הפעלת הסרטון'],['ru','Включить видео']]){
-      const blocked=await visit({language,blockAuto:true,width:375,height:667});
-      const button=blocked.getByRole('button',{name,exact:true});
-      try{await button.waitFor({state:'visible',timeout:10000});}catch(error){
-        console.error(language,await blocked.locator('dialog.first-menu').evaluate(d=>({lang:d.lang,label:d.querySelector('.first-menu-motion-start')?.getAttribute('aria-label'),buttonHidden:d.querySelector('.first-menu-motion-start')?.hidden,time:d.querySelector('video')?.currentTime,active:navigator.userActivation.isActive})));throw error;
+    const animated=async(p,comparePixels=false)=>{
+      const sample=await p.waitForFunction(()=>{
+        const img=document.querySelector('.first-menu-art.is-menu-motion-playing img.first-menu-motion');
+        return img?.complete&&img.naturalWidth===448&&img.naturalHeight===538&&getComputedStyle(img).visibility==='visible';
+      },null,{timeout:20000});
+      assert.ok(sample);
+      assert.equal(await p.locator('.first-menu-motion-start').count(),0);
+      assert.equal(await p.locator('.first-menu-choices button').count(),4);
+      if(comparePixels){
+        const box=await p.locator('img.first-menu-motion').boundingBox(),cdp=await p.context().newCDPSession(p);
+        assert.ok(box&&box.width>60&&box.height>60);
+        const clip={x:box.x+12,y:box.y+12,width:Math.min(230,box.width-24),height:Math.min(270,box.height-24),scale:1};
+        const capture=async()=>(await cdp.send('Page.captureScreenshot',{format:'png',clip})).data;
+        const before=await capture();let changed=false;
+        for(const wait of [220,380,460]){
+          await p.waitForTimeout(wait);
+          if(before!==await capture()){changed=true;break;}
+        }
+        assert.ok(changed,'frame pixels must actually move with no touch');
+        await cdp.detach();
       }
-      await button.tap();
-      await asserts(blocked);
-      await button.waitFor({state:'hidden'});
+    };
+    const home=await visit();
+    const renderer=await home.waitForFunction(()=>{
+      const video=document.querySelector('video.first-menu-motion');
+      const image=document.querySelector('img.first-menu-motion');
+      if(video?.currentTime>.3&&!video.paused&&getComputedStyle(video).visibility==='visible')return 'video';
+      if(image?.complete&&image.naturalWidth)return 'image';
+      return false;
+    },null,{timeout:25000}).then(h=>h.jsonValue());
+    if(renderer==='video')await asserts(home);
+    else await animated(home,true);
+    console.log('Natural browser motion:',renderer);
+    await home.close();
+    for(const language of ['en','he','ru']){
+      const blocked=await visit({language,blockAuto:true,width:375,height:667});
+      await animated(blocked,language==='en');
       await blocked.close();
     }
-    for(const options of [{reduce:true},{blockMedia:true}]){
+    const noVideo=await visit({blockMedia:true});
+    await animated(noVideo);
+    await noVideo.close();
+    for(const options of [{reduce:true},{blockMedia:true,blockAnimation:true}]){
       const still=await visit(options);
       await still.waitForFunction(async ()=>{
         const art=document.querySelector('.first-menu-art'),v=art?.querySelector('video');
@@ -69,7 +102,7 @@ const source='<html><head><meta charset="utf-8"><meta name="viewport" content="w
       });
       await still.close();
     }
-    console.log('PASS exact original MP4, visible inline loop, all menu controls, EN/HE/RU real tap recovery and static fallback');
+    console.log('PASS exact original MP4, visible inline loop, all menu controls, EN/HE/RU automatic recovery and static fallback');
   }finally{
     if(browser)await browser.close();
     server.closeAllConnections();

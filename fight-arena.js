@@ -9,29 +9,9 @@
  const standalone=opts=>opts.standaloneFight===true&&['quick','six','title','club'].includes(opts.preset)
   &&!opts.place&&!opts.scriptFirstBrick&&!opts.rivalId&&!opts.cupEntry&&!opts.watch;
  const RING_DISTANCE=Object.freeze({scale:1.15,stride:.54,stepTime:.47,opponentPause:.42});
- function refereeRail(camera,cast,ringScale,positions,previous){
-  const eye=cast.worldToLocal(camera.getWorldPosition(V())).setY(0),c=eye.clone();
-  if(c.lengthSq()<.001)return previous||V(-1.48*ringScale,0,-1.48*ringScale);
-  c.normalize();
-  const limit=1.48*ringScale,edge=[];
-  for(const z of [-1,1])for(const x of [-1,-.5,0,.5,1])edge.push(V(x*limit,0,z*limit));
-  for(const x of [-1,1])for(const z of [-.5,0,.5])edge.push(V(x*limit,0,z*limit));
-  const runners=positions.map(a=>a.clone().setY(0)),rays=runners.map(a=>a.clone().sub(eye));
-  const clearance=p=>Math.min(...rays.map(d=>{
-   const t=clamp(p.clone().sub(eye).dot(d)/(d.lengthSq()||1));
-   return p.distanceTo(eye.clone().addScaledVector(d,t));
-  }));
-  const frontFarthest=Math.min(...runners.map(p=>c.dot(p)));
-  const safe=p=>c.dot(p)<=frontFarthest-.20&&clearance(p)>=.65;
-  const score=p=>{
-   const q=cast.localToWorld(p.clone().setY(1.76)).project(camera);
-   const screen=Number.isFinite(q.x)?Math.max(0,Math.abs(q.x)-.79):0;
-   return -.8*c.dot(p)+.20*Math.min(1.7,clearance(p))-2.8*screen;
-  };
-  const valid=edge.filter(safe),clear=edge.filter(p=>clearance(p)>=.68),pool=valid.length?valid:clear.length?clear:edge;
-  const best=pool.reduce((a,b)=>score(b)>score(a)?b:a);
-  return previous&&safe(previous)&&score(previous)>=score(best)-.22?previous:best;
- }
+ // A ring-space home for the official, inset from the ropes and outside
+ // the fighters' diagonal travel corridor. Camera orbit never moves him.
+ const REFEREE_STATION=Object.freeze({x:1.0,z:-1.0});
  // Fight-only clocks. Landmarks refer to the unchanged authored 3D poses.
  // Each limb type keeps its own path; a monotone Hermite clock changes how
  // fast that path is traversed, from load to sharp impact to settled guard.
@@ -147,7 +127,7 @@
    this.cast=new THREE.Group();this.cast.name='Ring cast (mirrored)';this.cast.scale.x=-1;arena.group.add(this.cast);
    for(const coach of Object.values(this.coaches)){coach.root.scale.x=1;this.cast.add(coach.root);}
    this.referee=new RhinoReferee({
-    canUseModel:()=>!this.fastLab||this.match.phase==='intro',
+    preparedOnly:this.fastLab,
     maxAnisotropy:this.engine.renderer?.capabilities?.getMaxAnisotropy?.()||1
    });this.cast.add(this.referee.root);
    this.audience=new FightAudience(arena.group);
@@ -500,6 +480,19 @@
    const stage=this.engine.stage;
    if(stage?.classList.contains('first-brick-film')){stage.classList.remove('first-brick-film','first-brick-film-active');window.SuperPunchFilm?.overlay?.(stage,{bars:false});}
   }
+  placeReferee(ceremony,ease){
+   const ref=this.referee.root;
+   if(this.fastLab){
+    const scale=this.distanceLab?.scale??1,x=REFEREE_STATION.x*scale,z=REFEREE_STATION.z*scale;
+    const yaw=Math.atan2(-x,-z);
+    // Only the result ceremony moves the official, easing across the canvas
+    // to raise the winner's hand. Counting and corner breaks keep his post.
+    ref.position.set(ceremony?x*(1-ease):x,0,ceremony?z+(-.12-z)*ease:z);
+    ref.rotation.y=ceremony?yaw*(1-ease):yaw;
+   }else{
+    ref.position.set(ceremony?1.13*(1-ease):1.13,0,ceremony?-.83+.71*ease:-.83);ref.rotation.y=ceremony?-.55*(1-ease):-.55;
+   }
+  }
   pose(){
    if(this.match.storyFinale)return this.firstBrickPose();
    const m=this.match,a=this.arena,ceremony=m.phase==='scoring'||m.phase==='ceremony',reveal=m.phase==='ceremony',raiseAt=reveal&&window.RhinoReferee?.raiseAt?RhinoReferee.raiseAt(m.phaseTime):{raise:reveal?clamp((m.phaseTime-.4)/1.5):0,hold:1},raise=raiseAt.raise;
@@ -630,22 +623,7 @@
    if(m.phase==='round')this.separateTorso();
    this.plantFeet();
    // GOTR-0098: the referee stands in the middle, the two fighters far enough apart for his arms and theirs
-   const ref=this.referee.root;
-   if(this.fastLab&&m.phase==='intro'){
-    // Set by the very first pose (also when the intro orbit freezes physics).
-    // The third figure stays beside the ropes, not between the fighters.
-    const edge=1.24*(this.distanceLab?.scale??1);
-    ref.position.set(edge,0,-edge);ref.rotation.y=Math.atan2(-edge,edge);
-   }else if(this.fastLab&&m.playerActor&&(m.phase==='round'||m.phase==='count')){
-    const positions=['lion','rabbit'].map(actor=>this.coaches[actor].root.position);
-    this.refRail=refereeRail(this.engine.camera,this.cast,this.distanceLab?.scale??1,positions,this.refRail);
-    ref.position.copy(this.refRail);
-    const focus=m.phase==='count'&&m.downActor?this.coaches[m.downActor].root.position:positions[0].clone().lerp(positions[1],.5);
-    ref.rotation.y=Math.atan2(focus.x-ref.position.x,focus.z-ref.position.z);
-   }else{
-    this.refRail=null;
-    ref.position.set(ceremony?1.13*(1-ease):1.13,0,ceremony?-.83+.71*ease:-.83);ref.rotation.y=ceremony?-.55*(1-ease):-.55;
-   }
+   this.placeReferee(ceremony,ease);
    a.group.updateMatrixWorld(true);
    let grip=null,side=1;
    if(reveal&&m.result.winner){const winner=m.result.winner,coach=this.coaches[winner],hand=coach.joints[winner==='lion'?'handR':'handL'];grip=hand.getWorldPosition(V());side=winner==='lion'?-1:1;}
