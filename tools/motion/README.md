@@ -26,3 +26,20 @@ A clip keeps each hand's turn from the performer's rest pose (`W`). `retarget.py
 ## Playing a clip in the game
 
 The clips are 30 frames a second. The Blender glTF export writes key times at the scene rate, so a player must time a clip by its frame count, not by the file's duration.
+
+## Hazel clips
+
+Clips for Mrs. Hazel, a market woman. All are CMU recordings, none mirrored. Times are seconds in the source take.
+
+| Clip | Source | Seconds | What it shows |
+| --- | --- | --- | --- |
+| `lady_idle` | CMU 113_21 | 3.00 to 7.73 | Calm stance with one slow weight shift. Saved as a one-shot whose two ends match (1.6 cm), because `clip.py --loop` only finds walk cycles. Play it on repeat. |
+| `lady_walk` | CMU 120_19 | 4 to 11, loop | Slow upright walk, arms close, 0.58 m/s. The steps are normal length. 100STYLE Old_FW was too stooped and slow. |
+| `lady_talk_a` | CMU 18_08 | 11.5 to 14.6 | From rest, the hands meet in front and open wide, palms up, then drop. Feet planted. |
+| `lady_talk_b` | CMU 80_48 | 2.5 to 6.1 | Arguing. A right-hand jab forward, then a right-hand toss by the head. Ends with the torso turned about 40 degrees. |
+| `lady_call` | CMU 143_25 | 0.2 to 2.3 joined to 4.65 to 5.4 | The left hand goes up and waves, then drops to rest. Joined because the take waves for 4 s. The drop is the 0.3 s blend. |
+| `lady_handover` | CMU 80_06 | 9.0 to 11.6 | Paying. The right hand reaches forward and comes back. Starts and ends with both hands holding a wallet at the chest. |
+| `lady_startle` | CMU 76_03 | 0.55 to 2.0 | From rest, a recoil back and to the side with both hands up. Ends hands up, mid-step. Blend into idle after it. |
+| `lady_guarded` | CMU 80_06 | 11.8 to 14.6 | The head turns over the shoulder while the right hand goes to the back pocket, then she settles to rest. Starts with both hands at the chest. |
+
+No honest source was found for `lady_offer`, `lady_tug` or `lady_reach_after`.
