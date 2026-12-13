@@ -17,7 +17,13 @@ const [out = '/tmp/wolf-film', film = 'dream_market_robbery', times = '2,5,6.2,7
   const frames = async n => { const n0 = await p.evaluate(() => app.engine.renderer.info.render.frame); await p.waitForFunction(([n0, n]) => app.engine.renderer.info.render.frame >= n0 + n, [n0, n]); };
   await p.evaluate(id => { DreamScenes.quality('high'); StoryScenes.play(id, { onDone: () => { }, onBuy: () => true }); }, film);
   await p.waitForFunction(() => DreamScenes.debug && DreamScenes.debug.phase === 'play');
+  // LIVE=1: the film plays in real time from the start for 9 s; prints Fang's measured speed and how far his own walk cycle is switched on
+  if (process.env.LIVE) { await p.evaluate(() => DreamScenes.seek(0)); const rows = []; for (let i = 0; i < 36; i++) { await p.waitForTimeout(250); rows.push(await p.evaluate(() => { const M = StoryCast.rig('fang', app.engine)?.fangModel; const r_ = StoryCast.rig('fang', app.engine), D = DreamScenes.debug, tt = D.time ?? D.t ?? D.clock ?? D.now ?? -1, hk = M?.handKids; return M ? [typeof tt === 'number' ? +tt.toFixed(1) : Object.keys(D).join('|'), hk && ['L', 'R'].some(s => r_.joints['hand' + s].children.some(c => c.visible && !hk[s].has(c))) ? 1 : 0, +(M.spd ?? 0).toFixed(2), +(M.cw ?? 0).toFixed(2), +(M.cph ?? 0).toFixed(2)] : null; })); }
+    console.log('live [film t, holds, speed, cycle, phase]', JSON.stringify(rows)); await b.close(); server.close(); return; }
+  // GAIT=1: his own walk cycle is forced on (walking pace), one phase step per time, so the cycle can be read frame by frame
+  let gi = 0; const gn = times.split(',').length;
   for (const t of times.split(',').map(Number)) {
+    if (process.env.GAIT) await p.evaluate(ph => { window.__fangGait = { speed: 1, phase: ph }; }, gi++ / gn);
     for (let u = Math.max(0, t - 1.2); u < t; u += .2) { await p.evaluate(u => DreamScenes.seek(u), u); await frames(1); }
     await p.evaluate(t => DreamScenes.seek(t), t); await frames(3);
     if (process.env.TINT) { await p.evaluate(() => { const M = StoryCast.rig('fang', app.engine)?.fangModel; if (M && !M.tinted) { M.tinted = true; M.scene.traverse(o => { const m = o.material; if (m && /wolf_body|wolf_fur/.test(m.name)) m.color.multiplyScalar(window.__fangTint); }); } }); await frames(2); }

@@ -18,3 +18,4 @@ Use xatlas for the atlas: Blender's Smart UV Project overlapped islands and prin
 Check the result in the game's own three.js with `node qa/wolf-glb/shots.cjs <outdir>` (two looks, 18 poses, 5 views).
 `d15_dress.py` (run from `d2_rig.py`, `DRESS=0` turns it off) models the tank top, boots and gloved fists and removes the fur cards. `d2_rig.py` also writes the clips `Gang_Stand` and `Gang_Walk`.
 Check the fight with `node qa/wolf-glb/fight.cjs <outdir> p,h,d` and the films with `HANDS=1 node qa/wolf-glb/film.cjs <outdir>`.
+`d2_rig.py` also writes `Gang_Walk_Cycle` (the walk the game plays for Fang). Film checks: `GAIT=1` forces the cycle frame by frame, `LIVE=1` plays the film in real time and prints speed and cycle weight. `HIDE=Wolf,Wolf_Under node qa/wolf-glb/fight.cjs ...` hides meshes to see the clothes alone.

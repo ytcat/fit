@@ -390,7 +390,8 @@ write('Run_Bag', [(f - r0, runpose(f)) for f in range(r0, r1 + 1)], bag=lambda f
 def turned(P, rots):
     """rots: {bone: (lean forward, lean to his left, turn to his left)} in degrees, in armature space, parents first."""
     setpose(P)
-    for b in CEN + ['Shoulder.L', 'Shoulder.R']:
+    for b in CEN + ['Shoulder.L', 'Shoulder.R', 'UpperArm.L', 'UpperArm.R', 'Forearm.L', 'Forearm.R', 'UpLeg.L', 'UpLeg.R']:
+        if b == 'Hips' and 'shift' in rots: pb = PB[b]; M0 = pb.matrix.copy(); M0.translation = M0.translation + Vector(rots['shift']); pb.matrix = M0; bpy.context.view_layer.update()
         if b not in rots: continue
         pb = PB[b]; M0 = pb.matrix.copy(); h = M0.to_translation(); pt, rl, yw = (math.radians(v) for v in rots[b])
         pb.matrix = Matrix.Translation(h) @ Matrix.Rotation(yw, 4, 'Z') @ Matrix.Rotation(rl, 4, 'Y') @ Matrix.Rotation(pt, 4, 'X') @ Matrix.Translation(-h) @ M0; bpy.context.view_layer.update()
@@ -404,6 +405,20 @@ write('Gang_Stand', [(f, gstand(f)) for f in range(GN + 1)])
 def gwalk(k):    # k = -1 .. 1: which leg is in front. The chest rolls and turns into each step, the head stays on its target, the shoulders pump
     return turned(REST, {'Spine': (-2, 4 * k, 5 * k), 'Chest': (-4, 5 * k, 10 * k), 'Neck': (6, 0, 0), 'Head': (2, 5 - 4 * k, -11 * k),
                          'Shoulder.L': (6 + 9 * k, 0, 0), 'Shoulder.R': (6 - 9 * k, 0, 0)})
+# the full walk: the Walk clip's legs, with his own carriage on top. Wide, slow, rolling: toes out, hips swaying over the standing leg, chest turning into each step,
+# elbows out and the arms swinging loose, chin level, head riding the roll
+w0, w1 = frames('Walk'); WN = w1 - w0
+def _footgap(f): sample('Walk', frame=f); return (arm.matrix_world @ PB['Foot.R'].head).y - (arm.matrix_world @ PB['Foot.L'].head).y     # > 0: left foot in front
+_gap = np.array([_footgap(f) for f in range(w0, w1)]); _ph = np.arange(WN) * 2 * math.pi / WN
+WPH = math.atan2(float((_gap * np.cos(_ph)).sum()), float((_gap * np.sin(_ph)).sum())); print('walk: left foot leads at phase', round(WPH, 2), 'gap', round(float(_gap.max()), 3))
+def gcycle(f):
+    ph = 2 * math.pi * (f - w0) / WN + WPH; k = math.sin(ph); c2 = math.cos(2 * ph); kl = math.sin(ph - .5)        # kl: the trunk follows the legs a little late
+    return turned(sample('Walk', frame=f), {'shift': (E('GWSWAY', .028) * -kl, 0, -.012 + .008 * c2),
+        'Spine': (-2, 5 * kl, 6 * kl), 'Chest': (-4 + 1.5 * c2, 5 * kl, 11 * kl), 'Neck': (5, 0, 0), 'Head': (2 + 2 * c2, 4 - 5 * kl, -12 * kl),
+        'Shoulder.L': (6 + 10 * kl, 0, 0), 'Shoulder.R': (6 - 10 * kl, 0, 0),
+        'UpperArm.L': (-14 * k, -E('GWELB', 13), 8), 'UpperArm.R': (14 * k, E('GWELB', 13), -8), 'Forearm.L': (-14 - 8 * k, 0, 0), 'Forearm.R': (-14 + 8 * k, 0, 0),
+        'UpLeg.L': (0, -3, E('GWTOE', 11)), 'UpLeg.R': (0, 3, -E('GWTOE', 11))})
+write('Gang_Walk_Cycle', [(f - w0, take(gcycle(f), FIST, FIN('L') + FIN('R'))) for f in range(w0, w1 + 1)])
 write('Gang_Walk', [(f, gwalk(-1 + 2 * f / 20)) for f in range(21)])
 use(None)
 for p_ in PB: p_.rotation_quaternion = Quaternion(); p_.location = Vector()

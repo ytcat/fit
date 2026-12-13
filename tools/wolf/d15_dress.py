@@ -23,7 +23,7 @@ def tank_f(x, y, z):
     """> 0 inside the tank top (metres, roughly a distance): hem at the belt, armholes, a deep scoop in front and a shallow one behind."""
     ax = np.abs(x); t = _ss(-.02, .12, y)                                   # 0 front .. 1 back
     xa = np.where(z < 1.275, _E('TORSOX', .25), _E('ARMX', .168) + _E('ARMW', .062) * np.exp(-(np.maximum(z, 1.275) - 1.275) / .07))
-    z0 = _E('SCZ', 1.655); a = _E('SCA', .098); d = _E('SCDF', .20) * (1 - t) + _E('SCDB', .085) * t
+    z0 = _E('SCZ', 1.655); a = _E('SCA', .098); d = _E('SCDF', .20) * (1 - t) + _E('SCDB', .06) * t
     r = np.sqrt((ax / a) ** 2 + (np.maximum(z0 - z, 0) / d) ** 2); sc = np.where(z < z0, (r - 1) * a, ax - (a + (z - z0) * .35))
     return np.minimum(np.minimum(z - TANK_Z0, xa - ax), sc)
 def _attr(me, n): a = np.zeros(len(me.vertices)); me.attributes[n].data.foreach_get('value', a); return a
@@ -32,10 +32,11 @@ def make_tank():
     for k, o in enumerate((W, U)):
         c = _copy(o, f'tk{k}'); at = c.data.attributes.new('src', 'INT', 'FACE'); at.data.foreach_set('value', np.full(len(c.data.polygons), k, np.int32)); cs.append(c)
     _act(cs[0], cs[1:]); bpy.ops.object.join(); o = bpy.context.object; me = o.data
-    bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=2e-5); bm.verts.ensure_lookup_table()
+    bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=2e-5)
+    bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if v.is_boundary], dist=_E('SEAMWELD', .004)); bm.verts.ensure_lookup_table()   # one cloth across the line where the two skin pieces meet
     hl = bm.verts.layers.float.get('m_head'); hs = {v: float(v[hl] > .5) for v in bm.verts}
     for _ in range(8): hs = {v: .5 * hs[v] + .5 * sum(hs[e.other_vert(v)] for e in v.link_edges) / max(1, len(v.link_edges)) for v in bm.verts}   # the head label as a soft ramp: the mane keeps clear of the straps
-    def field(): C_ = np.array([v.co[:] for v in bm.verts]); return np.minimum(tank_f(C_[:, 0], C_[:, 1], C_[:, 2]), (.5 - np.array([hs[v] for v in bm.verts])) * _E('HEADK', .08))
+    def field(): C_ = np.array([v.co[:] for v in bm.verts]); return np.minimum(tank_f(C_[:, 0], C_[:, 1], C_[:, 2]), np.where(C_[:, 2] > _E('HEADZ', 1.70), (.5 - np.array([hs[v] for v in bm.verts])) * _E('HEADK', .08), 1.))   # the mane only stops the shirt up at the neck: the straps run over the shoulders
     P = np.array([v.co[:] for v in bm.verts]); f = field()
     bmesh.ops.delete(bm, geom=[fc for fc in bm.faces if all(f[v.index] <= 0 for v in fc.verts)], context='FACES')
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
@@ -58,8 +59,32 @@ def make_tank():
             nb = [e.other_vert(v) for e in v.link_edges if e.is_boundary]
             if len(nb) == 2: mv[v] = v.co * .5 + (nb[0].co + nb[1].co) * .25
         for v, p in mv.items(): v.co = p
-    bm.normal_update(); T = _E('TANKT', .0045); base = {v: v.co.copy() for v in bm.verts}; sl = bm.faces.layers.int['src']
-    for v in bm.verts: v.co = v.co + v.normal * T
+    # the fur at the nape and over the shoulders is a thick roll that hangs over the body: the shirt runs up under it like under a mane.
+    # Cloth lying on the roll itself goes (it tore from the cloth below whenever the arms came up).
+    sl = bm.faces.layers.int['src']; kill = [fc for fc in bm.faces if fc[sl] == 0 and fc.calc_center_median().z > _E('ROLLZ', 1.42) and fc.calc_center_median().y > _E('ROLLY', -.02)]
+    bmesh.ops.delete(bm, geom=kill, context='FACES'); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); print('tank: cloth on the fur roll removed', len(kill))
+    from mathutils.bvhtree import BVHTree as _BVH
+    bv = _BVH.FromPolygons([v.co.copy() for v in W.data.vertices], [list(p_.vertices) for p_ in W.data.polygons]); bm.normal_update()
+    tuck = {v for v in bm.verts if v.co.z > _E('ROLLZ', 1.42) and bv.ray_cast(v.co + v.normal * .002, v.normal, _E('TUCKR', .05))[0] is not None}   # shirt points lying under the fur roll
+    kill = [fc for fc in bm.faces if all(v in tuck for v in fc.verts)]; bmesh.ops.delete(bm, geom=kill, context='FACES'); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    tuck = {v for v in tuck if v.is_valid}; print('tank: tucked points', len(tuck), 'hidden faces removed', len(kill))
+    bm.normal_update(); T = _E('TANKT', .0045); base = {v: v.co.copy() for v in bm.verts}
+    from scipy.spatial import cKDTree as _T0
+    tk_ = _T0(np.array([v.co[:] for v in tuck])) if tuck else None                # the cloth sinks towards the roll: the fur lies on it with one clean line
+    rimP = np.array([v.co[:] for v in bm.verts if v.is_boundary and v not in tuck]); rk_ = _T0(rimP)   # the outline proper (armholes, neck, hem): the skin stays beside it, so the cloth keeps its full lift there
+    def lift_k(c):
+        if tk_ is None: return 1.
+        k = _E('TUCKT', .2) + (1 - _E('TUCKT', .2)) * float(_ss(0, _E('TUCKW', .035), tk_.query(c)[0])); return k + (1 - k) * (1 - float(_ss(.02, .035, rk_.query(c)[0])))
+    for v in bm.verts: v.co = v.co + v.normal * T * lift_k(v.co[:])   # the straps ride higher: the roll of fur at the nape stays under them
+    for _ in range(int(_E('STRAPSM', 0))):                                  # and lie like pulled cloth over it
+        mv = {}
+        for v in bm.verts:
+            k = float(_ss(1.44, 1.54, v.co.z))
+            if v.is_boundary or k <= 0: continue
+            mv[v] = v.co.lerp(sum((e.other_vert(v).co for e in v.link_edges), Vector()) / len(v.link_edges), .5 * k)
+        for v, p_ in mv.items(): v.co = p_
+    lift = {v: v.co - base[v] for v in bm.verts}
+    edgeP = np.array([v.co[:] for v in bm.verts if v.is_boundary and v not in tuck])
     be = [e for e in bm.edges if e.is_boundary]; src_of = {e: e.link_faces[0][sl] for e in be}; mi_of = {e: e.link_faces[0].material_index for e in be}
     r = bmesh.ops.extrude_edge_only(bm, edges=be); nv = [g for g in r['geom'] if isinstance(g, bmesh.types.BMVert)]
     for fc in [g for g in r['geom'] if isinstance(g, bmesh.types.BMFace)]:
@@ -84,7 +109,8 @@ def make_tank():
     from scipy.spatial import cKDTree as _T
     tt = _T(np.concatenate([np.array([v.co[:] for v in x.data.vertices]) for x in (o, und)]))
     for b in (W, U):
-        C = np.array([v.co[:] for v in b.data.vertices]); fb = tank_f(C[:, 0], C[:, 1], C[:, 2]); fb[tt.query(C)[0] > _E('TANKNEAR', .012)] = -1   # only where the shirt really lies over it
+        C = np.array([v.co[:] for v in b.data.vertices]); fb = tank_f(C[:, 0], C[:, 1], C[:, 2]); fb[tt.query(C)[0] > _E('TANKNEAR', .012)] = -1; fb[_T(edgeP).query(C)[0] < _E('TANKEDGE', .014)] = -1
+        if b is W: fb[(C[:, 2] > _E('ROLLZ', 1.42)) & (C[:, 1] > _E('ROLLY', -.02))] = -1   # the fur roll keeps all its skin   # and never right at a cloth edge: the skin there shows   # only where the shirt really lies over it
         g = b.data.attributes.new('gone', 'BOOLEAN', 'FACE'); g.data.foreach_set('value', [all(fb[v] > _E('TANKIN', .02) for v in p.vertices) for p in b.data.polygons])
     return [o, und]
 def _band(C, ax, pos, half, off, mat, floor=None, zmax=9.):
