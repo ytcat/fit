@@ -125,7 +125,7 @@
           { t: 10.0, arms: { R: 'low' } },                                                       // "The bag stays."
           { t: 11.2, arms: {} }
         ] },
-        fang: { rig: 'fang', keys: [
+        fang: { rig: 'fang', ramp: 0, keys: [                                                    // no speed ramp: his keys are timed to the recorded movements, so each must be met on its own time
           { t: 0, x: 9.5, z: 1.4, act: 'off' },
           { t: 2.0, act: 'idle' },
           { t: 2.0, x: 9.5, z: 1.4 },
@@ -133,7 +133,8 @@
           { t: 5.38, x: 3.24, z: -1.65, face: [1.95, -1.61], look: [1.95, .97, -1.61], act: 'move:snatch' }, // runs in and grabs in his stride
           { t: 6.45, x: 2.66, z: -1.65, act: 'idle', arms: { L: 'carry' }, face: [-3.4, -.2], look: [-3.4, 1.4, -.2] },
           { t: 9.1, x: -2.5, z: -.25, face: 'fighter', look: 'fighter', act: 'move:pushed_back' }, // runs into the Fighter's paws
-          { t: 11.0, x: -.49, z: .16, act: 'idle', arms: { L: 'carry' } },                        // thrown back two metres
+          { t: 10.99, x: -.49, z: .16 },
+          { t: 11.0, act: 'idle', arms: { L: 'carry' } },                        // thrown back two metres
           { t: 11.2, act: 'move:throw_down' },                                                   // slams the bag down
           { t: 13.4, act: 'idle', arms: { L: 'hang', R: 'hang' } },
           { t: 13.5, act: 'jacketoff' },                                                         // the jacket changes hands on the cut at 15.71 (cast-market.js J_CUT), lands at 17.3; then arms open
@@ -319,7 +320,7 @@
   // the bag and the reward pass from hand to hand (market-sets.js handover): Mrs. Hazel steps up to the Fighter first, so their
   // hands can meet between them (they stood 1.6 m apart: the bag jumped from his hand to hers)
   scenes.dream_market_reward.actors.hazel.keys.splice(1, 0, { t: .4, x: .55, z: -.25 }, { t: 1.5, x: .02, z: .05 });
-  scenes.dream_market_robbery.actors.fang.ramp = scenes.dream_market_reward.actors.otto.ramp = .2; // Fang runs off with the bag, Otto hurries over (2.1 m/s): a short speed-up keeps them under a jog
+  scenes.dream_market_reward.actors.otto.ramp = .2; // Fang runs off with the bag, Otto hurries over (2.1 m/s): a short speed-up keeps them under a jog
   // The reward line names the price; filled when the scene plays (the price lives in game-domain.js).
   const spokenNinety = { en:'ninety', he:'תשעים', ru:'девяносто' };
   const wordJoiner=L('', 'ב', ''), numberJoiner=L('', 'ב־', '');
