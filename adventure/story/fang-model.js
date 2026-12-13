@@ -12,7 +12,7 @@
   'use strict';
   if (typeof window === 'undefined' || !window.THREE) return;
   const T = THREE, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
-  const URL_ = './assets/models/wolf/wolf_game.glb?v=20261212FANG16', HIDE_LAYER = 31;
+  const URL_ = './assets/models/wolf/wolf_game.glb?v=20261212FANG17', HIDE_LAYER = 31;
   const KEEP = /handbag|held jacket|pouch|medal/i; // props other code hangs on Fang's hands: stay visible
   const file = { state: 'idle', promise: null, doc: null };
   function load() {
@@ -42,7 +42,7 @@
 
   const SH_Y = .5, SH_Z = .25; // the model's shoulders rest higher and 12 cm further back than the game's arm joints: mostly brought onto them, or the guard is out of reach
   const GANG = ['Spine', 'Chest', 'Neck', 'Head', 'ShoulderL', 'ShoulderR'], GANG_FIGHT = .3, GANG_HANDS = .8; // the swagger layer: its share in a bout, and how far free hands follow the rolling shoulders
-  const CYCLE = ['Hips', 'Spine', 'Chest', 'Neck', 'Head', ...['L', 'R'].flatMap(m => ['Shoulder', 'UpperArm', 'Forearm', 'Hand', 'UpLeg', 'LowLeg', 'Foot'].map(n => n + m))], STRIDE = .87, WALK_V = [.25, .6, 1.9, 2.4]; // metres a cycle; walking pace: in from, full from, full to, out at (m/s)
+  const CYCLE = ['Hips', 'Spine', 'Chest', 'Neck', 'Head', ...['L', 'R'].flatMap(m => ['Shoulder', 'UpperArm', 'Forearm', 'Hand', 'UpLeg', 'LowLeg', 'Foot'].map(n => n + m))], STRIDE = .87, WALK_V = [.25, .6, 2.6, 3.2], CADENCE_V = 1.25; // metres a cycle; walking pace: in from, full from, full to, out at (m/s)
   const WRIST = .9; // how far the fist is brought onto the forearm's line (0 = the game's own wrist bend)
   const SCALE = 1.14; // the model against the game's Fang skeleton: arms, trunk and legs are all about 14 % shorter (FangModel.probe().sizes)
   // Small look fixes for the game's films (owner 2026-12-12: "still too dark" in the market): a dark-furred wolf in a black jacket goes to a black
@@ -122,7 +122,7 @@
     for (const m of M.map) setRootQ(m.b, root, JQ(m.jn).multiply(m.base));
     const gs = M.gang?.Gang_Stand, gw = M.gang?.Gang_Walk, gd = M.gd = {}; let bout = false;
     if (gs && gw) {
-      const eng = window.app?.engine; bout = eng?.arena?.rabbit === rig && !!eng.arena.fightView?.match; const now = performance.now() / 1000, dt = now - (M.gt ?? now), wp = root.getWorldPosition(new T.Vector3());
+      const eng = window.app?.engine; bout = eng?.arena?.rabbit === rig && !!eng.arena.fightView?.match; const now = window.__fangClock ?? performance.now() / 1000, dt = now - (M.gt ?? now), wp = root.getWorldPosition(new T.Vector3());
       if (M.gt === undefined) { M.gt = M.wt = now; M.gp = wp.clone(); M.wd = 0; M.step = M.dt = 0; }
       else if (dt > 1e-3) { const d = wp.distanceTo(M.gp) > 1.5 ? 0 : wp.distanceTo(M.gp); M.wd += d; M.step = d; M.dt = dt; M.gp.copy(wp); M.gt = now; // speed over a tenth of a second: the pose can be asked for more than once a frame
         if (now - M.wt >= .1) { const sp = M.wd / (now - M.wt), k = clamp((now - M.wt) * 5, 0, 1); M.spd = (M.spd ?? 0) + (sp - (M.spd ?? 0)) * k; M.walk = (M.walk ?? 0) + (clamp((sp - .25) / .6, 0, 1) - (M.walk ?? 0)) * k; M.wt = now; M.wd = 0; } }
@@ -156,7 +156,7 @@
     if (cy && !bout) { // at walking pace his own cycle takes over, the stride following the ground he covers; a hand that holds something stays where the game put it
       const carrying = M.arms.some(A => holding(rig, M, A.rs)); // with the stolen bag in his fist he runs: that stays the game's run
       const ov = window.__fangGait, v = ov ? ov.speed : carrying ? 0 : (M.spd ?? 0), w = clamp((v - WALK_V[0]) / (WALK_V[1] - WALK_V[0]), 0, 1) * clamp((WALK_V[3] - v) / (WALK_V[3] - WALK_V[2]), 0, 1);
-      M.cw = ov ? w : (M.cw ?? 0) + (w - (M.cw ?? 0)) * clamp((M.dt ?? 0) * 6, 0, 1); M.cph = ov?.phase ?? (((M.cph ?? 0) + (M.step ?? 0) / STRIDE) % 1);
+      M.cw = ov ? w : (M.cw ?? 0) + (w - (M.cw ?? 0)) * clamp((M.dt ?? 0) * 6, 0, 1); M.cph = (((ov?.phase ?? ((M.cph ?? 0) + (M.step ?? 0) / (STRIDE * Math.max(1, v / CADENCE_V)))) % 1) + 1) % 1;
       if (M.cw > .01) { const skip = new Set(); for (const A of M.arms) { if (holding(rig, M, A.rs)) for (const n of ['Shoulder', 'UpperArm', 'Forearm', 'Hand']) skip.add(n + (A.sx > 0 ? 'L' : 'R')); }
         for (const bn in cy.bones) { if (skip.has(bn)) continue; const q = cy.bones[bn], f = M.cph * (q.length - 1), i = Math.floor(f), b = B[bn]; b.quaternion.slerp(q[i].clone().slerp(q[Math.min(i + 1, q.length - 1)], f - i), M.cw * (bn === 'Head' || bn === 'Neck' ? .5 : 1));
           if (bn !== 'Hips') b.position.lerp(R.get(b).p, M.cw); }
