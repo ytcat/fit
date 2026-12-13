@@ -18,7 +18,7 @@ const [out = '/tmp/wolf-film', film = 'dream_market_robbery', times = '2,5,6.2,7
   const frames = async n => { const n0 = await p.evaluate(() => app.engine.renderer.info.render.frame); await p.waitForFunction(([n0, n]) => app.engine.renderer.info.render.frame >= n0 + n, [n0, n]); };
   await p.evaluate(id => { DreamScenes.quality('high'); StoryScenes.play(id, { onDone: () => { }, onBuy: () => true }); }, film);
   await p.waitForFunction(() => DreamScenes.debug && DreamScenes.debug.phase === 'play');
-  const T0 = +(process.env.T0 || 1.5), T1 = +(process.env.T1 || 6.2), FPS = +(process.env.FPS || 15), VIEWS = process.env.FILMONLY ? [] : [['s', 1.35, 4.6], ['f', .45, 4.6]]; let k = 0; const cw = [];
+  const T0 = +(process.env.T0 || 1.5), T1 = +(process.env.T1 || 6.2), FPS = +(process.env.FPS || 15), VIEWS = process.env.FILMONLY ? [] : [['s', 1.35, 4.6], ['f', .45, 4.6]]; let k = 0; const cw = [], tr = [];
   for (let u = Math.max(0, T0 - 1); u < T0; u += .2) { await p.evaluate(u => DreamScenes.seek(u), u); await frames(1); }
   for (let t = T0; t <= T1; t += 1 / FPS) {
     await p.evaluate(t => { window.__fangClock = t; window.__seekT = t; DreamScenes.seek(t); }, t);
@@ -26,7 +26,9 @@ const [out = '/tmp/wolf-film', film = 'dream_market_robbery', times = '2,5,6.2,7
     cw.push(await p.evaluate(() => { const M = StoryCast.rig('fang', app.engine)?.fangModel; return [+(M?.cw ?? 0).toFixed(2), +(M?.spd ?? 0).toFixed(2), +(DreamScenes.debug?.t ?? -1).toFixed(2), +(M?.mw ?? 0).toFixed(2)]; })); for (const [nm, ang, dist] of VIEWS) { const url = await p.evaluate(([ang, dist]) => { const d = DreamScenes.debug, r = app.engine.renderer, f = StoryCast.rig('fang', app.engine), c = d.camera.clone(), o = f.root.getWorldPosition(new THREE.Vector3()), q = f.root.getWorldQuaternion(new THREE.Quaternion()), fw = new THREE.Vector3(0, 0, 1).applyQuaternion(q), a = Math.atan2(fw.x, fw.z) + ang;
       c.fov = 34; c.aspect = r.domElement.width / r.domElement.height; c.updateProjectionMatrix(); c.position.set(o.x + Math.sin(a) * dist, o.y + 1.25, o.z + Math.cos(a) * dist); c.lookAt(o.x, o.y + 1.0, o.z); c.updateMatrixWorld(true); r.render(d.scene, c); return r.domElement.toDataURL('image/jpeg', .9); }, [ang, dist]);
       fs.writeFileSync(path.join(out, `${nm}${String(k).padStart(3, '0')}.jpg`), Buffer.from(url.split(',')[1], 'base64')); }
+    if (process.env.TRACE) { tr.push(await p.evaluate(() => { const M = StoryCast.rig('fang', app.engine)?.fangModel, o = [+(DreamScenes.debug?.t ?? -1).toFixed(3)]; for (const n of ['Hips', 'Head', 'HandL', 'HandR', 'FootL', 'FootR']) { const v = M.B[n].getWorldPosition(new THREE.Vector3()); o.push(+v.x.toFixed(4), +v.y.toFixed(4), +v.z.toFixed(4)); } return o; })); if (process.env.TRACE === 'only') { k++; continue; } }
     await p.screenshot({ path: path.join(out, `v${String(k++).padStart(3, '0')}.png`) });
   }
+  if (process.env.TRACE) fs.writeFileSync(path.join(out, 'trace.json'), JSON.stringify(tr));
   console.log('frames', k, 'cycle', JSON.stringify(cw), errors.length ? errors.slice(0, 3) : 'clean'); await b.close(); server.close();
 })();

@@ -12,7 +12,7 @@
   'use strict';
   if (typeof window === 'undefined' || !window.THREE) return;
   const T = THREE, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
-  const URL_ = './assets/models/wolf/wolf_game.glb?v=20261212FANG22', HIDE_LAYER = 31;
+  const URL_ = './assets/models/wolf/wolf_game.glb?v=20261212FANG23', HIDE_LAYER = 31;
   const KEEP = /handbag|held jacket|pouch|medal/i; // props other code hangs on Fang's hands: stay visible
   const file = { state: 'idle', promise: null, doc: null };
   function load() {
@@ -42,7 +42,7 @@
 
   const SH_Y = .5, SH_Z = .25; // the model's shoulders rest higher and 12 cm further back than the game's arm joints: mostly brought onto them, or the guard is out of reach
   const GANG = ['Spine', 'Chest', 'Neck', 'Head', 'ShoulderL', 'ShoulderR'], GANG_FIGHT = .3, GANG_HANDS = .8; // the swagger layer: its share in a bout, and how far free hands follow the rolling shoulders
-  const MOVE_IN = .16, MOVE_OUT = .3; // seconds a recorded movement takes to come in and to hand back to the game's pose
+  const MOVE_FPS = 30, MOVE_IN = .22, MOVE_OUT = .3; // the recordings are 30 frames a second whatever rate the file was written at; // seconds a recorded movement takes to come in and to hand back to the game's pose
   const CYCLE = ['Hips', 'Spine', 'Chest', 'Neck', 'Head', ...['L', 'R'].flatMap(m => ['Shoulder', 'UpperArm', 'Forearm', 'Hand', 'UpLeg', 'LowLeg', 'Foot'].map(n => n + m))], GAITS = [{ clip: 'Gang_Walk_Cycle', stride: 1.334, band: [.25, .6, 1.5, 1.9], cad: 1.28 }, { clip: 'Gang_Run_Cycle', stride: 1.936, band: [1.5, 1.9, 98, 99], cad: 2.3 }]; // recorded human walk and run (100STYLE motion capture, retargeted in tools/wolf/d2_rig.py): metres a cycle, pace band in/full/full/out (m/s), pace up to which the step length holds
   const WRIST = .9; // how far the fist is brought onto the forearm's line (0 = the game's own wrist bend)
   const SCALE = 1.14; // the model against the game's Fang skeleton: arms, trunk and legs are all about 14 % shorter (FangModel.probe().sizes)
@@ -95,7 +95,7 @@
     // his own walk (Gang_Walk_Cycle, authored in Blender): played on the model when he moves at walking pace, in place of the game's walk
     // one-shot movements from the shared movement library (clips named Move_*): a film key  act: 'move:<name>'  plays one, with its own steps
     M.moves = {}; for (const c of file.doc.animations) { if (!c.name.startsWith('Move_')) continue; const bones = {}; for (const t of c.tracks) { const [bn, prop] = t.name.split('.'); if (prop !== 'quaternion' || !B[bn] || bn === 'Jaw' || bn === 'Bag' || bn.startsWith('Tail')) continue; const q = []; for (let i = 0; i < t.values.length; i += 4) q.push(new T.Quaternion(t.values[i], t.values[i + 1], t.values[i + 2], t.values[i + 3])); bones[bn] = q; }
-      const hp = c.tracks.find(t => t.name === 'Hips.position'), hips = []; if (hp) for (let i = 0; i < hp.values.length; i += 3) hips.push(V(hp.values[i], hp.values[i + 1], hp.values[i + 2])); M.moves[c.name.slice(5).toLowerCase()] = { bones, hips, dur: c.duration }; }
+      const hp = c.tracks.find(t => t.name === 'Hips.position'), hips = []; if (hp) for (let i = 0; i < hp.values.length; i += 3) hips.push(V(hp.values[i], hp.values[i + 1], hp.values[i + 2])); M.moves[c.name.slice(5).toLowerCase()] = { bones, hips, dur: (Math.max(hips.length, ...Object.values(bones).map(q => q.length)) - 1) / MOVE_FPS }; }
     M.cycles = []; for (const g of GAITS) { const c = clip(g.clip); if (!c) continue; const bones = {}; for (const bn of CYCLE) { const t = c.tracks.find(t => t.name === bn + '.quaternion'); if (!t || !B[bn]) continue; const q = []; for (let i = 0; i < t.values.length; i += 4) q.push(new T.Quaternion(t.values[i], t.values[i + 1], t.values[i + 2], t.values[i + 3])); bones[bn] = q; }
       const hp = c.tracks.find(t => t.name === 'Hips.position'), hips = []; if (hp) for (let i = 0; i < hp.values.length; i += 3) hips.push(V(hp.values[i], hp.values[i + 1], hp.values[i + 2])); M.cycles.push({ g, bones, hips, w: 0, ph: 0 }); }
     { const c = clip('Hands_Fist'); for (const [ms] of SIDES) for (const f of FINGERS) { const q = lastQ(c, f + ms); if (q && B[f + ms]) M.fist[f + ms] = q; } }
@@ -170,16 +170,18 @@
     if (mv) M.mvLast = { name: mv.name, t: mv.t, at: clockNow }; else if (M.mvLast && !bout) { const c = M.moves[M.mvLast.name], gone = clockNow - M.mvLast.at; if (gone >= 0 && gone < MOVE_OUT && c) mv = { name: M.mvLast.name, t: Math.max(M.mvLast.t, c.dur) + gone, tail: true }; else M.mvLast = null; } // the film went back to its own pose: the movement lets go over MOVE_OUT
     if (mv) { // a recorded movement takes the whole body; the film moves him along the same path, so only the difference stays on the hips
       const c = M.moves[mv.name], t = Math.max(0, mv.t), w = M.mw = clamp(t / MOVE_IN) * clamp((c.dur + MOVE_OUT - t) / MOVE_OUT), wp = root.getWorldPosition(new T.Vector3());
-      if (!mv.tail && (M.mvName !== mv.name || t < (M.mvT ?? 0) || !M.mvP0)) { M.mvName = mv.name; M.mvP0 = wp.clone(); if (t > .05 && c.hips.length) { const k0 = Math.min(1, t / c.dur) * (c.hips.length - 1), g = c.hips[Math.round(k0)].clone().sub(c.hips[0]); g.y = 0; M.mvP0.sub(g.multiplyScalar(SCALE).applyQuaternion(root.getWorldQuaternion(new T.Quaternion()))); } }
+      if (!mv.tail && (M.mvName !== mv.name || t < (M.mvT ?? 0) || !M.mvP0)) { M.mvName = mv.name; M.mvP0 = wp.clone(); M.mvFrom = M.out && clockNow - M.out.at >= 0 && clockNow - M.out.at < .25 ? M.out : null; if (t > .05 && c.hips.length) { const k0 = Math.min(1, t / c.dur) * (c.hips.length - 1), g = c.hips[Math.round(k0)].clone().sub(c.hips[0]); g.y = 0; M.mvP0.sub(g.multiplyScalar(SCALE).applyQuaternion(root.getWorldQuaternion(new T.Quaternion()))); } }
       M.mvT = t; const f = Math.min(1, t / c.dur), smooth = w * w * (3 - 2 * w);
-      for (const bn in c.bones) { const q = c.bones[bn], x = f * (q.length - 1), i = Math.floor(x), b = B[bn]; b.quaternion.slerp(q[i].clone().slerp(q[Math.min(i + 1, q.length - 1)], x - i), smooth); if (bn !== 'Hips') b.position.lerp(R.get(b).p, smooth); }
-      if (c.hips.length) { const x = f * (c.hips.length - 1), i = Math.floor(x), hp = c.hips[i].clone().lerp(c.hips[Math.min(i + 1, c.hips.length - 1)], x - i), d = wp.sub(M.mvP0).applyQuaternion(root.getWorldQuaternion(new T.Quaternion()).invert()).multiplyScalar(1 / SCALE); hp.x -= d.x; hp.z -= d.z; B.Hips.position.lerp(hp, smooth); }
+      const from = !mv.tail && t < MOVE_IN ? M.mvFrom : null; // a movement comes in from the pose he was actually in (the end of the movement before, a stride), not from the film's standing pose
+      for (const bn in c.bones) { const q = c.bones[bn], x = f * (q.length - 1), i = Math.floor(x), b = B[bn]; if (from?.q[bn]) b.quaternion.copy(from.q[bn]); b.quaternion.slerp(q[i].clone().slerp(q[Math.min(i + 1, q.length - 1)], x - i), smooth); if (bn !== 'Hips') b.position.lerp(R.get(b).p, smooth); }
+      if (c.hips.length) { const x = f * (c.hips.length - 1), i = Math.floor(x), hp = c.hips[i].clone().lerp(c.hips[Math.min(i + 1, c.hips.length - 1)], x - i), d = wp.sub(M.mvP0).applyQuaternion(root.getWorldQuaternion(new T.Quaternion()).invert()).multiplyScalar(1 / SCALE); hp.x -= d.x; hp.z -= d.z; if (from) B.Hips.position.y = from.hy; B.Hips.position.lerp(hp, smooth); }
       M.scene.updateMatrixWorld(true);
       if (mv.at) { const A = M.arms.find(A => A.rs === mv.at.hand), k = clamp(1 - Math.abs(t - mv.at.t) / mv.at.span); // contact: around that moment the hand goes to the given place (world), whatever the performer's reach was
         if (A && k > 0) { const e = k * k * (3 - 2 * k), S = rootP(A.up, root), W = rootP(A.ha, root), tg = root.worldToLocal(V(...mv.at.p)), wr = W.clone().lerp(tg, e), kk = middle(S, wr, A.a, A.b, rootP(A.fo, root), A.last); aim(A.up, root, A.dirUp, kk.E.clone().sub(S)); aim(A.fo, root, A.dirFo, kk.end.clone().sub(kk.E)); M.scene.updateMatrixWorld(true); } }
       for (const A of M.arms) { const r = A.rs; if (!holding(rig, M, r)) continue; // what he holds goes where the recorded hand goes
         const jh = j['hand' + r], qh = rootQ(A.ha, root), hd = A.dirHa.clone().applyQuaternion(qh), p = rootP(A.ha, root).addScaledVector(hd, A.g * 1.3); jh.parent.updateWorldMatrix(true, false); jh.position.copy(jh.parent.worldToLocal(root.localToWorld(p))); setRootQ(jh, root, qh.multiply(A.baseHa.clone().invert())); jh.updateMatrixWorld(true); }
     } else M.mvName = null;
+    { const o = M.out && M.out !== M.mvFrom ? M.out : { q: {} }; for (const bn of CYCLE) if (B[bn]) (o.q[bn] ??= new T.Quaternion()).copy(B[bn].quaternion); o.hy = B.Hips.position.y; o.at = clockNow; M.out = o; }
     if (M.jaw) { const cm = rig.castMouth, a = cm?.lower ? clamp(Math.abs(cm.lower.rotation.x) / (cm.angle || .26)) : 0; B.Jaw.quaternion.copy(R.get(B.Jaw).q).slerp(M.jaw, a * .7); }
     conceal(rig, M); M.scene.updateMatrixWorld(true);
   }

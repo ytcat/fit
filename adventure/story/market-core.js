@@ -127,10 +127,11 @@
         ] },
         fang: { rig: 'fang', keys: [
           { t: 0, x: 9.5, z: 1.4, act: 'off' },
-          { t: 2.2, act: 'idle' },
-          { t: 2.2, x: 9.5, z: 1.4 },
+          { t: 2.0, act: 'idle' },
+          { t: 2.0, x: 9.5, z: 1.4 },
+          { t: 4.62, x: 4.14, z: -1.21 },                                                         // slows to a walk for the last metre
           { t: 5.38, x: 3.24, z: -1.65, face: [1.95, -1.61], look: [1.95, .97, -1.61], act: 'move:snatch' }, // runs in and grabs in his stride
-          { t: 6.45, x: 2.66, z: -1.65, act: 'idle', arms: { L: 'carry' }, face: [-2.5, -.2], look: [-2.5, 1.4, -.2] },
+          { t: 6.45, x: 2.66, z: -1.65, act: 'idle', arms: { L: 'carry' }, face: [-3.4, -.2], look: [-3.4, 1.4, -.2] },
           { t: 9.1, x: -2.5, z: -.25, face: 'fighter', look: 'fighter', act: 'move:pushed_back' }, // runs into the Fighter's paws
           { t: 11.0, x: -.49, z: .16, act: 'idle', arms: { L: 'carry' } },                        // thrown back two metres
           { t: 11.2, act: 'move:throw_down' },                                                   // slams the bag down

@@ -10,7 +10,10 @@
   "lowLeg": "LowLeg.{s}",
   "foot": "Foot.{s}",
   "upperArm": "UpperArm.{s}",
-  "forearm": "Forearm.{s}"
+  "forearm": "Forearm.{s}",
+  "hand": "Hand.{s}",
+  "fingers": "Fingers1.{s}",
+  "thumb": "Thumb1.{s}"
  },
  "foot_spacing": 0.165,
  "sole": [
@@ -52,5 +55,7 @@
    "Thumb1.R",
    "Thumb2.R"
   ]
- }
+ },
+ "wrist_bend_max": 35,
+ "wrist_twist_max": 35
 }

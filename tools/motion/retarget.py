@@ -40,6 +40,10 @@ def retarget(arm, ch, path, stride=1., drop=.015, verbose=True):
     n0 = {}
     for s_ in 'LR':
         u0 = (BL[nm('upperArm', s_)].tail_local - BL[nm('upperArm', s_)].head_local).normalized(); f0 = (BL[nm('forearm', s_)].tail_local - BL[nm('forearm', s_)].head_local).normalized(); n0[s_] = u0.cross(f0).normalized()
+    hands = 'W' in d.files and 'hand' in B; Wr = d['W'] if hands else None; HF = {}
+    for s_, sx in (('L', 1), ('R', -1)):          # the character's own hand at rest: where the fingers point and where the palm faces
+        if not hands: break
+        fd = BL[nm('fingers', s_)].tail_local - BL[nm('hand', s_)].head_local; fa0 = BL[nm('forearm', s_)].tail_local - BL[nm('forearm', s_)].head_local; td = BL[nm('thumb', s_)].tail_local - BL[nm('thumb', s_)].head_local; HF[s_] = (fa0.normalized(), (fd.cross(td) * sx).normalized())   # measured along the forearm: a hand in line with the performer's forearm is the character's hand at rest
     def turn(b, D):
         M = (Matrix(D) @ M3(b)).to_4x4(); M.translation = PB[b].head.copy(); PB[b].matrix = M; up()
     def aim(b, head, d_, n_, nr):
@@ -51,12 +55,19 @@ def retarget(arm, ch, path, stride=1., drop=.015, verbose=True):
         Dh = H[i]; turn(nm('spine'), _half(Dc[i] @ Dp[i].T) @ Dp[i]); turn(nm('chest'), Dc[i]); turn(nm('neck'), _half(Dh @ Dc[i].T) @ Dc[i]); turn(nm('head'), Dh)
         cs = Vector(Dc[i] @ np.array([1., 0, 0])); cdn = Vector(Dc[i] @ np.array([0, 0, -1.]))
         for a_, (s_, sx) in enumerate((('L', 1), ('R', -1))):
-            u = (V(i, 'elbow' + s_) - V(i, 'sh' + s_)).normalized(); f = (V(i, 'wrist' + s_) - V(i, 'elbow' + s_)).normalized(); hang = max(0., min(1., (u.dot(cdn) - .5) / .35))   # the clearance only matters while the arm hangs by the body
+            u = (V(i, 'elbow' + s_) - V(i, 'sh' + s_)).normalized(); f = (V(i, 'wrist' + s_) - V(i, 'elbow' + s_)).normalized(); fsrc = f.copy(); hang = max(0., min(1., (u.dot(cdn) - .5) / .35))   # the clearance only matters while the arm hangs by the body
             lack = ch['arm_clear'] * hang - u.dot(cs) * sx
             if lack > 0: u = (u + cs * sx * lack).normalized()
             lack = ch['forearm_clear'] - f.dot(cs) * sx
             if lack > 0 and hang > 0: f = (f + cs * sx * lack * hang).normalized()
             nn = u.cross(f) + u.cross(Vector(Dc[i] @ np.array([0, -1., 0]))) * .2; aim(nm('upperArm', s_), PB[nm('upperArm', s_)].head.copy(), u, nn, n0[s_]); aim(nm('forearm', s_), PB[nm('forearm', s_)].head.copy(), f, nn, n0[s_])
+            if hands:                               # the hand takes the performer's wrist turn; the forearm carries half of the twist, as a real one does
+                Ft = fsrc.rotation_difference(f).to_matrix() @ Matrix(Wr[i, a_]) @ _fr(Vector((sx, 0, 0)), Vector((0, 0, -1))); bend = Ft.col[0].angle(f); mx = math.radians(ch.get('wrist_bend_max', 35))   # the wrist bend is the performer's against their own forearm, and no more than the character's wrist allows
+                if bend > mx: Ft = Matrix.Rotation(bend - mx, 3, Ft.col[0].cross(f).normalized()) @ Ft
+                pn = Ft.col[1].copy(); fb = nm('forearm', s_); hd = PB[fb].head.copy(); fr0 = (BL[fb].tail_local - BL[fb].head_local).normalized(); tw = (pn - f * pn.dot(f)).length
+                if tw > .3 and (HF[s_][1] - fr0 * HF[s_][1].dot(fr0)).length > .3:
+                    qa = PB[fb].matrix.to_quaternion(); qb = (_fr(f, pn) @ _fr(fr0, HF[s_][1]).inverted() @ M3(fb)).to_quaternion(); T_ = qa.rotation_difference(qb).angle; T_ = min(T_, 2 * math.pi - T_); M = qa.slerp(qb, max(.5, 1 - math.radians(ch.get('wrist_twist_max', 35)) / max(T_, 1e-6)) * min(1., (tw - .3) / .3)).to_matrix().to_4x4(); M.translation = hd; PB[fb].matrix = M; up()
+                hb_ = nm('hand', s_); M = (Ft @ _fr(*HF[s_]).inverted() @ M3(hb_)).to_4x4(); M.translation = PB[hb_].head.copy(); PB[hb_].matrix = M; up()
             h = PB[nm('upLeg', s_)].head.copy(); sh, sk, sa = V(i, 'hip' + s_), V(i, 'knee' + s_), V(i, 'ankle' + s_)
             if loop: an = Vector((sx * WID + k * (sa.x - o[0] - sx * half), hip0.y + k * stride * (sa.y - o[1]), a0.z + k * (sa.z - ankle_h)))
             else: an = Vector((hip0.x + k * (sa.x - o[0]), hip0.y + k * (sa.y - o[1]), a0.z + k * (sa.z - ankle_h)))
