@@ -490,6 +490,15 @@ def mocap_cycle(path, GAIN, DROP=.015):
     for j in range(len(N)): RL[:, j] = Rr.from_rotvec(-w[:, None] * Rr.from_matrix(RL[n, j] @ RL[0, j].T).as_rotvec()[None]).as_matrix() @ RL[:, j]
     sleg = np.linalg.norm(rp[ix('LeftKnee')] - rp[ix('LeftHip')]) + np.linalg.norm(rp[ix('LeftAnkle')] - rp[ix('LeftKnee')]); shalf = abs(rp[ix('LeftAnkle')][0] - rp[ix('RightAnkle')][0]) / 2
     k = (BL['UpLeg.L'].length + BL['LowLeg.L'].length) / sleg; cx, cy = Q[:, ix('Hips'), 0].mean(), Q[:, ix('Hips'), 1].mean(); a0 = BL['Foot.L'].head_local; WID = E('MCWID', .165)
+    # toes and knees: the performer walked a curve and opened one foot far more than the other; both sides get the same mean turn-out and half the swing of it
+    fix = {}
+    for S, sx in (('Left', 1), ('Right', -1)):
+        fw = np.einsum('nij,kj->nik', RL[:, ix(S + 'Ankle')], rest[ix(S + 'Ankle')]) @ np.array([0, -1, 0]); ty = np.arctan2(fw[:, 0] * sx, -fw[:, 1])
+        sh, sk, sa = Q[:, ix(S + 'Hip')], Q[:, ix(S + 'Knee')], Q[:, ix(S + 'Ankle')]; sv = sa - sh; sv /= np.linalg.norm(sv, axis=1)[:, None]; kv = (sk - sh) - sv * ((sk - sh) * sv).sum(1)[:, None]; ky = np.arctan2(kv[:, 0] * sx, -kv[:, 1])
+        fix[S] = (sx, ty, ky)
+    for S in fix:
+        sx, ty, ky = fix[S]; t2 = np.clip(math.radians(E('MCTOE', 8)) + E('MCTOEK', .5) * (ty - ty.mean()), math.radians(-2), math.radians(E('MCTOEMAX', 18))); k2 = np.clip(math.radians(E('MCKNEE', 6)) + .5 * (ky - ky.mean()), math.radians(-4), math.radians(16))
+        fix[S] = (-sx * (ty - t2), -sx * (ky - k2))
     n0 = {}
     for s_ in 'LR': u0 = (BL[f'UpperArm.{s_}'].tail_local - BL[f'UpperArm.{s_}'].head_local).normalized(); f0 = (BL[f'Forearm.{s_}'].tail_local - BL[f'Forearm.{s_}'].head_local).normalized(); n0[s_] = u0.cross(f0).normalized()
     def aimn(name, head, d_, n_, nr):
@@ -506,10 +515,10 @@ def mocap_cycle(path, GAIN, DROP=.015):
             nn = u.cross(f) + u.cross(Vector((0, -1, 0))) * .2; aimn(f'UpperArm.{s_}', PB[f'UpperArm.{s_}'].head.copy(), u, nn, n0[s_]); aimn(f'Forearm.{s_}', PB[f'Forearm.{s_}'].head.copy(), f, nn, n0[s_])
             h = PB[f'UpLeg.{s_}'].head.copy(); L1 = BL[f'UpLeg.{s_}'].length; L2 = BL[f'LowLeg.{s_}'].length; sh, sk, sa = V(S + 'Hip'), V(S + 'Knee'), V(S + 'Ankle')
             an = Vector((sx * WID + k * (sa.x - cx - sx * shalf), BL['Hips'].head_local.y + E('MCYC', 0) + k * GAIN * (sa.y - cy), a0.z + k * (sa.z - rp[ix(S + 'Ankle')][2])))
-            Df = D(S + 'Ankle'); lo = min((Df @ Vector(r_)).z for r_ in ((0, -.32, -a0.z), (0, .10, -a0.z), (sx * .06, -.25, -a0.z), (-sx * .06, -.25, -a0.z))) + an.z
+            Df = Matrix.Rotation(float(fix[S][0][i]), 3, 'Z') @ D(S + 'Ankle'); lo = min((Df @ Vector(r_)).z for r_ in ((0, -.32, -a0.z), (0, .10, -a0.z), (sx * .06, -.25, -a0.z), (-sx * .06, -.25, -a0.z))) + an.z
             if lo < 0: an.z -= lo                                                  # no part of the sole under the ground
             v = an - h; Dl = min(v.length, L1 + L2 - .004); uu = v.normalized(); an = h + uu * Dl
-            sv = (sa - sh).normalized(); kd = (sk - sh) - sv * (sk - sh).dot(sv); kd = kd.normalized() if kd.length > .02 else Vector((0, -1, 0)); kp = (kd - uu * kd.dot(uu)).normalized()
+            sv = (sa - sh).normalized(); kd = (sk - sh) - sv * (sk - sh).dot(sv); kd = Matrix.Rotation(float(fix[S][1][i]), 3, 'Z') @ kd.normalized() if kd.length > .02 else Vector((0, -1, 0)); kp = (kd - uu * kd.dot(uu)).normalized()
             ca = (L1 * L1 + Dl * Dl - L2 * L2) / (2 * L1 * Dl); kn = h + (uu * ca + kp * math.sqrt(max(0, 1 - ca * ca))) * L1; nl_ = kp.cross(uu).normalized()
             _aim(f'UpLeg.{s_}', h, kn - h, nl_); _aim(f'LowLeg.{s_}', kn, an - kn, nl_)
             M = (Df @ _M3(f'Foot.{s_}')).to_4x4(); M.translation = an; PB[f'Foot.{s_}'].matrix = M; bpy.context.view_layer.update()
