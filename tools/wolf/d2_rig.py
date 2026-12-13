@@ -533,8 +533,8 @@ _CH = _json.load(open(os.path.join(MOT, 'characters', 'fang.json')))
 def lib(clipname, stride=1., drop=.015):
     poses, info = _retarget(arm, _CH, os.path.join(MOT, 'clips', clipname + '.npz'), stride, drop); return [(i, take(p, FIST, FIN('L') + FIN('R'))) for i, p in enumerate(poses)]
 write('Gang_Walk_Cycle', lib('walk_heavy', E('MCGAIN', 1.2)))
-write('Gang_Run_Cycle', lib('run_heavy', E('MCRGAIN', 1.4), E('MCRDROP', .02)))
-for _m in ('snatch', 'pushed_back', 'throw_down', 'jacket_off', 'come_on', 'point'): write('Move_' + _m.title(), lib(_m))
+write('Gang_Run_Cycle', lib('run_plain', E('MCRGAIN', .85), E('MCRDROP', .02)))
+for _m in ('snatch', 'pushed_back', 'throw_down', 'jacket_throw', 'come_on', 'point'): write('Move_' + _m.title(), lib(_m))
 write('Gang_Walk', [(f, gwalk(-1 + 2 * f / 20)) for f in range(21)])
 use(None)
 for p_ in PB: p_.rotation_quaternion = Quaternion(); p_.location = Vector()

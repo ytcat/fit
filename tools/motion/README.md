@@ -7,6 +7,10 @@ One recorded human movement, cut once, plays on any character body type. A new o
 3. `clip.py in.npz clips/<name>.npz --t0 --t1 [--loop] [--reverse] [--mirror]`: cut one movement. A loop is closed and its travel removed; a one-shot keeps its steps.
 4. `retarget.py -- character.blend characters/<type>.json out.blend clips/a.npz:ActionName ...`: put clips on a character. Prints foot slip, sole lift and leg stretch per clip and writes `out.motion.json`.
 
+5. `join.py a.npz b.npz out.npz --a0 --a1 --b0 --b1 --blend`: two movements as one take. The second is moved to where the first stands and cross-faded (used for `jacket_throw`: take the jacket off, then throw it down).
+
+Clips added 2026-12-13: `run_plain` (CMU 16_55, a plain run with the arms close to the body; replaces the Heavyset run, which carried the arms wide) and `jacket_throw` (CMU 56_02 take-off joined to the throw). `snatch` and `throw_down` use the performer's own hand (no mirror), so the grab, the carry and the throw are the same hand.
+
 `characters/<type>.json` is the whole description of a body type: bone names, foot spacing, sole outline, toe turn-out, arm clearance, which action gives the finger pose. A character of the same type with other clothes uses the same file.
 
 In the game (Fang today): clips named `Move_*` in the character's model file are played by a film key `act: 'move:<name>'` (`adventure/story/fang-model.js`). The film moves the actor along the clip's own travel; `moveAt` on the scene can pin a hand to a place at a moment (a grab). What he holds follows the recorded hand.
