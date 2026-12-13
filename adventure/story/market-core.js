@@ -120,8 +120,8 @@
           { t: 6.4, look: [2.0, 1.6, -1.6], face: [0, -1] },                                     // "Stop him!"
           { t: 6.55, x: -4.3, z: .75 },
           { t: 8.25, x: -3.4, z: -.2, face: 'fang', look: 'fang' },                              // steps into his way
-          { t: 8.82, arms: { L: 'open', R: 'open' }, lean: .14 },                                // both paws out: stops him with a push
-          { t: 9.5, arms: {}, lean: 0 },
+          { t: 8.97, arms: { L: 'open', R: 'open' }, lean: .14 },                                // both paws out: stops him with a push
+          { t: 9.65, arms: {}, lean: 0 },
           { t: 10.0, arms: { R: 'low' } },                                                       // "The bag stays."
           { t: 11.2, arms: {} }
         ] },
@@ -131,13 +131,13 @@
           { t: 2.2, x: 9.5, z: 1.4 },
           { t: 5.38, x: 3.24, z: -1.65, face: [1.95, -1.61], look: [1.95, .97, -1.61], act: 'move:snatch' }, // runs in and grabs in his stride
           { t: 6.81, x: 2.46, z: -1.65, act: 'idle', arms: { L: 'carry' }, face: [-2.5, -.2], look: [-2.5, 1.4, -.2] },
-          { t: 8.95, x: -2.5, z: -.25, face: 'fighter', look: 'fighter', act: 'move:pushed_back' }, // runs into the Fighter's paws
-          { t: 10.85, x: -.49, z: .16, act: 'idle', arms: { L: 'carry' } },                        // thrown back two metres
+          { t: 9.1, x: -2.5, z: -.25, face: 'fighter', look: 'fighter', act: 'move:pushed_back' }, // runs into the Fighter's paws
+          { t: 11.0, x: -.49, z: .16, act: 'idle', arms: { L: 'carry' } },                        // thrown back two metres
           { t: 11.2, act: 'move:throw_down' },                                                   // slams the bag down
           { t: 13.4, act: 'idle', arms: { L: 'hang', R: 'hang' } },
           { t: 13.5, act: 'jacketoff' },                                                         // the jacket changes hands on the cut at 15.71 (cast-market.js J_CUT), lands at 17.3; then arms open
-          { t: 19.9, act: 'idle', arms: { L: 'hang', R: 'hang' }, lean: .05, look: 'fighter' },
-          { t: 19.95, x: -.49, z: .16 },
+          { t: 19.95, act: 'idle', arms: { L: 'hang', R: 'hang' }, lean: .05, look: 'fighter' },
+          { t: 20.0, x: -.49, z: .16 },
           { t: 21.55, x: -2.3, z: -.2, face: 'fighter', act: 'move:point' },                       // walks up to him: "You don't know who you're messing with."
           { t: 24.35, act: 'idle', arms: { L: 'hang', R: 'hang' }, lean: .05 }
         ] },
