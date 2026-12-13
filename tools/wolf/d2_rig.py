@@ -262,6 +262,8 @@ for name, o in O.items():
         for s_, sg in (('L', 1), ('R', -1)):
             m = ar & (np.sign(C[:, 0]) == sg); k_ = np.where(m, np.clip((tg_ + .03) / .04 + 1, 0, 1), 0); hb_ = [x for x in LOWER(s_) if x != bones.index(f'Forearm.{s_}')]
             mv = W[:, hb_].sum(1) * k_; W[:, hb_] *= (1 - k_)[:, None]; W[:, bones.index(f'Forearm.{s_}')] += mv
+    if DRESS and name == 'Wolf':                              # the fur roll at the nape moves as one soft piece: its lower lip stays an even line over the shirt
+        C = co(o); W = smoothw(o, W, (C[:, 2] > 1.40) & (C[:, 2] < 1.68) & (C[:, 1] > -.02) & (np.abs(C[:, 0]) < .26), int(E('ROLLSM', 10)))
     if name in ('Wolf', 'Wolf_Under'): WB[name] = (co(o), W.copy()); continue
     setw(o, W); print('skinned', name, len(o.data.vertices))
 if True:
@@ -269,6 +271,9 @@ if True:
     def _border(o):
         bm_ = bmesh.new(); bm_.from_mesh(o.data); r = sorted({v.index for e in bm_.edges if e.is_boundary for v in e.verts}); bm_.free(); return np.array(r, int)
     bw, bu = _border(O['Wolf']), _border(O['Wolf_Under']); Pw, Ww = WB['Wolf']; Pu, Wu = WB['Wolf_Under']
+    if DRESS:                                                 # the lower lip of the fur roll at the nape moves with the back under it (it tore into teeth over the shirt when the arms came up)
+        zr_ = (Pw[:, 1] > -.02) & (np.abs(Pw[:, 0]) < .26) & (Pw[:, 2] > 1.40) & (Pw[:, 2] < 1.70); t_ = np.where(zr_, 1 - np.clip((Pw[:, 2] - E('ROLLW0', 1.57)) / E('ROLLWW', .09), 0, 1), 0)[:, None]
+        Ww[:] = Ww * (1 - t_) + Wu[cKDTree(Pu).query(Pw)[1]] * t_; Ww[:] = smoothw(O['Wolf'], Ww, zr_, int(E('ROLLSM2', 8)))
     allP = np.concatenate([Pw[bw], Pu[bu]]); allW = np.concatenate([Ww[bw], Wu[bu]]); tr_ = cKDTree(allP); R_ = E('SEAMR', .02)
     def _eq(P, W, idx):
         for i in idx:

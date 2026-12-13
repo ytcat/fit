@@ -66,7 +66,7 @@ def make_tank():
     from mathutils.bvhtree import BVHTree as _BVH
     bv = _BVH.FromPolygons([v.co.copy() for v in W.data.vertices], [list(p_.vertices) for p_ in W.data.polygons]); bm.normal_update()
     tuck = {v for v in bm.verts if v.co.z > _E('ROLLZ', 1.42) and bv.ray_cast(v.co + v.normal * .002, v.normal, _E('TUCKR', .05))[0] is not None}   # shirt points lying under the fur roll
-    kill = [fc for fc in bm.faces if all(v in tuck for v in fc.verts)]; bmesh.ops.delete(bm, geom=kill, context='FACES'); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    kill = [] if _E('TUCKKEEP', 1) else [fc for fc in bm.faces if all(v in tuck for v in fc.verts)]; bmesh.ops.delete(bm, geom=kill, context='FACES'); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
     tuck = {v for v in tuck if v.is_valid}; print('tank: tucked points', len(tuck), 'hidden faces removed', len(kill))
     bm.normal_update(); T = _E('TANKT', .0045); base = {v: v.co.copy() for v in bm.verts}
     from scipy.spatial import cKDTree as _T0
@@ -74,7 +74,7 @@ def make_tank():
     rimP = np.array([v.co[:] for v in bm.verts if v.is_boundary and v not in tuck]); rk_ = _T0(rimP)   # the outline proper (armholes, neck, hem): the skin stays beside it, so the cloth keeps its full lift there
     def lift_k(c):
         if tk_ is None: return 1.
-        k = _E('TUCKT', .2) + (1 - _E('TUCKT', .2)) * float(_ss(0, _E('TUCKW', .035), tk_.query(c)[0])); return k + (1 - k) * (1 - float(_ss(.02, .035, rk_.query(c)[0])))
+        k = _E('TUCKT', -.8) + (1 - _E('TUCKT', -.8)) * float(_ss(0, _E('TUCKW', .05), tk_.query(c)[0])); return k + (1 - k) * (1 - float(_ss(.02, .035, rk_.query(c)[0])))
     for v in bm.verts: v.co = v.co + v.normal * T * lift_k(v.co[:])   # the straps ride higher: the roll of fur at the nape stays under them
     for _ in range(int(_E('STRAPSM', 0))):                                  # and lie like pulled cloth over it
         mv = {}
@@ -109,7 +109,9 @@ def make_tank():
     from scipy.spatial import cKDTree as _T
     tt = _T(np.concatenate([np.array([v.co[:] for v in x.data.vertices]) for x in (o, und)]))
     for b in (W, U):
-        C = np.array([v.co[:] for v in b.data.vertices]); fb = tank_f(C[:, 0], C[:, 1], C[:, 2]); fb[tt.query(C)[0] > _E('TANKNEAR', .012)] = -1; fb[_T(edgeP).query(C)[0] < _E('TANKEDGE', .014)] = -1
+        C = np.array([v.co[:] for v in b.data.vertices]); fb = tank_f(C[:, 0], C[:, 1], C[:, 2]); nr_ = tt.query(C)[0] <= _E('TANKNEAR', .012); fb[~nr_] = -1
+        if b is U: fb[nr_ & (C[:, 2] > _E('ROLLZ', 1.42)) & (C[:, 1] > _E('ROLLY', -.02))] = 1   # under the fur roll the shirt's own top edge is hidden: all the skin under the cloth goes there
+        fb[_T(edgeP).query(C)[0] < _E('TANKEDGE', .014)] = -1
         if b is W: fb[(C[:, 2] > _E('ROLLZ', 1.42)) & (C[:, 1] > _E('ROLLY', -.02))] = -1   # the fur roll keeps all its skin   # and never right at a cloth edge: the skin there shows   # only where the shirt really lies over it
         g = b.data.attributes.new('gone', 'BOOLEAN', 'FACE'); g.data.foreach_set('value', [all(fb[v] > _E('TANKIN', .02) for v in p.vertices) for p in b.data.polygons])
     return [o, und]
@@ -201,6 +203,14 @@ def make_boots():
     g = W.data.attributes.get('gone') or W.data.attributes.new('gone', 'BOOLEAN', 'FACE'); cur = np.zeros(len(W.data.polygons), bool); g.data.foreach_get('value', cur)
     g.data.foreach_set('value', [bool(cur[p.index]) or all(W.data.vertices[v].co.z < BOOT_TOP - _E('BOOTIN', .035) for v in p.vertices) for p in W.data.polygons])
     return [o]
+def tuck_lip():
+    """The hidden border of the fur roll at the nape is drawn in and up a little: no stray points of it show below the roll's edge on the shirt."""
+    W = bpy.data.objects['Wolf']; bm = bmesh.new(); bm.from_mesh(W.data); n = 0
+    for v in bm.verts:
+        c = v.co
+        if v.is_boundary and c.z > 1.42 and c.z < 1.70 and c.y > .05 and abs(c.x) < .26:
+            d_ = Vector((c.x * .8, c.y - .05, 0)).normalized(); k_ = 1 - float(_ss(_E('LIPX0', .12), _E('LIPX1', .16), abs(c.x))); v.co = c - d_ * _E('LIPIN', .010) * k_ + Vector((0, 0, _E('LIPUP', .006) * k_)); n += 1   # only behind the shirt: at the shoulders this border is in view
+    bm.to_mesh(W.data); bm.free(); print('roll lip tucked', n)
 def weld_seam():
     """Wolf and Wolf_Under were reduced apart: their shared border had cracks (seen at the elbows). Each border point moves onto the other piece's border line."""
     W, U = bpy.data.objects['Wolf'], bpy.data.objects['Wolf_Under']
@@ -309,7 +319,7 @@ def make_fists():
     g.data.foreach_set('value', [bool(cur[p.index]) or all(gl[v] and tA[v] > _E('HANDCUT', .02) for v in p.vertices) for p in W.data.polygons])
     return [o]
 def dress_meshes():
-    smooth_elbows(); smooth_under(); weld_seam(); new = make_tank() + make_boots() + make_fists(); prune_cards()
+    smooth_elbows(); smooth_under(); weld_seam(); tuck_lip(); new = make_tank() + make_boots() + make_fists(); prune_cards()
     for n in ('Wolf_Claws', 'Wolf_FurUnder', 'Wolf_Fur'):   # the fur cards go too (owner 2026-12-12: white dots all over his hair): they never took the light like the coat under them
         if n in bpy.data.objects and os.environ.get('KEEP_' + n) != '1': bpy.data.objects.remove(bpy.data.objects[n])
     return new
