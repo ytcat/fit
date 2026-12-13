@@ -1579,6 +1579,7 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - 2026-12-13: owner asked for a fixed shirt, boots, a natural bag hold, fists, the street fight against the lion and gangster movement, and reported white dots in the hair and wrong hands. Done on `claude/kind-wright-xjli0v`: modelled tank top, boots, gloved fists, fur cards removed, swagger layer. Waiting for the owner's look.
 - 2026-12-13, fourth pass: gangster walk cycle (`Gang_Walk_Cycle`) and shirt back rebuilt under the nape fur. Still to do: owner's look on a phone.
 - 2026-12-13, sixth pass (owner: "what is happening to his legs?"; "make his eyes visible"): walk rebuilt with planted feet and MakeHuman leg weights; open eyes with amber iris modelled into the head. Still to do: owner's look on a phone.
+- 2026-12-13, seventh pass (owner: the walk video is terrible, use an external tool for real human movement): walk and run replaced by recorded human motion (100STYLE motion capture). Still to do: owner's look on a phone.
 
 ### GOTR-0172 — A stalled city map request can leave Continue at 0%
 

@@ -481,7 +481,44 @@ def ikwalk(f):
         n = kd.cross(u).normalized(); _aim(f'UpLeg.{s_}', h, kn - h, n); _aim(f'LowLeg.{s_}', kn, an - kn, n)
         M = (Matrix.Rotation(math.radians(out), 3, 'Z') @ Matrix.Rotation(math.radians(-up), 3, 'X') @ _M3(f'Foot.{s_}')).to_4x4(); M.translation = an; PB[f'Foot.{s_}'].matrix = M; bpy.context.view_layer.update()
     return grab()
-write('Gang_Walk_Cycle', [(f - w0, take(ikwalk(f), FIST, FIN('L') + FIN('R'))) for f in range(w0, w1 + 1)])
+# ---- the walk from recorded human motion (100STYLE motion capture, Ian Mason, CC BY 4.0; one looped cycle cut by tools/wolf/mocap/loop.py).
+#      Pelvis, spine and head copy the performer's turn from the rest pose; arms copy the limb directions; legs are solved so each ankle follows the performer's ankle path scaled to Fang's leg.
+def mocap_cycle(path, GAIN, DROP=.015):
+    from scipy.spatial.transform import Rotation as Rr
+    d = np.load(path); Q = d['Q'].copy(); RL = d['RL'].copy(); N = list(d['names']); ix = N.index; rest = d['rest']; rp = d['restp']; n = len(Q) - 1; w = np.arange(n + 1) / n
+    Q -= w[:, None, None] * (Q[n] - Q[0])[None]                                   # close the loop: the last frame becomes the first
+    for j in range(len(N)): RL[:, j] = Rr.from_rotvec(-w[:, None] * Rr.from_matrix(RL[n, j] @ RL[0, j].T).as_rotvec()[None]).as_matrix() @ RL[:, j]
+    sleg = np.linalg.norm(rp[ix('LeftKnee')] - rp[ix('LeftHip')]) + np.linalg.norm(rp[ix('LeftAnkle')] - rp[ix('LeftKnee')]); shalf = abs(rp[ix('LeftAnkle')][0] - rp[ix('RightAnkle')][0]) / 2
+    k = (BL['UpLeg.L'].length + BL['LowLeg.L'].length) / sleg; cx, cy = Q[:, ix('Hips'), 0].mean(), Q[:, ix('Hips'), 1].mean(); a0 = BL['Foot.L'].head_local; WID = E('MCWID', .165)
+    n0 = {}
+    for s_ in 'LR': u0 = (BL[f'UpperArm.{s_}'].tail_local - BL[f'UpperArm.{s_}'].head_local).normalized(); f0 = (BL[f'Forearm.{s_}'].tail_local - BL[f'Forearm.{s_}'].head_local).normalized(); n0[s_] = u0.cross(f0).normalized()
+    def aimn(name, head, d_, n_, nr):
+        d0 = (BL[name].tail_local - BL[name].head_local).normalized(); M = (_frame(d_, n_) @ _frame(d0, nr).inverted() @ _M3(name)).to_4x4(); M.translation = head; PB[name].matrix = M; bpy.context.view_layer.update()
+    def pose(i):
+        setpose(REST); bpy.context.view_layer.update(); D = lambda nm: Matrix(RL[i, ix(nm)] @ rest[ix(nm)].T); V = lambda nm: Vector(Q[i, ix(nm)])
+        hq = V('Hips'); M = (D('Hips') @ _M3('Hips')).to_4x4(); M.translation = BL['Hips'].head_local + Vector(((hq.x - cx) * k, (hq.y - cy) * k, (hq.z - rp[ix('Hips')][2]) * k - DROP)); PB['Hips'].matrix = M; bpy.context.view_layer.update()
+        for tb, sb in (('Spine', 'Chest2'), ('Chest', 'Chest4'), ('Neck', 'Neck'), ('Head', 'Head')):
+            M = (D(sb) @ _M3(tb)).to_4x4(); M.translation = PB[tb].head.copy(); PB[tb].matrix = M; bpy.context.view_layer.update()
+        for s_, sx, S in (('L', 1, 'Left'), ('R', -1, 'Right')):
+            u = (V(S + 'Elbow') - V(S + 'Shoulder')).normalized(); f = (V(S + 'Wrist') - V(S + 'Elbow')).normalized(); ab = E('MCABD', .30)
+            if u.x * sx < ab: u.x = sx * ab; u.normalize()                         # his chest is wider than the performer's: the upper arm keeps clear of it
+            if f.x * sx < E('MCABDF', -.25): f.x = sx * E('MCABDF', -.25); f.normalize()
+            nn = u.cross(f) + u.cross(Vector((0, -1, 0))) * .2; aimn(f'UpperArm.{s_}', PB[f'UpperArm.{s_}'].head.copy(), u, nn, n0[s_]); aimn(f'Forearm.{s_}', PB[f'Forearm.{s_}'].head.copy(), f, nn, n0[s_])
+            h = PB[f'UpLeg.{s_}'].head.copy(); L1 = BL[f'UpLeg.{s_}'].length; L2 = BL[f'LowLeg.{s_}'].length; sh, sk, sa = V(S + 'Hip'), V(S + 'Knee'), V(S + 'Ankle')
+            an = Vector((sx * WID + k * (sa.x - cx - sx * shalf), BL['Hips'].head_local.y + E('MCYC', 0) + k * GAIN * (sa.y - cy), a0.z + k * (sa.z - rp[ix(S + 'Ankle')][2])))
+            Df = D(S + 'Ankle'); lo = min((Df @ Vector(r_)).z for r_ in ((0, -.32, -a0.z), (0, .10, -a0.z), (sx * .06, -.25, -a0.z), (-sx * .06, -.25, -a0.z))) + an.z
+            if lo < 0: an.z -= lo                                                  # no part of the sole under the ground
+            v = an - h; Dl = min(v.length, L1 + L2 - .004); uu = v.normalized(); an = h + uu * Dl
+            sv = (sa - sh).normalized(); kd = (sk - sh) - sv * (sk - sh).dot(sv); kd = kd.normalized() if kd.length > .02 else Vector((0, -1, 0)); kp = (kd - uu * kd.dot(uu)).normalized()
+            ca = (L1 * L1 + Dl * Dl - L2 * L2) / (2 * L1 * Dl); kn = h + (uu * ca + kp * math.sqrt(max(0, 1 - ca * ca))) * L1; nl_ = kp.cross(uu).normalized()
+            _aim(f'UpLeg.{s_}', h, kn - h, nl_); _aim(f'LowLeg.{s_}', kn, an - kn, nl_)
+            M = (Df @ _M3(f'Foot.{s_}')).to_4x4(); M.translation = an; PB[f'Foot.{s_}'].matrix = M; bpy.context.view_layer.update()
+        return grab()
+    print('mocap walk', os.path.basename(path), 'frames', n, 'scale', round(k, 3), 'stride m', round(float(d['speed']) * n / 30 * k * GAIN, 3), 'speed m/s', round(float(d['speed']) * k * GAIN, 3))
+    return [(i, take(pose(i), FIST, FIN('L') + FIN('R'))) for i in range(n + 1)]
+MCD = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mocap')
+write('Gang_Walk_Cycle', mocap_cycle(os.path.join(MCD, os.environ.get('MOCAP', 'heavy') + '_loop.npz'), E('MCGAIN', 1.2)))
+write('Gang_Run_Cycle', mocap_cycle(os.path.join(MCD, 'heavyrun_loop.npz'), E('MCRGAIN', 1.4), E('MCRDROP', .02)))
 write('Gang_Walk', [(f, gwalk(-1 + 2 * f / 20)) for f in range(21)])
 use(None)
 for p_ in PB: p_.rotation_quaternion = Quaternion(); p_.location = Vector()
