@@ -200,6 +200,7 @@ FIST_GRIP = (_E('GRIPU', .118), _E('GRIPN', -.014), 0.)                         
 def make_fists():
     W = bpy.data.objects['Wolf']; sc = bpy.context.scene; out = []; leather = _mat('wolf_glove', (_E('GLOVEC', .026),) * 3, .42)
     K = _E('FISTK', 1.2); WV = np.array([v.co[:] for v in W.data.vertices]); gl = _attr(W.data, 'm_glove') > .5
+    NEW = WV.copy()
     for sg in (1, -1):
         h, A, N, T = hand_frame(sg); M = np.array([A, N, T]).T; bm = bmesh.new()
         def put(vs, f): 
@@ -223,6 +224,7 @@ def make_fists():
         def ring(t0):
             m = side & (np.abs(tt - t0) < .012); q = WV[m] - h; n = q @ N; w = q @ T; rr = max(n.max() - n.min(), w.max() - w.min()) / 2 + _E('CUFFOUT', .005); return ((n.min() + n.max()) / 2, (w.min() + w.max()) / 2, rr, rr)   # round, so the forearm can roll inside it
         U0, U1 = -_E('CUFFLEN', .045), .03; r0, r1 = ring(U0), ring(0.)
+        mt = side & (tt > -.03) & (tt < .08); ax = h + np.outer(tt[mt], A) + N * r1[0] + T * r1[1]; kk = 1 - _E('STUMPTAPER', .5) * np.clip((tt[mt] + .03) / .05, 0, 1); NEW[mt] = ax + (WV[mt] - ax) * kk[:, None]   # the wrist narrows inside the glove, so it never shows through the leather when the fist turns
         vs = bmesh.ops.create_cone(bm, cap_ends=True, segments=28, radius1=1, radius2=1, depth=1)['verts']
         for v in vs:
             k = v.co.z + .5; R = np.array(r0) * (1 - k) + np.array(r1) * k; v.co = Vector(h + A * (U0 + (U1 - U0) * k) + N * (R[0] + v.co.x * R[2]) + T * (R[1] + v.co.y * R[3]))
@@ -236,6 +238,7 @@ def make_fists():
         bm.to_mesh(me); bm.free(); d = c.modifiers.new('d', 'DECIMATE'); me.calc_loop_triangles(); d.ratio = min(1, _E('FISTTRIS', 3000) / len(me.loop_triangles)); bpy.ops.object.modifier_apply(modifier='d')
         c.data.materials.append(leather); out.append(c)
     _act(out[0], out[1:]); bpy.ops.object.join(); o = bpy.context.object; o.name = 'Wolf_Gloves'; bpy.ops.object.shade_smooth_by_angle(angle=math.radians(70)); o.data.calc_loop_triangles(); print('gloves tris', len(o.data.loop_triangles))
+    W.data.vertices.foreach_set('co', NEW.ravel()); W.data.update()
     g = W.data.attributes.get('gone') or W.data.attributes.new('gone', 'BOOLEAN', 'FACE'); cur = np.zeros(len(W.data.polygons), bool); g.data.foreach_get('value', cur); tA = glove_t(WV)
     g.data.foreach_set('value', [bool(cur[p.index]) or all(gl[v] and tA[v] > _E('HANDCUT', .02) for v in p.vertices) for p in W.data.polygons])
     return [o]
