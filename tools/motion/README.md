@@ -29,7 +29,7 @@ The clips are 30 frames a second. The Blender glTF export writes key times at th
 
 ## Hazel clips
 
-Clips for Mrs. Hazel, a market woman. All are CMU recordings, none mirrored. Times are seconds in the source take.
+Clips for Mrs. Hazel, a market woman. All are CMU recordings. Only `lady_tug` is mirrored. Times are seconds in the source take.
 
 | Clip | Source | Seconds | What it shows |
 | --- | --- | --- | --- |
@@ -39,7 +39,8 @@ Clips for Mrs. Hazel, a market woman. All are CMU recordings, none mirrored. Tim
 | `lady_talk_b` | CMU 80_48 | 2.5 to 6.1 | Arguing. A right-hand jab forward, then a right-hand toss by the head. Ends with the torso turned about 40 degrees. |
 | `lady_call` | CMU 143_25 | 0.2 to 2.3 joined to 4.65 to 5.4 | The left hand goes up and waves, then drops to rest. Joined because the take waves for 4 s. The drop is the 0.3 s blend. |
 | `lady_handover` | CMU 80_06 | 9.0 to 11.6 | Paying. The right hand reaches forward and comes back. Starts and ends with both hands holding a wallet at the chest. |
-| `lady_startle` | CMU 76_03 | 0.55 to 2.0 | From rest, a recoil back and to the side with both hands up. Ends hands up, mid-step. Blend into idle after it. |
+| `lady_startle` | CMU 76_03 | 0.55 to 2.0, joined to `lady_idle` 0 to 0.9 | From rest, a recoil back and to the side with both hands up, then she settles to rest. The settle is a 0.35 s blend, and the feet draw together in it. |
 | `lady_guarded` | CMU 80_06 | 11.8 to 14.6 | The head turns over the shoulder while the right hand goes to the back pocket, then she settles to rest. Starts with both hands at the chest. |
-
-No honest source was found for `lady_offer`, `lady_tug` or `lady_reach_after`.
+| `lady_tug` | CMU 19_03 mirrored, 0.7 to 2.45, joined to CMU 113_01 5.05 to 6.3 | Her left arm is pulled out to her left. She braces with a wide stance, leans away and is dragged a step to her left-front. Then the pull lets go in a 0.15 s blend, she backs off two steps and stands. The backing-off is a calm backward walk, not a flailing stumble. |
+| `lady_offer` | CMU 80_27, 1.8 to 4.3, joined to `lady_idle` 0 to 0.7 | From rest, the right hand picks something up at waist height, raises it forward to chest height and holds it about 0.5 s. The left hand comes forward at belly height too. The return to rest is the 0.4 s blend. |
+| `lady_reach_after` | `lady_idle` 0 to 0.5, CMU 23_04 0 to 1.55, then `lady_idle` 0 to 0.6 | From rest, a step forward with the right arm reaching out at shoulder height, held about 0.6 s while the body turns about 30 degrees, then the arm drops to rest. The drop is the 0.35 s blend. |
