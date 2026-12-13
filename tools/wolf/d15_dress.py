@@ -221,7 +221,7 @@ def make_fists():
         # cuff: a short gauntlet round the wrist, a little wider than the forearm it sits on, with a rolled edge
         tt = (WV - h) @ A; side = (np.sign(WV[:, 0]) == sg) & (WV[:, 2] < 1.2) & (np.abs(WV[:, 0]) > .3)
         def ring(t0):
-            m = side & (np.abs(tt - t0) < .012); q = WV[m] - h; n = q @ N; w = q @ T; return ((n.min() + n.max()) / 2, (w.min() + w.max()) / 2, (n.max() - n.min()) / 2 + _E('CUFFOUT', .008), (w.max() - w.min()) / 2 + _E('CUFFOUT', .008))
+            m = side & (np.abs(tt - t0) < .012); q = WV[m] - h; n = q @ N; w = q @ T; rr = max(n.max() - n.min(), w.max() - w.min()) / 2 + _E('CUFFOUT', .005); return ((n.min() + n.max()) / 2, (w.min() + w.max()) / 2, rr, rr)   # round, so the forearm can roll inside it
         U0, U1 = -_E('CUFFLEN', .045), .03; r0, r1 = ring(U0), ring(0.)
         vs = bmesh.ops.create_cone(bm, cap_ends=True, segments=28, radius1=1, radius2=1, depth=1)['verts']
         for v in vs:
@@ -237,7 +237,7 @@ def make_fists():
         c.data.materials.append(leather); out.append(c)
     _act(out[0], out[1:]); bpy.ops.object.join(); o = bpy.context.object; o.name = 'Wolf_Gloves'; bpy.ops.object.shade_smooth_by_angle(angle=math.radians(70)); o.data.calc_loop_triangles(); print('gloves tris', len(o.data.loop_triangles))
     g = W.data.attributes.get('gone') or W.data.attributes.new('gone', 'BOOLEAN', 'FACE'); cur = np.zeros(len(W.data.polygons), bool); g.data.foreach_get('value', cur); tA = glove_t(WV)
-    g.data.foreach_set('value', [bool(cur[p.index]) or all(gl[v] and tA[v] > _E('HANDCUT', .0) for v in p.vertices) for p in W.data.polygons])
+    g.data.foreach_set('value', [bool(cur[p.index]) or all(gl[v] and tA[v] > _E('HANDCUT', .02) for v in p.vertices) for p in W.data.polygons])
     return [o]
 def dress_meshes():
     smooth_elbows(); weld_seam(); new = make_tank() + make_boots() + make_fists(); prune_cards()

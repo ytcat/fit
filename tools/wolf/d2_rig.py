@@ -60,7 +60,7 @@ if os.environ.get('GRADE', '1') == '1':
             def _vy(ob): a_ = np.zeros(len(ob.data.vertices) * 3); ob.data.vertices.foreach_get('co', a_); return a_.reshape(-1, 3)[:, 1]
             def _vz(ob): a_ = np.zeros(len(ob.data.vertices) * 3); ob.data.vertices.foreach_get('co', a_); return a_.reshape(-1, 3)[:, 2]
             _dk = np.asarray(_I.fromarray(((c.max(-1) < .2) * 255).astype(np.uint8)).filter(_F.GaussianBlur(float(os.environ.get('GLVR', '10'))))).astype(np.float32) / 255
-            gm = _rast(lambda ob: _va(ob, 'm_glove') > .5, 9) * _ss(.3, .45, _dk)               # gloves: the labelled part that is leather (the label runs up the forearm fur)
+            gm = _rast(lambda ob: _va(ob, 'm_glove') > .5, 9) * _ss(.3, .45, _dk) * (0 if DRESS else 1)               # gloves: the labelled part that is leather (the label runs up the forearm fur)
             fm = _rast(lambda ob: ((_vz(ob) > 1.14) | (_va(ob, 'm_arm') > .5)) & (_va(ob, 'm_head') < .5)) * (1 - gm) if DRESS else 0 * hm   # fur above the belt: the old painted shirt, cracks and dark patches go
             _mz = MAZ - float(os.environ.get('THROATZ', '.05')); tm = _rast(lambda ob: (_va(ob, 'm_head') > .5) & ((_vz(ob) < _mz) | ((_vy(ob) > float(os.environ.get('THROATY', '-.13'))) & (_vz(ob) < MAZ + .02))), 3) if DRESS else 0 * hm   # under the jaw: fur, no dark patch
             mx0 = c.max(-1); sat0 = (mx0 - c.min(-1)) / (mx0 + 1e-4); grey = sat0 < .2
@@ -257,18 +257,37 @@ for name, o in O.items():
     if name in ('Wolf_Fur', 'Wolf_FurUnder', 'Wolf_Chain', 'Wolf_Claws', 'Wolf_Buckle', 'Wolf_JacketMetal'):
         lab = pieces(o); k = lab.max() + 1; S = np.zeros((k, len(bones))); np.add.at(S, lab, W); cnt = np.bincount(lab, minlength=k)[:, None]; W = (S / cnt)[lab]
     if name == 'Wolf_Buckle': W[:] = 0; W[:, bones.index('Hips')] = 1
-    if name in ('Wolf', 'Wolf_Under'): WB[name] = (co(o), W.copy())
+    if DRESS and name == 'Wolf':                              # the wrist stump inside the glove cuff follows the forearm only (the fist is its own stiff piece)
+        C = co(o); tg_ = glove_t(C); ar = (attr(o, 'm_arm') > .5) | (attr(o, 'm_glove') > .5)
+        for s_, sg in (('L', 1), ('R', -1)):
+            m = ar & (np.sign(C[:, 0]) == sg); k_ = np.where(m, np.clip((tg_ + .03) / .04 + 1, 0, 1), 0); hb_ = [x for x in LOWER(s_) if x != bones.index(f'Forearm.{s_}')]
+            mv = W[:, hb_].sum(1) * k_; W[:, hb_] *= (1 - k_)[:, None]; W[:, bones.index(f'Forearm.{s_}')] += mv
+    if name in ('Wolf', 'Wolf_Under'): WB[name] = (co(o), W.copy()); continue
     setw(o, W); print('skinned', name, len(o.data.vertices))
+if True:
+    # Wolf and Wolf_Under meet along a border (armpits, neck, wrists): both sides get the same weights there, or the border opens when the arms move
+    def _border(o):
+        bm_ = bmesh.new(); bm_.from_mesh(o.data); r = sorted({v.index for e in bm_.edges if e.is_boundary for v in e.verts}); bm_.free(); return np.array(r, int)
+    bw, bu = _border(O['Wolf']), _border(O['Wolf_Under']); Pw, Ww = WB['Wolf']; Pu, Wu = WB['Wolf_Under']
+    allP = np.concatenate([Pw[bw], Pu[bu]]); allW = np.concatenate([Ww[bw], Wu[bu]]); tr_ = cKDTree(allP); R_ = E('SEAMR', .02)
+    def _eq(P, W, idx):
+        for i in idx:
+            nb = tr_.query_ball_point(P[i], R_)
+            if len(nb) > 1: g_ = np.exp(-(np.linalg.norm(allP[nb] - P[i], axis=1) / (R_ * .5)) ** 2); W[i] = (allW[nb] * g_[:, None]).sum(0) / g_.sum()
+    _eq(Pw, Ww, bw); _eq(Pu, Wu, bu)
+    for n_ in ('Wolf', 'Wolf_Under'): setw(O[n_], WB[n_][1]); print('skinned', n_, len(O[n_].data.vertices))
 if DRESS:
     BC = np.concatenate([WB['Wolf'][0], WB['Wolf_Under'][0]]); BW_ = np.concatenate([WB['Wolf'][1], WB['Wolf_Under'][1]]); bt_ = cKDTree(BC)
     for name in ('Wolf_Tank', 'Wolf_TankUnder', 'Wolf_Boots', 'Wolf_Gloves'):
-        o = O[name]; C = co(o); dd, ii = bt_.query(C, k=4); w_ = 1 / np.maximum(dd, 1e-4) ** 2; W = (BW_[ii] * w_[..., None]).sum(1) / w_.sum(1)[:, None]
+        o = O[name]; C = co(o); dd, ii = bt_.query(C, k=4)
+        if name.startswith('Wolf_Tank'): dd = dd[:, :1]; ii = ii[:, :1]   # the shirt moves exactly like the skin point it was cut from
+        w_ = 1 / np.maximum(dd, 1e-4) ** 2; W = (BW_[ii] * w_[..., None]).sum(1) / w_.sum(1)[:, None]
         if name == 'Wolf_Boots':                                # the foot of the boot is stiff: it follows the Foot bone; the shaft blends up to the shin
             for s_, sg in (('L', 1), ('R', -1)):
                 m = np.sign(C[:, 0]) == sg; t = (1 - np.clip((C[:, 2] - E('BOOTSTIFF0', .13)) / E('BOOTSTIFFW', .10), 0, 1)) * m; ft = bones.index(f'Foot.{s_}')
                 W = W * (1 - t)[:, None]; W[:, ft] += t
         if name == 'Wolf_Gloves':                               # the fist is one stiff piece on the Hand bone; the cuff bends with the forearm under it
-            tg_ = glove_t(C); t = np.clip((tg_ + E('CUFFBL0', .02)) / E('CUFFBLW', .04), 0, 1)
+            tg_ = glove_t(C); t = np.clip((tg_ + E('CUFFBL0', .3)) / E('CUFFBLW', .04), 0, 1)
             for s_, sg in (('L', 1), ('R', -1)):
                 m = (np.sign(C[:, 0]) == sg) * t; W = W * (1 - m)[:, None]; W[:, bones.index(f'Hand.{s_}')] += m
         setw(o, W); print('skinned', name, len(o.data.vertices))
