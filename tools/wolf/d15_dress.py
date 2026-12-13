@@ -140,7 +140,7 @@ def make_boots():
         for v in bm.verts:
             v.co.z -= zmin                                                    # stands on the ground
             h = Vector((v.normal.x, v.normal.y, 0)); h = h.normalized() if h.length > 1e-4 else h
-            if v.co.z < SZ + 1e-4: v.co += h * _E('WELT', .009); u_ = (v.co.y - y0_) / LB; v.co.z = (_E('ARCH', 0.) * max(0, 1 - abs(u_ - .62) / .12) ** .5 if v.co.z < .014 else v.co.z)   # sole: flat under the ball and the heel, cut away under the arch so the heel stands out; a welt round the edge
+            if v.co.z < SZ + 1e-4: v.co += h * (_E('WELT', .009) + (_E('HEELOUT', .006) if (v.co.y - y0_) / LB > .7 else -_E('ARCHIN', .005) if (v.co.y - y0_) / LB > .5 else 0)); u_ = (v.co.y - y0_) / LB; v.co.z = (_E('ARCH', 0.) * max(0, 1 - abs(u_ - .62) / .12) ** .5 if v.co.z < .014 else v.co.z)   # sole: flat under the ball and the heel, cut away under the arch so the heel stands out; a welt round the edge
             elif v.co.z > BOOT_TOP - .03: v.co += h * .004 * (1 - abs(v.co.z - (BOOT_TOP - .012)) / .03)   # collar
         bm.to_mesh(me); bm.free(); me.update()
         me.materials.append(leather); me.materials.append(sole)
@@ -149,6 +149,12 @@ def make_boots():
         # laces: crossed over the instep and up the front of the shaft, laid on the boot's own surface
         C = np.array([v.co[:] for v in me.vertices]); sh = C[C[:, 2] > .22]; xc = float(np.median(sh[:, 0])); LW = _E('LACEW', .03)
         zt = BOOT_TOP - _E('STRAPDZ', .055); out.append(_band(C, 2, zt, .015, .005, leather))                                     # buckled strap under the collar
+        def back(zv):
+            m = (np.abs(C[:, 0] - xc) < .016) & (np.abs(C[:, 2] - zv) < .016); return Vector((xc, float(C[m, 1].max()) + .0015, zv)) if m.any() else None
+        pts = [q for q in (back(z) for z in np.arange(SZ + .012, BOOT_TOP - .035, .03)) if q]                                       # piping up the back seam
+        cu = bpy.data.curves.new('pipe', 'CURVE'); cu.dimensions = '3D'; sp = cu.splines.new('NURBS'); sp.points.add(len(pts) - 1); sp.use_endpoint_u = True; sp.order_u = 3
+        for i, q in enumerate(pts): sp.points[i].co = (*q, 1)
+        cu.bevel_depth = .0045; cu.bevel_resolution = 1; cu.resolution_u = 3; po = bpy.data.objects.new('pipe', cu); sc.collection.objects.link(po); _act(po); bpy.ops.object.convert(target='MESH'); po = bpy.context.object; bpy.ops.object.shade_smooth(); po.data.materials.append(leather); out.append(po)
         for zb in (zt,):
             mz = np.abs(C[:, 2] - zb) < .014; xo = float((C[mz, 0] * sg).max()) * sg; ymid = float(C[mz & (np.abs(C[:, 0] - xo) < .02), 1].mean())
             bpy.ops.mesh.primitive_torus_add(major_segments=4, minor_segments=6, major_radius=.019, minor_radius=.0038, location=(xo + sg * .006, ymid, zb), rotation=(math.radians(45), math.radians(90), 0)); bk = bpy.context.object; bk.data.materials.append(steel); out.append(bk)
@@ -212,10 +218,12 @@ def smooth_elbows():
         for _ in range(int(_E('ELBSM', 5))): bmesh.ops.smooth_vert(bm, verts=vs, factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
         bm.to_mesh(o.data); bm.free(); o.data.update(); print('elbow band relaxed', n, len(vs))
 def smooth_under():
-    """The skin under the jacket (shoulders, armpits, upper arms, chest sides) was never meant to be seen and is lumpy: relaxed, keeping its borders."""
-    o = bpy.data.objects['Wolf_Under']; bm = bmesh.new(); bm.from_mesh(o.data); vs = [v for v in bm.verts if not v.is_boundary and not any(w.is_boundary for e in v.link_edges for w in e.verts)]
-    for _ in range(int(_E('UNDSM', 6))): bmesh.ops.smooth_vert(bm, verts=vs, factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
-    bm.to_mesh(o.data); bm.free(); o.data.update(); print('under skin relaxed', len(vs))
+    """The skin under the jacket (shoulders, armpits, upper arms, chest sides) was never meant to be seen and is lumpy, with small torn flaps: relaxed, keeping its borders. The forearms get the same."""
+    for n, rounds in (('Wolf_Under', int(_E('UNDSM', 14))), ('Wolf', int(_E('ARMSM', 8)))):
+        o = bpy.data.objects[n]; bm = bmesh.new(); bm.from_mesh(o.data); arm = _attr(o.data, 'm_arm') > .5; head = _attr(o.data, 'm_head') > .5
+        vs = [v for v in bm.verts if not v.is_boundary and not any(w.is_boundary for e in v.link_edges for w in e.verts) and (n == 'Wolf_Under' or (arm[v.index] and not head[v.index]))]
+        for _ in range(rounds): bmesh.ops.smooth_vert(bm, verts=vs, factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+        bm.to_mesh(o.data); bm.free(); o.data.update(); print('skin relaxed', n, len(vs))
 # ---- gloved fists (owner 2026-12-12: "something is very wrong with his hands ... design him with fists on")
 # The sculpt's hands were fused mittens that crumpled when the fingers closed. Each hand is now a modelled fist in a leather glove:
 # back of the hand, four fingers folded at the knuckles, the thumb across them, and a gauntlet cuff grown from the old forearm glove.
