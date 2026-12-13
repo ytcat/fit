@@ -86,8 +86,36 @@ assert.ok(body.classList.contains('ringside-layout'));const drawer=get('training
 e.isPlaying=true;get('openTrainingDrawer').click();assert.ok(drawer.open);assert.equal(e.isPlaying,false,'choosing equipment must pause the active scene');document.querySelector('[data-equipment="rope"]').click();assert.equal(drawer.open,false);assert.equal(e.isPlaying,true);ctx.ringsideLayout.paint();assert.equal(get('compactControlMode').hidden,false);
 get('openTrainingDrawer').click();get('ropeExercise').value='left_leg';get('ropeExercise').onchange();assert.equal(e.ropeDrill,'left_leg');assert.equal(e.arena.mode,'rope');assert.equal(drawer.open,false);assert.equal(e.isPlaying,true);
 e.isPlaying=false;get('openTrainingDrawer').click();drawer.close();assert.equal(e.isPlaying,false,'drawer must preserve an intentionally paused scene');
-get('openTrainingDrawer').click();document.querySelector('[data-equipment="pads"]').click();ctx.ringsideLayout.paint();assert.equal(get('compactControlMode').hidden,false);get('compactControlMode').click();assert.ok(e.player.enabled);get('compactControlMode').click();assert.ok(!e.player.enabled);get('fullBoxingControls').checked=true;get('fullBoxingControls').onchange();assert.equal(body.dataset.fullControls,'true');
+get('openTrainingDrawer').click();document.querySelector('[data-equipment="pads"]').click();get('watchMode').click();ctx.ringsideLayout.paint();assert.equal(get('compactControlMode').hidden,false);get('compactControlMode').click();assert.ok(e.player.enabled);get('compactControlMode').click();assert.ok(!e.player.enabled);get('fullBoxingControls').checked=true;get('fullBoxingControls').onchange();assert.equal(body.dataset.fullControls,'true');
 const compactIds=body.querySelectorAll('[id]').map(n=>n.id);assert.equal(new Set(compactIds).size,compactIds.length);assert.equal(document.querySelectorAll('#playBtn').length,1);assert.equal(document.querySelectorAll('#startTraining').length,1);
 console.log('PASS larger-ring layout: existing controls moved once, accessible training drawer, pause preservation, mixed and four focused rope exercise choices and compact/full play controls');
+
+const station=mode=>document.querySelector('[data-equipment="'+mode+'"]').click(),pad=get('manualControls');
+get('playMode').click();
+station('rope');
+assert.equal(e.player.enabled,false,'initial rope assisted cadence remains unchanged');
+assert.equal(pad.hidden,true);
+station('heavy');
+assert.ok(e.player.enabled&&!pad.hidden,'the implicit rope Auto must not hide controls at the boxing station');
+get('watchMode').click();
+station('rope');station('dummy');
+assert.equal(e.player.enabled,false,'an explicit Auto before rope must still be Auto afterward');
+assert.equal(pad.hidden,true);
+get('playMode').click();
+station('rope');get('watchMode').click();station('pads');
+assert.equal(e.player.enabled,false,'an explicit Watch in rope cancels restoration');
+get('playMode').click();
+station('rope');get('compactControlMode').click();
+assert.ok(e.player.enabled&&!pad.hidden,'Play while in rope reveals its dedicated control');
+assert.ok(pad.querySelector('[data-input-move="rope_boost"]'));
+station('rope');
+assert.ok(e.player.enabled,'reselecting the same rope station must not undo explicit Play');
+station('none');
+assert.ok(e.player.enabled&&!pad.hidden,'explicit Play in rope remains Play in shadowboxing');
+station('rope');e.player.setEnabled(false);ctx.trainingControls.chooseTarget('fight');
+assert.equal(e.player.enabled,false,'do not override the fight entry\'s explicit Watch decision');
+station('heavy');
+assert.equal(e.player.enabled,false,'the rope auto marker must not survive switching to a fight');
+console.log('PASS rope temporary Auto and explicitly selected Player/Watch across boxing stations');
 
 })().catch(error=>{console.error(error);process.exitCode=1;});

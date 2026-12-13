@@ -58,14 +58,21 @@ fs.mkdirSync(out,{recursive:true});
      const e=app.engine,v=e.arena.fightView,m=v.match;
      while(!m.storyFinale||m.phaseTime+1e-7<time)v.step();
      v.firstBrickCamera();
+     window.fighterPad?.paint(true); // same touch-pad teardown as the live cinematic
+     const classicTabs=[...document.querySelectorAll('.manual-pages button')].filter(button=>{
+      if(!button.getClientRects().length)return false;
+      for(let el=button;el;el=el.parentElement)if(getComputedStyle(el).visibility==='hidden')return false;
+      return true;
+     }).map(button=>button.dataset.inputPage);
      window.qaDraw=true;e.renderer.render(e.scene,e.camera);window.qaDraw=false;
      const {fallen,striker}=m.storyFinale,coach=v.coaches[fallen],foe=v.coaches[striker],H=coach.joints.head;
      const head=H.getWorldPosition(new THREE.Vector3()),hand=foe.joints.handR.getWorldPosition(new THREE.Vector3()),
        jaw=H.localToWorld(new THREE.Vector3(0,-.015,.18)),glove=foe.root.localToWorld(new THREE.Vector3(...foe.metrics.gloves[1].knuckles));
      return {image:e.renderer.domElement.toDataURL('image/jpeg',.91),eyeLocal:v.gymFight.set.group.worldToLocal(e.camera.position.clone()).toArray(),name:time,phase:m.phase,camera:[e.camera.position.toArray(),e.camera.fov],head:head.y,contact:glove.distanceTo(jaw),
-       hand:hand.y,screen:[head,coach.joints.footL.getWorldPosition(new THREE.Vector3())].map(x=>x.project(e.camera).toArray()),lowest:SundayPunch.skinLowest(coach,2),hit:!!m.storyFinale.landed,article:document.querySelector('.first-brick-film .sp-film.on')!=null};
+       hand:hand.y,classicTabs,screen:[head,coach.joints.footL.getWorldPosition(new THREE.Vector3())].map(x=>x.project(e.camera).toArray()),lowest:SundayPunch.skinLowest(coach,2),hit:!!m.storyFinale.landed,article:document.querySelector('.first-brick-film .sp-film.on')!=null};
     },time);
     assert.equal(frame.phase,'story-finale');
+    assert.deepEqual(frame.classicTabs,[],'classic control tabs must stay outside Brick’s cinematic');
     assert.ok(frame.lowest>=-.012,JSON.stringify(frame));
     assert.ok(frame.article);
     assert.ok(frame.screen.every(([x,y])=>Math.abs(x)<.94&&Math.abs(y)<.91),JSON.stringify(frame));

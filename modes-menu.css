@@ -28,7 +28,8 @@
 body.gm-on .ringside-toolbar{display:none!important}
 /* a short row beside the modes button, in the band above the fighters' heads (never down the side, where fighters move) */
 .gm-edge{position:absolute;top:0;right:calc(100% + 6px);display:flex;flex-direction:row-reverse;gap:6px}
-.gm-edge[hidden],.gm-tool[hidden]{display:none}
+.gm-fab[hidden],.gm-edge[hidden],.gm-tool[hidden]{display:none}
+body.gm-fight-hud #playBtn{display:none!important}
 .gm-tool{box-sizing:border-box;width:var(--gr-control-h,44px);height:var(--gr-control-h,44px);padding:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;font:700 11px/1 inherit;font-family:inherit;color:var(--gr-text,#f3f6fb);background:color-mix(in srgb,var(--gr-surface-2,#1a2230) 78%,transparent);border:1px solid var(--gr-border,#2b364a);-webkit-tap-highlight-color:transparent;touch-action:manipulation;overflow:hidden;white-space:nowrap}
 .gm-tool:focus-visible{outline:2px solid var(--gr-info,#3b82f6);outline-offset:2px}
 .gm-tool:disabled{opacity:.45;cursor:default}

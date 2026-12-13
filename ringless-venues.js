@@ -62,7 +62,17 @@
  }
  // final: the story has moved on from this bout (an after-film, a story scene, the next drill): give every rig back its own
  // gear and outfit now, and never dress this finished bout again, even while its set stays on screen behind the story.
- function release(engine, final = false) { const view = engine?.arena?.fightView; if (!view) return; if (final) view.ringlessDone = true; if (view.ringless) uninstall(view); }
+ function release(engine, final = false) {
+  const view = engine?.arena?.fightView;
+  if (!view) return;
+  if (final) {
+   view.ringlessDone = true;
+   // The story reuses the cached Rourke rig. Remove the fight-only graft
+   // before uninstall replaces the wrapped fight disposer, not on the next screen.
+   view.rourkeCombatVisual?.detach?.();
+  }
+  if (view.ringless) uninstall(view);
+ }
  const api = Object.freeze({ ids: Object.freeze(Object.keys(PLACES)), isRingless, outfitFor, install, uninstall, enforce, sync, release });
  if (typeof module !== 'undefined') module.exports = api;
  if (typeof window !== 'undefined') window.RinglessVenues = api;

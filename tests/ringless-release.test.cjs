@@ -6,7 +6,6 @@ const assert = require('assert'), fs = require('fs'), path = require('path');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const R = read('ringless-venues.js');
 assert.match(R, /view\.gymFight \|\| view\.ringlessDone\) return false/, 'a released bout is never dressed again');
-assert.match(R, /function release\(engine, final = false\) \{ const view = engine\?\.arena\?\.fightView; if \(!view\) return; if \(final\) view\.ringlessDone = true; if \(view\.ringless\) uninstall\(view\); \}/);
 assert.match(read('adventure/oldtown.js'), /RinglessVenues\?\.release\(window\.app\?\.engine, true\);[^\n]*\n\s*const S = window\.StoryScenes;\n\s*if \(d\.after && res\?\.ok/, 'story fight end releases the bout');
 for (const f of ['adventure/story/story-scenes.js', 'adventure/story/dream-scenes.js'])
   assert.match(read(f), /function play\(id, opts = \{\}\) \{\n\s*window\.RinglessVenues\?\.release\(window\.app\?\.engine, true\);/, f + ' releases the bout before a scene');
@@ -25,5 +24,31 @@ const RV = require('../ringless-venues.js');
   assert.strictEqual(RV.install(view, 'street'), false); assert.strictEqual(glove.visible, true, 'not dressed again behind the story');
   const next = { ring: { visible: true }, referee: { root: { visible: true } }, coaches: { lion: rig }, dispose() { } };
   assert.strictEqual(RV.install(next, 'street'), true, 'the next street bout is dressed as usual');
+}
+// The Docks film reuses the fight's Rourke rig. Detach the fight-only
+// donor while its disposal wrapper is still mounted, before the film poses it.
+{
+  const baseDispose = () => {};
+  const view = { ring: { visible: true }, referee: { root: { visible: true } }, coaches: {}, dispose: baseDispose };
+  const engine = { arena: { fightView: view } };
+  assert.equal(RV.install(view, 'docks'), true);
+  const ringlessDispose = view.dispose;
+  let detached = 0;
+  const graftDispose = view.dispose = () => view.rourkeCombatVisual?.detach();
+  view.rourkeCombatVisual = { detach() {
+    detached++;
+    assert.equal(view.ringless.id, 'docks');
+    assert.equal(view.dispose, graftDispose);
+    view.dispose = ringlessDispose;
+    view.rourkeCombatVisual = null;
+  } };
+  RV.release(engine, true);
+  assert.equal(detached, 1);
+  assert.equal(view.rourkeCombatVisual, null);
+  assert.equal(view.dispose, baseDispose);
+  assert.equal(view.ringless, null);
+  assert.equal(view.ringlessDone, true);
+  RV.release(engine, true);
+  assert.equal(detached, 1);
 }
 console.log('ringless-release: ok');

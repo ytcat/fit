@@ -60,9 +60,20 @@
    d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);return d;
   }
   function chooseTarget(mode){
-   if(e.targetMode!==mode)e.career?.finish();
+   const previous=e.targetMode,enteringRope=mode==='rope'&&previous!=='rope';
+   const leavingRope=previous==='rope'&&mode!=='rope';
+   const restoreManual=leavingRope&&mode!=='fight'&&e.resumeManualAfterRope;
+   if(previous!==mode)e.career?.finish();
+   if(leavingRope)e.resumeManualAfterRope=false;
    e.targetMode=mode;
-   if(['rope','pads'].includes(mode)){e.animTime=0;e.isPlaying=true;e.technique='guard';if(mode==='rope')e.player?.setEnabled(false);}
+   if(['rope','pads'].includes(mode)){e.animTime=0;e.isPlaying=true;e.technique='guard';}
+   // The rope station starts in assisted cadence by default, not a new
+   // permanent Watch preference for boxing. Re-selecting rope keeps the
+   // in-station preference and its dedicated boost control.
+   if(enteringRope){
+    e.resumeManualAfterRope=!!e.player?.enabled;
+    if(e.resumeManualAfterRope)e.player.setEnabled(false);
+   }
 
    if(mode!=='fight'&&e.technique==='fight'){app.drillIdx=0;app.renderDrill();}
    if(mode!=='rabbit'&&e.technique==='random'){app.drillIdx=0;app.renderDrill();}
@@ -75,7 +86,9 @@
    if(mode==='rabbit'&&!hasDefence){
     app.drillIdx=BOXING_ROUTINES.list.findIndex(r=>r.id==='sparring_flow');app.renderDrill();
    }
-   e.arena?.setTarget(mode);paint();window.manualControls?.paint(true);window.dispatchEvent?.(new Event('resize'));
+   e.arena?.setTarget(mode);
+   if(restoreManual&&!e.player?.enabled)e.player?.setEnabled(true);
+   paint();window.manualControls?.paint(true);window.dispatchEvent?.(new Event('resize'));
   }
   function activateRandom(){
    chooseTarget('rabbit');e.randomSeed=Math.floor(Math.random()*4294967295);e.technique='random';e.animTime=0;e.isPlaying=true;paint();

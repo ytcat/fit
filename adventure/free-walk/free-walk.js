@@ -23,7 +23,7 @@
  * World: metres, x east, z south, y up. */
 (() => {
   'use strict';
-  const MAP_SRC = './adventure/gloryland-map.js?v=20261211CH1INTEGRATED1';
+  const MAP_SRC = './adventure/gloryland-map.js?v=20261213FAIRWALL1';
   const Core = () => window.FreeWalkCore;
   const STORY_IDS = ['bruno', 'market_stall', 'otto', 'docks_quay', 'kai_tent'];
   const PLACE_IDS = ['oldtown', 'market', 'docks', 'downtown', 'neon', 'dome', 'hill', 'tech', 'fair', 'cove', 'fort'];
@@ -472,7 +472,10 @@
         R.shopOpen=false;R.keys.clear();R.last.guide=-1;place(true);shop.hidden=!atOtto();
         if(!shop.hidden)shop.focus({preventScroll:true});
       };
-      try{if(!game().openOttoShop(leave))leave();}catch(error){console.warn('Otto Boxing Shop',error);game()?.close?.();leave();}
+      try{
+        if(game().openOttoShop(leave))R.mystery?.markOttoVisited?.();
+        else leave();
+      }catch(error){console.warn('Otto Boxing Shop',error);game()?.close?.();leave();}
     }
     shop.onclick=enterOtto;R.updateOtto=()=>{shop.hidden=!atOtto();};
     const storyActionLabel = () => opts.summary?.label() || (opts.fromGymFight ? window.StoryFlow?.copy?.[lang()]?.cont : '') || t('storyReturn');
@@ -1424,6 +1427,7 @@
     if (R.walk?.step === tk.step) { R.walkDone = true; arrive(tk.step, R.s); }
     R.launched = tk.step;
     if(tk.step==='market_robber')window.gotrBoot?.checkpoint?.('market-entry');
+    if(tk.step==='buy_heavy_bag')window.gotrBoot?.checkpoint?.('otto-entry');
     if(tk.step==='docks_fight'||tk.step==='advanced_training')window.gotrBoot?.checkpoint?.(tk.step==='docks_fight'?'docks-entry':'advanced-entry');
     setTimeout(() => { if (run === R) close(how, tk); }, 0);
     return true;
