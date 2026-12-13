@@ -1576,6 +1576,7 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **What changed** New `assets/models/wolf/wolf_game.glb` (5.7 MB, 36 joints, 39 clips): charcoal wolf, tank top, two gold chains, gloves, brown leather trousers, claws; biker jacket as a second look; opening jaw with teeth and tongue; handbag on its own bone; new clips `Shove`, `Snatch_Bag`, `Hold_Bag`, `Run_Bag` next to Talk, Roar, Run and the boxing set. Notes and node names: `assets/models/wolf/wolf_game.md`. Build scripts: `tools/wolf/`.
 - **Evidence** `qa/wolf-glb/shots.cjs` in the game's three.js: no page errors, two looks, 18 poses, 5 views, all viewed; sheets `assets/models/wolf/checks/fang_game_*.jpg`.
 - **Open** Wiring into the game (Fang in scenes is still the code-built rig in `adventure/story/cast-market.js`): owner decision. No blink. Jacket sleeves show more muscle than the sheet.
+- 2026-12-13: owner asked for a fixed shirt, boots, a natural bag hold, fists, the street fight against the lion and gangster movement, and reported white dots in the hair and wrong hands. Done on `claude/kind-wright-xjli0v`: modelled tank top, boots, gloved fists, fur cards removed, swagger layer. Waiting for the owner's look.
 
 ### GOTR-0172 — A stalled city map request can leave Continue at 0%
 

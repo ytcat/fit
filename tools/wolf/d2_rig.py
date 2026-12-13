@@ -386,6 +386,25 @@ r0, r1 = frames('Run'); RN = r1 - r0
 def runpose(f):
     R = sample('Run', frame=f); return take(take(R, nl(R, CARRY, E('RUNARM', .55)), ARM('R')), FIST, FIN('R'))
 write('Run_Bag', [(f - r0, runpose(f)) for f in range(r0, r1 + 1)], bag=lambda f: math.radians(14) * math.sin(f / RN * 4 * math.pi + .6))
+# --- how he carries himself: a layer the game adds on top of its own poses (trunk, neck, head, shoulders only) -------------------------
+def turned(P, rots):
+    """rots: {bone: (lean forward, lean to his left, turn to his left)} in degrees, in armature space, parents first."""
+    setpose(P)
+    for b in CEN + ['Shoulder.L', 'Shoulder.R']:
+        if b not in rots: continue
+        pb = PB[b]; M0 = pb.matrix.copy(); h = M0.to_translation(); pt, rl, yw = (math.radians(v) for v in rots[b])
+        pb.matrix = Matrix.Translation(h) @ Matrix.Rotation(yw, 4, 'Z') @ Matrix.Rotation(rl, 4, 'Y') @ Matrix.Rotation(pt, 4, 'X') @ Matrix.Translation(-h) @ M0; bpy.context.view_layer.update()
+    return grab()
+GN = int(E('GANGN', 120)); S_ = lambda f, k=1., ph=0.: math.sin(2 * math.pi * k * f / GN + ph)
+def gstand(f):   # weight on one hip, chest out, chin up, head cocked, shoulders rolled forward; slow breath and a lazy sway
+    return turned(REST, {'Spine': (-3 + .6 * S_(f, 2), 3.5 + 1.5 * S_(f), -3), 'Chest': (-4 + 1.4 * S_(f, 2, .6), -2.5 - 1. * S_(f), 7 + 2 * S_(f, 1, .8)),
+                         'Neck': (7, 0, 0), 'Head': (2 + 1.5 * S_(f, 2, 1.), 8 + 2.5 * S_(f, 1, .5), -6 + 3 * S_(f, 1, 2.)),
+                         'Shoulder.L': (7 + 1.5 * S_(f, 2), 0, 0), 'Shoulder.R': (7 + 1.5 * S_(f, 2), 0, 0)})
+write('Gang_Stand', [(f, gstand(f)) for f in range(GN + 1)])
+def gwalk(k):    # k = -1 .. 1: which leg is in front. The chest rolls and turns into each step, the head stays on its target, the shoulders pump
+    return turned(REST, {'Spine': (-2, 4 * k, 5 * k), 'Chest': (-4, 5 * k, 10 * k), 'Neck': (6, 0, 0), 'Head': (2, 5 - 4 * k, -11 * k),
+                         'Shoulder.L': (6 + 9 * k, 0, 0), 'Shoulder.R': (6 - 9 * k, 0, 0)})
+write('Gang_Walk', [(f, gwalk(-1 + 2 * f / 20)) for f in range(21)])
 use(None)
 for p_ in PB: p_.rotation_quaternion = Quaternion(); p_.location = Vector()
 sc.frame_set(0)

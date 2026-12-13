@@ -12,7 +12,7 @@
   'use strict';
   if (typeof window === 'undefined' || !window.THREE) return;
   const T = THREE, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
-  const URL_ = './assets/models/wolf/wolf_game.glb?v=20261212FANG12', HIDE_LAYER = 31;
+  const URL_ = './assets/models/wolf/wolf_game.glb?v=20261212FANG13', HIDE_LAYER = 31;
   const KEEP = /handbag|held jacket|pouch|medal/i; // props other code hangs on Fang's hands: stay visible
   const file = { state: 'idle', promise: null, doc: null };
   function load() {
@@ -41,6 +41,7 @@
   const FINGERS = ['Fingers1', 'Fingers2', 'Fingers3', 'Thumb1', 'Thumb2'];
 
   const SH_Y = .5, SH_Z = .25; // the model's shoulders rest higher and 12 cm further back than the game's arm joints: mostly brought onto them, or the guard is out of reach
+  const GANG = ['Spine', 'Chest', 'Neck', 'Head', 'ShoulderL', 'ShoulderR'], GANG_FIGHT = .3, GANG_HANDS = .8; // the swagger layer: its share in a bout, and how far free hands follow the rolling shoulders
   const WRIST = .9; // how far the fist is brought onto the forearm's line (0 = the game's own wrist bend)
   const SCALE = 1.14; // the model against the game's Fang skeleton: arms, trunk and legs are all about 14 % shorter (FangModel.probe().sizes)
   // Small look fixes for the game's films (owner 2026-12-12: "still too dark" in the market): a dark-furred wolf in a black jacket goes to a black
@@ -86,6 +87,8 @@
     // fist and open jaw: read from the model's own clips (Hands_Fist, Roar)
     const clip = name => file.doc.animations.find(c => c.name === name);
     const lastQ = (c, bone) => { const t = c?.tracks.find(t => t.name === bone + '.quaternion'), r = rest.get(B[bone])?.q; if (!t || !r) return null; let best = null, ang = -1; for (let i = 0; i < t.values.length; i += 4) { const q = new T.Quaternion(t.values[i], t.values[i + 1], t.values[i + 2], t.values[i + 3]), a = q.angleTo(r); if (a > ang) { ang = a; best = q; } } return best; }; // the most closed key
+    // how he carries himself (Gang_Stand: a slow loop; Gang_Walk: first key = right leg in front, last key = left leg in front), as offsets from the rest pose
+    M.gang = {}; for (const nm of ['Gang_Stand', 'Gang_Walk']) { const c = clip(nm), bones = {}; if (!c) continue; for (const bn of GANG) { const t = c.tracks.find(t => t.name === bn + '.quaternion'), r = rest.get(B[bn])?.q; if (!t || !r) continue; const ri = r.clone().invert(), q = []; for (let i = 0; i < t.values.length; i += 4) q.push(ri.clone().multiply(new T.Quaternion(t.values[i], t.values[i + 1], t.values[i + 2], t.values[i + 3]))); bones[bn] = q; } M.gang[nm] = { bones, dur: c.duration }; }
     { const c = clip('Hands_Fist'); for (const [ms] of SIDES) for (const f of FINGERS) { const q = lastQ(c, f + ms); if (q && B[f + ms]) M.fist[f + ms] = q; } }
     { const t = clip('Roar')?.tracks.find(t => t.name === 'Jaw.quaternion'), r = rest.get(B.Jaw).q; let best = null, ang = 0; if (t) for (let i = 0; i < t.values.length; i += 4) { const q = new T.Quaternion(t.values[i], t.values[i + 1], t.values[i + 2], t.values[i + 3]), a = q.angleTo(r); if (a > ang) { ang = a; best = q; } } M.jaw = best; }
     const bag = scene.getObjectByName('Wolf_Bag'); if (bag) bag.visible = false; // the films carry Hazel's own handbag
@@ -110,14 +113,24 @@
     const JQ = n => rootQ(j[n], root), JP = n => rootP(j[n], root);
     B.Hips.position.copy(JP('hips').add(M.hipsOff)).multiplyScalar(1 / SCALE); // the armature node sits at the root origin, unrotated
     for (const m of M.map) setRootQ(m.b, root, JQ(m.jn).multiply(m.base));
+    const gs = M.gang?.Gang_Stand, gw = M.gang?.Gang_Walk, gd = M.gd = {}; let bout = false;
+    if (gs && gw) {
+      const eng = window.app?.engine; bout = eng?.arena?.rabbit === rig && !!eng.arena.fightView?.match; const now = performance.now() / 1000, dt = now - (M.gt ?? now), wp = root.getWorldPosition(new T.Vector3());
+      if (dt > 1e-3 || M.gt === undefined) { const sp = M.gp && dt > 1e-3 ? wp.distanceTo(M.gp) / Math.max(dt, .016) : 0; M.walk = (M.walk ?? 0) + (clamp((sp - .25) / .6, 0, 1) - (M.walk ?? 0)) * clamp(dt * 6, 0, 1); (M.gp ??= new T.Vector3()).copy(wp); M.gt = now; }
+      const amt = bout ? GANG_FIGHT : 1, step = clamp((JP('footL').z - JP('footR').z) / .45, -1, 1), ID = new T.Quaternion();
+      for (const A of M.arms) if (A.sh) A.g0 = rootP(A.sh, root);
+      for (const bn of GANG) { const qs = gs.bones[bn], qw = gw.bones[bn]; if (!qs || !qw) continue; const f = (now / gs.dur % 1) * (qs.length - 1), i = Math.floor(f), d = qs[i].clone().slerp(qs[Math.min(i + 1, qs.length - 1)], f - i);
+        d.slerp(qw[0].clone().slerp(qw[qw.length - 1], (step + 1) / 2), M.walk); gd[bn] = ID.clone().slerp(d, amt); if (!bn.startsWith('Shoulder')) B[bn].quaternion.multiply(gd[bn]); }
+      for (const A of M.arms) if (A.sh) A.gsh = rootP(A.sh, root).sub(A.g0);
+    }
     for (const A of M.arms) {
       const r = A.rs; A.fo.position.copy(R.get(A.fo).p); A.ha.position.copy(R.get(A.ha).p);
-      if (A.sh) { A.sh.quaternion.copy(R.get(A.sh).q); A.up.position.copy(R.get(A.up).p); const s0 = rootP(A.sh, root), to = JP('arm' + r).add(A.shOff).sub(s0), k = clamp(to.length() / A.shLen, .8, 1.25); aim(A.sh, root, A.dirSh, to); A.up.position.multiplyScalar(k); }
+      if (A.sh) { A.sh.quaternion.copy(R.get(A.sh).q); A.up.position.copy(R.get(A.up).p); const s0 = rootP(A.sh, root), to = JP('arm' + r).add(A.shOff).sub(s0), k = clamp(to.length() / A.shLen, .8, 1.25); aim(A.sh, root, A.dirSh, to); const d = gd['Shoulder' + (A.sx > 0 ? 'L' : 'R')]; if (d) A.sh.quaternion.multiply(d); A.up.position.multiplyScalar(k); }
       setRootQ(A.up, root, JQ('arm' + r).multiply(A.baseUp)); setRootQ(A.fo, root, JQ('elbow' + r).multiply(A.baseFo));
       const qh0 = JQ('hand' + r).multiply(A.baseHa), hd0 = A.dirHa.clone().applyQuaternion(qh0), S = rootP(A.up, root), hold = rig.pawHold?.[r], held = !!(hold && hold.visible && hold.parent), hint = JP('elbow' + r).add(S).sub(JP('arm' + r));
       let fd = JP('hand' + r).sub(JP('elbow' + r)).normalize(), k, qh;
       for (let n = 0; n < 2; n++) { // a closed fist carries on the line of the model's own forearm: the game's wrist bend is mostly taken out (second pass: the forearm as it was just solved)
-        const hd = hd0.clone().lerp(fd, WRIST).normalize(), wrist = JP('hand' + r).addScaledVector(hd, -A.g * (held ? 1.3 : 1)); // a held handle runs through the grip, a little further along the fist than its middle
+        const hd = hd0.clone().lerp(fd, WRIST).normalize(), wrist = JP('hand' + r).addScaledVector(hd, -A.g * (held ? 1.3 : 1)); if (A.gsh && !held && !bout) wrist.addScaledVector(A.gsh, GANG_HANDS); // a held handle runs through the grip, a little further along the fist than its middle
         qh = new T.Quaternion().setFromUnitVectors(hd0, hd).multiply(qh0); k = middle(S, wrist, A.a, A.b, hint, A.last); fd = k.end.clone().sub(k.E).normalize();
       }
       A.fo.position.copy(R.get(A.fo).p).multiplyScalar(k.s); A.ha.position.copy(R.get(A.ha).p).multiplyScalar(k.s);

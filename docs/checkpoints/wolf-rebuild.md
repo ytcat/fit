@@ -29,3 +29,15 @@ low. All viewed. A stretch test in Blender (edges more than 4x longer than at re
 1. WIRED (2026-12-12, owner: "1 yes"): `adventure/story/fang-model.js` puts this model on Fang's game rig in the story films and the street fight (the old code-built body is hidden, `window.__fangModelOff = true` brings it back). The model follows the rig's joints: scale 1.14 to the game skeleton, collar bones onto the game's arm joints, two-bone solve for arms and legs, fists in the fight look, jaw from the film's talk call. Face and neck fur lifted to the body grey (owner: "face so dark ... same color like his body"). Checks: `qa/wolf-glb/film.cjs` (market robbery film, `TALK=1`, `CLOSE=1`), `qa/wolf-glb/fight.cjs` (`PAIR=1` shows the old Fang in the same frame), `FangModel.probe(rig)`; pictures `assets/models/wolf/checks/fang_in_game_*.jpg`; node tests story-cast-market, fang-head, dream-market-films, market-handbag-drop, dream-scenes, offline-version-match pass. Not checked: knockdown in the fight, other films with Fang, phones (the old body is still computed, so the frame cost went up). Version not bumped.
 2. No blink or eye morphs.
 3. Jacket sleeves show more arm muscle than the sheet; the jacket stretches under the armpit when both arms go up.
+
+## Dressed and fighting (2026-12-13)
+
+Night of 2026-12-13 (owner: fix the shirt, add boots, hold the bag naturally, fists, fight the lion on the street, gangster movement; white dots in the hair; hands wrong):
+- Shirt: a real modelled tank top (`Wolf_Tank`, `Wolf_TankUnder`), cut from the body surface in `tools/wolf/d15_dress.py`; the old painted shirt is graded to fur.
+- Boots: modelled laced boots with a sole (`Wolf_Boots`); the bare feet under them are removed.
+- Hands: each is a modelled closed fist in a leather glove with a round cuff (`Wolf_Gloves`). The whole glove is one stiff piece on the Hand bone. Do not blend the cuff between Hand and Forearm: the game rolls those two bones differently and the cuff gets wrung like a candy wrapper. The wrist under the cuff is tapered and painted fur.
+- White dots: all fur cards (`Wolf_Fur`, `Wolf_FurUnder`) and the claws are removed.
+- Elbow gashes were bad normal-map texels; the map is cleaned at build (`NRMFIX`).
+- Game side (`adventure/story/fang-model.js`): the fist is kept on the line of the model's own forearm (`WRIST .9`, two passes); new swagger layer from the clips `Gang_Stand` (slow loop) and `Gang_Walk` (first key right leg in front, last key left leg in front), added on Spine, Chest, Neck, Head and both Shoulders, 30 % in a bout; free hands follow the shoulders, a hand holding a prop does not.
+- Checked in the real game: `qa/wolf-glb/fight.cjs` (times or moments p/h/d/w; wrist and armpit close views), `qa/wolf-glb/film.cjs` (`HANDS=1`, `CLOSE=1`). Tests story-cast-market, fang-head, dream-market-films, market-handbag-drop, dream-scenes, offline-version-match pass.
+- Limits: the market film is in shade, so he reads dark there; boots are plain from behind; swagger is a layer on the game's poses, not new walk cycles; armpit surface is lumpy in close-up; not tried on a real phone.
