@@ -290,6 +290,37 @@ async function seed(rematch){
     }
     assert.deepEqual(errors,[]);results.push({kase,...state});log(kase,'stayed in gym; next opened real delivery');await p.close();continue;
    }
+   if(rematch&&!won){
+    const result=p.locator('dialog.sf-gym-clean-hud[data-gym-prompt=brick][open]');
+    await result.waitFor({state:'visible',timeout:75000});
+    const saved=()=>p.evaluate(()=>{
+     const e=app.engine,r=AdventureOldTown.run,g=ringfighterGame.store.game();
+     return {titleMenu:!!document.querySelector('.first-menu[open]'),street:FreeWalk.playing,map:ringfighterGame.modalTab,
+      profile:ringfighterGame.store.current().id,coins:ringfighterGame.store.wallet().coins,
+      post:g.adventure.bosses.brick??null,step:StoryFlow.state(g,1).current?.id,
+      first:g.adventure.story.firstBrick,wage:g.ledger.filter(x=>x.rule==='job-pay-v1').length,
+      sameBout:r?.view===e.arena.fightView,brickMounted:!!e.arena.castOpponent?.root?.parent,
+      result:e.arena.fightView?.match?.result?.winner};
+    });
+    const ret=await saved();
+    assert.deepEqual({titleMenu:ret.titleMenu,street:ret.street,map:ret.map,profile:ret.profile,step:ret.step,
+     first:ret.first,wage:ret.wage,sameBout:ret.sameBout,brickMounted:ret.brickMounted,wins:ret.post?.wins,losses:ret.post?.losses},
+     {titleMenu:false,street:false,map:null,profile:pre.profile,step:'brick',first:'lost',wage:1,sameBout:true,brickMounted:true,wins:0,losses:1});
+    assert.ok(ret.result,'show the actual completed result, not an idle arena');
+    assert.deepEqual(await p.evaluate(()=>window.qaBrickReturnAttempts??[]),[],'a rematch loss must not start the City renderer');
+    if(mode!=='logic')await p.screenshot({path:path.join(out,kase+'-gym-verdict.png')});
+    await p.evaluate(()=>{window.qaPreviousRematch=app.engine.arena.fightView;});
+    await result.locator('.sf-beat-main').tap();
+    const retry=p.locator('dialog.sf-gym-clean-hud[data-gym-prompt=brick][open] .sf-beat-main');
+    await retry.tap();
+    await wait(()=>AdventureOldTown.run?.view===app.engine.arena.fightView&&app.engine.arena.fightView!==window.qaPreviousRematch&&!!app.engine.arena.fightView?.gymFight?.ring);
+    const replay=await saved();
+    assert.equal(replay.profile,ret.profile);assert.equal(replay.coins,ret.coins);assert.deepEqual(replay.post,ret.post);
+    assert.equal(replay.street,false);assert.equal(replay.titleMenu,false);assert.equal(replay.map,null);
+    assert.ok(replay.brickMounted,'Brick remains visible on the retry');
+    assert.deepEqual(errors,[]);
+    results.push({kase,...ret,retry:true});log(kase,'same-profile loss and trusted retry stayed in the gym');await p.close();continue;
+   }
    if(fallback){
     await wait(()=>!!document.querySelector('#sfBeat .sf-beat-main'));
     assert.ok(!(await p.locator('.first-menu[open], .game-home[open]').count()));
