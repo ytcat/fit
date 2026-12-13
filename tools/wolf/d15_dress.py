@@ -87,9 +87,30 @@ def make_tank():
         C = np.array([v.co[:] for v in b.data.vertices]); fb = tank_f(C[:, 0], C[:, 1], C[:, 2]); fb[tt.query(C)[0] > _E('TANKNEAR', .012)] = -1   # only where the shirt really lies over it
         g = b.data.attributes.new('gone', 'BOOLEAN', 'FACE'); g.data.foreach_set('value', [all(fb[v] > _E('TANKIN', .02) for v in p.vertices) for p in b.data.polygons])
     return [o, und]
+def _band(C, ax, pos, half, off, mat, floor=None, zmax=9.):
+    """A raised strap or seam round the boot at coordinate `pos` on axis `ax`, laid on the boot's own outline there."""
+    o1, o2 = [i for i in range(3) if i != ax]; P = C[(np.abs(C[:, ax] - pos) < .014) & (C[:, 2] < zmax)]; c1 = (P[:, o1].min() + P[:, o1].max()) / 2; c2 = (P[:, o2].min() + P[:, o2].max()) / 2
+    ang = np.arctan2(P[:, o2] - c2, P[:, o1] - c1); r = np.hypot(P[:, o1] - c1, P[:, o2] - c2); NB = 40; R = np.full(NB, np.nan); A_ = (np.arange(NB) + .5) * 2 * np.pi / NB - np.pi
+    for b in range(NB):
+        d = np.abs((ang - A_[b] + np.pi) % (2 * np.pi) - np.pi); m = d < 2 * np.pi / NB
+        if m.any(): R[b] = r[m].max()
+    ok = ~np.isnan(R); R = np.interp(np.arange(NB), np.concatenate([np.where(ok)[0] - NB, np.where(ok)[0], np.where(ok)[0] + NB]), np.tile(R[ok], 3)); R = (np.roll(R, 1) + R * 2 + np.roll(R, -1)) / 4
+    bm = bmesh.new(); rings = []
+    for dp, of in ((-half, -.002), (-half * .7, off), (half * .7, off), (half, -.002)):
+        ring = []
+        for b in range(NB):
+            q = [0., 0., 0.]; q[ax] = pos + dp; q[o1] = c1 + (R[b] + of) * math.cos(A_[b]); q[o2] = c2 + (R[b] + of) * math.sin(A_[b])
+            if floor is not None: q[2] = max(q[2], floor)
+            ring.append(bm.verts.new(q))
+        rings.append(ring)
+    for ra, rb in zip(rings, rings[1:]):
+        for b in range(NB): bm.faces.new((ra[b], ra[(b + 1) % NB], rb[(b + 1) % NB], rb[b]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); me = bpy.data.meshes.new('band'); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new('band', me); bpy.context.scene.collection.objects.link(o); me.materials.append(mat)
+    for p_ in me.polygons: p_.use_smooth = True
+    return o
 def make_boots():
     W = bpy.data.objects['Wolf']; sc = bpy.context.scene; out = []
-    leather = _mat('boot_leather', (_E('BOOTC', .022),) * 3, .38); sole = _mat('boot_sole', (.045, .04, .036), .85); lace = _mat('boot_lace', (.16, .13, .10), .7); INF = _E('BOOTINF', .013)
+    leather = _mat('boot_leather', (_E('BOOTC', .022),) * 3, .38); sole = _mat('boot_sole', (.075, .066, .058), .9); steel = bpy.data.materials.get('steel') or _mat('steel', (.55, .55, .58), .3, 1.); lace = _mat('boot_lace', (.16, .13, .10), .7); INF = _E('BOOTINF', .013)
     for sg in (1, -1):
         c = _copy(W, 'bt'); me = c.data; bm = bmesh.new(); bm.from_mesh(me)
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if not all(v.co.z < BOOT_TOP + .08 and v.co.x * sg > 0 for v in f.verts)], context='FACES')
@@ -113,11 +134,13 @@ def make_boots():
         for _ in range(int(_E('BOOTSM', 6))): bmesh.ops.smooth_vert(bm, verts=bm.verts[:], factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
         bm.to_mesh(me); bm.free()
         d = c.modifiers.new('d', 'DECIMATE'); me.calc_loop_triangles(); d.ratio = min(1, _E('BOOTTRIS', 2600) / len(me.loop_triangles)); bpy.ops.object.modifier_apply(modifier='d'); me = c.data
-        bm = bmesh.new(); bm.from_mesh(me); bm.normal_update(); SZ = _E('SOLEZ', .034); zmin = min(v.co.z for v in bm.verts)
+        bm = bmesh.new(); bm.from_mesh(me); bm.normal_update(); SZ = _E('SOLEZ', .04); zmin = min(v.co.z for v in bm.verts)
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, zmin + SZ), plane_no=(0, 0, 1)); bm.normal_update()   # a level line where the sole meets the leather
+        ys = [v.co.y for v in bm.verts]; y0_, y1_ = min(ys), max(ys); LB = y1_ - y0_
         for v in bm.verts:
             v.co.z -= zmin                                                    # stands on the ground
             h = Vector((v.normal.x, v.normal.y, 0)); h = h.normalized() if h.length > 1e-4 else h
-            if v.co.z < SZ: v.co += h * _E('WELT', .006); v.co.z = 0 if v.co.z < .014 else v.co.z      # sole: flat under, a welt round the edge
+            if v.co.z < SZ + 1e-4: v.co += h * _E('WELT', .009); u_ = (v.co.y - y0_) / LB; v.co.z = (_E('ARCH', 0.) * max(0, 1 - abs(u_ - .62) / .12) ** .5 if v.co.z < .014 else v.co.z)   # sole: flat under the ball and the heel, cut away under the arch so the heel stands out; a welt round the edge
             elif v.co.z > BOOT_TOP - .03: v.co += h * .004 * (1 - abs(v.co.z - (BOOT_TOP - .012)) / .03)   # collar
         bm.to_mesh(me); bm.free(); me.update()
         me.materials.append(leather); me.materials.append(sole)
@@ -125,6 +148,10 @@ def make_boots():
         out.append(c)
         # laces: crossed over the instep and up the front of the shaft, laid on the boot's own surface
         C = np.array([v.co[:] for v in me.vertices]); sh = C[C[:, 2] > .22]; xc = float(np.median(sh[:, 0])); LW = _E('LACEW', .03)
+        zt = BOOT_TOP - _E('STRAPDZ', .055); out.append(_band(C, 2, zt, .015, .005, leather))                                     # buckled strap under the collar
+        for zb in (zt,):
+            mz = np.abs(C[:, 2] - zb) < .014; xo = float((C[mz, 0] * sg).max()) * sg; ymid = float(C[mz & (np.abs(C[:, 0] - xo) < .02), 1].mean())
+            bpy.ops.mesh.primitive_torus_add(major_segments=4, minor_segments=6, major_radius=.019, minor_radius=.0038, location=(xo + sg * .006, ymid, zb), rotation=(math.radians(45), math.radians(90), 0)); bk = bpy.context.object; bk.data.materials.append(steel); out.append(bk)
         def front(xv, zv):
             m = (np.abs(C[:, 0] - xv) < .014) & (np.abs(C[:, 2] - zv) < .016); return Vector((xv, float(C[m, 1].min()) - .003, zv)) if m.any() else None
         zs = np.arange(_E('LACEZ0', .135), BOOT_TOP - .03, _E('LACEDZ', .042)); rows = [(front(xc - LW, z), front(xc + LW, z)) for z in zs]; rows = [r for r in rows if r[0] and r[1]]
@@ -184,6 +211,11 @@ def smooth_elbows():
         vs = [v for v in bm.verts if abs(v.co.x) > _E('ELBX', .29) and _E('ELBZ0', 1.19) < v.co.z < _E('ELBZ1', 1.36) and not v.is_boundary]
         for _ in range(int(_E('ELBSM', 5))): bmesh.ops.smooth_vert(bm, verts=vs, factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
         bm.to_mesh(o.data); bm.free(); o.data.update(); print('elbow band relaxed', n, len(vs))
+def smooth_under():
+    """The skin under the jacket (shoulders, armpits, upper arms, chest sides) was never meant to be seen and is lumpy: relaxed, keeping its borders."""
+    o = bpy.data.objects['Wolf_Under']; bm = bmesh.new(); bm.from_mesh(o.data); vs = [v for v in bm.verts if not v.is_boundary and not any(w.is_boundary for e in v.link_edges for w in e.verts)]
+    for _ in range(int(_E('UNDSM', 6))): bmesh.ops.smooth_vert(bm, verts=vs, factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    bm.to_mesh(o.data); bm.free(); o.data.update(); print('under skin relaxed', len(vs))
 # ---- gloved fists (owner 2026-12-12: "something is very wrong with his hands ... design him with fists on")
 # The sculpt's hands were fused mittens that crumpled when the fingers closed. Each hand is now a modelled fist in a leather glove:
 # back of the hand, four fingers folded at the knuckles, the thumb across them, and a gauntlet cuff grown from the old forearm glove.
@@ -243,7 +275,7 @@ def make_fists():
     g.data.foreach_set('value', [bool(cur[p.index]) or all(gl[v] and tA[v] > _E('HANDCUT', .02) for v in p.vertices) for p in W.data.polygons])
     return [o]
 def dress_meshes():
-    smooth_elbows(); weld_seam(); new = make_tank() + make_boots() + make_fists(); prune_cards()
+    smooth_elbows(); smooth_under(); weld_seam(); new = make_tank() + make_boots() + make_fists(); prune_cards()
     for n in ('Wolf_Claws', 'Wolf_FurUnder', 'Wolf_Fur'):   # the fur cards go too (owner 2026-12-12: white dots all over his hair): they never took the light like the coat under them
         if n in bpy.data.objects and os.environ.get('KEEP_' + n) != '1': bpy.data.objects.remove(bpy.data.objects[n])
     return new
