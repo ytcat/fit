@@ -11,7 +11,7 @@ const use=(type,now=1e6,wasDiscarded=false)=>{
 };
 const fresh=use('navigate');fresh.adventure('one');
 assert.equal(use('reload').recover('one'),null,'ordinary reload with no pending 3D transition still starts on Home');
-for(const kind of ['map','film','arrival','brick','first-brick-start','market','market-entry','docks-entry','advanced-entry','bag','prep']){
+for(const kind of ['map','film','arrival','brick','brick-rematch','first-brick-start','market','market-entry','otto-entry','docks-entry','advanced-entry','bag','prep']){
  use('navigate').checkpoint(kind);
  assert.equal(use('reload').recover('one'),kind);
  assert.equal(use('reload').recover('one'),null,'only one automatic attempt');
@@ -27,4 +27,6 @@ for(const [why,newBoot,id] of cases){
  assert.equal(newBoot().recover(id),null,why);
 }
 fresh.adventure('one');fresh.checkpoint('map');assert.equal(use('navigate',1e6,true).recover('one'),'map');
+fresh.adventure('one');fresh.checkpoint('otto-entry');assert.equal(use('navigate',1e6,true).recover('one'),'otto-entry','discarded same tab may restore the real Otto arrival');
+fresh.adventure('one');fresh.checkpoint('otto-entry');assert.equal(use('reload').recover('two'),null,'Otto arrival may not transfer to another profile');
 console.log('PASS bounded same-tab Adventure recovery: map, film and arrival, without changing fresh Home');

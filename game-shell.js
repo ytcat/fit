@@ -127,7 +127,7 @@
      }
    }});
    if(options.resumePosition&&!options.story&&!chapter1Return&&!first){
-     if(window.AdventureOldTown?.resumeVictoryFilm?.() || window.AdventureOldTown?.resumeFirstBrickStart?.() || window.AdventureOldTown?.resumeNightGym?.() || window.AdventureOldTown?.resumeMarketEntry?.() || window.AdventureOldTown?.resumeLateVenue?.() || window.AdventureOldTown?.resumeBagEntry?.() || window.AdventureOldTown?.resumeFairHome?.() || window.AdventureOldTown?.resumeMorningGym?.() || window.AdventureOldTown?.resumeReadyRematch?.() || resumePaidBag(F))return;
+     if(window.AdventureOldTown?.resumeVictoryFilm?.() || window.AdventureOldTown?.resumeFirstBrickStart?.() || window.AdventureOldTown?.resumeNightGym?.() || window.AdventureOldTown?.resumeMarketEntry?.() || window.AdventureOldTown?.resumeOttoEntry?.() || window.AdventureOldTown?.resumeLateVenue?.() || window.AdventureOldTown?.resumeBagEntry?.() || window.AdventureOldTown?.resumeFairHome?.() || window.AdventureOldTown?.resumeMorningGym?.() || window.AdventureOldTown?.resumeReadyRematch?.() || resumePaidBag(F))return;
    }
    if(options.story||chapter1Return||first||!F?.available()||F.busy()&&!F.playing){renderStory();return;}
    if(window.AdventureOldTown?.resumePreWalkFilm?.())return;
@@ -246,9 +246,11 @@
      if((repair==='first-brick-start'||repair==='film')&&window.AdventureOldTown?.resumeFirstBrickStart?.())return true;
      if(repair==='first-brick-start'&&window.AdventureOldTown?.resumeFirstBrickGym?.())return true;
      if(repair==='market-entry'&&window.AdventureOldTown?.resumeMarketEntry?.())return true;
+     if(repair==='otto-entry'&&(window.AdventureOldTown?.resumeOttoEntry?.(true)||resumePaidBag(F)))return true;
      if((repair==='docks-entry'||repair==='advanced-entry')&&window.AdventureOldTown?.resumeLateVenue?.(repair==='docks-entry'?'docks_fight':'advanced_training'))return true;
      if(repair==='bag-entry'&&window.AdventureOldTown?.resumeBagEntry?.())return true;
      if(repair==='fair-home'&&window.AdventureOldTown?.resumeFairHome?.())return true;
+     if(repair==='brick-rematch'&&window.AdventureOldTown?.resumeReadyRematch?.())return true;
      if(repair==='brick'&&window.AdventureOldTown?.resumeFirstBrickGym?.())return true;
      if((repair==='bag'||repair==='prep')&&await window.AdventureOldTown?.resumeGymAfterFilm?.(repair))return true;
      if(repair==='fair'&&F?.storyWalk?.()?.step==='fair_kai')return !!await F.open({walk:'fair_kai',quality:'low'});

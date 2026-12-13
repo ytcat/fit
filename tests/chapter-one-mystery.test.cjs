@@ -23,6 +23,20 @@ test('the opening letter and legacy evidence remain localized with acyclic prere
  assert.equal(ready('display',['medal'],()=>true),true);
  assert.equal(ready('display',['medal','display'],()=>true),false);
 });
+test('the retired Bruno photo and Otto crest cannot return from either a fresh or legacy save',()=>{
+ const {notebookPages}=require('../adventure/free-walk/city-mystery.js');
+ const saved={found:['father_letter','photo','gloves','medal'],pins:['photo','medal'],deduced:[],theory:'Keep my note'};
+ const complete=()=>true;
+ assert.equal(ready('photo',[],complete),false,'Bruno’s old pole is ineligible even after meeting him');
+ assert.equal(ready('gloves',['photo'],complete),false,'an old photo cannot revive the crest clue at Otto');
+ assert.equal(ready('medal',[],complete),true,'unrelated clues still work');
+ assert.deepEqual(readState(JSON.stringify(saved)),saved,'keep all historic data intact');
+ const book=notebookPages(saved,'clue','photo');
+ assert.deepEqual(book,{ids:['medal','father_letter'],id:'medal',index:0,prev:null,next:'father_letter',view:'clue'});
+ assert.equal(notebookPages(saved,'clue','father_letter').id,'father_letter');
+ assert.deepEqual(notebookPages({...saved,found:['photo','gloves']},'clue').ids,[]);
+ assert.equal(rows.father_letter.next,'bruno');
+});
 test('separate trophy serials establish difference; repair stub closes the case',()=>{
  assert.equal(rows.trophy_end.puzzle.correct,1);
  assert.match(rows.trophy.note.en,/184/);
@@ -39,8 +53,8 @@ test('3D evidence placement rejects blocked cells and gives each marker a separa
  const names=[...new Set(Object.values(rows).map(x=>x.location))];
  const targets=Object.fromEntries(names.map((id,i)=>[id,{x:i*45,z:0}]));
  const town={targets,grid:{allowed:(x,z)=>z>=0},blocked:(x,z)=>z<2};
- const anchors=placeEvidence(town),placed=Object.values(anchors);assert.equal(placed.length,11);
- for(const id of ['father_letter','ticket','clock','ticket_end'])assert.ok(!anchors[id],id);
+ const anchors=placeEvidence(town),placed=Object.values(anchors);assert.equal(placed.length,9);
+ for(const id of ['father_letter','ticket','clock','ticket_end','photo','gloves'])assert.ok(!anchors[id],id);
  assert.deepEqual(readState('{"found":["ticket","clock","ticket_end"]}').found,['ticket','clock','ticket_end']);
  placed.forEach((p,i)=>{assert.ok(!town.blocked(p.x,p.z));for(const q of placed.slice(0,i))assert.ok(Math.hypot(p.x-q.x,p.z-q.z)>1.65);});
 });
@@ -70,13 +84,13 @@ test('journal layout never mirrors; only prose and input content use bidi auto',
 
 test('notebook paginates collected clues without revealing the rest or moving bookmarks',()=>{
  const {notebookPages}=require('../adventure/free-walk/city-mystery.js');
- const state={found:['photo','trophy','trophy_tag'],pins:['photo'],deduced:[],theory:'A theory'};
+ const state={found:['father_letter','trophy','trophy_tag'],pins:['father_letter'],deduced:[],theory:'A theory'};
  const layout=notebookPages(state,'clue');
- assert.deepEqual(layout,{ids:['trophy_tag','trophy','photo'],id:'trophy_tag',index:0,prev:null,next:'trophy',view:'clue'});
- assert.deepEqual(notebookPages(state,'clue','trophy'),{...layout,id:'trophy',index:1,prev:'trophy_tag',next:'photo'});
- assert.equal(notebookPages(state,'theory','photo').id,'photo','notes preserve reading position');
- assert.equal(notebookPages(state,'theory','photo').view,'theory');
- assert.equal(notebookPages(state,'index','photo').view,'index');
+ assert.deepEqual(layout,{ids:['trophy_tag','trophy','father_letter'],id:'trophy_tag',index:0,prev:null,next:'trophy',view:'clue'});
+ assert.deepEqual(notebookPages(state,'clue','trophy'),{...layout,id:'trophy',index:1,prev:'trophy_tag',next:'father_letter'});
+ assert.equal(notebookPages(state,'theory','father_letter').id,'father_letter','notes preserve reading position');
+ assert.equal(notebookPages(state,'theory','father_letter').view,'theory');
+ assert.equal(notebookPages(state,'index','father_letter').view,'index');
  assert.equal(notebookPages(state,'clue','medal').id,'trophy_tag','uncollected clue cannot become an active page');
  assert.equal(notebookPages({...state,found:[]},'clue').view,'empty');
 });

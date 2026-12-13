@@ -377,18 +377,8 @@
     return true;
   }
   let optionsBox = null;
-  function options({walk=false,openDevMissions=null}={}) {
-    if(dialog?.open || optionsBox?.open || !store().current())return false;
-    const game=window.ringfighterGame,e=window.app.engine,words=labels[window.app.lang]||labels.en;
-    const old=e.isPlaying,parent=walk&&document.querySelector('dialog.free-walk[open]');
-    const box=optionsBox=make('dialog','game-player-options');
-    box.lang=window.app.lang;box.dir='ltr';box.setAttribute('aria-label',words.options);
-    let leaving=false;
-    if(!walk){e.isPlaying=false;e.lastRenderStamp=null;window.app.updatePlayBtnText?.();}
-    const resume=menuRow(words.resume,()=>box.close());
-    const home=menuRow(words.mainMenu,async()=>{
-      if(leaving)return;
-      leaving=true;box.close();
+  async function returnToMainMenu(){
+    const game=window.ringfighterGame,e=window.app?.engine;if(!game||!e)return false;
       if(window.FreeWalk?.playing){
         window.FreeWalk.close('quiet');
         if(window.FreeWalk.playing)return; // a pending maze close/payment stays in the live walk
@@ -401,6 +391,21 @@
       e.isPlaying=false;e.lastRenderStamp=null;window.app.updatePlayBtnText?.();
       window.gotrBoot?.adventure?.(null);
       show();
+    return true;
+  }
+  function options({walk=false,openDevMissions=null}={}) {
+    if(dialog?.open || optionsBox?.open || !store().current())return false;
+    const game=window.ringfighterGame,e=window.app.engine,words=labels[window.app.lang]||labels.en;
+    const old=e.isPlaying,parent=walk&&document.querySelector('dialog.free-walk[open]');
+    const box=optionsBox=make('dialog','game-player-options');
+    box.lang=window.app.lang;box.dir='ltr';box.setAttribute('aria-label',words.options);
+    let leaving=false;
+    if(!walk){e.isPlaying=false;e.lastRenderStamp=null;window.app.updatePlayBtnText?.();}
+    const resume=menuRow(words.resume,()=>box.close());
+    const home=menuRow(words.mainMenu,async()=>{
+      if(leaving)return;
+      leaving=true;box.close();
+      await returnToMainMenu();
     });
     resume.dataset.option='resume';home.dataset.option='home';
     box.append(make('h2','',words.options),resume,home);
@@ -419,5 +424,5 @@
     const name=dialog?.querySelector('.first-menu-player-name');
     if(name){name.textContent=window.CareerProgress.displayName(store().current(),window.app.lang);name.title=name.textContent;}
   }
-  window.GameMainMenu = { show, options, refreshProfile, optionLabel:()=> (labels[window.app?.lang]||labels.en).options };
+  window.GameMainMenu = { show, options, returnToMainMenu, refreshProfile, optionLabel:()=> (labels[window.app?.lang]||labels.en).options };
 })();

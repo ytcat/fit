@@ -308,6 +308,7 @@
     for (const [name, r] of Object.entries(TRUNK)) for (const o of lay.inst[name]?.list || []) discs.push([o.x * S, o.z * S, r * (o.s || 1)]);
     if (places3d) discs.push(...places3d.discs);
     if (map.harbor) discs.push(...map.harbor.colliders);
+    discs.push(...(lay.fairTentWallSamples || [])); // static fabric walls; the exhibition doorway stays connected
     C.blockDiscs(walk, field, discs);
     const pockets = C.keepConnected(walk, field.nx, field.nz, seeds); // pockets closed by trunks and posts are not walkable
     // tree crowns, market umbrellas and the sets' awnings and stall roofs (not in the height field: a person walks under them):

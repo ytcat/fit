@@ -24,6 +24,12 @@
  box-shadow:0 0 0 120vmax #100a08ae;z-index:40;touch-action:pan-y;overscroll-behavior:contain;
 }
 .free-walk .cm-panel .cm-header{position:absolute;left:22.6%;right:10.9%;top:8%;display:flex;justify-content:flex-end;margin:0;z-index:4}
+/* Keep the corner control clear of the book's title. Programmatic focus
+   starts on the page; a keyboard user still gets a visible focus ring. */
+.free-walk .cm-panel:focus{outline:none}
+.free-walk .cm-panel .cm-book-masthead{left:auto;right:3.5%;top:clamp(4px,calc(6.8% - 15px),16px)}
+.free-walk .cm-panel [data-cm-close]:focus:not(:focus-visible){outline:none}
+.free-walk .cm-panel [data-cm-close]:focus-visible{outline:2px solid #604228;outline-offset:-4px;border-radius:4px}
 .free-walk .cm-panel .cm-book-masthead h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .free-walk .cm-panel [data-cm-close]{position:relative;border:0;border-radius:0;background:none;box-shadow:none;margin:0;padding:0;width:44px;height:44px;display:grid;place-items:center;color:#231a12;font:600 24px/1 system-ui;letter-spacing:0;cursor:pointer}
 .free-walk .cm-panel .cm-book-masthead [data-cm-close]{font-size:0}

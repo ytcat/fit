@@ -37,6 +37,43 @@ resolveRhino();await start;
 assert.equal(e.targetMode,'fight');assert.equal(e.fightOptions.preset,'quick');assert.equal(e.speed,1);assert.ok(techniques.every(b=>b.disabled));assert.ok(get('speedBtn').disabled);assert.equal(get('speedBtn').textContent,'1×');assert.ok(get('prevBtn').disabled);
 const m=new ctx.BoxingFight({rounds:1});m.phase='round';const attack=m.attack('rabbit','cross','head');m.contact({actor:'rabbit',action:attack.id,part:'head',speed:3});m.finish(null,'points');const view={match:m};e.arena.fightView=view;
 const text=n=>(n.textContent||'')+n.children.map(text).join(' ');
+
+ // Standalone “40 seconds”: two 20-second rounds and a single ten-second break.
+ // Drive the real chooser, production phase clock and existing HUD; no combat
+ // contacts are injected in the timing case so the result goes to the judges.
+ {ui.configure();d=body.children.at(-1);
+  const forty=presets().find(b=>b.dataset.fightPreset==='six');
+  assert.match(text(forty),/40 seconds.*10-second corner breaks/);
+  await forty.click();
+  assert.equal(e.fightOptions.preset,'six');assert.equal(e.fightOptions.standaloneFight,true);
+  const tick=(match,n)=>{for(let i=0;i<n;i++)match.advance(.125);};
+  const live=new ctx.BoxingFight(e.fightOptions),v={match:live};e.arena.fightView=v;
+  const mount=get('stageContainer'),byId=(n,id)=>n.id===id?n:n.children.map(c=>byId(c,id)).find(Boolean),hud=byId(mount,'fightHud');
+  const skip=mount.children.find(n=>n.className==='fight-skip-break gr-skip');
+  tick(live,24);assert.equal(live.phase,'round');assert.equal(live.round,1);
+  tick(live,159);assert.equal(live.phase,'round');assert.ok(live.roundTime<20);
+  tick(live,1);ui.render(v);
+  assert.equal(live.phase,'rest','the 40-second preset must enter its promised break at 20 active seconds');
+  assert.equal(live.result,null);assert.equal(live.snapshot().restRemaining,10);
+  assert.equal(hud.dataset.phase,'rest');assert.match(text(hud),/next round.*0:10/i);assert.equal(skip.hidden,false);
+  tick(live,79);assert.equal(live.phase,'rest');assert.equal(live.round,1);
+  tick(live,1);ui.render(v);assert.equal(live.phase,'round');assert.equal(live.round,2);
+  assert.equal(live.snapshot().remaining,20);assert.equal(skip.hidden,true);
+  tick(live,160);assert.equal(live.phase,'scoring','final round goes directly to the judges, not another break');
+  assert.equal(live.result.stoppage,'points');assert.equal(live.result.cards[0].rounds.length,2);
+  assert.equal(live.time,53,'3-second intro plus 40 active seconds plus one 10-second break');
+  assert.equal(live.events.filter(a=>a.type==='bell'&&a.kind==='end').length,1);
+  assert.equal(live.events.filter(a=>a.type==='final-bell').length,1);
+  const skipped=new ctx.BoxingFight(e.fightOptions),sv={match:skipped};e.arena.fightView=sv;
+  tick(skipped,184);ui.render(sv);skip.click();tick(skipped,1);assert.equal(skipped.round,2);assert.equal(skipped.phase,'round');
+  const ko=new ctx.BoxingFight(e.fightOptions);tick(ko,24);ko.fighters.rabbit.condition=0;
+  tick(ko,1);assert.equal(ko.result.stoppage,'KO');assert.equal(ko.result.winner,'lion');assert.equal(ko.round,1);
+  const others=ctx.BoxingFight.presets;
+  assert.deepEqual({...others.quick},{rounds:1,roundSeconds:20,restSeconds:0});
+  assert.deepEqual({...others.club},{rounds:2,roundSeconds:20,restSeconds:20});
+  assert.deepEqual({...others.title},{rounds:1,roundSeconds:60,restSeconds:10});}
+ console.log('PASS 40-second standalone bout: 20 + 10 rest + 20, skips only between rounds, no break after result');
+
 ui.render(view);let panel=footer.children.find(n=>n.id==='fightResults');assert.ok(!panel.hidden);assert.ok(!text(panel).includes('Rabbit won'),'winner must stay hidden before announcement');assert.ok(text(panel).includes('••'));
 m.advance(1.2);ui.render(view);assert.ok(text(panel).includes(m.result.cards[0].totals.join(' – ')));assert.ok(text(panel).includes('••'));
 m.advance(5);ui.render(view);assert.ok(!text(panel).includes('••'));assert.ok(!text(panel).includes('Rabbit won'),'all three cards must be shown before the announcement');

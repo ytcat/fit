@@ -271,8 +271,13 @@ const fatherTitle=L('A letter from Dad','מכתב מאבא','Письмо от �
 const fatherContinue=L('Back to the street','חזרה לרחוב','Вернуться на улицу');
 const fatherText={"en": "My son,\n\nWhen you’re old enough to read this letter, you’ll know where I got my start. I made it to Gloryland, and Bruno is letting me train at his gym.\n\nBoxing is the only thing I’ve ever been good at. Now I’ve got a chance to make something of it. I hope you’ll be proud of me one day.\n\nLove, Dad", "he": "בן שלי,\n\nכשתגדל ותקרא את המכתב הזה, תדע איפה התחלתי. הגעתי לגלורילנד, וברונו נתן לי להתאמן במכון שלו.\n\nאגרוף זה הדבר היחיד שתמיד הייתי טוב בו. עכשיו יש לי הזדמנות לבנות מזה משהו. אני מקווה שיום אחד תהיה גאה בי.\n\nאוהב, אבא", "ru": "Сынок,\n\nКогда ты подрастёшь и прочтёшь это письмо, ты узнаешь, где всё началось. Я добрался до Глориленда. Здесь Бруно взял меня к себе в зал, и я уже начал тренироваться.\n\nНаконец у меня есть шанс стать самым лучшим. Надеюсь, однажды ты будешь мной гордиться.\n\nС любовью,\nпапа"};
 const notebookOnly=new Set(['father_letter','ticket','clock','ticket_end']);
+// Keep legacy discoveries and bookmarks in saved data, but the father's
+// letter supersedes the old gym-photo/crest trail in the world and journal.
+const retiredTrail=new Set(['photo','gloves']);
 const rows=Object.freeze({...authored,...local,father_letter:{location:'bus_stop',requires:[],next:'bruno',title:fatherTitle,action:fatherTitle,note:fatherText}});
 const gates={photo:'dream_gym_talk',medal:'market_robber',wrap:'docks_fight',angler:'docks_fight'};
+const trophyTrail=new Set(['trophy','trophy_tag','trophy_end']);
+const ottoAccess=(complete,visited)=>visited||!!complete('buy_heavy_bag');
 const closedIds=new Set(['trophy_end','ticket_end','angler_end']);
 const names={bruno:L('Bruno’s gym','המכון של ברונו','Зал Бруно'),otto:L('Otto’s shop','החנות של אוטו','Магазин Отто'),market_stall:L('Market','השוק','Рынок'),docks_quay:L('Quay','הרציף','Причал'),kai_tent:L('Fair exhibition','התצוגה ביריד','Выставка на ярмарке'),bus_stop:L('Bus stop','תחנת האוטובוס','Остановка'),downtown:L('Downtown','מרכז העיר','Центр'),cove:L('Cove','המפרץ','Бухта')};
 const UI={
@@ -298,9 +303,9 @@ function readState(raw){
  const found=keys(v?.found);
  return {found,pins:keys(v?.pins).filter(x=>found.includes(x)),deduced:keys(v?.deduced).filter(x=>x==='trophy_end'&&!found.includes(x)&&rows[x].requires.every(k=>found.includes(k))),theory:typeof v?.theory==='string'?v.theory.slice(0,2000):''};
 }
-function ready(id, found, complete){
+function ready(id, found, complete, visitedOtto=false){
  const r=rows[id];
- return !!(own(rows,id)&&!found.includes(id)&&r.requires.every(k=>found.includes(k))&&(!gates[id]||complete(gates[id])));
+ return !!(own(rows,id)&&!retiredTrail.has(id)&&!found.includes(id)&&r.requires.every(k=>found.includes(k))&&(!gates[id]||complete(gates[id]))&&(!trophyTrail.has(id)||ottoAccess(complete,visitedOtto)));
 }
 function mergeState(state,persisted,edit){
  const found=[...new Set([...persisted.found,...state.found])];
@@ -312,24 +317,33 @@ function mergeState(state,persisted,edit){
 }
 // Page order is stable: bookmarks are annotations, not reorder operations.
 function notebookPages(state, view, selected){
- const ids=[...state.found].reverse();
+ const ids=state.found.filter(id=>!retiredTrail.has(id)).reverse();
  const id=ids.includes(selected)?selected:(ids[0]||null);
  const index=ids.indexOf(id);
  const page=view==='theory'||view==='index'?view:id?'clue':'empty';
  return {ids,id,index,prev:index>0?ids[index-1]:null,next:index>=0&&index+1<ids.length?ids[index+1]:null,view:page};
 }
 const RADIUS=4.2;
-function placeEvidence(town){
+function placeEvidence(town,marketReturn=null){
  const placed={};
  for(const [id,r] of Object.entries(rows)){
-  if(notebookOnly.has(id))continue; // keep old journal entries readable without their roadside detour
+  if(notebookOnly.has(id)||retiredTrail.has(id))continue;
   const a=town.targets[r.location];if(!a)continue;
   const fits=p=>town.grid.allowed(p.x,p.z)&&!town.blocked(p.x,p.z)&&Object.values(placed).every(q=>Math.hypot(p.x-q.x,p.z-q.z)>1.65);
   let p=null;
-  for(const d of [7.0,8.5,10,5.1,2.4,0]){
-   for(let i=0;i<16;i++){
-    const angle=(i*5%16)*Math.PI/8,trial={x:a.x+Math.cos(angle)*d,z:a.z+Math.sin(angle)*d};
-    if(fits(trial)){p=trial;break;}
+  const nearHazel=id==='medal',nearReturn=nearHazel&&marketReturn&&Math.hypot(a.x-marketReturn.x,a.z-marketReturn.z)<=RADIUS;
+  // The authored film return may place the player four metres along the
+  // next walk. Prefer a walkable marker within reach of both the counter
+  // and that actual spawn, not a generic 7m detour.
+  const compact=[1.9,2.6,3.35,0],usual=[7.0,8.5,10,5.1,2.4,0];
+  for(const chosenReturn of nearReturn?[marketReturn,null]:[null]){
+   for(const d of nearHazel?(chosenReturn?compact:[...compact,...usual]):usual){
+    for(let i=0;i<(d?16:1);i++){
+     const angle=(i*5%16)*Math.PI/8,trial={x:a.x+Math.cos(angle)*d,z:a.z+Math.sin(angle)*d};
+     const fromReturn=chosenReturn&&Math.hypot(trial.x-chosenReturn.x,trial.z-chosenReturn.z);
+     if(fits(trial)&&(!chosenReturn||(fromReturn>=.7&&fromReturn<RADIUS))){p=trial;break;}
+    }
+    if(p)break;
    }
    if(p)break;
   }
@@ -389,8 +403,16 @@ function exhibits(town,T,at){
 }
 function mount({R,tools,lang,pause,complete,profile,Three}){
  if(!profile)return null;
- const key='gotr.mystery.v2.'+profile;
- let state=readState(null);try{state=readState(root.localStorage.getItem(key));}catch{/* storage unavailable */}
+ const key='gotr.mystery.v2.'+profile,visitKey='gotr.mystery.otto-visited.v1.'+profile;
+ let state=readState(null),visitedOtto=false;
+ try{state=readState(root.localStorage.getItem(key));visitedOtto=root.localStorage.getItem(visitKey)==='1';}catch{/* storage unavailable */}
+ // Historical trophy entries remain saved. Until a confirmed visit (or the
+ // recorded story purchase), do not expose the accidentally collected pages.
+ const visibleJournal=()=>ottoAccess(complete,visitedOtto)?state:{...state,found:state.found.filter(id=>!trophyTrail.has(id))};
+ const markOttoVisited=()=>{
+  visitedOtto=true;
+  try{root.localStorage.setItem(visitKey,'1');}catch{/* keep current visit available even without storage */}
+ };
  let mode='',markerSet=null,locations={},pinnedTown=null,selectedClue=null,tracking=null,opening=null,openingSerial=0,preparedCover=null,coverRetryAt=0;
  const animatable=()=>!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const journalArt=(kind)=>'./assets/adventure/journal/notebook-'+kind+'-'+(['he','ru'].includes(lang())?lang():'en')+'.webp?v=22237book3';
@@ -399,13 +421,14 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
  const button=(txt,fn,attr,val='')=>{const b=node('button','cm-btn',txt);b.type='button';b.dir='auto';b.onclick=fn;if(attr)b.setAttribute('data-cm-'+attr,val);return b;};
  const refresh=()=>{try{
   state=mergeState(state,readState(root.localStorage.getItem(key)));
+  visitedOtto=visitedOtto||root.localStorage.getItem(visitKey)==='1';
  }catch{/* keep the mounted journal when storage is unavailable */}};
  const save=edit=>{try{
   const fresh=readState(root.localStorage.getItem(key)),merged=mergeState(state,fresh,edit);
   root.localStorage.setItem(key,JSON.stringify(merged));state=merged;return true;
  }catch{return false;}};
  const allowed=()=>!R.closed&&!R.busy&&!R.lost&&!R.cityMap&&!R.shopOpen&&!R.arcade?.active&&!R.arcade?.busy&&!R.maze?.active&&!R.maze?.pending&&!R.fairChoiceOpen&&!R.pavilionView&&!R.opts.arrivalReplay&&!R.launched;
- const panel=node('section','cm-panel');panel.dataset.cmPanel='';panel.dir='ltr';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','cm-heading');
+ const panel=node('section','cm-panel');panel.dataset.cmPanel='';panel.dir='ltr';panel.tabIndex=-1;panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','cm-heading');
  const journal=button('',()=>openJournal(),'journal');journal.classList.add('cm-journal');journal.setAttribute('aria-label',tr(UI.journal));journal.dir='ltr';journal.hidden=true;
  const journalIcon=node('img','cm-journal-book'),journalCount=node('span','cm-journal-count','0');
  journalIcon.alt='';journalIcon.draggable=false;
@@ -441,7 +464,7 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
   inertParts.forEach(([x,b])=>{x.inert=b;});inertParts=[];
   tick();if(!journal.disabled)journal.focus({preventScroll:true});
  }
- function active(id){return ready(id,state.found,complete);}
+ function active(id){return ready(id,state.found,complete,visitedOtto);}
  function nearest(){
   if(!allowed()||mode||!R.s)return null;
   let id=null,dist=RADIUS;
@@ -476,7 +499,7 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
    if(r.evidence){if(!state.deduced.includes(id))state.deduced.push(id);save();readEvidence(id);}
    else collect(id);
   },'answer',String(i)));
-  panel.append(feedback);panel.querySelector('[data-cm-close]').focus();
+  panel.append(feedback);panel.focus({preventScroll:true});
  }
  function openArrivalLetter(){
   if(!R.opts.arrivalStart||!R.town||!allowed()||mode||root.DreamScenes?.playing)return false;
@@ -556,7 +579,7 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
  }
  function showJournal(highlight,{view='clue',focus='',announce=!!highlight,turn=''}={}){
   panel.removeAttribute('data-cm-opening');
-  const book=notebookPages(state,view,highlight||selectedClue);
+  const book=notebookPages(visibleJournal(),view,highlight||selectedClue);
   selectedClue=book.id;
   show(tr(UI.journal),book.view);
   if(book.view==='clue'&&book.id==='father_letter'){
@@ -573,7 +596,7 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
    continueWalk.append(node('span','cm-father-destination',tr(fatherContinue)));
    page.append(art,title,prose,continueWalk);panel.append(page);
    panel.setAttribute('aria-labelledby','cm-heading cm-clue-title');
-   (focus==='page'?title:panel.querySelector('[data-cm-close]')).focus({preventScroll:true});
+   title.focus({preventScroll:true});
    return;
   }
   const head=node('div','cm-book-heading-line'),sub=node('span','cm-book-subhead',tr(UI.subhead));
@@ -646,11 +669,11 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
    }
   }
   const target=focus==='page'?page.querySelector('h3'):focus==='pin'?page.querySelector('[data-cm-pin]'):focus?controls.querySelector(`[data-cm-tab="${focus}"]`):null;
-  (target||panel.querySelector('[data-cm-close]')).focus({preventScroll:true});
+  (target||panel).focus({preventScroll:true});
  }
  function turnPage(turn,focus=''){
   if(panel.hidden||panel.hasAttribute('data-cm-opening')||panel.dataset.cmView!=='clue')return false;
-  const book=notebookPages(state,'clue',selectedClue),target=book[turn];
+  const book=notebookPages(visibleJournal(),'clue',selectedClue),target=book[turn];
   if(!target)return false;
   showJournal(target,{focus,announce:false,turn});return true;
  }
@@ -659,31 +682,42 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
   tracking=null;
  }
  function isControl(target){return !!target.closest('button,a,input,textarea,select,label,[contenteditable]');}
- panel.addEventListener('pointerdown',e=>{
-  if(e.pointerType!=='touch'||panel.hasAttribute('data-cm-opening')||panel.dataset.cmView!=='clue')return;
-  if(!e.isPrimary){clearSwipe();return;}
-  const paper=e.target.closest('.cm-book-page');
-  if(isControl(e.target)||!paper)return;
-  tracking={id:e.pointerId,x:e.clientX,y:e.clientY,paper};
- },{passive:true});
- panel.addEventListener('pointermove',e=>{
-  if(tracking?.id!==e.pointerId)return;
-  const offset=e.clientX-tracking.x,dx=Math.abs(offset),dy=Math.abs(e.clientY-tracking.y);
-  if(dy>14&&dy>dx){clearSwipe();return;} // leave vertical scrolling to the browser
-  const direction=offset<0?'next':'prev',book=notebookPages(state,'clue',selectedClue);
-  if(dx>14&&dx>dy*1.5&&book[direction]){
-   tracking.paper.dataset.cmTurning=direction;
-   tracking.paper.style.setProperty('--cm-swipe-progress',String(Math.min(1,dx/110)));
-  }else{
-   delete tracking.paper.dataset.cmTurning;tracking.paper.style.removeProperty('--cm-swipe-progress');
+ // Use the whole open page, not just its scrolling article. A horizontal
+ // touch belongs to the book; keep ordinary vertical reading and button taps.
+ panel.addEventListener('touchstart',e=>{
+  if(e.touches.length!==1||isControl(e.target)||panel.hasAttribute('data-cm-opening')||panel.dataset.cmView!=='clue'){
+   clearSwipe();return;
   }
+  const paper=panel.querySelector('.cm-book-page'),book=notebookPages(visibleJournal(),'clue',selectedClue);
+  if(!paper||(!book.prev&&!book.next))return;
+  const finger=e.touches[0];tracking={id:finger.identifier,x:finger.clientX,y:finger.clientY,paper};
  },{passive:true});
- panel.addEventListener('pointercancel',e=>{if(tracking?.id===e.pointerId)clearSwipe();},{passive:true});
- panel.addEventListener('pointerup',e=>{
-  if(tracking?.id!==e.pointerId)return;
-  const dx=e.clientX-tracking.x,dy=e.clientY-tracking.y;clearSwipe();
-  if(Math.abs(dx)>=48&&Math.abs(dx)>=1.5*Math.abs(dy)&&!isControl(e.target))turnPage(dx<0?'next':'prev');
- },{passive:true});
+ panel.addEventListener('touchmove',e=>{
+  if(!tracking||e.touches.length!==1){clearSwipe();return;}
+  const finger=e.touches[0];if(finger.identifier!==tracking.id)return;
+  const offset=finger.clientX-tracking.x,dx=Math.abs(offset),dy=Math.abs(finger.clientY-tracking.y);
+  if(!tracking.horizontal&&dy>14&&dy>dx){clearSwipe();return;}
+  if(dx>14&&dx>dy*1.5){
+   tracking.horizontal=true;if(e.cancelable)e.preventDefault();
+   const direction=offset<0?'next':'prev',book=notebookPages(visibleJournal(),'clue',selectedClue);
+   if(book[direction]){
+    tracking.paper.dataset.cmTurning=direction;
+    tracking.paper.style.setProperty('--cm-swipe-progress',String(Math.min(1,dx/110)));
+    return;
+   }
+  }
+  delete tracking.paper.dataset.cmTurning;tracking.paper.style.removeProperty('--cm-swipe-progress');
+ },{passive:false});
+ panel.addEventListener('touchcancel',clearSwipe,{passive:true});
+ panel.addEventListener('touchend',e=>{
+  if(!tracking)return;
+  const finger=Array.from(e.changedTouches).find(t=>t.identifier===tracking.id);if(!finger)return;
+  const dx=finger.clientX-tracking.x,dy=finger.clientY-tracking.y;clearSwipe();
+  if(Math.abs(dx)>=48&&Math.abs(dx)>=1.5*Math.abs(dy)){
+   if(e.cancelable)e.preventDefault();
+   turnPage(dx<0?'next':'prev');
+  }
+ },{passive:false});
  panel.addEventListener('keydown',e=>{
   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();return;}
   if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.target.closest('input,textarea,select,[contenteditable]')){
@@ -696,11 +730,11 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
   else if(!e.shiftKey&&activeElement===last){e.preventDefault();first.focus();}
  });
  function unbind(){close();markerSet?.dispose();markerSet=null;pinnedTown=null;locations={};near.hidden=true;}
- function bind(town){if(town===pinnedTown)return;unbind();pinnedTown=town;locations=placeEvidence(town);if(Three)markerSet=exhibits(town,Three,locations);tick();}
+ function bind(town){if(town===pinnedTown)return;unbind();pinnedTown=town;locations=placeEvidence(town,R.opts.marketReturn?R.s:null);if(Three)markerSet=exhibits(town,Three,locations);tick();}
  function tick(){
   const showable=allowed();
   journal.setAttribute('aria-label',tr(UI.journal));journal.title=tr(UI.journal);
-  const iconURL=journalArt('icon'),count=String(state.found.length);if(journalIcon.getAttribute('src')!==iconURL)journalIcon.src=iconURL;if(journalCount.textContent!==count)journalCount.textContent=count;
+  const iconURL=journalArt('icon'),count=String(visibleJournal().found.reduce((n,id)=>n+Number(!retiredTrail.has(id)),0));if(journalIcon.getAttribute('src')!==iconURL)journalIcon.src=iconURL;if(journalCount.textContent!==count)journalCount.textContent=count;
   if(showable){if(R.d.dataset.cmJournalActive!=='yes')R.d.dataset.cmJournalActive='yes';}
   else if(R.d.dataset.cmJournalActive)delete R.d.dataset.cmJournalActive;
   brand.hidden=!showable;journal.hidden=!showable;journal.disabled=!showable;
@@ -711,7 +745,7 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
    const p=locations[k];o.visible=showable&&Math.hypot(R.s.x-p.x,R.s.z-p.z)<24&&active(k);
   }
  }
- return {tick,close,bind,unbind,openArrivalLetter,destroy(){unbind();delete R.d.dataset.cmJournalActive;brand.remove();journal.remove();near.remove();panel.remove();},isWaypoint(id,p){return Object.values(locations).some(q=>q.location===id&&Math.hypot(p.x-q.x,p.z-q.z)<.025);},has(id){return state.found.includes(id);},get anchors(){return {...locations};}};
+ return {tick,close,bind,unbind,openArrivalLetter,markOttoVisited,destroy(){unbind();delete R.d.dataset.cmJournalActive;brand.remove();journal.remove();near.remove();panel.remove();},isWaypoint(id,p){return Object.values(locations).some(q=>q.location===id&&Math.hypot(p.x-q.x,p.z-q.z)<.025);},has(id){return state.found.includes(id);},get anchors(){return {...locations};}};
 }
 const api={mount,rows,gates,ready,readState,placeEvidence,mergeState,notebookPages};root.CityMystery=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

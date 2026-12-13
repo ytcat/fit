@@ -34,6 +34,8 @@
   let root = null, fab = null, list = null, edge = null, tools = {}, buttons = {}, open = false, lastKey = '', attached = false;
   const rg = () => window.ringfighterGame, eng = () => window.app?.engine, lang = () => (copy[window.app?.lang] ? window.app.lang : 'en'), w = () => copy[lang()];
 
+  const inFight = () => eng()?.targetMode === 'fight';
+
   // The mode the player is in now: the Adventure home, the Rivals & Cup menu, a fight or training.
   function current() {
     const tab = rg()?.modalTab;
@@ -106,7 +108,7 @@
   function paintEdge() {
     if (!edge) return; edge.hidden = open || !edgeOn(); if (edge.hidden) return;
     for (const [id, src] of Object.entries(EDGE)) {
-      const o = document.getElementById(src), b = tools[id]; b.hidden = !shown(o); if (b.hidden) continue;
+      const o = document.getElementById(src), b = tools[id]; b.hidden = (id === 'station' && inFight()) || !shown(o); if (b.hidden) continue;
       const txt = o.textContent.trim(), label = (o.getAttribute('aria-label') || txt).trim(); b.disabled = !!o.disabled; b.setAttribute('aria-label', label); b.title = label;
       if (id === 'station') continue;
       if (id === 'timer') { // stopwatch + seconds ("15s" idle, the seconds left during a round)
@@ -161,7 +163,7 @@
   function paint() {
     if (!root) return;
     const has = !!rg()?.store?.current(), cur = current(), key = [lang(), cur, has].join('|');
-    root.hidden = !has; document.body.classList.toggle('gm-on', has);
+    root.hidden = !has; fab.hidden = inFight(); document.body.classList.toggle('gm-fight-hud', inFight()); document.body.classList.toggle('gm-on', has);
     place(); paintEdge(); paintRound();
     if (key === lastKey) return; lastKey = key;
     const t = w(); const label=window.GameMainMenu?.optionLabel() || t.modes; fab.setAttribute('aria-label',label);fab.title=label; fab.innerHTML = svg('options');
@@ -181,7 +183,7 @@
     line.innerHTML = '<p class="gm-round-title"><span class="gm-round-name"></span> <b class="gm-round-left"></b></p><p class="gm-round-sub"></p><p class="gm-round-hint"></p><button type="button" class="gm-round-again" hidden></button>';
     line.querySelector('.gm-round-again').onclick = () => { round = null; document.getElementById('startTraining')?.click(); setTimeout(paint, 60); };
     document.getElementById('stageContainer')?.append(line); window.addEventListener('ringfighter-round', onRound);
-    fab.addEventListener('click', () => window.GameMainMenu?.options());
+    fab.addEventListener('click', () => { if (!inFight()) window.GameMainMenu?.options(); });
     // A new or switched profile (welcome / profile dialog closed) lands on the Adventure home.
     let pid = rg().store.current()?.id || null;
     const hook = n => n.addEventListener('close', () => setTimeout(() => { const id = rg().store.current()?.id || null; if (id && (id !== pid || (!rg().activity && !rg().modalTab)) && !window.GameMainMenu?.show()) rg().home(); pid = id; window.gotrBoot?.done(); }, 0), { once: true }); // the boot cover stays over the welcome card until its mode is known

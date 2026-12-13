@@ -55,6 +55,7 @@
       for(const b of buttons)b.disabled=false;
       return;
     }
+    window.AdventureOldTown?.clearNext?.(); // Adventure's action bar never belongs to a standalone fight.
     e.fightOptions={preset,standaloneFight:true,seed:Math.floor(Math.random()*4294967296)};
     if(e.player&&!e.player.enabled)e.player.setEnabled(true);
     e.animTime=0;e.targetMode='fight';e.technique='fight';e.speed=1;e.isPlaying=true;
@@ -108,7 +109,12 @@
    const onCards=s.result.stoppage==='points';panel.dataset.cards=String(onCards);panel.append(make('strong','fight-result-title',title));
    if(onCards){const cards=make('div','fight-card-grid');cards.setAttribute('aria-label',w().judges);for(const [i,card] of s.result.cards.entries()){const cell=make('div','fight-card');cell.append(make('span','',w().judge+' '+(i+1)),make('strong','',i<s.cardsShown?card.totals.join(' – '):'•• – ••'));cards.append(cell);}panel.append(cards);}
    if(s.result.method==='TKO')panel.append(make('p','fight-note',w().stoppage));
-   const actions=make('div','fight-result-actions'),details=make('button','workout-tool',w().details),again=make('button','workout-tool',w().new);details.onclick=()=>detail(view);again.onclick=configure;if(story(view))actions.append(details);else actions.append(details,again);panel.append(actions); // a story fight goes on with the story's own Next button; New fight only in free fights
+   const actions=make('div','fight-result-actions'),details=make('button','workout-tool',w().details),again=make('button','workout-tool',w().new);details.onclick=()=>detail(view);again.onclick=configure;if(story(view))actions.append(details);else{actions.append(details,again);
+    if(e.fightOptions?.standaloneFight&&!view.storyFight&&window.GameMainMenu?.returnToMainMenu){
+     const home=make('button','workout-tool',({en:'Main menu',he:'תפריט ראשי',ru:'Главное меню'})[app.lang]||'Main menu');
+     home.type='button';home.onclick=()=>{if(home.disabled)return;home.disabled=true;void window.GameMainMenu.returnToMainMenu();};actions.append(home);
+    }
+   }panel.append(actions); // a story fight goes on with the story's own Next button; New fight only in free fights
   }
   function hide(){hud.hidden=panel.hidden=health.hidden=banner.hidden=skip.hidden=true;document.body?.classList?.toggle?.('fight-over',false);last='';for(const actor in corners)corners[actor].last=null;}
   // Approved recordings play only when their exact file has loaded; otherwise the existing sounds play unchanged.

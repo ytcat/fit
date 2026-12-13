@@ -37,7 +37,9 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   };
   const tap=sel=>page.locator(sel).tap({timeout:40000});
   await page.goto(url,{waitUntil:'domcontentloaded',timeout:120000});await enter();
-  const keys=await page.evaluate(()=>Object.keys(FreeWalk.qa.mysteryAnchors));assert.equal(keys.length,14);
+  const keys=await page.evaluate(()=>Object.keys(FreeWalk.qa.mysteryAnchors));
+  assert.ok(keys.includes('medal')&&keys.includes('trophy'));
+  assert.ok(!keys.includes('photo')&&!keys.includes('gloves'),'obsolete photo/crest anchors are not mounted');
   const story=()=>page.evaluate(()=>{const st=ringfighterGame.store;return {id:st.current().id,coins:st.wallet().coins,adventure:st.game().adventure};});
   const before=await story();
   const hud=await page.evaluate(()=>{
@@ -86,7 +88,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
    assert.equal(await page.locator('[data-cm-clue="'+clue+'"]').count(),1);
    await tap('[data-cm-close]');
   };
-  await collect('photo');
+  await collect('medal');
   await collect('trophy');
   await collect('trophy_tag');
   await move('trophy_end');await tap('[data-cm-inspect="trophy_end"]');
@@ -120,11 +122,11 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   assert.equal(await page.locator('[data-cm-clue="trophy_end"]').count(),1);
   await tap('[data-cm-tab=index]');
   assert.equal(await page.locator('[data-cm-goto]').count(),4,'contents only include recorded clues');
-  assert.equal(await page.locator('[data-cm-goto=medal]').count(),0);
-  await tap('[data-cm-goto=photo]');
-  assert.equal(await page.locator('[data-cm-clue=photo]').count(),1);
+  assert.equal(await page.locator('[data-cm-goto=photo],[data-cm-goto=gloves]').count(),0);
+  await tap('[data-cm-goto=medal]');
+  assert.equal(await page.locator('[data-cm-clue=medal]').count(),1);
   assert.equal(await page.locator('[data-cm-panel] [data-cm-map]').count(),0,'older clues cannot open the map');
-  assert.equal(await page.locator('.cm-book-kicker').textContent(),'Bruno’s gym','clue location remains readable');
+  assert.equal(await page.locator('.cm-book-kicker').textContent(),'Market','clue location remains readable');
   assert.equal(await page.evaluate(()=>FreeWalk.snapshot().mapOpen),false);
   await tap('[data-cm-tab=index]');await tap('[data-cm-tab=theory]');
   assert.equal(await page.locator('[data-cm-clue]').count(),0,'notes are separate from evidence');
@@ -132,7 +134,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await tap('[data-cm-close]');
   assert.deepEqual(await story(),before,'optional cases do not touch story or wallet');
   const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('gotr.mystery.v2.'+ringfighterGame.store.current().id)));
-  const saved=await state();assert.deepEqual(saved.found,['photo','trophy','trophy_tag','trophy_end']);assert.deepEqual(saved.pins,['trophy_end']);
+  const saved=await state();assert.deepEqual(saved.found,['medal','trophy','trophy_tag','trophy_end']);assert.deepEqual(saved.pins,['trophy_end']);
   const locale=async(lang,expected)=>{
    await page.evaluate(l=>app.setLanguage(l),lang);
    await wait(expected=>document.querySelector('[data-cm-journal]').getAttribute('aria-label')===expected,expected);
@@ -147,6 +149,6 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await tap('[data-cm-journal]');await tap('[data-cm-tab=index]');await tap('[data-cm-tab=theory]');assert.equal(await page.locator('[data-cm-panel] textarea').inputValue(),'My test observation');
   assert.deepEqual(errors,[]);
   if(process.env.GOTR_JOURNAL_SHOT)await page.screenshot({path:process.env.GOTR_JOURNAL_SHOT,timeout:15000});
-  console.log('PASS Journal UI: 14 actual anchors, native tap, correct/wrong deduction, no story/wallet change, pin/theory reload, EN/HE/RU; movement simulated only to position fixtures.');
+  console.log('PASS Journal UI: active anchors and retired photo trail, native tap, correct/wrong deduction, no story/wallet change, pin/theory reload, EN/HE/RU; movement simulated only to position fixtures.');
  }finally{if(browser)await browser.close();s.closeAllConnections();await new Promise(r=>s.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

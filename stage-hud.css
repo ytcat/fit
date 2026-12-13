@@ -382,6 +382,11 @@ body:has(dialog.game-player-options[open]) #storyFightHud .story-fight-guide{
 #stageContainer.first-brick-film-active :is(#storyFightHud,#fightHealth,#manualControls,.bout-announcement){
   visibility:hidden!important;
 }
+/* Classic tabs live outside the stage. When the cinematic hides the touch
+   pad, its fallback tabs must not show up over Brick's finishing punch. */
+body:has(#stageContainer.first-brick-film-active) .manual-pages{
+  display:none!important;
+}
 
 .fight-hud-range{display:inline-block;margin-inline-start:.55em;padding-inline-start:.55em;border-inline-start:1px solid #536173;white-space:nowrap;color:#cbd2dc}
 .fight-hud-range[data-range=straight]{color:#8ae6f2}

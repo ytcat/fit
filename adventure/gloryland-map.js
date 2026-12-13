@@ -867,7 +867,7 @@ function build(scene, opts = {}) {
     // instanced props (trees, lamps, ...: { mesh, list }), the coast and the named landmarks. Map units, y up.
     layout: { blocks: W.blocks, roads: W.roads, streets: W.streets, land: LAND, landY: LAND_Y, blockY: BLOCK_Y, scale: SCALE,
       marina: W.marina && { boats: W.marina.boats, sailboats: W.marina.sailboats },
-      sidewalkCrossings: W.sidewalkCrossings || [], inst: W.instMeshes || {}, marketFrame: W.marketFrame, fairCirculation: W.fairCirculation, fairTentEntrance: W.fairTentEntrance, fairMaze: W.fairMaze, fairAttractions: W.fairAttractions, fairAttendants: W.fairAttendants, fairOperatingHours: W.fairOperatingHours, landmarks: { homeGym: W.homeGym, marketHall: W.marketHall, hangar: W.hangar, boxingClub: W.boxingClub, dome: W.dome, arena: W.arena, fort: W.fort, cove: W.cove, tech: W.tech, fair: W.fair, neonSign: W.neonSign } },
+      sidewalkCrossings: W.sidewalkCrossings || [], inst: W.instMeshes || {}, marketFrame: W.marketFrame, fairCirculation: W.fairCirculation, fairTentEntrance: W.fairTentEntrance, fairTentWallSamples: W.fairTentWallSamples, fairMaze: W.fairMaze, fairAttractions: W.fairAttractions, fairAttendants: W.fairAttendants, fairOperatingHours: W.fairOperatingHours, landmarks: { homeGym: W.homeGym, marketHall: W.marketHall, hangar: W.hangar, boxingClub: W.boxingClub, dome: W.dome, arena: W.arena, fort: W.fort, cove: W.cove, tech: W.tech, fair: W.fair, neonSign: W.neonSign } },
     meshes: Object.fromEntries(group.children.filter(o => o.name).map(o => [o.name, o])),
     prepareGalleryArt(player, renderer) { galleryArt?.prepare(player, renderer); },
     animate: step => W.animated.push(step),
@@ -3229,6 +3229,15 @@ function fairCanvas(W,x,z,r,wall,roof,y,a,b,n,walkInside=false) {
         if(inner)batch.quadF(v0,u0,u1,v1,shade(col,.64),shade(col,.56),n.map(v=>-v));
         else batch.quadF(u0,v0,v1,u1,col,shade(col,.77),n);
       };
+      if(W.walk&&!doorStrip){
+        // A vertical sheet has zero horizontal area and the walk height bake
+        // cannot see it. Follow the actual fabric edge (not the roof or open doorway).
+        const A=p(Q,scale(u),0),D=p(E,scale(v),0),samples=W.fairTentWallSamples??=[];
+        const steps=Math.max(1,Math.ceil(Math.hypot(D[0]-A[0],D[2]-A[2])*W.scale/.22));
+        for(let i=0;i<=steps;i++){
+          const t=i/steps;samples.push([lerp(A[0],D[0],t)*W.scale,lerp(A[2],D[2],t)*W.scale,.34]);
+        }
+      }
       const lowerBatch=doorStrip?top:B;
       face(lowerBatch,low,cut,false);
       if(open)face(top,Math.max(low,.018),cut,true);

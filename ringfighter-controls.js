@@ -60,8 +60,14 @@
    if(input.enabled){document.getElementById('comboCodes').textContent='●';document.getElementById('comboCues').textContent=state;}
    window.trainingControls?.refresh?.();
   }
-  auto.onclick=()=>{input.setEnabled(false);app.renderTechnique();paint(true);window.clubInterface?.paint();};
-  manual.onclick=()=>{input.setEnabled(true);paint(true);window.clubInterface?.paint();};
+  const changeInput=enabled=>{
+   if(e.targetMode==='rope')e.resumeManualAfterRope=false; // an explicit choice supersedes the automatic rope entry
+   input.setEnabled(enabled);
+   if(!enabled)app.renderTechnique();
+   paint(true);window.clubInterface?.paint();
+  };
+  auto.onclick=()=>changeInput(false);
+  manual.onclick=()=>changeInput(true);
   e.onInputState=()=>paint(true);
   const setLanguage=app.setLanguage.bind(app);app.setLanguage=lang=>{setLanguage(lang);paint(true);};
   document.addEventListener('keydown',event=>{
