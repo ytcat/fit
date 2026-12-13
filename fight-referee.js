@@ -6,7 +6,7 @@
  const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
  class RhinoReferee {
-  constructor({canUseModel=()=>true,maxAnisotropy=1}={}){
+  constructor({canUseModel=()=>true,maxAnisotropy=1,preparedOnly=false}={}){
    this.canUseModel=canUseModel;
    this.anisotropy=Math.min(4,Math.max(1,maxAnisotropy));
    this.root=new THREE.Group();
@@ -266,8 +266,14 @@
    // Save refs for automated geometry/pose assertions.
    this.validation={head:skull,torso,lower,gloveGeometry};
    this.update(0);
-   // GOTR-0172: the modelled referee (a rigged GLB) replaces these shapes once it has loaded; they stay as the fallback.
-   RhinoReferee.loadModel().then(buf=>{if(buf&&this.canShowModel())this.useModel(buf);});
+   // A standalone fight chooses one appearance before its first render.
+   // Keep the procedural fallback for an offline/failed model, never swap mid-bout.
+   if(preparedOnly){
+    const scene=RhinoReferee.takePreparedModel();
+    if(scene)this.installModel(scene);
+   }else{
+    RhinoReferee.loadModel().then(buf=>{if(buf&&this.canShowModel())this.useModel(buf);});
+   }
   }
   canShowModel(){return !this.model&&!this.modelOff&&this.canUseModel();}
   discardModel(scene){
@@ -284,8 +290,9 @@
   // tools/dock-crew/rig.py (hips, spine, head, clav/upper/fore/hand, thigh/shin/foot; L = -x). The arm IK below drives its bones
   // to the same shoulder / elbow / wrist points it reports, the head bone takes the gaze, step() swings the legs.
   useModel(buf){
-   new THREE.GLTFLoader().parse(buf,'',gltf=>{
-    const scene=gltf.scene;
+   new THREE.GLTFLoader().parse(buf,'',gltf=>this.installModel(gltf.scene),()=>{RhinoReferee.MODEL.failed=true;});
+  }
+  installModel(scene){
     if(!this.canShowModel()){this.discardModel(scene);return;}
     scene.name='Rhinoceros referee - model';
     const box=new THREE.Box3().setFromObject(scene),k=RhinoReferee.MODEL.height/(box.max.y-box.min.y);
@@ -306,7 +313,6 @@
     const arm={};for(const [s,k2] of [[-1,'L'],[1,'R']]){const sh=at(B['upper'+k2]),el=at(B['fore'+k2]),wr=at(B['hand'+k2]);const cl=scene.getObjectByName('clav'+k2);arm[s]={k:k2,upper:sh.distanceTo(el),fore:el.distanceTo(wr),shoulder:sh,wrist:wr.clone(),clav:cl||null,clavHead:cl?at(cl):null};}
     const face={};for(const n of ['eyeL','eyeR','earL','earR']){const b=scene.getObjectByName(n);if(b)face[n]=b;} // optional face bones (blink, ear flicks)
     this.model={scene,B,rest,arm,shapes,face};this.isModel=true;this.update(this.faceTime||0,this.lastGrip||null,this.lastSide||1,this.lastContext||{});
-   },()=>{RhinoReferee.MODEL.failed=true;});
   }
   // the bone's rotation in root space; aim a bone so its child joint lies along dir (root space), on top of its current pose
   // (walks the parents up to the root: world quaternions break under the mirrored ring group, whose world scale is -1)
@@ -404,7 +410,8 @@
     const b=new THREE.Mesh(body,material);b.scale.set(.10,.19,.09);b.position.set(0,.76,0);fallback.add(b);
     const pair=[];for(const s of [-1,1]){const p=new THREE.Mesh(palm,material);p.position.set(s*.1,.92,.15);fallback.add(p);pair.push(p);}this.hands.push({pair});
     if(tc){
-     const m=tc.card({seed:((Math.imul(i+1,2654435761)>>>0)%99991)+1,yaw:Math.atan2(-x,-z)},this.mats);
+     // Stock arena only: keep card feet on the shared floor and reduce the camera-facing silhouettes.
+     const m=tc.card({seed:((Math.imul(i+1,2654435761)>>>0)%99991)+1,yaw:Math.atan2(-x,-z),scale:.90},this.mats);
      m.visible=false;node.add(m);
      m.material.userData.onReady(()=>{m.visible=true;fallback.visible=false;});
     }
@@ -423,5 +430,21 @@
  RhinoReferee.loadModel=()=>{const M=RhinoReferee.MODEL;if(M.buf)return Promise.resolve(M.buf);
   if(!M.pending&&!M.failed&&(M.ready||typeof window!=='undefined'&&window.__refUrl)&&typeof document!=='undefined'&&typeof fetch==='function'&&THREE.GLTFLoader)M.pending=fetch(new URL(M.url,document.baseURI)).then(r=>{if(!r.ok)throw new Error('no referee model');return r.arrayBuffer();}).then(b=>(M.buf=b)).catch(()=>{M.failed=true;return null;});
   return M.pending||Promise.resolve(null);};
+ // Prepare only when opening the Fight chooser. The parsed scene is consumed
+ // by exactly one bout, so rigs are never shared by two matches.
+ RhinoReferee.prepareModel=()=>{
+  const M=RhinoReferee.MODEL;
+  if(M.prepared)return Promise.resolve(true);
+  if(!M.preparing)M.preparing=RhinoReferee.loadModel().then(buf=>{
+   if(!buf)return false;
+   return new Promise(resolve=>{
+    new THREE.GLTFLoader().parse(buf,'',gltf=>{M.prepared=gltf.scene;resolve(true);},()=>resolve(false));
+   });
+  }).catch(()=>false).finally(()=>{M.preparing=null;});
+  return M.preparing;
+ };
+ RhinoReferee.takePreparedModel=()=>{
+  const M=RhinoReferee.MODEL,scene=M.prepared;M.prepared=null;return scene;
+ };
  window.RhinoReferee=RhinoReferee;window.FightAudience=FightAudience;
 })();

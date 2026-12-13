@@ -36,7 +36,7 @@ Object.assign(global,{StoryCast:{rig:()=>bruno},DreamPose:{reset(){},civil(){}},
 engine.fightOptions={place:'gym',scriptFirstBrick:true,seed:17};
 arena.setTarget('fight');
 const gymView=arena.fightView;
-assert.equal(gymView.fastLab,false,'story fight must not inherit the new referee rail');
+assert.equal(gymView.fastLab,false,'story fight must not inherit the standalone referee station');
 await Promise.resolve();
 assert.ok(gymView.referee.isBruno,'actual story install creates Bruno before the first frame');
 const home=bruno.root.position.clone();
@@ -63,18 +63,23 @@ for(const person of view.audience.root.children) {
 }
 assert.equal(view.fastLab,true);
 assert.equal(view.referee.root.visible,true,'standalone referee is already visible in the intro');
-assert.equal(view.referee.canShowModel(),true,'approved model may be ready before the bell');
+assert.equal(view.referee.isModel,undefined,'with no prepared file, the bounded fallback is chosen before the first pose');
 const introMark=view.referee.root.position.clone();
 assert.ok(['lion','rabbit'].every(n=>view.coaches[n].root.position.distanceTo(introMark)>1.1),'intro referee starts outside the fighters’ space');
 view.pose();
 assert.ok(view.referee.root.position.distanceTo(introMark)<1e-9,'frozen intro holds his spot');
 view.match.setPlayer('lion');
 view.match.phase='round';view.pose();
-assert.ok(view.referee.root.visible&&view.refRail,'opening bell keeps the referee visible on the play rail');
-assert.equal(view.referee.canShowModel(),false,'do not replace the visible referee after the bell');
+assert.ok(view.referee.root.visible&&view.referee.root.position.distanceTo(introMark)<1e-9,'the referee stays at his station as the bell rings');
+assert.equal(view.referee.isModel,undefined,'the fallback has not changed into another appearance');
 assert.ok(view.referee.root.position.distanceTo(home)>.1,'standalone play does not reuse Bruno’s story position');
-const rail=view.referee.root.position.clone();
-view.pose();assert.ok(view.referee.root.position.distanceTo(rail)<1e-9,'paused standalone frame keeps its safe rail position');
+const mark=view.referee.root.getWorldPosition(new THREE.Vector3());
+for(let i=0;i<16;i++){
+ const yaw=i*Math.PI/8;
+ engine.camera.position.set(5*Math.sin(yaw),3.6,5*Math.cos(yaw));engine.camera.lookAt(0,1,0);engine.camera.updateMatrixWorld(true);
+ view.pose();
+ assert.ok(view.referee.root.getWorldPosition(new THREE.Vector3()).distanceTo(mark)<1e-9,'camera orbit does not move the referee');
+}
 arena.setTarget('none');
 console.log('fight-pause: ok');
 })().catch(error=>{ console.error(error);process.exitCode=1; });

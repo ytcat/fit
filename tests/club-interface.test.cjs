@@ -1,6 +1,7 @@
 // DOM integration without WebGL: run the real UI modules against the shipped markup.
 const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
 class Element {
+ get isConnected(){return this.tagName==='BODY'||!!this.parentElement?.isConnected;}
  constructor(tag='div'){this.tagName=tag.toUpperCase();this.children=[];this.attrs={};this.dataset={};this.listeners={};this._text='';this.style={};this.classList={add:(...v)=>{const s=new Set(this.className.split(/\s+/));v.forEach(x=>s.add(x));this.className=[...s].join(' ');},remove:(...v)=>this.className=this.className.split(/\s+/).filter(x=>!v.includes(x)).join(' '),contains:v=>this.className.split(/\s+/).includes(v),toggle:(v,on)=>{on=on===undefined?!this.classList.contains(v):on;if(on)this.classList.add(v);else this.classList.remove(v);return on;}};}
  get className(){return this.attrs.class||'';}set className(v){this.attrs.class=v;}
  setAttribute(k,v){this.attrs[k]=String(v);if(k==='id')this.id=v;if(k.startsWith('data-'))this.dataset[k.slice(5).replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=String(v);}
@@ -20,7 +21,7 @@ class Element {
  querySelectorAll(s){const parts=s.trim().split(/\s+/),result=[];const walk=n=>{for(const child of n.children){if(child.matches(parts.at(-1))){let p=child.parentElement,i=parts.length-2;while(p&&i>=0){if(p.matches(parts[i]))i--;p=p.parentElement;}if(i<0)result.push(child);}walk(child);}};walk(this);return result;}
  querySelector(s){return this.querySelectorAll(s)[0]||null;}
  addEventListener(k,fn){(this.listeners[k]||=[]).push(fn);}dispatchEvent(e){for(const fn of this.listeners[e.type]||[])fn(e);}
- click(){if(this.disabled)return;const event={target:this,type:'click'};this.onclick?.(event);this.dispatchEvent(event);}
+ click(){if(this.disabled)return;const event={target:this,type:'click'};const result=this.onclick?.(event);this.dispatchEvent(event);return result;}
  showModal(){this.open=true;}close(){this.open=false;this.dispatchEvent({type:'close'});}
 }
 function parse(html,root){const stack=[root];for(const token of html.replace(/<!--[\s\S]*?-->/g,'').matchAll(/<([^>]+)>|([^<]+)/g)){if(token[2]){stack.at(-1)._text+=token[2];continue;}const raw=token[1];if(raw[0]==='/'){stack.pop();continue;}if(raw[0]==='!')continue;const tag=raw.match(/^([\w-]+)/)?.[1];if(!tag)continue;const n=new Element(tag);for(const a of raw.slice(tag.length).matchAll(/([\w-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g))n.setAttribute(a[1],a[2]??a[3]??a[4]??'');stack.at(-1).append(n);if(!/\/$/.test(raw)&&!['input','meta','link','img','br','hr'].includes(tag))stack.push(n);}}
@@ -38,6 +39,7 @@ const ctx={THREE:require('../assets/vendor/three.min.js'),document,app,console,l
 for(const f of ['boxing-routines.js','boxing-input.js','ring-camera.js','boxing-coach-v2.js','character-roster.js'])vm.runInNewContext(fs.readFileSync(f,'utf8'),ctx);
 for(const lang of ['en','he','ru'])ctx.I18N[lang]={drills:ctx.BOXING_ROUTINES.list.map(x=>({codes:x.id}))};
 for(const f of ['workout-experience.js','practice-layout.js','fight-ui.js','training-controls.js','club-interface.js','ringfighter-controls.js'])vm.runInNewContext(fs.readFileSync(f,'utf8'),ctx,{filename:f});
+(async()=>{
 assert.equal(get('appTitle').textContent,'Glory of the Ring');get('playMode').click();assert.ok(document.querySelector('[data-input-move="combo_one_two"]'));
 // GOTR-0006: at most three primary combo buttons, paged by More, wrapping back to the first page.
 {const primary=()=>document.querySelectorAll('[data-input-move]').filter(b=>b.dataset.meta!=='true').map(b=>b.dataset.inputMove);
@@ -53,7 +55,7 @@ get('playBtn').click();ctx.clubInterface.paint();assert.equal(e.isPlaying,false)
 for(const lang of ['he','ru','en']){get('lang'+lang.toUpperCase()).click();assert.equal(app.lang,lang);assert.equal(saved.get('shadowbox-language'),lang);assert.equal(e.isPlaying,false);assert.equal(e.coach.species,'rabbit');}
 let optionsCalls=0;ctx.GameMainMenu={options:()=>{optionsCalls++;}};
 get('openPracticeControls').click();assert.equal(optionsCalls,1);assert.ok(!get('practiceControls').open,'old panel never opens');
-document.querySelector('.club-navigation').lastElementChild.click();let fightDialog=document.querySelector('dialog[open]');assert.ok(fightDialog);fightDialog.querySelector('[data-fight-preset="quick"]').click();ctx.clubInterface.paint();assert.equal(body.dataset.scene,'arena');assert.equal(e.targetMode,'fight');assert.ok(document.querySelectorAll('[data-character]').every(b=>b.disabled));
+document.querySelector('.club-navigation').lastElementChild.click();let fightDialog=document.querySelector('dialog[open]');assert.ok(fightDialog);await fightDialog.querySelector('[data-fight-preset="quick"]').click();ctx.clubInterface.paint();assert.equal(body.dataset.scene,'arena');assert.equal(e.targetMode,'fight');assert.ok(document.querySelectorAll('[data-character]').every(b=>b.disabled));
 document.querySelector('.club-primary').click();assert.equal(e.targetMode,'none');assert.equal(body.dataset.scene,'gym');assert.ok(document.querySelectorAll('[data-character]').every(b=>!b.disabled));
 assert.equal(get('prevBtn').parentElement,get('playBtn').parentElement);assert.equal(get('nextBtn').parentElement,get('playBtn').parentElement);
 const ids=body.querySelectorAll('[id]').map(n=>n.id);assert.equal(new Set(ids).size,ids.length,'redesign must move controls rather than duplicate their IDs');
@@ -87,3 +89,5 @@ e.isPlaying=false;get('openTrainingDrawer').click();drawer.close();assert.equal(
 get('openTrainingDrawer').click();document.querySelector('[data-equipment="pads"]').click();ctx.ringsideLayout.paint();assert.equal(get('compactControlMode').hidden,false);get('compactControlMode').click();assert.ok(e.player.enabled);get('compactControlMode').click();assert.ok(!e.player.enabled);get('fullBoxingControls').checked=true;get('fullBoxingControls').onchange();assert.equal(body.dataset.fullControls,'true');
 const compactIds=body.querySelectorAll('[id]').map(n=>n.id);assert.equal(new Set(compactIds).size,compactIds.length);assert.equal(document.querySelectorAll('#playBtn').length,1);assert.equal(document.querySelectorAll('#startTraining').length,1);
 console.log('PASS larger-ring layout: existing controls moved once, accessible training drawer, pause preservation, mixed and four focused rope exercise choices and compact/full play controls');
+
+})().catch(error=>{console.error(error);process.exitCode=1;});

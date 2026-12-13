@@ -29,9 +29,37 @@
   const panel=make('section','fight-results');panel.id='fightResults';panel.hidden=true;document.querySelector('footer').prepend(panel);
   function dialog(title){const d=make('dialog','training-dialog fight-dialog'),head=make('div','practice-control-heading');head.append(make('h2','',title));const close=make('button','', '×');close.type='button';close.setAttribute('aria-label',w().close);close.onclick=()=>d.close();head.append(close);d.append(head);d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();return d;}
   function configure(){
-   // Start only when entering Fight, not during unrelated Home or Adventure.
-   window.RhinoReferee?.loadModel();
+   // Merely browsing the bout choices never needs fighter, arena or referee assets.
    const d=dialog(w().choose),grid=make('div','routine-grid');
+   const preparation=make('p','fight-note');
+   preparation.setAttribute('role','status');
+   let starting=false;
+   const start=async preset=>{
+    if(starting)return;
+    starting=true;
+    const buttons=Array.from(grid.querySelectorAll('button'));
+    for(const b of buttons)b.disabled=true;
+    loadApproved();
+    const refereeReady=window.RhinoReferee?.prepareModel();
+    if(!(e.coach&&e.arena)||refereeReady&&!window.RhinoReferee.MODEL.prepared){
+     preparation.textContent=({en:'Preparing the ring…',he:'מכינים את הזירה…',ru:'Готовим ринг…'})[app.lang]||'Preparing the ring…';
+    }
+    let timer;
+    const settleReferee=refereeReady&&!window.RhinoReferee.MODEL.prepared
+      ?Promise.race([refereeReady,new Promise(resolve=>{timer=setTimeout(resolve,3500);})]):Promise.resolve();
+    try{await settleReferee;}catch{}finally{clearTimeout(timer);}
+    if(!d.open||!d.isConnected)return;
+    if(!e.coach||!e.arena){
+      starting=false;
+      preparation.textContent=({en:'The fighter did not load. Choose a bout to retry.',he:'המתאגרף לא נטען. בחרו קרב לניסיון נוסף.',ru:'Боксёр не загрузился. Выберите бой, чтобы повторить.'})[app.lang]||'The fighter did not load. Choose a bout to retry.';
+      for(const b of buttons)b.disabled=false;
+      return;
+    }
+    e.fightOptions={preset,standaloneFight:true,seed:Math.floor(Math.random()*4294967296)};
+    if(e.player&&!e.player.enabled)e.player.setEnabled(true);
+    e.animTime=0;e.targetMode='fight';e.technique='fight';e.speed=1;e.isPlaying=true;
+    window.trainingControls.chooseTarget('fight');d.close();
+   };
    if(typeof location!=='undefined'){
     const q=new URLSearchParams(location.search);
     if(q.get('ringlab')==='6'&&['sunday_punch','thunder_cross','cyclone_hook'].includes(q.get('finish'))){
@@ -39,7 +67,7 @@
      d.append(make('p','fight-note',copy[app.lang]||copy.en));
     }
    }
-   for(const preset of ['quick','six','title','club']){const b=make('button','routine-choice');b.type='button';b.dataset.fightPreset=preset;b.append(make('strong','',preset==='quick'?w().quickfight:w()[preset]),make('span','',preset==='quick'?w().quickhelp:preset==='club'?w().clubhelp:preset==='exhibition'?w().quick:w().real));b.onclick=()=>{e.fightOptions={preset,standaloneFight:true,seed:Math.floor(Math.random()*4294967296)};if(e.player&&!e.player.enabled)e.player.setEnabled(true);e.animTime=0;e.targetMode='fight';e.technique='fight';e.speed=1;e.isPlaying=true;window.trainingControls.chooseTarget('fight');d.close();};grid.append(b);}d.append(grid);
+   for(const preset of ['quick','six','title','club']){const b=make('button','routine-choice');b.type='button';b.dataset.fightPreset=preset;b.append(make('strong','',preset==='quick'?w().quickfight:w()[preset]),make('span','',preset==='quick'?w().quickhelp:preset==='club'?w().clubhelp:preset==='exhibition'?w().quick:w().real));b.onclick=()=>start(preset);grid.append(b);}d.append(grid,preparation);
   }
   const labels=view=>window.GameIdentity?.labels(view)||w();
   function detail(view=e.arena?.fightView){

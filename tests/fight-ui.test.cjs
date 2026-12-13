@@ -1,5 +1,7 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
 class El{
+ get isConnected(){return this.tag==='body'||!!this.parentElement?.isConnected;}
+ querySelectorAll(tag){return this.children.filter(node=>node.tag===tag);}
  constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.attrs={};this.listeners={};this.classList={toggle(){}};}
  append(...nodes){for(const n of nodes){n.remove();this.children.push(n);n.parentElement=this;}}
  prepend(n){n.remove();this.children.unshift(n);n.parentElement=this;}
@@ -7,18 +9,32 @@ class El{
  replaceChildren(...nodes){this.children.forEach(n=>n.parentElement=null);this.children=[];this.append(...nodes);}
  setAttribute(k,v){this.attrs[k]=v;}addEventListener(k,f){(this.listeners[k]||=[]).push(f);}
  showModal(){this.open=true;}close(){this.open=false;for(const f of this.listeners.close||[])f();}
- click(){if(!this.disabled){this.onclick?.();for(const f of this.listeners.click||[])f();}}
+ click(){if(!this.disabled){const result=this.onclick?.();for(const f of this.listeners.click||[])f();return result;}}
 }
 const els=new Map(),get=id=>{if(!els.has(id)){const n=new El('div');n.id=id;els.set(id,n);}return els.get(id);};
 const body=new El('body'),footer=get('footer');body.append(footer);
 const techniques=['jab','cross','hook','uppercut','slip','roll','combo'].map(m=>{const n=new El('button');n.dataset.technique=m;return n;});
-const e={technique:'combo',currentAnim:'one_two',animTime:0,speed:1,isPlaying:true,arena:{setTarget(m){this.mode=m;}}};
+const e={coach:{},technique:'combo',currentAnim:'one_two',animTime:0,speed:1,isPlaying:true,arena:{setTarget(m){this.mode=m;}}};
 const app={lang:'en',engine:e,drillIdx:0,setLanguage(l){this.lang=l;},updatePlayBtnText(){get('playBtn').textContent=e.isPlaying?'Pause':'Resume';},renderDrill(){e.technique='combo';e.currentAnim=ctx.BOXING_ROUTINES.list[this.drillIdx].id;e.animTime=0;}};
 get('motionPause').onclick=()=>e.isPlaying=!e.isPlaying;
 const ctx={THREE:require('../assets/vendor/three.min.js'),app,document:{body,readyState:'complete',createElement:t=>new El(t),getElementById:get,querySelector:s=>s==='footer'?footer:null,querySelectorAll:()=>techniques},setInterval:f=>ctx.pulse=f};ctx.window=ctx;
+let resolveRhino, prepareCalls=0;
+ctx.setTimeout=()=>1;ctx.clearTimeout=()=>{};
+ctx.RhinoReferee={MODEL:{prepared:null},prepareModel(){prepareCalls++;return new Promise(resolve=>{resolveRhino=()=>{this.MODEL.prepared={};resolve(true);};});}};
 for(const f of ['boxing-routines.js','boxing-coach-v2.js','boxing-fight.js','fight-ui.js','training-controls.js'])vm.runInNewContext(fs.readFileSync(f,'utf8'),ctx);
 
-const ui=ctx.fightUI,mainFight=footer.children.find(n=>n.id==='trainingBar').children[3];assert.equal(mainFight.id,'fightBtn');mainFight.click();let d=body.children.at(-1);assert.equal(d.children[1].children.length,4);d.children[1].children[0].click();assert.equal(e.targetMode,'fight');assert.equal(e.fightOptions.preset,'quick');assert.equal(e.speed,1);assert.ok(techniques.every(b=>b.disabled));assert.ok(get('speedBtn').disabled);assert.equal(get('speedBtn').textContent,'1×');assert.ok(get('prevBtn').disabled);
+(async()=>{
+const ui=ctx.fightUI,mainFight=footer.children.find(n=>n.id==='trainingBar').children[3];assert.equal(mainFight.id,'fightBtn');
+mainFight.click();let d=body.children.at(-1);
+const presets=()=>d.children.find(n=>n.className==='routine-grid').children;
+assert.deepEqual(presets().map(b=>b.dataset.fightPreset),['quick','six','title','club']);
+assert.equal(prepareCalls,0,'the chooser must not prepare the referee');d.close();assert.equal(prepareCalls,0);
+mainFight.click();d=body.children.at(-1);
+const start=presets()[0].click();assert.equal(prepareCalls,1);
+assert.equal(e.targetMode,undefined,'the first fight draw waits for the bounded referee preparation');
+assert.ok(presets().every(b=>b.disabled));presets()[0].click();assert.equal(prepareCalls,1,'a duplicate touch does not prepare twice');
+resolveRhino();await start;
+assert.equal(e.targetMode,'fight');assert.equal(e.fightOptions.preset,'quick');assert.equal(e.speed,1);assert.ok(techniques.every(b=>b.disabled));assert.ok(get('speedBtn').disabled);assert.equal(get('speedBtn').textContent,'1×');assert.ok(get('prevBtn').disabled);
 const m=new ctx.BoxingFight({rounds:1});m.phase='round';const attack=m.attack('rabbit','cross','head');m.contact({actor:'rabbit',action:attack.id,part:'head',speed:3});m.finish(null,'points');const view={match:m};e.arena.fightView=view;
 const text=n=>(n.textContent||'')+n.children.map(text).join(' ');
 ui.render(view);let panel=footer.children.find(n=>n.id==='fightResults');assert.ok(!panel.hidden);assert.ok(!text(panel).includes('Rabbit won'),'winner must stay hidden before announcement');assert.ok(text(panel).includes('••'));
@@ -47,3 +63,4 @@ console.log('PASS GOTR-0095 story fight has no New fight; break line in the HUD'
  const grid=/#fightResults \.fight-card-grid\{position:absolute;top:calc\(var\(--hud-status-top\) \+ (\d+)px\)/.exec(css);assert.ok(grid&&+grid[1]>=62,'the judges cards start below the two-line winner block');}
 console.log('PASS GOTR-0099 gym-floor fight hides New fight; winner and Final result on two lines');
 console.log('PASS fight setup, full/short presets, locked live speed, staged cards before winner, round detail, translations and clean return to practice');
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -120,87 +120,78 @@
     pendingChoice = null;
   }
 
-  // Keep the requested clip uncropped. Its first frame is the fallback, with
-  // a real, optional tap to start if the browser refuses automatic playback.
-  function stopMenuMotion(dispose = false) {
+  // Prefer video decoding. If the browser refuses it, replay the same frames
+  // as an animated image. The poster alone stays visible for reduced motion.
+  function stopMenuMotion() {
     if (!menuMotion) return;
-    const {art, video, start} = menuMotion;
+    const { art, video, animation, timer } = menuMotion;
+    menuMotion = null;
+    window.clearTimeout(timer);
     art.classList.remove('is-menu-motion-playing');
-    start.hidden = true;
     video.pause();
-    if (dispose) {
-      menuMotion = null;
-      video.replaceChildren();
-      video.removeAttribute('src');
-      video.load();
-      video.remove();
-      start.remove();
-    }
+    video.replaceChildren();
+    video.load();
+    video.remove();
+    animation?.remove();
   }
   function syncMenuMotion() {
     const art = dialog?.querySelector('.first-menu-art');
-    if (!art || (menuMotion && menuMotion.art !== art)) stopMenuMotion(true);
-    if (!art || !dialog?.open || view !== 'home' || document.hidden || reduceMenuMotion.matches) {
-      stopMenuMotion(reduceMenuMotion.matches);
-      return;
+    const shouldPlay = art && dialog?.open && view === 'home' &&
+        !document.hidden && !reduceMenuMotion.matches;
+    if (!shouldPlay || (menuMotion && menuMotion.art !== art)) stopMenuMotion();
+    if (!shouldPlay || menuMotion) return;
+
+    const video = make('video', 'first-menu-motion');
+    video.muted = video.defaultMuted = video.loop = video.playsInline = true;
+    video.setAttribute('muted', '');
+    video.setAttribute('playsinline', '');
+    video.setAttribute('aria-hidden', 'true');
+    video.tabIndex = -1;
+    video.preload = 'none';
+    for (const [ext,type] of [['mp4','video/mp4'],['webm','video/webm']]) {
+      const source = make('source');
+      source.src = './assets/brand/menu-lion-owner.' + ext;
+      source.type = type;
+      video.append(source);
     }
-    if (!menuMotion) {
-      const video = make('video', 'first-menu-motion');
-      video.muted = video.defaultMuted = video.loop = video.playsInline = true;
-      video.setAttribute('muted', '');
-      video.setAttribute('playsinline', '');
-      video.setAttribute('aria-hidden', 'true');
-      video.tabIndex = -1;
-      video.preload = 'none';
-      for (const [ext,type] of [['mp4','video/mp4'],['webm','video/webm']]) {
-        const source = make('source');
-        source.src = './assets/brand/menu-lion-owner.' + ext;
-        source.type = type;
-        video.append(source);
-      }
-      const artLabel = {en:'Play video',he:'הפעלת הסרטון',ru:'Включить видео'};
-      const start = make('button', 'first-menu-motion-start', '▶︎');
-      start.type = 'button';
-      start.setAttribute('aria-label',artLabel[dialog.lang] || artLabel.en);
-      start.hidden = true;
-      const layer = { art, video, start, unavailable: false, waiting: false };
-      menuMotion = layer;
-      const active = () => menuMotion === layer && dialog?.open && view === 'home' &&
-          !document.hidden && !reduceMenuMotion.matches;
-      layer.play = () => {
-        if (!active() || !video.paused || layer.unavailable || layer.waiting) return;
-        layer.waiting = true;
-        video.play().catch(error => {
-          if (!active() || !video.paused) return;
-          art.classList.remove('is-menu-motion-playing');
-          start.hidden = error.name !== 'NotAllowedError';
-        }).finally(() => { layer.waiting = false; });
-      };
-      start.addEventListener('click', () => layer.play());
-      video.addEventListener('playing', () => {
-        if (!active()) return;
-        art.classList.add('is-menu-motion-playing');
-        start.hidden = true;
-      });
-      video.addEventListener('pause', () => {
-        art.classList.remove('is-menu-motion-playing');
-        if (active() && !layer.unavailable && !layer.waiting) start.hidden = false;
-      });
-      video.addEventListener('error', () => {
-        layer.unavailable = true;
-        art.classList.remove('is-menu-motion-playing');
-        start.hidden = true;
-      });
-      art.prepend(video);
-      art.after(start);
-    }
-    menuMotion.play();
+    const layer = { art, video, animation: null, timer: null };
+    menuMotion = layer;
+    const active = () => menuMotion === layer && dialog?.open && view === 'home' &&
+        !document.hidden && !reduceMenuMotion.matches;
+    const useAnimation = () => {
+      if (!active() || layer.animation) return;
+      window.clearTimeout(layer.timer);
+      art.classList.remove('is-menu-motion-playing');
+      const animation = make('img', 'first-menu-motion');
+      animation.alt = '';
+      animation.setAttribute('aria-hidden', 'true');
+      layer.animation = animation;
+      video.pause();
+      video.replaceChildren();
+      video.load();
+      video.remove();
+      animation.addEventListener('load', () => {
+        if (active()) art.classList.add('is-menu-motion-playing');
+      }, { once: true });
+      animation.src = './assets/brand/menu-lion-owner-fallback.webp';
+      art.prepend(animation);
+    };
+    video.addEventListener('playing', () => {
+      window.clearTimeout(layer.timer);
+      if (active() && !layer.animation) art.classList.add('is-menu-motion-playing');
+    });
+    video.addEventListener('pause', useAnimation);
+    video.addEventListener('error', useAnimation);
+    art.prepend(video);
+    // Some browsers leave play() pending when both source requests fail.
+    layer.timer = window.setTimeout(useAnimation, 1800);
+    video.play().catch(useAnimation);
   }
   document.addEventListener('visibilitychange', syncMenuMotion);
   reduceMenuMotion.addEventListener('change', syncMenuMotion);
   function close() {
     clearChoice();
-    stopMenuMotion(true);
+    stopMenuMotion();
     const open = dialog;
     dialog = null;
     open?.close();

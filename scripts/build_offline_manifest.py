@@ -23,7 +23,7 @@ urls+=['./assets/adventure/dock-weathered-pine.webp']
 urls+=['./assets/ui/route-destination.webp']
 urls+=['./assets/brand/first-menu-option-3.png?v=20261212plainhome1']
 # First frame of the approved Home clip, even when video is unavailable offline.
-urls+=['./assets/brand/menu-lion-owner-poster.jpg']
+urls+=['./assets/brand/menu-lion-owner-poster.jpg','./assets/brand/menu-lion-owner-fallback.webp']
 # The Docks crew atlas (dock-crew.js): same URL as the page requests.
 urls+=['./assets/dock-crew/crew.webp?v=20261209FLOW']
 urls+=['./'+str(p.relative_to(root))+'?v=20261209TOWN' for p in sorted((root/'assets/town-crew').glob('*.webp'))]
@@ -33,5 +33,5 @@ urls=list(dict.fromkeys(urls))
 for url in urls:
     if not (root/url.split('?')[0]).is_file():
         raise SystemExit('Missing offline asset: '+url)
-(root/'offline-manifest.json').write_text(json.dumps({'version':'v22240-20261212OWNERLOOPR2','urls':urls},indent=2)+'\n')
+(root/'offline-manifest.json').write_text(json.dumps({'version':'v22241-20261213PATCH1','urls':urls},indent=2)+'\n')
 print(len(urls),'offline assets',sum((root/x.split('?')[0]).stat().st_size for x in urls),'bytes')

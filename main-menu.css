@@ -457,13 +457,6 @@ body dialog.first-menu[data-menu-page="home"] .first-menu-art .first-menu-motion
   inset: 0; width: 100%; height: 100%; max-width: none; transform: none;
   object-fit: contain; object-position: center bottom; mask-image: none;
 }
-.first-menu-motion-start[hidden] { display: none; }
-.first-menu-motion-start {
-  position: absolute; z-index: 4; right: 12px; bottom: 35px;
-  width: 44px; height: 44px; border-radius: 50%;
-  border: 1px solid #d1af79; background: #16191bd9;
-}
-.first-menu:not([data-menu-page="home"]) .first-menu-motion-start { display: none; }
 body dialog.first-menu[data-menu-page="home"]:has(.first-menu-motion) {
   --menu-bg: #0b1013;
 }
