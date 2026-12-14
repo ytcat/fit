@@ -20,12 +20,15 @@
   const WRIST = .9; // how far the fist is brought onto the forearm's line (0 = the game's own wrist bend)
   const GRIP = .6; // the fist centre along the model's Hand bone (the game's hand joint is the wrist)
   const HOLD_RUN = 1.5; // below this pace a hand that holds something stays where the game put it
+  const IDLE = ['Hips', 'Spine', 'Chest', 'Neck', 'Head'];
+  const swap = n => /[LR]$/.test(n) ? n.slice(0, -1) + (n.endsWith('L') ? 'R' : 'L') : n;
 
   const DEFAULTS = {
     scale: 1, hideLayer: 31, gaits: [], swagger: null, fight: false, parts: null, looseMove: null,
     keep: null, hide: null, moveIn: .32, moveOut: .45, moveFps: 30, shoulderStill: .7,
     jaw: null, fist: 'Hands_Fist', tint: null, onBuilt: null, alias: null, head: null, headAlias: null,
     disabled: null, clock: null, gait: null, name: null,
+    armFit: null, idle: null, blink: null, ears: null, props: null, hands: null, tail: null, travel: null,
   };
   const cast = new Map();
 
@@ -133,7 +136,7 @@
     scene.traverse(o => { if (o.isBone) rest.set(o, { q: o.quaternion.clone(), p: o.position.clone() }); });
     const M = {
       id: cfg.id, cfg, scene, B, rest, map: [], arms: [], legs: [], look: null, fist: {}, jaw: null,
-      hooked: new WeakSet(), hipsOff: null, gang: {}, moves: {}, cycles: [], jk: [],
+      hooked: new WeakSet(), hipsOff: null, gang: {}, moves: {}, cycles: [], jk: [], fol: {}, hand: {}, fw: {},
     };
     const jointRest = restJoints(rig);
     const restRQ = n => rootQ(B[n], root), restRP = n => rootP(B[n], root);
@@ -145,12 +148,14 @@
     }
     M.handKids = { L: new Set(j.handL.children), R: new Set(j.handR.children) };
     readClips(C, M);
+    readLife(C, M);
     readParts(cfg, M);
     cfg.onBuilt?.(M, rig);
     rig.castModel = M;
     if (cfg.alias) rig[cfg.alias] = M;
     const base = rig.update.bind(rig);
     rig.update = function () {
+      unfollow(rig, M);
       const r = base(...arguments);
       if (rig.castModel === M) { hook(rig, M); sync(rig, M); }
       return r;
@@ -257,6 +262,49 @@
     if (pre) M.jk = Object.keys(B).filter(n => n.startsWith(pre));
   }
 
+  /** Layers over whatever the body does: breathing at rest, blinks, ear flicks, finger poses (the most closed key of a clip). */
+  function readLife(C, M) {
+    const cfg = C.cfg, B = M.B, rest = M.rest, clip = name => C.doc.animations.find(c => c.name === name);
+    const take = (c, bones) => {
+      const o = {};
+      for (const bn of bones) { const t = track(c, bn + '.quaternion'); if (t && B[bn]) o[bn] = quats(t); }
+      return o;
+    };
+    const dur = c => (Math.max(...c.tracks.map(t => t.times.length)) - 1) / cfg.moveFps;
+    const idle = cfg.idle && clip(cfg.idle.clip);
+    if (idle) {
+      const bones = take(idle, cfg.idle.bones || IDLE);
+      for (const bn in bones) { const q0 = bones[bn][0].clone().invert(); bones[bn] = bones[bn].map(q => q0.clone().multiply(q)); }
+      M.idle = { bones, hips: vecs(track(idle, 'Hips.position')), dur: dur(idle) };
+    }
+    for (const [key, bones] of [['blink', ['LidL', 'LidR']], ['ears', ['EarL', 'EarR']]]) {
+      const e = cfg[key], c = e && clip(e.clip);
+      if (c) M[key] = { bones: take(c, bones), dur: dur(c), every: e.every, times: [], seed: key.length * 7919 };
+    }
+    if (cfg.hands) {
+      M.hands = {};
+      for (const [pose, nm] of Object.entries(cfg.hands)) {
+        if (typeof nm !== 'string') continue;
+        const c = clip(nm), q = M.hands[pose] = {};
+        for (const [ms] of SIDES) for (const f of FINGERS) {
+          const k = furthest(track(c, f + ms + '.quaternion'), rest.get(B[f + ms])?.q, -1);
+          if (k) q[f + ms] = k;
+        }
+      }
+    }
+  }
+
+  /** A movement played on the other side: bones swap sides and turn as in a mirror (the model's x). */
+  function flip(M, name) {
+    const key = name + '|m';
+    if (M.moves[key]) return key;
+    const c = M.moves[name], bones = {}, jk = {};
+    for (const bn in c.bones) bones[swap(bn)] = c.bones[bn].map(q => new T.Quaternion(q.x, -q.y, -q.z, q.w));
+    for (const bn in c.jk) for (const prop in c.jk[bn]) (jk[swap(bn)] ??= {})[prop] = c.jk[bn][prop].map(v => V(-v.x, v.y, v.z));
+    M.moves[key] = { bones, jk, hips: c.hips.map(v => V(-v.x, v.y, v.z)), dur: c.dur };
+    return key;
+  }
+
   function readParts(cfg, M) {
     const get = n => M.scene.getObjectByName(n), p = cfg.parts;
     M.parts = {
@@ -264,6 +312,8 @@
       under: (p?.under || []).map(get).filter(Boolean),
       loose: (p?.loose && get(p.loose)) || null,
     };
+    M.props = Object.entries(cfg.props || {}).map(([name, p]) => ({ name, o: get(p.mesh), hand: p.hand, pose: p.pose }))
+      .filter(p => p.o);
     const loose = M.parts.loose;
     if (!loose) return;
     loose.visible = false;
@@ -285,16 +335,39 @@
     const root = rig.root, jh = rig.joints['hand' + A.rs], qh = rootQ(A.ha, root), hd = A.dirHa.clone().applyQuaternion(qh);
     const p = rootP(A.ha, root).addScaledVector(hd, A.g * 1.3);
     if (isNaN(p.x + qh.x)) return;
+    const f = M.cfg.armFit ? (M.fol[A.rs] ??= {}) : null;
+    if (f && !f.on) { f.p0 = jh.position.clone(); f.q0 = jh.quaternion.clone(); }
     jh.parent.updateWorldMatrix(true, false);
     jh.position.copy(jh.parent.worldToLocal(root.localToWorld(p)));
     setRootQ(jh, root, qh.multiply(A.baseHa.clone().invert()));
     jh.updateMatrixWorld(true);
+    if (f) { f.on = true; f.p1 = jh.position.clone(); f.q1 = jh.quaternion.clone(); }
+  }
+  /** A hand joint this layer moved goes back to the game's own place, unless the game has posed it since. */
+  function unfollow(rig, M) {
+    for (const r in M.fol) {
+      const f = M.fol[r], jh = rig.joints['hand' + r];
+      if (!f.on) continue;
+      f.on = false;
+      if (jh.position.equals(f.p1) && jh.quaternion.equals(f.q1)) { jh.position.copy(f.p0); jh.quaternion.copy(f.q0); }
+    }
+  }
+
+  /** The game's hand target brought into the model's own reach: a gesture keeps its shape round the model's shoulder, while
+   *  a hand the film sends to an exact place (rig.castReach, the reach targets of this frame) keeps that place. */
+  function fit(rig, M, A, hand) {
+    const k = M.cfg.armFit;
+    if (!k) return hand;
+    const root = rig.root, x = rig.castReach?.[A.rs], w = !x ? 0 : Array.isArray(x) ? 1 : clamp(x.w ?? 1);
+    const mapped = hand.clone().sub(rootP(rig.joints['arm' + A.rs], root)).multiplyScalar(k).add(rootP(A.up, root));
+    return mapped.lerp(hand, w);
   }
 
   // ---- every frame
   function sync(rig, M) {
     if (!M.scene.parent) return;
     const cfg = M.cfg, root = rig.root, j = rig.joints, B = M.B;
+    unfollow(rig, M);
     wear(rig, M);
     B.Hips.position.copy(rootP(j.hips, root).add(M.hipsOff)).multiplyScalar(1 / cfg.scale); // the armature node sits at the root origin, unrotated
     for (const m of M.map) setRootQ(m.b, root, rootQ(j[m.jn], root).multiply(m.base));
@@ -302,13 +375,16 @@
     const swag = !!(M.gang.stand && M.gang.walk);
     const now = clockOf(cfg), bout = swag || M.cycles.length ? measure(rig, M, now) : false;
     if (swag) swagger(rig, M, bout, now);
+    if (M.idle) idle(M, now);
     for (const A of M.arms) arm(rig, M, A, bout);
     for (const L of M.legs) leg(rig, M, L);
     if (M.cycles.length && !bout) gaits(rig, M);
     move(rig, M, bout);
+    if (cfg.armFit) for (const A of M.arms) if (!M.fol[A.rs]?.on && holding(rig, M, A.rs)) follow(rig, M, A);
     keepOut(M);
+    life(rig, M, now);
     if (M.jaw) {
-      const cm = rig.castMouth, a = cm?.lower ? clamp(Math.abs(cm.lower.rotation.x) / (cm.angle || .26)) : 0;
+      const cm = rig.castMouth, a = cm?.lower ? clamp(Math.abs(cm.lower.rotation.x) / (cm.angle || .26)) : clamp(Math.max(rig.anatomy?.value?.[12] || 0, cm?.said || 0)); // no hinged jaw: the speech channel itself
       B.Jaw.quaternion.copy(M.rest.get(B.Jaw).q).slerp(M.jaw, a * cfg.jaw.open);
     }
     conceal(rig, M);
@@ -386,10 +462,10 @@
     setRootQ(A.up, root, JQ('arm' + r).multiply(A.baseUp));
     setRootQ(A.fo, root, JQ('elbow' + r).multiply(A.baseFo));
     const qh0 = JQ('hand' + r).multiply(A.baseHa), hd0 = A.dirHa.clone().applyQuaternion(qh0), S = rootP(A.up, root);
-    const held = holding(rig, M, r), hint = JP('elbow' + r).add(S).sub(JP('arm' + r));
-    let fd = JP('hand' + r).sub(JP('elbow' + r)).normalize(), k, qh;
+    const held = holding(rig, M, r), hint = JP('elbow' + r).add(S).sub(JP('arm' + r)), H = fit(rig, M, A, JP('hand' + r));
+    let fd = H.clone().sub(JP('elbow' + r)).normalize(), k, qh;
     for (let n = 0; n < 2; n++) { // a closed fist carries on the line of the model's own forearm (second pass: the forearm as just solved)
-      const hd = hd0.clone().lerp(fd, WRIST).normalize(), wrist = JP('hand' + r).addScaledVector(hd, -A.g * (held ? 1.3 : 1));
+      const hd = hd0.clone().lerp(fd, WRIST).normalize(), wrist = H.clone().addScaledVector(hd, -A.g * (held ? 1.3 : 1));
       if (A.gsh && !held && !bout) wrist.addScaledVector(A.gsh, sw ? sw.hands : 0);
       qh = new T.Quaternion().setFromUnitVectors(hd0, hd).multiply(qh0);
       k = middle(S, wrist, A.a, A.b, hint, A.last);
@@ -452,8 +528,8 @@
 
   /** A recorded movement takes the whole body; the film moves the rig along the same path, so only the difference stays on the hips. */
   function move(rig, M, bout) {
-    const cfg = M.cfg, root = rig.root, B = M.B, R = M.rest, now = clockOf(cfg);
-    let mv = !bout && rig.filmMove && M.moves[rig.filmMove.name] ? rig.filmMove : null;
+    const cfg = M.cfg, root = rig.root, B = M.B, R = M.rest, now = clockOf(cfg), fm = rig.filmMove;
+    let mv = !bout && fm && M.moves[fm.name] ? fm.at?.mirror ? { ...fm, name: flip(M, fm.name) } : fm : null;
     M.mw = 0;
     M.clockNow = now;
     if (mv) M.mvLast = { name: mv.name, t: mv.t, at: now };
@@ -472,7 +548,7 @@
       if (t > .05 && c.hips.length) {
         const k0 = Math.min(1, t / c.dur) * (c.hips.length - 1), g = c.hips[Math.round(k0)].clone().sub(c.hips[0]);
         g.y = 0;
-        M.mvP0.sub(g.multiplyScalar(cfg.scale).applyQuaternion(root.getWorldQuaternion(new T.Quaternion())));
+        M.mvP0.sub(toWorld(root, cfg, g.multiplyScalar(cfg.scale)));
       }
     }
     M.mvT = t;
@@ -489,9 +565,9 @@
       for (const prop in c.jk[bn]) b[prop].copy(sampleV(c.jk[bn][prop], f));
     }
     if (c.hips.length) {
-      const hp = sampleV(c.hips, f), d = wp.sub(M.mvP0).applyQuaternion(root.getWorldQuaternion(new T.Quaternion()).invert()).multiplyScalar(1 / cfg.scale);
+      const hp = sampleV(c.hips, f), d = toWorld(root, cfg, wp.sub(M.mvP0), true).multiplyScalar(1 / cfg.scale);
       hp.x -= d.x; hp.z -= d.z;
-      if (from) B.Hips.position.y = from.hy;
+      if (from) B.Hips.position.set(cfg.travel ? from.hx : B.Hips.position.x, from.hy, cfg.travel ? from.hz : B.Hips.position.z); // travel: from where the body stood
       B.Hips.position.lerp(hp, smooth);
     }
     M.scene.updateMatrixWorld(true);
@@ -499,15 +575,36 @@
     for (const A of M.arms) if (holding(rig, M, A.rs)) follow(rig, M, A);
   }
 
+  /** A step of a movement from the model's space to the world (back with inv); cfg.travel: through the root's mirror as well. */
+  const _n = new T.Matrix3();
+  function toWorld(root, cfg, v, inv) {
+    if (!cfg.travel) return v.applyQuaternion(inv ? root.getWorldQuaternion(new T.Quaternion()).invert() : root.getWorldQuaternion(new T.Quaternion()));
+    _n.setFromMatrix4(root.matrixWorld);
+    return v.applyMatrix3(inv ? _n.invert() : _n);
+  }
+
   /** Around the contact moment the hand goes to the given place (world), whatever the performer's reach was. */
   function contact(rig, M, at, t) {
     const root = rig.root, A = M.arms.find(A => A.rs === at.hand), k = clamp(1 - Math.abs(t - at.t) / at.span);
     if (!A || k <= 0) return;
-    const e = k * k * (3 - 2 * k), S = rootP(A.up, root), W = rootP(A.ha, root), tg = root.worldToLocal(V(...at.p)), wr = W.clone().lerp(tg, e);
+    const e = k * k * (3 - 2 * k), tg = root.worldToLocal(V(...at.p));
+    if (at.lean) lean(M, root, tg, at.lean * e);
+    const S = rootP(A.up, root), W = rootP(A.ha, root);
+    if (at.grip && A.fingers[0]) tg.sub(rootP(A.fingers[0], root).sub(W).multiplyScalar(.78)); // at.grip: the place is for the closed fist, not the wrist
+    const wr = W.clone().lerp(tg, e);
     const kk = middle(S, wr, A.a, A.b, rootP(A.fo, root), A.last);
     aim(A.up, root, A.dirUp, kk.E.clone().sub(S));
     aim(A.fo, root, A.dirFo, kk.end.clone().sub(kk.E));
     M.scene.updateMatrixWorld(true);
+  }
+
+  /** The whole body hangs back from a pull toward tg: turned by a (radians) about the ground under the hips. */
+  function lean(M, root, tg, a) {
+    const H = M.B.Hips, hp = rootP(H, root), d = tg.clone().sub(hp).setY(0);
+    if (d.lengthSq() < 1e-6) return;
+    const r = new T.Quaternion().setFromAxisAngle(V(0, 1, 0).cross(d).normalize(), -a), g = V(hp.x, 0, hp.z);
+    setRootQ(H, root, r.clone().multiply(rootQ(H, root)));
+    H.position.copy(hp.sub(g).applyQuaternion(r).add(g).applyMatrix4(rootM(H.parent, root).invert()));
   }
 
   /** The pose this frame ended in: the next movement comes in from it. */
@@ -515,8 +612,84 @@
     const B = M.B, o = M.out && M.out !== M.mvFrom ? M.out : { q: {} };
     for (const bn of CYCLE) if (B[bn]) (o.q[bn] ??= new T.Quaternion()).copy(B[bn].quaternion);
     o.hy = B.Hips.position.y;
+    o.hx = B.Hips.position.x;
+    o.hz = B.Hips.position.z;
     o.at = M.clockNow;
     M.out = o;
+  }
+
+  /** At rest she breathes and shifts her weight: the idle clip's own motion (from its first key) over the trunk; the legs follow. */
+  function idle(M, now) {
+    const I = M.idle, w = M.cfg.idle.weight * (1 - clamp((M.spd ?? 0) / .15)) * (1 - (M.mw ?? 0));
+    if (w < .001) return;
+    const f = now / I.dur % 1, ID = new T.Quaternion();
+    for (const bn in I.bones) M.B[bn].quaternion.multiply(ID.clone().slerp(sample(I.bones[bn], f), w * (bn === 'Neck' || bn === 'Head' ? .5 : 1)));
+    if (I.hips.length) M.B.Hips.position.addScaledVector(sampleV(I.hips, f).sub(I.hips[0]).setY(0), w);
+  }
+
+  /** The start of the latest event at or before now (-1: none yet); events come every [min, max] s, the same for every replay. */
+  function due(E, now) {
+    const T_ = E.times;
+    while (!T_.length || T_[T_.length - 1] <= now) {
+      E.seed = E.seed * 16807 % 2147483647;
+      T_.push((T_.at(-1) ?? 0) + E.every[0] + (E.every[1] - E.every[0]) * E.seed / 2147483647);
+    }
+    let i = T_.length - 1;
+    while (i >= 0 && T_[i] > now) i--;
+    return i < 0 ? -1 : T_[i];
+  }
+
+  /** Blinks, ear flicks, the fingers (round a held handle, cupped round a shown prop, else loose), props shown by the film, the tail. */
+  function life(rig, M, now) {
+    const cfg = M.cfg, B = M.B, R = M.rest, dt = now - (M.lt ?? now), k = dt > 0 && dt < .3 ? clamp(dt * 14) : 1;
+    M.lt = now;
+    const wide = !!rig.castProp?.wide;
+    if (!wide) M.wideAt = null;
+    else if (M.wideAt == null || now < M.wideAt) M.wideAt = now;
+    for (const E of [M.blink, M.ears]) {
+      if (!E) continue;
+      const e = E === M.blink ? cfg.blink : cfg.ears, held = wide && (E === M.blink ? e.wide : e.alarm) != null;
+      const t0 = due(E, now), f = t0 >= 0 && now - t0 < E.dur && !(held && (E === M.ears || now - M.wideAt < .6)) ? (now - t0) / E.dur : -1;
+      for (const bn in E.bones) {
+        const q = B[bn].quaternion, r = R.get(B[bn]).q;
+        if (f >= 0) q.copy(sample(E.bones[bn], f));
+        else if (!held) q.copy(r);
+        else if (E === M.ears) q.copy(sample(E.bones[bn], e.alarm));
+        else q.copy(r).slerp(E.bones[bn].reduce((a, b) => b.angleTo(r) > a.angleTo(r) ? b : a), -e.wide); // frightened: the lids drawn back past their rest
+      }
+    }
+    for (const p of M.props) p.o.visible = !!rig.castProp?.[p.name];
+    if (M.hands) for (const A of M.arms) {
+      const r = A.rs, p = M.props.find(p => p.hand === r && p.o.visible), want = holding(rig, M, r) ? 'grip' : p ? p.pose : null;
+      const w = M.fw[r] ??= {};
+      for (const pose in M.hands) {
+        const to = pose === want ? 1 : !want && pose === 'grip' ? cfg.hands.loose ?? 0 : 0;
+        w[pose] = (w[pose] ?? to) + (to - (w[pose] ?? to)) * k;
+      }
+      for (const b of A.fingers) {
+        b.quaternion.copy(R.get(b).q);
+        for (const pose in M.hands) if (M.hands[pose][b.name] && w[pose] > .001) b.quaternion.slerp(M.hands[pose][b.name], w[pose]);
+      }
+    }
+    if (cfg.tail) tail(rig, M, dt);
+  }
+
+  /** The tail swings a little after the hips: a damped spring on their sideways speed. */
+  function tail(rig, M, dt) {
+    const tc = M.cfg.tail, root = rig.root, hp = rootP(M.B.Hips, root);
+    if (!(dt > 0 && dt < .3) || !M.thp) { M.ta = M.tv = 0; }
+    else {
+      const to = clamp(-(hp.x - M.thp.x) / dt * tc.gain, -tc.max, tc.max);
+      M.tv += ((to - M.ta) * tc.k - M.tv * tc.damp) * dt;
+      M.ta += M.tv * dt;
+    }
+    M.thp = hp;
+    tc.bones.forEach((bn, i) => {
+      const b = M.B[bn];
+      if (!b) return;
+      b.quaternion.copy(M.rest.get(b).q);
+      setRootQ(b, root, new T.Quaternion().setFromAxisAngle(V(0, 0, 1), M.ta * (i ? .6 : 1)).multiply(rootQ(b, root)));
+    });
   }
 
   /** The code-built body's meshes go to a layer no camera draws (whatever their visible flags do); carried props stay. */

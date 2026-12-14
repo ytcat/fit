@@ -445,6 +445,9 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       if (rigs[key]?.root.scale.x < 0) yaw = -yaw; // a mirrored rig turns its head the other way in its own space
       return { yaw, pitch: Math.atan2(to.y - from.y, Math.hypot(dx, dz)) };
     }
+    /** A contact of a recorded movement: p may name a carried prop (the hand follows its grip), hold: [from, to] keeps the hand on it. */
+    const moveAt = (m, t, k) => { if (!m || (!m.hold && typeof m.p !== 'string')) return m; const p = typeof m.p === 'string' ? props?.point?.(m.p, run.t, k) : m.p; return p ? { ...m, p, t: m.hold ? clamp(t, m.hold[0], m.hold[1]) : m.t } : null; };
+    const shown = (keys, t) => { let o = null; for (const q of keys || []) { if (q.t > t) break; if (q.show) o = { ...o, ...q.show }; } return o; }; // props a modelled body shows (key show: { fruit: true })
     function frame(delta) {
       if (run.closed || run.graphicsLost || lostContext()) return;
       if (firstFrameAfterRestore) { firstFrameAfterRestore = false; delta = 0; }
@@ -486,7 +489,8 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       finale?.before?.(run.t);
       for (const [k, a] of Object.entries(s.actors)) {
         const c = rigs[k]; if (!c) continue; c.root.visible = a.act !== 'off'; if (!c.root.visible) continue;
-        c.filmMove = typeof a.act === 'string' && a.act.startsWith('move:') ? { name: a.act.slice(5), t: a.actT, at: scene0.moveAt?.[a.act] } : a.act === 'jacketoff' && k === 'fang' ? window.MarketCore?.jacketMove?.(a.actT) || null : null; // recorded movements (fang-model.js)
+        c.castReach = null; c.castProp = shown(scene0.actors[k]?.keys, run.t);
+        c.filmMove = typeof a.act === 'string' && a.act.startsWith('move:') ? { name: a.act.slice(5), t: a.actT, at: moveAt(scene0.moveAt?.[a.act], a.actT, k) } : a.act === 'jacketoff' && k === 'fang' ? window.MarketCore?.jacketMove?.(a.actT) || null : null; // recorded movements (fang-model.js)
         // turn in place: the body comes round over a few steps of time instead of snapping to the new direction
         let ry = a.ry; const prev = turn.get(c); if (prev != null && dt > 0) { let d = a.ry - prev; d = Math.atan2(Math.sin(d), Math.cos(d)); ry = prev + d * (1 - Math.exp(-dt * (a.walking ? 9 : 5))); } turn.set(c, ry);
         c.root.position.set(a.x, a.y || 0, a.z); c.root.rotation.set(0, ry, 0); c.root.updateMatrixWorld(true);
@@ -548,6 +552,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
             }));
           }
           if (fitReach) state.reach = fitReach;
+          c.castReach = state.reach || null;
           if (id === 'dream_gym_talk' && k === 'brick' && !a.walking && run.t >= 39.4)
             Object.assign(state, C.brickTalkPose(run.clock, l?.who === 'brick' ? run.clock - lineAt : -1));
           if (k === 'bruno' && scene0.naturalBruno && !a.walking) {

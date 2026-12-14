@@ -18,6 +18,8 @@
   // ---- places (set coordinates)
   const BAG_FLOOR = [3.0, -2.7];                  // where the old bag lies in Bruno's Gym (BagBreakCore.rest(), dream_gym)
   const HZ = [1.85, -1.75];                       // Mrs. Hazel beside her fruit stall (dream_market, stall at x 0)
+  const BAG_LOW = [2.08, .97, -1.48];             // her bag hand at her side as she stands there (the handles in her fist)
+  const TUG = [[1.89, 1.05, -1.72], [1.97, 1.12, -1.58], [1.92, 1.09, -1.63], [1.95, 1.12, -1.57], [1.96, 1.18, -1.56]]; // up as he grabs, back to her once, then up as he rips it
   const SHOP = 40;                                // dream_shop: the interior stands at x 36..44; the street front at x -12..12
   /** Walking keys round half a circle (n even steps, from angle a0 to a1 round centre [x, z], radius r): a turn made with
    *  steps, so a load on the shoulder comes round with him at walking pace instead of in a spin on the spot (arm-fixes). */
@@ -88,40 +90,55 @@
     /* Beat 6. Day, Market Row: Fang snatches Mrs. Hazel's handbag and runs; the Fighter blocks his way; Fang drops the bag,
      * takes his jacket off. The film ends with the two facing each other: the street fight starts (oldtown.js). */
     dream_market_robbery: {
-      set: 'dream_market', place: 'street', duration: 25.4, chapter: 1, outfit: { fighter: 'street' },
+      set: 'dream_market', place: 'street', duration: 26.99, chapter: 1, outfit: { fighter: 'street' },
       // Fang's body plays recorded human movement at each beat (act 'move:<name>', tools/motion; fang-model.js). A move that travels is
       // followed by a key at start + its own travel (snatch .78 m forward in 1.43 s; pushed_back 2.01 m back and .41 m to his left in 1.9 s).
-      carry: { handbag: [{ t: 0, on: 'hazel', hand: 'L' }, { t: 6.27, on: 'fang', hand: 'L', snatch: true }, { t: 12.1, on: 'ground', at: [-1.73, .33, .6], fallFrom: [-.718, 1.011, .683, -1.53235] }] },
-      moveAt: { 'move:snatch': { hand: 'L', t: .67, span: .28, p: [1.95, .97, -1.61] } },              // the grabbing paw meets the handle
+      // Mrs. Hazel's body plays her own recorded movements too (hazel-model.js). The bag is held by both from Fang's grab (6.27) to
+      // 6.95: the handles' middle runs along tug.path, her hand on her side of it, his paw on his; then it is torn from her hand.
+      carry: { handbag: [{ t: 0, on: 'hazel', hand: 'L' }, { t: 6.95, on: 'fang', hand: 'L', snatch: true, tug: { from: 6.32, grip: .045, path: TUG } }, { t: 13.69, on: 'ground', at: [-1.73, .33, .6], fallFrom: [-.718, 1.011, .683, -1.53235] }] },
+      moveAt: {
+        'move:snatch': { hand: 'L', t: .67, span: .28, p: 'handbag', hold: [.67, 1.35], grip: true },                  // the grabbing paw meets the handle and pulls
+        'move:lady_guarded': { hand: 'L', span: .3, p: BAG_LOW, hold: [.3, 1.5] },                         // the bag stays low at her side
+        'move:lady_offer': { hand: 'L', span: .3, p: BAG_LOW, hold: [0, 3], mirror: true },               // the pear hand reaches to the crates
+        'move:lady_tug': { hand: 'L', span: .2, p: 'handbag', hold: [0, 1.1], mirror: true, grip: true, lean: .26 }             // her bag hand is pulled out to her right
+      },
       camera: [
         { t: 0, pos: [-3.2, 2.5, 8.6], look: [.2, 1.25, -2.4] },                               // Market Row by day
-        { t: 3.6, pos: [-2.2, 2.15, 7.4], look: [.8, 1.25, -2.0], ease: 'smooth' },
-        { t: 3.6, cut: true, pos: [-1.6, 1.45, .9], look: [2.1, 1.05, -1.5], fov: 36 },      // Mrs. Hazel; Fang runs in and grabs the bag
-        { t: 6.7, pos: [-1.45, 1.42, .8], look: [2.1, 1.05, -1.5], fov: 36, ease: 'linear' },
-        { t: 6.7, cut: true, pos: [-6.3, 1.5, 2.8], look: [-1.2, 1.25, -.6] },             // past the Fighter: Fang runs at him
-        { t: 8.7, pos: [-6.1, 1.5, 2.8], look: [-1.7, 1.3, -.4], ease: 'linear' },
-        { t: 8.7, cut: true, pos: [-2.1, 1.5, 4.5], look: [-2.5, 1.3, -.25], fov: 40 },      // side two-shot: the push, he staggers back
-        { t: 10.9, pos: [-1.6, 1.5, 4.7], look: [-1.8, 1.25, -.1], fov: 40, ease: 'smooth' },
-        { t: 10.9, cut: true, pos: [-1.15, 1.5, 5.5], look: [-1.15, .85, .3], fov: 40 },      // from the side: Fang throws the bag down, it lands and spills
-        { t: 13.5, pos: [-1.15, 1.45, 5.2], look: [-1.15, .85, .3], fov: 40, ease: 'linear' },
-        { t: 13.5, cut: true, pos: [-3.5, 1.5, 3.5], look: [-.85, .9, .55], fov: 42 },        // one shot: the jacket comes off his arms, he throws it down, it lies on the street
-        { t: 18.07, pos: [-3.4, 1.45, 3.4], look: [-.85, .9, .55], fov: 42, ease: 'linear' },
-        { t: 18.07, cut: true, pos: [-1.95, 1.2, 7.4], look: [-1.95, 1.2, -.1] },            // wide on both: arms open at the Fighter
-        { t: 19.9, pos: [-1.95, 1.2, 7.2], look: [-1.95, 1.2, -.1], ease: 'linear' },
-        { t: 21.6, pos: [-2.7, 1.3, 5.2], look: [-2.85, 1.3, -.2], ease: 'smooth' },          // closes in as he walks up to him
-        { t: 25.4, pos: [-2.75, 1.3, 4.9], look: [-2.85, 1.32, -.2], ease: 'linear' }
+        { t: 1.2, pos: [-2.9, 2.4, 8.2], look: [.4, 1.25, -2.3], ease: 'linear' },
+        { t: 1.2, cut: true, pos: [-.85, 1.35, -.99], look: [1.85, 1.05, -1.75], fov: 42 },    // Mrs. Hazel at her stall: "Pears! Sweet pears!"
+        { t: 3.55, pos: [-.8, 1.35, -1.04], look: [1.85, 1.05, -1.75], fov: 42, ease: 'linear' },
+        { t: 3.55, cut: true, pos: [.4, 1.45, -.55], look: [1.85, 1.3, -1.75], fov: 36 },     // closer: a glance over her shoulder, a hand on the bib
+        { t: 5.05, pos: [.45, 1.45, -.6], look: [1.85, 1.3, -1.75], fov: 36, ease: 'linear' },
+        { t: 5.05, cut: true, pos: [-1.1, 1.45, -.6], look: [2.2, 1.0, -1.6], fov: 40 },      // she picks out pears; Fang comes up behind her
+        { t: 5.85, pos: [-1.05, 1.45, -.63], look: [2.2, 1.0, -1.6], fov: 40, ease: 'linear' },
+        { t: 5.85, cut: true, pos: [-.64, 1.15, 1.4], look: [2.12, 1.0, -1.5], fov: 40 },     // square to the two of them: the grab, the tug, torn from her hand
+        { t: 7.27, pos: [-.6, 1.15, 1.36], look: [2.1, 1.0, -1.5], fov: 40, ease: 'linear' },
+        { t: 7.27, cut: true, pos: [-.25, 1.4, -2.05], look: [1.9, 1.25, -1.72], fov: 34 },    // on her: she reels, cries out
+        { t: 8.79, pos: [-.3, 1.4, -2.1], look: [1.85, 1.25, -1.76], fov: 34, ease: 'linear' },
+        { t: 8.79, cut: true, pos: [-6.3, 1.5, 2.8], look: [-1.2, 1.25, -.6] },              // past the Fighter: Fang runs at him
+        { t: 10.29, pos: [-6.1, 1.5, 2.8], look: [-1.7, 1.3, -.4], ease: 'linear' },
+        { t: 10.29, cut: true, pos: [-2.1, 1.5, 4.5], look: [-2.5, 1.3, -.25], fov: 40 },      // side two-shot: the push, he staggers back
+        { t: 12.49, pos: [-1.6, 1.5, 4.7], look: [-1.8, 1.25, -.1], fov: 40, ease: 'smooth' },
+        { t: 12.49, cut: true, pos: [-1.15, 1.5, 5.5], look: [-1.15, .85, .3], fov: 40 },      // from the side: Fang throws the bag down, it lands and spills
+        { t: 15.09, pos: [-1.15, 1.45, 5.2], look: [-1.15, .85, .3], fov: 40, ease: 'linear' },
+        { t: 15.09, cut: true, pos: [-3.5, 1.5, 3.5], look: [-.85, .9, .55], fov: 42 },        // one shot: the jacket comes off his arms, he throws it down, it lies on the street
+        { t: 19.66, pos: [-3.4, 1.45, 3.4], look: [-.85, .9, .55], fov: 42, ease: 'linear' },
+        { t: 19.66, cut: true, pos: [-1.95, 1.2, 7.4], look: [-1.95, 1.2, -.1] },            // wide on both: arms open at the Fighter
+        { t: 21.49, pos: [-1.95, 1.2, 7.2], look: [-1.95, 1.2, -.1], ease: 'linear' },
+        { t: 23.19, pos: [-2.7, 1.3, 5.2], look: [-2.85, 1.3, -.2], ease: 'smooth' },          // closes in as he walks up to him
+        { t: 26.99, pos: [-2.75, 1.3, 4.9], look: [-2.85, 1.32, -.2], ease: 'linear' }
       ],
       actors: {
         fighter: { rig: 'fighter', keys: [
           { t: 0, x: -10.5, z: .85, arms: {} },
           { t: 6.4, x: -4.3, z: .75 },
-          { t: 6.6, look: [2.0, 1.6, -1.6], face: [0, -1] },                                     // "Stop him!"
-          { t: 6.75, x: -4.3, z: .75 },
-          { t: 8.25, x: -3.4, z: -.2, face: 'fang', look: 'fang' },                              // steps into his way
-          { t: 8.97, arms: { L: 'open', R: 'open' }, lean: .14 },                                // both paws out: stops him with a push
-          { t: 9.65, arms: {}, lean: 0 },
-          { t: 10.0, arms: { R: 'low' } },                                                       // "The bag stays."
-          { t: 11.2, arms: {} }
+          { t: 6.91, look: [2.0, 1.6, -1.6], face: [0, -1] },                                     // "Stop him!"
+          { t: 8.34, x: -4.3, z: .75 },
+          { t: 9.84, x: -3.4, z: -.2, face: 'fang', look: 'fang' },                              // steps into his way
+          { t: 10.56, arms: { L: 'open', R: 'open' }, lean: .14 },                                // both paws out: stops him with a push
+          { t: 11.24, arms: {}, lean: 0 },
+          { t: 11.59, arms: { R: 'low' } },                                                       // "The bag stays."
+          { t: 12.79, arms: {} }
         ] },
         fang: { rig: 'fang', ramp: 0, keys: [                                                    // no speed ramp: his keys are timed to the recorded movements, so each must be met on its own time
           { t: 0, x: 9.5, z: 1.4, act: 'off' },
@@ -130,38 +147,38 @@
           { t: 3.52, x: 7.5, z: .72 },                                                             // strolls in, eyes on the bag
           { t: 5.35, x: 3.44, z: -.67 },                                                          // then sprints at her
           { t: 5.6, x: 3.01, z: -.81, face: [1.95, -1.61], look: [1.95, .97, -1.61], act: 'move:snatch' }, // pulls up at her side (never behind her) and grabs with the paw next to her
-          { t: 6.67, x: 2.55, z: -1.16, act: 'idle', arms: { L: 'carry' }, face: [-3.4, -.2], look: [-3.4, 1.4, -.2] },
-          { t: 7.09, x: 2.2, z: -.5 },                                                            // runs off round her, well clear on the street side
-          { t: 9.1, x: -2.5, z: -.25, face: 'fighter', look: 'fighter', act: 'move:pushed_back' }, // runs into the Fighter's paws
-          { t: 10.99, x: -.49, z: .16 },
-          { t: 11.0, act: 'idle', arms: { L: 'carry' } },                        // thrown back two metres
-          { t: 11.2, act: 'move:throw_down' },                                                   // slams the bag down
-          { t: 13.4, act: 'idle', arms: { L: 'hang', R: 'hang' } },
-          { t: 13.5, act: 'jacketoff' },                                                         // off his arms, into his paw, thrown down (lies there from 17.5); then arms open
-          { t: 19.95, act: 'idle', arms: { L: 'hang', R: 'hang' }, lean: .05, look: 'fighter' },
-          { t: 20.0, x: -.49, z: .16 },
-          { t: 21.55, x: -2.3, z: -.2, face: 'fighter', act: 'move:point' },                       // walks up to him: "You don't know who you're messing with."
-          { t: 24.35, act: 'idle', arms: { L: 'hang', R: 'hang' }, lean: .05 }
+          { t: 7.3, x: 2.55, z: -1.16, act: 'idle', arms: { L: 'carry' }, face: [-3.4, -.2], look: [-3.4, 1.4, -.2] },
+          { t: 7.7, x: 2.2, z: -.5 },                                                             // runs off round her, well clear on the street side
+          { t: 10.4, x: -2.5, z: -.25 },                                                          // pulls up short: the Fighter is in his way
+          { t: 10.69, x: -2.5, z: -.25, face: 'fighter', look: 'fighter', act: 'move:pushed_back' }, // runs into the Fighter's paws
+          { t: 12.58, x: -.49, z: .16 },
+          { t: 12.59, act: 'idle', arms: { L: 'carry' } },                        // thrown back two metres
+          { t: 12.79, act: 'move:throw_down' },                                                   // slams the bag down
+          { t: 14.99, act: 'idle', arms: { L: 'hang', R: 'hang' } },
+          { t: 15.09, act: 'jacketoff' },                                                         // off his arms, into his paw, thrown down (lies there from 19.09); then arms open
+          { t: 21.54, act: 'idle', arms: { L: 'hang', R: 'hang' }, lean: .05, look: 'fighter' },
+          { t: 21.59, x: -.49, z: .16 },
+          { t: 23.14, x: -2.3, z: -.2, face: 'fighter', act: 'move:point' },                       // walks up to him: "You don't know who you're messing with."
+          { t: 25.94, act: 'idle', arms: { L: 'hang', R: 'hang' }, lean: .05 }
         ] },
         hazel: { rig: 'hazel', keys: [
-          { t: 0, x: HZ[0], z: HZ[1], face: [-1.5, 2.2], arms: {}, look: { yaw: 0, pitch: 0 } },
-          { t: 1.2, arms: { R: 'open' } },                                                       // "Pears! Sweet pears!"
-          { t: 3.4, arms: {} },
-          { t: 4.3, face: 'fang', look: 'fang' },
-          { t: 5.06, face: -.75, look: [.55,1.14,-2.58], arms: { R: 'open' } },                              // picks out pears, not watching the bag
-          { t: 6.27, look: [2.23,1.07,-1.47], arms: {}, lean: .13 },                             // feels the pull
-          { t: 6.52, arms: { R: 'point' }, lean: .07 },                                           // sees him run
-          { t: 6.82, face: [-2.5, -.2], look: 'fang' },
-          { t: 9.0, arms: {}, lean: 0 }
+          { t: 0, x: HZ[0], z: HZ[1], face: [-1.5, 2.2], arms: {}, look: { yaw: 0, pitch: 0 }, show: { fruit: true } },
+          { t: 1.0, act: 'move:lady_call' },                                                     // "Pears! Sweet pears!": the pear held up
+          { t: 3.55, act: 'move:lady_guarded' },                                                 // a glance over her shoulder, a hand on the bib
+          { t: 5.05, act: 'move:lady_offer', face: -.75 },                                       // picks out pears, not watching the bag
+          { t: 5.85, x: 1.77, z: -1.84, act: 'move:lady_tug' },                                  // holds on to it and is dragged a step
+          { t: 6.95, x: 1.88, z: -1.65, act: 'move:lady_startle', show: { wide: true } },                              // torn from her hand (each key: the last one + the movement's own travel)
+          { t: 8.0, x: 1.92, z: -1.88, act: 'move:lady_reach_after' },
+          { t: 10.1, x: 1.29, z: -1.66, act: 'idle', arms: {}, look: 'fang', show: { wide: false } }
         ] }
       },
       props: {},
       lines: [
         { t: 1.2, who: 'hazel', dur: 2.6, text: L('Pears! Sweet pears! Best on Market Row!', 'אגסים! אגסים מתוקים! הכי טובים בשוק!', 'Груши! Сладкие груши! Лучшие на рынке!') },
-        { t: 6.52, who: 'hazel', dur: 2.6, text: L('Hey! My bag! Stop him!', 'היי! התיק שלי! תעצרו אותו!', 'Эй! Моя сумка! Держите его!') },
-        { t: 9.3, who: 'fighter', dur: 1.7, text: L('You can go. The bag stays.', 'אתה יכול ללכת. התיק נשאר.', 'Можешь идти. Сумка остаётся.') },
-        { t: 21.5, who: 'fang', dur: 2.3, text: L('You don’t know who you’re messing with.', 'אין לך מושג עם מי אתה מתעסק.', 'Ты не знаешь, с кем связался.') },
-        { t: 23.9, who: 'fighter', dur: 1.3, text: L('I know whose bag that is.', 'אני יודע של מי התיק הזה.', 'Зато я знаю, чья это сумка.') }
+        { t: 7.3, who: 'hazel', dur: 2.3, text: L('Hey! My bag! Stop him!', 'היי! התיק שלי! תעצרו אותו!', 'Эй! Моя сумка! Держите его!') },
+        { t: 10.89, who: 'fighter', dur: 1.7, text: L('You can go. The bag stays.', 'אתה יכול ללכת. התיק נשאר.', 'Можешь идти. Сумка остаётся.') },
+        { t: 23.09, who: 'fang', dur: 2.3, text: L('You don’t know who you’re messing with.', 'אין לך מושג עם מי אתה מתעסק.', 'Ты не знаешь, с кем связался.') },
+        { t: 25.49, who: 'fighter', dur: 1.3, text: L('I know whose bag that is.', 'אני יודע של מי התיק הזה.', 'Зато я знаю, чья это сумка.') }
       ]
     },
 
