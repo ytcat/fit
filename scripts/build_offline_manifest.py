@@ -3,7 +3,7 @@ from pathlib import Path
 import json,re
 root=Path(__file__).resolve().parent.parent
 html=(root/'index.html').read_text()
-urls=['./index.html','./fight-iq-content.json']
+urls=['./index.html','./fight-iq-content.json','./adventure/free-walk/lion-motion.json']
 urls+=re.findall(r'(?:src|href)=[\"\'](\./[^\"\']+)[\"\']',html)
 urls+=re.findall(r"fetch\('(\./assets/models/[^']+)'",html)
 urls += ['./'+str(p.relative_to(root))+'?v=79' for p in sorted((root/'assets/audio').glob('*.wav'))]
