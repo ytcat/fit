@@ -1635,7 +1635,7 @@
   function loadLionMotion(R) {
     if (R.rig.species !== 'lion' || window.lionCityMotion === false ||
         new URLSearchParams(location.search).get('lionCityMotion') === '0') return;
-    fetch('./adventure/free-walk/lion-motion.json').then(response => {
+    fetch('./adventure/free-walk/lion-motion.json?v=20261214PATCH22243').then(response => {
       if (!response.ok) throw Error(response.status);
       return response.json();
     }).then(data => {
