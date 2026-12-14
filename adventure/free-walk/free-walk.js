@@ -1412,7 +1412,42 @@
     }
     const eased = R.camD + (want - R.camD) * (1 - Math.exp(-dt * (want < R.camD ? 13 : 7)));
     R.camD = easy || R.camD === undefined ? limit : Math.min(limit, eased);
-    const D = R.camD, cp = Math.cos(pitch);
+    const D = R.camD;
+    if (streetWalk && !easy && !R.manualLook && !R.manualOrbit && !R.manualPitch &&
+        R.motion?.weight > .01 && R.town.gymCameraShell?.near(x,z,D+1)) {
+      // The original height probe tracks the camera body, not the current
+      // walking pose. Near Bruno, check the opaque shop geometry against
+      // the posed upper body before accepting the automatic follow angle.
+      let q=R.posedStreetClearance;
+      if (!q) {
+        const gym=R.town.scene.getObjectByName('walk set gym'), meshes=[];
+        gym?.traverseVisible(o=>{if(o.isMesh&&o.geometry?.attributes.position&&!o.material.transparent&&!o.isInstancedMesh)meshes.push(o);});
+        q=R.posedStreetClearance={meshes,head:new THREE.Vector3(),chest:new THREE.Vector3(),dir:new THREE.Vector3(),eye:new THREE.Vector3(),ray:new THREE.Raycaster(),hits:[]};
+      }
+      const head=R.rig.joints.head, chest=R.rig.joints.chest;
+      if (q.meshes.length && head && chest) {
+        head.getWorldPosition(q.head);chest.getWorldPosition(q.chest);
+        const screenBlocked=p=>{
+          const cp=Math.cos(p);
+          q.eye.set(x + Math.sin(yaw)*cp*D,y+Math.sin(p)*D,z+Math.cos(yaw)*cp*D);
+          const blocked=point=>{
+            q.dir.subVectors(point,q.eye);
+            const length=q.dir.length();
+            if(length<=.06)return false;
+            q.ray.set(q.eye,q.dir.multiplyScalar(1/length));q.ray.far=length-.06;
+            q.hits.length=0;q.ray.intersectObjects(q.meshes,false,q.hits);
+            return q.hits.length!==0;
+          };
+          return blocked(q.head)&&blocked(q.chest);
+        };
+        if (screenBlocked(pitch)) for (const lift of [.03,.055,.085,.115]) {
+          const trial=pitch+lift;
+          if(trial>overhead||atAngle(x,y,z,yaw,trial,D).free<D-.02)continue;
+          if(!screenBlocked(trial)){pitch=R.camP=trial;break;}
+        }
+      }
+    }
+    const cp = Math.cos(pitch);
     R.camera.position.set(x + Math.sin(yaw) * cp * D, y + Math.sin(pitch) * D, z + Math.cos(yaw) * cp * D);
     const sky = orbitPitch - target, lens = R.skyTilt ?? 0;
     R.skyTilt = snap ? sky : lens + (sky - lens) * (1 - Math.exp(-dt * 10));
