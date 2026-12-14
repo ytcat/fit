@@ -29,6 +29,7 @@ Bruno GOTR-0139 is shipped. Use the current game on `main`, not the earlier auth
 | 6 | **Town people, realistic background figures (GOTR-0171)** | `claude/kind-wright-xjli0v`: `415ba30e`, `937a718d`, `6abab9bd`, `30dc13bc`, `e09e892a`, `09a11de7`, `910761f4`, `ee64192b`, `bef791ea`, `f7822882`, `51e246b1`, `7b9f55c5` + docs | READY: 20 people's pictures shipped, switches on, tests and browser QA pass | Merge with row 5; see [checkpoint](checkpoints/town-crew.md) |
 | 7 | **Rhino referee v6.2 (GOTR-0172)** | `claude/kind-wright-xjli0v` (REF12 commit) | READY: Blender-built rigged GLB shipped; joins viewed, real fight passes | Merge with rows 5–6; see [checkpoint](checkpoints/referee-glb.md). Next: the DEV release |
 | 8 | **Fang (wolf) game model (GOTR-0173)** | `claude/kind-wright-xjli0v`: `assets/models/wolf/wolf_game.glb`, `tools/wolf/`, `qa/wolf-glb/` | READY FOR QA, wired into the films and the street fight by `adventure/story/fang-model.js` (not released, version not bumped): two looks (jacket / fight), talking jaw, handbag, clips Shove, Snatch_Bag, Hold_Bag, Run_Bag + 35 more | Owner decides whether it replaces the code-built Fang in the story scenes; read `assets/models/wolf/wolf_game.md` and the [checkpoint](checkpoints/wolf-rebuild.md) first |
+| 9 | **Hazel (doe) game model (GOTR-0174)** | `claude/kind-wright-xjli0v`: `assets/models/hazel/hazel_game.glb`, `tools/hazel/`, `adventure/story/hazel-model.js`, `adventure/story/cast-model.js` | READY FOR QA, wired into every film she is in (not released, version not bumped). Robbery film re-cut: +1.28 s, tug over the handbag | Owner reviews `hazel-film-v4`; read the [checkpoint](checkpoints/hazel-rebuild.md). Next asked: recorded boxing movement for Fang (clips `box_*` already in `tools/motion/clips`) |
 
 ## 2. Parked (do not touch without the owner)
 
@@ -74,6 +75,8 @@ The full rules are in AGENTS.md:
 ---
 
 ## 6. Claude work log (newest first)
+
+- **2026-12-14, Hazel GOTR-0174:** Blender-built Hazel on the shared skeleton, in the game through the new generic layer `cast-model.js` (Fang can use it behind `gotr.cast.shared`, off by default). Robbery film: she calls pears, holds the bag by its handles, two-sided tug, fright, reach. Height 2.05 m (Fang 2.37 m). Seven tests pass (six market/offline + `hazel-model`). Frames of the final recording viewed on sheets; not checked on a phone. Also 20 recorded boxing clips for Fang's fight (not yet on his model). Branch `claude/kind-wright-xjli0v`.
 
 Claude adds one line per task: date, what was done, branch@SHA, the checks run, and the status.
 

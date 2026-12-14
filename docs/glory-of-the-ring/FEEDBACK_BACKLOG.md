@@ -1584,6 +1584,12 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - 2026-12-13, ninth pass (owner: the movement keeps sticking; a paw bent the wrong way): (1) the game read the 30 fps recorded movements as 24 fps, so every one-shot played at 80% speed, was cut off by the next film key and jumped at the hand-over (0.5 m at the end of the stagger); `fang-model.js` now times them by frame count (`MOVE_FPS`). (2) A movement now comes in from the pose he is actually in (`M.mvFrom`), not from the film's standing pose. (3) Two-frame spin before the push: the flee key faced its own destination point; it now faces the Fighter. (4) Hands: the neutral clips carry each hand's turn (`W`); `retarget.py` gives the hand the performer's wrist bend and twist measured against the forearm, limited by `wrist_bend_max` / `wrist_twist_max`, and the forearm takes at least half of the twist. CMU's small `hand` bone is noisy, so its `wrist` bone is used. (5) He slows to a walk for the last metre before the grab. QA recorder: `TRACE=1` writes bone positions per frame (`trace.json`) so jumps can be measured.
 - **2026-12-13, film v2 feedback** (owner: shoulders jump in the run; behind Hazel and through her; hopping flee; bag thrown with the wrong hand; jacket jumps to the floor): all five reworked, see tenth pass in `docs/checkpoints/wolf-rebuild.md`. READY FOR QA, film v3 sent to the owner.
 
+### GOTR-0174 — Hazel rebuilt to the owner's reference pictures
+- **Status:** READY FOR QA (not released). Owner asked: redesign Hazel like Fang; a market lady who talks and sells fruit, is frightened when the wolf takes her bag and must resist; taller ("looks like a kid near the wolf").
+- **Done:** Blender model from the owner's turnaround, shared skeleton, recorded movement, game wiring, robbery film re-cut with a tug over the bag, height 2.05 m.
+- **Open:** tug shot is 3/4 not true profile and the bag is small in it; skirt front lifts on a high knee; faint raised outline on the name tag in very close shots; GLB not in the offline pack; not checked on a phone.
+- **Handoff:** [Hazel rebuild](../checkpoints/hazel-rebuild.md).
+
 ### GOTR-0172 — A stalled city map request can leave Continue at 0%
 
 - **Status:** Private candidate, verified native mobile Chromium Retry and Back. No deployment.
