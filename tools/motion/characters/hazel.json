@@ -1,0 +1,80 @@
+{
+ "name": "hazel",
+ "bones": {
+  "hips": "Hips",
+  "spine": "Spine",
+  "chest": "Chest",
+  "neck": "Neck",
+  "head": "Head",
+  "upLeg": "UpLeg.{s}",
+  "lowLeg": "LowLeg.{s}",
+  "foot": "Foot.{s}",
+  "upperArm": "UpperArm.{s}",
+  "forearm": "Forearm.{s}",
+  "hand": "Hand.{s}",
+  "fingers": "Fingers1.{s}",
+  "thumb": "Thumb1.{s}"
+ },
+ "foot_spacing": 0.092,
+ "sole": [
+  [
+   0,
+   -0.09
+  ],
+  [
+   0,
+   0.013
+  ],
+  [
+   0.032,
+   -0.05
+  ],
+  [
+   -0.022,
+   -0.05
+  ]
+ ],
+ "toe_out": 5,
+ "toe_out_max": 12,
+ "toe_follow": 0.5,
+ "knee_out": 3,
+ "arm_clear": 0.3,
+ "forearm_clear": -0.25,
+ "comment": "sole: points of the hoof seen from above, metres from the ankle (x to her outside, y front is negative). arm_clear: least sideways share of the upper arm direction while the arm hangs, so the sleeves stay off the cardigan and the bell of the skirt; forearm_clear: how far the forearm may still point in (negative) before it is turned out, so the hands come past the apron and not through it. The bag (bone Bag under Hand.R) and the pear (bone Fruit under Hand.L) are separate meshes, Hazel_Bag and Hazel_Fruit: a clip mirrored in the library (lady_tug) is retargeted as recorded, so the props stay in the hand that holds them and the right hand keeps its grip through every clip; a game layer that mirrors a movement has to swap Bag and Fruit with the hands, or hide them. The bag swings under the hand and stays outside the skirt.",
+ "walk": {
+  "clip": "Walk_Cycle",
+  "from": "lady_walk",
+  "stride": 0.901,
+  "speed": 0.474,
+  "cycle_s": 1.9,
+  "gait": {
+   "clip": "Walk_Cycle",
+   "stride": 0.901,
+   "band": [
+    0.15,
+    0.3,
+    0.8,
+    1.1
+   ],
+   "cad": 0.47
+  },
+  "comment": "stride: metres a cycle on her legs (the performer scaled 0.823); speed and cycle as recorded; gait: the entry for the model file, as fang-model.js GAITS."
+ },
+ "hands_from": {
+  "action": "Hands_Grip",
+  "bones": [
+   "Fingers1.L",
+   "Fingers2.L",
+   "Fingers3.L",
+   "Thumb1.L",
+   "Thumb2.L",
+   "Fingers1.R",
+   "Fingers2.R",
+   "Fingers3.R",
+   "Thumb1.R",
+   "Thumb2.R"
+  ]
+ },
+ "wrist_bend_max": 30,
+ "wrist_twist_max": 30
+}
