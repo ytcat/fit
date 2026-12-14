@@ -394,6 +394,52 @@ use(None)
 for p_ in PB: p_.rotation_quaternion = Quaternion(); p_.location = Vector()
 sc.frame_set(0)
 json.dump({k: {a: (round(b, 4) if isinstance(b, float) else b) for a, b in v.items()} for k, v in INFO.items()}, open(os.path.splitext(os.path.abspath(OUT))[0] + '.motion.json', 'w'), indent=1)
+# ---- the game shows every rig mirrored in x: the name tag's lettering is mirrored here so that it reads HAZEL there
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+def parts_of(o):
+    me = o.data; ed = np.array([e.vertices[:] for e in me.edges]); return connected_components(coo_matrix((np.ones(len(ed)), (ed[:, 0], ed[:, 1])), shape=(len(me.vertices),) * 2), directed=False)[1]
+ap = bpy.data.objects['Hazel_Apron']; me = ap.data; AP = co(ap); lab = parts_of(ap)
+uv = np.zeros(len(me.loops) * 2); me.uv_layers.active.data.foreach_get('uv', uv); uv = uv.reshape(-1, 2)
+lv = np.zeros(len(me.loops), np.int64); me.loops.foreach_get('vertex_index', lv)
+box = {c: (AP[lab == c].min(0), AP[lab == c].max(0)) for c in np.unique(lab)}
+board = [c for c, (lo, hi) in box.items() if .09 * S < hi[0] - lo[0] < .14 * S and .03 * S < hi[2] - lo[2] < .055 * S and abs(lo[0] + hi[0]) < .02 * S]
+assert len(board) == 1, board
+lo, hi = box[board[0]]; cx = (lo[0] + hi[0]) / 2
+front = [p for p in me.polygons if lab[p.vertices[0]] == board[0] and p.normal.y < -.8]; fl = np.array([i for p in front for i in p.loop_indices])
+X = np.c_[AP[lv[fl]][:, [0, 2]], np.ones(len(fl))]; C, *_ = np.linalg.lstsq(X, uv[fl], rcond=None); err = np.abs(X @ C - uv[fl]).max()
+assert err < 1e-3, err                                             # the board's face is one flat island
+ink = []; th = hi[2] - lo[2]
+for c, (l_, h_) in box.items():                                    # every piece of the raised letters (caps and walls) takes the board's
+    if c == board[0] or l_[0] < lo[0] or h_[0] > hi[0] or l_[2] < lo[2] + .15 * th or h_[2] > hi[2] - .15 * th or l_[1] < lo[1] - .006 * S: continue
+    ink.append(np.array([i for p in me.polygons if lab[p.vertices[0]] == c for i in p.loop_indices]))   # picture straight through
+ml = np.concatenate([fl] + ink); Q = AP[lv[ml]]
+uv[ml] = np.c_[2 * cx - Q[:, 0], Q[:, 2], np.ones(len(ml))] @ C; me.uv_layers.active.data.foreach_set('uv', uv.ravel())
+cn = np.array([n.vector[:] for n in me.corner_normals]); cn[np.concatenate(ink)] = np.mean([p.normal[:] for p in front], 0)
+me.normals_split_custom_set(cn.tolist())                           # and shades as the board does, so the relief keeps no letters of its own
+print('name tag: board face', len(front), 'faces, letter pieces', len(ink), 'mirrored in the picture (fit', '%.1e' % err, ')')
+# ---- fur cards coloured through their picture: a palette of tinted tufts, each card on the tile nearest its colour, so the
+# card colour is in the texture as on every other part (a material's own glow, emissive from its map, then keeps that colour)
+from PIL import Image as _I
+fo_ = bpy.data.objects['Hazel_Fur']; fme = fo_.data; nc = len(fme.vertices) // 4
+fc = np.zeros(len(fme.vertices) * 4); fme.color_attributes['fur'].data.foreach_get('color', fc); fc = fc.reshape(nc, 4, 4)[:, :, :3].mean(1)
+to_s = lambda x: np.where(x <= .0031308, x * 12.92, 1.055 * np.clip(x, 0, None) ** (1 / 2.4) - .055); to_l = lambda x: np.where(x <= .04045, x / 12.92, ((x + .055) / 1.055) ** 2.4)
+from scipy.cluster.vq import kmeans2
+NT = int(E('FURTILES', 8)); pal, ci = kmeans2(to_s(np.clip(fc, 0, 1)), NT * NT, seed=7, minit='++')
+print('fur palette', NT * NT, 'colours, mean error (sRGB)', round(float(np.abs(pal[ci] - to_s(np.clip(fc, 0, 1))).mean()), 4))
+tf = os.path.join(os.path.dirname(os.path.abspath(OUT)), 'game_tex', 'hazel_fur.png'); tu = _I.open(tf).convert('RGBA'); TW, TH = int(E('FURTW', 64)), int(E('FURTH', 128))
+tu = np.asarray(tu.resize((TW, TH), _I.LANCZOS)).astype(np.float32) / 255; atlas = np.zeros((TH * NT, TW * NT, 4), np.float32)
+for k in range(NT * NT):
+    r_, c_ = divmod(k, NT); y0 = (NT - 1 - r_) * TH                 # tile k: column c_, row r_ counted from the bottom (UV v up)
+    atlas[y0:y0 + TH, c_ * TW:(c_ + 1) * TW, :3] = to_s(to_l(tu[..., :3]) * to_l(np.clip(pal[k], 0, 1))); atlas[y0:y0 + TH, c_ * TW:(c_ + 1) * TW, 3] = tu[..., 3]
+af = os.path.join(os.path.dirname(os.path.abspath(OUT)), 'game_tex', 'hazel_fur_atlas.png'); _I.fromarray((atlas * 255).round().astype(np.uint8)).save(af, optimize=True)
+fu = np.zeros(len(fme.loops) * 2); fme.uv_layers.active.data.foreach_get('uv', fu); fu = fu.reshape(-1, 2)
+fv = np.zeros(len(fme.loops), np.int64); fme.loops.foreach_get('vertex_index', fv); kk = ci[fv // 4]; e_ = .5 / np.array([TW, TH])
+fu = (np.c_[kk % NT, kk // NT] + e_ + fu * (1 - 2 * e_)) / NT; fme.uv_layers.active.data.foreach_set('uv', fu.ravel())
+fme.color_attributes.remove(fme.color_attributes['fur'])
+fm = fo_.active_material; nt = fm.node_tree; ti = next(n for n in nt.nodes if n.type == 'TEX_IMAGE'); ti.image = bpy.data.images.load(af); ti.image.pack()
+for n in [n for n in nt.nodes if n.type in ('VERTEX_COLOR', 'MIX')]: nt.nodes.remove(n)
+nt.links.new(ti.outputs['Color'], nt.nodes['Principled BSDF'].inputs['Base Color'])
 # ---- save and export as Fang's GLB
 for im in bpy.data.images:                                    # normal maps as JPEG too (size)
     if im.name.endswith('_nrm'):

@@ -11,7 +11,7 @@ global.self = global; vm.runInThisContext(fs.readFileSync('assets/vendor/GLTFLoa
 const RealLoader = THREE.GLTFLoader, requests = [];
 THREE.GLTFLoader = class { load(url, ok, _p, err) { requests.push(url); const b = fs.readFileSync(url.replace(/^\.\//, '').split('?')[0]); new RealLoader().parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), '', ok, err); } };
 for (const f of ['boxing-routines.js', 'avatar-anatomy.js', 'avatar-detail.js', 'boxing-footwear.js', 'boxing-coach-v2.js', 'adventure/story/paws.js', 'adventure/story/story-cast.js', 'adventure/story/cast-market.js', 'adventure/story/dream-pose.js', 'adventure/story/market-sets.js']) vm.runInThisContext(fs.readFileSync(f, 'utf8'), { filename: f });
-const FILE = 'assets/models/hazel/hazel_game.glb', URL_ = './' + FILE + '?v=20261214HAZEL1';
+const FILE = 'assets/models/hazel/hazel_game.glb', URL_ = './' + FILE + '?v=20261214HAZEL2';
 
 // ---- the registration
 const cfgOf = f => { let cfg = null; const real = window.CastModel; window.CastModel = { register: c => { cfg ??= c; return { url: c.url, ready: async () => 'ready' }; } };
@@ -20,7 +20,7 @@ global.localStorage = { getItem: () => null }; window.__castShared = true; // Fa
 const cfg = cfgOf('adventure/story/hazel-model.js'), fangCfg = cfgOf('adventure/story/fang-model.js'); delete window.__castShared; delete window.FangModel; delete window.HazelModel;
 assert.ok(cfg, 'Hazel registers on the cast layer');
 assert.equal(cfg.id, 'hazel'); assert.equal(cfg.alias, 'hazelModel'); assert.equal(cfg.head, 'hazel', 'the films wait for her with her head'); assert.equal(cfg.url, URL_);
-assert.ok(cfg.scale > 1.08 && cfg.scale < 1.14, 'a grown woman: her crown at about 1.8 m, below Fang'); assert.equal(cfg.fight, false); assert.ok(!cfg.swagger, 'no swagger');
+assert.ok(cfg.scale > 1.22 && cfg.scale < 1.32, 'a grown woman: her crown at about 2.05 m, a head below Fang'); assert.equal(cfg.fight, false); assert.ok(!cfg.swagger, 'no swagger');
 assert.ok(!cfg.hide, 'every code-built part is hidden'); assert.ok(cfg.keep.test('Hazel: handbag') && cfg.keep.test('reward pouch') && !cfg.keep.test('Hazel: headscarf') && !cfg.keep.test('Hazel: authored head'), 'only the carried props stay');
 assert.equal(cfg.gaits.length, 1); assert.equal(cfg.gaits[0].clip, 'Walk_Cycle'); { const b = cfg.gaits[0].band; assert.ok(b[0] < b[1] && b[1] <= b[2] && b[2] < b[3] && b[1] <= .3 && b[2] >= .8, 'her walking pace is inside the full band'); }
 assert.equal(cfg.jaw.clip, 'Talk'); assert.equal(cfg.blink.clip, 'Blink'); assert.equal(cfg.ears.clip, 'Ear_Flick'); assert.equal(cfg.idle.clip, 'Idle');
@@ -39,9 +39,9 @@ for (const m of ['Hazel_Bag', 'Hazel_Fruit']) assert.ok(json.meshes.some(x => x.
 
 // ---- the page and the offline pack
 const html = fs.readFileSync('index.html', 'utf8'), tags = [...html.matchAll(/<script src="\.\/adventure\/story\/([\w-]+)\.js\?v=([^"]+)"/g)].map(m => m[1]);
-assert.ok(html.includes('<script src="./adventure/story/hazel-model.js?v=20261214HAZEL1" defer></script>'), 'script tag');
+assert.ok(html.includes('<script src="./adventure/story/hazel-model.js?v=20261214HAZEL2" defer></script>'), 'script tag');
 assert.ok(tags.indexOf('hazel-model') > tags.indexOf('cast-model') && tags.indexOf('cast-model') > tags.indexOf('cast-market'), 'after the cast layer and the market cast');
-assert.ok(JSON.parse(fs.readFileSync('offline-manifest.json', 'utf8')).urls.includes('./adventure/story/hazel-model.js?v=20261214HAZEL1'), 'offline pack has the script');
+assert.ok(JSON.parse(fs.readFileSync('offline-manifest.json', 'utf8')).urls.includes('./adventure/story/hazel-model.js?v=20261214HAZEL2'), 'offline pack has the script');
 
 // ---- the robbery: Hazel -> Fang -> the ground; both hold the bag from the grab to the tear
 const MC = require('../adventure/story/market-core.js'), C = require('../adventure/story/dream-core.js'), rob = MC.scenes.dream_market_robbery, hb = rob.carry.handbag;
@@ -72,7 +72,7 @@ assert.deepEqual(C.validate(rob), []);
   assert.ok(drawn.length && drawn.every(n => /handbag/.test(n)), 'only the handbag of the code body is drawn: ' + [...new Set(drawn)]);
   assert.equal(M.scene.getObjectByName('Hazel_Bag').visible, false, 'the model\'s own bag is never shown'); assert.equal(M.scene.getObjectByName('Hazel_Fruit').visible, true, 'the pear while the film shows it');
   const head = M.B.Head.getWorldPosition(new THREE.Vector3()), feet = ['FootL', 'FootR'].map(n => M.B[n].getWorldPosition(new THREE.Vector3()).y);
-  assert.ok(head.y > 1.42 && head.y < 1.62 && feet.every(y => y > .05 && y < .16), 'standing on the ground at her own height: head ' + head.y.toFixed(2));
+  assert.ok(head.y > 1.62 && head.y < 1.85 && feet.every(y => y > .05 && y < .16), 'standing on the ground at her own height: head ' + head.y.toFixed(2));
   const A = M.arms.find(a => a.rs === 'L'), fist = A.ha.getWorldPosition(new THREE.Vector3()).lerp(A.fingers[0].getWorldPosition(new THREE.Vector3()), .78), b = bag.getWorldPosition(new THREE.Vector3());
   assert.ok(fist.distanceTo(b) < .06, 'the handles in her fist: ' + fist.distanceTo(b).toFixed(3));
   assert.ok(A.fingers[0].quaternion.angleTo(M.rest.get(A.fingers[0]).q) > .3, 'her fingers closed round the handles');

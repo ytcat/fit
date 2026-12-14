@@ -18,8 +18,8 @@
   // ---- places (set coordinates)
   const BAG_FLOOR = [3.0, -2.7];                  // where the old bag lies in Bruno's Gym (BagBreakCore.rest(), dream_gym)
   const HZ = [1.85, -1.75];                       // Mrs. Hazel beside her fruit stall (dream_market, stall at x 0)
-  const BAG_LOW = [2.08, .97, -1.48];             // her bag hand at her side as she stands there (the handles in her fist)
-  const TUG = [[1.89, 1.05, -1.72], [1.97, 1.12, -1.58], [1.92, 1.09, -1.63], [1.95, 1.12, -1.57], [1.96, 1.18, -1.56]]; // up as he grabs, back to her once, then up as he rips it
+  const BAG_LOW = [2.11, 1.1, -1.44];             // her bag hand at her side as she stands there (the handles in her fist)
+  const TUG = [[1.86, 1.12, -1.77], [2.02, 1.24, -1.58], [1.97, 1.21, -1.63], [2.0, 1.24, -1.57], [2.01, 1.3, -1.56]]; // up as he grabs, back to her once, then up as he rips it
   const SHOP = 40;                                // dream_shop: the interior stands at x 36..44; the street front at x -12..12
   /** Walking keys round half a circle (n even steps, from angle a0 to a1 round centre [x, z], radius r): a turn made with
    *  steps, so a load on the shoulder comes round with him at walking pace instead of in a spin on the spot (arm-fixes). */
@@ -100,21 +100,23 @@
         'move:snatch': { hand: 'L', t: .67, span: .28, p: 'handbag', hold: [.67, 1.35], grip: true },                  // the grabbing paw meets the handle and pulls
         'move:lady_guarded': { hand: 'L', span: .3, p: BAG_LOW, hold: [.3, 1.5] },                         // the bag stays low at her side
         'move:lady_offer': { hand: 'L', span: .3, p: BAG_LOW, hold: [0, 3], mirror: true },               // the pear hand reaches to the crates
-        'move:lady_tug': { hand: 'L', span: .2, p: 'handbag', hold: [0, 1.1], mirror: true, grip: true, lean: .26 }             // her bag hand is pulled out to her right
+        'move:lady_tug': { hand: 'L', span: .2, p: 'handbag', hold: [0, 1.1], mirror: true, grip: true, lean: .2 }              // her bag hand is pulled out to her right
       },
       camera: [
         { t: 0, pos: [-3.2, 2.5, 8.6], look: [.2, 1.25, -2.4] },                               // Market Row by day
         { t: 1.2, pos: [-2.9, 2.4, 8.2], look: [.4, 1.25, -2.3], ease: 'linear' },
-        { t: 1.2, cut: true, pos: [-.85, 1.35, -.99], look: [1.85, 1.05, -1.75], fov: 42 },    // Mrs. Hazel at her stall: "Pears! Sweet pears!"
-        { t: 3.55, pos: [-.8, 1.35, -1.04], look: [1.85, 1.05, -1.75], fov: 42, ease: 'linear' },
-        { t: 3.55, cut: true, pos: [.4, 1.45, -.55], look: [1.85, 1.3, -1.75], fov: 36 },     // closer: a glance over her shoulder, a hand on the bib
-        { t: 5.05, pos: [.45, 1.45, -.6], look: [1.85, 1.3, -1.75], fov: 36, ease: 'linear' },
-        { t: 5.05, cut: true, pos: [-1.1, 1.45, -.6], look: [2.2, 1.0, -1.6], fov: 40 },      // she picks out pears; Fang comes up behind her
-        { t: 5.85, pos: [-1.05, 1.45, -.63], look: [2.2, 1.0, -1.6], fov: 40, ease: 'linear' },
-        { t: 5.85, cut: true, pos: [-.64, 1.15, 1.4], look: [2.12, 1.0, -1.5], fov: 40 },     // square to the two of them: the grab, the tug, torn from her hand
-        { t: 7.27, pos: [-.6, 1.15, 1.36], look: [2.1, 1.0, -1.5], fov: 40, ease: 'linear' },
-        { t: 7.27, cut: true, pos: [-.25, 1.4, -2.05], look: [1.9, 1.25, -1.72], fov: 34 },    // on her: she reels, cries out
-        { t: 8.79, pos: [-.3, 1.4, -2.1], look: [1.85, 1.25, -1.76], fov: 34, ease: 'linear' },
+        { t: 1.2, cut: true, pos: [-1.25, 1.4, -.85], look: [1.85, 1.15, -1.75], fov: 46 },    // Mrs. Hazel at her stall: "Pears! Sweet pears!"
+        { t: 3.55, pos: [-1.2, 1.4, -.9], look: [1.85, 1.15, -1.75], fov: 46, ease: 'linear' },
+        { t: 3.55, cut: true, pos: [.2, 1.7, -.45], look: [1.85, 1.8, -1.75], fov: 46 },     // closer: a glance over her shoulder, a hand on the bib
+        { t: 5.05, pos: [.25, 1.7, -.5], look: [1.85, 1.8, -1.75], fov: 46, ease: 'linear' },
+        { t: 5.05, cut: true, pos: [-1.1, 1.45, -.6], look: [2.2, 1.15, -1.6], fov: 44 },      // she picks out pears; Fang comes up behind her
+        { t: 5.85, pos: [-1.05, 1.45, -.63], look: [2.2, 1.15, -1.6], fov: 44, ease: 'linear' },
+        { t: 5.85, cut: true, pos: [3.9, 1.3, -3.35], look: [2.3, 1.2, -1.4], fov: 58 },        // from between the stalls, square to the two of them: the grab, the tug, torn from her hand
+        { t: 7.27, pos: [3.85, 1.3, -3.3], look: [2.3, 1.2, -1.4], fov: 58, ease: 'linear' },
+        { t: 7.27, cut: true, pos: [1.0, 1.85, -.45], look: [1.52, 1.95, -1.98], fov: 40 },       // on her: she reels, cries out
+        { t: 8.0, pos: [1.0, 1.85, -.5], look: [1.85, 1.95, -1.92], fov: 40, ease: 'linear' },
+        { t: 8.0, cut: true, pos: [-.3, 1.7, -2.2], look: [1.9, 1.6, -1.8], fov: 40 },       // she reaches after him
+        { t: 8.79, pos: [-.35, 1.7, -2.25], look: [1.9, 1.6, -1.82], fov: 40, ease: 'linear' },
         { t: 8.79, cut: true, pos: [-6.3, 1.5, 2.8], look: [-1.2, 1.25, -.6] },              // past the Fighter: Fang runs at him
         { t: 10.29, pos: [-6.1, 1.5, 2.8], look: [-1.7, 1.3, -.4], ease: 'linear' },
         { t: 10.29, cut: true, pos: [-2.1, 1.5, 4.5], look: [-2.5, 1.3, -.25], fov: 40 },      // side two-shot: the push, he staggers back
@@ -166,9 +168,9 @@
           { t: 1.0, act: 'move:lady_call' },                                                     // "Pears! Sweet pears!": the pear held up
           { t: 3.55, act: 'move:lady_guarded' },                                                 // a glance over her shoulder, a hand on the bib
           { t: 5.05, act: 'move:lady_offer', face: -.75 },                                       // picks out pears, not watching the bag
-          { t: 5.85, x: 1.77, z: -1.84, act: 'move:lady_tug' },                                  // holds on to it and is dragged a step
-          { t: 6.95, x: 1.88, z: -1.65, act: 'move:lady_startle', show: { wide: true } },                              // torn from her hand (each key: the last one + the movement's own travel)
-          { t: 8.0, x: 1.92, z: -1.88, act: 'move:lady_reach_after' },
+          { t: 5.85, x: 1.76, z: -1.86, act: 'move:lady_tug', face: .5 },                                  // holds on to it and is dragged a step
+          { t: 6.95, x: 1.6, z: -1.96, act: 'move:lady_startle', show: { wide: true } },                              // torn from her hand (each key: the last one + the movement's own travel)
+          { t: 8.0, x: 1.92, z: -1.88, act: 'move:lady_reach_after', face: -.75 },
           { t: 10.1, x: 1.29, z: -1.66, act: 'idle', arms: {}, look: 'fang', show: { wide: false } }
         ] }
       },
@@ -195,8 +197,8 @@
       camera: [
         { t: 0, pos: [-.2, 1.7, 4.6], look: [-.1, 1.3, -.2] },                                // two-shot: the bag goes back
         { t: 4.2, pos: [-.15, 1.65, 4.2], look: [-.1, 1.3, -.2], ease: 'linear' },
-        { t: 4.2, cut: true, pos: [1.9, 1.7, 1.95], look: [-.32, 1.55, .18], fov: 38 },        // Hazel checks the bag
-        { t: 8.2, pos: [1.85, 1.7, 1.9], look: [-.25, 1.56, .18], fov: 38, ease: 'linear' },
+        { t: 4.2, cut: true, pos: [1.9, 1.85, 1.95], look: [-.32, 1.6, .18], fov: 44 },        // Hazel checks the bag
+        { t: 8.2, pos: [1.85, 1.85, 1.9], look: [-.25, 1.61, .18], fov: 44, ease: 'linear' },
         { t: 8.2, cut: true, pos: [-1.2, 1.55, 4.9], look: [1.3, 1.3, -.4] },                 // Otto comes over from his corner
         { t: 12.2, pos: [-1.0, 1.55, 4.5], look: [1.0, 1.3, -.3], ease: 'smooth' },
         { t: 12.2, cut: true, pos: [-1.65, 1.6, 3.4], look: [-.1, 1.3, -.05], fov: 34 },     // past the Fighter, on Mrs. Hazel: the reward (ch1-motion: she stands closer to him now)
