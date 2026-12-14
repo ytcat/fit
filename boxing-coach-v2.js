@@ -1806,6 +1806,7 @@
         j['scapula'+side].position.set(s*(.17+.020*amount),.17+.015*amount,-.06+.040*amount);
         j['scapula'+side].rotation.y=-s*.14*amount;
       }
+      this.beforeCitySkin?.();
       if(options.deferVisuals)this.root.updateMatrixWorld(true);else this.syncSkin();
       this.metrics={move,phase,strike,gloves,footTargets,handErrors:[le,re],
         hands:[this.point(j.handL).toArray(),this.point(j.handR).toArray()],

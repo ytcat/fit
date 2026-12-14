@@ -953,6 +953,7 @@
       if (R.faceRoute) { R.yaw = R.camYaw = openYaw(town, R.s, R.s.ry + Math.PI); R.faceRoute = false; } // behind him, looking where he goes (turned to the open side by a wall)
       c.root.position.set(R.s.x, R.groundY, R.s.z);
       takeCarry(town);
+      loadLionMotion(R);
       R.center = new THREE.Vector3(R.s.x, R.groundY + .9, R.s.z); place(true);
       ring();
       {
@@ -1411,7 +1412,42 @@
     }
     const eased = R.camD + (want - R.camD) * (1 - Math.exp(-dt * (want < R.camD ? 13 : 7)));
     R.camD = easy || R.camD === undefined ? limit : Math.min(limit, eased);
-    const D = R.camD, cp = Math.cos(pitch);
+    const D = R.camD;
+    if (streetWalk && !easy && !R.manualLook && !R.manualOrbit && !R.manualPitch &&
+        R.motion?.weight > .01 && R.town.gymCameraShell?.near(x,z,D+1)) {
+      // The original height probe tracks the camera body, not the current
+      // walking pose. Near Bruno, check the opaque shop geometry against
+      // the posed upper body before accepting the automatic follow angle.
+      let q=R.posedStreetClearance;
+      if (!q) {
+        const gym=R.town.scene.getObjectByName('walk set gym'), meshes=[];
+        gym?.traverseVisible(o=>{if(o.isMesh&&o.geometry?.attributes.position&&!o.material.transparent&&!o.isInstancedMesh)meshes.push(o);});
+        q=R.posedStreetClearance={meshes,head:new THREE.Vector3(),chest:new THREE.Vector3(),dir:new THREE.Vector3(),eye:new THREE.Vector3(),ray:new THREE.Raycaster(),hits:[]};
+      }
+      const head=R.rig.joints.head, chest=R.rig.joints.chest;
+      if (q.meshes.length && head && chest) {
+        head.getWorldPosition(q.head);chest.getWorldPosition(q.chest);
+        const screenBlocked=p=>{
+          const cp=Math.cos(p);
+          q.eye.set(x + Math.sin(yaw)*cp*D,y+Math.sin(p)*D,z+Math.cos(yaw)*cp*D);
+          const blocked=point=>{
+            q.dir.subVectors(point,q.eye);
+            const length=q.dir.length();
+            if(length<=.06)return false;
+            q.ray.set(q.eye,q.dir.multiplyScalar(1/length));q.ray.far=length-.06;
+            q.hits.length=0;q.ray.intersectObjects(q.meshes,false,q.hits);
+            return q.hits.length!==0;
+          };
+          return blocked(q.head)&&blocked(q.chest);
+        };
+        if (screenBlocked(pitch)) for (const lift of [.03,.055,.085,.115]) {
+          const trial=pitch+lift;
+          if(trial>overhead||atAngle(x,y,z,yaw,trial,D).free<D-.02)continue;
+          if(!screenBlocked(trial)){pitch=R.camP=trial;break;}
+        }
+      }
+    }
+    const cp = Math.cos(pitch);
     R.camera.position.set(x + Math.sin(yaw) * cp * D, y + Math.sin(pitch) * D, z + Math.cos(yaw) * cp * D);
     const sky = orbitPitch - target, lens = R.skyTilt ?? 0;
     R.skyTilt = snap ? sky : lens + (sky - lens) * (1 - Math.exp(-dt * 10));
@@ -1578,6 +1614,7 @@
       const gateBlocked=fairStory(R)&&!R.fairAccepted;
       town.grid.move(R.s, vx, vz, dt, gateBlocked?(x,z)=>town.blocked(x,z)||inExhibit(R,x,z):town.blocked, steer, R.maze?.allowed);
       R.maze?.tick();R.arcade?.tick();
+      if (R.motion) advanceMotion(R.motion, Math.hypot(R.s.x-oldX,R.s.z-oldZ), dt);
       R.camVX = (R.s.x - oldX) / dt; R.camVZ = (R.s.z - oldZ) / dt;
       // Track real travel, not the avatar's intended yaw against a wall.
       // When stationary keep the last framing and the manual pitch setting.
@@ -1604,6 +1641,18 @@
       R.groundY += (floor - R.groundY) * u;
       R.turn += Math.atan2(Math.sin(R.s.ry - R.turn), Math.cos(R.s.ry - R.turn)) * (1 - Math.exp(-dt * 10));
       const c = R.rig; c.root.position.set(R.s.x, R.groundY, R.s.z); c.root.rotation.set(0, R.turn, 0);
+      // The camera and controls keep their existing turn response. At a
+      // sprint the body must follow the curved travel path before touchdown.
+      if (R.motion) {
+        const m = R.motion;
+        const speed = Math.hypot(R.camVX,R.camVZ);
+        const follow = Math.min(1,Math.max(0,(speed-2)/2));
+        const aim = R.turn + follow*angleDelta(Math.atan2(R.camVX,R.camVZ),R.turn);
+        const prev = m.facing ?? R.turn;
+        const delta = angleDelta(aim,prev)*(1-Math.exp(-45*dt));
+        m.facing = follow ? prev + Math.max(-10*dt,Math.min(10*dt,delta)) : R.turn;
+        c.root.rotation.y = m.facing;
+      }
       R.walkAmt = (R.walkAmt || 0) + ((R.s.walking ? 1 : 0) - (R.walkAmt || 0)) * (1 - Math.exp(-dt * 8));
       // The street duffel is supported by its skinned crossbody strap; both arms use the normal gait.
       // Otto's heavy bag still uses its explicit grip target and cinematics retain authored hand poses.
@@ -1617,15 +1666,325 @@
       if (ms - R.last.save > 1000) { R.last.save = ms; save(); }
     }
   }
+  // Non-blocking city-only enhancement. ?lionCityMotion=0 uses the classic gait.
+  function loadLionMotion(R) {
+    if (R.rig.species !== 'lion' || window.lionCityMotion === false ||
+        new URLSearchParams(location.search).get('lionCityMotion') === '0') return;
+    fetch('./adventure/free-walk/lion-motion.json?v=20261214PATCH22243').then(response => {
+      if (!response.ok) throw Error(response.status);
+      return response.json();
+    }).then(data => {
+      if (R.closed || R !== run) return;
+      const tracks = data.bones.map((name,i) => ({
+        joint:R.rig.joints[name], offset:3+4*i,
+        side:/^(arm|elbow|hand|scapula)/.test(name) ? name.slice(-1) : null
+      }));
+      if (tracks.some(t=>!t.joint)) return;
+      R.motion = { data, tracks, phase:0, weight:0, mix:0,
+        a:new THREE.Quaternion(), b:new THREE.Quaternion(), tmp:new THREE.Quaternion(),
+        pos:new THREE.Vector3(), other:new THREE.Vector3() };
+    }).catch(error => console.warn('City motion unavailable', error));
+  }
+
+  function advanceMotion(m, distance, dt) {
+    if (!(dt > 0)) return;
+    const speed = distance/dt;
+    const approach = (x,y) => x + Math.max(-dt/.3,Math.min(dt/.3,y-x));
+    const moving = speed > .02;
+    if (moving && !m.moving && !m.anchor && m.phase === 0 && m.idleFoot) {
+      // Frame zero leads with the left heel. Push from the resting right
+      // shoe while the left travels to its first contact.
+      m.anchor = m.idleFoot;
+      m.launch = true;
+    }
+    if (!moving && m.moving) {
+      m.anchor = m.support || m.anchor;
+      m.walkStop = m.anchor && m.weight === 1 && !m.mix && m.restFeet;
+      m.launch = false;
+    }
+    m.moving = moving;
+    m.weight = approach(m.weight, moving ? 1 : 0);
+    if (moving && m.anchor && !m.restarting) {
+      m.restarting = true;
+      m.restartDistance = 0;
+    }
+    if (!moving) { m.trailL=m.trailR=m.releaseL=m.releaseR=null; m.restarting = false; m.contactL = m.contactR = null; }
+    if (m.restarting && m.anchor) {
+      m.restartDistance += distance;
+      if (m.launch ? m.weight >= 1 : m.restartDistance > .55) {
+        m.anchor = null;
+        m.launch = false;
+      }
+    }
+    // At a full ordinary stick (3.40 m/s) the lion is already at the
+    // recorded run speed. Begin transitioning above a brisk walk.
+    m.previousMix = m.mix;
+    m.mix = approach(m.mix, Math.min(1,Math.max(0,(speed-1.75)/1.55)));
+    // The torso settles behind the legs. Keep the measured phase and
+    // leg targets independent of this short upper-body follow-through.
+    m.torsoMix = m.mix + ((m.torsoMix || 0)-m.mix)*Math.exp(-dt*16);
+    if (Math.abs(m.torsoMix-m.mix)<.001) m.torsoMix=m.mix;
+    const {walk,run,sprint} = m.data;
+    const nativeSpeed = run.stride*m.data.fps/run.frames.length;
+    m.sprint = approach(m.sprint || 0,Math.min(1,Math.max(0,(speed-nativeSpeed)/(7.104-nativeSpeed))));
+    const stride = run.stride+(sprint.stride-run.stride)*m.sprint;
+    const cycles = distance/(walk.stride+(stride-walk.stride)*m.mix);
+    m.phase = (m.phase + cycles) % 1;
+    // Catch the next heel strike on each side after returning to walk.
+    m.settle = !moving || m.mix ? 0 : m.previousMix ? 1 : Math.max(0,(m.settle || 0)-cycles);
+  }
+
+  function applyMotion(m, rig, reach) {
+    const {walk,run,scale} = m.data;
+    const sample = clip => {
+      const t = m.phase*clip.frames.length, i = Math.floor(t);
+      const a = clip.frames[i], b = clip.frames[(i+1)%clip.frames.length];
+      return {
+        ankle: (offset) => {
+          const x = clip.ankles[i], y = clip.ankles[(i+1)%clip.ankles.length];
+          return new THREE.Vector3().fromArray(x,offset)
+            .lerp(new THREE.Vector3().fromArray(y,offset),t-i).multiplyScalar(1/scale);
+        },
+        position: p => p.set(...[0,1,2].map(k=>(a[k]+(b[k]-a[k])*(t-i))/scale)),
+        rotation: (q,k) => q.fromArray(a,k).normalize().slerp(m.tmp.fromArray(b,k).normalize(),t-i)
+      };
+    };
+    const w = sample(walk), r = sample(run);
+    const fast = m.sprint && sample(m.data.sprint);
+    r.position(m.other);
+    if (fast) m.other.lerp(fast.position(new THREE.Vector3()),m.sprint);
+    w.position(m.pos).lerp(m.other,m.mix);
+    m.pos.y += .99;
+    rig.joints.hips.position.lerp(m.pos,m.weight);
+    let pelvisCorrection;
+    for (const {joint,offset,side} of m.tracks) {
+      if (side && reach?.[side]) continue;
+      r.rotation(m.b,offset);
+      if (fast) m.b.slerp(fast.rotation(m.a,offset),m.sprint);
+      const upper = side || joint === rig.joints.spine || joint === rig.joints.chest ||
+        joint === rig.joints.neck || joint === rig.joints.head;
+      const q = w.rotation(m.a,offset).slerp(m.b,upper ? m.torsoMix : m.mix);
+      if (joint === rig.joints.hips && m.mix !== m.torsoMix) {
+        // Compare the two recorded pelvis blends before mixing with idle.
+        // The hips track precedes the spine in the exported skeleton.
+        pelvisCorrection = q.clone().invert().multiply(w.rotation(q.clone(),offset).slerp(m.b,m.torsoMix));
+      }
+      joint.quaternion.slerp(q,m.weight);
+      if (joint === rig.joints.armL || joint === rig.joints.armR) {
+        joint.position.y += (.26-joint.position.y)*m.weight;
+        joint.position.z *= 1-m.weight;
+      }
+    }
+    // The recorded pelvis leans forward while the spine counter-rotates.
+    // Compensate at the spine so their combined tilt follows the same
+    // eased blend without displacing either leg. The lower 14 cm of the
+    // torso is already rotated by the pelvis, so account for its lever.
+    if (pelvisCorrection) {
+      rig.joints.spine.quaternion.premultiply(m.tmp.identity().slerp(pelvisCorrection,m.weight*.73/.59));
+    }
+    // Keep ankle travel linear through the speed blend. Interpolating
+    // only the joint rotations cuts through the ground between strides.
+    if (m.mix > 0) {
+      rig.root.updateMatrixWorld(true);
+      const j = rig.joints;
+      for (const side of ['L','R']) {
+        const offset = side === 'L' ? 0 : 3;
+        const a = j['thigh'+side], b = j['knee'+side], end = j['foot'+side];
+        const target = r.ankle(offset);
+        if (fast) target.lerp(fast.ankle(offset),m.sprint);
+        const at = rig.point(end).lerp(target,m.mix*m.weight);
+        const rot = rig.parentRotation(end).multiply(end.quaternion);
+        const bottom = Math.min(...[-.065,.13].map(z =>
+          new THREE.Vector3(0,-.12,z).applyQuaternion(rot).y));
+        at.y = Math.max(at.y,-bottom);
+        rig.solve(a,b,end,at,rig.point(b).sub(rig.point(a)));
+        rig.orient(end,rot);
+      }
+    }
+  }
+
+  // The procedural idle can settle at a different stance. Keep the last
+  // grounded shoe in world space while the other leg completes its step.
+  function supportFoot(m, rig, grid, dt) {
+    // Refresh the recorded pose before querying contact on this THREE build.
+    rig.root.updateMatrixWorld(true);
+    const j = rig.joints;
+    if (m.anchor) {
+      const {side,position,rotation,yaw} = m.anchor;
+      const foot = j['foot'+side], thigh = j['thigh'+side], knee = j['knee'+side];
+      const target = rig.root.worldToLocal(position.clone());
+      // Retain support until push-off, then follow the rising toe.
+      const release = m.launch ? Math.max(0,(m.weight-.50)*2)
+        : m.moving ? Math.max(0,Math.min(1,(m.restartDistance-.34)/.21)) : 0;
+      target.lerp(rig.point(foot),release);
+      if (m.launch) target.y += .065*Math.sin(Math.PI*release);
+      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),rig.root.rotation.y-yaw)
+        .multiply(rotation).slerp(rig.parentRotation(foot).multiply(foot.quaternion),release);
+      const pole = rig.point(knee).sub(rig.point(thigh));
+      // Let the pelvis settle just enough to reach the planted ankle.
+      const excess = rig.point(thigh).distanceTo(target)-knee.position.length()-foot.position.length()+.002;
+      if (excess > 0) j.hips.position.y -= Math.min(.025,excess)*(1-release);
+      rig.solve(thigh,knee,foot,target,pole);
+      rig.orient(foot,q);
+      // The returning toe must clear the floor until it reaches idle.
+      {
+        const other = side === 'L' ? 'R' : 'L';
+        const a = j['thigh'+other], b = j['knee'+other], end = j['foot'+other];
+        const at = rig.point(end);
+        const rot = rig.parentRotation(end).multiply(end.quaternion);
+        const low = Math.min(...[-.065,.13].map(z => {
+          const p = end.localToWorld(new THREE.Vector3(0,-.12,z));
+          return p.y-grid.height(p.x,p.z);
+        }));
+        // Land directly at rest. The underlying city pose can take a
+        // second recovery step after the recorded walk has faded out.
+        if (!m.moving && m.walkStop) {
+          const rest = m.walkStop[other];
+          const u = 1-m.weight*m.weight*(3-2*m.weight);
+          at.lerp(rest.at,u);
+          rot.slerp(rest.rot,u);
+          const pivot = new THREE.Vector3();
+          const bottom = Math.min(...[-.065,.13].map(z=>{
+            pivot.set(0,-.12,z).applyQuaternion(rot).add(at);
+            rig.root.localToWorld(pivot);
+            return pivot.y-grid.height(pivot.x,pivot.z);
+          }));
+          at.y += .072*Math.sin(Math.PI*m.weight)-bottom;
+          rig.solve(a,b,end,at,rig.point(b).sub(rig.point(a)));
+          rig.orient(end,rot);
+          return;
+        }
+        const arc = m.launch ? Math.min(1,m.weight*2) : m.weight;
+        const lift = (m.launch ? .045 : .072)*Math.sin(Math.PI*arc)-low;
+        if (lift > 0 || m.launch) {
+          // Reach the first footprint before transferring weight. At full
+          // blend the recorded ankle path takes over at that same point.
+          if (m.launch) at.z += .095*Math.sin(Math.PI*m.weight)**2;
+          at.y += Math.max(0,lift);
+          rig.solve(a,b,end,at,rig.point(b).sub(rig.point(a)));
+          rig.orient(end,rot);
+        }
+      }
+    }
+    if (!m.moving) return;
+    m.support = null;
+    let best = Infinity;
+    for (const side of ['L','R']) {
+      const foot = j['foot'+side];
+      // A trailing toe may skim the ground. Prefer a loaded flat sole.
+      const gaps = [-.065,.13].map(z => {
+        const p = foot.localToWorld(new THREE.Vector3(0,-.12,z));
+        return p.y-grid.height(p.x,p.z);
+      });
+      // Between the recorded run and its longer sprint variant the heel
+      // contacts at different times. Hold the loaded pivot until toe-off.
+      const gap = Math.min(...gaps);
+      const key = 'contact'+side;
+      // Carry the last walking pivot into the first blended step, even
+      // when the speed threshold falls halfway through stance.
+      const trail = 'trail'+side, release = 'release'+side;
+      const blending = m.previousMix !== m.mix && !m.anchor && !m.sprint;
+      if (blending && !m[key]) m[key] = m[trail];
+      if (((m.launch && side==='L') || (!m.anchor && (m.mix > 0 || m.settle || m[key]))) && gap < .015) {
+        const pivot = new THREE.Vector3(0,-.12,gaps[0]<gaps[1]?-.065:.13);
+        const point = foot.localToWorld(pivot);
+        const lock = m[key];
+        if (lock) {
+          const delta = rig.root.worldToLocal(lock[gaps[0]<gaps[1]?0:1]).sub(rig.root.worldToLocal(point));
+          const a = j['thigh'+side], b = j['knee'+side];
+          const rot = rig.parentRotation(foot).multiply(foot.quaternion);
+          delta.y = 0;
+          const limit = blending || m[release] ? .18 : .065+.095*(m.launch ? 1 : m.sprint);
+          const at = rig.point(foot).add(delta.clampLength(0,limit));
+          if (blending || m[release]) m[release] = delta;
+          rig.solve(a,b,foot,at,rig.point(b).sub(rig.point(a)));
+          rig.orient(foot,rot);
+        }
+        // Transfer support at the corrected position when rolling onto the toe.
+        m[key] = [-.065,.13].map(z => foot.localToWorld(new THREE.Vector3(0,-.12,z)));
+      } else {
+        m[key] = null;
+        // Let the swing recover over several ticks instead of dropping
+        // the accumulated plant correction in one frame at toe-off.
+        if (m[release] && gap >= .015 && !m.anchor) {
+          const offset = m[release].multiplyScalar(Math.exp(-dt*18));
+          const rot = rig.parentRotation(foot).multiply(foot.quaternion);
+          const a = j['thigh'+side], b = j['knee'+side];
+          rig.solve(a,b,foot,rig.point(foot).add(offset),rig.point(b).sub(rig.point(a)));
+          rig.orient(foot,rot);
+          if (offset.lengthSq()<1e-6) m[release]=null;
+        } else m[release]=null;
+      }
+      m[trail] = !m.anchor && !m.mix && gap < .015
+        ? [-.065,.13].map(z=>foot.localToWorld(new THREE.Vector3(0,-.12,z))) : null;
+      const score = Math.max(...gaps);
+      if (Math.min(...gaps) > .015 || score > .06 || score >= best) continue;
+      best = score;
+      m.support = {side,position:foot.getWorldPosition(new THREE.Vector3()),
+        rotation:rig.parentRotation(foot).multiply(foot.quaternion),yaw:rig.root.rotation.y};
+    }
+  }
+
+  // A planted runner should bend the knee over the toes. Use the shoe's
+  // heading in the hip-to-ankle plane, fading back to mocap in flight.
+  function alignRunningKnees(m, rig, grid) {
+    if (!m.mix) return;
+    const j = rig.joints;
+    for (const side of ['L','R']) {
+      const thigh=j['thigh'+side], knee=j['knee'+side], foot=j['foot'+side];
+      const ankle=rig.point(foot), hip=rig.point(thigh);
+      const axis=ankle.clone().sub(hip).normalize();
+      const rot=rig.parentRotation(foot).multiply(foot.quaternion);
+      const pole=rig.point(knee).sub(hip).projectOnPlane(axis);
+      const forward=new THREE.Vector3(0,0,1).applyQuaternion(rot).projectOnPlane(axis);
+      const groundGap=Math.min(...[-.065,.13].map(z=>{
+        const p=foot.localToWorld(new THREE.Vector3(0,-.12,z));
+        return p.y-grid.height(p.x,p.z);
+      }));
+      const contact=Math.min(1,Math.max(0,(.14-groundGap)/.12));
+      if (contact && forward.lengthSq()>.1) {
+        pole.normalize().lerp(forward.normalize(),.82*m.mix*contact);
+        rig.solve(thigh,knee,foot,ankle,pole);
+        rig.orient(foot,rot);
+      }
+      const collar=foot.userData.bootAnkle;
+      if (collar) collar.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),
+        rig.point(knee).sub(ankle).normalize().applyQuaternion(rot.invert()));
+    }
+  }
+
   function paintWalkerPose(R, dt) {
     const c = R.rig, K = R.keys;
     c.root.updateMatrixWorld(true);
-    window.DreamPose?.civil?.(c, { t: R.poseT, dt, plant: true, dist: R.s.dist, walk: R.s.walking ? 1 : 0,
-      streetRunning: R.autoRun || R.runOn || K.has('ShiftLeft') || K.has('ShiftRight'),
-      onGroundContact: R.footstep,
-      streetTravelYaw: Math.hypot(R.camVX || 0, R.camVZ || 0) > .3 ? Math.atan2(R.camVX, R.camVZ) : undefined,
-      ground: (x, z) => R.town.grid.height(x, z), reach: R.props?.reach?.('fighter', 100) || undefined,
-      look: { yaw: 0, pitch: 0 } });
+    const reach = R.props?.reach?.('fighter', 100) || undefined;
+    const active = R.motion?.weight > 0 || R.motion?.anchor;
+    if (active) c.beforeCitySkin = () => {
+      if (R.motion.weight > 0) applyMotion(R.motion,c,reach);
+      supportFoot(R.motion,c,R.town.grid,dt);
+      alignRunningKnees(R.motion,c,R.town.grid);
+    };
+    try {
+      window.DreamPose?.civil?.(c, { t: R.poseT, dt, plant: true, dist: R.s.dist, walk: R.s.walking ? 1 : 0,
+        streetRunning: R.autoRun || R.runOn || K.has('ShiftLeft') || K.has('ShiftRight'),
+        onGroundContact: R.footstep,
+        streetTravelYaw: Math.hypot(R.camVX || 0, R.camVZ || 0) > .3 ? Math.atan2(R.camVX, R.camVZ) : undefined,
+        ground: (x, z) => R.town.grid.height(x, z), reach,
+        look: { yaw: 0, pitch: 0 } });
+    } finally {
+      if (active) delete c.beforeCitySkin;
+    }
+    if (R.motion && !active && R.motion.phase === 0) {
+      const foot = c.joints.footR;
+      if (!R.motion.restFeet) {
+        R.motion.restFeet = {};
+        for (const side of ['L','R']) {
+          const end = c.joints['foot'+side];
+          R.motion.restFeet[side] = {at:c.point(end),rot:c.parentRotation(end).multiply(end.quaternion)};
+        }
+      }
+      R.motion.idleFoot = {side:'R',position:foot.getWorldPosition(new THREE.Vector3()),
+        rotation:c.parentRotation(foot).multiply(foot.quaternion),yaw:c.root.rotation.y};
+    }
     R.props?.frame(100, dt);
   }
   /** QA: walk with the stick held at (h, v) for the given seconds of game time, in 1/30 s steps, without drawing. */
