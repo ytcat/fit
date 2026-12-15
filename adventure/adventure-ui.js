@@ -24,7 +24,7 @@
     cove: { name: L('Pirate Cove', 'מפרץ הפיראטים', 'Пиратская бухта'), sub: L('A fight on a rocking deck', 'קרב על סיפון מתנדנד', 'Бой на качающейся палубе'), side: true, arenas: ['default'] },
     fort: { name: L('Old Fort', 'המבצר העתיק', 'Старый форт'), sub: L('Armour, a dragon mascot, jousting footwork', 'שריון, קמע דרקון ועבודת רגליים של אבירים', 'Доспехи, дракон-талисман, рыцарская работа ног'), side: true, arenas: ['default'] }
   };
-  let loader = null;
+  let loader = null, venueEntryPending = false;
   function loadMap() {
     if (window.GlorylandMap) return Promise.resolve();
     if (loader) return loader;
@@ -76,7 +76,7 @@
     return tex;
   }
   function render(ctx) {
-    const { modal, store, app, el, button, change, startFight, startTraining, navigation } = ctx;
+    const { modal, store, app, el, button, change, notify, startFight, startTraining, navigation } = ctx;
     const lang = copy[app.lang] ? app.lang : 'en', w = copy[lang], T = o => o ? (o[lang] || o.en) : '';
     const venueName = id => window.GameVenues?.catalog?.find(v => v.id === id)?.names?.[lang] || id;
     const reduced = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -617,8 +617,37 @@
       if (tiles.children.length && town?.quest) card.append(tiles); else if (p.kind !== 'chapter' || !info.coach) card.append(el('p', 'adv-soon', info.side ? w.sideSoon : w.soon));
       card.classList.toggle('adv-has-town', !!town); modal.classList.toggle('adv-town-open', true);
       const acts = el('div', 'adv-actions');
-      if (info.train) acts.append(button(`${w.train} · ${venueName(info.train)}`, () => { change({ type: 'venue', venueId: info.train }); startTraining({ mode: 'pads', play: true }); }, 'game-button adv-go'));
-      for (const id of info.arenas || []) acts.append(button(`${w.fight} · ${venueName(id)}`, () => { if (change({ type: 'venue', venueId: id })) startFight({}); }, 'game-button adv-go' + (info.train ? ' adv-alt' : '')));
+      async function enterVenue(id, start) {
+        const profile = store.current()?.id, version = window.APP_VERSION;
+        const current = () => alive && modal.open && modal.isConnected && !card.hidden &&
+          acts.parentNode === card && !routing && !startingWalk && profile === store.current()?.id && version === window.APP_VERSION;
+        const retry = () => { if (current()) notify?.(T(L('Could not enter this venue. Tap the same button to try again.', 'לא הצלחנו להיכנס למקום. הקישו שוב על אותו כפתור כדי לנסות מחדש.', 'Не удалось войти. Нажмите ту же кнопку, чтобы попробовать снова.'))); };
+        if (!profile || !change || venueEntryPending || !current()) return;
+        venueEntryPending = true;
+        acts.setAttribute('aria-busy', 'true');
+        for (const b of acts.querySelectorAll('button')) b.disabled = true;
+        try {
+          // The map can be opened cold. Load the boxer only after a venue
+          // action, and do not save an abandoned or failed entry.
+          const engine = app.engine;
+          if (!(engine?.coach && engine?.arena) && engine?.ensureTrainingBoxer) {
+            const ready = await engine.ensureTrainingBoxer();
+            if (!current()) return;
+            if (!ready || !(engine.coach && engine.arena)) { retry(); return; }
+          }
+          const saved = await change({ type: 'venue', venueId: id }, { silent: true });
+          if (!current()) return;
+          if (!saved || store.game()?.venue !== id) { retry(); return; }
+          start();
+        } catch { retry(); }
+        finally {
+          venueEntryPending = false;
+          acts.removeAttribute('aria-busy');
+          for (const b of acts.querySelectorAll('button')) b.disabled = false;
+        }
+      }
+      if (info.train && startTraining) acts.append(button(`${w.train} · ${venueName(info.train)}`, () => enterVenue(info.train, () => startTraining({ mode: 'pads', play: true })), 'game-button adv-go'));
+      if (startFight) for (const id of info.arenas || []) acts.append(button(`${w.fight} · ${venueName(id)}`, () => enterVenue(id, () => startFight({})), 'game-button adv-go' + (info.train ? ' adv-alt' : '')));
       card.append(acts); card.hidden = false;
       const fitPeek = () => { const t = card.querySelector('.sf-quest') || card.querySelector('.adv-tiles'); if (!card.classList.contains('open')) card.scrollTop = 0; if (alive) card.style.setProperty('--peek', t ? (t.offsetTop + t.offsetHeight + 4) + 'px' : 'none'); };
       requestAnimationFrame(fitPeek); setTimeout(fitPeek, 300); setTimeout(fitPeek, 1200); document.fonts?.ready?.then(fitPeek);

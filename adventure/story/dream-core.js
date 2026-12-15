@@ -165,7 +165,7 @@
       boarded.drop+=(scene.cityCut?.172:.273)*f;boarded.lean+=.123*f;
     }
     // facing: walking direction, else an angle, a point or another actor
-    for (const a of Object.values(actors)) { const f = a.face, p = typeof f === 'string' ? actors[f] && [actors[f].x, actors[f].z] : Array.isArray(f) ? f : null; a.ry = a.walking ? a.dir : p ? Math.atan2(p[0] - a.x, p[1] - a.z) : +f || 0; }
+    for (const a of Object.values(actors)) { const f = a.face, p = typeof f === 'string' ? actors[f] && [actors[f].x, actors[f].z] : Array.isArray(f) ? f : null; a.ry = a.walking && !(typeof a.act === 'string' && a.act.startsWith('move:')) ? a.dir : p ? Math.atan2(p[0] - a.x, p[1] - a.z) : +f || 0; }
     const bag = scene.bag ? scene.bag[at(scene.bag, t)] : null, li = visible(scene.lines, t);
     return { t, done: t >= scene.duration, camera: view, actors, props, bag, lineIndex: li, line: li >= 0 ? scene.lines[li] : null };
   }

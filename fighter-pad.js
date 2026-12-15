@@ -468,7 +468,7 @@ function specialArt(invert,ready=true){
    put(dpad,'data-disabled',String(!can));
    {const m=finisherMatch(),st=m?.finisherState?.(p.actor()),readyNow=st?.status==='ready';if(readyNow&&finReadyAt==null)finReadyAt=now;if(!readyNow)finReadyAt=null;
     const fv=finisherView(st,{mode:e.targetMode,readyAt:finReadyAt,now,exclusive:m?.finisherLab===true});if(finisher.hidden===fv.show)finisher.hidden=!fv.show;
-    if(fv.show){off(finisher,!fv.enabled||!can&&!readyNow);put(finisher,'data-state',fv.reason);put(finisher,'data-lit',String(fv.lit));put(finisher,'data-pulse',String(fv.pulse));const help=m?.finisherLab===true&&window.SuperPunchChallengeUI?window.SuperPunchChallengeUI.help(app.lang):(t.finisherHelp||WORDS.en.finisherHelp);put(finisher,'aria-label','Super Punch — '+help);put(finisher,'title',help);}}
+    if(fv.show){off(finisher,!fv.enabled||!can&&!readyNow);put(finisher,'data-state',fv.reason);put(finisher,'data-lit',String(fv.lit));put(finisher,'data-pulse',String(fv.pulse));const help=(m?.finisherLab===true||m?.standaloneFinishers===true)&&window.SuperPunchChallengeUI?window.SuperPunchChallengeUI.help(app.lang):(t.finisherHelp||WORDS.en.finisherHelp);put(finisher,'aria-label','Super Punch — '+help);put(finisher,'title',help);}}
    paintChips();layout();
   }
   // The camera director keeps placing the camera; in portrait the pad only shifts and widens the lens (setFrame).

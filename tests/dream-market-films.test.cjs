@@ -79,10 +79,10 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
   await new Promise(r => server.listen(0, '127.0.0.1', r)); const url = `http://127.0.0.1:${server.address().port}/`;
   const browser = await chromium.launch({executablePath:process.env.GOTR_CHROMIUM_EXECUTABLE, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
   try {
-    const p = await browser.newPage({ viewport: { width: 402, height: 690 } }), errors = []; p.on('pageerror', x => errors.push(x.message + ' @ ' + String(x.stack || '').split('\n').slice(1, 4).join(' | ')));
+    const p = await browser.newPage({ viewport: { width: 393, height: 852 }, isMobile:true, hasTouch:true, deviceScaleFactor:1, serviceWorkers:'block' }), errors = []; p.on('pageerror', x => errors.push(x.message + ' @ ' + String(x.stack || '').split('\n').slice(1, 4).join(' | ')));
     const wait = (f, a) => p.waitForFunction(f, a, { timeout: 300000 });
     await p.addInitScript(() => { try { if (!sessionStorage.getItem('qa')) { localStorage.clear(); sessionStorage.setItem('qa', '1'); } localStorage.setItem('shadowbox-language', 'en'); localStorage.setItem('gotr.adv.nointro', '1'); } catch { /* none */ } });
-    await p.goto(url, { timeout: 300000 }); await wait(() => window.ringfighterGame && window.GameModes && window.DreamScenes && window.MarketProps);
+    await p.goto(url+'?gfx=low', { timeout: 300000 }); await wait(() => window.ringfighterGame && window.GameModes && window.DreamScenes && window.MarketProps);
     await p.waitForFunction(()=>!!ringfighterGame.store.current(),null,{timeout:120000});
     await p.evaluate(()=>app.engine.career.editPlayerName('Market QA'));
     await wait(() => app.engine.coach?.anatomy); await p.evaluate(() => window.StoryScenes?.stop?.()); await p.waitForTimeout(800);
@@ -117,6 +117,7 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     const mid = await p.evaluate(() => ({ scale: app.engine.coach.root.scale.toArray(), outfit: StoryCast.outfitOf(app.engine.coach), bag: DreamScenes.debug.set.objects.oldBag?.state, skip: !!document.querySelector('dialog.dream-scene .dream-skip') }));
     assert.deepEqual(mid.scale, [-1, 1, 1], 'mirrored root'); assert.equal(mid.outfit, 'street'); assert.equal(mid.bag, 'broken', 'the old bag on the floor'); assert.ok(mid.skip);
     await p.evaluate(() => document.querySelector('dialog.dream-scene .dream-skip').click());
+    console.log('PASS mounted apology');
     // the apology leads straight into the robbery film
     await wait(() => DreamScenes.playing === 'dream_market_robbery' && DreamScenes.debug?.phase === 'play');
     assert.equal(await p.evaluate(() => StoryFlow.doneOf(ringfighterGame.store.game(), StoryFlow.find('dream_apology'))), true, 'beat 5 recorded');
@@ -131,7 +132,7 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
       let actual;
       try {
         // Retain the rendered frame's values in the same browser turn that
-        // finds it. The 18.3-second sample is only 0.5 s before the film ends;
+        // finds it. A near-end sample can fall close to transition;
         // a separate Playwright round trip can return after the rig is released.
         const sample=await p.waitForFunction(t=>{
           const d=DreamScenes.debug;
@@ -152,14 +153,16 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     };
     await checkJacket(jacketDone, 'fight', 'the jacket is off before the fight');
     await checkJacket(3, 'jacket', 'seeking back puts the jacket on');
-    await checkJacket(18.3, 'fight', 'jumping over the jacket beat still takes it off');
+    await checkJacket(jacketDone + .35, 'fight', 'jumping over the jacket beat still takes it off');
+    console.log('PASS robbery and jacket');
     // the film ends -> the street fight with Fang (ringless street, bare hands)
-    await p.evaluate(() => DreamScenes.seek(18.7));
+    await p.evaluate(t => DreamScenes.seek(t), rob.duration - .12);
     await wait(() => !DreamScenes.playing && AdventureOldTown.run?.id === 'market_robber' && app.engine.arena?.fightView);
     await p.waitForTimeout(2500);
-    const fight = await p.evaluate(() => { const v = app.engine.arena.fightView, f = StoryCast.rig('fang', app.engine), foe = Object.values(v.coaches || {}).includes(f); return { foe, venue: ringfighterGame.store.game()?.venue || null, ringless: !!v.ringless, ring: v.ring?.visible, fangGloves: !!f.gloveMeshes?.L?.visible, fighter: StoryCast.outfitOf(app.engine.coach), name: v.careerEntry?.opponentName }; });
-    assert.ok(fight.foe, 'Fang is the Opponent'); assert.equal(fight.name, 'Fang'); assert.equal(fight.fangGloves, false, 'bare hands');
+    const fight = await p.evaluate(() => { const v = app.engine.arena.fightView, f = StoryCast.rig('fang', app.engine), foe = Object.values(v.coaches || {}).includes(f); return { foe, newFilmModel:!!f.fangModel, venue: ringfighterGame.store.game()?.venue || null, ringless: !!v.ringless, ring: v.ring?.visible, fangGloves: !!f.gloveMeshes?.L?.visible, fighter: StoryCast.outfitOf(app.engine.coach), name: v.careerEntry?.opponentName }; });
+    assert.ok(fight.foe, 'Fang is the Opponent'); assert.equal(fight.newFilmModel,false,'film model is detached from the old street-bout rig'); assert.equal(fight.name, 'Fang'); assert.equal(fight.fangGloves, false, 'bare hands');
     assert.ok(fight.ringless && fight.ring === false, 'no ring in the street: ' + JSON.stringify(fight)); assert.equal(fight.fighter, 'street', 'street clothes in the street fight');
+    console.log('PASS Market to street bout');
     // a win: the reward film plays, the coins are exactly the bag's price; Fang is handed back in his jacket
     const coins0 = await p.evaluate(() => GameDomain.wallet(ringfighterGame.store.game()).coins);
     await p.evaluate(() => { const v = app.engine.arena.fightView; v.match.result = { winner: v.careerEntry.species, method: 'KO', cards: [] }; AdventureOldTown.storyFightDone(v); });

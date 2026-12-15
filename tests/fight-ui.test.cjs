@@ -27,14 +27,14 @@ for(const f of ['boxing-routines.js','boxing-coach-v2.js','boxing-fight.js','fig
 const ui=ctx.fightUI,mainFight=footer.children.find(n=>n.id==='trainingBar').children[3];assert.equal(mainFight.id,'fightBtn');
 mainFight.click();let d=body.children.at(-1);
 const presets=()=>d.children.find(n=>n.className==='routine-grid').children;
-assert.deepEqual(presets().map(b=>b.dataset.fightPreset),['quick','six','title','club']);
+assert.deepEqual(presets().map(b=>b.dataset.fightPreset),['six','standalone90','standalone180']);
 assert.equal(prepareCalls,0,'the chooser must not prepare the referee');d.close();assert.equal(prepareCalls,0);
 mainFight.click();d=body.children.at(-1);
 const start=presets()[0].click();assert.equal(prepareCalls,1);
 assert.equal(e.targetMode,undefined,'the first fight draw waits for the bounded referee preparation');
 assert.ok(presets().every(b=>b.disabled));presets()[0].click();assert.equal(prepareCalls,1,'a duplicate touch does not prepare twice');
 resolveRhino();await start;
-assert.equal(e.targetMode,'fight');assert.equal(e.fightOptions.preset,'quick');assert.equal(e.speed,1);assert.ok(techniques.every(b=>b.disabled));assert.ok(get('speedBtn').disabled);assert.equal(get('speedBtn').textContent,'1×');assert.ok(get('prevBtn').disabled);
+assert.equal(e.targetMode,'fight');assert.equal(e.fightOptions.preset,'six');assert.equal(e.speed,1);assert.ok(techniques.every(b=>b.disabled));assert.ok(get('speedBtn').disabled);assert.equal(get('speedBtn').textContent,'1×');assert.ok(get('prevBtn').disabled);
 const m=new ctx.BoxingFight({rounds:1});m.phase='round';const attack=m.attack('rabbit','cross','head');m.contact({actor:'rabbit',action:attack.id,part:'head',speed:3});m.finish(null,'points');const view={match:m};e.arena.fightView=view;
 const text=n=>(n.textContent||'')+n.children.map(text).join(' ');
 
@@ -43,7 +43,7 @@ const text=n=>(n.textContent||'')+n.children.map(text).join(' ');
  // contacts are injected in the timing case so the result goes to the judges.
  {ui.configure();d=body.children.at(-1);
   const forty=presets().find(b=>b.dataset.fightPreset==='six');
-  assert.match(text(forty),/40 seconds.*10-second corner breaks/);
+  assert.match(text(forty),/40 seconds.*10-second corner break/);
   await forty.click();
   assert.equal(e.fightOptions.preset,'six');assert.equal(e.fightOptions.standaloneFight,true);
   const tick=(match,n)=>{for(let i=0;i<n;i++)match.advance(.125);};
@@ -68,6 +68,18 @@ const text=n=>(n.textContent||'')+n.children.map(text).join(' ');
   tick(skipped,184);ui.render(sv);skip.click();tick(skipped,1);assert.equal(skipped.round,2);assert.equal(skipped.phase,'round');
   const ko=new ctx.BoxingFight(e.fightOptions);tick(ko,24);ko.fighters.rabbit.condition=0;
   tick(ko,1);assert.equal(ko.result.stoppage,'KO');assert.equal(ko.result.winner,'lion');assert.equal(ko.round,1);
+  for(const [id,seconds,rest] of [['standalone90',30,15],['standalone180',60,20]]){
+   ui.configure();d=body.children.at(-1);
+   await presets().find(b=>b.dataset.fightPreset===id).click();
+   const match=new ctx.BoxingFight(e.fightOptions);assert.equal(match.rounds,3);tick(match,24);
+   for(let i=1;i<=3;i++){
+    assert.equal(match.round,i);assert.equal(match.phase,'round');assert.equal(match.snapshot().remaining,seconds);
+    tick(match,seconds*8-1);assert.equal(match.phase,'round');tick(match,1);
+    if(i<3){assert.equal(match.phase,'rest');assert.equal(match.snapshot().restRemaining,rest);tick(match,rest*8);}
+   }
+   assert.equal(match.phase,'scoring');assert.equal(match.result.cards[0].rounds.length,3);
+   assert.equal(match.time,3+3*seconds+2*rest);
+  }
   const others=ctx.BoxingFight.presets;
   assert.deepEqual({...others.quick},{rounds:1,roundSeconds:20,restSeconds:0});
   assert.deepEqual({...others.club},{rounds:2,roundSeconds:20,restSeconds:20});

@@ -40,7 +40,7 @@
   const station=window.GameResumeUI?.attach({e,store,app,el,button,startTraining});
   function notify(message){const n=el('p','game-notice',message);n.setAttribute('role','status');modal?.querySelector('.game-notice')?.remove();(modal||document.querySelector('.club-studio')).append(n);}
   function apply(){const g=game();if(!g)return;window.GameWorldArt?.apply(e,g,app.lang);window.GameVenues?.apply(e,g.venue||'default',app.lang);GamePresentation.applyGameEquipment(e,g,GameDomain.catalog);e.lastRenderStamp=null;}
-  async function change(a){const result=await (store.actionAsync?.(a)??store.gameAction(a));if(!result.ok){notify(result.error);return false;}apply();paint(true);return true;}
+  async function change(a,{silent=false}={}){const result=await (store.actionAsync?.(a)??store.gameAction(a));if(!result.ok){if(!silent)notify(result.error);return false;}apply();paint(true);return true;}
   function close(){if(!modal)return;const d=modal;modal=null;page=e.targetMode==='fight'?'fight':'train';d.iqCleanup?.();d.adventureCleanup?.();preview?.close();preview=null;d.close();d.remove();e.isPlaying=pausedBefore;e.lastRenderStamp=null;apply();}
   function section(title){const s=el('section','game-section');s.append(el('h3','',title));return s;}
   // Combo preview in the Shop: the live preview fighter throws the real combo at play speed, using the same move
@@ -61,7 +61,7 @@
    coach.maneInitialized=false;e.fightIQDemo=demo;return demo;
   }
   function open(tab,options={}){close();if(!current()){window.GameMainMenu?.show();return;}pausedBefore=e.isPlaying;e.isPlaying=false;if(['world','train','fight','adventure'].includes(tab))page=tab;const outlet=options.outlet||null;const isHome=tab==='adventure';if(isHome)activity=false;modal=el('dialog','game-dialog'+(isHome?' game-home':''));modal.dataset.tab=tab;if(isHome&&options.devMissions)modal.resumeDevWalk=true;if(outlet){modal.dataset.outlet=outlet.id;modal.venueReturn=outlet.onReturn;}modal.dir='ltr';const top=el('header','game-dialog-head');top.append(el('h2','',w()[tab==='world'?'circuit':tab]||w().school),button('×',userClose,'game-close'));modal.append(top);const d=modal;modal.addEventListener('cancel',event=>{event.preventDefault();userClose();});modal.addEventListener('close',()=>{if(modal===d){if(d.venueReturn)userClose();else close();}});document.body.append(modal);/* GOTR-0063: Adventure is the home screen, a non-modal layer under the header so Level, Shop and profile stay usable */if(isHome)modal.show();else modal.showModal();modal.tabIndex=-1;modal.focus({preventScroll:true});
-   if(tab==='adventure'&&window.AdventureUI)AdventureUI.render({modal,e,store,app,el,button,change,close,startFight,startTraining,onReady:options.onReady,devMissions:options.devMissions,devReturn:options.devMissions?userClose:null});else if(tab==='learn'&&window.FightIQUI)FightIQUI.render({modal,e,store,app,el,button,notify,startTraining,...options});else if(tab==='venues'&&window.GameVenuesUI)GameVenuesUI.render({modal,e,store,app,el,button,change});else if(tab==='club')club(outlet);else if(tab==='history')history();else if(tab==='lab')combos();else if(window.GameWorldUI){GameWorldUI.render({modal,e,store,app,el,button,section,close,notify,change,school,refresh:()=>open(tab==='cup'?'cup':'world',{panel:options.panel}),initialPanel:tab==='cup'?'cup':options.panel,startFight,startTraining});if(tab!=='cup'&&options.panel!=='cup')station?.render(modal);}else school();
+   if(tab==='adventure'&&window.AdventureUI)AdventureUI.render({modal,e,store,app,el,button,change,notify,close,startFight,startTraining,onReady:options.onReady,devMissions:options.devMissions,devReturn:options.devMissions?userClose:null});else if(tab==='learn'&&window.FightIQUI)FightIQUI.render({modal,e,store,app,el,button,notify,startTraining,...options});else if(tab==='venues'&&window.GameVenuesUI)GameVenuesUI.render({modal,e,store,app,el,button,change});else if(tab==='club')club(outlet);else if(tab==='history')history();else if(tab==='lab')combos();else if(window.GameWorldUI){GameWorldUI.render({modal,e,store,app,el,button,section,close,notify,change,school,refresh:()=>open(tab==='cup'?'cup':'world',{panel:options.panel}),initialPanel:tab==='cup'?'cup':options.panel,startFight,startTraining});if(tab!=='cup'&&options.panel!=='cup')station?.render(modal);}else school();
    modal.append(button(outlet?.onReturn?ottoText().leave:w().close,userClose,'game-button game-primary'));
   }
   // GOTR-0063: closing a menu by hand with no training, fight or mission running goes back to the Adventure home.
@@ -239,7 +239,7 @@
   if(repair){
    const pid=current().id, F=window.FreeWalk, bus=repair==='arrival'&&window.AdventureProgress?.dreamDone(game(),'dream_arrival');
    const runRepair=async()=>{
-    for(let i=0;i<35&&!e.coach?.anatomy;i++)await new Promise(resolve=>setTimeout(resolve,150));
+    if(e.ensureTrainingBoxer&&!await e.ensureTrainingBoxer())return false;
     if(current()?.id!==pid)return false;
     try{
      if(window.AdventureOldTown?.resumeVictoryFilm?.())return true;

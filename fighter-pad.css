@@ -437,3 +437,22 @@ body.fp-special-stack .burst-tip:not([hidden]){
  width:max-content;max-width:min(66vw,310px)!important;min-height:34px!important;text-align:center;justify-content:center;
 }
 body.fp-special-stack .burst-tip::after{display:none}
+
+/* Mack's two-sided bag drill: one set of coaching controls. Give the
+   three original inputs the same touch target and keep dialogue unobstructed. */
+body:has(dialog.story-scene[data-game=bag_duo][open]) #gameModes {visibility:hidden!important;pointer-events:none!important}
+.story-scene[data-game=bag_duo]:is(:has(.story-busy),:has(.story-result)) .story-pad,
+.story-scene[data-game=bag_duo]:has(.story-result) .story-quit {display:none!important}
+.story-scene[data-game=bag_duo] .story-pad .fp-btn{
+ width:max(46px,calc(60px * var(--u)));height:max(46px,calc(60px * var(--u)));
+ font-size:max(10px,calc(11px * var(--u)));border:1px solid #82898e;touch-action:none;
+ background:radial-gradient(ellipse at 32% 12%,#aebcc759,transparent 55%),linear-gradient(155deg,#252d32,#161c21 54%,#21272c);
+ box-shadow:inset 0 0 0 2px var(--duo-led),inset 0 0 0 5px #2f3438,inset 0 3px 9px #030607,0 3px 0 #111515,0 6px 8px #000c;
+}
+.story-scene[data-game=bag_duo] .story-pad .fp-btn[data-pad=straight]{--duo-led:var(--gr-accent-line,#e63946);right:0;bottom:0}
+.story-scene[data-game=bag_duo] .story-pad .fp-btn[data-pad=hook]{--duo-led:var(--fp-line);right:calc(72px * var(--u));bottom:0}
+.story-scene[data-game=bag_duo] .story-pad .fp-btn[data-pad=uppercut]{--duo-led:var(--fp-line);right:calc(36px * var(--u));bottom:calc(66px * var(--u))}
+.story-scene[data-game=bag_duo] .story-pad .fp-btn:is([data-active=true],[data-pressed=true]){
+ filter:brightness(1.26);
+ box-shadow:inset 0 0 0 2px var(--duo-led),inset 0 0 0 5px #2f3438,inset 0 2px 8px #030607,0 0 14px var(--duo-led);
+}

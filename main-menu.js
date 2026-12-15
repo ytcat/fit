@@ -197,8 +197,25 @@
     open?.close();
     open?.remove();
   }
-  function resume() {
+  async function prepareEntry(origin) {
+    const engine=window.app.engine;
+    if(!engine.ensureTrainingBoxer||engine.coach&&engine.arena)return true;
+    let notice=origin.querySelector('.first-menu-scene-loading');
+    if(!notice){
+      notice=make('p','first-menu-notice first-menu-scene-loading');
+      notice.setAttribute('role','status');
+      origin.querySelector('.first-menu-choices')?.append(notice);
+    }
+    const words=({he:['טוענים את הדמויות…','הדמויות לא נטענו. נסו שוב.'],ru:['Загружаем бойцов…','Бойцы не загрузились. Попробуйте ещё раз.']})[window.app.lang]||['Loading fighters…','The fighters did not load. Try again.'];
+    message(notice,words[0]);
+    const ready=await engine.ensureTrainingBoxer();
+    if(dialog===origin&&notice.isConnected)message(notice,ready?'':words[1]);
+    return ready;
+  }
+  async function resume() {
     if(!store().current())return;
+    const origin=dialog, page=view;
+    if(!origin?.open||!await prepareEntry(origin)||dialog!==origin||view!==page||!origin.open)return;
     close();
     const game = window.ringfighterGame;
     if (game.modalTab || game.activity) return;
@@ -206,12 +223,14 @@
     else game.home();
   }
   async function enter(mode, optionsForMode) {
-    const origin=dialog;
+    const origin=dialog, page=view;
     if(!store().current()&&!await career().ensureBootProfile()){
       if(dialog===origin&&origin?.open)draw('settings',true);
       return;
     }
-    if(dialog!==origin||!origin?.open)return;
+    if(dialog!==origin||!origin?.open||view!==page)return;
+    if(mode!=='fight'&&!await prepareEntry(origin))return;
+    if(dialog!==origin||!origin?.open||view!==page)return;
     close();
     const game = window.ringfighterGame;
     const options = window.app.engine.fightOptions;
@@ -320,6 +339,7 @@
           fresh.disabled=go.disabled=back.disabled=true;
           try {
             if(!store().current()&&!await career().ensureBootProfile()){draw('settings',true);return;}
+            if(!await prepareEntry(dialog)){fresh.disabled=go.disabled=back.disabled=false;return;}
             await career().forkAdventure();enter('adventure',{freshAdventure:true});
           }
           catch(err){fresh.disabled=go.disabled=back.disabled=false;message(status,errorCopy(words,err));}
@@ -371,6 +391,7 @@
     draw();
     document.body.append(dialog);
     dialog.showModal();
+    window.app?.audio?.releaseSceneSamples?.();
     syncMenuMotion();
     const art=dialog.querySelector('.first-menu-art');
     if(art&&document.activeElement!==art)art.focus({preventScroll:true});
@@ -388,6 +409,7 @@
       try {await e.career.finish?.();} catch { /* persisted work remains intact */ }
       game.close?.();game.activity=false;
       if(e.targetMode==='fight')window.trainingControls?.chooseTarget?.('none');
+      e.arena?.releaseInactiveDummy?.();
       e.isPlaying=false;e.lastRenderStamp=null;window.app.updatePlayBtnText?.();
       window.gotrBoot?.adventure?.(null);
       show();

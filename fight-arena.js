@@ -6,7 +6,7 @@
  const other=a=>a==='lion'?'rabbit':'lion',rear=move=>['cross','rear_hook','rear_uppercut'].includes(move);
  // Only the authored Fight menu may select these rules. Adventure, cup, watch,
  // and scripted results keep their own pacing and progression.
- const standalone=opts=>opts.standaloneFight===true&&['quick','six','title','club'].includes(opts.preset)
+ const standalone=opts=>opts.standaloneFight===true&&['quick','six','title','club','standalone90','standalone180'].includes(opts.preset)
   &&!opts.place&&!opts.scriptFirstBrick&&!opts.rivalId&&!opts.cupEntry&&!opts.watch;
  const RING_DISTANCE=Object.freeze({scale:1.15,stride:.54,stepTime:.47,opponentPause:.42});
  // A ring-space home for the official, inset from the ropes and outside
@@ -115,7 +115,10 @@
    }
    this.arena=arena;this.engine=arena.engine;this.match=new BoxingFight(options);this.tick=0;this.previous={};this.compressions={lion:{L:0,R:0},rabbit:{L:0,R:0}};this.contacts=[];this.eventCursor=0;this.pendingSwings=[];this.travelTime=0;this.travelLast=null;this.reach={lion:{shift:0,model:{}},rabbit:{shift:0,model:{}}};
    if(this.fastLab){
-    this.match.punchTimeScale=.88;this.match.longBurst=true;this.match.finisherLab=true;
+    this.match.shortBout=options.preset==='six';
+    this.match.punchTimeScale=.88;this.match.longBurst=true;
+    const q=new URLSearchParams(typeof location==='undefined'?'':location.search);
+    this.match.finisherLab=q.get('ringlab')==='6'&&['sunday_punch','thunder_cross','cyclone_hook'].includes(q.get('finish'));
    }
    if(this.distanceLab)this.match.labPressure={warnUntil:0,openUntil:0,cooldown:0};
    this.careerEntry=options.careerEntry;

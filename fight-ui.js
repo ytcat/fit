@@ -12,6 +12,11 @@
  // GOTR-0076: the corner break (20 s) and its skip button
  Object.assign(words.en,{restNext:'Corner break · next round',clubhelp:'20-second corner break',skipBreak:'Skip break'});Object.assign(words.he,{restNext:'מנוחה בפינה · הסיבוב הבא',clubhelp:'הפסקה בפינה של 20 שניות',skipBreak:'דילוג על ההפסקה'});Object.assign(words.ru,{restNext:'Перерыв · следующий раунд',clubhelp:'Перерыв в углу 20 секунд',skipBreak:'Пропустить перерыв'});
  for(const lang of ['en','he','ru'])Object.assign(words[lang],lang==='en'?{quickfight:'20 seconds',quickhelp:'One short round',six:'40 seconds',title:'60 seconds',club:'2 × 20 seconds',real:'10-second corner breaks',quick:'20-second rounds · 10-second breaks'}:lang==='he'?{quickfight:'20 שניות',quickhelp:'סיבוב קצר אחד',six:'40 שניות',title:'60 שניות',club:'2 × 20 שניות',real:'10 שניות מנוחה',quick:'סיבובים של 20 שניות'}:{quickfight:'20 секунд',quickhelp:'Один короткий раунд',six:'40 секунд',title:'60 секунд',club:'2 × 20 секунд',real:'Перерыв 10 секунд',quick:'Раунды по 20 секунд'});
+ const standaloneCopy={
+  en:{six:['40 seconds','2 × 20 seconds · 10-second corner break'],standalone90:['90 seconds · Recommended','3 × 30 seconds · 15-second corner breaks'],standalone180:['3 minutes','3 × 60 seconds · 20-second corner breaks']},
+  he:{six:['40 שניות','2 סיבובים של 20 שניות · 10 שניות מנוחה'],standalone90:['90 שניות · מומלץ','3 סיבובים של 30 שניות · 15 שניות מנוחה'],standalone180:['3 דקות','3 סיבובים של 60 שניות · 20 שניות מנוחה']},
+  ru:{six:['40 секунд','2 раунда по 20 секунд · перерыв 10 секунд'],standalone90:['90 секунд · Рекомендуем','3 раунда по 30 секунд · перерывы по 15 секунд'],standalone180:['3 минуты','3 раунда по 60 секунд · перерывы по 20 секунд']}
+ };
  const clock=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
  function boot(){
   const app=window.app;if(!app)return;const e=app.engine,w=()=>words[app.lang]||words.en,make=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls||'';if(text)n.textContent=text;return n;};
@@ -41,13 +46,14 @@
     for(const b of buttons)b.disabled=true;
     loadApproved();
     const refereeReady=window.RhinoReferee?.prepareModel();
+    const fightersReady=e.ensureTrainingBoxer?.();
     if(!(e.coach&&e.arena)||refereeReady&&!window.RhinoReferee.MODEL.prepared){
      preparation.textContent=({en:'Preparing the ring…',he:'מכינים את הזירה…',ru:'Готовим ринг…'})[app.lang]||'Preparing the ring…';
     }
     let timer;
     const settleReferee=refereeReady&&!window.RhinoReferee.MODEL.prepared
       ?Promise.race([refereeReady,new Promise(resolve=>{timer=setTimeout(resolve,3500);})]):Promise.resolve();
-    try{await settleReferee;}catch{}finally{clearTimeout(timer);}
+    try{await Promise.allSettled([settleReferee,fightersReady]);}finally{clearTimeout(timer);}
     if(!d.open||!d.isConnected)return;
     if(!e.coach||!e.arena){
       starting=false;
@@ -61,14 +67,21 @@
     e.animTime=0;e.targetMode='fight';e.technique='fight';e.speed=1;e.isPlaying=true;
     window.trainingControls.chooseTarget('fight');d.close();
    };
+   let debug=false;
    if(typeof location!=='undefined'){
     const q=new URLSearchParams(location.search);
     if(q.get('ringlab')==='6'&&['sunday_punch','thunder_cross','cyclone_hook'].includes(q.get('finish'))){
+     debug=true;
      const copy={en:'Finisher rehearsal · opponent starts at 15 health · no rewards',he:'תרגול מכת סיום · היריב מתחיל ב־15 חיים · ללא פרסים',ru:'Репетиция суперудара · у соперника 15 здоровья · без наград'};
      d.append(make('p','fight-note',copy[app.lang]||copy.en));
     }
    }
-   for(const preset of ['quick','six','title','club']){const b=make('button','routine-choice');b.type='button';b.dataset.fightPreset=preset;b.append(make('strong','',preset==='quick'?w().quickfight:w()[preset]),make('span','',preset==='quick'?w().quickhelp:preset==='club'?w().clubhelp:preset==='exhibition'?w().quick:w().real));b.onclick=()=>start(preset);grid.append(b);}d.append(grid,preparation);
+   const copy=standaloneCopy[app.lang]||standaloneCopy.en;
+   for(const preset of debug?['quick','six','standalone90','standalone180']:['six','standalone90','standalone180']){
+    const b=make('button','routine-choice'),[title,detail]=copy[preset]||[w().quickfight,w().quickhelp];b.type='button';b.dataset.fightPreset=preset;
+    b.append(make('strong','',title),make('span','',detail));b.onclick=()=>start(preset);grid.append(b);
+   }
+   d.append(grid,preparation);
   }
   const labels=view=>window.GameIdentity?.labels(view)||w();
   function detail(view=e.arena?.fightView){

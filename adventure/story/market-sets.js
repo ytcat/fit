@@ -447,11 +447,27 @@
      * (in the last 0.7 s before the key), the item changes hands there, and they let go (0.35 s). Without this the handbag
      * and the reward pouch jumped 1.5 m from one hand to the other. */
     const HAND_IN = .7, HAND_OUT = .35;
+    /* A tug (snatch key: tug { from, path, grip }): from `from` to the key both hands hold the handles. The handles' middle runs along
+     * path (points spread evenly over the time, each leg eased: the pull comes in jerks); the giver's hand holds `grip` on her side
+     * of it, the taker's on his; the bag hangs between them and goes over to the taker's hand just before the key. */
+    const tugOf = it => { for (let i = 1; i < it.keys.length; i++) if (it.keys[i].tug) return { a: it.keys[i - 1], b: it.keys[i], ...it.keys[i].tug }; return null; };
+    function tugAt(g, t) {
+      const P = g.path, u = clamp((t - g.from) / Math.max(.05, g.b.t - g.from)) * (P.length - 1), i = Math.min(P.length - 2, Math.floor(u)), e = smooth(u - i);
+      const p = V(...P[i]).lerp(V(...P[i + 1]), e), d = V(...P.at(-1)).sub(V(...P[0])).setY(0).normalize();
+      return { p, d, e: smooth((t - g.from) / .15) };
+    }
+    /** Where an actor's hand holds a carried item at t (world), or null: the grips of a tug. */
+    function point(name, t, actor) {
+      const it = items.find(i => i.name === name), g = it && tugOf(it), me = rigs[actor]; if (!g || !me) return null;
+      const h = tugAt(g, t), side = me === holderOf(g.b.on) ? 1 : me === holderOf(g.a.on) ? -1 : 0; if (!side) return null;
+      return h.p.addScaledVector(h.d, side * (g.grip || 0) * h.e).toArray();
+    }
     function handover(actor, t) {
       const me = rigs[actor]; if (!me) return null;
       for (const it of items) for (let i = 1; i < it.keys.length; i++) {
         const a = it.keys[i - 1], b = it.keys[i], A = holderOf(a.on), B = holderOf(b.on); if (!A || !B || A === B || (me !== A && me !== B)) continue;
         const snatch = b.snatch === true, taking = me === B;
+        if (b.tug) { const w = smooth((t - (b.tug.from - .25)) / .25) * (1 - smooth((t - b.t) / (taking ? .28 : .13))); if (w <= 0) continue; const p = point(it.name, Math.min(t, b.t), actor); return p ? { [me === A ? a.hand || 'R' : b.hand || 'R']: { at: rig => rig.root.worldToLocal(V(...p)).toArray(), w, paw: 'grip' } } : null; }
         // His earlier reach and her short resistance give the theft a different silhouette from a friendly two-handed exchange.
         const enter = snatch ? (taking ? .55 : .18) : HAND_IN, leave = snatch ? (taking ? .28 : .13) : HAND_OUT;
         const w = smooth((t - (b.t - enter)) / enter) * (1 - smooth((t - b.t) / leave)); if (w <= 0) continue;
@@ -491,9 +507,14 @@
           // hangs upright under the hand, turned with the holder (independent of the wrist and of the mirrored root)
           holder.root.updateMatrixWorld(true); hand.getWorldPosition(wp); wp.y -= it.hang + .02;
           wq.setFromAxisAngle(UP, holder.root.rotation.y);
+          const g = tugOf(it), tug = g && g.a === k && t >= g.from && t < g.b.t;
+          if (tug) { // held by both: between the grips, then over to the taker's
+            const h = tugAt(g, t); wp.copy(h.p).addScaledVector(h.d, (g.grip || 0) * smooth((t - (g.b.t - .12)) / .12)); wp.y -= it.hang + .02;
+            wq.slerp(new THREE.Quaternion().setFromAxisAngle(UP, Math.atan2(-h.d.z, h.d.x)), h.e);
+          }
           if (k.snatch && t < k.t + .28) {
-            const previous = holderOf(it.keys[it.keys.indexOf(k) - 1]?.on);
-            if (previous) wq.slerp(new THREE.Quaternion().setFromAxisAngle(UP, previous.root.rotation.y), 1 - smooth((t - k.t) / .28));
+            const previous = holderOf(it.keys[it.keys.indexOf(k) - 1]?.on), d = k.tug && tugAt(g, k.t).d;
+            if (previous) wq.slerp(new THREE.Quaternion().setFromAxisAngle(UP, d ? Math.atan2(-d.z, d.x) : previous.root.rotation.y), 1 - smooth((t - k.t) / .28));
           }
           m4.compose(wp, wq, ws);
           o.matrixAutoUpdate = false; o.matrix.copy(hand.matrixWorld).invert().multiply(m4); o.matrixWorldNeedsUpdate = true; o.visible = true; it.drop?.held(t,wp,wq);
@@ -530,7 +551,7 @@
       if (heavy) { heavy.b.group.parent?.remove(heavy.b.group); heavy.b.dispose(); }
       items.length = 0; heavy = null;
     }
-    return { reach, frame, dispose, clueCamera:(pos,look)=>!!medal?.camera(pos,look), get items() { return items; }, get heavy() { return heavy; } };
+    return { reach, point, frame, dispose, clueCamera:(pos,look)=>!!medal?.camera(pos,look), get items() { return items; }, get heavy() { return heavy; } };
   }
 
   if (window.StorySets) register(); else window.addEventListener('DOMContentLoaded', register);
