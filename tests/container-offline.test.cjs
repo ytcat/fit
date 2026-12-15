@@ -25,5 +25,14 @@ function fetchAsset(asset){let reply;handler.fetch({request:{method:'GET',url:as
  await new Promise(r=>setImmediate(r));online=false;
  assert.equal(await fetchAsset(url),rsp,'same exact compatible URL is available on offline repeat');
  await assert.rejects(fetchAsset(url.replace('shared-shell','nordquay-markings')),/offline/,'a missing stencil cannot pretend to be loaded');
- console.log('PASS optional offline city GLBs: cold miss, warm exact hit, missing stencil');
+ const cast=['hazel/hazel_game.glb?v=20261214HAZEL2','wolf/wolf_game.glb?v=20261213FANG25'];
+ for(const asset of cast){
+  const relative='./assets/models/'+asset, exact='https://game.test/'+relative.slice(2);
+  assert.ok(!urls.includes(relative),'full scene figures never enter the shell install: '+asset);
+  await assert.rejects(fetchAsset(exact),/offline/,'cold offline uses the stock cast');
+  online=true;assert.equal(await fetchAsset(exact),rsp);
+  online=false;assert.equal(await fetchAsset(exact),rsp,'first on-demand request enables exact offline reuse');
+  await assert.rejects(fetchAsset(exact.replace(/\?v=.*/, '?v=new')),/offline/,'new cast versions never receive stale model bytes');
+ }
+ console.log('PASS optional offline city and Market models: cold miss, warm exact hit, no stale cast');
 })().catch(e=>{console.error(e);process.exitCode=1;});

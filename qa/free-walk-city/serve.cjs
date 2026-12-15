@@ -8,7 +8,15 @@ function serve() {
 async function boot(p, base, lang = 'en', name = 'Walk QA') {
   await p.addInitScript(() => { try { localStorage.setItem('gotr.adv.nointro', '1'); } catch { } });
   await p.goto(base + '/', { timeout: 300000 });
-  await p.waitForFunction(() => window.ringfighterGame && app.engine.coach?.anatomy && window.FreeWalk, null, { timeout: 300000 });
+  await p.waitForFunction(() => window.ringfighterGame && app.engine.renderer && window.FreeWalk, null, { timeout: 300000 });
+  // Shared QA fixture bypasses the mode chooser. Only the game entry should load one in normal play.
+  const loaded = await p.evaluate(async () => {
+    const e = app.engine;
+    if (e.ensureTrainingBoxer) return e.ensureTrainingBoxer();
+    return true; // Baseline builds already load their boxer.
+  });
+  if (!loaded) throw new Error('Could not initialize the boxer for the city QA fixture');
+  await p.waitForFunction(() => app.engine.coach?.anatomy, null, { timeout: 300000 });
   await p.waitForFunction(() => document.querySelector('dialog.career-welcome[open]') || ringfighterGame.store.current(), null, { timeout: 120000 });
   // QA setup only (not a tap test): name the profile through the welcome form
   await p.evaluate(n => { const d = document.querySelector('dialog.career-welcome[open]'); if (d) { d.querySelector('input').value = n; d.querySelector('button[type=submit]').click(); } }, name);

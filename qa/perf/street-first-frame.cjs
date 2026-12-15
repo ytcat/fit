@@ -24,7 +24,7 @@ const loss=process.argv.includes('--first-draw-loss');
   page.on('console',m=>{if(/walk|frame/i.test(m.text())&&['warning','error'].includes(m.type()))console.error(m.text());});
   await page.goto('http://127.0.0.1:'+server.address().port+'/',{waitUntil:'domcontentloaded'});
   const wait=(fn,a=null)=>page.waitForFunction(fn,a,{timeout:90000,polling:100});
-  await wait(()=>window.app?.engine?.coach?.anatomy&&window.FreeWalkTown&&window.FreeWalk);
+  await wait(()=>window.app?.engine?.renderer&&window.FreeWalkTown&&window.FreeWalk);
   await page.evaluate(loss=>{
    const build=FreeWalkTown.build,r=app.engine.renderer,draw=r.render;
    FreeWalkTown.build=(...a)=>{const town=build(...a);town.ready=async()=>true;return town;};

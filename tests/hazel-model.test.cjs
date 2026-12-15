@@ -57,7 +57,7 @@ const shout = rob.lines.find(l => l.who === 'hazel' && /My bag/.test(l.text.en))
 assert.deepEqual(C.validate(rob), []);
 assert.deepEqual(C.validate(MC.stockRobbery), []);
 assert.ok(MC.stockRobbery.duration < rob.duration && MC.stockRobbery.carry.handbag.every(k => !k.tug));
-assert.ok(JSON.parse(fs.readFileSync('offline-manifest.json', 'utf8')).urls.includes(URL_));
+assert.ok(!JSON.parse(fs.readFileSync('offline-manifest.json', 'utf8')).urls.includes(URL_), 'the full-size model stays on demand');
 
 // ---- the model on a real Hazel rig
 (async () => {

@@ -82,7 +82,7 @@ async function seed(rematch){
    });
    await p.goto(base+'/?gfx=low',{waitUntil:'domcontentloaded',timeout:70000});
    const wait=(fn,arg,timeout=60000)=>p.waitForFunction(fn,arg,{timeout,polling:100});
-   await wait(()=>window.app?.engine?.coach?.anatomy&&window.FreeWalkTown&&window.ringfighterGame?.store?.current());
+   await wait(()=>window.app?.engine?.renderer&&window.FreeWalkTown&&window.ringfighterGame?.store?.current());
    // Hosted software WebGL can spend seconds on one arena frame. Keep the
    // real renderer, simulation, native controls and all offscreen/explicit
    // evidence draws; sample only ordinary displayed frames in this CI mode.
@@ -216,7 +216,7 @@ async function seed(rematch){
      };});
      const before=await snapshot();assert.equal(before.brick?.wins,1);
      await p.reload({waitUntil:'domcontentloaded',timeout:75000});
-     await wait(()=>window.app?.engine?.coach?.anatomy&&window.ringfighterGame?.store?.current());
+     await wait(()=>window.app?.engine?.renderer&&window.ringfighterGame?.store?.current());
      if(await p.locator('.first-menu [data-entry=adventure]').isVisible()){
       await p.locator('.first-menu [data-entry=adventure]').tap();
       await p.locator('.first-menu [data-adventure-action=continue]').tap();

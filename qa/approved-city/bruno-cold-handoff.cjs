@@ -24,7 +24,7 @@ const {CareerStore}=require('../../career-progress.js');
    localStorage.setItem('gotr.freewalk.v1.'+id,JSON.stringify({x,z,ry:Math.PI,t:Date.now()}));
   },{key:store.key,record:data.get(store.key),id,x,z,memory:tier==='high'?8:2});
   await p.goto('http://127.0.0.1:'+server.address().port+'/' +(tier==='low'?'?gfx=low':''),{timeout:90000});
-  await p.waitForFunction(()=>!!window.FreeWalk&&window.app?.engine?.coach?.anatomy,null,{timeout:120000});
+  await p.waitForFunction(()=>!!window.FreeWalk&&window.app?.engine?.renderer,null,{timeout:120000});
   console.log('APP READY',tier);
   if(process.env.GOTR_SNAPSHOT_ONLY==='1')await p.evaluate(()=>{
    // Keep authentic simulation, progression, and controls. A CPU QA host

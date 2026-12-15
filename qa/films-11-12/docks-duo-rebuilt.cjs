@@ -8,7 +8,10 @@ const out=process.argv[2]||'/tmp/gotr-dock-duo';fs.mkdirSync(out,{recursive:true
   const p=await b.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block'}),errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   await p.goto('http://127.0.0.1:'+server.address().port+'/?gfx=low',{waitUntil:'commit',timeout:150000});
-  await p.waitForFunction(()=>window.ringfighterGame&&window.app?.engine?.coach?.anatomy&&window.DreamCore?.scenes?.dream_docks_after,null,{timeout:150000});
+  await p.waitForFunction(()=>window.ringfighterGame&&window.app?.engine?.renderer&&window.DreamCore?.scenes?.dream_docks_after,null,{timeout:150000});
+  // This film test intentionally enters the scene directly instead of using the menu.
+  assert.equal(await p.evaluate(()=>app.engine.ensureTrainingBoxer()),true,'initialize the scene fixture');
+  assert.equal(await p.evaluate(()=>Boolean(app.engine.coach?.anatomy)),true);
   await p.evaluate(()=>{
    document.querySelectorAll('dialog[open]').forEach(d=>d.close());
    if(!ringfighterGame.store.current())ringfighterGame.store.create('Disposable Dock Duo QA');

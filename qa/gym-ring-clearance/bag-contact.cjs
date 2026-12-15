@@ -20,7 +20,10 @@ const out=process.argv[2]||'/tmp/gotr-heavy-bag-proof';
     window.releaseBagOpenPaw=()=>{window.bagOpenPawReleased=true;for(const send of held.splice(0))send();};
    });
    await p.goto('http://127.0.0.1:'+s.address().port+'/?gfx=low',{waitUntil:'commit',timeout:180000});
-   await p.waitForFunction(()=>window.ringfighterGame&&window.app?.engine.coach?.anatomy&&window.DreamCore?.scenes.dream_new_bag,null,{timeout:150000});
+   await p.waitForFunction(()=>window.ringfighterGame&&window.app?.engine?.renderer&&window.DreamCore?.scenes.dream_new_bag,null,{timeout:150000});
+   // This film test intentionally enters the scene directly instead of using the menu.
+   assert.equal(await p.evaluate(()=>app.engine.ensureTrainingBoxer()),true,'initialize the scene fixture');
+   assert.equal(await p.evaluate(()=>Boolean(app.engine.coach?.anatomy)),true);
    await p.evaluate(slow=>Paws.prefetch('lion',{shapes:slow?['relaxed']:['open'],prio:0}),cold);
    await p.waitForFunction(slow=>slow?Paws.isReady('lion','relaxed',false)&&!Paws.isReady('lion','open',false):Paws.isReady('lion','open',false),cold,{timeout:30000});
    console.error('Heavy bag cutscene booted');

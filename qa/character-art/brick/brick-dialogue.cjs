@@ -17,7 +17,10 @@ const original=process.env.GOTR_BRICK_DIALOGUE_BASE||'63160423d1f6b32d887b79408c
     await p.route('**/'+f+'?*',r=>r.fulfill({contentType:'text/javascript; charset=UTF-8',body}));
    }
    await p.goto('http://127.0.0.1:'+server.address().port+'/?gfx=low');
-   await p.waitForFunction(()=>window.ringfighterGame&&window.app?.engine.coach?.anatomy&&window.DreamScenes,null,{timeout:120000});
+   await p.waitForFunction(()=>window.ringfighterGame&&window.app?.engine?.renderer&&window.DreamScenes,null,{timeout:120000});
+   // This film test intentionally enters the scene directly instead of using the menu.
+   assert.equal(await p.evaluate(()=>app.engine.ensureTrainingBoxer()),true,'initialize the scene fixture');
+   assert.equal(await p.evaluate(()=>Boolean(app.engine.coach?.anatomy)),true);
    await p.evaluate(()=>{
     for(const d of document.querySelectorAll('dialog[open]'))d.close();
     if(!ringfighterGame.store.current())ringfighterGame.store.create('Disposable Brick Dialogue QA');

@@ -85,7 +85,11 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     await p.goto(url+'?gfx=low', { timeout: 300000 }); await wait(() => window.ringfighterGame && window.GameModes && window.DreamScenes && window.MarketProps);
     await p.waitForFunction(()=>!!ringfighterGame.store.current(),null,{timeout:120000});
     await p.evaluate(()=>app.engine.career.editPlayerName('Market QA'));
-    await wait(() => app.engine.coach?.anatomy); await p.evaluate(() => window.StoryScenes?.stop?.()); await p.waitForTimeout(800);
+    await wait(() => app.engine.renderer);
+    // This fixture invokes the scenario directly rather than entering Adventure.
+    if (!await p.evaluate(() => app.engine.ensureTrainingBoxer?.() ?? true)) throw Error('Could not initialize the boxer fixture');
+    await p.waitForFunction(() => window.app?.engine?.coach?.anatomy, null, {timeout:120000});
+    await p.evaluate(() => window.StoryScenes?.stop?.()); await p.waitForTimeout(800);
     assert.deepEqual(await p.evaluate(() => MarketCore.ids.every(id => StoryScenes.sceneIds.includes(id) && DreamScenes.has(id))), true, 'the films are known to StoryScenes');
     const rigState = () => p.evaluate(() => { const c = app.engine.coach, f = StoryCast.rig('fang', app.engine), hz = StoryCast.rig('hazel', app.engine); return { scale: c.root.scale.toArray(), outfit: StoryCast.outfitOf(c), fang: f.castWear, fangScale: f.root.scale.toArray(), handbag: StoryCast.market.handbag(hz)?.parent === hz.joints.handL, demo: !!app.engine.fightIQDemo, dialog: !!document.querySelector('dialog.dream-scene') }; });
     const before = await rigState();

@@ -25,7 +25,7 @@ const A=require(root+'/adventure-progress.js'),C=require(root+'/adventure/free-w
   await ctx.addInitScript(items=>{for(const [k,v] of items)if(localStorage.getItem(k)===null)localStorage.setItem(k,v);},[...local]);
   const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
   await p.goto('http://127.0.0.1:'+server.address().port+'/?gfx=low',{waitUntil:'domcontentloaded',timeout:45000});
-  await p.waitForFunction(()=>!!window.FreeWalk&&window.app?.engine?.coach?.anatomy,null,{timeout:120000});
+  await p.waitForFunction(()=>!!window.FreeWalk&&window.app?.engine?.renderer,null,{timeout:120000});
   // Keep the native dialog and input stack, but avoid CPU software WebGL
   // starving input while the test also has independent matched render proof.
   if(process.env.GOTR_FAIR_INPUT_ONLY)await p.evaluate(()=>{

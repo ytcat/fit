@@ -23,7 +23,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await p.addInitScript(data=>{for(const [k,v] of data)if(localStorage.getItem(k)===null)localStorage.setItem(k,v); localStorage.setItem('shadowbox-language','en');},[...data]);
   await p.goto('http://127.0.0.1:'+server.address().port+'/?gfx=low',{waitUntil:'domcontentloaded',timeout:120000});
   const wait=(fn,arg=null)=>p.waitForFunction(fn,arg,{timeout:180000,polling:150});
-  await wait(()=>window.app?.engine?.coach?.anatomy&&window.FreeWalkTown&&window.ringfighterGame?.store?.current());
+  await wait(()=>window.app?.engine?.renderer&&window.FreeWalkTown&&window.ringfighterGame?.store?.current());
   const save=()=>p.evaluate(()=>{
    const store=ringfighterGame.store,g=store.game();
    return {id:store.current().id,coins:store.wallet().coins,gear:g.ledger.filter(t=>t.gearId==='heavy_bag'),story:g.adventure.story,result:g.adventure.missions.bag_drill??null,plan:FreeWalk.storyPlan().step};
@@ -92,7 +92,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   assert.deepEqual(arrived.q,{maps:0,films:1,drills:0,home:false});
   if(reload){
    await p.reload({waitUntil:'domcontentloaded',timeout:90000});
-   await wait(()=>window.app?.engine?.coach?.anatomy&&window.ringfighterGame?.store?.current());
+   await wait(()=>window.app?.engine?.renderer&&window.ringfighterGame?.store?.current());
    await watch();
    await wait(()=>DreamScenes.playing==='dream_new_bag'||StoryScenes.playing==='bag_duo'||document.querySelector('.first-menu [data-entry=adventure]')?.getClientRects().length);
    if(!(await p.evaluate(()=>DreamScenes.playing==='dream_new_bag'||StoryScenes.playing==='bag_duo')))await enter();

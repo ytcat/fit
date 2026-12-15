@@ -171,7 +171,10 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
       if (await p.locator('dialog.career-welcome[open]').count()) { await p.locator('dialog.career-welcome[open] input[name=player]').fill('Mop QA'); await p.locator('dialog.career-welcome[open] button[type=submit]').tap(); }
       await p.waitForTimeout(1000);
     }
-    await wait(() => app.engine.coach?.anatomy && ringfighterGame.store.game());
+    await wait(() => app.engine.renderer && ringfighterGame.store.game());
+    // This fixture invokes the scenario directly rather than entering Adventure.
+    if (!await p.evaluate(() => app.engine.ensureTrainingBoxer?.() ?? true)) throw Error('Could not initialize the boxer fixture');
+    await p.waitForFunction(() => window.app?.engine?.coach?.anatomy, null, {timeout:120000});
     await p.evaluate(() => {
       StoryScenes?.stop(); ringfighterGame.close();
       if (!window.GymDelivery?.open) throw Error('The normal carton delivery module did not load');

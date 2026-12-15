@@ -41,7 +41,7 @@ const {chromium}=require('playwright'),{serve}=require('./serve.cjs'),{CareerSto
    return r.fulfill({contentType:'text/javascript',body:code.slice(0,end)+probe+code.slice(end)});
   });
   await page.goto('http://localhost:'+server.address().port+'/?gfx=low',{waitUntil:'domcontentloaded',timeout:90000});
-  await page.waitForFunction(()=>window.FreeWalk&&window.app?.engine?.coach?.anatomy,null,{timeout:90000});
+  await page.waitForFunction(()=>window.FreeWalk&&window.app?.engine?.renderer,null,{timeout:90000});
   if(process.env.GOTR_FAIR_INPUT_ONLY)await page.evaluate(()=>{
     app.engine.renderer.render=()=>{};
     const build=FreeWalkTown.build;FreeWalkTown.build=(...a)=>{const t=build(...a);t.ready=async()=>true;return t;};

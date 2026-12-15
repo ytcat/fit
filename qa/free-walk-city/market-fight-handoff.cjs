@@ -32,7 +32,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   });
   await p.goto('http://127.0.0.1:'+s.address().port+'/' +(appleLifecycle?'':'?gfx=low'),{waitUntil:'domcontentloaded',timeout:75000});
   const wait=(fn,to=90000)=>p.waitForFunction(fn,null,{timeout:to,polling:100});
-  await wait(()=>window.app?.engine?.coach?.anatomy&&window.FreeWalkTown&&window.ringfighterGame?.store?.current());
+  await wait(()=>window.app?.engine?.renderer&&window.FreeWalkTown&&window.ringfighterGame?.store?.current());
   if(process.env.GOTR_MARKET_FAST==='1')await p.evaluate(()=>{
     const e=app.engine,old=FreeWalkTown.build,draw=e.renderer.render.bind(e.renderer);
     FreeWalkTown.build=(...a)=>{const t=old(...a);t.ready=async()=>true;return t;};

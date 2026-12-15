@@ -47,7 +47,7 @@ const out=process.argv[2],fallback=process.argv.includes('--fallback'),quiet=pro
   assert.equal(await p.evaluate(()=>!!window.THREE),false,'visible before vendor load');
   console.log('Cold boot uses approved art before vendor loads');
   assert.equal(typeof head,'function');head();await p.waitForLoadState('domcontentloaded',{timeout:120000});
-  await p.waitForFunction(()=>window.FreeWalkTown&&window.ringfighterGame?.store?.current()&&app.engine.coach?.anatomy,null,{timeout:120000});
+  await p.waitForFunction(()=>window.FreeWalkTown&&window.ringfighterGame?.store?.current()&&app.engine.renderer,null,{timeout:120000});
   await p.locator('#gotr-boot-cover').waitFor({state:'detached'});
   console.log('Game ready; boot cover removed');
   // Stall only the existing warm-up callback long enough to inspect the UI;

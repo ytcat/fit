@@ -24,7 +24,7 @@ async function seed(finished){
    await p.addInitScript(kv=>{if(!localStorage.getItem(kv.key))localStorage.setItem(kv.key,kv.value);localStorage.setItem('shadowbox-language','en');},kv);
    const load={waitUntil:'domcontentloaded',timeout:120000};
    await p.goto('http://127.0.0.1:'+server.address().port+'/?gfx=low',load);
-   await p.waitForFunction(()=>window.ringfighterGame?.store.current()&&app.engine.coach?.anatomy,null,{timeout:150000,polling:250});
+   await p.waitForFunction(()=>window.ringfighterGame?.store.current()&&app.engine.renderer,null,{timeout:150000,polling:250});
    const wanted=negative?'dream_gym_talk':'first_brick';
    if(mode==='continue'||negative){
     await p.locator('.first-menu [data-entry=adventure]').tap();

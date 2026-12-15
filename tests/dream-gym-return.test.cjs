@@ -94,6 +94,9 @@ const server = http.createServer((req,res) => {
       await wait(() => window.ringfighterGame && window.DreamScenes && window.GymReturnCore);
       await page.waitForFunction(()=>!!ringfighterGame.store.current(),null,{timeout:120000});
       await page.evaluate(()=>app.engine.career.editPlayerName('Gym Film QA'));
+      await wait(() => window.app?.engine?.renderer);
+      // This test starts the saved film directly, rather than entering through Adventure.
+      assert.equal(await page.evaluate(()=>app.engine.ensureTrainingBoxer()),true,'initialize the gym film fixture');
       await wait(() => window.app?.engine?.coach?.anatomy);
       const seeded = await page.evaluate(async ({step,id}) => {
         StoryScenes.stop();
