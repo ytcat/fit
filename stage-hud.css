@@ -280,6 +280,7 @@ body.fight-over .burst-control,body.fight-over #manualControls,body.fight-over .
   font-size:11.5px;
   line-height:1.25;
 }
+#storyFightHud > #advGoal.adv-goal-no-quit{grid-template-columns:minmax(0,1fr)}
 #storyFightHud .adv-goal-text{
   min-width:0;
   white-space:normal;

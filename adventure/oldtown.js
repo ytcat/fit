@@ -1538,15 +1538,18 @@
     const stage = window.app?.engine?.stage || document.body;
     const health = stage.querySelector('#fightHealth');
     const goal = mk('div', 'adv-goal'); goal.id = 'advGoal'; goal.dir = 'ltr'; goal.setAttribute('role', 'status');
-    const txt = mk('span', 'adv-goal-text'), quit = btn('×', () => abort(), 'adv-goal-quit');
-    txt.dir = 'auto'; goal.append(txt, quit);
+    const txt = mk('span', 'adv-goal-text');
+    txt.dir = 'auto'; goal.append(txt);
+    const quit = s.id === 'first_brick' ? null : btn('×', () => abort(), 'adv-goal-quit');
+    if (quit) goal.append(quit);
+    else goal.classList.add('adv-goal-no-quit');
     const active=run,dev=devSkipButton(s.id,{allowed:()=>run===active&&!active?.ended&&!active?.fightDone});if(dev){dev.classList.add('sf-dev-live');goal.append(dev);}
     let current = '';
     function refresh() {
       if (current === lang()) return;
       current = lang(); goal.lang = current;
       txt.textContent = `${T(s.title)} · ${goalLine(s).split(': ').slice(1).join(': ')}`;
-      quit.title = W().quit; quit.setAttribute('aria-label', W().quit);
+      if (quit) { quit.title = W().quit; quit.setAttribute('aria-label', W().quit); }
     }
     refresh();
     // The fight UI creates its health stack before a bout. Keep the normal

@@ -48,6 +48,16 @@ async function seed(finished){
     await p.waitForFunction(()=>window.AdventureOldTown?.run?.id==='first_brick'&&app.engine.arena?.fightView?.storyFight&&!document.querySelector('.sf-gym-transition[open]'),null,{timeout:90000,polling:250});
     assert.deepEqual(await state(),{id:kv.id,coins:kv.coins,step:wanted,outcome:null,town:false,run:'first_brick',bout:true});
     assert.equal(await p.evaluate(()=>{const v=app.engine.arena.fightView;return v.match.firstBrickFighter===v.careerEntry.species&&v.gymFight?.ring===false;}),true);
+    const goal=p.locator('#storyFightHud #advGoal');
+    await goal.getByText('First fight: Brick · Box one round with Brick.',{exact:true}).waitFor({state:'visible'});
+    assert.equal(await p.locator('#advGoal .adv-goal-quit').count(),0,'First Brick must not mount a map exit in its objective');
+    if(mode==='continue'){
+     const skip=goal.locator('[data-dev-skip-mission="first_brick"]'),confirm=p.locator('dialog.sf-dev-skip-dialog[open]');
+     await skip.tap();
+     await confirm.getByRole('button',{name:'Cancel',exact:true}).tap();
+     assert.equal(await confirm.count(),0);
+     assert.deepEqual(await state(),{id:kv.id,coins:kv.coins,step:wanted,outcome:null,town:false,run:'first_brick',bout:true});
+    }
    }
    assert.deepEqual(errors,[]);console.log(mode,'PASS',JSON.stringify(await state()));await p.close();
   }
