@@ -30,7 +30,7 @@ const step=process.argv[2], spec=cases[step];assert.ok(spec,'specify docks_fight
    localStorage.setItem('gotr-scene-dream_offer','1');
   },{key:store.key,record:data.get(store.key),id,memory:tier==='high'?8:2});
   await p.goto('http://127.0.0.1:'+server.address().port+'/' +(tier==='low'?'?gfx=low':''),{timeout:90000});
-  await p.waitForFunction(film=>!!window.FreeWalk&&window.app?.engine?.coach?.anatomy&&window.StoryScenes?.sceneIds?.includes(film),spec.film,{timeout:120000});
+  await p.waitForFunction(film=>!!window.FreeWalk&&window.app?.engine?.renderer&&window.StoryScenes?.sceneIds?.includes(film),spec.film,{timeout:120000});
   console.log('APP READY',tier);
   if(process.env.GOTR_SNAPSHOT_ONLY==='1')await p.evaluate(()=>{
    // Keep authentic simulation, progression, and controls. A CPU QA host

@@ -681,11 +681,12 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
   if(tracking){delete tracking.paper.dataset.cmTurning;tracking.paper.style.removeProperty('--cm-swipe-progress');}
   tracking=null;
  }
- function isControl(target){return !!target.closest('button,a,input,textarea,select,label,[contenteditable]');}
- // Use the whole open page, not just its scrolling article. A horizontal
- // touch belongs to the book; keep ordinary vertical reading and button taps.
+ function ownsTouch(target){return !!target.closest('a,input,textarea,select,label,[contenteditable],[data-cm-close]');}
+ // Swipe over the paper or its inline actions; a substantial horizontal drag
+ // cancels activation, but an ordinary pin/contents tap remains a button tap.
+ // Leave fields, links and the close button in sole control of their touch.
  panel.addEventListener('touchstart',e=>{
-  if(e.touches.length!==1||isControl(e.target)||panel.hasAttribute('data-cm-opening')||panel.dataset.cmView!=='clue'){
+  if(e.touches.length!==1||ownsTouch(e.target)||panel.hasAttribute('data-cm-opening')||panel.dataset.cmView!=='clue'){
    clearSwipe();return;
   }
   const paper=panel.querySelector('.cm-book-page'),book=notebookPages(visibleJournal(),'clue',selectedClue);

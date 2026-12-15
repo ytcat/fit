@@ -4,6 +4,10 @@
  const brickFinale=Object.freeze({stopAt:52,holdUntil:28,hit:.72,length:2.9});
  const other=a=>a==='lion'?'rabbit':'lion';
  const moves=['jab','cross','hook','rear_hook','uppercut','rear_uppercut'];
+ // Standalone 40-second balancing: tune only real, clean contacts. Both
+ // corners get the same rules; short rounds do not force a knockout.
+ const shortDamage={jab:5.9,cross:8.4,hook:8.8,uppercut:9.3},shortWindow=1.8;
+ const family=move=>move.replace(/^rear_/,'');
  // Short tactical phrases permit defensive reads between strikes. Targets are
  // authored independently of contacts; scoring still requires observed hits.
  const tactics={
@@ -56,10 +60,10 @@
   cyclone_hook:['cross','jab','uppercut','hook']
  };
  const FINISH_HEALTH=15,FINISH_DISTANCE=1.95,FINISH_TIME=4.5,FINISH_PULSE=.42;
- const presets={three:{rounds:3,roundSeconds:20,restSeconds:20},club:{rounds:2,roundSeconds:20,restSeconds:20},six:{rounds:2,roundSeconds:20,restSeconds:10},title:{rounds:1,roundSeconds:60,restSeconds:10},exhibition:{rounds:2,roundSeconds:20,restSeconds:20},quick:{rounds:1,roundSeconds:20,restSeconds:0}};
+ const presets={standalone90:{rounds:3,roundSeconds:30,restSeconds:15},standalone180:{rounds:3,roundSeconds:60,restSeconds:20},three:{rounds:3,roundSeconds:20,restSeconds:20},club:{rounds:2,roundSeconds:20,restSeconds:20},six:{rounds:2,roundSeconds:20,restSeconds:10},title:{rounds:1,roundSeconds:60,restSeconds:10},exhibition:{rounds:2,roundSeconds:20,restSeconds:20},quick:{rounds:1,roundSeconds:20,restSeconds:0}};
  class BoxingFight {
-  constructor({seed=1,preset='club',rounds,roundSeconds,restSeconds,careerStats,careerActor,adventureEdge,scriptFirstBrick=false,finishers:owned}={}){
-   this.seed=seed>>>0;this.state=this.seed;this.preset=preset;Object.assign(this,presets[preset]||presets.club);
+  constructor({seed=1,preset='club',rounds,roundSeconds,restSeconds,careerStats,careerActor,adventureEdge,scriptFirstBrick=false,standaloneFight=false,finishers:owned}={}){
+   this.standaloneFinishers=standaloneFight===true&&!scriptFirstBrick;this.seed=seed>>>0;this.state=this.seed;this.preset=preset;Object.assign(this,presets[preset]||presets.club);
    if(rounds!=null)this.rounds=rounds;if(roundSeconds!=null)this.roundSeconds=roundSeconds;if(restSeconds!=null)this.restSeconds=restSeconds;
    this.knockdownSeconds=5.6;this.firstBrickFighter=scriptFirstBrick&&actors.includes(careerActor)?careerActor:null;
    this.time=0;this.phase='intro';this.phaseTime=0;this.round=1;this.roundTime=0;this.eventId=0;this.actionId=0;this.events=[];this.history=[];this.roundStats={lion:empty(),rabbit:empty()};this.totals={lion:empty(),rabbit:empty()};this.seen=new Set();this.result=null;
@@ -116,6 +120,13 @@
   // GOTR-0088: why the Finisher is unavailable, or 'ready' / 'queued' / 'active' (the move in the air) for one fighter.
   finisherState(actor,id){
    const f=this.fighters[actor];if(!f)return null;
+   if(this.standaloneFinishers&&actor===this.playerActor&&!this.finisherLab){
+    const op=this.fighters[other(actor)],active=this.phase==='round'&&!this.result&&!op.down&&op.condition>0&&op.condition<=20;
+    if(!active)return {status:'none',id:null};
+    const status=this.finisherChallenge?.actor===actor?'challenge':f.finisher.order?'queued':f.action?.finisher?'active':
+     f.down||f.burst.order||f.burst.run||this.time<Math.max(f.dazedUntil||0,f.finisher.retryAt||0)?'busy':'ready';
+    return {status,id:'sunday_punch',threshold:20,opponent:op.condition};
+   }
    if(this.finisherLab&&actor===this.playerActor){
     if(!(this.finisherOwned[actor]||[]).includes('sunday_punch'))return {status:'none',id:null};
     const c=this.finisherChallenge,op=this.fighters[other(actor)],b=f.burst;
@@ -135,8 +146,8 @@
   // One press: spends the full Burst at once and throws the finisher at the next action boundary (now, if the fighter is free).
   requestFinisher(actor,id){
    const state=this.finisherState(actor,id);if(state?.status!=='ready')return false;
-   if(this.finisherLab&&actor===this.playerActor){
-    this.finisherChallenge={actor,id:state.id,sequence:finisherSequences[state.id].slice(),index:0,deadline:this.time+FINISH_TIME};
+   if((this.finisherLab||this.standaloneFinishers)&&actor===this.playerActor){
+    this.finisherChallenge={actor,id:state.id,sequence:finisherSequences[state.id].slice(),standalone:this.standaloneFinishers&&!this.finisherLab,index:0,deadline:this.time+FINISH_TIME};
     this.finisherChallengeFeedback=null;this.playerQueue=[];this.playerCombo=null;this.pendingPlayerCombo=null;
     this.emit('finisher-challenge',{actor,id:state.id,total:4});
     return true;
@@ -156,35 +167,37 @@
   acceptFinisherInput(actor,move){
    const c=this.finisherChallenge,op=this.fighters[other(actor)];
    if(!c||c.actor!==actor||this.phase!=='round'||this.result)return false;
-   if(this.time>=c.deadline||op.down||op.condition>FINISH_HEALTH){this.cancelFinisherChallenge();return true;}
+   if(this.time>=c.deadline||op.down||op.condition>(c.standalone?20:FINISH_HEALTH)||c.standalone&&op.condition<=0){this.cancelFinisherChallenge();return true;}
    if(move!==c.sequence[c.index]){this.cancelFinisherChallenge('wrong');return true;}
    c.index++;this.emit('finisher-challenge-step',{actor,id:c.id,step:c.index});
    if(c.index<c.sequence.length)return true;
-   if(!(this.manualGap<=FINISH_DISTANCE+.09)){this.cancelFinisherChallenge('expired');return true;}
+   if(!c.standalone&&!(this.manualGap<=FINISH_DISTANCE+.09)){this.cancelFinisherChallenge('expired');return true;}
    this.finisherChallenge=null;this.finishChallengeFeedback(c,'ready',FINISH_PULSE);
    this.emit('finisher-challenge-pass',{actor,id:c.id});
-   return this.commitFinisher(actor,c.id,true);
+   return this.commitFinisher(actor,c.id,true,c.standalone);
   }
-  commitFinisher(actor,id,lab){
+  commitFinisher(actor,id,lab,standalone=false){
    const f=this.fighters[actor],b=f.burst;
-   if(!lab&&(id!=='sunday_punch'||this.finisherLab&&actor===this.playerActor))return false;
-   if(lab&&(!this.finisherLab||actor!==this.playerActor||this.finisherChallengeFeedback?.status!=='ready'||this.finisherChallengeFeedback?.actor!==actor||this.finisherChallengeFeedback?.id!==id||f.finisher.order||f.action?.finisher))return false;
+   if(!lab&&(id!=='sunday_punch'||(this.finisherLab||this.standaloneFinishers)&&actor===this.playerActor))return false;
+   if(standalone&&(!this.standaloneFinishers||!lab))return false;
+   if(lab&&(!(this.finisherLab||standalone)||actor!==this.playerActor||this.finisherChallengeFeedback?.status!=='ready'||this.finisherChallengeFeedback?.actor!==actor||this.finisherChallengeFeedback?.id!==id||f.finisher.order||f.action?.finisher))return false;
    if(!lab){b.charge=0;b.used++;}
-   f.finisher.used++;f.finisher.order={id,time:this.time,notBefore:this.time+(lab?FINISH_PULSE:0)};f.plan=[];
+   f.finisher.used++;f.finisher.order={id,time:this.time,standalone,notBefore:this.time+(lab?FINISH_PULSE:0)};f.plan=[];
    if(actor===this.playerActor){this.playerQueue=[];this.playerCombo=null;this.pendingPlayerCombo=null;}
    // The Opponent is hurt: unless his guard was already up high when the button lit, it drops for the dip (a short opening).
    const op=this.fighters[other(actor)],guarded=op.action?.move==='guard'&&(['high','parry'].includes(op.action.guardStyle)||other(actor)===this.playerActor&&op.action.defend);
-   f.finisher.order.opening=!guarded;if(!guarded&&other(actor)!==this.playerActor){if(!op.action?.attack)op.action=null;op.plan=[];op.next=Math.max(op.next||0,this.time+finishers[id].opening+(lab?FINISH_PULSE:0));}
+   f.finisher.order.opening=!standalone&&!guarded;if(!standalone&&!guarded&&other(actor)!==this.playerActor){if(!op.action?.attack)op.action=null;op.plan=[];op.next=Math.max(op.next||0,this.time+finishers[id].opening+(lab?FINISH_PULSE:0));}
    this.emit('finisher-order',{actor,id,player:actor===this.playerActor,opening:!guarded});
    if(!lab&&(!f.action||!f.action.attack&&!f.action.burstRecover))this.finisherStep(actor);
    return true;
   }
   finisherStep(actor){
    const f=this.fighters[actor],order=f.finisher.order;if(!order||this.phase!=='round'||this.result||f.down||this.time<(order.notBefore||0))return false;
+   if(order.standalone){const op=this.fighters[other(actor)];if(actor!==this.playerActor||op.down||op.condition<=0||op.condition>20){f.finisher.order=null;return false;}}
    const spec=finishers[order.id];f.finisher.order=null;f.action=null;
    const a=this.attack(actor,spec.move,spec.target);if(!a)return false;
    // A deeper dip and a longer leg drive than the normal Uppercut; tempo and stamina still matter a little.
-   a.finisher=spec.id;a.input='finisher';a.opening=order.opening!==false;a.duration=spec.duration*(1+(1-f.stamina)*.15)/Math.sqrt(f.tempo)*(a.timeScale||1);f.stamina=clamp(f.stamina-spec.stamina);
+   a.finisher=spec.id;a.standaloneFinisher=order.standalone===true;a.input='finisher';a.opening=order.opening!==false;a.duration=spec.duration*(1+(1-f.stamina)*.15)/Math.sqrt(f.tempo)*(a.timeScale||1);f.stamina=clamp(f.stamina-spec.stamina);
    this.emit('finisher-start',{actor,id:spec.id,action:a.id,player:actor===this.playerActor});return true;
   }
   // True while a finisher knockout is still playing out (the result waits; the phase clock is frozen).
@@ -284,12 +297,13 @@
    if(!(dt>0))return;this.time+=dt;if(!this.finisherHold())this.phaseTime+=dt;
    if(this.finisherChallenge){
     const c=this.finisherChallenge,f=this.fighters[c.actor],op=this.fighters[other(c.actor)];
-    if(this.phase!=='round'||this.result||f.down||op.down||this.time>=c.deadline||op.condition>FINISH_HEALTH)this.cancelFinisherChallenge();
+    if(this.phase!=='round'||this.result||f.down||op.down||this.time>=c.deadline||op.condition>(c.standalone?20:FINISH_HEALTH)||c.standalone&&op.condition<=0)this.cancelFinisherChallenge();
    }
    if(this.finisherChallengeFeedback&&this.time>=this.finisherChallengeFeedback.until)this.finisherChallengeFeedback=null;
    if(this.phase!=='round'&&this.labPressure){this.labPressure.warnUntil=0;this.labPressure.openUntil=0;}
    if(this.phase!=='round'){this.playerQueue=[];this.playerCombo=null;this.pendingPlayerCombo=null;}
-   for(const a of actors){const f=this.fighters[a];f.stamina=clamp(f.stamina+dt*(this.phase==='rest'?.025:.018)*(f.recovery||1));f.stun=Math.max(0,f.stun-dt*2.2);}
+   for(const a of actors){const f=this.fighters[a],reset=this.shortBout&&this.phase==='round'&&!f.action?.attack&&['guard','step','slip','roll'].includes(f.action?.move||'guard');
+    f.stamina=clamp(f.stamina+dt*(this.phase==='rest'?.025:reset?.028:.018)*(f.recovery||1));f.stun=Math.max(0,f.stun-dt*2.2);}
    if(this.phase==='intro'){if(this.phaseTime>=3){this.phase='round';this.phaseTime=0;this.bellStart();}return;}
    if(this.phase==='rest'){if(this.phaseTime>=this.restSeconds){this.round++;this.roundTime=0;this.roundStats={lion:empty(),rabbit:empty()};for(const a of actors){this.fighters[a].action=null;this.fighters[a].plan=[];this.fighters[a].next=this.time+.15+this.random()*.2;this.fighters[a].condition=Math.min(100,this.fighters[a].condition+4);}this.phase='round';this.phaseTime=0;this.bellStart();}return;}
    if(this.phase==='scoring'){if(this.phaseTime>=10){this.phase='ceremony';this.phaseTime=0;this.emit('announcement',{result:this.result});}return;}
@@ -330,7 +344,7 @@
     const f=this.fighters[actor];
     if(f.action&&this.time-f.action.start>=f.action.duration+(f.action.contactTime!=null?.045*(f.action.timeScale||1):0)){
      if(f.action.finisher&&!f.action.recorded)this.emit('finisher-miss',{actor,receiver:other(actor),id:f.action.finisher,blocked:false});
-     if(f.action.attack&&!f.action.recorded){this.roundStats[actor].missed++;this.totals[actor].missed++;if(f.action.facedDefence){this.roundStats[other(actor)].evaded++;this.totals[other(actor)].evaded++;this.chargeBurst(other(actor),burst.defence);}this.emit('miss',{actor,action:f.action.id});}
+     if(f.action.attack&&!f.action.recorded){this.roundStats[actor].missed++;this.totals[actor].missed++;if(this.shortBout)f.shortClean=null;if(f.action.facedDefence){this.roundStats[other(actor)].evaded++;this.totals[other(actor)].evaded++;this.chargeBurst(other(actor),burst.defence);if(this.shortBout)this.fighters[other(actor)].shortDefence=this.time;}this.emit('miss',{actor,action:f.action.id});}
      if(f.action.labPressure&&this.labPressure&&!f.action.labClean)this.labPressure.openUntil=this.time+.46;
      f.last={move:f.action.move,start:f.action.start,end:this.time,attack:!!f.action.attack,burst:f.action.burst||0};f.action=null;f.next=this.time+(f.plan.length&&f.stamina>.30?.045+this.random()*.12:.10+this.random()*.52+(1-f.stamina)*.6)/(f.footwork||1);
     }
@@ -358,7 +372,18 @@
    else if(part==='shoulder'){stats.shoulder++;total.shoulder++;}
    const severity=quality*(blocked?.14:part==='shoulder'?.30:1);
    victim.reaction={time:this.time,part:part==='glove'?'guard':part,severity,side:side||1,move:a.move,surfacePoint,surfaceNormal,direction:direction||[0,a.move.includes('uppercut')?.8:0,-1]};
-   if(legal){const zone=part==='body'?'body':(side||1)<0?'left':'right';victim.damage[zone]+=severity;victim.condition=Math.max(0,victim.condition-severity*(this.preset==='quick'?(part==='head'?12:9):(part==='head'?3:2.2)));victim.stamina=clamp(victim.stamina-severity*.025);victim.stun+=severity*(part==='head'?5:3);f.stamina=clamp(f.stamina+.012);}
+   let damageScale=this.preset==='quick'?(part==='head'?12:9):(part==='head'?3:2.2);
+   if(this.shortBout&&!a.finisher){
+    const move=family(a.move),last=f.shortClean,joined=last?.round===this.round&&this.time-last.time<=shortWindow;
+    const repeated=f.last?.attack&&family(f.last.move)===move&&this.time-f.last.end<=shortWindow;
+    const counter=legal&&Number.isFinite(f.shortDefence)&&this.time-f.shortDefence<=1.30;
+    const varied=joined&&last.move!==move;
+    damageScale=shortDamage[move]*(part==='head'?1:.77)*(repeated?.76:1)*Math.max(counter?1.14:1,varied?1.16:1);
+    f.shortClean=legal?{move,time:this.time,round:this.round}:null;
+    if(counter)f.shortDefence=null;
+    if(blocked)victim.shortDefence=this.time;
+   }
+   if(legal){const zone=part==='body'?'body':(side||1)<0?'left':'right';victim.damage[zone]+=severity;victim.condition=Math.max(0,victim.condition-severity*damageScale);victim.stamina=clamp(victim.stamina-severity*.025);victim.stun+=severity*(part==='head'?5:3);f.stamina=clamp(f.stamina+.012);}
    const event=this.emit('contact',{actor,receiver,action,part,legal,blocked,speed,quality,severity,point,move:a.move,direction});
    // The pressure bonus requires several verified clean contacts in the same
    // run. Glove/arm hits, misses and meter activation alone cannot daze anyone.
@@ -368,8 +393,8 @@
     this.emit('burst-stagger',{actor,receiver,hits:f.burst.run.hits,ends:victim.dazedUntil});
    }
    // GOTR-0088: the finisher landing clean on the head knocks the Opponent out cold (no count). Glove/arm = blocked: Burst is gone.
-   if(a.finisher){event.finisher=a.finisher;if(legal&&part==='head'){victim.condition=0;victim.stun=40;this.finisherKO={actor,receiver,id:a.finisher,time:this.time,action:{...a},point,direction};this.emit('finisher-ko',{actor,receiver,id:a.finisher});}else this.emit('finisher-miss',{actor,receiver,id:a.finisher,blocked});}
-   if(legal&&victim.stun>18&&!a.finisher){if(!victim.pendingDown){victim.pendingDown=true;this.roundStats[receiver].knockdowns++;this.totals[receiver].knockdowns++;}}
+   if(a.finisher){event.finisher=a.finisher;if(a.standaloneFinisher&&legal){if(quality>=.70)victim.stun=Math.max(victim.stun,19);}else if(legal&&part==='head'){victim.condition=0;victim.stun=40;this.finisherKO={actor,receiver,id:a.finisher,time:this.time,action:{...a},point,direction};this.emit('finisher-ko',{actor,receiver,id:a.finisher});}else this.emit('finisher-miss',{actor,receiver,id:a.finisher,blocked});}
+   if(legal&&victim.stun>18&&(!a.finisher||a.standaloneFinisher)){if(!victim.pendingDown){victim.pendingDown=true;this.roundStats[receiver].knockdowns++;this.totals[receiver].knockdowns++;}}
    return event;
   }
   measure(stats,weights){const [clean,power,defence,control]=weights;return stats.quality*clean+stats.power*power+(stats.blocked+stats.evaded)*defence+stats.control*control;}

@@ -20,7 +20,7 @@ const modes=(process.argv[2]||'city-dev,film,failed-start').split(',');
    },{id,key:store.key,data:cash.get(store.key),x,z});
    await p.goto('http://127.0.0.1:'+s.address().port+'/?gfx=low',{waitUntil:'domcontentloaded',timeout:90000});
    const wait=(f,arg=null,timeout=65000)=>p.waitForFunction(f,arg,{timeout,polling:100});
-   await wait(()=>!!ringfighterGame?.store.current()&&!!app.engine.coach?.anatomy);
+   await wait(()=>!!ringfighterGame?.store.current()&&!!app.engine.renderer);
    // CPU QA host: leave state, pointer controls, retries, progression and modal
    // ownership real; exclude only rendering and driver shader prewarm.
    await p.evaluate(()=>{

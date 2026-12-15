@@ -33,7 +33,7 @@ const { serve } = require('./serve.cjs');
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto('http://localhost:' + server.address().port + '/', { timeout: 90000 });
-    await page.waitForFunction(() => !!window.FreeWalk && window.app?.engine?.coach?.anatomy, null, {timeout: 120000});
+    await page.waitForFunction(() => !!window.FreeWalk && window.app?.engine?.renderer, null, {timeout: 120000});
     await page.evaluate(({transient,reloadFilm,reloadThirty,cityGl}) => {
       const trace = window.arrivalTrace={tries:[],storyMaps:0,builds:[],discarded:0,firstStreetDraw:null};
       const renderer=app.engine.renderer,draw=renderer.render.bind(renderer);

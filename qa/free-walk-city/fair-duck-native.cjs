@@ -22,7 +22,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await ctx.addInitScript(kv=>{for(const [k,v] of kv)if(localStorage.getItem(k)===null)localStorage.setItem(k,v);},[...data]);
   const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
   await p.goto(gameUrl,{waitUntil:'domcontentloaded',timeout:50000});
-  await p.waitForFunction(()=>!!window.FreeWalk&&window.app?.engine?.coach?.anatomy,null,{timeout:95000});
+  await p.waitForFunction(()=>!!window.FreeWalk&&window.app?.engine?.renderer,null,{timeout:95000});
   if(expected) assert.equal(await p.evaluate(()=>window.APP_VERSION?.number),expected);
   if(process.env.GOTR_FAIR_INPUT_ONLY)await p.evaluate(()=>{app.engine.renderer.render=()=>{};const open=FreeWalkTown.build;FreeWalkTown.build=(...a)=>{const t=open(...a);t.ready=async()=>true;return t;};});
   await p.locator('.first-menu [data-entry=adventure]').tap({timeout:70000});

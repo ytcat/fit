@@ -24,7 +24,7 @@ const {CareerStore}=require('../../career-progress.js');
   },{key:career.key,record:store.get(career.key),id,x,z});
   await p.goto('http://127.0.0.1:'+server.address().port+'/',{waitUntil:'domcontentloaded',timeout:120000});
   const wait=(predicate,arg=null)=>p.waitForFunction(predicate,arg,{timeout:120000,polling:150});
-  await wait(()=>window.app?.engine?.coach?.anatomy&&window.FreeWalkTown);
+  await wait(()=>window.app?.engine?.renderer&&window.FreeWalkTown);
   await p.evaluate(()=>{
    const build=FreeWalkTown.build, renderer=app.engine.renderer;
    FreeWalkTown.build=(...args)=>{const town=build(...args);town.ready=async()=>true;return town;};

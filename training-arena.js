@@ -130,7 +130,24 @@
    this.mesh(root,new THREE.CylinderGeometry(.078,.078,.035,32),this.accent,V(0,.40,0));
    this.rod(root,V(-.055,.40,.04),V(-.12,.40,.04),.012,this.dark);
    root.userData.artRevision=75;
+   // Only the dummy instance owns these geometries, materials and its pore texture.
+   // The arena's dark/accent materials and the static sculpt template are shared.
+   const geometries=new Set();
+   root.traverse(o=>{if(o.geometry)geometries.add(o.geometry);});
+   root.userData.releaseArenaDummy=()=>{
+    for(const item of geometries)item.dispose();
+    for(const item of [skin,rubber,inset,eye,lip,seam])item.dispose();
+    pores.dispose();
+   };
    return root;
+  }
+  releaseInactiveDummy(){
+   const dummy=this.models.dummy;
+   if(this.mode==='dummy'||!dummy||dummy.parent||!dummy.userData.releaseArenaDummy)return false;
+   delete this.models.dummy;
+   dummy.userData.releaseArenaDummy();
+   delete dummy.userData.releaseArenaDummy;
+   return true;
   }
   speed(){
    const root=new THREE.Group();root.name='Speed bag and rebound platform';

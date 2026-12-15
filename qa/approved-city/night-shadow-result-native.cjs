@@ -22,7 +22,8 @@ const {CareerStore}=require('../../career-progress.js'),Adventure=require('../..
   },{key:s.key,data:data.get(s.key),id});
   await p.goto('http://127.0.0.1:'+server.address().port+'/',{waitUntil:'domcontentloaded',timeout:120000});
   const wait=(fn,arg=null)=>p.waitForFunction(fn,arg,{timeout:120000,polling:150});
-  await wait(()=>window.ringfighterGame?.store.current()&&window.app?.engine?.coach?.anatomy&&window.AdventureOldTown);
+  await wait(()=>window.ringfighterGame?.store.current()&&window.app?.engine?.renderer&&window.AdventureOldTown);
+  assert.equal(await p.evaluate(()=>Boolean(app.engine.coach)),false,'Home must not load a boxer before Continue');
   await p.evaluate(()=>{
    app.engine.renderer.render=()=>{};app.engine.renderer.compile=()=>{};
    window.resultsQA={map:0,events:[]};

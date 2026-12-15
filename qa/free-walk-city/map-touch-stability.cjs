@@ -22,7 +22,7 @@ const sha='8f41e66301ebb302bce0faffe140a1e748c0ec78', ui='adventure/adventure-ui
    Object.defineProperty(Navigator.prototype,'deviceMemory',{get:()=>undefined,configurable:true});
   },{key:seed.key,value:data.get(seed.key)});
   await page.goto('http://127.0.0.1:'+server.address().port+'/',{waitUntil:'domcontentloaded',timeout:80000});
-  await page.waitForFunction(()=>!!window.FreeWalk&&window.app?.engine?.coach?.anatomy,null,{timeout:90000});
+  await page.waitForFunction(()=>!!window.FreeWalk&&window.app?.engine?.renderer,null,{timeout:90000});
   console.log('APP READY');
   if(process.env.GOTR_NO_STREET_WARMUP==='1')await page.evaluate(streetLow=>{
    // Keep the actual live street scene and renderer resident; skip only its

@@ -37,7 +37,11 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     const p = await browser.newPage({ viewport: { width: 402, height: 690 } }), errors = []; p.on('pageerror', x => errors.push(x.message));
     const wait = (f, a) => p.waitForFunction(f, a, { timeout: 300000 });
     await p.addInitScript(() => { try { localStorage.setItem('gotr.adv.nointro', '1'); } catch { /* none */ } });
-    await p.goto(url, { timeout: 300000 }); await wait(() => window.ringfighterGame && app.engine.coach?.anatomy && window.DreamScenes && window.StreetLife);
+    await p.goto(url, { timeout: 300000 });
+    await wait(() => window.ringfighterGame && app.engine.renderer && window.DreamScenes && window.StreetLife);
+    // This fixture invokes the scenario directly rather than entering Adventure.
+    if (!await p.evaluate(() => app.engine.ensureTrainingBoxer?.() ?? true)) throw Error('Could not initialize the boxer fixture');
+    await p.waitForFunction(() => window.app?.engine?.coach?.anatomy, null, {timeout:120000});
     await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); return window.CityAssets?.preload(); }); // both runs with the same (full) city
     const before = await p.evaluate(() => { const c = app.engine.coach, sm = app.engine.renderer.shadowMap; let n = 0; c.root.traverseVisible(o => { if (o.isMesh && o.castShadow) n++; }); return { enabled: sm.enabled, type: sm.type, cast: n }; });
     const run = async q => {

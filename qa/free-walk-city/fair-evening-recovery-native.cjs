@@ -27,7 +27,7 @@ const {chromium}=require('playwright'),{serve}=require('./serve.cjs'),{CareerSto
     profile.transaction(()=>{const a=profile.game().adventure;a.story.done=A.dreamSteps.slice(0,A.dreamSteps.indexOf('fair_kai'));a.story.firstBrick='lost';a.missions.clean_gym={stars:3,plays:1,value:75};});
     await p.addInitScript(({key,value})=>{localStorage.setItem(key,value);localStorage.setItem('shadowbox-language','en');},{key:profile.key,value:data.get(profile.key)});
     await p.goto('http://localhost:'+server.address().port+'/?gfx=low',{waitUntil:'domcontentloaded',timeout:90000});
-    await p.waitForFunction(()=>window.FreeWalkTown&&window.ringfighterGame&&window.app?.engine?.coach?.anatomy,null,{timeout:120000});
+    await p.waitForFunction(()=>window.FreeWalkTown&&window.ringfighterGame&&window.app?.engine?.renderer,null,{timeout:120000});
     const snapshot=()=>p.evaluate(()=>{const st=ringfighterGame.store;return {profile:st.current().id,coins:st.wallet().coins,step:FreeWalk.storyPlan().step,completed:[...st.game().adventure.story.done]};});
     const before=await snapshot();assert.equal(before.step,'fair_kai');
     await p.evaluate(failFirst=>{

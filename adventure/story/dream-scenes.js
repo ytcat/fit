@@ -224,6 +224,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       if(!result.devSilent)done({ id, skipped: false, ...(scene0.outcome ? { outcome: scene0.outcome } : {}), ...(scene0.buy ? { bought: run.bought } : {}), ...result });
     };
     run.finish = finish; window.AdventureOldTown?.mountDevSceneSkip(d,id,()=>!run.buying&&!run.graphicsLost&&!lostContext()&&!run.loadFailed);
+    const filmSurfaceActors = new Map();
     function cleanup() {
       if (e.fightIQDemo === run) e.fightIQDemo = null;
       canvas.removeEventListener('webglcontextlost', onGraphicsLost);
@@ -239,6 +240,11 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       try { life?.dispose(); } catch { /* gone */ } life = null; for (const p of proxies) p.userData.dispose(); proxies = []; for (const [o, v, r] of castWas) { o.castShadow = v; o.receiveShadow = r; } castWas = [];
       if (shadowWas) { Object.assign(e.renderer.shadowMap, shadowWas); shadowWas = null; }
       for (const c of Object.values(rigs)) { Cast().bag(c, 'off'); Cast().outfit(c, 'kit'); if (c.castFight) Cast().market?.wear(c, 'jacket'); Cast().talk(c, 0); Pose().reset(c); c.root.position.y = 0; }
+      for (const [c, saved] of filmSurfaceActors) {
+        saved.api.off(c); c.update = saved.update;
+        for (const [key, had, value] of saved.props) { if (had) c[key] = value; else delete c[key]; }
+      }
+      filmSurfaceActors.clear();
       for (const b of borrowed) giveBack(b); borrowed = [];
       for (const b of blobs) scene?.remove(b.mesh); if (blobs.length) { blobs[0].mesh.geometry.dispose(); blobs[0].mesh.material.map.dispose(); blobs[0].mesh.material.dispose(); } blobs = [];
       if (floorBag) { scene?.remove(floorBag); floorBag.geometry.dispose(); floorBag = null; }
@@ -309,8 +315,31 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       // the authored heads (cast-market.js: Fang, Mrs. Hazel): waited for (at most 5 s) when they are in the film or in the next one
       const heads = headIds(scene0, id), headWait = heads.length ? Promise.all(heads.map(r => window.StoryCast.market.heads[r].ready(5000))).catch(() => null) : null;
       const rourkeArt = id === "dream_docks" ? window.RourkeDocksVisual?.ready() : null;
+      // Use only characters in the current Market film, never the next-film head preload.
+      const actualRigs = new Set(Object.values(scene0.actors || {}).map(a => a.rig));
+      const surfaces = scene0.set !== 'dream_market' ? [] : [['hazel', window.HazelModel], ['fang', window.FangModel]].filter(([rig, api]) => api && actualRigs.has(rig));
+      const surfaceWait = Promise.all(surfaces.map(async ([, api]) => {
+        try { await api.ready(8000); } catch (_) { /* stock cut remains available */ }
+      })).then(async () => {
+        // The network deadline stays the same. If both files have arrived but
+        // a parser is still finishing, give that work one short bounded grace period.
+        const bytesArrived = api => {
+          try {
+            if (!api.url) return false;
+            return performance.getEntriesByName(new URL(api.url, document.baseURI).href, 'resource')
+              .some(e => e.responseEnd > 0 && (!e.responseStatus || (e.responseStatus >= 200 && e.responseStatus < 400)));
+          } catch (_) { return false; }
+        };
+        if (!run.closed && id === 'dream_market_robbery' && surfaces.length === 2 &&
+            surfaces.every(([, api]) => api.state() === 'ready' || (api.state() === 'loading' && bytesArrived(api)))) {
+          await Promise.all(surfaces.filter(([, api]) => api.state() === 'loading').map(async ([, api]) => {
+            try { await api.ready(4000); } catch (_) { /* use the stock cut below */ }
+          }));
+        }
+        return new Map(surfaces.filter(([, api]) => api.state() === 'ready'));
+      });
       const mapWait = window.StorySets.ready();
-      Promise.all([mapWait, cityWait, headWait, nextWait && nextWait.catch(() => null), rourkeArt]).then(([, city, , , art]) => new Promise(r => requestAnimationFrame(() => r([city, art])))).then(mountScene).catch(x => {
+      Promise.all([mapWait, cityWait, headWait, nextWait && nextWait.catch(() => null), rourkeArt, surfaceWait]).then(([, city, , , art, readySurfaces]) => new Promise(r => requestAnimationFrame(() => r([city, art, readySurfaces, surfaces])))).then(mountScene).catch(x => {
         if(x?.code === 'STORY_MAP_LOAD'){
           Promise.resolve(rourkeArt).then(art=>{
             // A retry or a replacement of the same film may already own the shared pending art.
@@ -325,14 +354,28 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
         console.warn('dream', x); finish({ skipped: true, error: String(x?.message || x) });
       });
     }
-    const mountScene = async ([city, art]) => {
+    const mountScene = async ([city, art, readySurfaces, surfaces]) => {
       if (!run.closed && (run.graphicsLost || lostContext())) {
         setGraphicsPaused(true);
         await new Promise(resolve => { waitOnGraphics = resolve; });
       }
       if (run.closed) { window.RourkeDocksVisual?.releaseUnused(art); return; }
-      // The Home screen never builds street geometry in the background. When the player
-      // starts this film, reuse the same clothes cache while its loading cover is active.
+      // The film also waits for the set and graphics. Choose the cast using its state
+      // at mount, not an earlier soft load deadline; never swap the cut during playback.
+      for (const [rig, api] of surfaces) {
+        if (api.state() === 'ready') readySurfaces.set(rig, api);
+        else readySurfaces.delete(rig);
+      }
+      // A timed-out cast request must not change the cast or choreography halfway through playback.
+      if (id === 'dream_market_robbery' && (!readySurfaces.has('fang') || !readySurfaces.has('hazel')) && window.MarketCore?.stockRobbery) {
+        readySurfaces.clear();
+        scene0 = window.MarketCore.stockRobbery;
+        if (cut && opts.until < scene0.duration) scene0 = { ...scene0, duration: opts.until };
+        for (const k of Object.keys(jacketAt)) delete jacketAt[k];
+        for (const [k, actor] of Object.entries(scene0.actors)) { const j = actor.keys.find(q => q.act === 'jacketoff'); if (j) jacketAt[k] = j.t; }
+      }
+      if (id === 'dream_market_reward' && !readySurfaces.has('hazel') && window.MarketCore?.stockRewardCamera) scene0 = { ...scene0, camera: window.MarketCore.stockRewardCamera };
+      // Reuse street clothing only at real film entry, as in live .43.
       if (scene0.outfit?.fighter === 'street') Cast().streetWear?.prewarm(e.coach);
       scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(36, 1, .1, 260);
       const street = scene0.set === 'dream_street' && !!e.renderer.shadowMap; const kind = run.kind = street ? 'street' : 'look', wasLow = quality === 'auto' && autoLow[kind]; hi = street && quality !== 'low' && !wasLow; if (wasLow) run.quality = 'low (auto)';
@@ -349,6 +392,12 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
         if (a.rig === 'docks_stranger') { scenic = window.DocksSets?.stranger?.(scene, key); continue; }
         const c = a.rig === 'fighter' ? e.coach : Cast().rig(a.rig, e); if (!c) throw Error('rig ' + a.rig);
         borrowed.push(borrow(c)); scene.add(c.root); c.root.visible = true; c.root.rotation.set(0, 0, 0); c.root.scale.set(-1, 1, 1); c.maneInitialized = false; rigs[key] = c; // always the mirrored root (GOTR-0074): a rig taken out of a bout has scale 1 inside the mirrored ring cast and would tear (GOTR-0085) Pose().reset(c);
+        const surface = readySurfaces.get(a.rig);
+        if (surface && surface.state() === 'ready') {
+          const update = c.update, props = ['castReach', 'castProp', 'filmMove'].map(key => [key, Object.hasOwn(c, key), c[key]]);
+          surface.attach(c);
+          if (c.hazelModel || c.fangModel) filmSurfaceActors.set(c, { api: surface, update, props });
+        }
         if (scene0.outfit?.[key]) Cast().outfit(c, scene0.outfit[key]);
         if (c.castFight) Cast().market?.wear(c, 'jacket'); // Fang starts in his jacket
       }
@@ -448,6 +497,9 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       if (rigs[key]?.root.scale.x < 0) yaw = -yaw; // a mirrored rig turns its head the other way in its own space
       return { yaw, pitch: Math.atan2(to.y - from.y, Math.hypot(dx, dz)) };
     }
+    /** A contact of a recorded movement: p may name a carried prop (the hand follows its grip), hold: [from, to] keeps the hand on it. */
+    const moveAt = (m, t, k) => { if (!m || (!m.hold && typeof m.p !== 'string')) return m; const p = typeof m.p === 'string' ? props?.point?.(m.p, run.t, k) : m.p; return p ? { ...m, p, t: m.hold ? clamp(t, m.hold[0], m.hold[1]) : m.t } : null; };
+    const shown = (keys, t) => { let o = null; for (const q of keys || []) { if (q.t > t) break; if (q.show) o = { ...o, ...q.show }; } return o; }; // props a modelled body shows (key show: { fruit: true })
     function frame(delta) {
       if (run.closed || run.graphicsLost || lostContext()) return;
       if (firstFrameAfterRestore) { firstFrameAfterRestore = false; delta = 0; }
@@ -489,6 +541,10 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       finale?.before?.(run.t);
       for (const [k, a] of Object.entries(s.actors)) {
         const c = rigs[k]; if (!c) continue; c.root.visible = a.act !== 'off'; if (!c.root.visible) continue;
+        if (filmSurfaceActors.has(c)) {
+          c.castReach = null; c.castProp = shown(scene0.actors[k]?.keys, run.t);
+          c.filmMove = typeof a.act === 'string' && a.act.startsWith('move:') ? { name: a.act.slice(5), t: a.actT, at: moveAt(scene0.moveAt?.[a.act], a.actT, k) } : a.act === 'jacketoff' && k === 'fang' ? window.MarketCore?.jacketMove?.(a.actT) || null : null; // recorded movements (fang-model.js)
+        }
         // turn in place: the body comes round over a few steps of time instead of snapping to the new direction
         let ry = a.ry; const prev = turn.get(c); if (prev != null && dt > 0) { let d = a.ry - prev; d = Math.atan2(Math.sin(d), Math.cos(d)); ry = prev + d * (1 - Math.exp(-dt * (a.walking ? 9 : 5))); } turn.set(c, ry);
         c.root.position.set(a.x, a.y || 0, a.z); c.root.rotation.set(0, ry, 0); c.root.updateMatrixWorld(true);
@@ -522,10 +578,10 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
           if (move === 'guard') c.update(run.clock, 'guard', 'one_two', { simulationTime: run.clock, keepFaceClear: true, guardCover: 1 }); else c.update(ph * 1.22, move, 'one_two', { simulationTime: run.clock, keepFaceClear: true, guardCover: 1, power: 1.15, recoil: 0, advance: 0, contactDrive: 0 });
           Pose().reset(c);
         } else if (a.act !== 'jacketoff' && c.castFight && jacketAt[k] != null && Cast().market) { // before / after Fang's jacket beat, whatever the playback jumped over
-          const J = window.MarketCore?.JACKET_T || 2.2; if (run.t >= jacketAt[k] + J) { if (c.castWear !== 'fight' || !c.castJacketGround?.visible) Cast().market.jacketOff(c, 1); } else if (run.t < jacketAt[k] && c.castWear !== 'jacket') Cast().market.wear(c, 'jacket');
+          const J = filmSurfaceActors.has(c) ? window.MarketCore?.JACKET_T || 2.2 : 2.2; if (run.t >= jacketAt[k] + J) { if (c.castWear !== 'fight' || !c.castJacketGround?.visible) Cast().market.jacketOff(c, 1); } else if (run.t < jacketAt[k] && c.castWear !== 'jacket') Cast().market.wear(c, 'jacket');
           Pose().civil(c, { t: run.clock, dt, plant: !!scene0.plant, dist: a.dist, walk: a.walking ? 1 : 0, arms: a.arms || {}, reach: finale?.reach?.(k,run.t) ?? props?.reach(k, run.t), look: lookFor(a, k, s), lean: a.lean || 0, drop: a.drop || 0, talk: talking === k ? 1 : 0, listen: talking && talking !== k ? 1 : 0, nod: 0 });
         } else if (a.act === 'jacketoff' && Cast().market?.jacketOff) {
-          const u = clamp(a.actT / (window.MarketCore?.JACKET_T || 2.2)), p = Cast().market.jacketOff(c, u) || {}; // Fang, before the street fight
+          const u = clamp(a.actT / (filmSurfaceActors.has(c) ? window.MarketCore?.JACKET_T || 2.2 : 2.2)), p = Cast().market.jacketOff(c, u) || {}; // Fang, before the street fight
           Pose().civil(c, { t: run.clock, dt, plant: !!scene0.plant, dist: a.dist, walk: 0, arms: p.arms || {}, look: p.look || lookFor(a, k, s), lean: p.lean || 0, talk: talking === k ? 1 : 0, listen: talking && talking !== k ? 1 : 0, nod: 0 });
         } else {
           const tired = a.act === 'tired';
@@ -550,6 +606,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
             }));
           }
           if (fitReach) state.reach = fitReach;
+          if (filmSurfaceActors.has(c)) c.castReach = state.reach || null;
           if (id === 'dream_gym_talk' && k === 'brick' && !a.walking && run.t >= 39.4)
             Object.assign(state, C.brickTalkPose(run.clock, l?.who === 'brick' ? run.clock - lineAt : -1));
           if (k === 'bruno' && scene0.naturalBruno && !a.walking) {

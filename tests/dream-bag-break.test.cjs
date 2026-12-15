@@ -70,7 +70,11 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     await p.goto(url, { timeout: 300000 }); await wait(() => window.ringfighterGame && window.GameModes && window.BagBreak);
     await p.waitForFunction(()=>!!ringfighterGame.store.current(),null,{timeout:120000});
     await p.evaluate(()=>app.engine.career.editPlayerName('Bag QA'));
-    await wait(() => app.engine.coach?.anatomy); await p.evaluate(() => window.StoryScenes?.stop?.()); await p.waitForTimeout(800);
+    await wait(() => app.engine.renderer);
+    // This fixture invokes the scenario directly rather than entering Adventure.
+    if (!await p.evaluate(() => app.engine.ensureTrainingBoxer?.() ?? true)) throw Error('Could not initialize the boxer fixture');
+    await p.waitForFunction(() => window.app?.engine?.coach?.anatomy, null, {timeout:120000});
+    await p.evaluate(() => window.StoryScenes?.stop?.()); await p.waitForTimeout(800);
     const before = await p.evaluate(() => ({ scale: app.engine.coach.root.scale.toArray(), outfit: StoryCast.outfitOf(app.engine.coach), state: BagBreak.gymState() }));
     assert.equal(before.state, 'hanging', 'fresh save: the bag hangs');
     // finish night_bag through the game's own flow (training run, target reached) and count the films that start

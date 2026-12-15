@@ -24,7 +24,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await p.addInitScript(data=>{for(const [k,v] of data){if(localStorage.getItem(k)===null&&!sessionStorage.getItem('entered-fixture'))localStorage.setItem(k,v);}sessionStorage.setItem('entered-fixture','1');},[...data]);
   const errors=[];p.on('pageerror',e=>errors.push(e.message));
   const wait=(f,arg=null)=>p.waitForFunction(f,arg,{timeout:100000,polling:150});
-  const boot=()=>wait(()=>window.app?.engine?.coach?.anatomy&&window.ringfighterGame?.store?.current());
+  const boot=()=>wait(()=>window.app?.engine?.renderer&&window.ringfighterGame?.store?.current());
   const save=()=>p.evaluate(()=>{const s=ringfighterGame.store,g=s.game();return {id:s.current().id,wallet:s.wallet().coins,story:g.adventure.story,step:FreeWalk.storyPlan().step}});
   await p.goto('http://127.0.0.1:'+s.address().port+'/?gfx=low',{waitUntil:'domcontentloaded'});
   await boot();const before=await save();

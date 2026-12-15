@@ -11,7 +11,10 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{ser
   const welcome=p.locator('dialog.career-welcome[open]');
   if(await welcome.count()){await welcome.locator('input[name=player]').fill('Fang audio QA');await welcome.locator('button[type=submit]').tap();}
   await p.locator('dialog.first-menu[open] [data-entry=adventure]').tap();
-  await p.waitForFunction(()=>window.AdventureOldTown&&window.ringfighterGame?.store.current()&&window.app?.engine?.coach?.anatomy,null,{timeout:90000});
+  await p.waitForFunction(()=>window.AdventureOldTown&&window.ringfighterGame?.store.current()&&window.app?.engine?.renderer,null,{timeout:90000});
+  // This fixture invokes the scenario directly rather than entering Adventure.
+  if (!await p.evaluate(() => app.engine.ensureTrainingBoxer?.() ?? true)) throw Error('Could not initialize the boxer fixture');
+  await p.waitForFunction(() => window.app?.engine?.coach?.anatomy, null, {timeout:120000});
   const result=await p.evaluate(async()=>{
     const engine=app.engine,g=ringfighterGame,audio=app.audio;
     engine.renderer.render=()=>{};engine.renderer.compile=()=>{};

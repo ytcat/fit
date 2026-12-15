@@ -17,7 +17,10 @@ const { serve } = require('./serve.cjs');
     await p.goto('http://127.0.0.1:' + server.address().port + '/?qa=overnight', { waitUntil: 'domcontentloaded', timeout: 180000 });
     await wait(() => window.DreamScenes && window.ringfighterGame?.store?.current() && window.app?.engine?.career?.editPlayerName);
     await p.evaluate(() => app.engine.career.editPlayerName('Overnight QA'));
-    await wait(() => app.engine.coach?.anatomy);
+    await wait(() => app.engine.renderer);
+    // This fixture invokes the scenario directly rather than entering Adventure.
+    if (!await p.evaluate(() => app.engine.ensureTrainingBoxer?.() ?? true)) throw Error('Could not initialize the boxer fixture');
+    await p.waitForFunction(() => window.app?.engine?.coach?.anatomy, null, {timeout:120000});
     console.log('App and Lion ready.');
     const proofs = process.argv[2];
     if (proofs) fs.mkdirSync(proofs, { recursive: true });

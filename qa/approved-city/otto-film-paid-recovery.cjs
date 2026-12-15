@@ -23,7 +23,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('http://127.0.0.1:'+server.address().port+'/',{waitUntil:'domcontentloaded',timeout:120000});
   const wait=fn=>page.waitForFunction(fn,null,{timeout:90000,polling:100});
-  await wait(()=>app?.engine?.coach?.anatomy&&window.FreeWalkTown&&ringfighterGame?.store?.current());
+  await wait(()=>app?.engine?.renderer&&window.FreeWalkTown&&ringfighterGame?.store?.current());
   await page.evaluate(()=>{
    const r=app.engine.renderer; r.render=()=>{};r.compile=()=>{};
    const q=window.ottoFault={attempts:0,map:0,home:false,prematureFilm:false};
