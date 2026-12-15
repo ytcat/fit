@@ -48,7 +48,7 @@ function read(probe){
     args:['--no-sandbox','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--renderer-process-limit=1']});
   for(const variant of modes){
    const p=await browser.newPage({viewport:{width:393,height:852},deviceScaleFactor:1,hasTouch:true,isMobile:true,serviceWorkers:'block'}),errors=[];
-   p.on('pageerror',e=>{errors.push(e.message);console.warn(variant,'page error:',e.message);});
+   p.on('pageerror',e=>{errors.push(e.message);console.warn(variant,'page error:',e.stack||e.message);});
    p.on('console',m=>{if(m.type()==='warning'&&m.text().startsWith('adventure'))console.warn(variant,m.text());});
    if(variant==='before')for(const f of files){
      const body=execFileSync('git',['show',base+':'+f],{encoding:'utf8'});
@@ -150,8 +150,13 @@ function read(probe){
    assert.equal(live.data.pause,null,'Pause is not a live fight control');
    assert.equal(live.data.station,null,'Station settings stay out of the bout');
    assert.equal(live.data.options,null,'The overflow menu stays out of the bout');
-   await p.evaluate(()=>AdventureOldTown.leave());
-   await p.waitForFunction(()=>!AdventureOldTown.run&&!document.querySelector('#storyFightHud'),null,{timeout:25000});
+   // Use the real menu exit, which stops the fight engine as well as
+   // removing its story HUD. Calling leave() alone leaves the view ticking.
+   const profile=await p.evaluate(()=>ringfighterGame.store.current().id);
+   assert.ok(await p.evaluate(()=>GameMainMenu.options()),'open the production player menu');
+   await p.locator('dialog.game-player-options [data-option=home]').tap({timeout:25000});
+   await p.waitForFunction(()=>!AdventureOldTown.run&&!document.querySelector('#storyFightHud')&&app.engine.targetMode!=='fight'&&!!document.querySelector('dialog.first-menu[open]'),null,{timeout:25000});
+   assert.equal(await p.evaluate(()=>ringfighterGame.store.current().id),profile,'leaving does not replace the saved profile');
    const normal=await p.evaluate(()=>({tools:document.getElementById('gameModes').parentElement===document.body,
      guide:document.querySelector('.fp-guard-tip').parentElement.id,announcement:document.querySelector('.bout-announcement').parentElement.id}));
    assert.deepEqual(normal,{tools:true,guide:'stageContainer',announcement:'stageContainer'});
