@@ -25,7 +25,7 @@ const {CareerStore}=require('../../../career-progress.js');
   });
   await p.goto((target||'http://127.0.0.1:'+server.address().port)+'/?gfx=low',{waitUntil:'domcontentloaded',timeout:90000});
   const when=(fn,arg,t=70000)=>p.waitForFunction(fn,arg,{timeout:t,polling:100});
-  await when(()=>window.app?.engine?.coach?.anatomy&&window.FreeWalkTown&&window.ringfighterGame?.store?.current());
+  await when(()=>window.app?.engine?.renderer&&window.FreeWalkTown&&window.ringfighterGame?.store?.current());
   if(sample)await p.evaluate(()=>{const build=FreeWalkTown.build;FreeWalkTown.build=(...arg)=>{const t=build(...arg);t.ready=async f=>{f?.(1);return true;};return t;};});
   await p.locator('.first-menu [data-entry=adventure]').tap({timeout:70000});
   await p.locator('.first-menu [data-adventure-action=continue]').tap({timeout:70000});

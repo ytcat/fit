@@ -9,6 +9,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   const appleLifecycle=process.argv.includes('--apple-lifecycle');
   const naturalIntro=appleLifecycle||process.argv.includes('--natural-intro');
   if(appleLifecycle&&process.env.GOTR_MARKET_FAST==='1')throw Error('Apple lifecycle must warm and render the real City');
+  const preFrameReload=process.argv.includes('--entry-before-frame');
   const resumeEntry=process.argv.includes('--entry-reload')||process.argv.includes('--entry-legacy');
   const person=await store.withWrite(()=>store.create('Disposable Market Handoff'));
   for(const step of ['dream_arrival','dream_gym_talk','first_brick','clean_gym','night_shadow','night_bag','dream_apology',...(bag?['market_robber','buy_heavy_bag']:[])]){
@@ -30,6 +31,8 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
       Object.defineProperty(Navigator.prototype,k,{get:()=>v,configurable:true});
     }
   });
+  const missingWolf=process.argv.includes('--missing-wolf');
+  if(missingWolf)await p.route('**/assets/models/wolf/wolf_game.glb*',route=>route.abort());
   await p.goto('http://127.0.0.1:'+s.address().port+'/' +(appleLifecycle?'':'?gfx=low'),{waitUntil:'domcontentloaded',timeout:75000});
   const wait=(fn,to=90000)=>p.waitForFunction(fn,null,{timeout:to,polling:100});
   await wait(()=>window.app?.engine?.renderer&&window.FreeWalkTown&&window.ringfighterGame?.store?.current());
@@ -93,11 +96,33 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
     assert.equal(await p.evaluate(()=>FreeWalk.playing||!!document.querySelector('.first-menu[open],dialog.game-home[open]')),false);
     assert.deepEqual(errors,[]);console.log('PASS Pip/new bag -> interrupted live drill -> same gym and fight-prep film, no city or Home');return;
   }
+  if(preFrameReload)await p.evaluate(()=>{
+    // Hold the actual first load on the initial document only. Reload drops
+    // this harvester; the new document must be able to render the real film.
+    const ready=CityAssets.ready.bind(CityAssets);
+    CityAssets.ready=(...args)=>DreamScenes.playing==='dream_market_robbery'?
+      new Promise(()=>{}):ready(...args);
+  });
   await p.evaluate(()=>{
     window.mapDuringMarket=false;
     new MutationObserver(events=>{if(events.some(e=>[...e.addedNodes].some(n=>n.matches?.('dialog.game-home,.adv-live-map'))))window.mapDuringMarket=true;}).observe(document.body,{subtree:true,childList:true});
     const at=FreeWalk.qa.town.targets.market_stall;if(!FreeWalk.qa.teleport(at.x,at.z))throw Error('market destination not walkable');
   });
+  if(preFrameReload){
+    const key='gotr.market-film.'+person.id;
+    await wait(()=>DreamScenes.playing==='dream_market_robbery'&&DreamScenes.debug?.phase==='load',120000);
+    assert.equal(await p.evaluate(k=>sessionStorage.getItem(k),key),'pending');
+    await p.reload({waitUntil:'domcontentloaded',timeout:75000});
+    await wait(()=>DreamScenes.playing==='dream_market_robbery'&&DreamScenes.debug?.phase==='play',120000);
+    await p.waitForFunction(k=>sessionStorage.getItem(k)==='shown',key,{timeout:90000});
+    assert.equal(await p.evaluate(()=>!!AdventureOldTown.run),false);
+    await p.locator('dialog.dream-scene[open] .dream-skip').tap({timeout:60000});
+    await wait(()=>AdventureOldTown.run?.id==='market_robber'&&!!app.engine.arena.fightView,120000);
+    assert.deepEqual(await p.evaluate(()=>[ringfighterGame.store.current().id,ringfighterGame.store.wallet().coins]),[person.id,store.wallet().coins]);
+    assert.deepEqual(errors,[]);
+    console.log('PASS pending pre-frame Market reload auto-replays once before the playable Fang bout');
+    return;
+  }
   await wait(()=>DreamScenes.playing==='dream_market_robbery'&&DreamScenes.debug?.phase==='play',120000);
   assert.equal(await p.evaluate(()=>!!AdventureOldTown.run||window.mapDuringMarket),false,'start with the movie; never open a map or start the bout under it');
   if(appleLifecycle){
@@ -106,6 +131,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
       'entering the real robbery film destroys instead of parking the High City');
   }
   if(resumeEntry){
+    await p.waitForFunction(k=>sessionStorage.getItem(k)==='shown','gotr.market-film.'+person.id,{timeout:90000});
     const evidence=await p.evaluate(()=>({id:ringfighterGame.store.current().id,coins:ringfighterGame.store.wallet().coins,
       entry:FreeWalk.marketArrived(),kind:JSON.parse(sessionStorage.getItem('gotr.adventure.handoff')||'null')?.kind}));
     assert.deepEqual(evidence,{id:person.id,coins:store.wallet().coins,entry:true,kind:'market-entry'});
@@ -119,7 +145,20 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
     const fight=p.locator('#sfBeat .sf-beat-main');
     await fight.waitFor({timeout:125000});
     assert.equal(await p.evaluate(()=>StoryScenes.playing),null,'Continue cannot auto-replay the interrupted film');
-    await fight.tap();
+    const recovery=p.locator('dialog[data-market-prompt="true"][open]');
+    assert.equal(await recovery.evaluate(d=>d.matches(':modal')),true,'recovery must own input and isolate the gym HUD');
+    assert.equal(await recovery.evaluate(d=>getComputedStyle(d).backgroundColor),'rgb(20, 29, 36)');
+    assert.equal(await p.locator('#gameModes').evaluate(e=>getComputedStyle(e).visibility),'hidden');
+    assert.equal(await p.locator('#fighterPad').isVisible(),false);
+    const replay=recovery.getByRole('button',{name:'Watch market scene ▶',exact:true});
+    await replay.waitFor({state:'visible'});
+    if(legacy){
+      await replay.tap();
+      await wait(()=>DreamScenes.playing==='dream_market_robbery'&&DreamScenes.debug?.phase==='play',120000);
+      assert.equal(await recovery.count(),0);
+      assert.equal(await p.evaluate(()=>!!AdventureOldTown.run),false,'replay restores the film before the bout');
+      await p.locator('dialog.dream-scene[open] .dream-skip').tap({timeout:60000});
+    }else await fight.tap();
     await wait(()=>AdventureOldTown.run?.id==='market_robber'&&!!app.engine.arena.fightView,120000);
     const saved=await p.evaluate(()=>({id:ringfighterGame.store.current().id,coins:ringfighterGame.store.wallet().coins,
       wins:ringfighterGame.store.game().adventure.story.done.filter(x=>x==='market_robber').length,
@@ -158,6 +197,24 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
     throw new Error('Natural Market film did not reach Fang: '+JSON.stringify({playback,errors}),{cause:error});
   }
   if(naturalIntro)console.log('Natural Market film reached native Fang bout',Date.now()-introAt,'ms');
+  if(process.argv.includes('--authored-wolf')||missingWolf){
+    const look=await p.evaluate(()=>{
+      const opponent=app.engine.arena.rabbit,model=opponent?.fangModel;
+      const pose=model&&FangModel.probe(opponent);
+      return {sameCombatRig:opponent===StoryCast.rig('fang'),
+        wear:opponent?.castWear,authored:!!model,
+        parentMatches:!!model&&model.scene.parent===opponent.root,
+        stockHidden:opponent?.skin.layers.mask===(1<<31),
+        fists:pose?Object.values(pose.arms).map(arm=>arm.off):null,
+        jacketHidden:model?.parts?.jacket?.every(o=>!o.visible)??null,
+        underVisible:model?.parts?.under?.every(o=>o.visible)??null};
+    });
+    assert.ok(look.sameCombatRig&&look.wear==='fight',JSON.stringify(look));
+    assert.equal(look.authored,!missingWolf,JSON.stringify(look));
+    assert.equal(look.stockHidden,!missingWolf,JSON.stringify(look));
+    if(!missingWolf)assert.ok(look.parentMatches&&look.jacketHidden&&look.underVisible&&look.fists?.every(d=>d<.07),JSON.stringify(look));
+    console.log('Market opponent visual and original combat rig:',JSON.stringify(look));
+  }
   await p.evaluate(()=>{const v=app.engine.arena.fightView;v.match.finish(v.careerEntry.species,'KO',true);});
   await wait(()=>DreamScenes.playing==='dream_market_reward'&&DreamScenes.debug?.phase==='play',120000);
   const fault=process.argv.includes('--fault-once');

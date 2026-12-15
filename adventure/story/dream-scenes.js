@@ -684,7 +684,12 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       if (hideHook) hook.visible = false;
       try { e.renderer.render(scene, camera); }
       finally { if (hideHook) hook.visible = true; }
-      const info = e.renderer.info.render; lastStats = { phase: 'play', calls: info.calls, triangles: info.triangles, set: set.stats(), shot: run.shot, quality: run.quality || quality, shadows: !!(hi && set.sun?.castShadow), ...(life ? { life: life.stats() } : {}), ...(o.city ? { city: o.city.stats() } : {}) };
+      const info = e.renderer.info.render;
+      if (opts.onFirstFrame && !run.firstPlaybackFrame && info.calls > 0 && !lostContext()) {
+        run.firstPlaybackFrame = true;
+        opts.onFirstFrame();
+      }
+      lastStats = { phase: 'play', calls: info.calls, triangles: info.triangles, set: set.stats(), shot: run.shot, quality: run.quality || quality, shadows: !!(hi && set.sun?.castShadow), ...(life ? { life: life.stats() } : {}), ...(o.city ? { city: o.city.stats() } : {}) };
       if (s.done && !ended) {
         ended = true;
         endTimer = setTimeout(() => {

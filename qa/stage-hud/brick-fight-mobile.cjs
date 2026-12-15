@@ -106,6 +106,7 @@ function read(probe){
      await p.close();continue;
    }
    assert.deepEqual(start.hit,[]);
+   assert.equal(await p.locator('#advGoal .adv-goal-quit').count(),0,'no immediate map exit during First Brick');
    const guard=await p.locator('#fighterPad [data-dir=up]').boundingBox(),session=await p.context().newCDPSession(p);
    assert.ok(guard&&start.data.high?.hit&&start.data.low?.hit,'both directional guards are visible and tappable');
    const logAt=await p.evaluate(()=>fighterPad.log.length);
@@ -127,7 +128,7 @@ function read(probe){
      const upper=tip.data.round.b[1]+tip.data.round.b[3];
      assert.ok(tip.data.objective.b[1]>upper+2,'goal starts below actual clock');
      assert.ok(tip.data.guide.b[1]>=tip.data.objective.b[1]+tip.data.objective.b[3]+1,'guide lives on a different row');
-     assert.ok(['options','station','auto','high','low','left','right','jab','cross','hook','uppercut'].every(key=>tip.data[key]?.hit),'all controls remain hit-testable');
+     assert.ok(['auto','high','low','left','right','jab','cross','hook','uppercut'].every(key=>tip.data[key]?.hit),'all controls remain hit-testable');
      assert.ok(tip.data.guide.b[0]+tip.data.guide.b[2]<tip.data.auto.b[0]-2);
      if((w===393&&lang==='he')||(w===375&&lang==='ru'))await shot(`after-${lang}-${w}x${h}-guide`);
      // Drive the real presentation at an exact last-seconds state, with no
@@ -135,36 +136,24 @@ function read(probe){
      const end=await p.evaluate(read,{countdown:true});
      assert.deepEqual(end.hit,[]);
      assert.equal(end.kind,'countdown');assert.equal(end.data.guide,null);
-     for(const k of ['objective','round','auto','station','options','band'])
+     for(const k of ['objective','round','auto','band'])
        assert.deepEqual(end.data[k].b,tip.data[k].b,k+' does not move when the tutorial is replaced by the countdown');
      if(w===375&&lang==='ru')await shot('after-ru-375x667-countdown',false);
      rows.push({lang,w,h,tip,end});
    }
    await p.setViewportSize({width:393,height:852});
    const live=await p.evaluate(read,{lang:'en'});
-   await p.locator('#playBtn').tap({timeout:35000});
-   await p.locator('.fight-paused:not([hidden])').waitFor({state:'visible',timeout:12000});
-   const paused=await p.evaluate(read);
-   assert.ok(!paused.data.guide&&paused.data.objective&&paused.data.clock,'pause hides only transient guidance');
-   assert.deepEqual(paused.data.objective.b,live.data.objective.b);
-   await p.locator('.fight-paused:not([hidden])').tap({timeout:35000});
-   await p.waitForFunction(()=>app.engine.isPlaying);
-   await p.evaluate(()=>fighterPad.guardTip(true));
-   await p.locator('#gameModes .gm-fab').tap({timeout:35000});
-   await p.locator('dialog.game-player-options[open]').waitFor({state:'visible',timeout:12000});
-   const options=await p.evaluate(read);
-   assert.ok(!options.data.guide&&options.data.objective&&options.data.clock,'Options hides only transient guidance');
-   assert.deepEqual(options.data.objective.b,live.data.objective.b);
-   await p.locator('dialog.game-player-options[open] [data-option=resume]').tap({timeout:35000});
-   await p.waitForFunction(()=>app.engine.isPlaying&&!document.querySelector('dialog.game-player-options[open]'));
-   await p.locator('#advGoal .adv-goal-quit').tap({timeout:35000});
+   assert.equal(live.data.pause,null,'Pause is not a live fight control');
+   assert.equal(live.data.station,null,'Station settings stay out of the bout');
+   assert.equal(live.data.options,null,'The overflow menu stays out of the bout');
+   await p.evaluate(()=>AdventureOldTown.leave());
    await p.waitForFunction(()=>!AdventureOldTown.run&&!document.querySelector('#storyFightHud'),null,{timeout:25000});
    const normal=await p.evaluate(()=>({tools:document.getElementById('gameModes').parentElement===document.body,
      guide:document.querySelector('.fp-guard-tip').parentElement.id,announcement:document.querySelector('.bout-announcement').parentElement.id}));
    assert.deepEqual(normal,{tools:true,guide:'stageContainer',announcement:'stageContainer'});
    assert.deepEqual(errors,[]);
-   fs.writeFileSync(path.join(out,'after.json'),JSON.stringify({start,realGuard,rows,pause:paused,options,normal,errors},null,2)+'\n');
-   console.log('PASS actual First Brick objective button, real high-guard touch, 9 mobile language/layout pairs, countdown, pause/options and real goal dismiss');
+   fs.writeFileSync(path.join(out,'after.json'),JSON.stringify({start,realGuard,rows,live,normal,errors},null,2)+'\n');
+   console.log('PASS actual First Brick objective button, real high-guard touch, 9 mobile language/layout pairs, countdown, hidden secondary controls and HUD cleanup on leaving');
    await p.close();
   }
  }finally{await browser?.close();s.close();}

@@ -539,8 +539,8 @@
   SC.names.rourke = { en: 'Rourke', he: 'רורק', ru: 'Рурк' };
   // the Docks fight: Rourke takes the Opponent slot bare-handed in his work clothes; the kit (gloves, shorts, boots) stays hidden
   const baseOpponent = SC.asOpponent;
-  SC.asOpponent = (engine, id) => {
-    const restore = baseOpponent(engine, id); if (id !== 'rourke') return restore;
+  SC.asOpponent = (engine, id, options) => {
+    const restore = baseOpponent(engine, id, options); if (id !== 'rourke') return restore;
     const c = SC.rig(id, engine); if (c) hideKit(c);
     return restore;
   };
