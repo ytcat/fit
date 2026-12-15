@@ -76,6 +76,7 @@ The full rules are in AGENTS.md:
 
 ## 6. Claude work log (newest first)
 
+- **2026-12-15, Fang fight movement (GOTR-0173):** recorded human boxing on Fang in the street fight (`fang-model.js` `box()`, 20 `Move_Box_*` clips in `wolf_game.glb`, switch `window.__fangBoxOff`). Fight logic unchanged. Checks and limits in `docs/checkpoints/wolf-rebuild.md`. Status: ready for the owner's look, not released.
 - **2026-12-14, Hazel GOTR-0174:** Blender-built Hazel on the shared skeleton, in the game through the new generic layer `cast-model.js` (Fang can use it behind `gotr.cast.shared`, off by default). Robbery film: she calls pears, holds the bag by its handles, two-sided tug, fright, reach. Height 2.05 m (Fang 2.37 m). Seven tests pass (six market/offline + `hazel-model`). Frames of the final recording viewed on sheets; not checked on a phone. Also 20 recorded boxing clips for Fang's fight (not yet on his model). Branch `claude/kind-wright-xjli0v`.
 
 Claude adds one line per task: date, what was done, branch@SHA, the checks run, and the status.

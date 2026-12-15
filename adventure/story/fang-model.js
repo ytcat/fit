@@ -12,7 +12,7 @@
   'use strict';
   if (typeof window === 'undefined' || !window.THREE) return;
   const T = THREE, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
-  const URL_ = './assets/models/wolf/wolf_game.glb?v=20261213FANG25', HIDE_LAYER = 31;
+  const URL_ = './assets/models/wolf/wolf_game.glb?v=20261215FANG26', HIDE_LAYER = 31;
   const KEEP = /handbag|held jacket|pouch|medal/i; // props other code hangs on Fang's hands: stay visible
   const file = { state: 'idle', promise: null, doc: null };
   function load() {
@@ -45,6 +45,10 @@
   const MOVE_FPS = 30, SHOULDER_STILL = .7, MOVE_IN = .32, MOVE_OUT = .45; // the recordings are 30 frames a second whatever rate the file was written at; // seconds a recorded movement takes to come in and to hand back to the game's pose
   const CYCLE = ['Hips', 'Spine', 'Chest', 'Neck', 'Head', ...['L', 'R'].flatMap(m => ['Shoulder', 'UpperArm', 'Forearm', 'Hand', 'UpLeg', 'LowLeg', 'Foot'].map(n => n + m))], GAITS = [{ clip: 'Gang_Walk_Cycle', stride: 1.334, band: [.25, .6, 1.5, 1.9], cad: 1.28 }, { clip: 'Gang_Run_Cycle', stride: 1.474, band: [1.5, 1.9, 98, 99], cad: 2.6 }]; // recorded human walk and run (100STYLE motion capture, retargeted in tools/wolf/d2_rig.py): metres a cycle, pace band in/full/full/out (m/s), pace up to which the step length holds
   const JK_MOVE = 'jacket_throw', JK_FROM = .3, JK_DOWN = 4.2; // the movement in which his jacket comes off, and from when the loose jacket stands in for the worn one (they sit exactly alike until 0.9 s)
+  // the street fight from recorded boxing (clips Move_Box_*, orthodox, played mirrored onto the game's stance): the rig keeps the root, the striking fist and the timing
+  const BOX_FADE = { loco: .18, punch: .14, block: .15, slip: .14, duck: .14, stag: .25, taunt: .25, kd: .3, up: .45 }; // the clips' facing turned onto the line to the opponent (radians); seconds a change of clip blends over
+  const BOX_HIT = { jab: ['box_jab', 'L', 5, 13, 29, .42], cross: ['box_cross', 'R', 0, 6, 21, .42], hook: ['box_hook_l', 'L', 17, 24, 32, .46], rear_hook: ['box_hook_r', 'R', 9, 14, 33, .46], uppercut: ['box_hook_l', 'L', 17, 24, 32, .45], rear_uppercut: ['box_uppercut', 'R', 0, 15, 28, .45] }; // clip, the rig's striking hand, clip frames at start / full reach / end, the rig's phase at contact
+  const BOX_STEP = ['box_step_in', 'box_step_back', 'box_circle_l', 'box_circle_r'], BOX_DEF = { slip_l: [17, 36], slip_r: [7, 31], duck: [14, 28] }; // defence clips: frame of the deepest lean, last frame
   const WRIST = .9; // how far the fist is brought onto the forearm's line (0 = the game's own wrist bend)
   const SCALE = 1.14; // the model against the game's Fang skeleton: arms, trunk and legs are all about 14 % shorter (FangModel.probe().sizes)
   // Small look fixes for the game's films (owner 2026-12-12: "still too dark" in the market): a dark-furred wolf in a black jacket goes to a black
@@ -106,8 +110,9 @@
     M.parts = { jacket: ['Wolf_Jacket', 'Wolf_JacketMetal'].map(n => scene.getObjectByName(n)).filter(Boolean), under: ['Wolf_Under', 'Wolf_FurUnder', 'Wolf_TankUnder'].map(n => scene.getObjectByName(n)).filter(Boolean), loose: scene.getObjectByName('Wolf_JacketLoose') || null }; if (M.parts.loose) M.parts.loose.visible = false;
     M.parts.loose?.traverse(o => { if (o.material) for (const m of [].concat(o.material)) { m.side = T.DoubleSide; m.transparent = false; m.depthWrite = true; } }); // seen from inside too once it is off him
     M.jk = Object.keys(B).filter(n => n.startsWith('Jk'));
+    M.bx = boxPrep(M, root);
     rig.fangModel = M;
-    const base = rig.update.bind(rig); rig.update = function () { const r = base(...arguments); if (rig.fangModel === M) { hook(rig, M); sync(rig, M); } return r; };
+    const base = rig.update.bind(rig); rig.update = function () { M.args = [...arguments]; const r = base(...arguments); if (rig.fangModel === M) { hook(rig, M); sync(rig, M); } return r; };
     sync(rig, M);
   }
 
@@ -178,6 +183,7 @@
         if (cy.hips.length) { const f = cy.ph * (cy.hips.length - 1), i = Math.floor(f), hp = cy.hips[i].clone().lerp(cy.hips[Math.min(i + 1, cy.hips.length - 1)], f - i); B.Hips.position.lerp(hp, share); } }
       if (held.length && M.hw < .999 && M.cw > .01) { M.scene.updateMatrixWorld(true); for (const A of held) follow(A); }
     }
+    if (bout && M.bx && !window.__fangBoxOff) box(rig, M); else if (M.bx) M.bx.key = null;
     let mv = !bout && rig.filmMove && M.moves[rig.filmMove.name] ? rig.filmMove : null; M.mw = 0; const clockNow = window.__fangClock ?? performance.now() / 1000;
     if (mv) M.mvLast = { name: mv.name, t: mv.t, at: clockNow }; else if (M.mvLast && !bout) { const c = M.moves[M.mvLast.name], gone = clockNow - M.mvLast.at; if (gone >= 0 && gone < MOVE_OUT && c) mv = { name: M.mvLast.name, t: Math.max(M.mvLast.t, c.dur) + gone, tail: true }; else M.mvLast = null; } // the film went back to its own pose: the movement lets go over MOVE_OUT
     if (mv) { // a recorded movement takes the whole body; the film moves him along the same path, so only the difference stays on the hips
@@ -196,6 +202,86 @@
     { const o = M.out && M.out !== M.mvFrom ? M.out : { q: {} }; for (const bn of CYCLE) if (B[bn]) (o.q[bn] ??= new T.Quaternion()).copy(B[bn].quaternion); o.hy = B.Hips.position.y; o.at = clockNow; M.out = o; }
     if (M.jaw) { const cm = rig.castMouth, a = cm?.lower ? clamp(Math.abs(cm.lower.rotation.x) / (cm.angle || .26)) : 0; B.Jaw.quaternion.copy(R.get(B.Jaw).q).slerp(M.jaw, a * .7); }
     conceal(rig, M); M.scene.updateMatrixWorld(true);
+  }
+  /** The boxing clips, mirrored onto the game's stance and turned to the opponent: per frame the local rotations of the CYCLE bones and the hips position. */
+  function boxPrep(M, root) {
+    const B = M.B, R = M.rest, names = [...new Set(['box_guard', ...BOX_STEP, ...Object.values(BOX_HIT).map(h => h[0]), 'box_block', 'box_slip_l', 'box_slip_r', 'box_duck', 'box_stagger', 'box_knockdown', 'box_getup', 'box_taunt'])];
+    if (names.some(n => !M.moves[n])) return null;
+    const bones = CYCLE.filter(n => B[n]), par = n => B[n].parent?.isBone ? B[n].parent.name : null, rw = {}, restW = n => rw[n] ??= (par(n) ? restW(par(n)).clone() : new T.Quaternion()).multiply(R.get(B[n]).q);
+    const sw = n => { const m = /^(.*)([LR])$/.exec(n), o = m && m[1] + (m[2] === 'L' ? 'R' : 'L'); return o && B[o] ? o : n; }, mir = q => new T.Quaternion(q.x, -q.y, -q.z, q.w), clips = {};
+    for (const nm of names) { const c = M.moves[nm], n = Math.max(c.hips.length, ...bones.map(b => c.bones[b]?.length || 0)), fr = [];
+      for (let i = 0; i < n; i++) { // left and right swap: each bone's turn from rest, seen in a mirror, goes onto the other side's rest
+        const W = {}, wq = b => W[b] ??= (par(b) ? wq(par(b)).clone() : new T.Quaternion()).multiply(c.bones[b] ? c.bones[b][Math.min(i, c.bones[b].length - 1)] : R.get(B[b]).q), Wm = {};
+        for (const b of bones) Wm[sw(b)] = mir(wq(b).clone().multiply(restW(b).clone().invert())).multiply(restW(sw(b)));
+        const q = bones.map(b => (par(b) ? (Wm[par(b)] || restW(par(b))).clone().invert() : new T.Quaternion()).multiply(Wm[b])), h = (c.hips.length ? c.hips[Math.min(i, c.hips.length - 1)] : R.get(B.Hips).p).clone();
+        h.x = -h.x; fr.push({ q, h }); }
+      clips[nm] = { fr, n, dur: (n - 1) / MOVE_FPS, travel: fr[n - 1].h.clone().sub(fr[0].h).setY(0) }; }
+    const g = clips.box_guard, gh = g.fr.reduce((s, f) => s.add(f.h), V()).multiplyScalar(1 / g.n), gm = gh.clone().setY(0);
+    const G = { q: bones.map((_, n) => { const a = g.fr[0].q[n], m = new T.Vector4(); for (const f of g.fr) { const q = f.q[n], sg = q.dot(a) < 0 ? -1 : 1; m.x += q.x * sg; m.y += q.y * sg; m.z += q.z * sg; m.w += q.w * sg; } return new T.Quaternion(m.x, m.y, m.z, m.w).normalize(); }), h: gh }; // the mean guard: the pose the game's own guard stands for
+    return { clips, bones, gm, G, ankle: rootP(B.FootL, root).y, lock: {}, dbg: {} };
+  }
+  const twist = (q, max) => { if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); const p = q.y, a = 2 * Math.atan2(Math.abs(p), q.w); if (a <= max) return q; const t = new T.Quaternion(0, p, 0, q.w).normalize(), c = new T.Quaternion().setFromAxisAngle(YA, Math.sign(p) * max); return q.multiply(t.invert()).multiply(c); }; // the clip turns him only so far from the game's facing
+  const ease = x => (x = clamp(x), x * x * (3 - 2 * x)), XA = V(1, 0, 0), YA = V(0, 1, 0), ZA = V(0, 0, 1);
+  const BOX_BODY = [['Hips', .12], ['Spine', .13], ['Chest', .15], ['Neck', .1], ['Head', .12], ['HandL', .06], ['HandR', .06], ['ForearmL', .06], ['ForearmR', .06], ['LowLegL', .07], ['LowLegR', .07], ['FootL', .11], ['FootR', .11]]; // body points and their thickness (m): nothing of him under the street
+  function boxAt(c, f, ref) { const x = clamp(f, 0, c.n - 1), i = Math.floor(x), k = Math.min(i + 1, c.n - 1), u = x - i, a = c.fr[i], b = c.fr[k], h = a.h.clone().lerp(b.h, u); if (ref) { h.x -= ref.x; h.z -= ref.z; } return { q: a.q.map((q, n) => q.clone().slerp(b.q[n], u)), h }; }
+  const boxMix = (a, b, w) => ({ q: a.q.map((q, n) => q.clone().slerp(b.q[n], w)), h: a.h.clone().lerp(b.h, w) });
+  /** In a bout he boxes as recorded: the clips move the body from the game's own pose; the rig keeps the root, facing, striking fist, hit reactions and knockdown timing. */
+  function box(rig, M) {
+    const X = M.bx, C = X.clips, B = M.B, R = M.rest, root = rig.root, j = rig.joints, fv = window.app.engine.arena.fightView, m = fv.match, actor = fv.coaches?.lion === rig ? 'lion' : 'rabbit', f = m.fighters[actor];
+    const [t0 = 0, tech = 'guard', , o = {}] = M.args || [], ph = clamp(t0 / 1.22), clk = window.__fangClock ?? performance.now() / 1000, dt = X.clk == null ? 0 : clamp(clk - X.clk, 0, .1), tick = X.clk == null || Math.abs(clk - X.clk) > 1e-4; if (tick) X.clk = clk;
+    const rs = f.down ? fv.recoveryState(actor) : null, age = rs?.age ?? 0, live = ['intro', 'round', 'count', 'rest'].includes(m.phase) || (!!rs && !!m.result && m.phase === 'scoring');
+    if (tick) X.w = live ? Math.min(1, (X.w ?? 0) + dt / .3) : Math.max(0, (X.w ?? 0) - dt / .4);
+    const W = ease(X.w ?? 0); if (W < .001) { X.key = null; X.last = null; return; }
+    root.updateWorldMatrix(true, false); const fy = root.parent ? root.parent.localToWorld(V()).y : 0, wp = root.getWorldPosition(V());
+    if (tick) { if (X.wp && dt > 0) { const d = root.worldToLocal(X.wp.clone()).negate().setY(0); if (d.length() < .5) { X.v = (X.v || V()).lerp(d.clone().divideScalar(dt), clamp(dt * 10)); X.sd = d.length(); } } X.wp = wp; }
+    const hit = BOX_HIT[tech], id = f.action?.id ?? 0; let kind, ct = 0, P, pin = null;
+    if (rs && (m.result || age < .9)) kind = 'kd'; else if (rs && age < 3.7) kind = 'up'; else if (m.time < (f.dazedUntil || 0)) kind = 'stag'; else if (m.phase === 'intro') kind = 'taunt';
+    else if (hit && m.phase === 'round') kind = 'punch'; else if (tech === 'slip') kind = 'slip'; else if (tech === 'roll') kind = 'duck'; else if (tech === 'guard' && o.guardStyle) kind = 'block'; else kind = 'loco';
+    const key = kind + ':' + (kind === 'stag' ? f.dazedUntil : ['kd', 'up', 'taunt'].includes(kind) ? '' : id);
+    if (key !== X.key) { X.from = X.key ? X.last : null; X.f0 = clk; X.up = !!X.key?.startsWith('up'); X.fd = X.up ? BOX_FADE.up : BOX_FADE[kind]; X.pin0 = X.pin; X.key = key; X.t0 = m.time; if (kind === 'kd' || kind === 'up') X.lock = {}; }
+    if (kind === 'loco') { // the guard bounce runs on the clock; moving, the steps take over, their phase from the ground covered
+      const g = C.box_guard; if (tick) X.gph = ((X.gph ?? 0) + dt / g.dur) % 1; ct = X.gph * (g.n - 1); P = boxAt(g, ct, X.gm);
+      const v = X.v || V(), sp = Math.hypot(v.x, v.z); if (tick) X.ws = (X.ws ?? 0) + (ease((sp - .15) / .35) - (X.ws ?? 0)) * clamp(dt * 8);
+      if (X.ws > .01 && sp > 1e-3) { const ws = BOX_STEP.map(n => { const tv = C[n].travel, l = tv.length(); return l > 1e-3 ? Math.max(0, (tv.x * v.x + tv.z * v.z) / (l * sp)) ** 2 : 0; }), sum = ws.reduce((a, b) => a + b, 0) || 1, top = ws.indexOf(Math.max(...ws));
+        if (tick) X.sph = ((X.sph ?? 0) + (X.sd || 0) / Math.max(.2, C[BOX_STEP[top]].travel.length() * SCALE)) % 1;
+        let S = null, acc = 0; BOX_STEP.forEach((n, i) => { if (ws[i] < .01) return; const c = C[n], q = boxAt(c, X.sph * (c.n - 1), c.fr[0].h.clone().addScaledVector(c.travel, X.sph)); acc += ws[i]; S = S ? boxMix(S, q, ws[i] / acc) : q; });
+        if (S) P = boxMix(P, S, X.ws * Math.min(1, acc / sum + .5)); }
+    } else if (kind === 'punch') { const [nm, side, a0, a1, a2, pi] = hit, c = C[nm]; ct = ph < pi ? a0 + (a1 - a0) * ph / pi : a1 + (a2 - a1) * (ph - pi) / (1 - pi); P = boxAt(c, ct, c.fr[a0].h);
+      pin = { side, w: Math.min(ease(ph / .12), 1 - ease((ph - pi - .2) / .25)), core: ph < pi ? ease((ph - .06) / (pi - .1)) : 1 - ease((ph - pi - .1) / .3) }; // the fist is the game's fist all through the punch (it can meet a glove early); round contact the body is the game's too
+    } else if (kind === 'block') { const c = C.box_block; ct = 20 + 13 * ease((m.time - X.t0) / .2); P = boxAt(c, ct, X.gm);
+    } else if (kind === 'slip' || kind === 'duck') { const nm = kind === 'duck' ? 'box_duck' : (o.defenceSide || 1) > 0 ? 'box_slip_r' : 'box_slip_l', c = C[nm], [pk, end] = BOX_DEF[nm.slice(4)], pp = kind === 'duck' ? .48 : .43; ct = ph < pp ? pk * ph / pp : pk + (end - pk) * (ph - pp) / (1 - pp); P = boxAt(c, ct, c.fr[0].h);
+    } else if (kind === 'stag' || kind === 'taunt') { const c = C[kind === 'stag' ? 'box_stagger' : 'box_taunt'], s = kind === 'stag' ? 18 : 6; ct = Math.min(c.n - 1, s + (kind === 'stag' ? (m.time - X.t0) * 1.2 : m.phaseTime) * MOVE_FPS); P = boxAt(c, ct, c.fr[0].h.clone().addScaledVector(c.travel, ct / (c.n - 1)));
+    } else if (kind === 'kd') { const c = C.box_knockdown; ct = Math.min(c.n - 1, age < .1 ? 17 : age < .7 ? 17 + (age - .1) / .6 * 13 : 30 + (age - .7) * MOVE_FPS); P = boxAt(c, ct, c.fr[0].h); // the fall lands when the game's does (.78 s)
+    } else { const c = C.box_getup; ct = Math.min(c.n - 1, age < .9 ? 8 : age < 3.55 ? 8 + (age - .9) / 2.65 * 135 : 143 + (age - 3.55) * MOVE_FPS); P = boxAt(c, ct, c.fr[c.n - 1].h); } // up on his feet when the game's rig is (3.6 s)
+    const down = kind === 'kd' || kind === 'up', RP = { q: X.bones.map(bn => B[bn].quaternion.clone()), h: B.Hips.position.clone(), ft: M.legs.map(L => [rootP(L.ft, root), rootQ(L.ft, root)]) }, ID = new T.Quaternion();
+    if (down) { const yaw = q => { const v = ZA.clone().applyQuaternion(q); return Math.atan2(v.x, v.z); }, ref = kind === 'kd' ? C.box_knockdown.fr[0].q[0] : C.box_getup.fr[C.box_getup.n - 1].q[0]; // he falls from, and gets up to, the way the game's guard faced
+      const cq = new T.Quaternion().setFromAxisAngle(ZA, rs.roll || 0).multiply(new T.Quaternion().setFromAxisAngle(XA, -rs.tilt || 0)).multiply(new T.Quaternion().setFromAxisAngle(YA, yaw(X.rh || X.G.q[0]) - yaw(ref))); P.q[0].premultiply(cq); P.h.applyQuaternion(cq); } // the game tips his whole root over to fall: the clip falls by itself, upright to the world
+    else { if (!rs) X.rh = RP.q[0].clone(); // standing, the clip moves him from the game's own pose: its turn from the clip's starting pose goes onto every bone, so guard, facing and hit reactions stay the game's
+      const rf = kind === 'loco' || kind === 'block' ? X.G : kind === 'punch' ? C[hit[0]].fr[hit[2]] : kind === 'stag' ? C.box_stagger.fr[18] : kind === 'taunt' ? C.box_taunt.fr[6] : C[kind === 'duck' ? 'box_duck' : (o.defenceSide || 1) > 0 ? 'box_slip_r' : 'box_slip_l'].fr[0];
+      const A = pin && M.arms.find(A => A.rs === pin.side), still = A ? [A.sh, A.up, A.fo, A.ha] : [], pw = kind === 'punch' ? 1 - .8 * pin.core : 1, tr = kind === 'punch' ? .5 * pw : kind === 'loco' ? .7 : 1, ka = kind === 'loco' ? .5 : 1, dh = V(P.h.x, clamp(P.h.y - rf.h.y, -.12, .015), P.h.z), l = Math.hypot(dh.x, dh.z); if (l > .15) dh.multiply(V(.15 / l, 1, .15 / l)); dh.multiplyScalar(pw); // the game's punch turns his trunk and throws the fist already, and at contact the body is the game's; between punches his hands keep near the game's guard
+      P = { q: X.bones.map((bn, n) => { if (still.includes(B[bn])) return RP.q[n].clone(); if (!n) return twist(P.q[0].clone().multiply(rf.q[0].clone().invert()).slerp(ID, 1 - tr), .3).multiply(RP.q[0]); const d = rf.q[n].clone().invert().multiply(P.q[n]); if (bn === 'Spine' || bn === 'Chest') twist(d.slerp(ID, 1 - tr), .15); else if (/^(Shoulder|UpperArm|Forearm|Hand)/.test(bn)) d.slerp(ID, 1 - ka); return RP.q[n].clone().multiply(d); }), h: RP.h.clone().add(dh) }; }
+    const e = X.from ? ease((clk - X.f0) / X.fd) : 1, Pf = e < 1 ? boxMix(X.from, P, e) : P; X.last = Pf; X.pin = pin;
+    X.bones.forEach((bn, n) => { const b = B[bn]; b.quaternion.slerp(Pf.q[n], W); if (bn !== 'Hips') b.position.lerp(R.get(b).p, W); }); B.Hips.position.lerp(Pf.h, W);
+    const lift = v => { const p0 = B.Hips.getWorldPosition(V()), d = root.worldToLocal(p0.clone().add(v)).sub(root.worldToLocal(p0)).divideScalar(SCALE); B.Hips.position.add(d); return d; };
+    if (down) { M.scene.updateMatrixWorld(true); const fm = B.FootL.getWorldPosition(V()).add(B.FootR.getWorldPosition(V())).multiplyScalar(.5); // falling, his feet stay where they stood; getting up, they let go
+      if (kind === 'kd') { if (!X.kf || age < .12) { X.kf = fm; X.ka = V(); } else if (ct <= 31) X.ka = X.kf.clone().sub(fm).setY(0); lift(X.ka); X.lh = B.Hips.getWorldPosition(V()); X.uo = null; }
+      else { if (!X.uo) X.uo = X.lh ? X.lh.clone().sub(root.localToWorld(P.h.clone().multiplyScalar(SCALE))).setY(0) : V(); const u = X.uo.clone().multiplyScalar(1 - ease((ct - 60) / 70)); lift(e < 1 && X.ka ? X.ka.clone().lerp(u, e) : u); } } // getting up he starts where he lay, and comes to the game's footing as he rises
+    if (rs) { M.scene.updateMatrixWorld(true); let low = Infinity; for (const [bn, r] of BOX_BODY) if (B[bn]) low = Math.min(low, B[bn].getWorldPosition(V()).y - r);
+      const lie = down ? 1 : 0, d = fy - low, s = (d > 0 ? d : d * lie) * W; // falling and lying, he rests on the ground; never under it
+      const gl = Math.abs(s) > 1e-4 ? lift(V(0, s, 0)) : V(); if (W > .999) X.last = { q: Pf.q, h: Pf.h.clone().add(gl) }; } // what the next clip blends from: on the street, as he lay
+    const pins = pin ? [{ ...pin }] : [], p0 = X.pin0 && e < 1 ? { side: X.pin0.side, w: X.pin0.w * (1 - e) } : null; if (p0) { const s = pins.find(p => p.side === p0.side); if (s) s.w = Math.max(s.w, p0.w); else pins.push(p0); } // a fist let go early eases back
+    for (const p of pins) { const A = M.arms.find(A => A.rs === p.side), w = p.w * W; if (!A || w < .001) continue; const r = A.rs, JH = rootP(j['hand' + r], root); // the striking fist onto the game's fist
+      const qc = rootQ(A.ha, root), S0 = rootP(A.up, root), qh0 = rootQ(j['hand' + r], root).multiply(A.baseHa), hd0 = A.dirHa.clone().applyQuaternion(qh0), hd = hd0.clone().lerp(JH.clone().sub(rootP(j['elbow' + r], root)).normalize(), WRIST).normalize(), qh = new T.Quaternion().setFromUnitVectors(hd0, hd).multiply(qh0);
+      const k = middle(S0, rootP(A.ha, root).lerp(JH.clone().addScaledVector(hd, -A.g), w), A.a, A.b, rootP(A.fo, root), A.last); A.fo.position.copy(R.get(A.fo).p).multiplyScalar(k.s); A.ha.position.copy(R.get(A.ha).p).multiplyScalar(k.s);
+      aim(A.up, root, A.dirUp, k.E.clone().sub(S0)); aim(A.fo, root, A.dirFo, k.end.clone().sub(k.E)); setRootQ(A.ha, root, qc.slerp(qh, w)); }
+    const lk = []; if (!down && (!rs || age > 3.6)) for (const L of M.legs) { const s = X.lock[L.rs] ??= { on: false }, [A0, qf] = RP.ft[M.legs.indexOf(L)], Aw = root.localToWorld(A0.clone()), flat = Aw.y - fy < X.ankle + .03; // the feet stay on the game's footing; a planted one stays where it is on the street
+      if (tick) { if (s.on && (!flat || Math.hypot(Aw.x - s.p.x, Aw.z - s.p.z) > .14)) { s.on = false; s.rf = s.p; s.rt = clk; } if (flat && !s.on && !(s.rt > clk - .16)) { s.on = true; s.p = Aw.clone(); } }
+      let Tw = Aw; if (s.on) Tw = V(s.p.x, Aw.y, s.p.z); else if (s.rf && clk - s.rt < .16) { const u = ease((clk - s.rt) / .16); Tw = s.rf.clone().lerp(Aw, u); Tw.y = Aw.y + .035 * Math.sin(Math.PI * u); }
+      lk.push(s.on ? 1 : 0); const Tr = A0.clone().lerp(root.worldToLocal(Tw.clone()), W); if (X.up && e < 1) Tr.lerp(rootP(L.ft, root), 1 - e); // up from the street, his feet find the game's footing as he settles
+      const S0 = rootP(L.up, root), k = middle(S0, Tr, L.a, L.b, rootP(L.lo, root), L.last, 1.1); L.lo.position.copy(R.get(L.lo).p).multiplyScalar(k.s); L.ft.position.copy(R.get(L.ft).p).multiplyScalar(k.s);
+      aim(L.up, root, L.dirUp, k.E.clone().sub(S0)); aim(L.lo, root, L.dirLo, k.end.clone().sub(k.E)); setRootQ(L.ft, root, qf); }
+    X.dbg = { k: kind, f: +ct.toFixed(1), w: +W.toFixed(2), e: +e.toFixed(2), pin: pins.map(p => p.side + (+p.w.toFixed(2))).join(), ws: +(X.ws ?? 0).toFixed(2), lk: lk.join('') };
+    M.scene.updateMatrixWorld(true);
   }
   /** The old Fang's own meshes go to a layer no camera draws (whatever their visible flags do); carried props stay. */
   function conceal(rig, M) {

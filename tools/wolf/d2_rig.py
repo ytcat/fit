@@ -535,6 +535,8 @@ def lib(clipname, stride=1., drop=.015):
 write('Gang_Walk_Cycle', lib('walk_heavy', E('MCGAIN', 1.2)))
 write('Gang_Run_Cycle', lib('run_plain', E('MCRGAIN', .85), E('MCRDROP', .02)))
 for _m in ('snatch', 'pushed_back', 'throw_down', 'jacket_throw', 'come_on', 'point'): write('Move_' + _m.title(), lib(_m))
+BOX = ('guard', 'step_in', 'step_back', 'circle_l', 'circle_r', 'jab', 'cross', 'hook_l', 'hook_r', 'uppercut', 'combo_a', 'combo_b', 'slip_l', 'slip_r', 'duck', 'block', 'stagger', 'knockdown', 'getup', 'taunt')
+for _m in BOX: write('Move_Box_' + _m.title(), lib('box_' + _m))   # the street fight (fang-model.js plays them in a bout)
 write('Gang_Walk', [(f, gwalk(-1 + 2 * f / 20)) for f in range(21)])
 use(None)
 for p_ in PB: p_.rotation_quaternion = Quaternion(); p_.location = Vector()
