@@ -106,6 +106,7 @@ function read(probe){
      await p.close();continue;
    }
    assert.deepEqual(start.hit,[]);
+   assert.equal(await p.locator('#advGoal .adv-goal-quit').count(),0,'no immediate map exit during First Brick');
    const guard=await p.locator('#fighterPad [data-dir=up]').boundingBox(),session=await p.context().newCDPSession(p);
    assert.ok(guard&&start.data.high?.hit&&start.data.low?.hit,'both directional guards are visible and tappable');
    const logAt=await p.evaluate(()=>fighterPad.log.length);
@@ -157,14 +158,14 @@ function read(probe){
    assert.deepEqual(options.data.objective.b,live.data.objective.b);
    await p.locator('dialog.game-player-options[open] [data-option=resume]').tap({timeout:35000});
    await p.waitForFunction(()=>app.engine.isPlaying&&!document.querySelector('dialog.game-player-options[open]'));
-   await p.locator('#advGoal .adv-goal-quit').tap({timeout:35000});
+   await p.evaluate(()=>AdventureOldTown.leave());
    await p.waitForFunction(()=>!AdventureOldTown.run&&!document.querySelector('#storyFightHud'),null,{timeout:25000});
    const normal=await p.evaluate(()=>({tools:document.getElementById('gameModes').parentElement===document.body,
      guide:document.querySelector('.fp-guard-tip').parentElement.id,announcement:document.querySelector('.bout-announcement').parentElement.id}));
    assert.deepEqual(normal,{tools:true,guide:'stageContainer',announcement:'stageContainer'});
    assert.deepEqual(errors,[]);
    fs.writeFileSync(path.join(out,'after.json'),JSON.stringify({start,realGuard,rows,pause:paused,options,normal,errors},null,2)+'\n');
-   console.log('PASS actual First Brick objective button, real high-guard touch, 9 mobile language/layout pairs, countdown, pause/options and real goal dismiss');
+   console.log('PASS actual First Brick objective button, real high-guard touch, 9 mobile language/layout pairs, countdown, pause/options and HUD cleanup on leaving');
    await p.close();
   }
  }finally{await browser?.close();s.close();}
