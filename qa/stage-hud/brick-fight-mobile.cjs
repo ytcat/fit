@@ -59,7 +59,10 @@ function read(probe){
       localStorage.setItem(key,value);localStorage.setItem('shadowbox-language','en');localStorage.setItem('gotr.adv.nointro','1');
    },{key:store.key,value:mem.get(store.key)});
    await p.goto('http://127.0.0.1:'+s.address().port+'/?gfx=low&brickHUD=1',{waitUntil:'domcontentloaded',timeout:85000});
-   await p.waitForFunction(()=>window.ringfighterGame?.store.current()&&window.app?.engine.coach?.anatomy&&window.fighterPad&&window.GameModes,null,{timeout:90000});
+   await p.waitForFunction(()=>window.ringfighterGame?.store.current()&&window.app?.engine?.renderer&&window.fighterPad&&window.GameModes,null,{timeout:90000});
+   // This seeded fixture invokes the story beat directly instead of entering Adventure.
+   assert.ok(await p.evaluate(()=>app.engine.ensureTrainingBoxer()),'initialize the seeded fight fixture on demand');
+   await p.waitForFunction(()=>!!window.app?.engine?.coach?.anatomy,null,{timeout:90000});
    const shown=await p.evaluate(()=>{
       const g=ringfighterGame,store=g.store,id=StoryFlow.state(store.game(),1).current.id;
       if(id!=='first_brick')return id;
@@ -79,6 +82,7 @@ function read(probe){
      console.error(variant,'start diagnostics',await p.evaluate(()=>({run:AdventureOldTown.run?.id,target:app.engine.targetMode,route:!!document.querySelector('#sfBeat'),venue:ringfighterGame.store.game().venue,playing:app.engine.isPlaying,pad:fighterPad.shown,dialogs:[...document.querySelectorAll('dialog[open]')].map(x=>x.className)})));throw err;
    });
    console.log(variant,'actual match ready');
+   if (variant==='after') assert.equal(await p.locator('#advGoal .adv-goal-quit').count(),0,'First Brick has no map-exit button');
    await p.evaluate(()=>fighterPad.paint(true));
    // Skip only the optional camera intro. Headless software forfeits too much
    // of the transient tutorial if we wait for its dropped render frames.
