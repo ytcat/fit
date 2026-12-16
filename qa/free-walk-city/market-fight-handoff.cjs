@@ -196,6 +196,11 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
     }));
     throw new Error('Natural Market film did not reach Fang: '+JSON.stringify({playback,errors}),{cause:error});
   }
+  const goal=p.locator('#storyFightHud #advGoal');
+  await goal.waitFor({state:'visible'});
+  assert.match(await goal.locator('.adv-goal-text').innerText(),/The robber/i,'Fang still has the player objective');
+  assert.equal(await goal.locator('.adv-goal-quit').count(),0,'the live Fang objective must not mount a map exit');
+  console.log('Fang objective visible without the map-exit shortcut');
   if(naturalIntro)console.log('Natural Market film reached native Fang bout',Date.now()-introAt,'ms');
   if(process.argv.includes('--authored-wolf')||missingWolf){
     const look=await p.evaluate(()=>{

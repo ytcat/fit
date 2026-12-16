@@ -140,7 +140,12 @@
     p.stool.visible=p.bottle.visible=false;this.root.add(p.stool,p.bucket,p.bottle);this.props[actor]=p;}
    this.towelMaterials={lion:towelMat('#b4302c'),rabbit:towelMat('#2f5fa8')};this.layout();
    // Build the story rigs ahead of the first break (not at the bell).
-   if(view.match.rounds>1&&typeof setTimeout==='function')setTimeout(()=>{try{this.cornermen();}catch(x){console.warn('corner break',x);}},0);
+   this.prewarmTimer=null;
+   if(view.match.rounds>1&&typeof setTimeout==='function')this.prewarmTimer=setTimeout(()=>{
+    this.prewarmTimer=null;
+    if(this.disposed)return;
+    try{this.cornermen();}catch(x){console.warn('corner break',x);}
+   },0);
   }
   get ringless(){const v=this.view;return (!!v.gymFight&&!v.gymFight.ring)||!!v.ringless||v.ring?.visible===false;}
   /** Corner geometry in the cast frame for both fighters; the cornerman works from the rope side away from the camera. */
@@ -395,7 +400,9 @@
     if(!best||score<best.score)best={score,a};}
    return {lx:mid.x,ly:.8,lz:mid.z,angle:best.a,dist,cy};
   }
-  dispose(){this.end();this.root.traverse(o=>{if(o.isMesh){o.geometry.dispose();for(const m of [].concat(o.material)){m.map?.dispose();m.dispose();}}});this.root.parent?.remove(this.root);}
+  dispose(){if(this.disposed)return;this.disposed=true;
+   if(this.prewarmTimer!==null){clearTimeout(this.prewarmTimer);this.prewarmTimer=null;}
+   this.end();this.root.traverse(o=>{if(o.isMesh){o.geometry.dispose();for(const m of [].concat(o.material)){m.map?.dispose();m.dispose();}}});this.root.parent?.remove(this.root);}
  }
  window.FightCorner={create:view=>new CornerBreak(view),CornerBreak,TIMELINE:T,STATES,NOMINAL,nominal,stateAt,SEAT,CORNERS};
 })();

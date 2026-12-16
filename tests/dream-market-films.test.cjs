@@ -114,6 +114,14 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     });
     for (const id of ['dream_arrival','dream_gym_talk','first_brick','clean_gym','night_shadow','night_bag']) assert.ok(await p.evaluate(async id => AdventureOldTown.devSkip(__ctx,id,true,__ctx.store.current().id),id),'seed '+id);
     await p.waitForTimeout(800); await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); AdventureOldTown.closeBeat(); });
+    // This fixture asserts the authored cut's timing. Wait for the real cast
+    // in setup so a slow runner cannot silently select the shorter stock cut.
+    // market-fight-handoff.cjs independently covers cold entry and missing assets.
+    const cast = await p.evaluate(async () => {
+      await Promise.all([HazelModel.ready(60000), FangModel.ready(60000)]);
+      return { hazel: HazelModel.state(), fang: FangModel.state() };
+    });
+    assert.deepEqual(cast, { hazel:'ready', fang:'ready' }, 'authored Market assets must be ready for the authored timing fixture');
     // beat 5: the apology film plays at its step, in street clothes, mirrored root; Skip ends it and the step is recorded
     await p.evaluate(() => AdventureOldTown.before(__ctx, 'dream_apology'));
     await wait(() => DreamScenes.playing === 'dream_apology' && DreamScenes.debug?.phase === 'play');
@@ -124,6 +132,10 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     console.log('PASS mounted apology');
     // the apology leads straight into the robbery film
     await wait(() => DreamScenes.playing === 'dream_market_robbery' && DreamScenes.debug?.phase === 'play');
+    assert.deepEqual(await p.evaluate(() => {
+      const rigs = DreamScenes.debug.rigs;
+      return { hazel: !!rigs?.hazel?.hazelModel, fang: !!rigs?.fang?.fangModel };
+    }), { hazel:true, fang:true }, 'the actual rendered cut mounts both approved skins');
     assert.equal(await p.evaluate(() => StoryFlow.doneOf(ringfighterGame.store.game(), StoryFlow.find('dream_apology'))), true, 'beat 5 recorded');
     await p.evaluate(() => DreamScenes.seek(7)); await p.waitForTimeout(1500);
     const snatch = await p.evaluate(() => { const f = StoryCast.rig('fang', app.engine), hb = StoryCast.market.handbag(StoryCast.rig('hazel', app.engine)); let o = hb, inFang = false; while (o) { if (o === f.root) inFang = true; o = o.parent; } return { inFang, scale: f.root.scale.toArray(), wear: f.castWear }; });

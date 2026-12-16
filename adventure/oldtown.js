@@ -1566,16 +1566,15 @@
     const goal = mk('div', 'adv-goal'); goal.id = 'advGoal'; goal.dir = 'ltr'; goal.setAttribute('role', 'status');
     const txt = mk('span', 'adv-goal-text');
     txt.dir = 'auto'; goal.append(txt);
-    const quit = s.id === 'first_brick' ? null : btn('×', () => abort(), 'adv-goal-quit');
-    if (quit) goal.append(quit);
-    else goal.classList.add('adv-goal-no-quit');
+    // This HUD only labels a live story bout. Exiting is a deliberate menu
+    // action, not a tap beside the objective (which previously sent players to the map).
+    goal.classList.add('adv-goal-no-quit');
     const active=run,dev=devSkipButton(s.id,{allowed:()=>run===active&&!active?.ended&&!active?.fightDone});if(dev){dev.classList.add('sf-dev-live');goal.append(dev);}
     let current = '';
     function refresh() {
       if (current === lang()) return;
       current = lang(); goal.lang = current;
       txt.textContent = `${T(s.title)} · ${goalLine(s).split(': ').slice(1).join(': ')}`;
-      if (quit) { quit.title = W().quit; quit.setAttribute('aria-label', W().quit); }
     }
     refresh();
     // The fight UI creates its health stack before a bout. Keep the normal
@@ -1643,16 +1642,21 @@
     const r = run; if (!r || r.ended || view !== r.view) return; r.ended = true; removeRunHud(r);
     const won = view.match.result.winner === view.careerEntry.species, d = r.def, ctx = r.ctx, pin = CH[1].pin, firstBrick = r.id === 'first_brick';
     // The first Brick fight records either outcome; the others only a win (a loss can be retried).
-    const market=r.id==='market_robber';
+    const market=r.id==='market_robber', docksRetry=r.id==='docks_fight'&&FWalk()?.storyArrived?.(r.id);
     if(market)window.gotrBoot?.checkpoint?.('market');
-    if(r.id==='docks_fight')window.gotrBoot?.checkpoint?.(null);
+    // A loss (or an unsuccessful result save) leaves an arrived player at
+    // the Docks. Keep the reload checkpoint until a saved victory takes over.
+    if(r.id==='docks_fight')window.gotrBoot?.checkpoint?.(docksRetry&&!won?'docks-entry':null);
     const firstVictory=!!victoryFilms[r.id]&&won&&!A().dreamDone(ctx.store.game(),r.id);
     if(firstVictory){
       markVictoryFilm(r.profileId,r.id,true);
       window.gotrBoot?.checkpoint?.(victoryFilms[r.id].checkpoint);
     }
     const res = d.any || won ? await recordStory(ctx, r.id, won ? 'won' : 'lost') : null;
-    if(firstVictory&&!res?.ok)markVictoryFilm(r.profileId,r.id,false);
+    if(firstVictory&&!res?.ok){
+      markVictoryFilm(r.profileId,r.id,false);
+      if(docksRetry&&currentBout(r))window.gotrBoot?.checkpoint?.('docks-entry');
+    }
     if (!currentBout(r)) return;
     if (res?.ok && res.coins) toast(fill(W().coins, { n: res.coins }), 'coin');
     pendingAfter = true; const at = { ok: d.any ? !!res?.ok : won && !!res?.ok, won, coins: res?.ok ? res.coins : 0 };

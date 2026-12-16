@@ -70,7 +70,7 @@
   <script src="./boxing-fight.js?v=20261215DEV22244"></script>
   <script src="./fight-referee.js?v=20261213PATCHREF1"></script>
   <script src="./fight-arena.js?v=20261215DEV22244"></script>
-  <script src="./fight-corner.js?v=20261125v198"></script>
+  <script src="./fight-corner.js?v=20261217DEV22246"></script>
   <script src="./training-gear.js?v=2026110801"></script>
   <script src="./career-drills.js?v=20261210CONTROLREVIEW"></script>
   <script src="./game-world.js?v=2026111112"></script>
@@ -92,7 +92,7 @@
   <script src="./career-progress.js?v=20261201DevMissionTools3"></script>
   <script src="./game-presentation.js?v=20261130rd205"></script>
   <script src="./approved-fight-audio.js?v=20261206FANGAUDIO22232"></script>
-  <script src="./fight-ui.js?v=20261215DEV22244" defer></script>
+  <script src="./fight-ui.js?v=20261217DEV22246" defer></script>
   <script src="./training-controls.js?v=20261213TRAINMANUAL1" defer></script>
   <script src="./character-roster.js?v=2026110607"></script>
   <script src="./glossary.js?v=20261123lang"></script>
@@ -101,7 +101,7 @@
   <script src="./occlusion-guard.js?v=2026111302"></script>
   <script src="./club-world.js?v=20261123lang"></script>
   <link rel="stylesheet" href="./club-interface.css?v=20261124lang" />
-  <script src="./version.js?v=20261215DEV22245"></script>
+  <script src="./version.js?v=20261217DEV22246"></script>
   <script src="./club-interface.js?v=20261124lang" defer></script>
   <link rel="stylesheet" href="./ringfighter-controls.css?v=2026111012" />
   <script src="./ringfighter-controls.js?v=20261213TRAINMANUAL1" defer></script>
@@ -198,7 +198,7 @@
   <script src="./adventure/story/mop-game.js?v=20261206grip" defer></script>
   <script src="./adventure/story-flow.js?v=20261212BRUNODELIVERY22240" defer></script>
   <script src="./adventure/story/rourke-combat-visual.js?v=20261211CH1INTEGRATED1" defer></script>
-  <script src="./adventure/oldtown.js?v=20261215MARKETRECOVERY2" defer></script>
+  <script src="./adventure/oldtown.js?v=20261217DEV22246" defer></script>
   <script src="./adventure/free-walk/free-walk-core.js?v=20261211CH1INTEGRATED1" defer></script>
   <script src="./adventure/free-walk/free-walk-look.js?v=20261202VISUAL2204" defer></script>
   <script src="./adventure/free-walk/city-storefronts.js?v=20261211CH1INTEGRATED1" defer></script>
@@ -255,7 +255,7 @@
       background: linear-gradient(to bottom, var(--gr-stage-top), var(--gr-stage-bottom));
     }
   </style>
-  <link rel="stylesheet" href="./journal-book.css?v=20261213PATCH22242">
+  <link rel="stylesheet" href="./journal-book.css?v=20261217DEV22246">
   <link rel="stylesheet" href="./skip-visual.css?v=20261211DEV22237BOOK">
 </head>
 <body class="text-slate-100 flex flex-col h-full w-full justify-between overflow-hidden">
@@ -974,9 +974,9 @@
         const wall = this.clock.getDelta(), delta = this.framePace ? this.framePace(arguments[0], wall) : wall;
         if(window.ringfighterGame?.isModalOpen)this.isPlaying=false;
         if(document.hidden)return;
-        // Home and Bruno's stockroom cover the main game canvas. The stockroom owns its own
-        // renderer; drawing the hidden fighter would compete with carton taps and animations.
-        if(document.querySelector?.('dialog.first-menu[open],dialog.gym-delivery[open]'))return;
+        // Do not render the previous scene behind Home, the stockroom, or a
+        // busy fight chooser. Closing the chooser restores the ordinary draw.
+        if(document.querySelector?.('dialog.first-menu[open],dialog.gym-delivery[open],dialog[data-fight-preparing="true"][open]'))return;
         // The welcome name card covers the game: keep the last frame instead of re-rendering ~0.5 M triangles behind it every
         // frame (it starved taps on slow devices; PR #38 Chromium touch gate, story-clean-gym). Rendering resumes when it closes.
         if(this.lastRenderStamp&&document.querySelector?.('dialog.career-welcome[open]'))return;
