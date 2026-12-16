@@ -48,7 +48,7 @@ function read(probe){
     args:['--no-sandbox','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--renderer-process-limit=1']});
   for(const variant of modes){
    const p=await browser.newPage({viewport:{width:393,height:852},deviceScaleFactor:1,hasTouch:true,isMobile:true,serviceWorkers:'block'}),errors=[];
-   p.on('pageerror',e=>{errors.push(e.message);console.warn(variant,'page error:',e.message);});
+   p.on('pageerror',e=>{errors.push(e.message);console.warn(variant,'page error:',e.stack||e.message);});
    p.on('console',m=>{if(m.type()==='warning'&&m.text().startsWith('adventure'))console.warn(variant,m.text());});
    if(variant==='before')for(const f of files){
      const body=execFileSync('git',['show',base+':'+f],{encoding:'utf8'});
@@ -59,7 +59,10 @@ function read(probe){
       localStorage.setItem(key,value);localStorage.setItem('shadowbox-language','en');localStorage.setItem('gotr.adv.nointro','1');
    },{key:store.key,value:mem.get(store.key)});
    await p.goto('http://127.0.0.1:'+s.address().port+'/?gfx=low&brickHUD=1',{waitUntil:'domcontentloaded',timeout:85000});
-   await p.waitForFunction(()=>window.ringfighterGame?.store.current()&&window.app?.engine.coach?.anatomy&&window.fighterPad&&window.GameModes,null,{timeout:90000});
+   await p.waitForFunction(()=>window.ringfighterGame?.store.current()&&window.app?.engine?.renderer&&window.fighterPad&&window.GameModes,null,{timeout:90000});
+   // This seeded fixture invokes the story beat directly instead of entering Adventure.
+   assert.ok(await p.evaluate(()=>app.engine.ensureTrainingBoxer()),'initialize the seeded fight fixture on demand');
+   await p.waitForFunction(()=>!!window.app?.engine?.coach?.anatomy,null,{timeout:90000});
    const shown=await p.evaluate(()=>{
       const g=ringfighterGame,store=g.store,id=StoryFlow.state(store.game(),1).current.id;
       if(id!=='first_brick')return id;
@@ -79,6 +82,7 @@ function read(probe){
      console.error(variant,'start diagnostics',await p.evaluate(()=>({run:AdventureOldTown.run?.id,target:app.engine.targetMode,route:!!document.querySelector('#sfBeat'),venue:ringfighterGame.store.game().venue,playing:app.engine.isPlaying,pad:fighterPad.shown,dialogs:[...document.querySelectorAll('dialog[open]')].map(x=>x.className)})));throw err;
    });
    console.log(variant,'actual match ready');
+   if (variant==='after') assert.equal(await p.locator('#advGoal .adv-goal-quit').count(),0,'First Brick has no map-exit button');
    await p.evaluate(()=>fighterPad.paint(true));
    // Skip only the optional camera intro. Headless software forfeits too much
    // of the transient tutorial if we wait for its dropped render frames.
@@ -106,6 +110,7 @@ function read(probe){
      await p.close();continue;
    }
    assert.deepEqual(start.hit,[]);
+   assert.equal(await p.locator('#advGoal .adv-goal-quit').count(),0,'no immediate map exit during First Brick');
    const guard=await p.locator('#fighterPad [data-dir=up]').boundingBox(),session=await p.context().newCDPSession(p);
    assert.ok(guard&&start.data.high?.hit&&start.data.low?.hit,'both directional guards are visible and tappable');
    const logAt=await p.evaluate(()=>fighterPad.log.length);
@@ -127,7 +132,7 @@ function read(probe){
      const upper=tip.data.round.b[1]+tip.data.round.b[3];
      assert.ok(tip.data.objective.b[1]>upper+2,'goal starts below actual clock');
      assert.ok(tip.data.guide.b[1]>=tip.data.objective.b[1]+tip.data.objective.b[3]+1,'guide lives on a different row');
-     assert.ok(['options','station','auto','high','low','left','right','jab','cross','hook','uppercut'].every(key=>tip.data[key]?.hit),'all controls remain hit-testable');
+     assert.ok(['auto','high','low','left','right','jab','cross','hook','uppercut'].every(key=>tip.data[key]?.hit),'all controls remain hit-testable');
      assert.ok(tip.data.guide.b[0]+tip.data.guide.b[2]<tip.data.auto.b[0]-2);
      if((w===393&&lang==='he')||(w===375&&lang==='ru'))await shot(`after-${lang}-${w}x${h}-guide`);
      // Drive the real presentation at an exact last-seconds state, with no
@@ -135,36 +140,29 @@ function read(probe){
      const end=await p.evaluate(read,{countdown:true});
      assert.deepEqual(end.hit,[]);
      assert.equal(end.kind,'countdown');assert.equal(end.data.guide,null);
-     for(const k of ['objective','round','auto','station','options','band'])
+     for(const k of ['objective','round','auto','band'])
        assert.deepEqual(end.data[k].b,tip.data[k].b,k+' does not move when the tutorial is replaced by the countdown');
      if(w===375&&lang==='ru')await shot('after-ru-375x667-countdown',false);
      rows.push({lang,w,h,tip,end});
    }
    await p.setViewportSize({width:393,height:852});
    const live=await p.evaluate(read,{lang:'en'});
-   await p.locator('#playBtn').tap({timeout:35000});
-   await p.locator('.fight-paused:not([hidden])').waitFor({state:'visible',timeout:12000});
-   const paused=await p.evaluate(read);
-   assert.ok(!paused.data.guide&&paused.data.objective&&paused.data.clock,'pause hides only transient guidance');
-   assert.deepEqual(paused.data.objective.b,live.data.objective.b);
-   await p.locator('.fight-paused:not([hidden])').tap({timeout:35000});
-   await p.waitForFunction(()=>app.engine.isPlaying);
-   await p.evaluate(()=>fighterPad.guardTip(true));
-   await p.locator('#gameModes .gm-fab').tap({timeout:35000});
-   await p.locator('dialog.game-player-options[open]').waitFor({state:'visible',timeout:12000});
-   const options=await p.evaluate(read);
-   assert.ok(!options.data.guide&&options.data.objective&&options.data.clock,'Options hides only transient guidance');
-   assert.deepEqual(options.data.objective.b,live.data.objective.b);
-   await p.locator('dialog.game-player-options[open] [data-option=resume]').tap({timeout:35000});
-   await p.waitForFunction(()=>app.engine.isPlaying&&!document.querySelector('dialog.game-player-options[open]'));
-   await p.locator('#advGoal .adv-goal-quit').tap({timeout:35000});
-   await p.waitForFunction(()=>!AdventureOldTown.run&&!document.querySelector('#storyFightHud'),null,{timeout:25000});
+   assert.equal(live.data.pause,null,'Pause is not a live fight control');
+   assert.equal(live.data.station,null,'Station settings stay out of the bout');
+   assert.equal(live.data.options,null,'The overflow menu stays out of the bout');
+   // Use the real menu exit, which stops the fight engine as well as
+   // removing its story HUD. Calling leave() alone leaves the view ticking.
+   const profile=await p.evaluate(()=>ringfighterGame.store.current().id);
+   assert.ok(await p.evaluate(()=>GameMainMenu.options()),'open the production player menu');
+   await p.locator('dialog.game-player-options [data-option=home]').tap({timeout:25000});
+   await p.waitForFunction(()=>!AdventureOldTown.run&&!document.querySelector('#storyFightHud')&&app.engine.targetMode!=='fight'&&!!document.querySelector('dialog.first-menu[open]'),null,{timeout:25000});
+   assert.equal(await p.evaluate(()=>ringfighterGame.store.current().id),profile,'leaving does not replace the saved profile');
    const normal=await p.evaluate(()=>({tools:document.getElementById('gameModes').parentElement===document.body,
      guide:document.querySelector('.fp-guard-tip').parentElement.id,announcement:document.querySelector('.bout-announcement').parentElement.id}));
    assert.deepEqual(normal,{tools:true,guide:'stageContainer',announcement:'stageContainer'});
    assert.deepEqual(errors,[]);
-   fs.writeFileSync(path.join(out,'after.json'),JSON.stringify({start,realGuard,rows,pause:paused,options,normal,errors},null,2)+'\n');
-   console.log('PASS actual First Brick objective button, real high-guard touch, 9 mobile language/layout pairs, countdown, pause/options and real goal dismiss');
+   fs.writeFileSync(path.join(out,'after.json'),JSON.stringify({start,realGuard,rows,live,normal,errors},null,2)+'\n');
+   console.log('PASS actual First Brick objective button, real high-guard touch, 9 mobile language/layout pairs, countdown, hidden secondary controls and HUD cleanup on leaving');
    await p.close();
   }
  }finally{await browser?.close();s.close();}

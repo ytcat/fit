@@ -11,9 +11,13 @@
 (() => {
   const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
   const rng = seed => { let a = seed >>> 0; return () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a / 4294967296; }; };
+  const BAG_POWER = .48;
   const J = 'jab', C = 'cross', H = 'hook', U = 'uppercut', SL = 'slip', D = 'duck', HG = 'high_guard', LG = 'body_guard';
   // Early Chapter 1 teaches every basic punch in short, single-input calls.
   // Later Chapter 1 keeps its defenses and progressively longer sequences.
+  // The default lead uppercut lands at ~46 on the actual manual heavy bag.
+  // Keep lower-energy contacts below the drill mark without changing impact physics.
+  const bagPowerMark = move => move === U ? .45 : BAG_POWER;
   const singles = Object.freeze([J,C,H,U].map(m=>Object.freeze([m])));
   const DRILLS = Object.freeze({
     shadow: { time: 40, intro: true, rhythm: {base:1.42,squeeze:.10}, stages: [singles] },
@@ -49,9 +53,9 @@
       this.last = seq; this.calls++;
       this.call = { seq, at: 0, start: this.t, end: this.t + this.window(seq.length), wait: null };
     }
-    end(ok, why) {
+    end(ok, why, contactPower) {
       if (ok) { this.value++; this.streak++; this.best = Math.max(this.best, this.streak); } else { this.misses++; this.streak = 0; }
-      this.flash = { ok, why: why || null, t: this.t, seq: this.call.seq }; this.call = null; this.next = this.t + (ok || why !== 'wrong' ? this.r.rest : this.r.penalty);
+      this.flash = { ok, why: why || null, contactPower, t: this.t, seq: this.call.seq }; this.call = null; this.next = this.t + (ok || why !== 'wrong' ? this.r.rest : this.r.penalty);
     }
     /** A move the player made (a name from moveOf). Returns 'hit' | 'done' | 'wrong' | 'ignored'. */
     input(move) {
@@ -64,10 +68,20 @@
     }
     /** The station reported a hit at the power mark (heavy bag). */
     power() { const c = this.call; if (c && c.wait != null) this.end(true); }
+    /** Only the prompted player's punch landing on the actual heavy bag can resolve a pending call. */
+    bagContact(hit, power) {
+      const c = this.call;
+      if (this.kind !== 'bag' || !c || c.wait == null || this.t > c.wait ||
+          hit?.actor !== 'lion' || hit?.receiver !== 'heavy' || hit?.kind !== 'bag' ||
+          moveOf(hit.move) !== c.seq.at(-1) || !(power > 0)) return false;
+      const mark = bagPowerMark(c.seq.at(-1));
+      this.end(power >= mark, power < mark ? 'soft' : null, power);
+      return true;
+    }
     step(dt) {
       if (this.done || !(dt > 0)) return this; this.t += Math.min(dt, .1);
       const c = this.call;
-      if (c) { if (c.wait != null ? this.t > c.wait : this.t > c.end) this.end(false, c.wait != null ? 'soft' : 'late'); }
+      if (c) { if (c.wait != null ? this.t > c.wait : this.t > c.end) this.end(false, c.wait != null ? 'no-contact' : 'late'); }
       else if (this.t >= this.next && this.t < this.time - .4) this.deal();
       if (this.t >= this.time && !this.call) this.done = true;
       return this;
@@ -78,6 +92,6 @@
         seq: c ? c.seq : null, at: c ? c.at : 0, waiting: !!(c && c.wait != null), share: c ? clamp((c.end - this.t) / (c.end - c.start)) : 0, flash: this.flash && this.t - this.flash.t < .7 ? this.flash : null, done: this.done };
     }
   }
-  const api = { DRILLS, RULES, CallDrill, moveOf, MOVES: Object.freeze([J,C,H,U,SL,D,HG,LG]) };
+  const api = { bagPowerMark, DRILLS, RULES, CallDrill, moveOf, MOVES: Object.freeze([J,C,H,U,SL,D,HG,LG]) };
   if (typeof module !== 'undefined') module.exports = api; else window.CallCore = api;
 })();

@@ -162,8 +162,8 @@ body:has(dialog.sf-gym-clean-hud[open]) :is(#gameModes,#fightResults,#stageConta
   pointer-events:none!important;
 }
 
-/* On recovery the shared stage has not loaded the docks yet. Do not show the gym. */
-body dialog.sf-docks-prompt{background:#141d24}
+/* Venue recovery: do not show the previous gym canvas under the chooser. */
+body dialog:is(.sf-docks-prompt,[data-market-prompt]){background:#141d24}
 
 /* Development mission skip: an explicit text action, distinct from film Skip or Close. */
 .sf-dev-skip{box-sizing:border-box;min-height:44px;max-width:100%;padding:5px 10px;border:1px solid #e5bb68;border-radius:999px;background:#262119;color:#ffe3a2;font:700 12px/1.15 system-ui,sans-serif;cursor:pointer;pointer-events:auto;text-align:center}

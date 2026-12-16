@@ -1332,10 +1332,21 @@
   }
   // the street fight: Fang takes the Opponent slot in his fight clothes (tank top, bare fists); back in the jacket afterwards
   const baseOpponent = SC.asOpponent;
-  SC.asOpponent = (engine, id) => {
+  SC.asOpponent = (engine, id, options) => {
     const restore = baseOpponent(engine, id); if (id !== 'fang') return restore;
-    const c = SC.rig(id, engine); wear(c, 'fight'); if (fileOf('fang').state !== 'ready') loadHead('fang'); // a failed head download is tried again
-    return () => { restore(); wear(c, 'jacket'); };
+    const c = SC.rig(id, engine), model = window.FangModel;
+    wear(c, 'fight');
+    // Only attach an already prepared surface. A late download must not
+    // replace a fighter mid-round or affect a subsequent scene.
+    if (options?.authoredWolf && c && model?.state() === 'ready') {
+      try { model.attach(c); }
+      catch (error) { model.off(c); console.warn('Market opponent model unavailable', error); }
+    }
+    if (!c?.fangModel && fileOf('fang').state !== 'ready') loadHead('fang');
+    return () => {
+      try { if (options?.authoredWolf) model?.off(c); }
+      finally { restore(); wear(c, 'jacket'); }
+    };
   };
   SC.market = { ids: Object.keys(DEFS), barehanded: ['fang'], handbag: rig => rig?.castProps?.handbag || null, wear, jacketOff, settle, version: 3,
     head: headApi('fang'), heads: { fang: headApi('fang'), hazel: headApi('hazel'), bruno: headApi('bruno'), brick: headApi('brick') } };

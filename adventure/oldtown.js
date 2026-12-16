@@ -9,7 +9,6 @@
   // Coach-called bag combos: the last punch must land clean. The pad alternates the hands; with the v1.89 punch paths a clean jab
   // lands 0.51-0.61 and a cross ~0.67 (measured in the night training); 0.48 accepts either and rejects glancing hits on the
   // swinging bag (0.2-0.45).
-  const CALL_POWER = .48;
   const copy = {
     en: { startStory: 'Start the story ▶', startCh: 'Start ▶', cont: 'Continue story ▶ {t}', goTo: 'Go to {c} ▶', step: 'Step {n} of 5', recap: 'Story so far', chWord: 'Chapter', chDone: 'Chapter {n} complete', goal1: "Earn your place in Bruno's gym and beat Brick.", goal2: "Win the street's respect and beat King Hyena.",  challenge: 'Challenge {b} ▶', challengeNeed: 'Challenge {b} (Level {n} needed · you are Level {l}) ▶', fightB: 'Fight {b}', nextCh: '{c} unlocked ▶',  journal: 'Story journal', jEmpty: 'No story lines seen yet.', beat: 'Story beat',  next: 'Next mission: {t} ▶', retry: 'Retry for ★★★', map: 'Old Town map', brickGo: 'Challenge Brick ▶', brickNeed: 'Challenge Brick (Level {n} needed · you are Level {l}) ▶', market: 'Market Row unlocked ▶', xp: '+{n} XP', coins: '+{n} ◈',  coach: 'Coach Bruno, bear', missions: "Coach Bruno's missions", stars: 'stars', goal: '3 stars', best: 'Best', start: 'Start', replay: 'Replay', soon: 'Coming soon', type: { training: 'Training', funny: 'Funny', help: 'Help' }, boss: 'Boss', fl: 'Fighter Level', entry: 'Entry Level', chance: 'Chance', fight: 'Fight Brick', won: 'Beaten', warnT: 'Big difference: low chance to win', warnGo: 'Fight anyway', warnBack: 'Train first', locked: 'Locked. Reach Level {n} to challenge Brick.', quit: 'Quit mission', back: 'Back to Old Town', again: 'Try again', rematch: 'Rematch', result: 'Result', newStars: '+{n} stars', noStars: 'No new stars', measured: 'Measured', level: 'Fighter Level {a} → {b}', stat: { power: 'Power', speed: 'Speed', stamina: 'Stamina' }, none: 'Not enough yet for a star. Try again.', bossWin: 'You beat Brick!', bossLoss: 'Brick won this one. Losing costs nothing.', open: 'Market Row is open.', err: 'Could not save the result: ', noStart: 'This activity could not start right now.', mission: 'Mission' },
     he: { startStory: 'להתחיל את הסיפור ◀', startCh: 'להתחיל ◀', cont: 'להמשיך בסיפור ◀ {t}', goTo: 'ללכת אל {c} ◀', step: 'שלב {n} מתוך 5', recap: 'עד כה בסיפור', chWord: 'פרק', chDone: 'פרק {n} הושלם', goal1: 'הרוויחו את מקומכם באולם של ברונו ונצחו את בריק.', goal2: 'זכו בכבוד הרחוב ונצחו את מלך הצבועים.',  challenge: 'לאתגר את {b} ◀', challengeNeed: 'לאתגר את {b} (נדרשת רמה {n} · אתם ברמה {l}) ◀', fightB: 'להילחם ב{b}', nextCh: '{c} נפתח ◀',  journal: 'יומן הסיפור', jEmpty: 'עוד לא נראו שורות סיפור.', beat: 'שלב בסיפור',  next: 'המשימה הבאה: {t} ◀', retry: 'שוב ל-★★★', map: 'מפת העיר העתיקה', brickGo: 'לאתגר את בריק ◀', brickNeed: 'לאתגר את בריק (נדרשת רמה {n} · אתם ברמה {l}) ◀', market: 'שדרת השוק נפתחה ◀', xp: '+{n} ניסיון', coins: '+{n} ◈',  coach: 'המאמן ברונו, דוב', missions: 'המשימות של המאמן ברונו', stars: 'כוכבים', goal: '3 כוכבים', best: 'שיא', start: 'התחלה', replay: 'שוב', soon: 'בקרוב', type: { training: 'אימון', funny: 'מצחיק', help: 'עזרה' }, boss: 'בוס', fl: 'רמת לוחם', entry: 'רמת כניסה', chance: 'סיכוי', fight: 'להילחם בבריק', won: 'ניצחתם', warnT: 'פער גדול: סיכוי נמוך לנצח', warnGo: 'להילחם בכל זאת', warnBack: 'קודם להתאמן', locked: 'נעול. הגיעו לרמה {n} כדי לאתגר את בריק.', quit: 'יציאה מהמשימה', back: 'חזרה לעיר העתיקה', again: 'עוד פעם', rematch: 'קרב חוזר', result: 'תוצאה', newStars: '+{n} כוכבים', noStars: 'אין כוכבים חדשים', measured: 'נמדד', level: 'רמת לוחם {a} ← {b}', stat: { power: 'כוח', speed: 'מהירות', stamina: 'סיבולת' }, none: 'עדיין לא מספיק לכוכב. נסו שוב.', bossWin: 'ניצחתם את בריק!', bossLoss: 'בריק ניצח הפעם. הפסד לא עולה כלום.', open: 'שדרת השוק פתוחה.', err: 'לא ניתן לשמור את התוצאה: ', noStart: 'לא ניתן להתחיל את הפעילות כרגע.', mission: 'משימה' },
@@ -71,7 +70,7 @@
     clean_gym: { kind: 'scene', scene: 'clean_gym' }, // GOTR-0099 side job A: delivery in Bruno's Gym; legacy scene remains available
     // Coach-called combos (owner 2026-11-22, adventure/story/call-core.js): the player's real presses must follow the call in order and in time
     night_shadow: { kind: 'training', mode: 'none', duration: 40, calls: 'shadow' },
-    night_bag: { kind: 'training', mode: 'heavy', duration: 45, calls: 'bag', after: 'dream_bag_break', imp: (r, h) => { const p = window.PowerMeter?.power(h, 'heavy'); if (playerOn() && p != null && p >= CALL_POWER && h.actor === 'lion') r.caller?.power(); } },
+    night_bag: { kind: 'training', mode: 'heavy', duration: 45, calls: 'bag', after: 'dream_bag_break', imp: (r, h) => { const p = window.PowerMeter?.power(h, 'heavy'); if (playerOn()) r.caller?.bagContact(h, p); } },
     dream_apology: { kind: 'film', scene: 'dream_apology' }, // GOTR-0096: the morning in the gym (market-core.js); chains into the market
     market_robber: { kind: 'story_fight', venue: 'street', cast: 'fang', after: 'dream_market_reward', rounds: 1, roundSeconds: 45, restSeconds: 0, opponent: L('Fang', 'פאנג', 'Фанг'), foe: { power: 1.05, tempo: 1.02, skill: .02 } },
     buy_heavy_bag: { kind: 'buy', item: 'heavy_bag', film: 'dream_otto_shop' }, // the purchase is confirmed inside the film (GOTR-0096)
@@ -144,7 +143,8 @@
   const BAG_CALL = {
     guide: L('One clean hit at {mark}+ power', 'פגיעה נקייה אחת בעוצמה {mark} ומעלה', 'Одно чистое попадание, сила от {mark}'),
     waiting: L('Checking the hit…', 'בודקים את הפגיעה…', 'Проверяем попадание…'),
-    short: L('Hit must reach {mark}', 'הפגיעה צריכה להגיע ל־{mark}', 'Попадание: нужно {mark}')
+    short: L('Hit landed: {actual}/{mark} power', 'פגעת בשק: {actual}/{mark} עוצמה', 'Удар попал: сила {actual}/{mark}'),
+    missed: L('No clean bag contact', 'לא נרשמה פגיעה נקייה בשק', 'Чистого попадания по мешку нет')
   };
   function paintCalls() {
     const r = run, host = window.app?.engine?.stage; let box = document.getElementById('advCalls');
@@ -165,8 +165,8 @@
       const bar = mk('div', 'adv-calls-bar'), fill = mk('i'); fill.style.width = share; bar.append(fill); box.append(row, bar);
     } else if (v.flash) box.append(mk('div', 'adv-calls-flash ' + (v.flash.ok ? 'ok' : 'bad'), v.flash.ok ? '✓' : '✕'));
     if (v.power) {
-      const status = v.waiting ? 'waiting' : v.flash?.why === 'soft' ? 'short' : 'guide';
-      const note = mk('p', 'adv-bag-call-note', fill(T(BAG_CALL[status]), { mark: Math.round(CALL_POWER * 100) }));
+      const status = v.waiting ? 'waiting' : v.flash?.why === 'soft' ? 'short' : v.flash?.why === 'no-contact' ? 'missed' : 'guide';
+      const note = mk('p', 'adv-bag-call-note', fill(T(BAG_CALL[status]), { mark: Math.round(window.CallCore.bagPowerMark((v.seq || v.flash?.seq)?.at(-1)) * 100), actual: Math.floor((v.flash?.contactPower ?? 0) * 100) }));
       note.dir = 'auto'; note.dataset.state = status; box.append(note);
     }
   }
@@ -497,8 +497,9 @@
   function beat(o) {
     closeBeat();
     const gym = o.inGym || o.inShop ? mk('dialog',o.inShop ? 'sf-gym-result sf-otto-counter' : 'sf-gym-result') : null;
-    if (gym && (o.gymPrompt || o.firstBrickResult || o.docksPrompt)) gym.classList.add('sf-gym-clean-hud');
+    if (gym && (o.gymPrompt || o.firstBrickResult || o.docksPrompt || o.marketPrompt)) gym.classList.add('sf-gym-clean-hud');
     if (gym && o.docksPrompt) gym.classList.add('sf-docks-prompt');
+    if (gym && o.marketPrompt) gym.dataset.marketPrompt = 'true';
     if (gym && o.gymPrompt) gym.dataset.gymPrompt = o.gymPrompt;
     const host = gym || beatHost(), el = mk('div', 'sf-beat'); el.id = 'sfBeat'; el.dir = document.documentElement.dir || 'ltr'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
     const top = mk('div', 'sf-beat-top'), foot = mk('div', 'sf-beat-foot');
@@ -515,7 +516,7 @@
     foot.append(row); el.append(top, foot); host.append(el);
     document.querySelector('.adv-card.open')?.classList.remove('open');
     if(gym){
-      gym.setAttribute('aria-label',o.inShop || o.docksPrompt ? o.title : T(L("Bruno's gym","המכון של ברונו","Зал Бруно")));
+      gym.setAttribute('aria-label',o.inShop || o.docksPrompt || o.marketPrompt ? o.title : T(L("Bruno's gym","המכון של ברונו","Зал Бруно")));
       gym.addEventListener('cancel',ev=>ev.preventDefault());
       document.body.append(gym);gym.showModal();
     }
@@ -730,11 +731,26 @@
     }
     return false;
   }
+  // This is playback bookkeeping only, scoped to the current career and tab.
+  function marketFilmState(profile, value) {
+    if(!profile)return null;
+    try {
+      const key='gotr.market-film.'+profile;
+      if(value)sessionStorage.setItem(key,value);
+      return sessionStorage.getItem(key);
+    } catch { return null; }
+  }
   function resumeMarketEntry() {
     if(!FWalk()?.marketArrived?.() || window.StoryScenes?.playing)return false;
     const ctx=gameCtx();
-    // The story has not recorded a win. Resume at the existing interactive
-    // fight prompt instead of re-entering the heavyweight film or moving the save.
+    // Only a known pre-frame interruption qualifies for one automatic replay.
+    // Existing saves without this evidence, a played film, or repeated
+    // interruptions get the recoverable chooser instead of a reload loop.
+    const profile=ctx?.store.current()?.id;
+    if(marketFilmState(profile)==='pending'){
+      marketFilmState(profile,'retrying');
+      if(before(ctx,'market_robber',{walked:true,retryMarket:true}))return true;
+    }
     return before(ctx,'market_robber',{walked:true,missingFilm:true});
   }
   function resumeOttoEntry(recovery=false) {
@@ -909,11 +925,16 @@
       }
       if(!marketPrelude&&!bagPrelude&&!rematchPrelude&&!lateVenuePrelude&&id!=='night_shadow')mark(sc);
       if(heading&&!heading.mark())return;
-      if(marketPrelude)window.gotrBoot?.checkpoint?.('market-entry');
+      if(marketPrelude){
+        marketFilmState(profile,o.retryMarket?'retrying':'pending');
+        window.gotrBoot?.checkpoint?.('market-entry');
+      }
       if(bagPrelude&&FWalk()?.storyArrived?.(id))window.gotrBoot?.checkpoint?.('bag-entry');
       if(lateVenuePrelude&&FWalk()?.storyArrived?.(id))window.gotrBoot?.checkpoint?.(id==='docks_fight'?'docks-entry':'advanced-entry');
-      S.play(sc,{chapterHeading:heading?.text,outcome: SF().firstBrick(g) || undefined,onDone:result=>{
+      S.play(sc,{chapterHeading:heading?.text,outcome: SF().firstBrick(g) || undefined,
+        onFirstFrame:marketPrelude?()=>marketFilmState(profile,'shown'):undefined,onDone:result=>{
         if(result?.replaced||!profile||rg()?.store.current()?.id!==profile)return;
+        if(marketPrelude)marketFilmState(profile,result?.error?'failed':'settled');
         if((marketPrelude||lateVenuePrelude)&&result?.error){
           // If the cinematic renderer cannot start, show the story lines
           // and an explicit Fight button instead of silently auto-starting.
@@ -956,8 +977,13 @@
     const gymPrompt = (['first_brick','night_bag','clean_gym','bag_drill','fight_prep'].includes(id)||rematchPrelude) && !FWalk()?.playing &&
       beatHost() === window.app?.engine?.stage ? id : null;
     const docksPrompt = id==='docks_fight'&&!FWalk()?.playing;
+    const marketPrompt = marketPrelude && !sc && !FWalk()?.playing;
+    const retryMarketFilm = marketPrompt && S?.sceneIds?.includes(s.scene)
+      ? [[T(L('Watch market scene ▶','לצפות בסצנת השוק ◀','Смотреть сцену на рынке ▶')), () => {
+        if(ctx.store.current()?.id===profile)before(ctx,id,{walked:true,chapterShown:true});
+      }]] : [];
     beat({ kicker: kickerOf(g, s), title: T(s.title), lines, info: [goalLine(s), standLine(s)], mission:id,
-      inGym:!!gymPrompt||docksPrompt, gymPrompt, docksPrompt, buttons: [[label, go, true], ...again, [o.brickRecovery||rematchPrelude?T(L('Main menu','תפריט ראשי','Главное меню')):FW().back, () => { if(o.brickRecovery||rematchPrelude){if(rematchPrelude)leave();window.gotrBoot?.adventure?.(null);window.GameMainMenu?.show?.();} }]] });
+      inGym:!!gymPrompt||docksPrompt||marketPrompt, gymPrompt, docksPrompt, marketPrompt, buttons: [[label, go, true], ...retryMarketFilm, ...again, [o.brickRecovery||rematchPrelude?T(L('Main menu','תפריט ראשי','Главное меню')):FW().back, () => { if(o.brickRecovery||rematchPrelude){if(rematchPrelude)leave();window.gotrBoot?.adventure?.(null);window.GameMainMenu?.show?.();} }]] });
     return true;
   }
   // Records a story event (film, talk, story fight, purchase) in the save. Returns the action result.
@@ -1523,11 +1549,11 @@
   // ---- GOTR-0078 story fights: first fight vs Brick (a loss advances the story), the street fight, the Docks ----
   // Brick's look comes from agent/dream-1 (StoryCast.asOpponent); without it the partner fights under Brick's name and strength.
   // GOTR-0096: Fang the same way in the market street fight (bare hands, cast-market.js); the ringless venue dresses the Fighter.
-  function castBrick(r, who = 'brick') {
+  function castBrick(r, who = 'brick', options) {
     const e = window.app.engine, C = window.StoryCast;
     if(who==='brick')window.BrickVisual?.prepare();
     try { if (C?.outfit && e.coach) C.outfit(e.coach, 'kit'); } catch (x) { console.warn('adventure', x); }
-    try { r.restore = typeof C?.asOpponent === 'function' && (who === 'brick' || C.ids?.includes(who)) ? C.asOpponent(e, who) || null : null; } catch (x) { r.restore = null; console.warn('adventure', x); }
+    try { r.restore = typeof C?.asOpponent === 'function' && (who === 'brick' || C.ids?.includes(who)) ? C.asOpponent(e, who, options) || null : null; } catch (x) { r.restore = null; console.warn('adventure', x); }
   }
   function syncStoryFightHud() {
     window.fighterPad?.placeGuardTip?.();
@@ -1538,15 +1564,18 @@
     const stage = window.app?.engine?.stage || document.body;
     const health = stage.querySelector('#fightHealth');
     const goal = mk('div', 'adv-goal'); goal.id = 'advGoal'; goal.dir = 'ltr'; goal.setAttribute('role', 'status');
-    const txt = mk('span', 'adv-goal-text'), quit = btn('×', () => abort(), 'adv-goal-quit');
-    txt.dir = 'auto'; goal.append(txt, quit);
+    const txt = mk('span', 'adv-goal-text');
+    txt.dir = 'auto'; goal.append(txt);
+    const quit = s.id === 'first_brick' ? null : btn('×', () => abort(), 'adv-goal-quit');
+    if (quit) goal.append(quit);
+    else goal.classList.add('adv-goal-no-quit');
     const active=run,dev=devSkipButton(s.id,{allowed:()=>run===active&&!active?.ended&&!active?.fightDone});if(dev){dev.classList.add('sf-dev-live');goal.append(dev);}
     let current = '';
     function refresh() {
       if (current === lang()) return;
       current = lang(); goal.lang = current;
       txt.textContent = `${T(s.title)} · ${goalLine(s).split(': ').slice(1).join(': ')}`;
-      quit.title = W().quit; quit.setAttribute('aria-label', W().quit);
+      if (quit) { quit.title = W().quit; quit.setAttribute('aria-label', W().quit); }
     }
     refresh();
     // The fight UI creates its health stack before a bout. Keep the normal
@@ -1565,6 +1594,11 @@
     // It recovers the prompt, never a win or a partly played round.
     if(docks&&FWalk()?.storyArrived?.(id))window.gotrBoot?.checkpoint?.('docks-entry');
     let rourkeAsset=docks?window.RourkeCombatVisual?.prepare():null;
+    // The authored wolf is normally warm from the robbery. A resumed bout can
+    // enter cold; overlap the request with venue loading and keep the stock fallback.
+    const wolf=id==='market_robber'?window.FangModel:null;
+    const wolfReady=wolf?.state()==='loading'||wolf?.state()==='idle';
+    if(wolfReady)wolf.load()?.catch(()=>{});
     cleanup(); closeBeat();
     const r=run={ id, def: d, ctx, profileId: ctx.store.current()?.id, ended: false, mission: { titles: s.title, metric: 'wins' }, value: 0, target: 1 };
     hook();
@@ -1583,9 +1617,16 @@
       finally{clearTimeout(timer);}
       if(!currentBout(r))return;
     }
+    if(wolfReady&&wolf.state()==='loading'){
+      let timer;
+      try{await Promise.race([wolf.load(),new Promise(resolve=>{timer=setTimeout(resolve,2800);})]);}
+      catch(x){console.warn('Market opponent model unavailable',x);}
+      finally{clearTimeout(timer);}
+      if(!currentBout(r))return;
+    }
     const previousView=e.arena?.fightView;
     try {
-      if (d.brick || d.cast) castBrick(r, d.cast || 'brick');
+      if (d.brick || d.cast) castBrick(r, d.cast || 'brick', { authoredWolf: wolf?.state()==='ready' });
       ctx.startFight({ preset: 'quick', rounds: d.rounds, roundSeconds: d.roundSeconds, restSeconds: d.restSeconds, ...(id === 'first_brick' ? { scriptFirstBrick: true } : {}), ...(d.place ? { place: d.place } : {}) }); // place 'gym': on the gym floor, Bruno referees
     } catch (x) { console.warn('adventure', x); }
     if(!currentBout(r))return;

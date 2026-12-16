@@ -159,12 +159,15 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     await checkJacket(3, 'jacket', 'seeking back puts the jacket on');
     await checkJacket(jacketDone + .35, 'fight', 'jumping over the jacket beat still takes it off');
     console.log('PASS robbery and jacket');
+    // The approved wolf is warm from the film; the separate missing-asset
+    // Market handoff case checks the stock-rig fallback.
+    await wait(() => window.FangModel?.state() === 'ready');
     // the film ends -> the street fight with Fang (ringless street, bare hands)
     await p.evaluate(t => DreamScenes.seek(t), rob.duration - .12);
     await wait(() => !DreamScenes.playing && AdventureOldTown.run?.id === 'market_robber' && app.engine.arena?.fightView);
     await p.waitForTimeout(2500);
-    const fight = await p.evaluate(() => { const v = app.engine.arena.fightView, f = StoryCast.rig('fang', app.engine), foe = Object.values(v.coaches || {}).includes(f); return { foe, newFilmModel:!!f.fangModel, venue: ringfighterGame.store.game()?.venue || null, ringless: !!v.ringless, ring: v.ring?.visible, fangGloves: !!f.gloveMeshes?.L?.visible, fighter: StoryCast.outfitOf(app.engine.coach), name: v.careerEntry?.opponentName }; });
-    assert.ok(fight.foe, 'Fang is the Opponent'); assert.equal(fight.newFilmModel,false,'film model is detached from the old street-bout rig'); assert.equal(fight.name, 'Fang'); assert.equal(fight.fangGloves, false, 'bare hands');
+    const fight = await p.evaluate(() => { const v = app.engine.arena.fightView, f = StoryCast.rig('fang', app.engine), foe = Object.values(v.coaches || {}).includes(f); return { foe, approvedWolf:!!f.fangModel && f.fangModel.scene.parent===f.root, stockHidden:f.skin.layers.mask===(1<<31), wear:f.castWear, venue: ringfighterGame.store.game()?.venue || null, ringless: !!v.ringless, ring: v.ring?.visible, fangGloves: !!f.gloveMeshes?.L?.visible, fighter: StoryCast.outfitOf(app.engine.coach), name: v.careerEntry?.opponentName }; });
+    assert.ok(fight.foe, 'Fang is the Opponent'); assert.equal(fight.approvedWolf,true,'the approved Wolf belongs to the real opponent rig'); assert.equal(fight.stockHidden,true,'the stock body is not drawn underneath'); assert.equal(fight.wear,'fight','Fang wears his fight clothes'); assert.equal(fight.name, 'Fang'); assert.equal(fight.fangGloves, false, 'bare hands');
     assert.ok(fight.ringless && fight.ring === false, 'no ring in the street: ' + JSON.stringify(fight)); assert.equal(fight.fighter, 'street', 'street clothes in the street fight');
     console.log('PASS Market to street bout');
     // a win: the reward film plays, the coins are exactly the bag's price; Fang is handed back in his jacket

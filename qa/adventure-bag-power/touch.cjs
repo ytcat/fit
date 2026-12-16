@@ -40,7 +40,7 @@ const {CareerStore}=require('../../career-progress.js');
    });
    await p.goto((link||'http://127.0.0.1:'+server.address().port)+'/?gfx=low',{waitUntil:'domcontentloaded',timeout:70000});
    const until=(fn,arg,timeout=80000)=>p.waitForFunction(fn,arg,{timeout,polling:80});
-   await until(()=>window.app?.engine?.coach?.anatomy&&window.FreeWalkTown&&window.ringfighterGame?.store?.current());
+   await until(()=>window.app?.engine?.renderer&&window.FreeWalkTown&&window.ringfighterGame?.store?.current());
    if(render)await p.evaluate(()=>{const build=FreeWalkTown.build;FreeWalkTown.build=(...a)=>{const t=build(...a);t.ready=async fn=>{fn?.(1);return true;};return t;};});
    p.setDefaultTimeout(45000);
    await p.locator('.first-menu [data-entry=adventure]').tap();
@@ -76,7 +76,7 @@ const {CareerStore}=require('../../career-progress.js');
     multiScored=multiScored||s.natural;
     if(!beforeMode&&s.note){
      states.add(s.noteState);labels.add(s.note);
-     if(s.noteState!=='waiting')assert.match(s.note,/48/);
+     if(!['waiting','missed'].includes(s.noteState))assert.match(s.note,(s.v.seq||s.v.flash?.seq)?.at(-1)==='uppercut'?/45/:/48/);
     }
     if(s.v.seq){
      assert.equal(s.chips.length,s.v.seq.length+(beforeMode?1:0));
@@ -101,7 +101,7 @@ const {CareerStore}=require('../../career-progress.js');
    console.log(lang,'calls',results.v.value,'actual contact',JSON.stringify(results.contacts));
    assert.ok(results.v.value>=2,'two combos scored through the real phone pad, got '+results.v.value);
    if(multi)assert.ok(multiScored,'a multi-punch call scored on the actual final move’s contact');
-   assert.ok(results.contacts.some(h=>h.power>=.48&&h.after>h.before&&h.waiting),'a scoring impulse came from the genuine bag contact callback');
+   assert.ok(results.contacts.some(h=>h.power>=(h.seq?.at(-1)==='uppercut'?.45:.48)&&h.after>h.before&&h.waiting),'a scoring impulse came from the genuine bag contact callback');
    assert.ok(results.pad.some(a=>a.source==='pad')&&!results.hasPowerButton&&controls.length);
    assert.deepEqual(errs,[]);
    reports.push({lang,labels:[...labels],states:[...states],...results});await p.close();

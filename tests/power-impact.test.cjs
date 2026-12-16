@@ -2,7 +2,7 @@
 // a heavy target coasting. These are animation-model parameters, not force claims.
 const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
 global.THREE=require('../assets/vendor/three.min.js');global.window=global;global.document={createElement:()=>({getContext:()=>new Proxy({},{get:(_,key)=>key==='createImageData'?((w,h)=>({data:new Uint8ClampedArray(w*h*4)})):()=>{}})})};
-for(const f of ['boxing-routines.js','boxing-coach-v2.js','contact-response.js','training-arena.js'])vm.runInThisContext(fs.readFileSync(f,'utf8'));
+for(const f of ['boxing-routines.js','boxing-coach-v2.js','contact-response.js','training-arena.js','boxing-input.js'])vm.runInThisContext(fs.readFileSync(f,'utf8'));
 const V=(...x)=>new THREE.Vector3(...x),point=V(0,-.94,-.235),normal=V(0,0,-1),velocity=V(0,0,6);
 const light=new HangingBag({mass:45}),heavy=new HangingBag();
 const first=light.impact(point,normal,velocity,5.5),second=heavy.impact(point,normal,velocity,5.5);
@@ -36,3 +36,25 @@ arena.setTarget('heavy');arena.models.heavy.position.z+=3;let missed=0;
 for(let i=0;i<=120;i++){const m=arena.update(i/120,'cross','one_two');missed+=m.contacts.length;assert.equal(m.loads.length,0);}
 assert.equal(missed,0);assert.ok(arena.springs.heavy.position.length()<1e-12,'an out-of-range punch must not animate a fake impact');
 console.log('PASS committed full-body timing, one-shot effective-mass impulse, quick release, heavy coasting and misses');
+
+// Check the shipped manual button action and actual station impact, not a mocked impulse.
+const {CallDrill}=require('../adventure/story/call-core.js'),{power}=require('../power-meter.js');
+arena.setTarget('none'); arena.setTarget('heavy'); e.targetMode='heavy';
+e.player=new BoxingInput(e); e.player.setEnabled(true);
+arena.update(0,'uppercut','one_two'); arena.update(1/120,'uppercut','one_two');
+const drill=new CallDrill('bag'); drill.deck=[['uppercut']];
+while (!drill.view().seq) drill.step(.01);
+assert.equal(e.player.press('uppercut'),true);
+assert.equal(drill.input('uppercut'),'hit');
+const contactScores=[];
+for(let i=2;i<=120;i++){
+ const {contacts}=arena.update(i/120,'uppercut','one_two');
+ for(const h of contacts) if(h.receiver==='heavy'){
+  const p=power(h,'heavy'); contactScores.push(p); drill.bagContact(h,p);
+ }
+ drill.step(1/120);
+}
+assert.equal(contactScores.length,1);
+assert.ok(contactScores[0]>=.45&&contactScores[0]<.48,JSON.stringify(contactScores));
+assert.equal(drill.value,1,'default lead uppercut no longer fails at the old 48 power floor');
+console.log('PASS actual manual Uppercut, real heavy contact and drill credit', contactScores);

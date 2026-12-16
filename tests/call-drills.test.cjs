@@ -30,7 +30,7 @@ assert.ok(C.DRILLS.mitts.stages.flat().some(s => s.includes('slip')) && C.DRILLS
 // rules: wrong move breaks with a penalty pause; the heavy bag needs the power hit; a call can time out
 { const d = new C.CallDrill('shadow'); while (!d.view().seq) d.step(.01); const v = d.view(); assert.strictEqual(d.input(C.MOVES.find(m => m !== v.seq[0])), 'wrong'); assert.strictEqual(d.misses, 1); const t0 = d.t; while (!d.view().seq) d.step(.01); assert.ok(d.t - t0 >= C.RULES.penalty - .02); }
 { const d = new C.CallDrill('bag'); while (!d.view().seq) d.step(.01); for (const mv of d.view().seq) d.input(mv); assert.ok(d.view().waiting && d.value === 0, 'waits for the power hit'); d.power(); assert.strictEqual(d.value, 1); }
-{ const d = new C.CallDrill('bag'); while (!d.view().seq) d.step(.01); for (const mv of d.view().seq) d.input(mv); for (let i = 0; i < 120; i++) d.step(.01); assert.strictEqual(d.value, 0, 'a soft finish does not count'); assert.strictEqual(d.flash?.why, 'soft'); }
+{ const d = new C.CallDrill('bag'); while (!d.view().seq) d.step(.01); for (const mv of d.view().seq) d.input(mv); for (let i = 0; i < 120; i++) d.step(.01); assert.strictEqual(d.value, 0, 'without a contact the finish does not count'); assert.strictEqual(d.flash?.why, 'no-contact'); }
 { const d = new C.CallDrill('mitts'); while (!d.view().seq) d.step(.01); for (let i = 0; i < 500 && d.view().seq; i++) d.step(.01); assert.strictEqual(d.misses, 1, 'too slow'); }
 // input mapping (boxing-input.js ids, fighter-pad.js buttons)
 assert.deepStrictEqual(['jab', 'cross', 'hook', 'rear_hook', 'uppercut', 'rear_uppercut', 'slip_left', 'slip_right', 'roll', 'guard', 'step_left'].map(C.moveOf), ['jab', 'cross', 'hook', 'hook', 'uppercut', 'uppercut', 'slip', 'slip', 'duck', null, null]);
@@ -41,9 +41,10 @@ assert.match(town, /if \(r\.caller\) \{ r\.caller\.step\(dt\); r\.value = Math\.
 assert.ok(html.indexOf('call-core.js') > 0 && html.indexOf('call-core.js') < html.indexOf('oldtown.js'));
 // The visible power cue explains the existing contact threshold; it is not
 // a separate move. Timer changes must update just the real call's bar.
-assert.match(town, /const CALL_POWER = \.48;/);
-assert.match(town, /p >= CALL_POWER && h\.actor === 'lion'\) r\.caller\?\.power\(\)/);
-assert.match(town, /mark: Math\.round\(CALL_POWER \* 100\)/);
+assert.equal(C.bagPowerMark('uppercut'), .45);
+for (const move of ['jab','cross','hook']) assert.equal(C.bagPowerMark(move), .48);
+assert.match(town, /if \(playerOn\(\)\) r\.caller\?\.bagContact\(h, p\)/);
+assert.match(town, /mark: Math\.round\(window\.CallCore\.bagPowerMark\(/);
 assert.match(town, /mk\('p', 'adv-bag-call-note'/);
 assert.doesNotMatch(town, /adv-call-power|L\('Power!'/);
 assert.match(town, /if \(fill && fill\.style\.width !== share\) fill\.style\.width = share/);
@@ -95,3 +96,30 @@ assert.match(town,/night_bag: L\(`.*clean single punches/);
 assert.match(town,/night_bag:.*after: 'dream_bag_break'/);
 assert.match(town,/morning_prep:.*calls: 'mitts'/);
 console.log('call-drills: ok');
+
+const {power}=require('../power-meter.js');
+const readyUppercut=()=>{const d=new C.CallDrill('bag');d.deck=[['uppercut']];while(!d.view().seq)d.step(.01);assert.equal(d.input('uppercut'),'hit');return d;};
+const hit={actor:'lion',receiver:'heavy',kind:'bag',move:'uppercut',impulse:.46*110};
+{
+ const d=readyUppercut();
+ for(const wrong of [{...hit,move:'hook'},{...hit,receiver:'dummy'},{...hit,kind:'body'},{...hit,actor:'rabbit'}]) {
+  assert.equal(d.bagContact(wrong, .90),false);
+  assert.equal(d.view().waiting,true);
+ }
+ assert.equal(d.bagContact(hit,power(hit,'heavy')),true);
+ assert.equal(Math.round(d.flash.contactPower*100),46);
+ assert.equal(d.value,1,'a normal lead uppercut at 46 scores');
+}
+for(const move of ['uppercut','rear_uppercut']) {
+ const d=readyUppercut(), good={...hit,move,impulse:.48*110};
+ assert.equal(d.bagContact(good,power(good,'heavy')),true);
+ assert.equal(d.value,1);
+ assert.equal(d.bagContact(good,power(good,'heavy')),false,'no duplicate score');
+}
+
+{
+ const d=readyUppercut(), weak={...hit,impulse:.32*110};
+ assert.equal(d.bagContact(weak,power(weak,'heavy')),true);
+ assert.equal(d.flash.why,'soft');
+ assert.equal(d.value,0,'a weak registering contact remains a miss');
+}
