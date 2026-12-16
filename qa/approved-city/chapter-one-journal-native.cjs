@@ -22,7 +22,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await page.addInitScript(data=>{for(const[k,v]of data)if(localStorage.getItem(k)===null)localStorage.setItem(k,v);},[...data]);
   const url='http://127.0.0.1:'+s.address().port+'/?gfx=low', wait=(fn,arg)=>page.waitForFunction(fn,arg,{timeout:120000,polling:125});
   const enter=async()=>{
-   await wait(()=>window.FreeWalk&&window.app?.engine?.coach?.anatomy&&window.CityMystery);
+   await wait(()=>window.FreeWalk&&window.app?.engine?.renderer&&window.CityMystery);
    if(process.env.GOTR_SNAPSHOT_ONLY==='1')await page.evaluate(()=>{
     const build=FreeWalkTown.build;FreeWalkTown.build=(...a)=>{const t=build(...a);t.ready=async()=>true;return t;};
     app.engine.renderer.render=()=>{};app.engine.renderer.compile=()=>{};
@@ -91,7 +91,21 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await collect('medal');
   await collect('trophy');
   await collect('trophy_tag');
-  await move('trophy_end');await tap('[data-cm-inspect="trophy_end"]');
+  await move('trophy_end');
+  const cityPosition=()=>page.evaluate(()=>{const f=FreeWalk.snapshot();return [f.s.x,f.s.z,f.mapOpen];});
+  const casePosition=await cityPosition();
+  await tap('[data-cm-inspect="trophy_end"]');
+  const close=page.locator('[data-cm-panel][data-cm-view=case] [data-cm-close]');
+  const corner=await close.evaluate(button=>{
+   const outer=button.closest('[data-cm-panel]').getBoundingClientRect(),target=button.getBoundingClientRect();
+   return {top:target.top-outer.top,right:outer.right-target.right,width:target.width,height:target.height,glyph:getComputedStyle(button,'::after').content};
+  });
+  assert.ok(corner.top<=18&&corner.right<=18&&corner.width>=44&&corner.height>=44&&corner.glyph==='"×"',JSON.stringify(corner));
+  await close.tap();
+  await page.locator('[data-cm-panel]').waitFor({state:'hidden',timeout:3500});
+  assert.deepEqual(await cityPosition(),casePosition,'closing the evidence case keeps the player on the same street and does not open the map');
+  await tap('[data-cm-inspect="trophy_end"]');
+  console.log('PASS real city evidence × closes from the journal corner without moving the player');
   await tap('[data-cm-answer="0"]');
   assert.ok((await page.locator('.cm-feedback').textContent()).trim(),'wrong answer has feedback');
   assert.equal(await page.locator('[data-cm-clue=trophy_end]').count(),0,'wrong answer does not record');

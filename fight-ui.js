@@ -44,12 +44,17 @@
     starting=true;
     const buttons=Array.from(grid.querySelectorAll('button'));
     for(const b of buttons)b.disabled=true;
+    preparation.textContent=({en:'Preparing the ring…',he:'מכינים את הזירה…',ru:'Готовим ринг…'})[app.lang]||'Preparing the ring…';
+    d.dataset.fightPreparing='true';
+    // Let the status paint even when the required fighters are already cached.
+    // The next frame can still do synchronous arena construction.
+    if(window.requestAnimationFrame&&!document.hidden){
+      await new Promise(resolve=>window.requestAnimationFrame(()=>window.requestAnimationFrame(resolve)));
+    }
+    if(!d.open||!d.isConnected)return;
     loadApproved();
     const refereeReady=window.RhinoReferee?.prepareModel();
     const fightersReady=e.ensureTrainingBoxer?.();
-    if(!(e.coach&&e.arena)||refereeReady&&!window.RhinoReferee.MODEL.prepared){
-     preparation.textContent=({en:'Preparing the ring…',he:'מכינים את הזירה…',ru:'Готовим ринг…'})[app.lang]||'Preparing the ring…';
-    }
     let timer;
     const settleReferee=refereeReady&&!window.RhinoReferee.MODEL.prepared
       ?Promise.race([refereeReady,new Promise(resolve=>{timer=setTimeout(resolve,3500);})]):Promise.resolve();
@@ -57,6 +62,7 @@
     if(!d.open||!d.isConnected)return;
     if(!e.coach||!e.arena){
       starting=false;
+      delete d.dataset.fightPreparing;
       preparation.textContent=({en:'The fighter did not load. Choose a bout to retry.',he:'המתאגרף לא נטען. בחרו קרב לניסיון נוסף.',ru:'Боксёр не загрузился. Выберите бой, чтобы повторить.'})[app.lang]||'The fighter did not load. Choose a bout to retry.';
       for(const b of buttons)b.disabled=false;
       return;
