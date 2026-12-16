@@ -22,7 +22,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await page.addInitScript(data=>{for(const[k,v]of data)if(localStorage.getItem(k)===null)localStorage.setItem(k,v);},[...data]);
   const url='http://127.0.0.1:'+s.address().port+'/?gfx=low', wait=(fn,arg)=>page.waitForFunction(fn,arg,{timeout:120000,polling:125});
   const enter=async()=>{
-   await wait(()=>window.FreeWalk&&window.app?.engine?.coach?.anatomy&&window.CityMystery);
+   await wait(()=>window.FreeWalk&&window.app?.engine?.renderer&&window.CityMystery);
    if(process.env.GOTR_SNAPSHOT_ONLY==='1')await page.evaluate(()=>{
     const build=FreeWalkTown.build;FreeWalkTown.build=(...a)=>{const t=build(...a);t.ready=async()=>true;return t;};
     app.engine.renderer.render=()=>{};app.engine.renderer.compile=()=>{};
