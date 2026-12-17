@@ -17,6 +17,11 @@
   he:{six:['40 שניות','2 סיבובים של 20 שניות · 10 שניות מנוחה'],standalone90:['90 שניות · מומלץ','3 סיבובים של 30 שניות · 15 שניות מנוחה'],standalone180:['3 דקות','3 סיבובים של 60 שניות · 20 שניות מנוחה']},
   ru:{six:['40 секунд','2 раунда по 20 секунд · перерыв 10 секунд'],standalone90:['90 секунд · Рекомендуем','3 раунда по 30 секунд · перерывы по 15 секунд'],standalone180:['3 минуты','3 раунда по 60 секунд · перерывы по 20 секунд']}
  };
+ const finisherRule={
+  en:n=>`When your opponent drops to ${n}% health or less, Super Punch can light up. Tap it and follow the onscreen combo. If the final punch misses or is blocked, the fight continues.`,
+  he:n=>`כשליריב נשארים ${n}% חיים או פחות, כפתור Super Punch יכול להידלק. לחצו עליו ובצעו את הרצף שמופיע על המסך. אם המכה האחרונה מחטיאה או נחסמת, הקרב ממשיך.`,
+  ru:n=>`Когда у соперника остаётся ${n}% здоровья или меньше, может загореться кнопка Super Punch. Нажмите её и повторите серию с экрана. При промахе или блоке последнего удара бой продолжится.`
+ };
  const clock=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
  function boot(){
   const app=window.app;if(!app)return;const e=app.engine,w=()=>words[app.lang]||words.en,make=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls||'';if(text)n.textContent=text;return n;};
@@ -87,7 +92,14 @@
     const b=make('button','routine-choice'),[title,detail]=copy[preset]||[w().quickfight,w().quickhelp];b.type='button';b.dataset.fightPreset=preset;
     b.append(make('strong','',title),make('span','',detail));b.onclick=()=>start(preset);grid.append(b);
    }
-   d.append(grid,preparation);
+   d.append(grid);
+   const threshold=window.BoxingFight?.standaloneFinisherHealth;
+   if(!debug&&Number.isFinite(threshold)){
+    const rule=make('p','fight-note fight-finisher-rule',(finisherRule[app.lang]||finisherRule.en)(threshold));
+    rule.dir='auto';
+    d.append(rule);
+   }
+   d.append(preparation);
   }
   const labels=view=>window.GameIdentity?.labels(view)||w();
   function detail(view=e.arena?.fightView){

@@ -290,7 +290,7 @@ const UI={
  trophyNumber:L('Trophy No. 184','גביע מס׳ 184','Кубок № 184'),
  emptyStand:L('The stand is empty','המעמד נמצא ריק','Подставка пуста'),
  clues:L('Clues','רמזים','Улики'),index:L('Index','תוכן','Указатель'),notes:L('Notes','הערות','Заметки'),
- swipe:L('Swipe to turn the page','החליקו כדי לדפדף','Листай жестом'),pages:L('Clue pages','דפי רמזים','Страницы улик'),
+ prevPage:L('Previous page','העמוד הקודם','Предыдущая страница'),nextPage:L('Next page','העמוד הבא','Следующая страница'),pages:L('Clue pages','דפי רמזים','Страницы улик'),
  theoryHint:L('Write down what you suspect. Only facts you’ve checked belong on clue pages.','כאן אפשר לרשום השערות. בדפי הרמזים מופיעות רק עובדות שבדקתם.','Запиши свои догадки. На страницах улик остаются только проверенные факты.'),
  evidence:L('Compare the evidence','השוואת הראיות','Сверить улики'),wrong:L('That conclusion is not supported. Try again.','הראיות לא תומכות במסקנה. אפשר לנסות שוב.','Улики не подтверждают вывод. Попробуйте ещё раз.'),
  resume:L('Case closed','החקירה הושלמה','Дело закрыто'),recorded:L('Observation recorded','התצפית נשמרה','Наблюдение записано'),ack:L('Record evidence and close case','לשמור את הראיה ולסגור את התיק','Записать улику и закрыть дело'),
@@ -658,7 +658,15 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
   if(book.view==='clue'){
    const foot=node('nav','cm-book-foot');foot.setAttribute('aria-label',tr(UI.pages));
    const count=node('span','cm-book-count',String(book.index+1).padStart(2,'0')+' / '+String(book.ids.length).padStart(2,'0'));count.dir='ltr';count.setAttribute('aria-live','polite');
-   foot.append(count);if(book.ids.length>1)foot.append(node('span','cm-book-swipe-hint',tr(UI.swipe)));
+   if(book.ids.length>1){
+    const pageButton=(direction,glyph,label)=>{
+     const control=button(glyph,()=>turnPage(direction,'page-'+direction),'page-turn',direction);
+     control.setAttribute('aria-label',tr(label));
+     control.disabled=!book[direction];
+     return control;
+    };
+    foot.append(pageButton('prev','‹',UI.prevPage),count,pageButton('next','›',UI.nextPage));
+   }else foot.append(count);
    panel.append(foot);
    if(turn){
     page.dataset.cmTurn=turn;
@@ -668,7 +676,8 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
     setTimeout(clear,820);
    }
   }
-  const target=focus==='page'?page.querySelector('h3'):focus==='pin'?page.querySelector('[data-cm-pin]'):focus?controls.querySelector(`[data-cm-tab="${focus}"]`):null;
+  const pageDirection=focus==='page-prev'?'prev':focus==='page-next'?'next':'';
+  const target=pageDirection?(panel.querySelector(`[data-cm-page-turn="${pageDirection}"]:not(:disabled)`)||page.querySelector('h3')):focus==='page'?page.querySelector('h3'):focus==='pin'?page.querySelector('[data-cm-pin]'):focus?controls.querySelector(`[data-cm-tab="${focus}"]`):null;
   (target||panel).focus({preventScroll:true});
  }
  function turnPage(turn,focus=''){

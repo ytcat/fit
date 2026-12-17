@@ -20,6 +20,7 @@ jobs:
           - { case: morning-pads-pending, args: '' }
           - { case: rematch-ready, args: '--after-warmup' }
           - { case: reload-rematch-film, args: '--reload-rematch-film' }
+          - { case: reload-rematch-defeat, args: '--loss' }
           - { case: play-the-warmup, args: '--play-warmup' }
     name: Morning recovery (${{ matrix.case }})
     steps:

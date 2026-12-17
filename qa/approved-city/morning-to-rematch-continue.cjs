@@ -6,8 +6,9 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
  const server=await serve();let browser;
  try{
   browser=await chromium.launch({executablePath:process.env.GOTR_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--enable-unsafe-swiftshader']});
+  const loss=process.argv.includes('--loss'), baseline=process.argv.includes('--baseline');
   const reloadFilm=process.argv.includes('--reload-rematch-film');
- const target=reloadFilm||process.argv.includes('--after-warmup')?'brick':'morning_prep';
+ const target=loss||reloadFilm||process.argv.includes('--after-warmup')?'brick':'morning_prep';
   const p=await browser.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,serviceWorkers:'block'});
   const errors=[];p.on('pageerror',e=>errors.push(e.message));
   const data=new Map(), s=new CareerStore({getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)});
@@ -61,6 +62,42 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await p.waitForFunction(step=>AdventureOldTown.run?.id===step&&(step==='brick'?app.engine.arena?.fightView?.match&&!app.engine.arena.fightView.match.result:app.engine.career.active?.mode==='pads'),target,{timeout:90000,polling:150});
   const after=await save();assert.deepEqual(after,before);assert.deepEqual(errors,[]);
   console.log('PASS real Continue reaches gym activity',target);
+  if(loss){
+   const home=p.locator('dialog.first-menu[open]');
+   const again=p.locator('#sfBeat .sf-beat-main');
+   const handoff=()=>p.evaluate(()=>JSON.parse(sessionStorage.getItem('gotr.adventure.handoff'))?.kind??null);
+   const actualBout=()=>wait(()=>AdventureOldTown.run?.id==='brick'&&AdventureOldTown.run.rematch&&AdventureOldTown.run.view===app.engine.arena?.fightView&&app.engine.arena?.fightView?.careerEntry?.opponentName==='Brick'&&!app.engine.arena.fightView.match.result);
+   await actualBout();
+   assert.equal(await handoff(),'brick-rematch');
+   await p.evaluate(()=>{
+    const e=app.engine,v=e.arena.fightView,m=v.match;
+    m.finish(v.careerEntry.species==='lion'?'rabbit':'lion','KO');
+    m.phaseTime=3.3;e.career.onFight(v);
+   });
+   await wait(()=>document.querySelector('#sfBeat .sf-beat-main')?.textContent?.includes('Retry'));
+   const afterLoss=await save();
+   assert.equal(afterLoss.id,id);assert.equal(afterLoss.plan,'brick');
+   assert.equal(await handoff(),baseline?null:'brick-rematch');
+   await p.reload({waitUntil:'domcontentloaded',timeout:90000});
+   await wait(()=>!!window.app?.engine?.renderer&&!!window.ringfighterGame?.store?.current());
+   await paceSoftware();
+   if(baseline){
+    await home.waitFor({timeout:90000});
+    assert.equal(await again.count(),0);
+    console.log('BASELINE: a real rematch loss clears recovery; same-tab reload lands at Home');
+    await continueSaved();
+   }
+   await again.waitFor({timeout:90000});
+   assert.equal(await home.count(),0);
+   assert.match(await again.textContent(),/Fight/);
+   assert.equal(await p.evaluate(()=>FreeWalk.playing),false);
+   assert.deepEqual(await save(),afterLoss);
+   await again.tap({timeout:30000});await actualBout();
+   assert.equal(await handoff(),'brick-rematch');
+   assert.deepEqual(await save(),afterLoss);
+   console.log('PASS real Brick rematch can restart after defeat/reload; same save and no street detour');
+  }
+
   if(process.argv.includes('--play-warmup')){
    assert.equal(target,'morning_prep');
    const controls={jab:'[data-pad=jab]',cross:'[data-pad=cross]',high_guard:'[data-dir=up]',body_guard:'[data-dir=down]',hook:'[data-pad=hook]',uppercut:'[data-pad=uppercut]',slip:'[data-dir=up]',duck:'[data-dir=down]'};
