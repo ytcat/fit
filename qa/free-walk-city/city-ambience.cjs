@@ -55,7 +55,9 @@ function wav(filename, samples, rate) {
     await page.goto(url,{waitUntil:'domcontentloaded',timeout:80000});
     console.log('App document loaded:',engine);
     const wait=(fn,param=null,to=120000)=>page.waitForFunction(fn,param,{timeout:to,polling:120});
-    await wait(()=>window.CityAmbience && window.app?.engine?.coach?.anatomy && !!document.querySelector('.first-menu[open]'));
+    // Home intentionally defers the training boxer until an actual mode needs it.
+    await wait(()=>window.CityAmbience && window.app?.audio && !!document.querySelector('.first-menu[open]'));
+    assert.equal(await page.evaluate(()=>!!app.engine.coach),false,'Home must not load the training boxer for a city audio test');
     assert.deepEqual(await page.evaluate(()=>[CityAmbience.mixer.snapshot().bed,!!app.audio.ctx]),[null,false]);
     await page.locator('.first-menu [data-entry=adventure]').tap({timeout:60000});console.log('Adventure tapped');
     await page.locator('.first-menu [data-adventure-action=continue]').tap({timeout:60000});console.log('Continue tapped');
