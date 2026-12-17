@@ -59,6 +59,7 @@
   thunder_cross:['hook','jab','uppercut','cross'],
   cyclone_hook:['cross','jab','uppercut','hook']
  };
+ const STANDALONE_FINISH_HEALTH=20;
  const FINISH_HEALTH=15,FINISH_DISTANCE=1.95,FINISH_TIME=4.5,FINISH_PULSE=.42;
  const presets={standalone90:{rounds:3,roundSeconds:30,restSeconds:15},standalone180:{rounds:3,roundSeconds:60,restSeconds:20},three:{rounds:3,roundSeconds:20,restSeconds:20},club:{rounds:2,roundSeconds:20,restSeconds:20},six:{rounds:2,roundSeconds:20,restSeconds:10},title:{rounds:1,roundSeconds:60,restSeconds:10},exhibition:{rounds:2,roundSeconds:20,restSeconds:20},quick:{rounds:1,roundSeconds:20,restSeconds:0}};
  class BoxingFight {
@@ -121,11 +122,11 @@
   finisherState(actor,id){
    const f=this.fighters[actor];if(!f)return null;
    if(this.standaloneFinishers&&actor===this.playerActor&&!this.finisherLab){
-    const op=this.fighters[other(actor)],active=this.phase==='round'&&!this.result&&!op.down&&op.condition>0&&op.condition<=20;
+    const op=this.fighters[other(actor)],active=this.phase==='round'&&!this.result&&!op.down&&op.condition>0&&op.condition<=STANDALONE_FINISH_HEALTH;
     if(!active)return {status:'none',id:null};
     const status=this.finisherChallenge?.actor===actor?'challenge':f.finisher.order?'queued':f.action?.finisher?'active':
      f.down||f.burst.order||f.burst.run||this.time<Math.max(f.dazedUntil||0,f.finisher.retryAt||0)?'busy':'ready';
-    return {status,id:'sunday_punch',threshold:20,opponent:op.condition};
+    return {status,id:'sunday_punch',threshold:STANDALONE_FINISH_HEALTH,opponent:op.condition};
    }
    if(this.finisherLab&&actor===this.playerActor){
     if(!(this.finisherOwned[actor]||[]).includes('sunday_punch'))return {status:'none',id:null};
@@ -167,7 +168,7 @@
   acceptFinisherInput(actor,move){
    const c=this.finisherChallenge,op=this.fighters[other(actor)];
    if(!c||c.actor!==actor||this.phase!=='round'||this.result)return false;
-   if(this.time>=c.deadline||op.down||op.condition>(c.standalone?20:FINISH_HEALTH)||c.standalone&&op.condition<=0){this.cancelFinisherChallenge();return true;}
+   if(this.time>=c.deadline||op.down||op.condition>(c.standalone?STANDALONE_FINISH_HEALTH:FINISH_HEALTH)||c.standalone&&op.condition<=0){this.cancelFinisherChallenge();return true;}
    if(move!==c.sequence[c.index]){this.cancelFinisherChallenge('wrong');return true;}
    c.index++;this.emit('finisher-challenge-step',{actor,id:c.id,step:c.index});
    if(c.index<c.sequence.length)return true;
@@ -193,12 +194,18 @@
   }
   finisherStep(actor){
    const f=this.fighters[actor],order=f.finisher.order;if(!order||this.phase!=='round'||this.result||f.down||this.time<(order.notBefore||0))return false;
-   if(order.standalone){const op=this.fighters[other(actor)];if(actor!==this.playerActor||op.down||op.condition<=0||op.condition>20){f.finisher.order=null;return false;}}
+   if(order.standalone){const op=this.fighters[other(actor)];if(actor!==this.playerActor||op.down||op.condition<=0||op.condition>STANDALONE_FINISH_HEALTH){f.finisher.order=null;return false;}}
    const spec=finishers[order.id];f.finisher.order=null;f.action=null;
    const a=this.attack(actor,spec.move,spec.target);if(!a)return false;
    // A deeper dip and a longer leg drive than the normal Uppercut; tempo and stamina still matter a little.
    a.finisher=spec.id;a.standaloneFinisher=order.standalone===true;a.input='finisher';a.opening=order.opening!==false;a.duration=spec.duration*(1+(1-f.stamina)*.15)/Math.sqrt(f.tempo)*(a.timeScale||1);f.stamina=clamp(f.stamina-spec.stamina);
    this.emit('finisher-start',{actor,id:spec.id,action:a.id,player:actor===this.playerActor});return true;
+  }
+  reportFinisherMiss(actor,action,blocked){
+   if(action.standaloneFinisher&&actor===this.playerActor){
+    this.finisherChallengeFeedback={actor,id:action.finisher,status:blocked?'blocked':'missed',sequence:[],index:0,until:this.time+1.45};
+   }
+   this.emit('finisher-miss',{actor,receiver:other(actor),id:action.finisher,blocked});
   }
   // True while a finisher knockout is still playing out (the result waits; the phase clock is frozen).
   finisherHold(){const r=this.result;return !!(r?.finisher&&!r.finisherSkipped&&this.time-r.finisherTime<finishers[r.finisher].hold);}
@@ -297,7 +304,7 @@
    if(!(dt>0))return;this.time+=dt;if(!this.finisherHold())this.phaseTime+=dt;
    if(this.finisherChallenge){
     const c=this.finisherChallenge,f=this.fighters[c.actor],op=this.fighters[other(c.actor)];
-    if(this.phase!=='round'||this.result||f.down||op.down||this.time>=c.deadline||op.condition>(c.standalone?20:FINISH_HEALTH)||c.standalone&&op.condition<=0)this.cancelFinisherChallenge();
+    if(this.phase!=='round'||this.result||f.down||op.down||this.time>=c.deadline||op.condition>(c.standalone?STANDALONE_FINISH_HEALTH:FINISH_HEALTH)||c.standalone&&op.condition<=0)this.cancelFinisherChallenge();
    }
    if(this.finisherChallengeFeedback&&this.time>=this.finisherChallengeFeedback.until)this.finisherChallengeFeedback=null;
    if(this.phase!=='round'&&this.labPressure){this.labPressure.warnUntil=0;this.labPressure.openUntil=0;}
@@ -343,7 +350,7 @@
    for(const actor of this.order){
     const f=this.fighters[actor];
     if(f.action&&this.time-f.action.start>=f.action.duration+(f.action.contactTime!=null?.045*(f.action.timeScale||1):0)){
-     if(f.action.finisher&&!f.action.recorded)this.emit('finisher-miss',{actor,receiver:other(actor),id:f.action.finisher,blocked:false});
+     if(f.action.finisher&&!f.action.recorded)this.reportFinisherMiss(actor,f.action,false);
      if(f.action.attack&&!f.action.recorded){this.roundStats[actor].missed++;this.totals[actor].missed++;if(this.shortBout)f.shortClean=null;if(f.action.facedDefence){this.roundStats[other(actor)].evaded++;this.totals[other(actor)].evaded++;this.chargeBurst(other(actor),burst.defence);if(this.shortBout)this.fighters[other(actor)].shortDefence=this.time;}this.emit('miss',{actor,action:f.action.id});}
      if(f.action.labPressure&&this.labPressure&&!f.action.labClean)this.labPressure.openUntil=this.time+.46;
      f.last={move:f.action.move,start:f.action.start,end:this.time,attack:!!f.action.attack,burst:f.action.burst||0};f.action=null;f.next=this.time+(f.plan.length&&f.stamina>.30?.045+this.random()*.12:.10+this.random()*.52+(1-f.stamina)*.6)/(f.footwork||1);
@@ -393,7 +400,7 @@
     this.emit('burst-stagger',{actor,receiver,hits:f.burst.run.hits,ends:victim.dazedUntil});
    }
    // GOTR-0088: the finisher landing clean on the head knocks the Opponent out cold (no count). Glove/arm = blocked: Burst is gone.
-   if(a.finisher){event.finisher=a.finisher;if(a.standaloneFinisher&&legal){if(quality>=.70)victim.stun=Math.max(victim.stun,19);}else if(legal&&part==='head'){victim.condition=0;victim.stun=40;this.finisherKO={actor,receiver,id:a.finisher,time:this.time,action:{...a},point,direction};this.emit('finisher-ko',{actor,receiver,id:a.finisher});}else this.emit('finisher-miss',{actor,receiver,id:a.finisher,blocked});}
+   if(a.finisher){event.finisher=a.finisher;if(a.standaloneFinisher&&legal){if(quality>=.70)victim.stun=Math.max(victim.stun,19);}else if(legal&&part==='head'){victim.condition=0;victim.stun=40;this.finisherKO={actor,receiver,id:a.finisher,time:this.time,action:{...a},point,direction};this.emit('finisher-ko',{actor,receiver,id:a.finisher});}else this.reportFinisherMiss(actor,a,blocked);}
    if(legal&&victim.stun>18&&(!a.finisher||a.standaloneFinisher)){if(!victim.pendingDown){victim.pendingDown=true;this.roundStats[receiver].knockdowns++;this.totals[receiver].knockdowns++;}}
    return event;
   }
@@ -425,5 +432,5 @@
   }
   snapshot(){return {finisher:this.result?.finisher?{id:this.result.finisher,hold:this.finisherHold()}:null,phase:this.phase,round:this.round,rounds:this.rounds,remaining:Math.max(0,this.roundSeconds-this.roundTime),restRemaining:Math.max(0,this.restSeconds-this.phaseTime),count:this.phase==='count'?Math.min(8,Math.floor(this.phaseTime/(this.knockdownSeconds/8))+1):0,cardsShown:this.phase==='scoring'?(this.phaseTime<1?0:Math.min(3,Math.floor((this.phaseTime-1)/2.5)+1)):this.phase==='ceremony'?3:0,health:{lion:this.fighters.lion.condition,rabbit:this.fighters.rabbit.condition},result:this.result,totals:this.totals};}
  }
- BoxingFight.presets=presets;BoxingFight.burst=burst;BoxingFight.finishers=finishers;window.BoxingFight=BoxingFight;
+ BoxingFight.presets=presets;BoxingFight.burst=burst;BoxingFight.finishers=finishers;BoxingFight.standaloneFinisherHealth=STANDALONE_FINISH_HEALTH;window.BoxingFight=BoxingFight;
 })();

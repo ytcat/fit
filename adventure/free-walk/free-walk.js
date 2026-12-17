@@ -1533,9 +1533,43 @@
     R.heard.add(next.id);R.thoughtUntil=ms+6600;
     R.showThought(next.id,next.copy);
   }
+  // Prepare the approved film skins during the actual story approach, not
+  // on Home, arbitrary city pins, or the first frame of the robbery.
+  function marketApproachReady(R, ticket) {
+    if (ticket?.step !== 'market_robber' || ticket.target !== 'market_stall' ||
+        R.ticket !== ticket || R.destination !== ticket.target ||
+        run !== R || R.closed || R.lost || R.busy || R.launched || R.opts.arrivalReplay ||
+        R.cityMap || R.shopOpen || R.arcade?.active || R.arcade?.busy ||
+        R.maze?.active || R.maze?.pending || R.pavilionView || R.fairChoiceOpen ||
+        R.mysteryOpen || R.manualFinished || window.DreamScenes?.playing ||
+        navigator.onLine === false || navigator.connection?.saveData || document.hidden ||
+        (R.userNav && (!R.userNav.story || R.userNav.id !== ticket.target || R.userNav.step !== ticket.step))) return false;
+    const at = R.town?.targets?.market_stall;
+    if (!at) return false;
+    const d = Math.hypot(at.x - R.s.x, at.z - R.s.z);
+    return d > Core().ARRIVE && d <= 64;
+  }
+
+  function warmMarketApproach(R) {
+    if (R.marketWarmQueued || R.marketWarmStarted || !(Math.hypot(R.camVX, R.camVZ) >= .25)) return;
+    const ticket = R.ticket;
+    if (!marketApproachReady(R, ticket)) return;
+    R.marketWarmQueued = true;
+    // Never start parsing/fetch work in the street draw callback.
+    setTimeout(() => {
+      R.marketWarmQueued = false;
+      if (!marketApproachReady(R, ticket) || !tickets().still(ticket)) return;
+      R.marketWarmStarted = true;
+      for (const skin of [window.FangModel, window.HazelModel]) {
+        if (skin?.state() === 'idle') skin.load().catch(() => {});
+      }
+    }, 0);
+  }
+
   function guide(ms) {
     run?.updateOtto?.();run?.updateStreetSkip?.();run?.mystery?.tick();
     const R = run, town = R.town, at = R.destination && town.targets[R.destination], C = Core();
+    warmMarketApproach(R);
     if(R.userNav){manualGuide(R,ms);return;}
     if(R.manualFinished)return;
     if (!at) { R.dist.textContent = ''; R.arrow.hidden = true; R.back.hidden = !R.opts.summary; R.arrived = false; return; }

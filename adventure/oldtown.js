@@ -1354,7 +1354,9 @@
     } else setTimeout(() => {
       if(r.rematch){
         if(!currentBout(r)||window.app.engine.arena?.fightView!==view)return;
-        pendingAfter=false;window.gotrBoot?.checkpoint?.(null);
+        // A failed rematch leaves the player at Bruno's gym. Keep the same-tab
+        // recovery until another activity owns it or the player leaves Adventure.
+        pendingAfter=false;window.gotrBoot?.checkpoint?.('brick-rematch');
         return afterBeat(r.id,{won:false,inGym:true});
       }
       const result = () => afterBeat(r.id, { won: false });
