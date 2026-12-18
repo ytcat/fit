@@ -39,7 +39,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
    await p.route('**/free-walk.js?*',route=>route.fulfill({contentType:'text/javascript',body:changed.slice(0,i)+probe+changed.slice(i)}));
   }
   await p.goto(gameUrl,{waitUntil:'domcontentloaded',timeout:50000});
-  await p.waitForFunction(()=>!!window.FreeWalk&&window.app?.engine?.coach?.anatomy,null,{timeout:95000});
+  await p.waitForFunction(()=>!!window.FreeWalk&&!!window.FreeWalkTown&&window.app?.engine?.renderer,null,{timeout:95000});
   console.log('Game booted');
   if(expected) assert.equal(await p.evaluate(()=>window.APP_VERSION?.number),expected);
   if(process.env.GOTR_FAIR_INPUT_ONLY)await p.evaluate(()=>{app.engine.renderer.render=()=>{};const open=FreeWalkTown.build;FreeWalkTown.build=(...a)=>{const t=open(...a);t.ready=async()=>true;return t;};});

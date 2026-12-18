@@ -121,6 +121,6 @@ const HE = /[֐-׿]/, RU = /[Ѐ-ӿ]/;
   const man = JSON.parse(src('offline-manifest.json')).urls;
   for (const k of ['free-walk-look.js', 'free-walk-sets.js']) assert.ok(man.some(u => u.includes(k)), k + ' offline');
   assert.ok(!man.some(u => /assets\/street\/[^?]+\.glb(?:\?|$)/.test(u) && !u.startsWith('./assets/street/city-review/market-stalls-v1/')), 'large street models stay on demand; only approved stalls are precached');
-  assert.match(src('adventure/free-walk/free-walk.js'), /await window\.FreeWalkTown\.prepare\?\.\(4000, f => say\(f \* \.3\)\)/);
+  assert.match(src('adventure/free-walk/free-walk.js'), /await window\.FreeWalkTown\.prepare\?\.\(4000, f => say\(f \* \.3\), quality\)/);
 }
 console.log('walk-town-look: ok');
