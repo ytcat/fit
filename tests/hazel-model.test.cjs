@@ -39,9 +39,10 @@ for (const m of ['Hazel_Bag', 'Hazel_Fruit']) assert.ok(json.meshes.some(x => x.
 
 // ---- the page and the offline pack
 const html = fs.readFileSync('index.html', 'utf8'), tags = [...html.matchAll(/<script src="\.\/adventure\/story\/([\w-]+)\.js\?v=([^"]+)"/g)].map(m => m[1]);
-assert.ok(html.includes('<script src="./adventure/story/hazel-model.js?v=20261214QAMARKET1" defer></script>'), 'script tag');
+const script=html.match(/src="(\.\/adventure\/story\/hazel-model\.js\?v=[^"]+)" defer/);
+assert.ok(script, 'versioned script tag');
 assert.ok(tags.indexOf('hazel-model') > tags.indexOf('cast-model') && tags.indexOf('cast-model') > tags.indexOf('cast-market'), 'after the cast layer and the market cast');
-assert.ok(JSON.parse(fs.readFileSync('offline-manifest.json', 'utf8')).urls.includes('./adventure/story/hazel-model.js?v=20261214QAMARKET1'), 'offline pack has the script');
+assert.ok(JSON.parse(fs.readFileSync('offline-manifest.json', 'utf8')).urls.includes(script[1]), 'offline pack has the script');
 
 // ---- the robbery: Hazel -> Fang -> the ground; both hold the bag from the grab to the tear
 const MC = require('../adventure/story/market-core.js'), C = require('../adventure/story/dream-core.js'), rob = MC.scenes.dream_market_robbery, hb = rob.carry.handbag;
@@ -83,6 +84,42 @@ assert.ok(!JSON.parse(fs.readFileSync('offline-manifest.json', 'utf8')).urls.inc
   assert.ok(fist.distanceTo(b) < .06, 'the handles in her fist: ' + fist.distanceTo(b).toFixed(3));
   assert.ok(A.fingers[0].quaternion.angleTo(M.rest.get(A.fingers[0]).q) > .3, 'her fingers closed round the handles');
   rig.castProp = { fruit: false }; window.__castClock = 1.1; DreamPose.civil(rig, { t: 1.1, dt: .1, dist: 0, walk: 0, arms: {}, look: { yaw: 0, pitch: 0 }, lean: 0 }); assert.equal(M.scene.getObjectByName('Hazel_Fruit').visible, false, 'no pear when the film has none');
+  // Standing corrector must unbend the resting knees, not translate the hooves.
+  const maxLift=M.cfg.standEase;
+  const stance=(lift)=>{
+    M.cfg.standEase=lift;M.spd=0;DreamPose.reset(rig);
+    DreamPose.civil(rig,{t:1.1,dt:0,dist:0,walk:0,arms:{}});
+    const p=o=>o.getWorldPosition(new THREE.Vector3());
+    const feet=M.legs.map(l=>p(l.ft));
+    const flex=M.legs.map(l=>p(l.up).sub(p(l.lo)).angleTo(p(l.lo).sub(p(l.ft))));
+    return {feet,flex};
+  };
+  const original=stance(0),upright=stance(maxLift);
+  for(let i=0;i<2;i++){
+    assert.ok(upright.feet[i].distanceTo(original.feet[i])<.001,'same planted hoof');
+    assert.ok(upright.flex[i]<original.flex[i]&&upright.flex[i]>.10,'less knee flex without locking it');
+  }
   CastModel.off(rig); const back = []; rig.root.traverse(o => { if (o.isMesh && o.layers.mask === (1 << 31)) back.push(o.name); }); assert.equal(back.length, 0, 'off: the code body comes back');
+  const bind=M.rest.get(M.B.Hips).p.clone();
+  M.B.Hips.position.x+=.04;
+  HazelModel.attach(rig);
+  const again=CastModel.get(rig);
+  assert.notEqual(again.scene,M.scene,'reward gets its own mesh instance after the robbery');
+  assert.notEqual(again.B.Hips,M.B.Hips,'no posed bones from the prior scene');
+  assert.ok(again.rest.get(again.B.Hips).p.distanceTo(bind)<1e-6,'both scenes fit from the same pristine bind');
+  let skins=0;
+  again.scene.traverse(o=>{if(o.isSkinnedMesh){skins++;assert.ok(o.skeleton.bones.every(b=>again.scene.getObjectById(b.id)===b));}});
+  assert.ok(skins>0,'a real skinned asset is checked');
+  assert.ok(Math.abs(again.idle.dur-5.875)<1e-5,'use the authored 24 fps clip duration');
+  const poseAt=(t,wallClock)=>{
+    rig.castFilmClock=t;window.__castClock=wallClock;again.spd=0;
+    DreamPose.civil(rig,{t:2,dt:0,dist:0,walk:0,arms:{}});
+    return {head:again.B.Head.getWorldQuaternion(new THREE.Quaternion()), hip:again.B.Hips.position.clone()};
+  };
+  const beforeWrap=poseAt(5.874,200), edge=poseAt(5.876,300), same=poseAt(5.876,400);
+  assert.ok(beforeWrap.head.angleTo(edge.head)<.03&&beforeWrap.hip.distanceTo(edge.hip)<.004,'end and start of breathing do not pop');
+  assert.ok(same.head.equals(edge.head)&&same.hip.equals(edge.hip),'wall clock cannot advance a paused film frame');
+  delete rig.castFilmClock;
+  CastModel.off(rig);
   console.log('Hazel model: registration, GLB bones and clips, page + offline pack, robbery tug and the model on her rig PASS');
 })().catch(e => { console.error(e); process.exit(1); });

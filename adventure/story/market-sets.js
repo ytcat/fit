@@ -252,12 +252,22 @@
 
   /* ---------------------------------------------------------------- props carried between the actors (market-core.js carry) */
   const at = (keys, t) => { let i = 0; for (let k = 1; k < keys.length; k++) if (keys[k].t <= t) i = k; else break; return keys[i]; };
-  function pouchMesh() {
+  function pouchMesh(grip) {
     const g = new THREE.Group(); g.name = 'Reward pouch';
     const leather = new THREE.MeshStandardMaterial({ color: new THREE.Color('#8a5a34').convertSRGBToLinear(), roughness: .7 }), cord = new THREE.MeshStandardMaterial({ color: new THREE.Color('#e0b84d').convertSRGBToLinear(), roughness: .5, metalness: .3 });
     const body = new THREE.Mesh(new THREE.SphereGeometry(.07, 16, 12), leather); body.scale.set(1, .85, 1); body.position.y = -.06; g.add(body);
     const neck = new THREE.Mesh(new THREE.CylinderGeometry(.022, .04, .04, 12), leather); neck.position.y = .0; g.add(neck);
     const tie = new THREE.Mesh(new THREE.TorusGeometry(.026, .006, 6, 16), cord); tie.rotation.x = Math.PI / 2; tie.position.y = .0; g.add(tie);
+    if (grip) {
+      // Origin is the top of the taut drawstring that the fingers hold.
+      for (const o of [body, neck, tie]) o.position.y -= .056;
+      const knot = new THREE.CatmullRomCurve3([
+        V(-.018,-.052,0), V(-.012,-.026,0), V(-.010,-.007,0),
+        V(0,0,0), V(.010,-.007,0), V(.012,-.026,0), V(.018,-.052,0)
+      ]);
+      const handle = new THREE.Mesh(new THREE.TubeGeometry(knot, 20, .0038, 6, false), cord);
+      handle.name = 'Pouch drawstring'; g.add(handle);
+    }
     g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.userData.storyPart = true;
     return { group: g, dispose: () => { g.traverse(o => o.geometry?.dispose()); leather.dispose(); cord.dispose(); } };
   }
@@ -407,7 +417,7 @@
       if(obj&&carry.recoveredMedal)medal=recoveredMedal(obj,carry.recoveredMedal);
 
     }
-    if (carry.pouch) { const p = pouchMesh(); scene.add(p.group); items.push({ name: 'pouch', obj: p.group, keys: carry.pouch, hang: .02, ground: .06, own: p }); }
+    if (carry.pouch) { const p = pouchMesh(carry.pouchGrip); scene.add(p.group); items.push({ name: 'pouch', obj: p.group, keys: carry.pouch, grip: carry.pouchGrip, hang: .02, ground: .06, own: p }); }
     let heavy = null;
     if (carry.heavybag && window.BagBreak?.bag) { const b = window.BagBreak.bag({ worn: false }); scene.add(b.group); heavy = { b, keys: carry.heavybag, local: null }; }
     const holderOf = on => on && rigs[byRig(on)] ? rigs[byRig(on)] : null;
@@ -476,7 +486,8 @@
           if (!snatch) return p.add(q).multiplyScalar(.5).setY(1.3); // ordinary, friendly exchanges retain their original pose
           return V(2.12 + .10 * smooth((t - b.t) / .24), 1.28, -1.49); // calibrated at the stall, forward of the actors' coats
         };
-        return { [side]: { at: rig => rig.root.worldToLocal(mid()).toArray(), w, paw: 'grip', ...(snatch ? { rest: true, pole: [-.85,-.65,.18], palm: [0,-.8,-.4], turn: .55 } : {}) } };
+        return { [side]: { at: rig => rig.root.worldToLocal(mid()).toArray(), w, paw: 'grip',
+          ...(it.grip && !me.castModel?.cfg?.armFit ? { grip: gripOffset(me).toArray() } : {}), ...(snatch ? { rest: true, pole: [-.85,-.65,.18], palm: [0,-.8,-.4], turn: .55 } : {}) } };
       }
       return null;
     }
@@ -498,7 +509,35 @@
       };
       return { R: { at, w: smooth(u / .2), pole: pole.toArray(), palm: pal.toArray(), turn: .35 + .2 * u, paw: 'relaxed' }, tilt: CARRY.tilt * first.lift };
     }
-    const wp = V(), wq = new THREE.Quaternion(), ws = V(1, 1, 1);
+    let heldGrip = null;
+    const clearGrip = () => {
+      if (!heldGrip) return;
+      const {holder, side, obj, old, had} = heldGrip;
+      if (holder.pawHold?.[side] === obj) {
+        if (had) holder.pawHold[side] = old;
+        else delete holder.pawHold[side];
+      }
+      heldGrip = null;
+    };
+    function gripOffset(holder, out = V()) {
+      const look = window.Paws?.LOOK?.[window.Paws.speciesOf(holder)]?.S || 1;
+      return out.set(0, -.105 * look, .045 * look);
+    }
+    function gripPoint(holder, side, out) {
+      const hand = holder.joints['hand' + side];
+      // Hazel's cast adapter already places the carrier joint at the
+      // modelled fingers. The stock paw joint, by contrast, is at the wrist.
+      if (holder.castModel?.cfg?.armFit) return hand.getWorldPosition(out);
+      return hand.localToWorld(gripOffset(holder, out));
+    }
+    function setGrip(holder, side, obj) {
+      if (heldGrip?.holder === holder && heldGrip.side === side) return;
+      clearGrip();
+      holder.pawHold ??= {};
+      heldGrip = {holder, side, obj, old:holder.pawHold[side], had:Object.hasOwn(holder.pawHold, side)};
+      holder.pawHold[side] = obj;
+    }
+    const wp = V(), wq = new THREE.Quaternion(), ws = V(1, 1, 1), wpNext = V();
     function frame(t) {
       for (const it of items) {
         const k = at(it.keys, t), o = it.obj, holder = holderOf(k.on);
@@ -507,6 +546,21 @@
           // hangs upright under the hand, turned with the holder (independent of the wrist and of the mirrored root)
           holder.root.updateMatrixWorld(true); hand.getWorldPosition(wp); wp.y -= it.hang + .02;
           wq.setFromAxisAngle(UP, holder.root.rotation.y);
+          if (it.grip) {
+            const side = k.hand || 'R';
+            setGrip(holder, side, o);
+            gripPoint(holder, side, wp);
+            // During the shared hold pass the cord smoothly into the second
+            // palm instead of jumping by the separation between the wrists.
+            const i = it.keys.indexOf(k), prev = it.keys[i - 1], next = it.keys[i + 1];
+            const neighbor = prev && holderOf(prev.on) && t < k.t + .09 ? prev
+              : next && holderOf(next.on) && t >= next.t - .09 ? next : null;
+            if (neighbor) {
+              const other = holderOf(neighbor.on);
+              const shared = .5 * (1 - smooth(Math.abs(neighbor === prev ? t-k.t : t-neighbor.t) / .09));
+              wp.lerp(gripPoint(other, neighbor.hand || 'R', wpNext), shared);
+            }
+          }
           const g = tugOf(it), tug = g && g.a === k && t >= g.from && t < g.b.t;
           if (tug) { // held by both: between the grips, then over to the taker's
             const h = tugAt(g, t); wp.copy(h.p).addScaledVector(h.d, (g.grip || 0) * smooth((t - (g.b.t - .12)) / .12)); wp.y -= it.hang + .02;
@@ -530,7 +584,7 @@
             it.drop.frame(t,now);continue;
           }
           o.position.set(k.at[0], it.ground + .2, k.at[1]); o.rotation.set(0, k.at[2] || 0, it.name === 'handbag' ? 1.35 : 0); o.visible = true; // the handbag lies on its side
-        } else { o.visible = false;it.drop?.hide(); }
+        } else { if (it.grip) clearGrip(); o.visible = false;it.drop?.hide(); }
       }
       medal?.frame(t);
       if (heavy) {
@@ -542,6 +596,7 @@
       }
     }
     function dispose() {
+      clearGrip();
       medal?.dispose();medal=null;
       for (const it of items) {
         const o = it.obj; it.drop?.dispose();

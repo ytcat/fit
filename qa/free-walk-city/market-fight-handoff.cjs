@@ -36,11 +36,11 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await p.goto('http://127.0.0.1:'+s.address().port+'/' +(appleLifecycle?'':'?gfx=low'),{waitUntil:'domcontentloaded',timeout:75000});
   const wait=(fn,to=90000)=>p.waitForFunction(fn,null,{timeout:to,polling:100});
   await wait(()=>window.app?.engine?.renderer&&window.FreeWalkTown&&window.ringfighterGame?.store?.current());
-  if(process.env.GOTR_MARKET_FAST==='1')await p.evaluate(()=>{
+  if(process.env.GOTR_MARKET_FAST==='1')await p.evaluate(renderFight=>{
     const e=app.engine,old=FreeWalkTown.build,draw=e.renderer.render.bind(e.renderer);
     FreeWalkTown.build=(...a)=>{const t=old(...a);t.ready=async()=>true;return t;};
-    e.renderer.render=(scene,camera)=>{if(StoryScenes.playing||e.renderer.getRenderTarget())draw(scene,camera);};
-  });
+    e.renderer.render=(scene,camera)=>{if(StoryScenes.playing||e.renderer.getRenderTarget()||(renderFight&&e.arena?.fightView?.match))draw(scene,camera);};
+  },!!process.env.GOTR_FANG_REVIEW);
   if(appleLifecycle)await p.evaluate(()=>{
     const api=FreeWalkTown,build=api.build,renderer=app.engine.renderer;
     const trace=window.appleMarketQA={builds:[],closes:[],draws:{},contextsLost:0};
@@ -207,7 +207,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
       const opponent=app.engine.arena.rabbit,model=opponent?.fangModel;
       const pose=model&&FangModel.probe(opponent);
       return {sameCombatRig:opponent===StoryCast.rig('fang'),
-        wear:opponent?.castWear,authored:!!model,
+        wear:opponent?.castWear,authored:!!model,legacyBind:!!model?.fightBind,
         parentMatches:!!model&&model.scene.parent===opponent.root,
         stockHidden:opponent?.skin.layers.mask===(1<<31),
         fists:pose?Object.values(pose.arms).map(arm=>arm.off):null,
@@ -219,6 +219,16 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
     assert.equal(look.stockHidden,!missingWolf,JSON.stringify(look));
     if(!missingWolf)assert.ok(look.parentMatches&&look.jacketHidden&&look.underVisible&&look.fists?.every(d=>d<.07),JSON.stringify(look));
     console.log('Market opponent visual and original combat rig:',JSON.stringify(look));
+    if(process.env.GOTR_FANG_REVIEW){
+      await wait(()=>app.engine.arena.fightView?.match?.phase==='round',60000);
+      await p.screenshot({path:process.env.GOTR_FANG_REVIEW+'-fight.png'});
+      assert.equal(look.legacyBind,true,'candidate renders approved Wolf with the fight-only bind');
+      if(process.env.GOTR_FANG_REVIEW_ONLY==='1'){
+        assert.deepEqual(errors,[]);
+        console.log('PASS rendered phone-sized Fang bout with exact skin and legacy pose binding');
+        return;
+      }
+    }
   }
   await p.evaluate(()=>{const v=app.engine.arena.fightView;v.match.finish(v.careerEntry.species,'KO',true);});
   await wait(()=>DreamScenes.playing==='dream_market_reward'&&DreamScenes.debug?.phase==='play',120000);

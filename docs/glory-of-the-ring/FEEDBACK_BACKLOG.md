@@ -1089,6 +1089,7 @@ User tested the published build. Wording below is the user's request, lightly cl
 - **Points:** the stick sticks (touch end/cancel not releasing, or the floating stick re-anchoring); input direction vs camera yaw mismatch (up moves right). Reproduce with real touch events on a phone-size page.
 - **Check against v1.99 first:** ChatGPT's v1.99 (PR #47) added dual touch controls, a faster sprint, safer traffic and a pedestrian-only Market Row, and may already cover part of this. Test on the live build before working on it.
 - **2026-12-01 follow-up (DEV 2.16):** Owner reports sideways input is too sensitive. Private candidate keeps full deliberate lateral/diagonal travel, eases short sideways strokes, and protects forward/back from accidental thumb drift. See [sideways joystick precision](../checkpoints/walk-side-precision.md). Not published.
+- **2026-12-18 follow-up (DEV 2.22.48):** Owner still feels excess sideways sensitivity. Earlier easing is present in current code. Further fixed-left-pad-only lateral adjustment is private: four focused suites and mobile Chromium native touch A/B pass; no physical iPhone or live deployment. See [current handoff](../checkpoints/city-walk-side-softness.md).
 
 
 ### GOTR-0132 — Free walk: cars drive through the market; cars are still boxes

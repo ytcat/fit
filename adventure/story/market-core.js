@@ -192,6 +192,7 @@
         handbag: [{ t: 0, on: 'fighter', hand: 'R' }, { t: 2.3, on: 'hazel', hand: 'L' }], // ch1-motion: his right hand to her left (the hands on the same side meet)
         recoveredMedal: { from: 5.02, to: 6.24 }, // only on the already recovered bag, inside the existing bag-check cut
 
+        pouchGrip: true, // the Market reward is carried by its drawstring, not its base
         pouch: [{ t: 0, on: 'off' }, { t: 12.0, on: 'hazel', hand: 'R' }, { t: 14.1, on: 'fighter', hand: 'L' }] // her right hand to his left (ch1-motion)
       },
       camera: [

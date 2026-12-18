@@ -93,6 +93,21 @@ function harness(wall = false) {
   assert.equal(host.hasPointerCapture(1),false);
 }
 {
+  const {r,pad,host}=harness(), drag=(surface,dx,dy)=>{
+    surface.event('pointerdown',68,540);
+    surface.event('pointermove',68+dx,540+dy);
+    const value=Array.from(r.analog);
+    surface.event('pointerup',68+dx,540+dy);
+    return value;
+  };
+  const old=drag(host,15,-9), city=drag(pad,15,-9);
+  near(city[1],old[1]);
+  assert.ok(city[0]>0&&city[0]<old[0]*.88,'fixed pad alone eases sideways input');
+  vec(drag(pad,49,-49),Math.SQRT1_2,Math.SQRT1_2);
+  r.maze={active:true};
+  vec(drag(pad,15,-9),...old);
+}
+{
   const {r,pad}=harness(true);
   r.pad = pad;
   pad.classList.contains = name => pad.classList.has(name);

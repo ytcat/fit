@@ -394,9 +394,15 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
         borrowed.push(borrow(c)); scene.add(c.root); c.root.visible = true; c.root.rotation.set(0, 0, 0); c.root.scale.set(-1, 1, 1); c.maneInitialized = false; rigs[key] = c; // always the mirrored root (GOTR-0074): a rig taken out of a bout has scale 1 inside the mirrored ring cast and would tear (GOTR-0085) Pose().reset(c);
         const surface = readySurfaces.get(a.rig);
         if (surface && surface.state() === 'ready') {
-          const update = c.update, props = ['castReach', 'castProp', 'filmMove'].map(key => [key, Object.hasOwn(c, key), c[key]]);
-          surface.attach(c);
-          if (c.hazelModel || c.fangModel) filmSurfaceActors.set(c, { api: surface, update, props });
+          const update = c.update, props = ['castReach', 'castProp', 'filmMove', 'castFilmClock'].map(key => [key, Object.hasOwn(c, key), c[key]]);
+          if (a.rig === 'hazel') c.castFilmClock = run.clock;
+          try { surface.attach(c); } finally {
+            if (c.hazelModel || c.fangModel) filmSurfaceActors.set(c, { api: surface, update, props });
+            else if (a.rig === 'hazel') {
+              const [, had, value] = props.at(-1);
+              if (had) c.castFilmClock = value; else delete c.castFilmClock;
+            }
+          }
         }
         if (scene0.outfit?.[key]) Cast().outfit(c, scene0.outfit[key]);
         if (c.castFight) Cast().market?.wear(c, 'jacket'); // Fang starts in his jacket
@@ -542,6 +548,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       for (const [k, a] of Object.entries(s.actors)) {
         const c = rigs[k]; if (!c) continue; c.root.visible = a.act !== 'off'; if (!c.root.visible) continue;
         if (filmSurfaceActors.has(c)) {
+          if (c.hazelModel) c.castFilmClock = run.clock;
           c.castReach = null; c.castProp = shown(scene0.actors[k]?.keys, run.t);
           c.filmMove = typeof a.act === 'string' && a.act.startsWith('move:') ? { name: a.act.slice(5), t: a.actT, at: moveAt(scene0.moveAt?.[a.act], a.actT, k) } : a.act === 'jacketoff' && k === 'fang' ? window.MarketCore?.jacketMove?.(a.actT) || null : null; // recorded movements (fang-model.js)
         }

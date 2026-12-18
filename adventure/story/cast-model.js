@@ -28,12 +28,12 @@
     keep: null, hide: null, moveIn: .32, moveOut: .45, moveFps: 30, shoulderStill: .7,
     jaw: null, fist: 'Hands_Fist', tint: null, onBuilt: null, alias: null, head: null, headAlias: null,
     disabled: null, clock: null, gait: null, name: null,
-    armFit: null, idle: null, blink: null, ears: null, props: null, hands: null, tail: null, travel: null,
+    armFit: null, standEase: 0, idle: null, blink: null, ears: null, props: null, hands: null, tail: null, travel: null,
   };
   const cast = new Map();
 
   const isOff = C => !!window.__castModelOff || !!C.cfg.disabled?.();
-  const clockOf = cfg => (cfg.clock ? cfg.clock() : window.__castClock) ?? performance.now() / 1000;
+  const clockOf = (cfg, rig) => rig.castFilmClock ?? (cfg.clock ? cfg.clock() : window.__castClock) ?? performance.now() / 1000;
   const gaitOf = cfg => cfg.gait ? cfg.gait() : window.__castGait;
 
   // ---- loading, one file per character
@@ -115,11 +115,29 @@
   const sample = (q, f) => { const x = f * (q.length - 1), i = Math.floor(x); return q[i].clone().slerp(q[Math.min(i + 1, q.length - 1)], x - i); };
   const sampleV = (a, f) => { const x = f * (a.length - 1), i = Math.floor(x); return a[i].clone().lerp(a[Math.min(i + 1, a.length - 1)], x - i); };
 
+  /** The film may reuse the asset, but never a previously animated armature.
+   * Clone bones and relink skins locally when SkeletonUtils isn't loaded. */
+  function cloneSkinned(source) {
+    if (T.SkeletonUtils?.clone) return T.SkeletonUtils.clone(source);
+    const copy=source.clone(true), pairs=new Map();
+    function walk(a,b) {
+      pairs.set(a,b);
+      a.children.forEach((child,i)=>walk(child,b.children[i]));
+    }
+    walk(source,copy);
+    for(const [a,b] of pairs) if(a.isSkinnedMesh) {
+      const bones=a.skeleton.bones.map(bone=>pairs.get(bone));
+      if(bones.some(bone=>!bone)) throw new Error('Skin bone outside its asset');
+      b.bind(new T.Skeleton(bones,a.skeleton.boneInverses),a.bindMatrix);
+    }
+    return copy;
+  }
+
   // ---- building a body for one rig
-  function build(C, rig) {
+  function build(C, rig, options) {
     const cfg = C.cfg;
     if (rig.castModel || !C.doc || isOff(C)) return;
-    const scene = T.SkeletonUtils?.clone ? T.SkeletonUtils.clone(C.doc.scene) : C.doc.scene;
+    const scene = cfg.cloneSurface ? cfg.cloneSurface(C.doc.scene) : T.SkeletonUtils?.clone ? T.SkeletonUtils.clone(C.doc.scene) : C.doc.scene;
     scene.name = cfg.name || cfg.id + ': modelled body';
     const B = {};
     scene.traverse(o => {
@@ -135,7 +153,7 @@
     const rest = new Map();
     scene.traverse(o => { if (o.isBone) rest.set(o, { q: o.quaternion.clone(), p: o.position.clone() }); });
     const M = {
-      id: cfg.id, cfg, scene, B, rest, map: [], arms: [], legs: [], look: null, fist: {}, jaw: null,
+      id: cfg.id, cfg, scene, ownsSkeletons: scene !== C.doc.scene, B, rest, map: [], arms: [], legs: [], look: null, fist: {}, jaw: null,
       hooked: new WeakSet(), hipsOff: null, gang: {}, moves: {}, cycles: [], jk: [], fol: {}, hand: {}, fw: {},
     };
     const jointRest = restJoints(rig);
@@ -151,6 +169,7 @@
     readLife(C, M);
     readParts(cfg, M);
     cfg.onBuilt?.(M, rig);
+    M.fightBind = options?.legacyFight && cfg.fightBind ? cfg.fightBind(rig, M) : null;
     rig.castModel = M;
     if (cfg.alias) rig[cfg.alias] = M;
     const base = rig.update.bind(rig);
@@ -275,7 +294,7 @@
     if (idle) {
       const bones = take(idle, cfg.idle.bones || IDLE);
       for (const bn in bones) { const q0 = bones[bn][0].clone().invert(); bones[bn] = bones[bn].map(q => q0.clone().multiply(q)); }
-      M.idle = { bones, hips: vecs(track(idle, 'Hips.position')), dur: dur(idle) };
+      M.idle = { bones, hips: vecs(track(idle, 'Hips.position')), dur: cfg.idle.closeCycle ? idle.duration : dur(idle) };
     }
     for (const [key, bones] of [['blink', ['LidL', 'LidR']], ['ears', ['EarL', 'EarR']]]) {
       const e = cfg[key], c = e && clip(e.clip);
@@ -369,13 +388,15 @@
     const cfg = M.cfg, root = rig.root, j = rig.joints, B = M.B;
     unfollow(rig, M);
     wear(rig, M);
+    if (M.fightBind) { cfg.fightPose(rig, M, M.fightBind); conceal(rig, M); M.scene.updateMatrixWorld(true); return; }
     B.Hips.position.copy(rootP(j.hips, root).add(M.hipsOff)).multiplyScalar(1 / cfg.scale); // the armature node sits at the root origin, unrotated
     for (const m of M.map) setRootQ(m.b, root, rootQ(j[m.jn], root).multiply(m.base));
     M.gd = {};
     const swag = !!(M.gang.stand && M.gang.walk);
-    const now = clockOf(cfg), bout = swag || M.cycles.length ? measure(rig, M, now) : false;
+    const now = clockOf(cfg, rig), bout = swag || M.cycles.length ? measure(rig, M, now) : false;
     if (swag) swagger(rig, M, bout, now);
     if (M.idle) idle(M, now);
+    easeStandingKnees(rig, M);
     for (const A of M.arms) arm(rig, M, A, bout);
     for (const L of M.legs) leg(rig, M, L);
     if (M.cycles.length && !bout) gaits(rig, M);
@@ -393,7 +414,7 @@
 
   /** Worn, fight and loose looks: the loose copy stands in for the worn part during its movement, on its own bones. */
   function wear(rig, M) {
-    const cfg = M.cfg, lm = cfg.looseMove, B = M.B, fm = rig.filmMove;
+    const cfg = M.cfg, lm = cfg.looseMove, B = M.B, fm = M.fightBind ? null : rig.filmMove;
     const off = !!lm && !!M.parts.loose && fm?.name === lm.name && fm.t >= lm.from && !!M.moves[lm.name];
     const held = lm?.held && rig[lm.held], ground = lm?.ground && rig[lm.ground];
     if (off) { if (held) held.visible = false; if (ground) ground.visible = false; }
@@ -478,6 +499,26 @@
     setRootQ(A.ha, root, qh);
   }
 
+  /** A civilian mesh need not share the rig's leg length. Lift its pelvis
+   * at rest only as far as both current hoof targets can support it without
+   * locking the knees. Solve to the same grounded targets below. */
+  function easeStandingKnees(rig, M) {
+    const max = M.cfg.standEase;
+    if (!max || rig.filmMove) return;
+    const speed = M.spd ?? 0, root = rig.root;
+    const w = clamp(1 - speed / .24);
+    if (!w) return;
+    let lift = max;
+    for (const L of M.legs) {
+      const S = rootP(L.up, root), F = rootP(rig.joints['foot' + L.rs], root);
+      F.y += L.lift;
+      const reach = (L.a + L.b) * .995;
+      lift = Math.min(lift, Math.sqrt(Math.max(0, reach * reach - (S.x - F.x) ** 2 - (S.z - F.z) ** 2)) - (S.y - F.y));
+    }
+    const d = Math.max(0, lift) * w * w * (3 - 2 * w);
+    M.B.Hips.position.y += d / M.cfg.scale;
+  }
+
   function leg(rig, M, L) {
     const root = rig.root, j = rig.joints, R = M.rest, r = L.rs;
     const JQ = n => rootQ(j[n], root), JP = n => rootP(j[n], root);
@@ -528,7 +569,7 @@
 
   /** A recorded movement takes the whole body; the film moves the rig along the same path, so only the difference stays on the hips. */
   function move(rig, M, bout) {
-    const cfg = M.cfg, root = rig.root, B = M.B, R = M.rest, now = clockOf(cfg), fm = rig.filmMove;
+    const cfg = M.cfg, root = rig.root, B = M.B, R = M.rest, now = clockOf(cfg, rig), fm = rig.filmMove;
     let mv = !bout && fm && M.moves[fm.name] ? fm.at?.mirror ? { ...fm, name: flip(M, fm.name) } : fm : null;
     M.mw = 0;
     M.clockNow = now;
@@ -622,9 +663,20 @@
   function idle(M, now) {
     const I = M.idle, w = M.cfg.idle.weight * (1 - clamp((M.spd ?? 0) / .15)) * (1 - (M.mw ?? 0));
     if (w < .001) return;
-    const f = now / I.dur % 1, ID = new T.Quaternion();
-    for (const bn in I.bones) M.B[bn].quaternion.multiply(ID.clone().slerp(sample(I.bones[bn], f), w * (bn === 'Neck' || bn === 'Head' ? .5 : 1)));
-    if (I.hips.length) M.B.Hips.position.addScaledVector(sampleV(I.hips, f).sub(I.hips[0]).setY(0), w);
+    if (!(I.dur>0)) return;
+    const f = (now / I.dur % 1 + 1) % 1, ID = new T.Quaternion();
+    const blend = M.cfg.idle.closeCycle ? clamp((f - .80) / .20) : 0;
+    const seam = blend * blend * (3 - 2 * blend);
+    for (const bn in I.bones) {
+      const keys = I.bones[bn], q = sample(keys, f);
+      if (seam) q.multiply(ID.clone().slerp(keys.at(-1).clone().invert(), seam));
+      M.B[bn].quaternion.multiply(ID.clone().slerp(q, w * (bn === 'Neck' || bn === 'Head' ? .5 : 1)));
+    }
+    if (I.hips.length) {
+      const hips = sampleV(I.hips, f).sub(I.hips[0]);
+      if (seam) hips.addScaledVector(I.hips.at(-1).clone().sub(I.hips[0]), -seam);
+      M.B.Hips.position.addScaledVector(hips.setY(0), w);
+    }
   }
 
   /** The start of the latest event at or before now (-1: none yet); events come every [min, max] s, the same for every replay. */
@@ -724,11 +776,11 @@
     };
   }
 
-  function attach(rig, id) {
+  function attach(rig, id, options) {
     const C = cast.get(id);
     if (!C || !rig || rig.castModel || isOff(C)) return;
-    if (C.doc) build(C, rig);
-    else { C.waiting.add(rig); load(id); }
+    if (C.doc) build(C, rig, options);
+    else if (!options?.legacyFight) { C.waiting.add(rig); load(id); }
   }
   function off(rig) {
     const M = rig?.castModel;
@@ -736,6 +788,11 @@
     rig.castModel = null;
     if (M.cfg.alias) rig[M.cfg.alias] = null;
     M.scene.parent?.remove(M.scene);
+    if(M.ownsSkeletons) {
+      const skeletons=new Set();
+      M.scene.traverse(o=>{if(o.isSkinnedMesh)skeletons.add(o.skeleton);});
+      for(const sk of skeletons)sk.dispose?.();
+    }
     const L = M.cfg.hideLayer;
     rig.root.traverse(o => { if (o.layers.mask === (1 << L)) o.layers.set(0); });
   }
@@ -797,7 +854,7 @@
     const cfg = { ...DEFAULTS, ...input }, id = cfg.id;
     const C = { cfg, state: 'idle', promise: null, doc: null, waiting: new Set() };
     C.api = {
-      load: () => load(id), ready: (ms = 8000) => ready(id, ms), attach: rig => attach(rig, id), off, probe,
+      load: () => load(id), ready: (ms = 8000) => ready(id, ms), attach: (rig, options) => attach(rig, id, options), off, probe,
       state: () => C.state, url: cfg.url,
     };
     cast.set(id, C);
@@ -806,7 +863,7 @@
   }
 
   window.CastModel = {
-    register, ready, off, probe, load, attach,
+    register, ready, off, probe, load, attach, cloneSkinned,
     get: rig => rig?.castModel || null,
     state: id => cast.get(id)?.state ?? 'idle',
   };

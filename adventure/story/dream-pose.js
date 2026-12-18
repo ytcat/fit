@@ -461,7 +461,7 @@
     for (const side of ['L', 'R']) {
       const s = side === 'L' ? -1 : 1, name = st.arms?.[side] || 'hang', g = GESTURES[name] || GESTURES.hang, sw = armSw(s), carry = name === 'carry' ? .25 * w * sw : 0;
       // reach[side]: an array = the hand target in rig space (smoothed like a gesture); an object { at: [x, y, z] | (rig) =>
-      // [x, y, z], w 0..1, pole?, palm?, turn?, paw? } = a contact taken after the gesture: the hand goes w of the way from
+      // [x, y, z], w 0..1, pole?, palm?, turn?, paw?, grip? } = a contact taken after the gesture: the hand goes w of the way from
       // the gesture to `at`, exactly (not smoothed), so a hand on a moving prop stays on it (arm-fixes); a function is
       // evaluated now, after the trunk is posed, so a target on the body moves with it this frame
       const rr = st.reach?.[side], ro = rr && !Array.isArray(rr) && typeof rr === 'object' ? rr : null, rw = ro ? clamp(ro.w ?? 1) : 0;
@@ -480,7 +480,20 @@
         c.root.updateMatrixWorld(true); const at = typeof ro.at === 'function' ? ro.at(c) : ro.at;
         if (at) { target.lerp(V(...at), rw); if (ro.pole) aPole = aPole.clone().lerp(V(...ro.pole).normalize(), rw).normalize(); if (ro.palm) aPalm = aPalm.clone().lerp(V(...ro.palm).normalize(), rw).normalize(); if (ro.turn != null) aTurn = lerp(aTurn, ro.turn, rw); }
       }
-      let glove = null; const asked = target.clone(), cleared = {}, orient = () => (glove = c.orientGlove(side, aTurn, aPalm, m.roll));
+      let glove = null; const cleared = {}, orient = () => (glove = c.orientGlove(side, aTurn, aPalm, m.roll));
+      if (ro?.grip && rw > .001) {
+        // A drawstring meets the curled fingers, not the wrist. Resolve the
+        // local contact from the trial forearm direction, then run the usual
+        // arm/body clearance on the corrected wrist target.
+        const arm = j['arm' + side], elbow = j['elbow' + side], hand = j['hand' + side], contact = target.clone();
+        for (let n = 0; n < 3; n++) {
+          c.solve(arm, elbow, hand, target, aPole);
+          c.orientGlove(side, aTurn, aPalm);
+          const delta = c.root.worldToLocal(hand.localToWorld(V(...ro.grip))).sub(c.point(hand));
+          target.copy(contact).addScaledVector(delta, -rw);
+        }
+      }
+      const asked = target.clone();
       let err = clearArm(c, side, target, aPole, name === 'strap' || !!(ro?.rest && rw > 0), orient, cleared, name === 'strap'); // held props keep their own exact contact
       // arm-fixes: the body clearance switches between the trunk's bones by height, so the push it gives the hand could appear
       // for a single frame (a 2.5 cm hand pop and an 8 deg shoulder jump as he stopped beside Otto's bag). The push is eased in

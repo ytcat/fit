@@ -38,7 +38,10 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   const tap=sel=>page.locator(sel).tap({timeout:40000});
   await page.goto(url,{waitUntil:'domcontentloaded',timeout:120000});await enter();
   const keys=await page.evaluate(()=>Object.keys(FreeWalk.qa.mysteryAnchors));
-  assert.ok(keys.includes('medal')&&keys.includes('trophy'));
+  assert.ok(!keys.includes('medal')&&keys.includes('trophy'));
+  assert.equal(await page.locator('[data-cm-panel]').isVisible(),false,'saved win records without opening the book');
+  await page.waitForFunction(id=>JSON.parse(localStorage.getItem('gotr.mystery.v2.'+id)||'{}').found?.includes('medal'),id);
+  assert.equal(await page.locator('[data-cm-inspect=medal]').count(),0);
   assert.ok(!keys.includes('photo')&&!keys.includes('gloves'),'obsolete photo/crest anchors are not mounted');
   const story=()=>page.evaluate(()=>{const st=ringfighterGame.store;return {id:st.current().id,coins:st.wallet().coins,adventure:st.game().adventure};});
   const before=await story();
@@ -88,7 +91,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
    assert.equal(await page.locator('[data-cm-clue="'+clue+'"]').count(),1);
    await tap('[data-cm-close]');
   };
-  await collect('medal');
+  assert.equal(await page.locator('[data-cm-inspect=medal]').count(),0);
   await collect('trophy');
   await collect('trophy_tag');
   await move('trophy_end');
