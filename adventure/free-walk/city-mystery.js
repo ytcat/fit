@@ -67,12 +67,12 @@ const authored={
     "requires": [],
     "next": "kai_tent",
     "optional": true,
-    "gate": "Only after confirmed completed market_robber and Hazel recovered bag; repeatable market revisit interaction, never expose contents in advance.",
-    "trigger": "Ask Hazel / inspect medal just seen after her bag is returned. Medal remains with Hazel.",
+    "gate": "From the recovered-bag scene after the saved Market win. Never expose contents in advance.",
+    "trigger": "After the Market story reward, record Hazel’s medal in the journal without a street interaction.",
     "action": {
-      "en": "Ask about the medal",
-      "he": "לשאול על המדליה",
-      "ru": "Спросить о медали"
+      "en": "Medal recorded",
+      "he": "המדליה נרשמה ביומן",
+      "ru": "Медаль записана"
     },
     "title": {
       "en": "A bronze medal",
@@ -270,7 +270,7 @@ const local={
 const fatherTitle=L('A letter from Dad','מכתב מאבא','Письмо от папы');
 const fatherContinue=L('Back to the street','חזרה לרחוב','Вернуться на улицу');
 const fatherText={"en": "My son,\n\nWhen you’re old enough to read this letter, you’ll know where I got my start. I made it to Gloryland, and Bruno is letting me train at his gym.\n\nBoxing is the only thing I’ve ever been good at. Now I’ve got a chance to make something of it. I hope you’ll be proud of me one day.\n\nLove, Dad", "he": "בן שלי,\n\nכשתגדל ותקרא את המכתב הזה, תדע איפה התחלתי. הגעתי לגלורילנד, וברונו נתן לי להתאמן במכון שלו.\n\nאגרוף זה הדבר היחיד שתמיד הייתי טוב בו. עכשיו יש לי הזדמנות לבנות מזה משהו. אני מקווה שיום אחד תהיה גאה בי.\n\nאוהב, אבא", "ru": "Сынок,\n\nКогда ты подрастёшь и прочтёшь это письмо, ты узнаешь, где всё началось. Я добрался до Глориленда. Здесь Бруно взял меня к себе в зал, и я уже начал тренироваться.\n\nНаконец у меня есть шанс стать самым лучшим. Надеюсь, однажды ты будешь мной гордиться.\n\nС любовью,\nпапа"};
-const notebookOnly=new Set(['father_letter','ticket','clock','ticket_end']);
+const notebookOnly=new Set(['father_letter','ticket','clock','ticket_end','medal']);
 // Keep legacy discoveries and bookmarks in saved data, but the father's
 // letter supersedes the old gym-photo/crest trail in the world and journal.
 const retiredTrail=new Set(['photo','gloves']);
@@ -307,6 +307,11 @@ function ready(id, found, complete, visitedOtto=false){
  const r=rows[id];
  return !!(own(rows,id)&&!retiredTrail.has(id)&&!found.includes(id)&&r.requires.every(k=>found.includes(k))&&(!gates[id]||complete(gates[id]))&&(!trophyTrail.has(id)||ottoAccess(complete,visitedOtto)));
 }
+// A saved Market win guarantees the bag was recovered. The returning city
+// records the observation even after Skip or reload; it never opens the book.
+function marketStoryClue(state,complete){
+ return ready('medal',state.found,complete)?{...state,found:[...state.found,'medal']}:state;
+}
 function mergeState(state,persisted,edit){
  const found=[...new Set([...persisted.found,...state.found])];
  const deduced=[...new Set([...persisted.deduced,...state.deduced])].filter(id=>!found.includes(id));
@@ -324,26 +329,17 @@ function notebookPages(state, view, selected){
  return {ids,id,index,prev:index>0?ids[index-1]:null,next:index>=0&&index+1<ids.length?ids[index+1]:null,view:page};
 }
 const RADIUS=4.2;
-function placeEvidence(town,marketReturn=null){
+function placeEvidence(town){
  const placed={};
  for(const [id,r] of Object.entries(rows)){
   if(notebookOnly.has(id)||retiredTrail.has(id))continue;
   const a=town.targets[r.location];if(!a)continue;
   const fits=p=>town.grid.allowed(p.x,p.z)&&!town.blocked(p.x,p.z)&&Object.values(placed).every(q=>Math.hypot(p.x-q.x,p.z-q.z)>1.65);
   let p=null;
-  const nearHazel=id==='medal',nearReturn=nearHazel&&marketReturn&&Math.hypot(a.x-marketReturn.x,a.z-marketReturn.z)<=RADIUS;
-  // The authored film return may place the player four metres along the
-  // next walk. Prefer a walkable marker within reach of both the counter
-  // and that actual spawn, not a generic 7m detour.
-  const compact=[1.9,2.6,3.35,0],usual=[7.0,8.5,10,5.1,2.4,0];
-  for(const chosenReturn of nearReturn?[marketReturn,null]:[null]){
-   for(const d of nearHazel?(chosenReturn?compact:[...compact,...usual]):usual){
-    for(let i=0;i<(d?16:1);i++){
-     const angle=(i*5%16)*Math.PI/8,trial={x:a.x+Math.cos(angle)*d,z:a.z+Math.sin(angle)*d};
-     const fromReturn=chosenReturn&&Math.hypot(trial.x-chosenReturn.x,trial.z-chosenReturn.z);
-     if(fits(trial)&&(!chosenReturn||(fromReturn>=.7&&fromReturn<RADIUS))){p=trial;break;}
-    }
-    if(p)break;
+  for(const d of [7,8.5,10,5.1,2.4,0]){
+   for(let i=0;i<(d?16:1);i++){
+    const angle=(i*5%16)*Math.PI/8,trial={x:a.x+Math.cos(angle)*d,z:a.z+Math.sin(angle)*d};
+    if(fits(trial)){p=trial;break;}
    }
    if(p)break;
   }
@@ -577,6 +573,25 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
   }
   return null;
  }
+ function pageFooter(book,page,turn){
+  const foot=node('nav','cm-book-foot');foot.setAttribute('aria-label',tr(UI.pages));
+  const count=node('span','cm-book-count',String(book.index+1).padStart(2,'0')+' / '+String(book.ids.length).padStart(2,'0'));count.dir='ltr';count.setAttribute('aria-live','polite');
+  if(book.ids.length>1){
+   const pageButton=(direction,glyph,label)=>{
+    const control=button(glyph,()=>turnPage(direction,'page-'+direction),'page-turn',direction);
+    control.setAttribute('aria-label',tr(label));
+    control.disabled=!book[direction];
+    return control;
+   };
+   foot.append(pageButton('prev','←',UI.prevPage),count,pageButton('next','→',UI.nextPage));
+  }else foot.append(count);
+  panel.append(foot);
+  if(turn){
+   page.dataset.cmTurn=turn;
+   const leaf=node('div','cm-turn-leaf');leaf.dataset.cmLeaf=turn;leaf.setAttribute('aria-hidden','true');panel.append(leaf);
+   setTimeout(()=>{leaf.remove();delete page.dataset.cmTurn;},820);
+  }
+ }
  function showJournal(highlight,{view='clue',focus='',announce=!!highlight,turn=''}={}){
   panel.removeAttribute('data-cm-opening');
   const book=notebookPages(visibleJournal(),view,highlight||selectedClue);
@@ -596,7 +611,10 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
    continueWalk.append(node('span','cm-father-destination',tr(fatherContinue)));
    page.append(art,title,prose,continueWalk);panel.append(page);
    panel.setAttribute('aria-labelledby','cm-heading cm-clue-title');
-   title.focus({preventScroll:true});
+   if(book.ids.length>1)pageFooter(book,page,turn);
+   const direction=focus==='page-prev'?'prev':focus==='page-next'?'next':'';
+   const control=direction&&panel.querySelector(`[data-cm-page-turn="${direction}"]:not(:disabled)`);
+   (control||title).focus({preventScroll:true});
    return;
   }
   const head=node('div','cm-book-heading-line'),sub=node('span','cm-book-subhead',tr(UI.subhead));
@@ -656,25 +674,7 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
   }else page.append(node('p','cm-book-text',tr(UI.empty)));
   panel.append(page);
   if(book.view==='clue'){
-   const foot=node('nav','cm-book-foot');foot.setAttribute('aria-label',tr(UI.pages));
-   const count=node('span','cm-book-count',String(book.index+1).padStart(2,'0')+' / '+String(book.ids.length).padStart(2,'0'));count.dir='ltr';count.setAttribute('aria-live','polite');
-   if(book.ids.length>1){
-    const pageButton=(direction,glyph,label)=>{
-     const control=button(glyph,()=>turnPage(direction,'page-'+direction),'page-turn',direction);
-     control.setAttribute('aria-label',tr(label));
-     control.disabled=!book[direction];
-     return control;
-    };
-    foot.append(pageButton('prev','‹',UI.prevPage),count,pageButton('next','›',UI.nextPage));
-   }else foot.append(count);
-   panel.append(foot);
-   if(turn){
-    page.dataset.cmTurn=turn;
-    const leaf=node('div','cm-turn-leaf');leaf.dataset.cmLeaf=turn;leaf.setAttribute('aria-hidden','true');panel.append(leaf);
-    // Cleanup also works with reduced motion or when the animation is hidden.
-    const clear=()=>{leaf.remove();delete page.dataset.cmTurn;};
-    setTimeout(clear,820);
-   }
+   pageFooter(book,page,turn);
   }
   const pageDirection=focus==='page-prev'?'prev':focus==='page-next'?'next':'';
   const target=pageDirection?(panel.querySelector(`[data-cm-page-turn="${pageDirection}"]:not(:disabled)`)||page.querySelector('h3')):focus==='page'?page.querySelector('h3'):focus==='pin'?page.querySelector('[data-cm-pin]'):focus?controls.querySelector(`[data-cm-tab="${focus}"]`):null;
@@ -690,7 +690,7 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
   if(tracking){delete tracking.paper.dataset.cmTurning;tracking.paper.style.removeProperty('--cm-swipe-progress');}
   tracking=null;
  }
- function ownsTouch(target){return !!target.closest('a,input,textarea,select,label,[contenteditable],[data-cm-close]');}
+ function ownsTouch(target){return !!target.closest('a,input,textarea,select,label,[contenteditable],[data-cm-close],[data-cm-page-turn]');}
  // Swipe over the paper or its inline actions; a substantial horizontal drag
  // cancels activation, but an ordinary pin/contents tap remains a button tap.
  // Leave fields, links and the close button in sole control of their touch.
@@ -740,7 +740,15 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
   else if(!e.shiftKey&&activeElement===last){e.preventDefault();first.focus();}
  });
  function unbind(){close();markerSet?.dispose();markerSet=null;pinnedTown=null;locations={};near.hidden=true;}
- function bind(town){if(town===pinnedTown)return;unbind();pinnedTown=town;locations=placeEvidence(town,R.opts.marketReturn?R.s:null);if(Three)markerSet=exhibits(town,Three,locations);tick();}
+ function bind(town){
+  if(town===pinnedTown)return;
+  unbind();pinnedTown=town;
+  if(!R.opts.arrivalReplay){
+   const next=marketStoryClue(state,complete);
+   if(next!==state){state=next;save();}
+  }
+  locations=placeEvidence(town);if(Three)markerSet=exhibits(town,Three,locations);tick();
+ }
  function tick(){
   const showable=allowed();
   journal.setAttribute('aria-label',tr(UI.journal));journal.title=tr(UI.journal);
@@ -757,5 +765,5 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
  }
  return {tick,close,bind,unbind,openArrivalLetter,markOttoVisited,destroy(){unbind();delete R.d.dataset.cmJournalActive;brand.remove();journal.remove();near.remove();panel.remove();},isWaypoint(id,p){return Object.values(locations).some(q=>q.location===id&&Math.hypot(p.x-q.x,p.z-q.z)<.025);},has(id){return state.found.includes(id);},get anchors(){return {...locations};}};
 }
-const api={mount,rows,gates,ready,readState,placeEvidence,mergeState,notebookPages};root.CityMystery=api;if(typeof module==='object'&&module.exports)module.exports=api;
+const api={mount,rows,gates,ready,readState,placeEvidence,mergeState,notebookPages,marketStoryClue};root.CityMystery=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

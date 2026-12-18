@@ -119,3 +119,10 @@
 .free-walk .cm-panel[data-cm-father=yes] [data-cm-close]:focus-visible {background:#f4ead4;color:#26170e}
 .free-walk .cm-panel[data-cm-father=yes] .cm-father-readable {position:absolute;inset:0 auto auto 0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:pre-wrap}
 .free-walk .cm-panel[data-cm-father=fallback] .cm-father-readable {white-space:pre-wrap}
+
+/* Letter artwork occupies the whole leaf. Keep paging on the blank edge to
+   the right of Back to the street, with a full-size target for each arrow. */
+.free-walk .cm-panel[data-cm-father=yes] .cm-book-foot{left:auto;right:5.7%;bottom:8%;transform:translateY(50%);justify-content:flex-end;gap:0;z-index:2}
+.free-walk .cm-panel[data-cm-father=yes] .cm-book-foot [data-cm-page-turn]:disabled{display:none}
+.free-walk .cm-panel[data-cm-father=yes] .cm-book-count{position:absolute;bottom:100%;right:0;left:0;text-align:center;white-space:nowrap}
+.free-walk .cm-panel .cm-book-foot [data-cm-page-turn]:not(:disabled){border-radius:50%;background:#f7edda;color:#50331f;box-shadow:inset 0 0 0 1px #a98565}

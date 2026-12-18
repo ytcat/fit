@@ -40,6 +40,62 @@
   const SIDES = [['L', 'R', 1], ['R', 'L', -1]]; // model side, rig side, sign of x
   const FINGERS = ['Fingers1', 'Fingers2', 'Fingers3', 'Thumb1', 'Thumb2'];
 
+  // The approved skin was authored in an A-pose, while LionCoach's arm bind
+  // is a T-pose. Align their segment axes, then follow the game's already
+  // solved joints. The market film's swagger, endpoint IK and wrist filter
+  // do not run in a bout. Nothing writes to the gameplay skeleton.
+  function fightBind(rig, M) {
+    const root = rig.root;
+    for (const A of M.arms) A.fightPalm = new T.Quaternion().setFromUnitVectors(V(A.sx,0,0),V(0,-1,0)).multiply(A.baseHa);
+    return TRUNK.map(([bn, jn]) => {
+      const b = M.B[bn], j = rig.joints[jn];
+      const rest = rig.rest[rig.bones.indexOf(j)].clone();
+      rest.x *= -1; // LionCoach captures its mirrored rest at construction
+      return {b, j, p:rootP(b, root).sub(rest), q:rootQ(b, root).normalize()};
+    });
+  }
+  function fightPose(rig, M, trunk) {
+    const root = rig.root, j = rig.joints;
+    const J = n => rootP(j[n], root), R = n => rootQ(j[n], root);
+    const at = (bone,p) => bone.position.copy(p.applyMatrix4(rootM(bone.parent, root).invert()));
+    for (const {b,j,p,q} of trunk) {
+      const delta = rootQ(j, root);
+      at(b,p.clone().applyQuaternion(delta).add(rootP(j, root)));
+      setRootQ(b, root, delta.multiply(q));
+    }
+    for (const A of M.arms) {
+      const r = A.rs;
+      const shoulder = J('arm' + r).add(A.shOff.clone().applyQuaternion(R('chest')));
+      const elbow = J('elbow' + r), palm = R('hand' + r), hand = J('hand' + r);
+      if (A.sh) {
+        A.sh.quaternion.copy(M.rest.get(A.sh).q);
+        aim(A.sh, root, A.dirSh, shoulder.clone().sub(rootP(A.sh, root)));
+      }
+      at(A.up, shoulder.clone());
+      setRootQ(A.up, root, R('arm' + r).multiply(A.baseUp));
+      aim(A.up, root, A.dirUp, elbow.clone().sub(shoulder));
+      at(A.fo, elbow);
+      setRootQ(A.fo, root, R('elbow' + r).multiply(A.baseFo));
+      const distal = V(0,-1,0).applyQuaternion(palm);
+      // The glove frame uses -Y as the knuckle axis rather than the model's
+      // +/-X rest arm axis. Use the actual rolled legacy hand frame.
+      at(A.ha, hand.clone().addScaledVector(distal,-A.g));
+      setRootQ(A.ha, root, palm.multiply(A.fightPalm));
+    }
+    for (const L of M.legs) {
+      const r = L.rs;
+      const hi = rootP(L.up, root), knee = J('knee' + r), foot = J('foot' + r).add(V(0,L.lift,0));
+      setRootQ(L.up, root, R('thigh' + r).multiply(L.baseUp));
+      aim(L.up, root, L.dirUp, knee.clone().sub(hi));
+      at(L.lo, knee.clone());
+      setRootQ(L.lo, root, R('knee' + r).multiply(L.baseLo));
+      aim(L.lo, root, L.dirLo, foot.clone().sub(knee));
+      at(L.ft, foot);
+      setRootQ(L.ft, root, R('foot' + r).multiply(L.baseFt));
+    }
+    for (const [n,q] of Object.entries(M.fist)) M.B[n].quaternion.copy(q);
+  }
+
   const SH_Y = .5, SH_Z = .25; // the model's shoulders rest higher and 12 cm further back than the game's arm joints: mostly brought onto them, or the guard is out of reach
   const GANG = ['Spine', 'Chest', 'Neck', 'Head', 'ShoulderL', 'ShoulderR'], GANG_FIGHT = .3, GANG_HANDS = .8; // the swagger layer: its share in a bout, and how far free hands follow the rolling shoulders
   const MOVE_FPS = 30, SHOULDER_STILL = .7, MOVE_IN = .32, MOVE_OUT = .45; // the recordings are 30 frames a second whatever rate the file was written at; // seconds a recorded movement takes to come in and to hand back to the game's pose
@@ -58,9 +114,30 @@
     if (fur) { const prev = m.onBeforeCompile; m.onBeforeCompile = function (sh) { prev?.apply(this, arguments); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n\tnormal = normal * ( float( gl_FrontFacing ) * 2.0 - 1.0 );\n#endif'); }; m.customProgramCacheKey = () => 'fang-fur'; }
     m.needsUpdate = true;
   }
-  function build(rig) {
+  // This deployment does not load SkeletonUtils. Object3D.clone() alone
+  // would leave SkinnedMesh.skeleton pointing at the cached film's bones.
+  // Clone the armature and relink each mesh, while sharing immutable art.
+  function cloneWolf(source) {
+    if (T.SkeletonUtils?.clone) return T.SkeletonUtils.clone(source);
+    const scene = source.clone(true), map = new Map(), skins = new Map();
+    function pair(a,b) {
+      map.set(a,b);
+      for (let i=0;i<a.children.length;i++) pair(a.children[i],b.children[i]);
+    }
+    pair(source,scene);
+    for (const [a,b] of map) if (a.isSkinnedMesh) {
+      if (!skins.has(a.skeleton)) {
+        const bones = a.skeleton.bones.map(j => map.get(j));
+        if (bones.some(j=>!j)) throw new Error('Fang skin bone is outside its asset');
+        skins.set(a.skeleton,new T.Skeleton(bones,a.skeleton.boneInverses));
+      }
+      b.bind(skins.get(a.skeleton),a.bindMatrix);
+    }
+    return scene;
+  }
+  function build(rig, legacyFight = false) {
     if (rig.fangModel || !file.doc || window.__fangModelOff) return;
-    const scene = (T.SkeletonUtils?.clone ? T.SkeletonUtils.clone(file.doc.scene) : file.doc.scene); scene.name = 'Fang: modelled body';
+    const scene = cloneWolf(file.doc.scene); scene.name = 'Fang: modelled body';
     const B = {}; scene.traverse(o => { if (o.isBone) B[o.name] = o; if (o.isMesh) { o.frustumCulled = false; const fur = /fur/i.test(o.material?.name || o.name); o.castShadow = !fur; o.receiveShadow = !fur; dress(o.material, fur); } }); // fur cards neither cast nor take shadows (black blotches in the mane under the ring lights)
     const need = ['Jaw', ...TRUNK.map(t => t[0]), ...SIDES.flatMap(([m]) => ['UpperArm', 'Forearm', 'Hand', 'Fingers1', 'UpLeg', 'LowLeg', 'Foot'].map(n => n + m))  /* three.js drops the dot of 'UpperArm.L' */];
     if (need.some(n => !B[n])) { file.state = 'failed'; return; }
@@ -106,8 +183,9 @@
     M.parts = { jacket: ['Wolf_Jacket', 'Wolf_JacketMetal'].map(n => scene.getObjectByName(n)).filter(Boolean), under: ['Wolf_Under', 'Wolf_FurUnder', 'Wolf_TankUnder'].map(n => scene.getObjectByName(n)).filter(Boolean), loose: scene.getObjectByName('Wolf_JacketLoose') || null }; if (M.parts.loose) M.parts.loose.visible = false;
     M.parts.loose?.traverse(o => { if (o.material) for (const m of [].concat(o.material)) { m.side = T.DoubleSide; m.transparent = false; m.depthWrite = true; } }); // seen from inside too once it is off him
     M.jk = Object.keys(B).filter(n => n.startsWith('Jk'));
+    M.fightBind = legacyFight ? fightBind(rig, M) : null;
     rig.fangModel = M;
-    const base = rig.update.bind(rig); rig.update = function () { const r = base(...arguments); if (rig.fangModel === M) { hook(rig, M); sync(rig, M); } return r; };
+    const base = M.baseUpdate = rig.update; rig.update = M.update = function () { const r = base.apply(rig, arguments); if (rig.fangModel === M) { hook(rig, M); sync(rig, M); } return r; };
     sync(rig, M);
   }
 
@@ -124,12 +202,13 @@
   function holding(rig, M, r) { const h = rig.pawHold?.[r]; if (h && h.visible && h.parent) return true; const own = M.handKids?.[r]; return !!own && rig.joints['hand' + r].children.some(c => c.visible && !own.has(c)); }
   function sync(rig, M) {
     const root = rig.root, j = rig.joints, B = M.B, R = M.rest; if (!M.scene.parent) return;
-    const fm = rig.filmMove, off = !!M.parts.loose && fm?.name === JK_MOVE && fm.t >= JK_FROM && !!M.moves[JK_MOVE]; // the jacket is coming off: the loose copy is shown, on its own bones, with his arms under it
+    const fm = M.fightBind ? null : rig.filmMove, off = !!M.parts.loose && fm?.name === JK_MOVE && fm.t >= JK_FROM && !!M.moves[JK_MOVE]; // the jacket is coming off: the loose copy is shown, on its own bones, with his arms under it
     if (off) { if (rig.castJacketHeld) rig.castJacketHeld.visible = false; if (rig.castJacketGround) rig.castJacketGround.visible = false; }
     const fight = rig.castWear === 'fight', look = off ? 2 : fight ? 1 : 0; if (M.look !== look) { M.look = look; for (const o of M.parts.jacket) o.visible = look === 0; for (const o of M.parts.under) o.visible = look > 0; if (M.parts.loose) M.parts.loose.visible = look === 2; }
     if (off && fm.t > JK_DOWN && B.JkChest) M.jkAt = B.JkChest.getWorldPosition(M.jkAt || new T.Vector3()); // where it came to lie: the film's own jacket heap (cast-market.js) takes that place after the shot
     else if (!off && M.jkAt && rig.castJacketGround?.visible && rig.castJacketGround.parent) { const g = rig.castJacketGround, q = g.parent.worldToLocal(M.jkAt.clone()); g.position.x = q.x; g.position.z = q.z; }
     if (!off) for (const n of M.jk) { const b = B[n], r = R.get(b); b.position.copy(r.p); b.quaternion.copy(r.q); b.scale.set(1, 1, 1); }
+    if (M.fightBind) { fightPose(rig, M, M.fightBind); conceal(rig, M); M.scene.updateMatrixWorld(true); return; }
     const JQ = n => rootQ(j[n], root), JP = n => rootP(j[n], root);
     const follow = A => { const jh = j['hand' + A.rs], qh = rootQ(A.ha, root), hd = A.dirHa.clone().applyQuaternion(qh), p = rootP(A.ha, root).addScaledVector(hd, A.g * 1.3); if (isNaN(p.x + qh.x)) return; jh.parent.updateWorldMatrix(true, false); jh.position.copy(jh.parent.worldToLocal(root.localToWorld(p))); setRootQ(jh, root, qh.multiply(A.baseHa.clone().invert())); jh.updateMatrixWorld(true); }; // what he holds goes where the model's hand goes
     B.Hips.position.copy(JP('hips').add(M.hipsOff)).multiplyScalar(1 / SCALE); // the armature node sits at the root origin, unrotated
@@ -209,8 +288,8 @@
     const before = top.onBeforeRender;
     top.onBeforeRender = function () { if (rig.fangModel === M) { let t = rig.root; while (t.parent) t = t.parent; if (t === top && rig.root.visible !== false) sync(rig, M); } return before.apply(this, arguments); };
   }
-  function attach(rig) { if (!rig || rig.fangModel || window.__fangModelOff) return; if (file.doc) build(rig); else { waiting.add(rig); load(); } }
-  function off(rig) { const M = rig?.fangModel; if (!M) return; rig.fangModel = null; M.scene.parent?.remove(M.scene); rig.root.traverse(o => { if (o.layers.mask === (1 << HIDE_LAYER)) o.layers.set(0); }); }
+  function attach(rig, options) { if (!rig || rig.fangModel || window.__fangModelOff) return; if (file.doc) build(rig, options?.legacyFight === true); else if (!options?.legacyFight) { waiting.add(rig); load(); } }
+  function off(rig) { const M = rig?.fangModel; if (!M) return; rig.fangModel = null; if (rig.update === M.update) rig.update = M.baseUpdate; M.scene.parent?.remove(M.scene); rig.root.traverse(o => { if (o.layers.mask === (1 << HIDE_LAYER)) o.layers.set(0); }); }
 
   let shared = window.__castShared === true; try { shared = shared || localStorage.getItem('gotr.cast.shared') === '1'; } catch (x) { }
   if (shared && window.CastModel) { // the same wolf on the shared cast layer (cast-model.js)
@@ -221,7 +300,7 @@
       moveIn: MOVE_IN, moveOut: MOVE_OUT, moveFps: MOVE_FPS, shoulderStill: SHOULDER_STILL, jaw: { clip: 'Roar', open: .7 }, fist: 'Hands_Fist',
       tint: o => { const fur = /fur/i.test(o.material?.name || o.name); o.castShadow = !fur; o.receiveShadow = !fur; dress(o.material, fur); },
       onBuilt: M => { const bag = M.scene.getObjectByName('Wolf_Bag'); if (bag) bag.visible = false; },
-      disabled: () => !!window.__fangModelOff, clock: () => window.__fangClock, gait: () => window.__fangGait });
+      cloneSurface: cloneWolf, fightBind, fightPose, disabled: () => !!window.__fangModelOff, clock: () => window.__fangClock, gait: () => window.__fangGait });
     window.FangModel = api; return;
   }
   // The Market film explicitly prepares and attaches this model.

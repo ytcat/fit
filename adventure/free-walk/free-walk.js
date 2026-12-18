@@ -145,14 +145,18 @@
     const b = axis + off * u * u * (3 - 2 * u), gain = Math.min(1, (len - dead) / (radius - dead));
     return [Math.abs(Math.sin(b)) < 1e-8 ? 0 : gain * Math.sin(b), Math.abs(Math.cos(b)) < 1e-8 ? 0 : gain * Math.cos(b)];
   }
-  function walkingStickGain(h, v) {
+  function walkingStickGain(h, v, precisionSide = false) {
     const g = Math.hypot(h, v);
     if (!g) return [0, 0];
     // Keep the steering angle; only ease the amount of drive. Short forward and
     // backward drags gain precision too; diagonals and side drags get extra easing.
     const side = (h / g) ** 2;
     const soft = g ** 1.24, k = (soft / g) * (1 - .84 * (1 - g) * side);
-    return [h * k, v * k];
+    // The city movement pad gets extra lateral precision under partial throw.
+    // Keep the old vertical component and restore full diagonal/side authority at the rim.
+    const bias = Math.min(1, Math.max(0, (side - .55) / .35));
+    const lateral = precisionSide ? 1 - .42 * (1 - Math.min(1, g) ** 2) * bias * bias * (3 - 2 * bias) : 1;
+    return [h * k * lateral, v * k];
   }
   // Remember the wall offset for deliberate two-thumb orbit. Walking uses a
   // separate world basis so the default following camera cannot steer itself.
@@ -224,7 +228,7 @@
       // The thumb's visible throw grows with intent, not with the softened
       // speed curve. The tinted ring then confirms when the sprint engages.
       const [h, v] = touchInput(dx, dy, move.r, true);
-      aimTouch(R, walkingStickGain(h, v));
+      aimTouch(R, walkingStickGain(h, v, move.surface === pad && !R.maze?.active));
       if (move.surface !== pad) return;
       const display=Math.min(1.29,R.moveThrow)/Math.max(.0001,R.moveThrow);
       thumb.style.transform = `translate(calc(-50% + ${dx * display}px),calc(-50% + ${dy * display}px))`;

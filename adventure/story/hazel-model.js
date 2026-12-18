@@ -18,9 +18,9 @@
   };
   const api = CastModel.register({
     id: 'hazel', name: 'Hazel: modelled body', alias: 'hazelModel', head: 'hazel', url: URL_, scale: 1.275,
-    keep: KEEP, fight: false, swagger: null, fist: null, armFit: .62, travel: 'root',
+    keep: KEEP, cloneSurface: CastModel.cloneSkinned, fight: false, swagger: null, fist: null, armFit: .62, standEase: .024, travel: 'root',
     gaits: [{ clip: 'Walk_Cycle', stride: 1.149, band: [.13, .28, 1.14, 1.54], cad: 1.14 }], // her own steps up to a brisk walk, then longer
-    jaw: { clip: 'Talk', open: 2.6 }, idle: { clip: 'Idle', weight: .8 },
+    jaw: { clip: 'Talk', open: 2.6 }, idle: { clip: 'Idle', weight: .8, closeCycle: true },
     blink: { clip: 'Blink', every: [2.2, 5.5], wide: .45 }, ears: { clip: 'Ear_Flick', every: [4, 9], alarm: .45 }, // wide / alarm: while a film key shows { wide: true }
     hands: { grip: 'Hands_Grip', cup: 'Hands_Cup', loose: .3 }, props: { fruit: { mesh: 'Hazel_Fruit', hand: 'R', pose: 'cup' } },
     tail: { bones: ['Tail1', 'Tail2'], gain: 1.2, max: .35, k: 60, damp: 9 },

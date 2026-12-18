@@ -856,7 +856,7 @@
   const HAZEL = {
     id: 'hazel', fur: '#9a6640', light: '#efe4d2',
     build: { torso: -.14, depth: -.1, belly: .02, bellyY: 1.15, chest: -.01, arm: -.2, leg: -.16, neck: -.25, hips: .06, back: 0, traps: -.02 },
-    stoop: .07, talkGain: .6,
+    stoop: .04, talkGain: .6,
     headForm(x, y, z, out) {
       const s = x < 0 ? -1 : 1, ax = Math.abs(x), fade = smooth((y + .09) / .05);
       let dx = 0, dy = 0, dz = 0;
@@ -1339,7 +1339,7 @@
     // Only attach an already prepared surface. A late download must not
     // replace a fighter mid-round or affect a subsequent scene.
     if (options?.authoredWolf && c && model?.state() === 'ready') {
-      try { model.attach(c); }
+      try { model.attach(c,{legacyFight:true}); }
       catch (error) { model.off(c); console.warn('Market opponent model unavailable', error); }
     }
     if (!c?.fangModel && fileOf('fang').state !== 'ready') loadHead('fang');
