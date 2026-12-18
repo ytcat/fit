@@ -1,4 +1,5 @@
 'use strict';
+const D=require('../../adventure/free-walk/fair-duck-game.js');
 const assert=require('node:assert/strict'),{chromium}=require('playwright'),{serve}=require('./serve.cjs');
 (async()=>{
  const s=await serve(),b=await chromium.launch({executablePath:process.env.GOTR_CHROMIUM_EXECUTABLE,args:['--no-sandbox']});
@@ -16,11 +17,12 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{ser
    assert.ok(await heading.isVisible());await button.focus();
    assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('.fd-shell')).direction),'ltr');
    const at=await button.boundingBox();assert.ok(at.height>=44&&at.y+at.height<852);
-   await p.clock.runFor(820);
+   const firstCenter=Math.floor(D.duration(0)/2);
+   await p.clock.runFor(firstCenter);
    assert.ok(await p.locator('.fd-tag.fd-ready').isVisible());
    await p.keyboard.press('Space');
    assert.equal(await p.locator('.fd-shell').getAttribute('data-score'),'1');
-   await p.clock.runFor(1700); // second pass: the two cutouts approach in opposite directions
+   await p.clock.runFor(D.duration(0)+D.GAP-firstCenter+Math.floor(D.duration(1)/2)); // second pass: the two cutouts approach in opposite directions
    assert.equal(await p.locator('.fd-shell').getAttribute('data-pass'),'1');
    const ducks=p.locator('.fd-duck:visible');assert.equal(await ducks.count(),2);
    assert.notEqual(await ducks.nth(0).getAttribute('data-outfit'),await ducks.nth(1).getAttribute('data-outfit'));

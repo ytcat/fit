@@ -1077,16 +1077,22 @@
   // and waits for it before the build, so the models load while the map script loads
   // A settled wait is kept for a while (a second call in the same open must not wait the whole budget again); progress(f) is
   // told the share of the models (and the kit) that is ready while it waits.
-  let preparing = null, settledAt = 0;
-  function prepare(ms = 6000, progress) {
+  const preparation = new Map();
+  function prepare(ms = 6000, progress, tier = 'high') {
     if (!window.FreeWalkSets) return Promise.resolve(false);
-    if (preparing && settledAt && performance.now() - settledAt > 20000) preparing = null;
-    if (!preparing) { settledAt = 0; const p = preparing = window.FreeWalkSets.prepare(ms); p.finally(() => { if (preparing === p) settledAt = performance.now(); }); }
-    if (typeof progress === 'function' && !settledAt) {
-      const list = window.FreeWalkSets.MODELS || [], tell = () => { const st = window.CityAssets?.status?.() || {}; const n = list.filter(k => st[k] === 'ready' || st[k] === 'failed').length + (window.GlorylandMap?.kit ? 1 : 0); try { progress(n / (list.length + 1)); } catch { /* gone */ } };
-      tell(); const id = setInterval(tell, 150); preparing.finally(() => { clearInterval(id); tell(); });
+    const key = tier === 'low' ? 'low' : 'high';
+    let entry = preparation.get(key);
+    if (!entry || (entry.settledAt && performance.now() - entry.settledAt > 20000)) {
+      entry = { ready: window.FreeWalkSets.prepare(ms, key), settledAt: 0 };
+      preparation.set(key, entry);
+      const status = entry;
+      status.ready.finally(() => { status.settledAt = performance.now(); });
     }
-    return preparing;
+    if (typeof progress === 'function' && !entry.settledAt) {
+      const list = window.FreeWalkSets.modelNames?.(key) || window.FreeWalkSets.MODELS || [], tell = () => { const st = window.CityAssets?.status?.() || {}; const n = list.filter(k => st[k] === 'ready' || st[k] === 'failed').length + (window.GlorylandMap?.kit ? 1 : 0); try { progress(n / (list.length + 1)); } catch { /* gone */ } };
+      tell(); const id = setInterval(tell, 150); entry.ready.finally(() => { clearInterval(id); tell(); });
+    }
+    return entry.ready;
   }
   window.FreeWalkTown = { build, prepare, drop, tileVegetation, S, CELL, BOUNDS, REACH, get parked() { return parked ? parked.key : null; } };
 })();
