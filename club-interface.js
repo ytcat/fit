@@ -48,8 +48,12 @@
   const loading=el('div','club-loading');loading.setAttribute('role','status');loading.innerHTML='<span class="club-loader"></span><p></p>';stage.append(loading);
   const selectedCamera=id=>{for(const key of ['camFront','camSide','camBack'])byId(key).setAttribute('aria-pressed',String(key===id));};selectedCamera('camFront');
   for(const id of ['camFront','camSide','camBack'])byId(id).addEventListener('click',()=>selectedCamera(id));
-  const returnToGym=()=>{window.trainingControls.chooseTarget(lastPractice);paint();};gymNav.onclick=returnToGym;returnButton.onclick=returnToGym;
-  fightNav.onclick=()=>{if(e.targetMode!=='fight')lastPractice=e.targetMode||'none';window.fightUI.configure();};
+  // Adventure owns a story bout until it has handed off the result or left.
+  // The older free-mode shortcuts must not dispose that live scene underneath it.
+  const ownsStoryBout=()=>e.targetMode==='fight'&&!!e.arena?.fightView?.storyFight;
+  const returnToGym=()=>{window.trainingControls.chooseTarget(lastPractice);paint();};
+  const legacyGym=()=>{if(!ownsStoryBout())returnToGym();};gymNav.onclick=legacyGym;returnButton.onclick=legacyGym;
+  fightNav.onclick=()=>{if(ownsStoryBout())return;if(e.targetMode!=='fight')lastPractice=e.targetMode||'none';window.fightUI.configure();};
   const setLanguage=app.setLanguage.bind(app);app.setLanguage=lang=>{setLanguage(lang);e.world?.relabel?.(lang);window.GymDetails?.relabel?.(lang);window.GotrGlossary?.relabel?.(lang);paint();};
   const previousReady=e.onImpact;e.onImpact=hit=>{previousReady?.(hit);stage.classList.toggle('club-contact',!hit.blocked);clearTimeout(contactTimer);contactTimer=setTimeout(()=>stage.classList.remove('club-contact'),110);};let contactTimer;
   let previousMode,previousState;
@@ -85,7 +89,7 @@
   document.addEventListener('keydown',event=>{
    if(event.altKey||event.ctrlKey||event.metaKey||event.repeat||document.querySelector('dialog[open]')||/INPUT|TEXTAREA|SELECT|BUTTON/.test(event.target.tagName)||event.target.isContentEditable)return;
    if(event.code==='Space'){event.preventDefault();app.toggle();paint();}
-   else if(event.key.toLowerCase()==='g')returnToGym();
+   else if(event.key.toLowerCase()==='g')legacyGym();
    else if(event.key.toLowerCase()==='f')fightNav.click();
    else if(!e.player?.enabled&&!['fight','speed'].includes(e.targetMode)){const move={'1':'jab','2':'cross','3':'hook','4':'rear_hook','5':'uppercut','6':'rear_uppercut'}[event.key];if(move)rail.querySelector('[data-technique="'+move+'"]')?.click();}
   });

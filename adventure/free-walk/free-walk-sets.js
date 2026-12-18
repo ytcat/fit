@@ -25,6 +25,8 @@
   const S = 3, DOCK_LITTER_BIN = [6.4, .85];
   const PUBLIC_ART = ['harborGull', 'ferrisWheel', 'bus', 'movingBusFar', 'movingHatchback', 'oldParkFountain', 'oldParkBroad', 'oldParkUpright'];
   const MODELS = ['oldtown', 'station', 'hazelStall', 'props', 'marketProps', 'dockProps', 'stopProps'];
+  const LOW_MODELS = MODELS.filter(name => name !== 'oldtown' && name !== 'station');
+  const modelNames = tier => tier === 'low' ? LOW_MODELS : MODELS;
   // the films' sign words (dream-sets.js, market-sets.js, the map's SIGN_TEXT) in the player's language
   const WORDS = {
     "BRUNO'S GYM": { he: 'האולם של ברונו', ru: 'ЗАЛ БРУНО' }, "HAZEL'S FRUIT": { he: 'הפירות של הייזל', ru: 'ФРУКТЫ ХЕЙЗЕЛ' },
@@ -584,16 +586,16 @@
 
   /** The kit and the models the sets use: never longer than ms (what is not ready is built from the films' generated pieces,
    * and a later walk uses the models once they are cached). */
-  function prepare(ms = 6000) {
+  function prepare(ms = 6000, tier = 'high') {
     const kit = window.StorySets?.ready ? window.StorySets.ready().catch(() => null) : Promise.resolve(null);
-    const models = window.CityAssets?.ready ? window.CityAssets.ready(ms, [...MODELS, ...PUBLIC_ART]).catch(() => null) : Promise.resolve(null);
+    const models = window.CityAssets?.ready ? window.CityAssets.ready(ms, [...modelNames(tier), ...PUBLIC_ART]).catch(() => null) : Promise.resolve(null);
     return Promise.race([Promise.all([kit, models, window.FreeWalkContainerDetail?.prepare(), window.FreeWalkHarborDetail?.prepare(ms), window.FreeWalkMarketStalls?.prepare()]), new Promise(r => setTimeout(r, ms + 500))]).then(() => true, () => false);
   }
 
   /** Builds the story places into the walk scene. */
   function build({ map, scene, renderer, time = 'morning', lang = 'en', tier = 'high' } = {}) {
     const Sets = window.StorySets; if (!Sets || !window.GlorylandMap?.kit || !register()) return null;
-    const city = window.CityAssets?.cached ? window.CityAssets.cached(MODELS) : {};
+    const city = window.CityAssets?.cached ? window.CityAssets.cached(modelNames(tier)) : {};
     if (tier === 'low') { city.oldtown = null; city.station = null; } // the light path: generated houses and stop (the films' fallback pieces)
     for (const g of Object.values(city)) if (g?.scene) prepModel(g, renderer);
     const F = frames(map.layout), sets = [], views = {}, discs = [], used = new Set(Object.values(city).filter(Boolean));
@@ -737,5 +739,5 @@
     return { update, dispose, stats };
   }
 
-  window.FreeWalkSets = { skip, frames, prepare, build, dressing, register, MODELS, PUBLIC_ART, WORDS };
+  window.FreeWalkSets = { skip, frames, prepare, build, dressing, register, MODELS, modelNames, PUBLIC_ART, WORDS };
 })();

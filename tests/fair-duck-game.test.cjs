@@ -1,6 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),D=require('../adventure/free-walk/fair-duck-game.js'),A=require('../adventure/fair-arcade-domain.js'),M=require('../adventure/fair-maze-domain.js');
 const courseTime=D.COURSE.reduce((n,p)=>n+p[0]+D.GAP,0),m=D.model();
+assert.ok(D.COURSE.every(pass=>pass[0]>=2500&&pass[0]<=3200));
 assert.equal(D.CUTOUTS,14);assert.equal(new Set(D.COURSE.flatMap(p=>p.slice(1))).size,5);
 assert.ok(new Set(D.COURSE.map(p=>p[0])).size>=5);
 assert.equal(m.tag(true),false);assert.equal(m.result(),null);

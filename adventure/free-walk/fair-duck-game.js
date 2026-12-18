@@ -1,12 +1,12 @@
 /* Duck Targets: painted mechanical cutouts. Pointer targets plus an equivalent timing control. */
 (function(root){
 'use strict';
-const TOTAL=10, GOAL=7, PASS=1550, GAP=230;
+const TOTAL=10, GOAL=7, PASS=2850, GAP=480;
 // Ten paid scoring passes are part of the legacy receipt contract. Four
 // passes offer a choice of two cutouts, but can still award only one point.
 const COURSE=Object.freeze([
- [1660,0], [1280,1,4], [1790,2], [1430,3,0], [1170,4],
- [1710,0], [1340,2,3], [1860,1], [1240,3,4], [1510,4]
+ [3000,0], [2680,1,4], [3120,2], [2800,3,0], [2500,4],
+ [3060,0], [2730,2,3], [3200,1], [2600,3,4], [2810,4]
 ].map(Object.freeze));
 const CUTOUTS=COURSE.reduce((n,p)=>n+p.length-1,0);
 const duration=pass=>COURSE[pass]?.[0]??PASS;

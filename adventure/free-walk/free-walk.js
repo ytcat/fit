@@ -388,7 +388,8 @@
     const walk = !opts.fromGymFight && plan.walk && (!opts.walk || opts.walk === plan.walk.step) ? plan.walk : null;
     if (opts.walk && !walk) return false; // the story moved on: the caller goes on without a walk
     game()?.close?.();
-    window.FreeWalkTown?.prepare?.(4000); // walk-town-look: the films' street models load alongside the map script
+    const cityQuality = opts.quality === 'low' || lowTier() ? 'low' : 'high';
+    window.FreeWalkTown?.prepare?.(4000, null, cityQuality); // warm only the models this city tier can draw
     const R = run = { closed: false, opts, e, plan, walk, profile: id, time: plan.time, zoom: 1, zoomTarget: 1, yaw: YAW0, keys: new Set(), analog: [0, 0], poseT: 0, last: { save: 0, hud: -1, guide: -1 }, perf: { n: 0, sum: 0, max: 0, calls: 0, tris: 0 }, destination: walk ? walk.to : plan.target, story: walk ? walk.to : plan.target, arrived: false };
     R.wasPlaying = e.isPlaying; e.isPlaying = false;
     R.footstep = side => {
@@ -869,12 +870,13 @@
           discard();
           const t0 = performance.now(), epoch = R.graphicsEpoch;
           const say = f => { if (current() && !R.lost) paintNotice('loading', f); };
-          await window.FreeWalkTown.prepare?.(4000, f => say(f * .3));
+          const quality = recovering ? 'low' : cityQuality;
+          await window.FreeWalkTown.prepare?.(4000, f => say(f * .3), quality);
           if (!current()) return false;
           say(.3); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
           if (!current() || R.lost || contextLost(e.renderer)) return false;
           try {
-            pending = window.FreeWalkTown.build({ renderer: e.renderer, time: R.opts.look || R.time, quality: recovering || R.opts.quality === 'low' || lowTier() ? 'low' : 'high', lang: lang(), defer: true });
+            pending = window.FreeWalkTown.build({ renderer: e.renderer, time: R.opts.look || R.time, quality, lang: lang(), defer: true });
             R.buildMs = Math.round(performance.now() - t0);
             say(.4);
             return await pending.ready?.(f => say(.4 + f * .54), () => current() && !R.lost && !contextLost(e.renderer)) !== false;
