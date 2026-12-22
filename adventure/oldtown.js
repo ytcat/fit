@@ -146,6 +146,7 @@
     short: L('Hit landed: {actual}/{mark} power', 'פגעת בשק: {actual}/{mark} עוצמה', 'Удар попал: сила {actual}/{mark}'),
     missed: L('No clean bag contact', 'לא נרשמה פגיעה נקייה בשק', 'Чистого попадания по мешку нет')
   };
+  const bagGoalReached = r => r?.id === 'night_bag' && r.caller?.value >= r.target;
   function paintCalls() {
     const r = run, host = window.app?.engine?.stage; let box = document.getElementById('advCalls');
     if (!r?.caller || r.ended || !host) { box?.remove(); document.body.classList.remove('adv-calling'); return; }
@@ -164,9 +165,12 @@
       v.seq.forEach((m, i) => { const w = CALL_WORD[m], c = mk('span', `adv-call adv-call-${m}${i < v.at ? ' adv-call-done' : i === v.at ? ' adv-call-now' : ''}`, (['slip','high_guard'].includes(m) ? '↑ ' : ['duck','body_guard'].includes(m) ? '↓ ' : '') + (typeof w === 'string' ? term(w) : T(w))); row.append(c); }); // Slip/Duck chips carry the D-pad arrow that does them
       const bar = mk('div', 'adv-calls-bar'), fill = mk('i'); fill.style.width = share; bar.append(fill); box.append(row, bar);
     } else if (v.flash) box.append(mk('div', 'adv-calls-flash ' + (v.flash.ok ? 'ok' : 'bad'), v.flash.ok ? '✓' : '✕'));
-    if (v.power) {
+    if (v.power && !bagGoalReached(r)) {
       const status = v.waiting ? 'waiting' : v.flash?.why === 'soft' ? 'short' : v.flash?.why === 'no-contact' ? 'missed' : 'guide';
-      const note = mk('p', 'adv-bag-call-note', fill(T(BAG_CALL[status]), { mark: Math.round(window.CallCore.bagPowerMark((v.seq || v.flash?.seq)?.at(-1)) * 100), actual: Math.floor((v.flash?.contactPower ?? 0) * 100) }));
+      // The previous verdict can still be shown when the next call appears.
+      // Use the same completed punch for both numbers in a failed-hit receipt.
+      const noteSequence = status === 'short' || status === 'missed' ? v.flash?.seq : (v.seq || v.flash?.seq);
+      const note = mk('p', 'adv-bag-call-note', fill(T(BAG_CALL[status]), { mark: Math.round(window.CallCore.bagPowerMark(noteSequence?.at(-1)) * 100), actual: Math.floor((v.flash?.contactPower ?? 0) * 100) }));
       note.dir = 'auto'; note.dataset.state = status; box.append(note);
     }
   }
@@ -245,7 +249,15 @@
   function tickRun(frame, dt) {
     const r = run, d = r.def, e = window.app.engine; r.ui?.refresh?.(); placeStrip();
     if (d.kind === 'training') {
-      d.frame?.(r, frame, dt); if (r.caller) { r.caller.step(dt); r.value = Math.max(r.value, r.caller.value); paintCalls(); } paintStrip();
+      d.frame?.(r, frame, dt);
+      if (r.caller) {
+        // Keep the final checkmark until the existing completion transition.
+        // The 700 ms settle is not another punch window.
+        if (!bagGoalReached(r)) r.caller.step(dt);
+        r.value = Math.max(r.value, r.caller.value);
+        paintCalls();
+      }
+      paintStrip();
       const a = e.career.active;
       if (a) { r.session = a.id; if (!r.early && r.value >= r.target) { r.early = true; setTimeout(() => { if (run === r && !r.ended) e.career.finish(); }, 700); } }
       else if (r.session) finishRun();

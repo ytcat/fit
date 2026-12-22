@@ -5,7 +5,7 @@ root=Path(__file__).resolve().parent.parent
 html=(root/'index.html').read_text()
 urls=['./index.html','./fight-iq-content.json','./adventure/free-walk/lion-motion.json?v=20261214PATCH22243']
 urls+=re.findall(r'(?:src|href)=[\"\'](\./[^\"\']+)[\"\']',html)
-urls+=re.findall(r"fetch\('(\./assets/models/[^']+)'",html)
+urls+=re.findall(r"(?:fetch|required)\('(\./assets/models/[^']+)'",html)
 urls += ['./'+str(p.relative_to(root))+'?v=79' for p in sorted((root/'assets/audio').glob('*.wav'))]
 urls += ['./'+str(p.relative_to(root)) for ext in ('opus','m4a') for p in sorted((root/'assets/audio/approved').glob('*.'+ext))]
 urls += ['./assets/club/lion.svg','./assets/club/rabbit.svg','./assets/brand/logo-gloves.svg?v=2026111101','./assets/brand/logo-square.svg?v=2026112304']
@@ -34,5 +34,5 @@ urls=list(dict.fromkeys(urls))
 for url in urls:
     if not (root/url.split('?')[0]).is_file():
         raise SystemExit('Missing offline asset: '+url)
-(root/'offline-manifest.json').write_text(json.dumps({'version':'v22248-20261218DEV22248','urls':urls},indent=2)+'\n')
+(root/'offline-manifest.json').write_text(json.dumps({'version':'v22250-20261222DEV22250','urls':urls},indent=2)+'\n')
 print(len(urls),'offline assets',sum((root/x.split('?')[0]).stat().st_size for x in urls),'bytes')

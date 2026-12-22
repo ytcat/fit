@@ -49,7 +49,20 @@
    this.last=value;this.best=Math.max(this.best,value);show(this.gauge,this.gaugeBar.fill,value);
    this.gaugeBar.best.style.setProperty('--p',(this.best*100).toFixed(1)+'%');this.gaugeBar.best.hidden=false;this.writeText();
   }
-  writeText(){const w=words(),f=v=>v==null?'–':String(Math.round(v*100));this.text.textContent=w.last+' '+f(this.last)+' · '+w.best+' '+f(this.last==null?null:this.best);this.gauge.setAttribute('aria-label',w.power+': '+this.text.textContent);}
+  calledBag(mode){
+   const drill=window.AdventureOldTown?.run;
+   return mode==='heavy'&&drill?.id==='night_bag'&&!!drill.caller&&!drill.ended;
+  }
+  writeText(){
+   const w=words();
+   // The called drill requires the full threshold, so never round up to an
+   // integer the strike did not actually reach. Leave other gauges unchanged.
+   this.calledBagLabel=this.calledBag(this.modeNow());
+   const round=this.calledBagLabel?Math.floor:Math.round;
+   const f=v=>v==null?'–':String(round(v*100));
+   this.text.textContent=w.last+' '+f(this.last)+' · '+w.best+' '+f(this.last==null?null:this.best);
+   this.gauge.setAttribute('aria-label',w.power+': '+this.text.textContent);
+  }
   paint(){
    const mode=this.modeNow(),lang=window.app?.lang||'en',w=words(),view=this.engine.arena?.fightView;
    // A new bout or a new station starts empty.
@@ -58,6 +71,7 @@
    if(mode==='fight'){this.cornerRow('lion');this.cornerRow('rabbit');}
    this.gauge.hidden=!TRAINING.includes(mode);
    if(lang!==this.lang){this.lang=lang;this.label.textContent=w.power;for(const c of Object.values(this.corners))c.label.textContent=w.power;this.writeText();}
+   else if(this.calledBagLabel!==this.calledBag(mode))this.writeText();
   }
  }
  const api={PowerMeter,power,SCALE,WORDS};

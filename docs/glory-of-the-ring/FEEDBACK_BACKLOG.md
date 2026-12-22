@@ -1540,3 +1540,11 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Observed:** Native Home → Adventure → Continue stayed at 0% with no retry after holding the actual map script request. Not a confirmed cause of all white screens or a 30% CPU/GPU build stall.
 - **Acceptance:** Retry opens the same saved profile and city position; Back returns to the Main Menu without changing story/wallet/save. A stale partial map response is retriable and a concurrent lost context does not hide Back.
 - **Handoff:** [City Map Recovery lab 7](../checkpoints/city-map-recovery-lab-7.md).
+
+
+### GOTR-0173 — Dec 21–22 independent bug and UX integration (Night Bag, modes, Journal, city pad)
+
+- **Status:** READY FOR QA — private DEV 2.22.50 candidate on public 2.22.48. Not live; exact-head CI and release verification pending.
+- **Scope:** Owner requested fixes to the Night Bag feedback, unwanted exit/loading behavior, clearer automatic journal evidence and arrows, and less sensitive sideways walking. Investigation additionally isolated abandoned loading/late navigation and required-response failure/retry. Keep exact scoring, game rules, saves, controls and source models.
+- **Evidence:** 25/25 focused Node checks; native narrow phone journal EN/HE/RU arrows, touch swipe, keyboard and close preserve position/save; full-app native Market saved-win Continue/reload captures one automatic medal with no forced journal, no marker and unchanged story/wallet (zero page errors). Physical phone not tested. The original intermittent Uppercut miss is not proven fixed by display feedback corrections. Normal Fight startup performance is still open.
+- **Details:** [Integrated bug-only checkpoint](../checkpoints/release-v2.22.50-bug-only.md), includes the separately requested partial fixed-pad sideways response from GOTR-0133. Prior first Brick map-exit repair is already on main and not a new change. Existing artwork/medal color, newer model and other motion work remain deferred.

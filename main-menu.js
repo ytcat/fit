@@ -8,7 +8,7 @@
   // Rivals & Cup and Fight Academy remain implemented but are paused on Home.
   const entries = ['adventure', 'train', 'fight'];
   const MENU_SELECTION_MS = 1000;
-  let dialog = null, view = 'home', pendingChoice = null;
+  let dialog = null, view = 'home', pendingChoice = null, entryEpoch = 0;
   const reduceMenuMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let menuMotion = null;
   const career = () => window.app.engine.career;
@@ -190,6 +190,7 @@
   document.addEventListener('visibilitychange', syncMenuMotion);
   reduceMenuMotion.addEventListener('change', syncMenuMotion);
   function close() {
+    ++entryEpoch;
     clearChoice();
     stopMenuMotion();
     const open = dialog;
@@ -197,25 +198,34 @@
     open?.close();
     open?.remove();
   }
-  async function prepareEntry(origin) {
+  async function prepareEntry(origin, stillNeeded=()=>dialog===origin&&origin?.open, row=origin.querySelector('[data-entry=train]')) {
     const engine=window.app.engine;
     if(!engine.ensureTrainingBoxer||engine.coach&&engine.arena)return true;
-    let notice=origin.querySelector('.first-menu-scene-loading');
-    if(!notice){
-      notice=make('p','first-menu-notice first-menu-scene-loading');
-      notice.setAttribute('role','status');
-      origin.querySelector('.first-menu-choices')?.append(notice);
-    }
-    const words=({he:['טוענים את הדמויות…','הדמויות לא נטענו. נסו שוב.'],ru:['Загружаем бойцов…','Бойцы не загрузились. Попробуйте ещё раз.']})[window.app.lang]||['Loading fighters…','The fighters did not load. Try again.'];
-    message(notice,words[0]);
-    const ready=await engine.ensureTrainingBoxer();
-    if(dialog===origin&&notice.isConnected)message(notice,ready?'':words[1]);
+    origin.querySelector('.first-menu-scene-loading')?.remove();
+    origin.querySelector('.first-menu-entry-live')?.remove();
+    const notice=make('span','first-menu-scene-loading');
+    notice.dir='auto';
+    const live=make('p','first-menu-entry-live');
+    live.setAttribute('role','status');
+    live.setAttribute('aria-live','polite');
+    origin.append(live);
+    const label=row?.firstElementChild;
+    if(label){
+      notice.setAttribute('aria-hidden','true');
+      label.append(notice);
+    }else origin.querySelector('.first-menu-choices')?.append(notice);
+    const words=({he:['טוענים את הדמויות…','הטעינה נכשלה. נסו שוב.'],ru:['Загружаем бойцов…','Ошибка загрузки. Повторите.']})[window.app.lang]||['Loading fighters…','Load failed. Try again.'];
+    const status=text=>{message(notice,text);live.textContent=text;};
+    status(words[0]);
+    const ready=await engine.ensureTrainingBoxer(stillNeeded);
+    if(stillNeeded()&&notice.isConnected)status(ready?'':words[1]);
     return ready;
   }
   async function resume() {
     if(!store().current())return;
-    const origin=dialog, page=view;
-    if(!origin?.open||!await prepareEntry(origin)||dialog!==origin||view!==page||!origin.open)return;
+    const origin=dialog, page=view, epoch=++entryEpoch;
+    const current=()=>dialog===origin&&view===page&&origin?.open&&epoch===entryEpoch;
+    if(!current()||!await prepareEntry(origin,current)||!current())return;
     close();
     const game = window.ringfighterGame;
     if (game.modalTab || game.activity) return;
@@ -223,14 +233,16 @@
     else game.home();
   }
   async function enter(mode, optionsForMode) {
-    const origin=dialog, page=view;
+    const origin=dialog, page=view, epoch=++entryEpoch;
+    const current=()=>dialog===origin&&view===page&&origin?.open&&epoch===entryEpoch;
     if(!store().current()&&!await career().ensureBootProfile()){
-      if(dialog===origin&&origin?.open)draw('settings',true);
+      if(current())draw('settings',true);
       return;
     }
-    if(dialog!==origin||!origin?.open||view!==page)return;
-    if(mode!=='fight'&&!await prepareEntry(origin))return;
-    if(dialog!==origin||!origin?.open||view!==page)return;
+    if(!current())return;
+    const row=mode==='adventure'?origin.querySelector('[data-adventure-action='+ (optionsForMode?.freshAdventure?'new':'continue') +']'):origin.querySelector('[data-entry='+mode+']');
+    if(mode!=='fight'&&!await prepareEntry(origin,current,row))return;
+    if(!current())return;
     close();
     const game = window.ringfighterGame;
     const options = window.app.engine.fightOptions;
@@ -246,6 +258,10 @@
       if (!delayed) { action(); return; }
       if (pendingChoice || !dialog?.open || !node.isConnected) return;
       const origin = dialog, originView = view;
+      // A new choice supersedes any earlier asynchronous scene entry.
+      ++entryEpoch;
+      origin.querySelector('.first-menu-scene-loading')?.remove();
+      origin.querySelector('.first-menu-entry-live')?.remove();
       node.classList.add('is-selected');
       const timer = window.setTimeout(() => {
         if (pendingChoice?.row !== node) return;
@@ -263,6 +279,7 @@
   }
   function draw(page = 'home', focus = false) {
     clearChoice();
+    if(view!==page)++entryEpoch;
     view = page;
     const lang = labels[window.app.lang] ? window.app.lang : 'en';
     const words = labels[lang];
@@ -339,7 +356,7 @@
           fresh.disabled=go.disabled=back.disabled=true;
           try {
             if(!store().current()&&!await career().ensureBootProfile()){draw('settings',true);return;}
-            if(!await prepareEntry(dialog)){fresh.disabled=go.disabled=back.disabled=false;return;}
+            if(!await prepareEntry(dialog,undefined,fresh)){fresh.disabled=go.disabled=back.disabled=false;return;}
             await career().forkAdventure();enter('adventure',{freshAdventure:true});
           }
           catch(err){fresh.disabled=go.disabled=back.disabled=false;message(status,errorCopy(words,err));}
