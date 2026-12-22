@@ -59,7 +59,7 @@
     if(!d.open||!d.isConnected)return;
     loadApproved();
     const refereeReady=window.RhinoReferee?.prepareModel();
-    const fightersReady=e.ensureTrainingBoxer?.();
+    const fightersReady=e.ensureTrainingBoxer?.(()=>d.open&&d.isConnected);
     let timer;
     const settleReferee=refereeReady&&!window.RhinoReferee.MODEL.prepared
       ?Promise.race([refereeReady,new Promise(resolve=>{timer=setTimeout(resolve,3500);})]):Promise.resolve();

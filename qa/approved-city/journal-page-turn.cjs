@@ -9,7 +9,7 @@ const content = `<!doctype html><meta charset="UTF-8"><meta name="viewport" cont
 const langCode=new URL(location.href).searchParams.get('lang');
 const R={d:document.querySelector('.free-walk'),opts:{},s:{x:0,z:0}};
 localStorage.setItem('gotr.mystery.otto-visited.v1.qa','1');
-localStorage.setItem('gotr.mystery.v2.qa',JSON.stringify({found:['medal','trophy','trophy_tag']}));
+localStorage.setItem('gotr.mystery.v2.qa',JSON.stringify({found:['father_letter','medal','trophy','trophy_tag']}));
 let maps=0;
 document.querySelector('#map').onclick=()=>maps++;
 const j=CityMystery.mount({R,lang:()=>langCode,pause:()=>{},complete:()=>true,profile:'qa'});
@@ -38,12 +38,12 @@ const server=http.createServer((q,r)=>{
   const prev=page.locator('[data-cm-page-turn=prev]'), next=page.locator('[data-cm-page-turn=next]'), count=page.locator('.cm-book-count');
   const left=page.locator('[data-cm-tab=index]'), close=page.locator('[data-cm-close]');
   const labels={en:['Previous page','Next page'],he:['העמוד הקודם','העמוד הבא'],ru:['Предыдущая страница','Следующая страница']}[lang];
-  assert.equal(await count.textContent(),'01 / 03');
+  assert.equal(await count.textContent(),'01 / 04');
   assert.equal(await prev.isDisabled(),true);
   assert.equal(await prev.isVisible(),false);
   assert.equal(await next.getAttribute('aria-label'),labels[1]);
   await next.tap();
-  assert.equal(await count.textContent(),'02 / 03');
+  assert.equal(await count.textContent(),'02 / 04');
   assert.equal(await prev.getAttribute('aria-label'),labels[0]);
   assert.equal(await next.evaluate(el=>document.activeElement===el),true);
   const layout=await count.evaluate(el=>{
@@ -56,20 +56,32 @@ const server=http.createServer((q,r)=>{
   }
   assert.ok(layout.left.right<layout.count.left&&layout.count.right<layout.right.left,JSON.stringify(layout));
   await page.keyboard.press('Enter');
-  assert.equal(await count.textContent(),'03 / 03');
-  assert.equal(await next.isDisabled(),true);
-  assert.equal(await page.locator('#cm-clue-title').evaluate(el=>document.activeElement===el),true);
+  assert.equal(await count.textContent(),'03 / 04');
+  assert.equal(await next.isEnabled(),true);
   await prev.tap();
-  assert.equal(await count.textContent(),'02 / 03');
+  assert.equal(await count.textContent(),'02 / 04');
   // Existing finger swipe beginning over the inline Clues / Notes action.
   const btn=await left.boundingBox(),stream=await page.context().newCDPSession(page);
   const x=Math.round(btn.x+btn.width/2),y=Math.round(btn.y+btn.height/2);
   await stream.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
   for(let k=1;k<=5;k++)await stream.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-16*k,y:y+1,id:1}]});
   await stream.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-  assert.equal(await count.textContent(),'03 / 03');
+  assert.equal(await count.textContent(),'03 / 04');
+  await next.tap();
+  assert.equal(await page.locator('[data-cm-father=yes] [data-cm-clue=father_letter]').isVisible(),true);
+  assert.equal(await count.textContent(),'04 / 04');
+  assert.equal(await next.isVisible(),false);
+  assert.equal(await prev.isVisible(),true);
+  assert.equal(await prev.textContent(),'←');
+  const letter=await prev.evaluate(el=>{
+   const rect=e=>e.getBoundingClientRect().toJSON(),p=el.closest('[data-cm-panel]');
+   return { arrow:rect(el), back:rect(p.querySelector('[data-cm-continue-walk]')), panel:rect(p) };
+  });
+  assert.ok(letter.arrow.width>=44&&letter.arrow.height>=44&&letter.arrow.left>=letter.back.right&&letter.arrow.bottom<=letter.panel.bottom,JSON.stringify(letter));
+  await prev.tap();
+  assert.equal(await page.locator('[data-cm-clue=medal]').isVisible(),true);
   await left.tap();
-  assert.equal(await page.locator('[data-cm-goto]').count(),3);
+  assert.equal(await page.locator('[data-cm-goto]').count(),4);
   assert.equal(await next.count(),0);
   await close.tap();
   assert.equal(await page.locator('[data-cm-panel]').isVisible(),false);

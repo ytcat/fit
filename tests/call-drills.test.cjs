@@ -37,7 +37,7 @@ assert.deepStrictEqual(['jab', 'cross', 'hook', 'rear_hook', 'uppercut', 'rear_u
 // wiring
 const town = read('adventure/oldtown.js'), html = read('index.html');
 assert.match(town, /run\.caller\.input\(window\.CallCore\.moveOf\(String\(id\)\)\)/, 'real presses feed the drill');
-assert.match(town, /if \(r\.caller\) \{ r\.caller\.step\(dt\); r\.value = Math\.max\(r\.value, r\.caller\.value\); paintCalls\(\); \}/);
+assert.match(town, /if \(r\.caller\) \{[\s\S]*?if \(!bagGoalReached\(r\)\) r\.caller\.step\(dt\);\s*r\.value = Math\.max\(r\.value, r\.caller\.value\);\s*paintCalls\(\);\s*\}/);
 assert.ok(html.indexOf('call-core.js') > 0 && html.indexOf('call-core.js') < html.indexOf('oldtown.js'));
 // The visible power cue explains the existing contact threshold; it is not
 // a separate move. Timer changes must update just the real call's bar.

@@ -92,7 +92,7 @@
   <script src="./career-progress.js?v=20261201DevMissionTools3"></script>
   <script src="./game-presentation.js?v=20261130rd205"></script>
   <script src="./approved-fight-audio.js?v=20261206FANGAUDIO22232"></script>
-  <script src="./fight-ui.js?v=20261217DEV22247" defer></script>
+  <script src="./fight-ui.js?v=20261222DEV22250" defer></script>
   <script src="./training-controls.js?v=20261213TRAINMANUAL1" defer></script>
   <script src="./character-roster.js?v=2026110607"></script>
   <script src="./glossary.js?v=20261123lang"></script>
@@ -101,7 +101,7 @@
   <script src="./occlusion-guard.js?v=2026111302"></script>
   <script src="./club-world.js?v=20261123lang"></script>
   <link rel="stylesheet" href="./club-interface.css?v=20261124lang" />
-  <script src="./version.js?v=20261218DEV22248"></script>
+  <script src="./version.js?v=20261222DEV22250"></script>
   <script src="./club-interface.js?v=20261218DEV22248" defer></script>
   <link rel="stylesheet" href="./ringfighter-controls.css?v=2026111012" />
   <script src="./ringfighter-controls.js?v=20261213TRAINMANUAL1" defer></script>
@@ -135,7 +135,7 @@
   <script src="./academy-stage.js?v=20261130rd205" defer></script>
   <script src="./fighter-pad.js?v=20261215DEV22244" defer></script>
   <link rel="stylesheet" href="./power-meter.css?v=2026111112">
-  <script src="./power-meter.js?v=2026111112" defer></script>
+  <script src="./power-meter.js?v=20261222DEV22250" defer></script>
   <link rel="stylesheet" href="./stage-hud.css?v=20261215FIRSTBRICKNOX1">
   <script src="./impact-fx.js?v=2026112210" defer></script>
   <script src="./super-punch-film.js?v=20261211CH1INTEGRATED1" defer></script>
@@ -198,7 +198,7 @@
   <script src="./adventure/story/mop-game.js?v=20261206grip" defer></script>
   <script src="./adventure/story-flow.js?v=20261212BRUNODELIVERY22240" defer></script>
   <script src="./adventure/story/rourke-combat-visual.js?v=20261211CH1INTEGRATED1" defer></script>
-  <script src="./adventure/oldtown.js?v=20261217DEV22247" defer></script>
+  <script src="./adventure/oldtown.js?v=20261222DEV22250" defer></script>
   <script src="./adventure/free-walk/free-walk-core.js?v=20261211CH1INTEGRATED1" defer></script>
   <script src="./adventure/free-walk/free-walk-look.js?v=20261202VISUAL2204" defer></script>
   <script src="./adventure/free-walk/city-storefronts.js?v=20261211CH1INTEGRATED1" defer></script>
@@ -223,13 +223,13 @@
   <script src="./adventure/free-walk/fair-duck-game.js?v=20261218DEV22248" defer></script>
   <script src="./adventure/free-walk/fair-arcade-entry.js?v=20261203FAIR2226" defer></script>
   <script src="./adventure/free-walk/city-ambience.js?v=20261206CITYAUDIO22230" defer></script>
-  <script src="./adventure/free-walk/city-mystery.js?v=20261217DEV22247" defer></script>
-  <script src="./adventure/free-walk/free-walk.js?v=20261218DEV22248" defer></script>
+  <script src="./adventure/free-walk/city-mystery.js?v=20261222DEV22250" defer></script>
+  <script src="./adventure/free-walk/free-walk.js?v=20261222DEV22250" defer></script>
   <script src="./adventure/adventure-ui.js?v=20261215DEV22244" defer></script>
   <link rel="prefetch" href="./adventure/gloryland-map.js?v=20261213FAIRWALL1">
-  <link rel="stylesheet" href="./main-menu.css?v=20261213PATCHHOME1">
+  <link rel="stylesheet" href="./main-menu.css?v=20261222DEV22250">
   <link rel="prefetch" href="./assets/brand/first-menu-option-3.png?v=20261128menu1">
-  <script src="./main-menu.js?v=20261215DEV22244" defer></script>
+  <script src="./main-menu.js?v=20261222DEV22250" defer></script>
   <link rel="stylesheet" href="./modes-menu.css?v=20261213FIGHTHUD2">
   <script src="./modes-menu.js?v=20261213FIGHTHUD2" defer></script>
   <script src="./game-shell.js?v=20261215DEV22244" defer></script>
@@ -255,7 +255,7 @@
       background: linear-gradient(to bottom, var(--gr-stage-top), var(--gr-stage-bottom));
     }
   </style>
-  <link rel="stylesheet" href="./journal-book.css?v=20261217DEV22247">
+  <link rel="stylesheet" href="./journal-book.css?v=20261222DEV22250">
   <link rel="stylesheet" href="./skip-visual.css?v=20261211DEV22237BOOK">
 </head>
 <body class="text-slate-100 flex flex-col h-full w-full justify-between overflow-hidden">
@@ -659,27 +659,54 @@
 
       // Fight/Training assets belong to a selected activity, not the menu.
       // Share the in-flight result across callers and allow retry after a failed download.
-      ensureTrainingBoxer() {
+      ensureTrainingBoxer(stillNeeded) {
         if(this.coach&&this.arena)return Promise.resolve(true);
         if(!this.renderer)return Promise.resolve(false);
-        if(!this.trainingBoxerLoad) {
-          this.loadError=false;
-          this.trainingBoxerLoad=this.createTrainingBoxer().finally(()=>{this.trainingBoxerLoad=null;});
+        if(this.trainingBoxerLoad) {
+          this.trainingBoxerDemand.add(stillNeeded);
+          return this.trainingBoxerLoad;
         }
+        // A chooser may close before the download finishes. Do not construct
+        // an abandoned arena, but keep a shared load if another mode wants it.
+        const demand=this.trainingBoxerDemand=new Set([stillNeeded]);
+        const hasDemand=()=>[...demand].some(needed=>!needed||needed());
+        this.loadError=false;
+        this.trainingBoxerLoad=this.createTrainingBoxer(hasDemand).finally(()=>{
+          this.trainingBoxerLoad=null;
+          this.trainingBoxerDemand=null;
+        });
         return this.trainingBoxerLoad;
       }
 
-      async createTrainingBoxer() {
+      async createTrainingBoxer(hasDemand=()=>true) {
         try {
-          const [response,equipment,rabbit]=await Promise.all([fetch('./assets/models/coach-surface-v2.json?v=1'),fetch('./assets/models/equipment-surfaces-r76.json'),fetch('./assets/models/rabbit-surface-r78.json')]);
-          if(!equipment.ok)throw new Error('Equipment surfaces unavailable');
-          window.EQUIPMENT_SURFACES=await equipment.json();
-          if(!response.ok)throw new Error('Coach surface unavailable');
+          // A required HTTP failure must not wait for unrelated response headers.
+          // Leave deserialization until all three succeed and a mode still needs them.
+          const required=async(url,error)=>{
+            // Bound the wait for a server to start responding. Do not put a
+            // deadline on a large body that is already downloading.
+            const controller=new AbortController();
+            const deadline=setTimeout(()=>controller.abort(),45000);
+            try{
+              const response=await fetch(url,{signal:controller.signal});
+              if(!response.ok)throw new Error(error);
+              return response;
+            }finally{clearTimeout(deadline);}
+          };
+          const [response,equipment,rabbit]=await Promise.all([
+            required('./assets/models/coach-surface-v2.json?v=1','Coach surface unavailable'),
+            required('./assets/models/equipment-surfaces-r76.json','Equipment surfaces unavailable'),
+            required('./assets/models/rabbit-surface-r78.json','Rabbit surface unavailable'),
+          ]);
+          if(!hasDemand())return false;
+          const equipmentSurfaces=await equipment.json();
           const surface=await response.json();
-          if(!rabbit.ok)throw new Error('Rabbit surface unavailable');surface.rabbitBody=(await rabbit.json()).body;
+          surface.rabbitBody=(await rabbit.json()).body;
           if(new URLSearchParams(location.search).get('shoulderSurface')!=='v1'){
             try{const r=await fetch('./assets/models/shoulder-correctives-v2.json?v=2');if(r.ok){const corrective=await r.json();if(corrective.version===2&&corrective.armHingeFrame==='posterior-z'&&corrective.species?.lion&&corrective.species?.rabbit)surface.shoulderCorrectives=corrective;}}catch(error){console.warn('Shoulder detail unavailable; using original surface.');}
           }
+          if(!hasDemand())return false;
+          window.EQUIPMENT_SURFACES=equipmentSurfaces;
           this.coach=new LionCoach(surface,{species:CoachRoster.preferred()});
           this.roster=new CoachRoster(this,surface);
           this.demoModel=this.coach.root;
@@ -689,6 +716,7 @@
           window.dispatchEvent(new CustomEvent('shadowbox-ready'));
           return true;
         } catch(error) {
+          if(!hasDemand())return false;
           console.error(error);
           this.loadError=true;
           document.getElementById('modelStatusText').textContent=uiSay('Fighter could not load. Please reload.','המתאגרף לא נטען. טענו את הדף מחדש.','Боксёр не загрузился. Перезагрузите страницу.');

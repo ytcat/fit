@@ -460,3 +460,12 @@ body dialog.first-menu[data-menu-page="home"] .first-menu-art .first-menu-motion
 body dialog.first-menu[data-menu-page="home"]:has(.first-menu-motion) {
   --menu-bg: #0b1013;
 }
+
+/* Inline transient loading feedback stays with the selected mode, not below the phone's viewport. */
+.first-menu-choice > span:first-child:has(.first-menu-scene-loading) { min-width: 0; }
+.first-menu-choice .first-menu-scene-loading {
+  display: block; color: #f8e1b0; font: 650 12px/1.1 system-ui, sans-serif;
+  white-space: normal; overflow-wrap: anywhere;
+}
+.first-menu-scene-loading[hidden] { display: none !important; }
+.first-menu-entry-live { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }

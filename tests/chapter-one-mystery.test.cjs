@@ -53,8 +53,8 @@ test('3D evidence placement rejects blocked cells and gives each marker a separa
  const names=[...new Set(Object.values(rows).map(x=>x.location))];
  const targets=Object.fromEntries(names.map((id,i)=>[id,{x:i*45,z:0}]));
  const town={targets,grid:{allowed:(x,z)=>z>=0},blocked:(x,z)=>z<2};
- const anchors=placeEvidence(town),placed=Object.values(anchors);assert.equal(placed.length,9);
- for(const id of ['father_letter','ticket','clock','ticket_end','photo','gloves'])assert.ok(!anchors[id],id);
+ const anchors=placeEvidence(town),placed=Object.values(anchors);assert.equal(placed.length,8);
+ for(const id of ['father_letter','ticket','clock','ticket_end','photo','gloves','medal'])assert.ok(!anchors[id],id);
  assert.deepEqual(readState('{"found":["ticket","clock","ticket_end"]}').found,['ticket','clock','ticket_end']);
  placed.forEach((p,i)=>{assert.ok(!town.blocked(p.x,p.z));for(const q of placed.slice(0,i))assert.ok(Math.hypot(p.x-q.x,p.z-q.z)>1.65);});
 });

@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {chromium}=require('playwright'),{serve}=require('./serve.cjs'),{CareerStore}=require('../../career-progress.js');
 const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
 (async()=>{
- const baseline=process.argv[2]==='baseline', turnBase=process.argv[2]==='turn-baseline';
+ const baseline=process.argv[2]==='baseline', turnBase=process.argv[2]==='turn-baseline', sideOnly=process.argv[2]==='side-only';
  const server=await serve(),browser=await chromium.launch({executablePath:process.env.GOTR_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--enable-unsafe-swiftshader']});
  try{
   const page=await browser.newPage({viewport:{width:393,height:852},hasTouch:true,isMobile:true,serviceWorkers:'block'});
@@ -13,7 +13,7 @@ const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
   assert.ok((await profile.actionAsync({type:'adventure',adventure:'story',step:'dream_arrival'})).ok);
   await page.addInitScript(({key,value})=>{if(!localStorage.getItem(key))localStorage.setItem(key,value);localStorage.setItem('shadowbox-language','en');},{key:profile.key,value:data.get(profile.key)});
   const source='adventure/free-walk/free-walk.js';
-  const src=(baseline||turnBase)?require('node:child_process').execFileSync('git',['show',(turnBase?'113bd4ab':'4710b59f')+':'+source],{encoding:'utf8'}):fs.readFileSync(path.resolve(__dirname,'../../'+source),'utf8');
+  const src=(sideOnly&&process.env.GOTR_WALK_INPUT_BASE)?fs.readFileSync(process.env.GOTR_WALK_INPUT_BASE,'utf8'):(baseline||turnBase)?require('node:child_process').execFileSync('git',['show',(turnBase?'113bd4ab':'4710b59f')+':'+source],{encoding:'utf8'}):fs.readFileSync(path.resolve(__dirname,'../../'+source),'utf8');
   const body=src.replace('function frame(delta) {','function frame(delta) { if(window.stickManualFrame) return;');
   const tail=body.lastIndexOf('})();');
   assert.ok(tail>0);
@@ -110,12 +110,38 @@ const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
    }
    assert.deepEqual(errors,[]);return;
   }
+  if(sideOnly){
+   // Pair against an exact reference build using GOTR_WALK_INPUT_BASE.
+   const side=await hold(L,16,0), otherSide=await hold(L,-16,0),float=await hold(floating,16,0),
+    forward=await hold(L,0,-17),diag=await hold(L,30,-30),full=await hold(L,44,0);
+   assert.ok(side.dx>.08&&otherSide.dx<-.08&&Math.abs(side.dx+otherSide.dx)<.012);
+   assert.ok(Math.abs(side.dz)<.015&&Math.abs(otherSide.dz)<.015);
+   assert.ok(forward.dz<-.33&&Math.abs(forward.dx)<.015);
+   assert.ok(diag.dx>1&&diag.dz< -1&&Math.abs(diag.dx+diag.dz)<.08);
+   assert.ok(full.v>3.35&&Math.abs(full.dz)<.015);
+   const report={side,otherSide,float,forward,diag,full};
+   if(process.argv[3])fs.writeFileSync(process.argv[3],JSON.stringify(report,null,2));
+   if(process.env.GOTR_SIDE_COMPARE){
+    const old=JSON.parse(fs.readFileSync(process.env.GOTR_SIDE_COMPARE,'utf8'));
+    for(const name of ['side','otherSide']){
+     const r=Math.abs(report[name].dx/old[name].dx);
+     assert.ok(r>.56&&r<.75,`partial lateral delta at ${name}: ${r}`);
+    }
+    for(const name of ['float','forward','diag','full']){
+     for(const prop of ['dx','dz','v']) assert.ok(Math.abs(report[name][prop]-old[name][prop])<.035,`${name}.${prop} changed`);
+    }
+   }
+   assert.deepEqual(errors,[]);
+   console.log('PASS city left movement pad: lateral precision, unchanged floating/forward/diagonal/full and no stuck pointer');
+   return;
+  }
   const dead=await hold(L,3,2),small=await hold(L,9,0),float=await hold(floating,-9,0),
     back=await hold(L,0,17),forward=await hold(L,0,-17),drift=await hold(L,13,-43,48),
     diag=await hold(floating,37,-37,44),hard=await hold(L,-44,0,49);
   assert.deepEqual(dead.analog,[0,0]);assert.ok(Math.hypot(dead.dx,dead.dz)<.01);
-  assert.ok(small.dx>.025&&Math.abs(small.dz)<.025&&float.dx<-.025&&Math.abs(float.dz)<.025);
-  assert.ok(Math.abs(small.v-float.v)<.11,'fixed and floating have same side attenuation');
+  assert.ok(small.dx>(baseline ? .025 : .009)&&Math.abs(small.dz)<.025&&float.dx<-.020&&Math.abs(float.dz)<.025);
+  if(baseline) assert.ok(Math.abs(small.v-float.v)<.11,'reference fixed and floating have same side attenuation');
+  else assert.ok(small.v<float.v&&small.v>float.v*.45,'fixed movement pad makes a smaller sideways nudge than floating drag');
   assert.ok(forward.dz<-.33&&back.dz>.33&&Math.abs(forward.v-back.v)<.02,'ordinary forward and back remain fast enough');
   if(!baseline){
    assert.ok(small.v<.29&&float.v<.29,'short deliberate side strokes become precision nudges');
