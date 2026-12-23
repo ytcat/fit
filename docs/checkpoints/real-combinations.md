@@ -54,3 +54,6 @@ Owner: the character render does not imitate the clip; "fix the skeleton". Fitti
 
 ### Exact placement (owner: legs, shoulders, head still not accurate)
 `scripts/animation/match-targets.py` adds target positions to `ref.json`; `ref-player.js` then moves each joint there, so the fighters take the clip's body proportions; head turn comes from a face fit (PnP). Straight-on camera over the source: shoulders, elbows, wrists, hips, knees and ankles miss by 0 px from the estimated skeleton (the skeleton itself is a detector estimate). Not for the game yet: changed proportions deform the mesh (elbow creases in tight guard). Depth, fists and fingers remain estimates or not copied.
+
+### Hand-traced key frames (owner: punch height, shoulders, back, head and gaze, legs)
+18 key frames of the clip traced by eye (fists, elbows, shoulders, head centre, nose, upper and mid back, knees); the tracker supplies the motion between them. `ref-player.js` now bends the back through the traced points, moves the shoulder blades with the shoulders and sets head turn from the traced gaze. The tracing is derived from the owner's clip and is kept out of the repository (it would be lost with the session container). Overlay checked on stills, front-on camera only; joins not checked.

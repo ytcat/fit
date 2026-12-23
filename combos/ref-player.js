@@ -65,16 +65,22 @@
       const bone=j[name],parent=bone.parent===coach.root?V():coach.point(bone.parent);
       bone.position.copy(target.sub(parent).applyQuaternion(coach.parentRotation(bone).invert()));coach.root.updateMatrixWorld(true);
     };
-    const turns=Object.values(j).map(bone=>[bone,bone.quaternion.clone()]);
-    for(const name of ['hips','spine','chest'])move(name,at(name));
-    move('neck',coach.point(j.chest).add(V(0,j.neck.position.length(),0).applyQuaternion(coach.parentRotation(j.neck))));
-    coach.orient(j.neck,coach.parentRotation(j.neck).slerp(head,.4));
-    coach.orient(j.head,head);
-    // The head stays on its neck (rest length); it only leans toward where the video has it, at most 25 degrees.
-    const neck=coach.point(j.neck),up=V(0,1,0).applyQuaternion(coach.parentRotation(j.head));
-    const want=at('nose').sub(V(0,.13,.27).applyQuaternion(head)).sub(neck).normalize(),angle=up.angleTo(want);
-    const lean=new T.Quaternion().slerp(new T.Quaternion().setFromUnitVectors(up,want),Math.min(1,.44/Math.max(angle,1e-6)));
-    move('head',neck.addScaledVector(up.applyQuaternion(lean),j.head.position.length()));
+    // Back curve: each back segment is turned toward the next traced point, then placed on it.
+    const aim=(name,child,to)=>{
+      const from=coach.point(j[child]).sub(coach.point(j[name])).normalize(),want=to.clone().sub(coach.point(j[name])).normalize();
+      coach.orient(j[name],new T.Quaternion().setFromUnitVectors(from,want).multiply(coach.parentRotation(j[name]).multiply(j[name].quaternion)));
+      move(child,to);
+    };
+    move('hips',at('hips'));move('spine',at('spine'));aim('spine','chest',at('chest'));
+    // The head sits at its traced place; the neck runs from it toward the top of the back.
+    const top=at('head').sub(V(0,.13,.04).applyQuaternion(head)),base=top.clone().add(at('neck').sub(top).setLength(.14));
+    aim('chest','neck',base);
+    coach.orient(j.neck,coach.parentRotation(j.neck).slerp(head,.5));move('head',top);coach.orient(j.head,head);
+    for(const s of ['L','R']){
+      // The shoulder blade goes with the shoulder, so the shoulder rounds and rises with the punch.
+      const before=coach.point(j['arm'+s]),after=at('arm'+s);
+      move('scapula'+s,coach.point(j['scapula'+s]).add(after.sub(before).multiplyScalar(.6)));
+    }
     for(const s of ['L','R'])for(const name of ['arm','elbow','hand','thigh','knee','foot'])move(name+s,at(name+s));
     for(const s of ['L','R']){
       const sole=at('sole'+s).normalize();

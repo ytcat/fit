@@ -74,6 +74,7 @@ The full rules are in AGENTS.md:
 
 Claude adds one line per task: date, what was done, branch@SHA, the checks run, and the status.
 
+- **2026-12-23** — GOTR-0174: key frames of the reference clip traced by hand (punch level, shoulders, back curve, head and gaze, knees), review only. Branch `claude/upbeat-darwin-u6qg1u`. Tracing data not committed. Combo test passed; stills only; no game file changed.
 - **2026-12-23** — GOTR-0174: fighter joints placed exactly on the reference clip (clip proportions, head from face fit), review only. Branch `claude/upbeat-darwin-u6qg1u`. Joint miss 0 px against the estimated skeleton; combo test passed; mane cut into chest, since fixed: head kept on its neck at rest length, lean limited to 25 degrees; no game file changed.
 - **2026-12-23** — GOTR-0174: owner approved the video skeleton; the game skeleton now follows it (`combos/ref-player.js`), review only. Branch `claude/upbeat-darwin-u6qg1u`. Bone angles measured against the clip; combo test passed; joins not checked; no game file changed.
 - **2026-12-23** — GOTR-0174: skeleton taken from the owner's reference clip, shown alone (`scripts/animation/skeleton-from-video.py`); fitting the game rig to the clip failed and was not kept. Branch `claude/upbeat-darwin-u6qg1u`. Checked on stills; no game file changed. Awaiting owner.
