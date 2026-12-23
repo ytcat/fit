@@ -66,10 +66,15 @@
       bone.position.copy(target.sub(parent).applyQuaternion(coach.parentRotation(bone).invert()));coach.root.updateMatrixWorld(true);
     };
     const turns=Object.values(j).map(bone=>[bone,bone.quaternion.clone()]);
-    for(const name of ['hips','spine','chest','neck'])move(name,at(name));
+    for(const name of ['hips','spine','chest'])move(name,at(name));
+    move('neck',coach.point(j.chest).add(V(0,j.neck.position.length(),0).applyQuaternion(coach.parentRotation(j.neck))));
     coach.orient(j.neck,coach.parentRotation(j.neck).slerp(head,.4));
     coach.orient(j.head,head);
-    move('head',at('nose').sub(V(0,.13,.27).applyQuaternion(head)));
+    // The head stays on its neck (rest length); it only leans toward where the video has it, at most 25 degrees.
+    const neck=coach.point(j.neck),up=V(0,1,0).applyQuaternion(coach.parentRotation(j.head));
+    const want=at('nose').sub(V(0,.13,.27).applyQuaternion(head)).sub(neck).normalize(),angle=up.angleTo(want);
+    const lean=new T.Quaternion().slerp(new T.Quaternion().setFromUnitVectors(up,want),Math.min(1,.44/Math.max(angle,1e-6)));
+    move('head',neck.addScaledVector(up.applyQuaternion(lean),j.head.position.length()));
     for(const s of ['L','R'])for(const name of ['arm','elbow','hand','thigh','knee','foot'])move(name+s,at(name+s));
     for(const s of ['L','R']){
       const sole=at('sole'+s).normalize();
