@@ -37,6 +37,10 @@ X=np.zeros((N,33,3));X[:,:,:2]=P;X[:,J,2]=Z
 dev=[np.abs(np.linalg.norm(X[:,a]-X[:,b],axis=1)-L[a,b])/L[a,b]*100 for a,b in B]
 print('bone length change %: median',np.median(dev).round(1),'95th',np.percentile(dev,95).round(1),'| px per metre',int(px))
 json.dump({'fps':d['fps'],'px':px,'joints':X[:,J].round(1).tolist(),'ids':J},open(outdir+'/skeleton.json','w'))
+# The same movement in the form combos/ref-player.js plays (y up, z to camera, x mirrored like the fighter root).
+w=np.array([[q[:3] for q in r['w']] for r in d['rows']])*-1
+mid=X[:,[23,24]].mean(1,keepdims=True);w[:,J]=-(X[:,J]-mid)/px
+json.dump({'fps':d['fps'],'w':w.round(4).tolist(),'travel':(-(mid[:,0,0]-mid[0,0,0])/px).round(4).tolist()},open(outdir+'/ref.json','w'))
 def col(a,b): return (0,200,255) if (a%2 and b%2) else ((255,160,0) if not(a%2 or b%2) else (255,255,255))  # left orange-yellow, right blue
 def draw(img,pt,t):
     for a,b in B: cv2.line(img,tuple(pt[a].astype(int)),tuple(pt[b].astype(int)),col(a,b),t,cv2.LINE_AA)

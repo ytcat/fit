@@ -18,16 +18,13 @@
     if(!rest){rest=Object.values(j).map(b=>[b,b.position.clone(),b.quaternion.clone()]);state.set(coach,rest);}
     for(const [b,p,q] of rest){b.position.copy(p);b.quaternion.copy(q);}
     const {p,travel}=frame(ref,seconds);
-    // Scale each limb by its own length so reach and stance carry over.
-    const length=(a,b,c)=>p[a].distanceTo(p[b])+p[b].distanceTo(p[c]);
-    const rigLeg=j.kneeL.position.length()+j.footL.position.length();
-    const leg=rigLeg/Math.max(.3,(length(23,25,27)+length(24,26,28))/2);
     const hipMid=mid(p[23],p[24]),shoulderMid=mid(p[11],p[12]),up=shoulderMid.clone().sub(hipMid);
-    const hips=basis(p[24].clone().sub(p[23]),up.clone().lerp(V(0,up.length(),0),.5));
+    const hips=basis(p[24].clone().sub(p[23]),up);
     const chest=basis(p[12].clone().sub(p[11]),up);
-    // Stand the lower ankle on the floor; the pelvis follows from the legs.
-    const low=Math.min(p[27].y,p[28].y)-hipMid.y;
-    j.hips.position.set(travel,.14-low*leg,0);
+    // Legs keep each segment's measured direction with this fighter's lengths; the lower ankle stands on the floor.
+    const dir=(from,to)=>p[to].clone().sub(p[from]).normalize();
+    const reach=(hip,knee,ankle,side)=>dir(hip,knee).multiplyScalar(j['knee'+side].position.length()).addScaledVector(dir(knee,ankle),j['foot'+side].position.length());
+    j.hips.position.set(travel,.14-Math.min(reach(23,25,27,'L').y,reach(24,26,28,'R').y),0);
     coach.root.updateMatrixWorld(true);
     coach.orient(j.hips,hips);
     coach.orient(j.spine,hips.clone().slerp(chest,.5));
@@ -38,11 +35,10 @@
     coach.orient(j.neck,chest.clone().slerp(face,.4));
     coach.orient(j.head,chest.clone().slerp(face,.8));
     for(const [side,hip,knee,ankle,heel,toe] of [['L',23,25,27,29,31],['R',24,26,28,30,32]]){
-      const start=coach.point(j['thigh'+side]);
-      const goal=start.clone().add(p[ankle].clone().sub(p[hip]).multiplyScalar(leg));
-      goal.y=Math.max(.12+Math.max(0,p[ankle].y-Math.min(p[27].y,p[28].y))*leg,.12);
-      const pole=p[knee].clone().sub(mid(p[hip],p[ankle]));
-      coach.solve(j['thigh'+side],j['knee'+side],j['foot'+side],goal,pole);
+      const thigh=dir(hip,knee),shin=dir(knee,ankle);
+      const goal=coach.point(j['thigh'+side]).addScaledVector(thigh,j['knee'+side].position.length()).addScaledVector(shin,j['foot'+side].position.length());
+      goal.y=Math.max(.12,goal.y);
+      coach.solve(j['thigh'+side],j['knee'+side],j['foot'+side],goal,thigh.clone().sub(shin));
       const along=p[toe].clone().sub(p[heel]).setY(0).normalize();
       coach.orient(j['foot'+side],new T.Quaternion().setFromAxisAngle(V(0,1,0),Math.atan2(along.x,along.z)));
       const boot=j['foot'+side].userData.bootAnkle;

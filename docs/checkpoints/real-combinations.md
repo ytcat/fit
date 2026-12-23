@@ -48,3 +48,6 @@ Open: it is the clip's three punches, not the requested combination; fist rotati
 
 ## 2026-12-23: skeleton first (owner)
 Owner: the character render does not imitate the clip; "fix the skeleton". Fitting the game rig to the clip (2D targets plus guessed depth) failed: the fighters squatted and knelt. Now `scripts/animation/skeleton-from-video.py` builds the skeleton alone: joint x,y are the joint's place in each frame, depth is solved for constant bone lengths (change: median 2.8%, 95th percentile 12.5%). Front view follows the clip (checked on stills every 5th frame). Side and top views are estimates. Fists, fingers and wrist rotation are not captured. Next, after the owner approves the skeleton: drive the game joints from it.
+
+### Game skeleton now follows the video skeleton
+`combos/ref-player.js` takes each bone's direction from `ref.json` (written by `skeleton-from-video.py`), using each fighter's own lengths. On-screen angle difference from the clip (median / 95th percentile, degrees): arms, legs and spine 0/0 to 0/3; shoulder line 5/16; hip line 9/21 (the rig's chest and pelvis stay square to the spine). Positions differ with body proportions. Head turn, fist rotation and fingers are not copied. Joins not checked.
