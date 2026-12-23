@@ -25,3 +25,16 @@ Branch `claude/upbeat-darwin-u6qg1u`. **Not in the game. Do not merge without th
 - Join defects seen in the close-ups, also present in the game's own guard and cross: gap between boot shaft and shoe at the back; leg showing through the rear boot. Gloves overlap whiskers (AUDIT #8). Loose mane strands at the nape.
 - Motion, to judge at full speed: deep knee bend throughout; the slow jab holds full extension about 0.4 s; the slip and roll are shallow (head moves about 18 cm sideways and 10 cm down); the lead uppercut finishes above head height.
 - Not built: contact, targeting, distance, hit timing, hit reactions, use by the fight clock. Face and fist detail comes after the body.
+
+## 2026-12-23: owner says the take is not natural enough; reference study
+Reference for quality: three clips the owner uploaded (not committed). Two are Instagram ads that state generative AI was used. Real footage: 98 clips from the Kinetics-400 validation set (classes "punching bag", "punching person"), mostly amateur; not committed.
+
+| Measure (torso lengths per second unless noted) | Take, combination 2 | Owner's clips and 2 real clips |
+|---|---|---|
+| Fast-hand speed (97th percentile) | 6.8 | 10–16 |
+| Time with the body nearly still | 20% | 0–2% |
+| Feet (median speed) | 0.08 | 0.28–3.2 |
+| Head (median speed) | 0.66 | 0.77–1.24 |
+| Shoulder turn (degrees) | 112 | 99–169 |
+
+Caveat: the take is measured from its joint data, the videos with MediaPipe Pose from one camera, so treat differences as approximate. Conclusion: the turn is adequate; hand speed, footwork, weight travel and the frozen holds are the gap, and they are in the take itself.
