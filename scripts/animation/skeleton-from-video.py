@@ -5,7 +5,7 @@ Writes OUTDIR/skeleton.json and check frames. Do not commit output made from foo
 import json,sys,numpy as np,cv2,os
 from scipy.optimize import least_squares
 from scipy.sparse import lil_matrix
-video,pose,outdir=sys.argv[1:4];d=json.load(open(pose));P=np.array([r['p'] for r in d['rows']],float)
+video,pose,outdir=sys.argv[1:4];os.makedirs(outdir,exist_ok=True);d=json.load(open(pose));P=np.array([r['p'] for r in d['rows']],float)
 Wd=np.array([[q[:3] for q in r['w']] for r in d['rows']]);N=len(P)
 J=[0,11,12,13,14,15,16,23,24,25,26,27,28,29,30,31,32]
 B=[(11,12),(23,24),(11,23),(12,24),(11,13),(13,15),(12,14),(14,16),(23,25),(25,27),(24,26),(26,28),(27,29),(29,31),(27,31),(28,30),(30,32),(28,32)]
@@ -43,7 +43,7 @@ def draw(img,pt,t):
     neck=(pt[11]+pt[12])/2;cv2.line(img,tuple(neck.astype(int)),tuple(pt[0].astype(int)),(255,255,255),t,cv2.LINE_AA)
     cv2.circle(img,tuple(pt[0].astype(int)),22,(255,255,255),t,cv2.LINE_AA)
     for j in J[1:]: cv2.circle(img,tuple(pt[j].astype(int)),t+2,(60,60,255),-1,cv2.LINE_AA)
-os.makedirs(outdir,exist_ok=True);cap=cv2.VideoCapture(video)
+cap=cv2.VideoCapture(video)
 floor=np.percentile(P[:,[29,30,31,32],1].max(1),90);cx=P[:,[23,24],0].mean()
 for i in range(N):
     ok,f=cap.read()

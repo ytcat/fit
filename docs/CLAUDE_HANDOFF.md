@@ -74,6 +74,7 @@ The full rules are in AGENTS.md:
 
 Claude adds one line per task: date, what was done, branch@SHA, the checks run, and the status.
 
+- **2026-12-23** — GOTR-0174: skeleton taken from the owner's reference clip, shown alone (`scripts/animation/skeleton-from-video.py`); fitting the game rig to the clip failed and was not kept. Branch `claude/upbeat-darwin-u6qg1u`. Checked on stills; no game file changed. Awaiting owner.
 - **2026-12-23** — GOTR-0174: four whole combinations from the PR 164 take, one player for all fighters, review videos. Branch `claude/upbeat-darwin-u6qg1u` (tip commit). `combo-motion` and `offline-version-match` tests passed; full suite not run (no game file changed). Waiting for the owner's review; not merged. Handoff: `docs/checkpoints/real-combinations.md`.
 - **2026-11-28** — Handoff to ChatGPT.
   - Merged `main` (v1.99) into `claude/ecstatic-clarke-9as2ak`.
@@ -86,4 +87,3 @@ Claude adds one line per task: date, what was done, branch@SHA, the checks run, 
 - **2026-11-25** — GOTR-0128, GOTR-0130 and GOTR-0131 fixed (now in v1.99). GOTR-0129 WIP. The owner paused development.
 
 - **2026-12-09, Docks GOTR-0170:** Codex isolated the Docks slice of [PR #145](https://github.com/ytcat/fit/pull/145) on released 2.22.34. The next DEV candidate keeps the atlas scoped to active Docks sets and uses procedural workers when it fails. See [integration handoff](checkpoints/dock-crew.md). Other Claude changes were not included.
-| 2026-12-23 | GOTR-0174: skeleton taken from the reference clip, shown alone; game-rig fit failed and was not kept | claude/upbeat-darwin-u6qg1u | stills check; no game file changed | awaiting owner |
