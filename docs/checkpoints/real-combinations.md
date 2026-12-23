@@ -38,3 +38,10 @@ Reference for quality: three clips the owner uploaded (not committed). Two are I
 | Shoulder turn (degrees) | 112 | 99–169 |
 
 Caveat: the take is measured from its joint data, the videos with MediaPipe Pose from one camera, so treat differences as approximate. Conclusion: the turn is adequate; hand speed, footwork, weight travel and the frozen holds are the gap, and they are in the take itself.
+
+## 2026-12-23: trial with movement taken from the owner's lion clip
+`scripts/animation/extract-motion.py` reads body landmarks from a video; `combos/ref-player.js` puts them on the 19 joints (IK for legs, segment directions for arms). Same path for every fighter. The source video and the extracted data are **not committed** (public repo; who made the clip is not yet recorded).
+
+Measured with the same detector on the source clip and on the render: hips 0.45/0.40, feet 0.28/0.32, head 0.77/0.79, shoulder turn 99/103 degrees, fast-hand speed 11.6/12.0. Soles stay on the floor.
+
+Open: it is the clip's three punches, not the requested combination; fist rotation and fingers are not measured; depth is estimated from one camera; close-up join check not done; nobody has watched it at full speed (Claude sees stills only).

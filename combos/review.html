@@ -1,6 +1,6 @@
 <!doctype html><meta charset="utf-8"><title>Combination review</title>
 <body style="margin:0;background:#1b2130"><canvas id="c"></canvas>
-<script src="../assets/vendor/three.min.js"></script><script src="../render-look.js"></script><script src="../boxing-routines.js"></script><script src="../avatar-anatomy.js"></script><script src="../avatar-detail.js"></script><script src="../avatar-shoulder.js"></script><script src="../boxing-footwear.js"></script><script src="../padding-deformation.js"></script><script src="../boxing-pose.js"></script><script src="../boxing-coach-v2.js"></script><script src="combo-player.js"></script>
+<script src="../assets/vendor/three.min.js"></script><script src="../render-look.js"></script><script src="../boxing-routines.js"></script><script src="../avatar-anatomy.js"></script><script src="../avatar-detail.js"></script><script src="../avatar-shoulder.js"></script><script src="../boxing-footwear.js"></script><script src="../padding-deformation.js"></script><script src="../boxing-pose.js"></script><script src="../boxing-coach-v2.js"></script><script src="combo-player.js"></script><script src="ref-player.js"></script>
 <script>
 // Two fighters, two views: top row three-quarter front, bottom row side. No player-visible text.
 window.ready=(async()=>{
@@ -28,8 +28,8 @@ window.ready=(async()=>{
   };
   window.draw=(id,seconds)=>{
     fighters.forEach(({coach,scene},column)=>{
-      BoxingCombos.apply(coach,take,id,seconds);
-      [.6,Math.PI/2].forEach((angle,row)=>{
+      if(window.ref)ReferenceMotion.apply(coach,window.ref,seconds);else BoxingCombos.apply(coach,take,id,seconds);
+      (window.ref?[0,Math.PI/2]:[.6,Math.PI/2]).forEach((angle,row)=>{
         renderer.setViewport(column*W,(1-row)*H,W,H);renderer.setScissor(column*W,(1-row)*H,W,H);
         const far=row?5.9:5.3,ahead=row?.35:.15; // the side view needs room for a fully extended glove
         camera.position.set(Math.sin(angle)*far,1.45,Math.cos(angle)*far+ahead);camera.lookAt(0,1.12,ahead);
