@@ -5,7 +5,7 @@
 // Two fighters, two views: top row three-quarter front, bottom row side. No player-visible text.
 window.ready=(async()=>{
   const [data,take]=await Promise.all(['../assets/models/coach-surface-v2.json','combo-take.json'].map(u=>fetch(u).then(r=>r.json())));
-  const W=480,H=540,renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});
+  const W=480,H=540,renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true,alpha:true});
   renderer.setSize(W*2,H*2);renderer.setScissorTest(true);renderer.outputEncoding=THREE.sRGBEncoding;
   const fighters=['lion','rabbit'].map(species=>{
     const coach=new LionCoach(data,{species}),scene=new THREE.Scene();scene.background=new THREE.Color(0x2a3346);
@@ -18,6 +18,19 @@ window.ready=(async()=>{
   });
   const camera=new THREE.PerspectiveCamera(30,W/H,.1,50);
   window.take=take;
+  // Straight-on camera that maps one game metre to ref.view.ppm video pixels: a fighter lies on the video.
+  window.match=(column,seconds)=>{
+    const {coach,scene}=fighters[column],v=ref.view;ReferenceMotion.apply(coach,ref,seconds);
+    const view=new THREE.OrthographicCamera(-v.width/2/v.ppm,v.width/2/v.ppm,v.floor/v.ppm+.025,(v.floor-v.height)/v.ppm+.025,.1,40);
+    view.position.set(0,0,10);
+    const keep=scene.background;scene.background=null;
+    const ground=scene.children.filter(o=>o.isGridHelper||o.geometry?.type==='PlaneGeometry');ground.forEach(o=>o.visible=false);
+    renderer.setScissorTest(false);renderer.setSize(v.width,v.height);renderer.setViewport(0,0,v.width,v.height);renderer.setClearColor(0,0);renderer.render(scene,view);
+    const url=renderer.domElement.toDataURL('image/png');
+    renderer.setSize(W*2,H*2);renderer.setScissorTest(true);scene.background=keep;ground.forEach(o=>o.visible=true);
+    const joints={};for(const [n,b] of Object.entries(coach.joints)){const p=b.getWorldPosition(new THREE.Vector3());joints[n]=[v.width/2+p.x*v.ppm,v.floor-(p.y-.025)*v.ppm];}
+    return {url,joints};
+  };
   // Close-up of one fighter for checking the joins between body parts.
   window.closeUp=(column,id,seconds,angle,height,far)=>{
     const {coach,scene}=fighters[column];BoxingCombos.apply(coach,take,id,seconds);

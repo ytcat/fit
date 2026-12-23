@@ -53,7 +53,31 @@
       const pole=upper.clone().sub(fore);
       coach.solve(j['arm'+side],j['elbow'+side],j['hand'+side],goal,pole);
     }
+    if(ref.exact)place(coach,ref,seconds);
     coach.syncSkin();
+  }
+  // Put every joint exactly where the video has it (the clip's own proportions) and turn the head as it does.
+  function place(coach,ref,seconds){
+    const j=coach.joints,x=T.MathUtils.clamp(seconds*ref.fps,0,ref.exact.length-1),i=Math.floor(x),t=x-i;
+    const a=ref.exact[i],b=ref.exact[Math.min(ref.exact.length-1,i+1)],at=k=>V().fromArray(a[k]).lerp(V().fromArray(b[k]),t);
+    const head=new T.Quaternion().fromArray(a.headTurn).slerp(new T.Quaternion().fromArray(b.headTurn),t);
+    const move=(name,target)=>{
+      const bone=j[name],parent=bone.parent===coach.root?V():coach.point(bone.parent);
+      bone.position.copy(target.sub(parent).applyQuaternion(coach.parentRotation(bone).invert()));coach.root.updateMatrixWorld(true);
+    };
+    const turns=Object.values(j).map(bone=>[bone,bone.quaternion.clone()]);
+    for(const name of ['hips','spine','chest','neck'])move(name,at(name));
+    coach.orient(j.neck,coach.parentRotation(j.neck).slerp(head,.4));
+    coach.orient(j.head,head);
+    move('head',at('nose').sub(V(0,.13,.27).applyQuaternion(head)));
+    for(const s of ['L','R'])for(const name of ['arm','elbow','hand','thigh','knee','foot'])move(name+s,at(name+s));
+    for(const s of ['L','R']){
+      const sole=at('sole'+s).normalize();
+      coach.orient(j['foot'+s],new T.Quaternion().setFromEuler(new T.Euler(T.MathUtils.clamp(-Math.asin(sole.y),-.2,.8),Math.atan2(sole.x,sole.z),0,'YXZ')));
+      const boot=j['foot'+s].userData.bootAnkle;
+      if(boot)boot.quaternion.setFromUnitVectors(V(0,1,0),coach.point(j['knee'+s]).sub(coach.point(j['foot'+s])).normalize()
+        .applyQuaternion(coach.parentRotation(j['foot'+s]).multiply(j['foot'+s].quaternion).invert()));
+    }
   }
   window.ReferenceMotion={apply};
 })();
