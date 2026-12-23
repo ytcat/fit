@@ -1548,3 +1548,8 @@ GOTR-0066 · v1.74 · The Old Town opening uses the recovered street tree from `
 - **Scope:** Owner requested fixes to the Night Bag feedback, unwanted exit/loading behavior, clearer automatic journal evidence and arrows, and less sensitive sideways walking. Investigation additionally isolated abandoned loading/late navigation and required-response failure/retry. Keep exact scoring, game rules, saves, controls and source models.
 - **Evidence:** 25/25 focused Node checks; native narrow phone journal EN/HE/RU arrows, touch swipe, keyboard and close preserve position/save; full-app native Market saved-win Continue/reload captures one automatic medal with no forced journal, no marker and unchanged story/wallet (zero page errors). Physical phone not tested. The original intermittent Uppercut miss is not proven fixed by display feedback corrections. Normal Fight startup performance is still open.
 - **Details:** [Integrated bug-only checkpoint](../checkpoints/release-v2.22.50-bug-only.md), includes the separately requested partial fixed-pad sideways response from GOTR-0133. Prior first Brick map-exit repair is already on main and not a new change. Existing artwork/medal color, newer model and other motion work remain deferred.
+
+### GOTR-0174 — Real combinations as whole, continuous movements
+- **Status:** IN PROGRESS — review videos on `claude/upbeat-darwin-u6qg1u`; waiting for the owner's full-speed review. Not in the game.
+- **Reported:** 2026-12-23 (owner). The chest returns to guard after every punch in 2.22.50; one punch must prepare the next. Same moves for every fighter; only the look differs.
+- **Details:** [checkpoint](../checkpoints/real-combinations.md). Licence of the source performance is open before release.

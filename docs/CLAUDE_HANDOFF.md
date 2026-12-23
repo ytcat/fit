@@ -21,6 +21,7 @@ Bruno GOTR-0139 is shipped. Use the current game on `main`, not the earlier auth
 
 | # | Item | Where | State | Next step |
 |---|---|---|---|---|
+| 0 | **Real combinations (GOTR-0174)** | `claude/upbeat-darwin-u6qg1u` | Review videos ready; not in the game. | Owner watches at full speed and approves or corrects. |
 | 1 | **Bruno’s TRELLIS.2 head (GOTR-0139)** | [PR #50](https://github.com/ytcat/fit/pull/50) · `ed957cd0` | **Released in v2.00.** Approved original authored head, gray pinstriped cap, blue towel with closed rear hem. | Do not reintegrate the historic `f0bcbc0` branch or restore its wardrobe. Browser/head/towel verification passed; exact physical-phone seam close-up remains optional follow-up, not part of the release gate. |
 | 2 | **Street-fight camera (GOTR-0129)** | `agent/street-camera` @ `f876eff` | WIP, untested. Paused by the owner on 2026-11-25. | The ringless sets (street, docks, underground) declare a camera stage; `camera-director.js` keeps the camera inside it. Merge `origin/main`, finish `tests/ringless-camera.test.cjs`, then take 393x852 before/after screenshots. Handoff: `docs/checkpoints/street-camera.md` on the branch. |
 | 3 | **Owner QA feedback on v1.97/v1.98 (GOTR-0132…0138)** | backlog | OPEN | Owner's order: 0133 joystick → 0134 speed, direction arrow and blocking objects → 0135 camera zooms into the hair → 0136 HUD, Run and go-to-destination buttons → 0132 cars in the market and box cars → 0138 rework the Fang robbery film → 0137 mopping replacement (proposal first; the owner chooses). **v1.99 may already cover parts of 0132–0136:** check the live build first. |
@@ -73,6 +74,7 @@ The full rules are in AGENTS.md:
 
 Claude adds one line per task: date, what was done, branch@SHA, the checks run, and the status.
 
+- **2026-12-23** — GOTR-0174: four whole combinations from the PR 164 take, one player for all fighters, review videos. Branch `claude/upbeat-darwin-u6qg1u` (tip commit). `combo-motion` and `offline-version-match` tests passed; full suite not run (no game file changed). Waiting for the owner's review; not merged. Handoff: `docs/checkpoints/real-combinations.md`.
 - **2026-11-28** — Handoff to ChatGPT.
   - Merged `main` (v1.99) into `claude/ecstatic-clarke-9as2ak`.
   - Added GOTR-0132…0139 to the backlog; set GOTR-0128/0130/0131 to live in v1.99 and GOTR-0129 to WIP.

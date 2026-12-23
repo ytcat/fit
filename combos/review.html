@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8"><title>Combination review</title>
+<body style="margin:0;background:#1b2130"><canvas id="c"></canvas>
+<script src="../assets/vendor/three.min.js"></script><script src="../render-look.js"></script><script src="../boxing-routines.js"></script><script src="../avatar-anatomy.js"></script><script src="../avatar-detail.js"></script><script src="../avatar-shoulder.js"></script><script src="../boxing-footwear.js"></script><script src="../padding-deformation.js"></script><script src="../boxing-pose.js"></script><script src="../boxing-coach-v2.js"></script><script src="combo-player.js"></script>
+<script>
+// Two fighters, two views: top row three-quarter front, bottom row side. No player-visible text.
+window.ready=(async()=>{
+  const [data,take]=await Promise.all(['../assets/models/coach-surface-v2.json','combo-take.json'].map(u=>fetch(u).then(r=>r.json())));
+  const W=480,H=540,renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});
+  renderer.setSize(W*2,H*2);renderer.setScissorTest(true);renderer.outputEncoding=THREE.sRGBEncoding;
+  const fighters=['lion','rabbit'].map(species=>{
+    const coach=new LionCoach(data,{species}),scene=new THREE.Scene();scene.background=new THREE.Color(0x2a3346);
+    coach.update(0,'guard','one_two',{keepFaceClear:true});
+    scene.add(coach.root,new THREE.HemisphereLight(0xdfe8ff,0x3a3128,.95));
+    const sun=new THREE.DirectionalLight(0xfff1dd,1);sun.position.set(2,4,3);scene.add(sun);
+    const floor=new THREE.Mesh(new THREE.PlaneGeometry(8,8),new THREE.MeshStandardMaterial({color:0x59647a}));floor.rotation.x=-Math.PI/2;floor.position.y=.02;scene.add(floor);
+    const grid=new THREE.GridHelper(8,32,0x8390a8,0x6c7890);grid.position.y=.021;scene.add(grid);
+    return {coach,scene};
+  });
+  const camera=new THREE.PerspectiveCamera(30,W/H,.1,50);
+  window.take=take;
+  // Close-up of one fighter for checking the joins between body parts.
+  window.closeUp=(column,id,seconds,angle,height,far)=>{
+    const {coach,scene}=fighters[column];BoxingCombos.apply(coach,take,id,seconds);
+    const at=coach.root.localToWorld(coach.point(coach.joints.hips).setY(height));
+    renderer.setScissorTest(false);renderer.setViewport(0,0,W*2,H*2);camera.aspect=W/H;
+    camera.position.set(at.x+Math.sin(angle)*far,height,at.z+Math.cos(angle)*far);camera.lookAt(at);camera.updateProjectionMatrix();
+    renderer.render(scene,camera);const url=renderer.domElement.toDataURL('image/png');renderer.setScissorTest(true);camera.updateProjectionMatrix();return url;
+  };
+  window.draw=(id,seconds)=>{
+    fighters.forEach(({coach,scene},column)=>{
+      BoxingCombos.apply(coach,take,id,seconds);
+      [.6,Math.PI/2].forEach((angle,row)=>{
+        renderer.setViewport(column*W,(1-row)*H,W,H);renderer.setScissor(column*W,(1-row)*H,W,H);
+        const far=row?5.9:5.3,ahead=row?.35:.15; // the side view needs room for a fully extended glove
+        camera.position.set(Math.sin(angle)*far,1.45,Math.cos(angle)*far+ahead);camera.lookAt(0,1.12,ahead);
+        renderer.render(scene,camera);
+      });
+    });
+    return renderer.domElement.toDataURL('image/png');
+  };
+})();
+</script>
