@@ -45,3 +45,6 @@ Caveat: the take is measured from its joint data, the videos with MediaPipe Pose
 Measured with the same detector on the source clip and on the render: hips 0.45/0.40, feet 0.28/0.32, head 0.77/0.79, shoulder turn 99/103 degrees, fast-hand speed 11.6/12.0. Soles stay on the floor.
 
 Open: it is the clip's three punches, not the requested combination; fist rotation and fingers are not measured; depth is estimated from one camera; close-up join check not done; nobody has watched it at full speed (Claude sees stills only).
+
+## 2026-12-23: skeleton first (owner)
+Owner: the character render does not imitate the clip; "fix the skeleton". Fitting the game rig to the clip (2D targets plus guessed depth) failed: the fighters squatted and knelt. Now `scripts/animation/skeleton-from-video.py` builds the skeleton alone: joint x,y are the joint's place in each frame, depth is solved for constant bone lengths (change: median 2.8%, 95th percentile 12.5%). Front view follows the clip (checked on stills every 5th frame). Side and top views are estimates. Fists, fingers and wrist rotation are not captured. Next, after the owner approves the skeleton: drive the game joints from it.

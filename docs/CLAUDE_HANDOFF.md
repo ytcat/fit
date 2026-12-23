@@ -86,3 +86,4 @@ Claude adds one line per task: date, what was done, branch@SHA, the checks run, 
 - **2026-11-25** — GOTR-0128, GOTR-0130 and GOTR-0131 fixed (now in v1.99). GOTR-0129 WIP. The owner paused development.
 
 - **2026-12-09, Docks GOTR-0170:** Codex isolated the Docks slice of [PR #145](https://github.com/ytcat/fit/pull/145) on released 2.22.34. The next DEV candidate keeps the atlas scoped to active Docks sets and uses procedural workers when it fails. See [integration handoff](checkpoints/dock-crew.md). Other Claude changes were not included.
+| 2026-12-23 | GOTR-0174: skeleton taken from the reference clip, shown alone; game-rig fit failed and was not kept | claude/upbeat-darwin-u6qg1u | stills check; no game file changed | awaiting owner |
