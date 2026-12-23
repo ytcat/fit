@@ -69,6 +69,8 @@
   <script src="./training-arena.js?v=20261215DEV22244"></script>
   <script src="./boxing-fight.js?v=20261217DEV22247"></script>
   <script src="./fight-referee.js?v=20261213PATCHREF1"></script>
+  <script src="./flex-clips.js"></script>
+  <script src="./flex-motion.js"></script>
   <script src="./fight-arena.js?v=20261215DEV22244"></script>
   <script src="./fight-corner.js?v=20261217DEV22246"></script>
   <script src="./training-gear.js?v=2026110801"></script>
@@ -1041,7 +1043,11 @@
         this.cameraDirector?.refitStage?.();
         // GOTR-0073: scenery between the camera and a figure is hidden for as long as it is in the way.
         this.occlusionGuard?.update();
-        this.impactFx?.beforeRender(delta);this.renderer.render(this.scene, this.camera);this.impactFx?.afterRender();
+        this.impactFx?.beforeRender(delta);
+        if(window.FlexMotion) {
+          window.FlexMotion.arena(this.arena,()=>this.renderer.render(this.scene, this.camera));
+        } else this.renderer.render(this.scene, this.camera);
+        this.impactFx?.afterRender();
       }
     }
 
