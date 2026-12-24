@@ -120,22 +120,39 @@
       b.dataset.state = o.dataset.mode || '';
     }
   }
-  let round = null, line = null, lineKey = '';
+  let round = null, line = null, lineKey = '', roundOwner = null;
+  const ownRound = (id, profileId, mode) => { roundOwner = { id, profileId, mode }; };
+  const roundMatches = () => !!roundOwner && !!rg()?.activity &&
+    roundOwner.profileId === rg()?.store?.current()?.id && roundOwner.mode === (eng()?.targetMode || 'none');
+  function clearRound() { round = roundOwner = null; lineKey = ''; if (line) line.hidden = true; }
   function onRound(ev) {
     const d = ev.detail || {};
-    if (window.AdventureOldTown?.run) { round = null; paintRound(); return; } // an Old Town mission shows its own goal strip and result
-    if (d.phase === 'start') round = { ...d, phase: 'run' };
-    else if (d.phase === 'end') round = d.reason === 'time' || d.reason === 'stop' ? { ...d, phase: 'end', until: 0 } : null;
-    if (d.phase === 'start') paintRound(); // the result is painted by the 250 ms tick, which also starts its 12 s
+    if (window.AdventureOldTown?.run) { clearRound(); return; } // an Old Town mission shows its own goal strip and result
+    if (d.phase === 'start') {
+      ownRound(d.sessionId, d.profileId, d.mode);
+      round = { ...d, phase: 'run' }; paintRound();
+    } else if (d.phase === 'end') {
+      // The reward can settle after changing stations, players or closing Home.
+      if (!roundOwner || roundOwner.id !== d.sessionId || roundOwner.profileId !== d.profileId) return;
+      if (!roundMatches() || (d.reason !== 'stop' && d.reason !== 'time')) { clearRound(); return; }
+      round = { ...d, phase: 'end', until: 0 };
+    }
   }
   function paintRound() {
     const e = eng(), st = document.getElementById('stageContainer'); if (!line || !e || !st) return;
     const active = e.career?.active;
-    if (round?.phase === 'run' && !active) round = null; // finished elsewhere without an event (old state)
-    if (!round && active) round = { phase: 'run', mode: active.mode, duration: active.duration };
+    if (roundOwner && !roundMatches()) clearRound();
+    if (round?.phase === 'run' && !active) round = null; // retain ownership while the result saves
+    if (!round && active) {
+      ownRound(active.id, active.profileId, active.mode);
+      round = { phase: 'run', mode: active.mode, duration: active.duration };
+    }
     const now = e.animTime || 0; // scene time: the result stays 12 s of play from when it is first shown (and while paused)
     if (round?.phase === 'end' && !round.until) round.until = now + 12;
-    if (round?.phase === 'end' && (now > round.until || now < round.until - 13 || active)) round = active ? { phase: 'run', mode: active.mode, duration: active.duration } : null;
+    if (round?.phase === 'end' && (now > round.until || now < round.until - 13 || active)) {
+      clearRound();
+      if (active) { ownRound(active.id, active.profileId, active.mode); round = { phase: 'run', mode: active.mode, duration: active.duration }; }
+    }
     const show = !!round && !window.AdventureOldTown?.run && edgeOn() && e.targetMode !== 'fight' && !rg()?.modalTab && !document.querySelector('dialog[open]');
     line.hidden = !show; if (!show) { lineKey = ''; return; }
     const t = RC[lang()], mode = e.targetMode || 'none';
@@ -181,7 +198,7 @@
     root.append(fab, list, edge); document.body.append(root);
     line = document.createElement('div'); line.className = 'gm-round'; line.hidden = true; line.setAttribute('role', 'status'); line.setAttribute('aria-live', 'polite');
     line.innerHTML = '<p class="gm-round-title"><span class="gm-round-name"></span> <b class="gm-round-left"></b></p><p class="gm-round-sub"></p><p class="gm-round-hint"></p><button type="button" class="gm-round-again" hidden></button>';
-    line.querySelector('.gm-round-again').onclick = () => { round = null; document.getElementById('startTraining')?.click(); setTimeout(paint, 60); };
+    line.querySelector('.gm-round-again').onclick = () => { if (round?.phase !== 'end' || !roundMatches()) { clearRound(); return; } clearRound(); document.getElementById('startTraining')?.click(); setTimeout(paint, 60); };
     document.getElementById('stageContainer')?.append(line); window.addEventListener('ringfighter-round', onRound);
     fab.addEventListener('click', () => { if (!inFight()) window.GameMainMenu?.options(); });
     // A new or switched profile (welcome / profile dialog closed) lands on the Adventure home.
@@ -191,5 +208,5 @@
     new MutationObserver(muts => { for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1 && n.matches?.('dialog.career-welcome')) hook(n); }).observe(document.body, { childList: true });
     window.addEventListener('resize', place); setInterval(paint, 300); setInterval(paintRound, 250); paint();
   }
-  window.GameModes = { attach, paint, place, copy, get open() { return open; }, toggle: v => setOpen(v === undefined ? !open : v), go };
+  window.GameModes = { attach, paint, place, copy, get open() { return open; }, toggle: v => setOpen(v === undefined ? !open : v), go, clearRound };
 })();

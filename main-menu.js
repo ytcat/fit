@@ -424,7 +424,7 @@
       window.AdventureOldTown?.leave?.();
       window.AcademyStage?.stop?.();
       try {await e.career.finish?.();} catch { /* persisted work remains intact */ }
-      game.close?.();game.activity=false;
+      game.close?.();game.activity=false;window.GameModes?.clearRound?.();
       if(e.targetMode==='fight')window.trainingControls?.chooseTarget?.('none');
       e.arena?.releaseInactiveDummy?.();
       e.isPlaying=false;e.lastRenderStamp=null;window.app.updatePlayBtnText?.();

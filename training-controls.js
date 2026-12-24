@@ -63,7 +63,7 @@
    const previous=e.targetMode,enteringRope=mode==='rope'&&previous!=='rope';
    const leavingRope=previous==='rope'&&mode!=='rope';
    const restoreManual=leavingRope&&mode!=='fight'&&e.resumeManualAfterRope;
-   if(previous!==mode)e.career?.finish();
+   if(previous!==mode){e.career?.finish();window.GameModes?.clearRound?.();}
    if(leavingRope)e.resumeManualAfterRope=false;
    e.targetMode=mode;
    if(['rope','pads'].includes(mode)){e.animTime=0;e.isPlaying=true;e.technique='guard';}
