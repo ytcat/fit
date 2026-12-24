@@ -946,6 +946,12 @@
           if(ready===false)before(ctx,id,{...o,walked:true,missingFilm:true});
           else if(ready===true){await arenaPaint();window.gotrBoot?.checkpoint?.(null);}
         });
+        else if(id==='advanced_training')await coverWhile(async()=>{
+          const ready=await launch(ctx,id,{...o,stayAtVenue:true});
+          if(rg()?.store.current()?.id!==profile)return;
+          if(ready===false)before(ctx,id,{...o,walked:true,chapterShown:true,missingFilm:true});
+          else if(ready===true&&run?.id===id&&!run.ended)window.gotrBoot?.checkpoint?.(null);
+        });
         else if(id==='docks_fight')await coverWhile(async()=>{
           if(await launch(ctx,id,o)===false&&rg()?.store.current()?.id===profile)
             before(ctx,id,{...o,walked:true,missingFilm:true});
@@ -981,7 +987,7 @@
         // the existing film instead of replacing it with a new Fight prompt.
         if(marketPrelude||(bagPrelude||rematchPrelude||lateVenuePrelude||id==='night_shadow')&&!result?.error)mark(sc);
         void coverWhile(async()=>{
-          const ready=await launch(ctx,id,id==='night_shadow'?{...o,stayAtVenue:true}:o);
+          const ready=await launch(ctx,id,['night_shadow','advanced_training'].includes(id)?{...o,stayAtVenue:true}:o);
           if(marketPrelude&&ready===true)window.gotrBoot?.checkpoint?.(null);
           if(lateVenuePrelude&&ctx.store.current()?.id===profile){
             const active=run?.id===id&&!run.ended;
@@ -989,6 +995,7 @@
           }
           if(ready===false && (marketPrelude||bagPrelude||rematchPrelude||d?.kind==='story_fight')) before(ctx,id,{...o,resumeBag:false,walked:true,missingFilm:true});
           else if(ready===false&&id==='night_shadow')before(ctx,id,{...o,walked:true,missingFilm:true});
+          else if(ready===false&&id==='advanced_training')before(ctx,id,{...o,walked:true,chapterShown:true,missingFilm:true});
           else if(d?.kind==='story_fight'||d?.kind==='training'||s.boss) await arenaPaint();
         });
       }});
