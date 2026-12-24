@@ -61,7 +61,7 @@
    const m=match(),actor=player(),v=view(m,actor),lang=app.lang||'en',w=t(lang);
    if(m!==shownMatch){shownMatch=m;previous='';windowKey='';}
    const status=(v?.type==='feedback'||v?.type==='active')&&w[v.status];
-   if(!v||v.type!=='challenge'&&!status){if(!panel.hidden){panel.hidden=true;live.textContent='';}setHighlight(null);previous='';windowKey='';return;}
+   if(!v||v.type!=='challenge'&&!status){if(!panel.hidden){panel.hidden=true;live.textContent='';window.GameModes?.place?.();}setHighlight(null);previous='';windowKey='';return;}
    if(panel.hidden)panel.hidden=false;
    panel.dir='ltr';title.dir=message.dir=cancel.dir='auto';
    panel.dataset.presentation=v.type;
@@ -90,6 +90,8 @@
      }));
      live.textContent=challenge?w.progress(v.index,v.sequence.length)+(v.index<v.sequence.length?' · '+w.moves[v.sequence[v.index]]:''):status;
     }else live.textContent=status;
+    // Reflow measured edge controls before a newly shown challenge can receive a touch.
+    window.GameModes?.place?.();
    }
    if(challenge){
     setHighlight(v.sequence[v.index]);

@@ -320,7 +320,7 @@
       }
       const audio = window.app.audio;
       const sound = button(words.sound, 'first-menu-sound', () => {
-        audio.muted = !audio.muted;
+        audio.setMuted(!audio.muted);
         if (audio.output) audio.output.gain.setTargetAtTime(audio.muted ? 0 : .82, audio.ctx.currentTime, .01);
         if (audio.muted && audio.crowdGain) audio.crowdGain.gain.setTargetAtTime(0, audio.ctx.currentTime, .01);
         if (!audio.muted) audio.init(true);

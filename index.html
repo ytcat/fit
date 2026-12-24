@@ -101,7 +101,7 @@
   <script src="./occlusion-guard.js?v=2026111302"></script>
   <script src="./club-world.js?v=20261123lang"></script>
   <link rel="stylesheet" href="./club-interface.css?v=20261124lang" />
-  <script src="./version.js?v=20261225DEV22258"></script>
+  <script src="./version.js?v=20261225DEV22259"></script>
   <script src="./club-interface.js?v=20261225DEV22258" defer></script>
   <link rel="stylesheet" href="./ringfighter-controls.css?v=2026111012" />
   <script src="./ringfighter-controls.js?v=20261213TRAINMANUAL1" defer></script>
@@ -135,11 +135,11 @@
   <script src="./academy-stage.js?v=20261130rd205" defer></script>
   <script src="./fighter-pad.js?v=20261224DEV22255" defer></script>
   <link rel="stylesheet" href="./power-meter.css?v=2026111112">
-  <script src="./power-meter.js?v=20261222DEV22250" defer></script>
+  <script src="./power-meter.js?v=20261225DEV22259" defer></script>
   <link rel="stylesheet" href="./stage-hud.css?v=20261224DEV22255">
   <script src="./impact-fx.js?v=2026112210" defer></script>
   <script src="./super-punch-film.js?v=20261211CH1INTEGRATED1" defer></script>
-  <script src="./finisher-ui.js?v=20261224DEV22255" defer></script>
+  <script src="./finisher-ui.js?v=20261225DEV22259" defer></script>
   <script src="./sunday-punch.js?v=20261211DEV22237BOOK" defer></script>
   <script src="./game-resume.js?v=2026110902" defer></script>
   <script src="./game-resume-ui.js?v=2026111112" defer></script>
@@ -198,7 +198,7 @@
   <script src="./adventure/story/mop-game.js?v=20261206grip" defer></script>
   <script src="./adventure/story-flow.js?v=20261212BRUNODELIVERY22240" defer></script>
   <script src="./adventure/story/rourke-combat-visual.js?v=20261211CH1INTEGRATED1" defer></script>
-  <script src="./adventure/oldtown.js?v=20261225DEV22258" defer></script>
+  <script src="./adventure/oldtown.js?v=20261225DEV22259" defer></script>
   <script src="./adventure/free-walk/free-walk-core.js?v=20261211CH1INTEGRATED1" defer></script>
   <script src="./adventure/free-walk/free-walk-look.js?v=20261202VISUAL2204" defer></script>
   <script src="./adventure/free-walk/city-storefronts.js?v=20261211CH1INTEGRATED1" defer></script>
@@ -229,9 +229,9 @@
   <link rel="prefetch" href="./adventure/gloryland-map.js?v=20261213FAIRWALL1">
   <link rel="stylesheet" href="./main-menu.css?v=20261222DEV22250">
   <link rel="prefetch" href="./assets/brand/first-menu-option-3.png?v=20261128menu1">
-  <script src="./main-menu.js?v=20261225DEV22257" defer></script>
+  <script src="./main-menu.js?v=20261225DEV22259" defer></script>
   <link rel="stylesheet" href="./modes-menu.css?v=20261213FIGHTHUD2">
-  <script src="./modes-menu.js?v=20261225DEV22258" defer></script>
+  <script src="./modes-menu.js?v=20261225DEV22259" defer></script>
   <script src="./game-shell.js?v=20261225DEV22258" defer></script>
 
   <style>
@@ -1113,8 +1113,14 @@
         const voice=ctx.createOscillator(),gain=ctx.createGain(),t=ctx.currentTime;voice.type='sine';voice.frequency.value=second<=3?1046:784;gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(.13,t+.008);gain.gain.exponentialRampToValueAtTime(.001,t+.13);voice.connect(gain);gain.connect(this.output||ctx.destination);this.trackFallbackVoice(voice,[gain]);voice.start(t);voice.stop(t+.15);
       }
       constructor() {
-        this.ctx=null;this.muted=false;this.samples=new Map();this.voices=new Set();this.soundSerial=0;this.lastPain=new Map();
+        this.ctx=null;this.muted=false;
+        try{this.muted=localStorage.getItem('shadowbox-sound-muted')==='1';}catch{/* device storage unavailable */}
+        this.samples=new Map();this.voices=new Set();this.soundSerial=0;this.lastPain=new Map();
         this.sampleLoads=new Map();this.sampleRetryAt=new Map();this.sampleEpoch=0;this.sampleAbort=null;this.fallbackVoices=new Map();
+      }
+      setMuted(on) {
+        this.muted=!!on;
+        try{localStorage.setItem('shadowbox-sound-muted',this.muted?'1':'0');}catch{/* live control works without storage */}
       }
       trackFallbackVoice(source,nodes,afterDisconnect) {
         const retire=()=>{
@@ -1425,7 +1431,7 @@
         };
 
         document.getElementById('soundBtn').onclick = (e) => {
-          this.audio.muted = !this.audio.muted&&this.audio.ctx?.state==='running';
+          this.audio.setMuted(!this.audio.muted&&this.audio.ctx?.state==='running');
           if(this.audio.output)this.audio.output.gain.setTargetAtTime(this.audio.muted?0:.82,this.audio.ctx.currentTime,.01);
           if(this.audio.muted&&this.audio.crowdGain)this.audio.crowdGain.gain.setTargetAtTime(0,this.audio.ctx.currentTime,.01);
           if(!this.audio.muted)this.audio.init(true);
@@ -1440,7 +1446,7 @@
           sound.textContent=this.audio.muted?words[2]:ready?words[1]:words[0];sound.setAttribute('aria-pressed',String(ready));
         };
         sound.onclick=()=>{
-          if(!this.audio.ctx||this.audio.ctx.state!=='running'){this.audio.muted=false;this.audio.init(true);}
+          if(!this.audio.ctx||this.audio.ctx.state!=='running'){this.audio.setMuted(false);this.audio.init(true);}
           else document.getElementById('soundBtn').click();
           if(this.audio.output)this.audio.output.gain.setTargetAtTime(this.audio.muted?0:.82,this.audio.ctx.currentTime,.01);
           this.audio.onState();
