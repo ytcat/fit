@@ -594,7 +594,7 @@
     }
 
     /* ---- skill trial: 3 s tutorial, fixed-step rules, hit-stop, the game's own frame, HUD with the fighter pad */
-    function restart(nextHard = hard) { directInput?.clear(); hard = nextHard; ui.result?.remove(); ui.result = null; run.result = null; run.saved = null; sim = game.make(Trials(), { hard }); memo = memo.props ? { props: memo.props } : {}; acts = 0; run.intro = 0; run.freeze = 0; run.flashT = -1; ui.promptKey = null; ui.d.dataset.hard = String(hard); }
+    function restart(nextHard = hard) { if(run.savingResult)return; directInput?.clear(); hard = nextHard; ui.result?.remove(); ui.result = null; run.result = null; run.saved = null; sim = game.make(Trials(), { hard }); memo = memo.props ? { props: memo.props } : {}; acts = 0; run.intro = 0; run.freeze = 0; run.flashT = -1; ui.promptKey = null; ui.d.dataset.hard = String(hard); }
     function gameFrame(dt) {
       if (run.intro > 0) run.intro = Math.max(0, run.intro - dt);
       else if (run.freeze > 0) run.freeze -= dt; // hit-stop: the world holds for a moment on a clean hit
@@ -641,7 +641,7 @@
       finishShift.disabled=true; finishShift.onclick=()=>sim?.finish();
       hud.append(title,goal,bar); footer.append(help,keyboard,finishShift);
       const intro=game.say?.('intro'); if (intro) footer.append(said(intro));
-      ui.d.append(surface,hud,footer,again,quit); Object.assign(ui,{ surface,goal,bar,barFill,footer,finishShift,keys:{},dpad:{ dataset:{} } });
+      ui.d.append(surface,hud,footer,again,quit); Object.assign(ui,{ surface,goal,bar,barFill,footer,finishShift,retry:again,keys:{},dpad:{ dataset:{} } });
     }
     function buildGameUi() {
       if (direct) { buildDirectUi(); return; }
@@ -667,7 +667,7 @@
       }
       hud.append(goal, score, bar);
       const cue = el('div', 'story-cue'); cue.hidden = true; cue.append(el('i'), el('b')); cue.setAttribute('aria-hidden', 'true');
-      ui.d.append(cue, hud, prompt, help, pad, again, quit); ui.d.dataset.hard = String(hard); Object.assign(ui, { goal, score, prompt, ring, pIcon, pText, help, pad, dpad, arrows, keys, hud, barFill, cue });
+      ui.d.append(cue, hud, prompt, help, pad, again, quit); ui.d.dataset.hard = String(hard); Object.assign(ui, { goal, score, prompt, ring, pIcon, pText, help, pad, dpad, arrows, keys, hud, barFill, cue,retry:again });
     }
     function paintHud(v) {
       const h = game.hud(v, gw, L), intro = run.intro > 0;
@@ -693,6 +693,7 @@
     async function endGame() {
       directInput?.clear();
       const A = window.AdventureProgress, res = sim.result(A?.starsFor); run.result = res; run.overAt = run.t;
+      run.savingResult=true;ui.retry.disabled=true;ui.d.setAttribute('aria-busy','true');
       for (const k of Object.keys(ui.keys)) ui.keys[k].dataset.pressed = 'false'; delete ui.dpad.dataset.dir;
       let saved = null;
       if (res.finished) {
@@ -705,7 +706,9 @@
       }
       // GOTR-0099: a job pays a small wage for every finished shift with a star (game-domain.js 'job' action)
       if (game.job && res.finished && res.stars > 0 && saved?.ok !== false) { const rg = window.ringfighterGame; try { const store=rg?.store;const j = await (store?.actionAsync??store?.gameAction)?.call(store,{ type: 'job', jobId: game.job, stars: res.stars }); if (j?.ok) { res.pay = j.coins ?? j.result?.coins ?? 0; rg.apply?.(); } } catch (x) { console.warn('story', x); } }
+      run.savingResult=false;
       if(run.closed)return;
+      ui.retry.disabled=false;ui.d.removeAttribute('aria-busy');
       run.saved = saved; const pb = run.best = saveBest(id, res);
       const box = el('div', 'story-result'), medal = el('p', 'story-medal', res.stars ? `${stars(res.stars)}  ${w().medal[res.stars]}` : w().none), sc = el('p', 'story-result-score', String(res.score)), detail = el('p', 'story-result-detail', direct ? game.detail(res, gw) : `${game.detail(res, gw)} · ${w().streak} ${res.streak}`);
       medal.dataset.medal = String(res.stars || 0);

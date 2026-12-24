@@ -239,9 +239,9 @@
     if (game.modalTab || game.activity) return;
     if (window.gotrBoot?.mode() === 'train') {
       const e=window.app?.engine;
-      // Home releases an owned dummy instance but keeps the chosen station.
-      // Escape/Resume also needs to restore it, just like the Training button.
-      if(e?.targetMode==='dummy'&&e.arena?.mode==='none'&&!e.arena.models?.dummy)e.arena.setTarget('dummy');
+      // Home releases owned dummy and speed stations but keeps the choice.
+      // Escape/Resume restores the chosen station, like the Training button.
+      if(['dummy','speed'].includes(e?.targetMode)&&e.arena?.mode==='none'&&!e.arena.models?.[e.targetMode])e.arena.setTarget(e.targetMode);
       game.activity = true;
     }
     else game.home();
@@ -452,10 +452,11 @@
       try {await e.career.finish?.();} catch { /* persisted work remains intact */ }
       game.close?.();game.activity=false;window.GameModes?.clearRound?.();
       if(e.targetMode==='fight')window.trainingControls?.chooseTarget?.('none');
-      // Park an active dummy before releasing its resources. Keep the
-      // logical training selection for the existing last-station return.
-      if(e.arena?.mode==='dummy')e.arena.setTarget('none');
+      // Park an active dummy or speed station before releasing resources.
+      // Keep the logical selection for the existing last-station return.
+      if(['dummy','speed'].includes(e.arena?.mode))e.arena.setTarget('none');
       e.arena?.releaseInactiveDummy?.();
+      e.arena?.releaseInactiveSpeed?.();
       e.isPlaying=false;e.lastRenderStamp=null;window.app.updatePlayBtnText?.();
       window.gotrBoot?.adventure?.(null);
       show();
