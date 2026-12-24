@@ -586,12 +586,12 @@
     const timer=setTimeout(resolve,400);
     requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(timer);resolve();}));
   });
+  const rendererRetryWalk = id => ['buy_heavy_bag','docks_fight','advanced_training','market_robber'].includes(id);
   function walkGate(id) {
     const F = FWalk(), w = F?.storyWalk?.(), film = walkFilms[id], S = window.StoryScenes;
     if (!w || w.step !== id) return false;
     if (!F.available?.()) {
-      if(id==='buy_heavy_bag'){showFairWalkRetry(F,id,rg()?.store.current()?.id);return true;}
-      if(id==='docks_fight'){showFairWalkRetry(F,id,rg()?.store.current()?.id);return true;}
+      if(rendererRetryWalk(id)){showFairWalkRetry(F,id,rg()?.store.current()?.id);return true;}
       return false;
     }
     if (needsWalkFilm(id)) {
@@ -620,17 +620,17 @@
     retry.type=menu.type='button';
     const close=()=>{dlg.close?.();dlg.remove();};
     menu.onclick=()=>{close();window.gotrBoot?.adventure?.(null);
-      if(id==='buy_heavy_bag'||id==='docks_fight')void window.GameMainMenu?.returnToMainMenu?.();
+      if(rendererRetryWalk(id))void window.GameMainMenu?.returnToMainMenu?.();
       else rg()?.home?.();
     };
     retry.onclick=async()=>{
       if(rg()?.store.current()?.id!==profile || F.storyWalk?.()?.step!==id){close();return;}
       retry.disabled=menu.disabled=true;
       let ok=false;try{
-        if((id==='buy_heavy_bag'||id==='docks_fight')&&!F.available?.())await window.app?.engine?.ensureTrainingBoxer?.();
+        if(rendererRetryWalk(id)&&!F.available?.())await window.app?.engine?.ensureTrainingBoxer?.();
         if(rg()?.store.current()?.id===profile&&F.storyWalk()?.step===id){
           if(id==='docks_fight'&&needsWalkFilm(id)&&F.available?.()){close();walkGate(id);return;}
-          if(id!=='docks_fight'||F.available?.())ok=!!await F.open({walk:id,quality:'low'});
+          if(!rendererRetryWalk(id)||F.available?.())ok=!!await F.open({walk:id,quality:'low'});
         }
       }catch(error){console.warn('retry story walk',error);}
       if(ok || rg()?.store.current()?.id!==profile){close();return;}
@@ -651,8 +651,7 @@
       // Do not pretend an unwalked route arrived when the city renderer failed.
       // Keep the trip to Otto (and the existing exhibition routes) retryable.
       if(id==='fair_kai' || id==='fair_back_gym'){showFairWalkRetry(F,id,profile);return;}
-      if(id==='buy_heavy_bag'){showFairWalkRetry(F,id,profile);return;}
-      if(id==='docks_fight'){showFairWalkRetry(F,id,profile);return;}
+      if(rendererRetryWalk(id)){showFairWalkRetry(F,id,profile);return;}
       try { F.arrive?.(id); } catch { /* the save of the walk is optional */ }
       before(gameCtx(), id, { walked: true });
     };
@@ -947,6 +946,12 @@
           if(ready===false)before(ctx,id,{...o,walked:true,missingFilm:true});
           else if(ready===true){await arenaPaint();window.gotrBoot?.checkpoint?.(null);}
         });
+        else if(id==='advanced_training')await coverWhile(async()=>{
+          const ready=await launch(ctx,id,{...o,stayAtVenue:true});
+          if(rg()?.store.current()?.id!==profile)return;
+          if(ready===false)before(ctx,id,{...o,walked:true,chapterShown:true,missingFilm:true});
+          else if(ready===true&&run?.id===id&&!run.ended)window.gotrBoot?.checkpoint?.(null);
+        });
         else if(id==='docks_fight')await coverWhile(async()=>{
           if(await launch(ctx,id,o)===false&&rg()?.store.current()?.id===profile)
             before(ctx,id,{...o,walked:true,missingFilm:true});
@@ -982,7 +987,7 @@
         // the existing film instead of replacing it with a new Fight prompt.
         if(marketPrelude||(bagPrelude||rematchPrelude||lateVenuePrelude||id==='night_shadow')&&!result?.error)mark(sc);
         void coverWhile(async()=>{
-          const ready=await launch(ctx,id,id==='night_shadow'?{...o,stayAtVenue:true}:o);
+          const ready=await launch(ctx,id,['night_shadow','advanced_training'].includes(id)?{...o,stayAtVenue:true}:o);
           if(marketPrelude&&ready===true)window.gotrBoot?.checkpoint?.(null);
           if(lateVenuePrelude&&ctx.store.current()?.id===profile){
             const active=run?.id===id&&!run.ended;
@@ -990,6 +995,7 @@
           }
           if(ready===false && (marketPrelude||bagPrelude||rematchPrelude||d?.kind==='story_fight')) before(ctx,id,{...o,resumeBag:false,walked:true,missingFilm:true});
           else if(ready===false&&id==='night_shadow')before(ctx,id,{...o,walked:true,missingFilm:true});
+          else if(ready===false&&id==='advanced_training')before(ctx,id,{...o,walked:true,chapterShown:true,missingFilm:true});
           else if(d?.kind==='story_fight'||d?.kind==='training'||s.boss) await arenaPaint();
         });
       }});
