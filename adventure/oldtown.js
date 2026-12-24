@@ -460,10 +460,15 @@
   }
   // Called for every awarded activity (replaces the old full-screen card). Mission/boss runs add their own stars and Next bar.
   function reward(a) {
+    const game = rg(), e = window.app?.engine;
+    // A stored award may complete after a new profile, station, or session starts.
+    // Preserve the actual award and same-profile feedback, but never attach an old
+    // result's Adventure navigation to a different screen or an active round.
+    if (a.data?.profileId && game?.store?.current()?.id !== a.data.profileId) return true;
     const w = W(), award = a.award; toast(fill(w.xp, { n: award.xp }), 'xp'); if (award.coins) toast(fill(w.coins, { n: award.coins }), 'coin');
     for (const id of award.unlocks || []) toast('✓ ' + (rg().comboName?.(id) || id), 'gain');
     if (standaloneBout()) clearNext();
-    else if (a.data?.mode !== 'fight' && (!run || run.ended) && !pendingAfter) showNext({ kind: 'free' });
+    else if (a.data?.mode !== 'fight' && a.data?.mode === e?.targetMode && game?.activity !== false && !e?.career?.active && (!run || run.ended) && !pendingAfter) showNext({ kind: 'free' });
     return true;
   }
   function watchNext() {

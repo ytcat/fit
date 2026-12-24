@@ -9,10 +9,14 @@
    if(!['lion','rabbit'].includes(species)||this.engine.targetMode==='fight')return false;
    this.engine.career?.finish();
    const e=this.engine,playing=e.isPlaying,mode=e.targetMode||'none';
+   // Home can retain the last dummy station selection without a mounted
+   // instance. Changing a saved player's species in Settings must not
+   // allocate that retired training target before Training is entered.
+   const mountedMode=mode==='dummy'&&e.arena?.mode==='none'&&!e.arena.models?.dummy?'none':mode;
    e.coach.root.parent?.remove(e.coach.root);
    e.coach=this.get(species);e.demoModel=e.activeModel=e.coach.root;
    e.mixer?.stopAllAction();e.mixer=null;e.actions={};e.activeAction=null;e.animTime=0;
-   e.arena.setTarget(mode);e.isPlaying=playing;e.lastRenderStamp=null;
+   e.arena.setTarget(mountedMode);e.isPlaying=playing;e.lastRenderStamp=null;
    try { localStorage.setItem('shadowbox-coach',species); } catch (_) {}
    window.dispatchEvent(new CustomEvent('shadowbox-character',{detail:{species}}));
    return true;

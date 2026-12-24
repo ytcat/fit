@@ -10,7 +10,7 @@
   const page = nonce();
   const point = (p, S) => ({ x:p.x*S, z:p.z*S });
   const dist = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
-  function mount({host, store, layout, S, lang, position, relocate, accessible, entryRing}) {
+  function mount({host, store, layout, S, lang, position, relocate, accessible, entryRing, freezeEntry}) {
     if (!store?.current?.() || !window.FairMazeDomain || !layout?.bounds) return null;
     const {FEE} = window.FairMazeDomain, profile = store.current().id;
     const entrance = point(layout.entrance,S), start = point(layout.start,S),
@@ -63,7 +63,7 @@
         if(dialog!=='entry'){ticket={id:nonce()};dialog='entry';failed='';result='';}
         else if(!store.atomic)failed='unsupported';
         else {
-          pending=true;paint();
+          pending=true;freezeEntry?.(true);paint();
           try{
             lease=await store.mazeLease(profile);
             if(!lease)failed='other';
@@ -74,6 +74,7 @@
           }catch{failed='save';}
           pending=false;
           if(!attempt||closed){lease?.();lease=null;}
+          freezeEntry?.(false);
         }
       }
       paint();

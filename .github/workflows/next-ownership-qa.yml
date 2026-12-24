@@ -1,0 +1,77 @@
+name: Arena ownership and interaction QA
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - gym-details.js
+      - fight-arena.js
+      - main-menu.js
+      - character-roster.js
+      - career-interface.js
+      - adventure/oldtown.js
+      - adventure/free-walk/fair-maze.js
+      - adventure/free-walk/free-walk.js
+      - tests/browser-ring-label-lifecycle.cjs
+      - tests/browser-active-dummy-home.cjs
+      - tests/browser-home-backup-keyboard.cjs
+      - tests/browser-backup-keyboard-component.cjs
+      - tests/browser-maze-entry-input.cjs
+      - tests/browser-award-owner.cjs
+      - .github/workflows/next-ownership-qa.yml
+permissions:
+  contents: read
+jobs:
+  ownership:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [ring, dummy, backup, maze, award]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+      - uses: actions/checkout@v6
+        with:
+          # Known pre-fix baseline, not the moving PR base.
+          ref: 000f6b9c218c1c32f965a0df37aa2bd0eb07b797
+          path: baseline
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install pinned browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ownership-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/ownership-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/ownership-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Verify baseline reproductions and integrated fixes
+        run: |
+          case "${{ matrix.lane }}" in
+            ring)
+              node candidate/tests/ring-label-lifecycle.test.cjs baseline baseline
+              node candidate/tests/ring-label-lifecycle.test.cjs candidate candidate
+              node candidate/tests/browser-ring-label-lifecycle.cjs baseline baseline
+              node candidate/tests/browser-ring-label-lifecycle.cjs candidate candidate ;;
+            dummy)
+              node candidate/tests/active-dummy-home.test.cjs baseline baseline
+              node candidate/tests/active-dummy-home.test.cjs candidate candidate
+              node candidate/tests/browser-active-dummy-home.cjs baseline baseline
+              node candidate/tests/browser-active-dummy-home.cjs candidate candidate ;;
+            backup)
+              node candidate/tests/browser-backup-keyboard-component.cjs baseline candidate
+              node candidate/tests/browser-home-backup-keyboard.cjs baseline baseline import
+              node candidate/tests/browser-home-backup-keyboard.cjs candidate candidate import ;;
+            maze)
+              node candidate/tests/maze-entry-input.test.cjs baseline baseline baseline
+              node candidate/tests/maze-entry-input.test.cjs candidate candidate
+              GOTR_FAIR_INPUT_ONLY=1 node candidate/tests/browser-maze-entry-input.cjs baseline baseline
+              GOTR_FAIR_INPUT_ONLY=1 node candidate/tests/browser-maze-entry-input.cjs candidate candidate ;;
+            award)
+              node candidate/tests/training-award-owner.test.cjs
+              node candidate/tests/browser-award-owner.cjs baseline baseline station
+              node candidate/tests/browser-award-owner.cjs candidate candidate station
+              node candidate/tests/browser-award-owner.cjs candidate candidate same ;;
+          esac

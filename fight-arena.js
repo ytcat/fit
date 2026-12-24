@@ -165,6 +165,7 @@
    this.corner=window.FightCorner?.create(this);this.pose();
   }
   dispose(){
+   window.GymDetails?.releaseRing?.(this.ring);
    window.BrickVisual?.detach(this);
    this.restoreFirstBrickCamera();
    this.corner?.dispose();
