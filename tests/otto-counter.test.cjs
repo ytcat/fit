@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const base=path.resolve(process.argv[2]),runtime=path.resolve(process.argv[3]||base),baseline=process.argv[4]==='baseline';
+const base=path.resolve(process.argv[2]||path.join(__dirname,'..')),runtime=path.resolve(process.argv[3]||base),baseline=process.argv[4]==='baseline';
 const {CareerStore}=require(path.join(base,'career-progress.js')),A=require(path.join(base,'adventure-progress.js')),SF=require(path.join(base,'adventure/story-flow.js'));
 const s=fs.readFileSync(path.join(runtime,'adventure/oldtown.js'),'utf8');
 const shopSource=s.slice(s.indexOf('  function shop(ctx, id, o = {})'),s.indexOf('  // Starts the step itself'));
