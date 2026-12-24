@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const {chromium}=require('playwright');
-const ROOT=path.resolve(process.argv[2]||path.join(__dirname,'candidate')), step=process.argv[3]||'advanced_training';
+const ROOT=path.resolve(process.argv[2]||path.join(__dirname,'..')), step=process.argv[3]||'advanced_training';
 const baseline=process.argv[4]==='baseline', target=step==='advanced_training'?'bruno':'market_stall';
 const {CareerStore}=require(path.join(ROOT,'career-progress.js')), A=require(path.join(ROOT,'adventure-progress.js'));
 const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.glb':'model/gltf-binary','.wav':'audio/wav','.mp4':'video/mp4'};
@@ -17,13 +17,13 @@ async function main(){
   res.setHeader('Content-Type',types[path.extname(p)]||'application/octet-stream');res.end(fs.readFileSync(p));
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const uri='http://127.0.0.1:'+server.address().port;
- const browser=await chromium.launch({executablePath:'/tmp/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
+ const browser=await chromium.launch({...(process.env.GOTR_CHROMIUM_EXECUTABLE?{executablePath:process.env.GOTR_CHROMIUM_EXECUTABLE}:{}),args:['--no-sandbox','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
  const ctx=await browser.newContext({viewport:{width:393,height:852},hasTouch:true,isMobile:true,serviceWorkers:'block'});const p=await ctx.newPage(),errors=[];
  p.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.message)});
  try{
   await p.addInitScript(({key,record,id})=>{Object.defineProperty(Navigator.prototype,'deviceMemory',{get:()=>2,configurable:true});if(localStorage.getItem(key))return;localStorage.setItem(key,record);localStorage.setItem('gotr.adv.intro.'+id,'1');},{key:store.key,record:data.get(store.key),id});
   await p.goto(uri+'/?gfx=low',{timeout:120000});await p.waitForFunction(()=>window.FreeWalk&&window.app?.engine?.renderer&&window.AdventureOldTown&&window.StoryScenes&&window.ringfighterGame,null,{timeout:120000});
-  const start=await p.evaluate(step=>({v:APP_VERSION.number,walk:FreeWalk.storyWalk(),coins:GameDomain.wallet(ringfighterGame.store.game()).coins,done:StoryFlow.doneOf(ringfighterGame.store.game(),StoryFlow.find(step))}),step);console.log('READY',JSON.stringify(start));assert.equal(start.v,'2.22.52');assert.equal(start.walk?.step,step);assert.equal(start.done,false);
+  const start=await p.evaluate(step=>({v:APP_VERSION.number,walk:FreeWalk.storyWalk(),coins:GameDomain.wallet(ringfighterGame.store.game()).coins,done:StoryFlow.doneOf(ringfighterGame.store.game(),StoryFlow.find(step))}),step);console.log('READY',JSON.stringify(start));assert.equal(start.v,fs.readFileSync(path.join(ROOT,'version.js'),'utf8').match(/number:'([^']+)'/)[1]);assert.equal(start.walk?.step,step);assert.equal(start.done,false);
   await p.evaluate(({step,baseline})=>{
    const F=FreeWalk,S=StoryScenes,e=app.engine,oldAvailable=F.available.bind(F),oldOpen=F.open.bind(F),oldEnsure=e.ensureTrainingBoxer.bind(e);
    window.qaRoute={avail:baseline,fail:1,film:[],open:[],arrive:[],ensure:0};
