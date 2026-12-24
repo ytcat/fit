@@ -190,9 +190,30 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     assert.equal(await p.evaluate(() => StoryCast.rig('fang', app.engine).castWear), 'jacket', 'Fang back in his jacket after the fight');
     await p.evaluate(() => document.querySelector('dialog.dream-scene .dream-skip').click()); await wait(() => !DreamScenes.playing); await p.waitForTimeout(1500);
     await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); AdventureOldTown.closeBeat(); app.engine.arena?.fightView && ringfighterGame.close?.(); });
-    // beat 7: the shop film; Skip before buying shows the counter (nothing bought); the Buy button inside the film completes the step
+    // beat 7: a missing city renderer must not mark the trip to Otto as arrived.
+    // This film-only fixture deliberately disabled FreeWalk earlier; it now
+    // validates the real recovery instead of expecting the old silent bypass.
     const beforeShop = await rigState(); // the films hand back what they found (after a bout the game keeps its own root scale)
     await p.evaluate(() => AdventureOldTown.before(__ctx, 'buy_heavy_bag'));
+    await p.locator('dialog.sf-fair-walk-retry[open]').waitFor({timeout:30000});
+    const recovery = await p.evaluate(() => ({step:FreeWalk.storyWalk()?.step,arrived:FreeWalk.storyArrived('buy_heavy_bag'),
+      coins:GameDomain.wallet(ringfighterGame.store.game()).coins,owned:GameDomain.ownsGear(ringfighterGame.store.game(),'heavy_bag'),
+      shopStarts:window.__ottoStarts.length,playing:DreamScenes.playing}));
+    assert.deepEqual(recovery,{step:'buy_heavy_bag',arrived:false,coins:paid,owned:false,shopStarts:0,playing:null},'unavailable city preserves Otto trip, wallet and film');
+    console.log('PASS unavailable city preserves the trip to Otto');
+    // Continue the separate film fixture from an explicitly arrived player,
+    // as qa/story-walk/play.cjs does when testing the Otto film without
+    // walking the full prior route. The native recovery/road path has its
+    // own browser test. No runtime bypass or synthetic purchase is added.
+    await p.evaluate(() => {
+      const retry=document.querySelector('dialog.sf-fair-walk-retry[open]');
+      retry.close();retry.remove();
+      FreeWalk.arrive('buy_heavy_bag');
+      if(!FreeWalk.storyArrived('buy_heavy_bag'))throw Error('Could not seed arrival for the film-only fixture');
+      AdventureOldTown.before(__ctx, 'buy_heavy_bag');
+    });
+    // Skip before buying shows the counter (nothing bought); the Buy button
+    // inside the film completes the step.
     await wait(() => DreamScenes.playing === 'dream_otto_shop' && DreamScenes.debug?.phase === 'play');
     await p.evaluate(() => document.querySelector('dialog.dream-scene .dream-skip').click());
     await wait(() => !DreamScenes.playing && document.getElementById('sfBeat'));

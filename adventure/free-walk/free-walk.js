@@ -159,7 +159,10 @@
     // the former full steering power only when the thumb deliberately travels
     // beyond the rim, before the existing sprint threshold.
     const outer = Math.min(1, Math.max(0, (rawThrow - 1) / .29));
-    const lateral = precisionSide ? 1 - (.42 * (1 - Math.min(1, g) ** 2) + .26 * (1 - outer * outer * (3 - 2 * outer))) * bias * bias * (3 - 2 * bias) : 1;
+    // Keep a tiny deliberate lateral nudge usable just beyond the dead zone;
+    // the relief fades smoothly before the normal half-width stroke.
+    const innerRelief = .26 * Math.max(0, 1 - (g / .45) ** 2) ** 2;
+    const lateral = precisionSide ? 1 - (.42 * (1 - Math.min(1, g) ** 2) + .26 * (1 - outer * outer * (3 - 2 * outer)) - innerRelief) * bias * bias * (3 - 2 * bias) : 1;
     return [h * k * lateral, v * k];
   }
   // Remember the wall offset for deliberate two-thumb orbit. Walking uses a

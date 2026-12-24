@@ -5,7 +5,7 @@ const start=source.indexOf('function touchInput('),end=source.indexOf('  // Reme
 assert.ok(start>0&&end>start);
 const {touchInput,walkingStickGain}=vm.runInNewContext(source.slice(start,end)+';({touchInput,walkingStickGain});');
 const walk=(x,y)=>Array.from(walkingStickGain(...touchInput(x,y,33,true)));
-const cityPad=(x,y)=>Array.from(walkingStickGain(...touchInput(x,y,33,true),true));
+const cityPad=(x,y)=>Array.from(walkingStickGain(...touchInput(x,y,33,true),true,Math.hypot(x,y)/33));
 const look=(x,y)=>Array.from(touchInput(x,y,33));
 assert.deepEqual(walk(3,3),[0,0]);
 for(const s of [-1,1]){
@@ -41,19 +41,22 @@ console.log('PASS lateral precision monotone, center dead zone and monotone ease
 // production curve at every direction and partial radius.
 for(const side of [-1,1]){
  let previous=0;
- for(let i=0;i<=330;i++){
+ for(let i=0;i<=440;i++){
   const x=i*.12*side, [h,v]=cityPad(x,0);
   assert.ok(Math.abs(h)>=previous-1e-12,'city lateral gain is monotone');
   assert.equal(v,0); previous=Math.abs(h);
  }
 }
-for(let x=-35;x<=35;x++)for(let y=-35;y<=35;y++){
+for(let x=-50;x<=50;x++)for(let y=-50;y<=50;y++){
  const [h,v]=walk(x,y),[H,V]=cityPad(x,y);
  assert.equal(V,v,'the vertical component is unchanged even on a mixed input');
  assert.ok(Math.abs(H)<=Math.abs(h)+1e-12,'no lateral amplification');
- if(Math.hypot(x,y)>=33) assert.ok(Math.abs(H-h)<1e-12,'same full cardinal and diagonal authority');
+ if(Math.hypot(x,y)>=33*1.29 || Math.abs(h)<=Math.abs(v)) assert.ok(Math.abs(H-h)<1e-12,'same deliberate outer and normal diagonal authority');
 }
 for(const x of [9,14,19]){
  const ratio=cityPad(x,0)[0]/walk(x,0)[0];
- assert.ok(ratio>.57&&ratio<.69,'small moves are reduced but keep intentional nudges');
+ if(x===9) assert.ok(ratio>.52&&ratio<.59,'tiny intentional nudge remains usable');
+ else assert.ok(ratio>.39&&ratio<.48,'ordinary short lateral strokes get stronger precision');
 }
+assert.ok(Math.abs(cityPad(33,0)[0]-.74)<1e-12,'normal rim retains precision');
+assert.ok(Math.abs(cityPad(44,0)[0]-1)<1e-12,'intentional outer stroke restores full walk');

@@ -154,6 +154,12 @@ const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
   const cap=2.22*1.53;
   assert.ok(Math.abs(hard.v-cap)<.065&&hard.dx<-2.25&&Math.abs(hard.dz)<.1&&angle(hard.yaw,Math.PI/2)<.13);
   assert.ok(Math.abs(diag.v-cap)<.065&&diag.dx>1&&diag.dz< -1&&Math.abs(diag.dx+diag.dz)<.10);
+  if(!baseline){
+   // A normal full-width fixed-pad stroke is deliberately still a precision walk.
+   // The already-tested -44 px outer throw remains a deliberate full-speed walk.
+   const rim=await hold(L,34,0,49);
+   assert.ok(rim.throw>.97&&rim.throw<1.03&&rim.v/cap>.70&&rim.v/cap<.78&&rim.dx>1.50&&Math.abs(rim.dz)<.04);
+  }
   if(baseline){const report={baseline,clear,dead,small,float,back,forward,drift,diag,hard};if(process.argv[3])fs.writeFileSync(process.argv[3],JSON.stringify(report,null,2));assert.deepEqual(errors,[]);return;}
   await reset();
   assert.ok(await page.locator('.fw-view-tools .fw-run').isHidden(),'Run button is removed from the touch interface');
@@ -174,8 +180,10 @@ const angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
   assert.ok((await stepMany(3)).sprint,'hysteresis avoids flicker around the outer band');
   await touch('touchMove',[[1,L,-36,0]]);
   const slowed=await stepMany(16);
-  assert.ok(!slowed.sprint&&!await runState()&&Math.abs(slowed.v-2.22*1.53)<.075);
-  assert.ok(Math.abs(sprint.v-2.22*3.2)<.075&&Math.abs(walk.v-2.22*1.53)<.075);
+  assert.ok(!slowed.sprint&&!await runState()&&slowed.v/cap>.73&&slowed.v/cap<.79,
+    'release out of sprint restores the more precise near-rim walk');
+  assert.ok(Math.abs(sprint.v-2.22*3.2)<.075&&walk.v/cap>.84&&walk.v/cap<.90,
+    'deliberate sprint is unchanged; the 39 px pre-sprint stroke remains eased');
   await touch('touchEnd',[]);const stopped=await stepMany(12);
   assert.ok(stopped.v<.0001&&!stopped.sprint);
   async function lookSweep(dx,dy,frames){

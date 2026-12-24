@@ -590,7 +590,7 @@
     const F = FWalk(), w = F?.storyWalk?.(), film = walkFilms[id], S = window.StoryScenes;
     if (!w || w.step !== id) return false;
     if (!F.available?.()) {
-      if(id==='buy_heavy_bag'){showWalkRetry(F,id,rg()?.store.current()?.id);return true;}
+      if(id==='buy_heavy_bag'){showFairWalkRetry(F,id,rg()?.store.current()?.id);return true;}
       return false;
     }
     if (needsWalkFilm(id)) {
@@ -606,7 +606,7 @@
     }
     return startStoryWalk(id);
   }
-  function showWalkRetry(F, id, profile) {
+  function showFairWalkRetry(F, id, profile) {
     if (document.querySelector('dialog.sf-fair-walk-retry[open]')) return;
     const copy = T(L('The city could not open. Retry the walk or return to the main menu.',
       'לא הצלחנו לפתוח את העיר. אפשר לנסות שוב או לחזור לתפריט הראשי.',
@@ -647,7 +647,8 @@
       if (!profile || rg()?.store.current()?.id!==profile || F.storyWalk?.()?.step!==id) return;
       // Do not pretend an unwalked route arrived when the city renderer failed.
       // Keep the trip to Otto (and the existing exhibition routes) retryable.
-      if(id==='buy_heavy_bag' || id==='fair_kai' || id==='fair_back_gym'){showWalkRetry(F,id,profile);return;}
+      if(id==='fair_kai' || id==='fair_back_gym'){showFairWalkRetry(F,id,profile);return;}
+      if(id==='buy_heavy_bag'){showFairWalkRetry(F,id,profile);return;}
       try { F.arrive?.(id); } catch { /* the save of the walk is optional */ }
       before(gameCtx(), id, { walked: true });
     };
