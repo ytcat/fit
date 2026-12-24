@@ -39,7 +39,17 @@ const server=http.createServer((req,res)=>{
       if(stage?.mode!=='fight'||!c?.joints||!s||m?.phase!=='round')return old(stage,render);
       const before=snap(c),rival=v.coaches.rabbit,rivalBefore=snap(rival),r=old(stage,()=>{const d=gap(before,snap(c));const rows=motionQA.frames[s.move]??={n:0,delta:0,phases:[]};rows.n++;rows.delta=Math.max(rows.delta,d);if(d>1e-5&&rows.phases.length<24)rows.phases.push(s.phase);motionQA.integrity++;if(gap(rivalBefore,snap(rival))>1e-7)motionQA.opponentFailures++;const result=render();
       const expected=motionQA.expected;
-      if(expected&&d>1e-5&&s.phase>=.28&&s.phase<=.70&&(s.move===expected||s.move==='rear_'+expected)&&!motionQA.captures[expected]){const canvas=stage.engine.renderer.domElement;motionQA.captures[expected]={move:s.move,phase:s.phase,delta:d,png:canvas.toDataURL('image/png')};}
+      if(expected){
+        const canvas=stage.engine.renderer.domElement, cap=motionQA.captures[expected]??={shots:[],recovered:false};
+        const shot=label=>cap.shots.push({label,move:s.move,phase:s.phase,delta:d,time:m.time,png:canvas.toDataURL('image/png')});
+        const attack=s.move===expected||s.move==='rear_'+expected;
+        if(attack&&d>1e-5){
+          for(const threshold of [.10,.25,.40,.55,.70,.85]){
+            const label='phase-'+Math.round(threshold*100);
+            if(s.phase>=threshold&&!cap.shots.some(x=>x.label===label)){shot(label);break;}
+          }
+        }else if(cap.shots.length&&s.move==='guard'&&d>1e-5&&!cap.recovered){shot('guard-return');cap.recovered=true;}
+      }
       return result;});
       if(gap(before,snap(c))>1e-7||gap(rivalBefore,snap(rival))>1e-7)motionQA.restoreFailures++;else motionQA.restores++;
       return r;
@@ -56,9 +66,11 @@ const server=http.createServer((req,res)=>{
     const old=await p.evaluate(control=>{motionQA.expected=control;return fighterPad.log.length},control);
     await tap('#fighterPad [data-pad='+control+']');
     await p.waitForFunction(({control,old})=>fighterPad.log.slice(old).some(r=>r.control===control&&r.ok),{control,old},{timeout:60000});
-    await p.waitForFunction(control=>!!motionQA.captures[control],control,{timeout:120000});
+    await p.waitForFunction(control=>motionQA.captures[control]?.recovered,control,{timeout:180000});
     console.log('RENDERED TOUCH',control,JSON.stringify(await p.evaluate(()=>motionQA.frames)));
-    const capture=await p.evaluate(control=>{const c=motionQA.captures[control];delete motionQA.captures[control];motionQA.expected=null;return c},control);assert(capture.png.startsWith('data:image/png;base64,'));const bytes=Buffer.from(capture.png.split(',')[1],'base64');assert(bytes.length>10000,'blank canvas');fs.writeFileSync(path.join(out,control+'.png'),bytes);console.log('CAPTURE',control,capture.phase,capture.delta,bytes.length);
+    const capture=await p.evaluate(control=>{const c=motionQA.captures[control];delete motionQA.captures[control];motionQA.expected=null;return c},control);const shots=capture.shots;assert(shots.length>=5,control+' insufficient actual sequence frames');assert(shots.some(x=>x.move===control&&x.phase>=.4&&x.phase<.8),control+' missing middle pose');assert(shots.some(x=>x.phase>=.8&&x.move===control),control+' missing late pose');assert.equal(shots.at(-1).label,'guard-return');
+    for(const [i,shot] of shots.entries()){assert(shot.png.startsWith('data:image/png;base64,'));const bytes=Buffer.from(shot.png.split(',')[1],'base64');assert(bytes.length>10000,'blank canvas');fs.writeFileSync(path.join(out,control+'-'+String(i).padStart(2,'0')+'-'+shot.label+'.png'),bytes);delete shot.png;console.log('CAPTURE',control,shot.label,shot.move,shot.phase,shot.delta,bytes.length)}
+    fs.writeFileSync(path.join(out,control+'.json'),JSON.stringify(shots,null,2));
   }
   const report=await p.evaluate(()=>({qa:motionQA,log:fighterPad.log.slice(-16),time:app.engine.arena.fightView.match.time}));
   assert.equal(report.qa.restoreFailures,0);assert.equal(report.qa.opponentFailures,0);assert(report.qa.restores>0);assert.deepEqual(errors,[]);console.log('PASS EXACT NATIVE',JSON.stringify(report));
