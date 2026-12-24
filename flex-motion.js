@@ -470,7 +470,10 @@
         const strength=1-smooth(view.reaction(actor)?.amount||0,.015,.18);
         if(!spec||!strength)continue;
         const opponent=view.specs[actor==='lion'?'rabbit':'lion'];
-        const incoming=opponent?.attack?smooth(opponent.phase,0,.16)*(1-smooth(opponent.phase,.8,1)):0;
+        // A concurrent enemy wind-up must not hide a player's committed punch.
+        // Keep actual hit-stun strength above, and keep defensive blending as before.
+        // Explicit reference/shared reviews retain the original Codex behavior.
+        const incoming=normal&&spec.attack?0:opponent?.attack?smooth(opponent.phase,0,.16)*(1-smooth(opponent.phase,.8,1)):0;
         if(incoming<1)window.FlexMotion.apply(coach,spec,view.match.time,undo,strength*(1-incoming),incoming,view);
       }
       return render();

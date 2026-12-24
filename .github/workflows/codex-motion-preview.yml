@@ -1,13 +1,19 @@
-name: Codex motion player QA (draft only)
+name: Codex motion player QA
 on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened]
+    paths:
+      - flex-motion.js
+      - flex-clips.js
+      - approved-lion.json
+      - tests/normal-motion-scope.test.cjs
+      - tests/browser-motion-player.cjs
+      - .github/workflows/codex-motion-preview.yml
 permissions:
   contents: read
 jobs:
   motion:
-    if: github.head_ref == 'review/codex-motion-on-2252'
     runs-on: ubuntu-22.04
     timeout-minutes: 26
     steps:

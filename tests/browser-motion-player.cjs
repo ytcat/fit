@@ -28,7 +28,8 @@ const server=http.createServer((req,res)=>{
   await p.addInitScript(({key,value})=>{Object.defineProperty(Navigator.prototype,'deviceMemory',{get:()=>2,configurable:true});if(!localStorage.getItem(key))localStorage.setItem(key,value)},{key:store.key,value:data.get(store.key)});
   await p.goto('http://127.0.0.1:'+server.address().port+'/?gfx=low',{timeout:120000});
 
-  await p.waitForFunction(()=>window.FlexMotion&&window.APP_VERSION?.number==='2.22.52',null,{timeout:120000});
+  const version=fs.readFileSync(path.join(root,'version.js'),'utf8').match(/number:'([^']+)'/)[1];
+  await p.waitForFunction(version=>window.FlexMotion&&window.APP_VERSION?.number===version,version,{timeout:120000});
   // Render-only instrumentation: compare normal authoritative pose immediately before and during the exact rendered frame.
   await p.evaluate(()=>{
     const old=FlexMotion.arena;window.motionQA={frames:{},captures:{},integrity:0,restores:0,restoreFailures:0,opponentFailures:0};
@@ -64,7 +65,7 @@ const server=http.createServer((req,res)=>{
   for(const control of ['jab','cross','hook','uppercut']){
    let passed=false;
    for(let attempt=1;attempt<=4&&!passed;attempt++){
-    await p.waitForFunction(()=>{let m=app.engine.arena.fightView.match,f=m.fighters[app.engine.player.actor()];return !f.action?.attack&&m.playerQueue.length===0},null,{timeout:120000});
+    await p.waitForFunction(()=>{let v=app.engine.arena.fightView,m=v.match,f=m.fighters[app.engine.player.actor()];return m.phase==='round'&&!f.action?.attack&&m.playerQueue.length===0&&!v.specs?.rabbit?.attack&&(v.reaction('lion')?.amount||0)<.015},null,{timeout:120000});
     const old=await p.evaluate(control=>{motionQA.expected=control;return fighterPad.log.length},control);
     await tap('#fighterPad [data-pad='+control+']');
     await p.waitForFunction(({control,old})=>fighterPad.log.slice(old).some(r=>r.control===control&&r.ok),{control,old},{timeout:60000});

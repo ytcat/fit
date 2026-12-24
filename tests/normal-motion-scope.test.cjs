@@ -23,3 +23,22 @@ for(const move of ['jab','cross','hook','uppercut','guard','slip','roll','step']
  }
 }
 assert(changes>=24,changes);console.log('PASS normal player Lion only; changed '+changes+'/32 poses; exact restoration, untouched excluded modes and opponent');
+
+// A simultaneous opponent wind-up is not an actual hit; the learned player
+// strike must render. An actual hit reaction retains the authoritative pose.
+const realReaction=view.reaction.bind(view);
+let reaction=0;view.reaction=actor=>actor==='lion'?{amount:reaction}:realReaction(actor);
+for(const move of ['jab','cross','hook','uppercut']){
+  for(const actor of ['lion','rabbit'])view.coaches[actor].update(.45,move,'one_two',{stance:1,keepFaceClear:true,cheekGuard:true,simulationTime:1});
+  const l=state(view.coaches.lion),r=state(view.coaches.rabbit);
+  view.specs={lion:{move,phase:.45,attack:true},rabbit:{move:'cross',phase:.45,attack:true}};
+  reaction=0;
+  FlexMotion.arena(arena,()=>{assert(gap(l,state(view.coaches.lion))>1e-5,move+' hidden by enemy wind-up');assert.equal(gap(r,state(view.coaches.rabbit)),0)});
+  assert(gap(l,state(view.coaches.lion))<1e-9);
+  reaction=.3;
+  FlexMotion.arena(arena,()=>{assert.equal(gap(l,state(view.coaches.lion)),0);assert.equal(gap(r,state(view.coaches.rabbit)),0)});
+}
+reaction=0;view.specs={lion:{move:'guard',phase:.35,attack:false},rabbit:{move:'cross',phase:.45,attack:true}};
+const l=state(view.coaches.lion),r=state(view.coaches.rabbit);
+FlexMotion.arena(arena,()=>{assert.equal(gap(l,state(view.coaches.lion)),0);assert.equal(gap(r,state(view.coaches.rabbit)),0)});
+view.reaction=realReaction;console.log('PASS 4 concurrent strikes visible, 4 actual reactions preserved, defensive avoidance and opponent unchanged');
