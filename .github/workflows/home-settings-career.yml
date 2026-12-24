@@ -20,7 +20,8 @@ jobs:
           path: candidate
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          # Pin the known failing pre-fix version; later bases already contain the fix.
+          ref: 39f2348ab6b2a5c3ca2ca5cdf186aa0801ff6f88
           path: baseline
       - uses: actions/setup-node@v6
         with:
