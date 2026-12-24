@@ -90,7 +90,7 @@
    if(event.altKey||event.ctrlKey||event.metaKey||event.repeat||document.querySelector('dialog[open]')||/INPUT|TEXTAREA|SELECT|BUTTON/.test(event.target.tagName)||event.target.isContentEditable)return;
    if(event.code==='Space'){event.preventDefault();app.toggle();paint();}
    else if(event.key.toLowerCase()==='g')legacyGym();
-   else if(event.key.toLowerCase()==='f')fightNav.click();
+   else if(event.key.toLowerCase()==='f'){ if(!event.defaultPrevented&&(e.targetMode!=='fight'||e.arena?.fightView?.match?.result))fightNav.click(); }
    else if(!e.player?.enabled&&!['fight','speed'].includes(e.targetMode)){const move={'1':'jab','2':'cross','3':'hook','4':'rear_hook','5':'uppercut','6':'rear_uppercut'}[event.key];if(move)rail.querySelector('[data-technique="'+move+'"]')?.click();}
   });
   // Persist only preferences. A refresh never resumes a stale fight or hidden timer.

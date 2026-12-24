@@ -294,7 +294,9 @@ const UI={
  theoryHint:L('Write down what you suspect. Only facts you’ve checked belong on clue pages.','כאן אפשר לרשום השערות. בדפי הרמזים מופיעות רק עובדות שבדקתם.','Запиши свои догадки. На страницах улик остаются только проверенные факты.'),
  evidence:L('Compare the evidence','השוואת הראיות','Сверить улики'),wrong:L('That conclusion is not supported. Try again.','הראיות לא תומכות במסקנה. אפשר לנסות שוב.','Улики не подтверждают вывод. Попробуйте ещё раз.'),
  resume:L('Case closed','החקירה הושלמה','Дело закрыто'),recorded:L('Observation recorded','התצפית נשמרה','Наблюдение записано'),ack:L('Record evidence and close case','לשמור את הראיה ולסגור את התיק','Записать улику и закрыть дело'),
- storage:L('The clue could not be saved on this device.','לא ניתן לשמור את הרמז במכשיר הזה.','Сохранить улику на этом устройстве не удалось.')
+ storage:L('The clue could not be saved on this device.','לא ניתן לשמור את הרמז במכשיר הזה.','Сохранить улику на этом устройстве не удалось.'),
+ notesStorage:L('Your notes could not be saved on this device. Try again before leaving the city.','לא ניתן לשמור את ההערות במכשיר הזה. כדאי לנסות שוב לפני שעוזבים את העיר.','Не удалось сохранить заметки на этом устройстве. Повторите попытку, прежде чем покинуть город.'),
+ retrySave:L('Try again','לנסות שוב','Повторить')
 };
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 function readState(raw){
@@ -409,7 +411,7 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
   visitedOtto=true;
   try{root.localStorage.setItem(visitKey,'1');}catch{/* keep current visit available even without storage */}
  };
- let mode='',markerSet=null,locations={},pinnedTown=null,selectedClue=null,tracking=null,opening=null,openingSerial=0,preparedCover=null,coverRetryAt=0;
+ let mode='',markerSet=null,locations={},pinnedTown=null,selectedClue=null,tracking=null,opening=null,openingSerial=0,preparedCover=null,coverRetryAt=0,unsavedTheory=null;
  const animatable=()=>!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const journalArt=(kind)=>'./assets/adventure/journal/notebook-'+kind+'-'+(['he','ru'].includes(lang())?lang():'en')+'.webp?v=22237book3';
  const tr=v=>typeof v==='string'?v:v?.[lang()]||v?.en||'';
@@ -634,10 +636,25 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
   const page=node('article','cm-book-page');
   if(book.view==='theory'){
    const label=node('label','cm-theory');label.append(node('span','cm-theory-label',tr(UI.theory)));
-   const field=node('textarea');field.rows=4;field.maxLength=2000;field.value=state.theory;
-   field.setAttribute('aria-describedby','cm-theory-hint');
+   const field=node('textarea');field.rows=4;field.maxLength=2000;field.value=unsavedTheory??state.theory;
    const hint=node('p','cm-book-text',tr(UI.theoryHint));hint.id='cm-theory-hint';
-   field.oninput=()=>{save({type:'theory',text:field.value});};label.append(field);page.append(hint,label);
+   const warning=node('p','cm-book-text');warning.id='cm-theory-save-error';warning.setAttribute('role','alert');
+   const retry=button(tr(UI.retrySave),saveTheory,'theory-retry');
+   function paintSaveFailure(){
+    const failed=unsavedTheory!==null;
+    warning.hidden=!failed;warning.textContent=failed?tr(UI.notesStorage):'';
+    retry.hidden=retry.disabled=!failed;
+    field.setAttribute('aria-describedby',failed?'cm-theory-hint cm-theory-save-error':'cm-theory-hint');
+   }
+   function saveTheory(){
+    unsavedTheory=field.value;
+    if(save({type:'theory',text:unsavedTheory})){
+     unsavedTheory=null;
+     if(document.activeElement===retry)panel.focus({preventScroll:true});
+    }
+    paintSaveFailure();
+   }
+   field.oninput=saveTheory;paintSaveFailure();label.append(field);page.append(hint,label,warning,retry);
   } else if(book.view==='index'){
    page.append(node('h3','',tr(UI.index)));
    if(!book.ids.length)page.append(node('p','cm-book-text',tr(UI.empty)));
