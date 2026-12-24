@@ -90,6 +90,7 @@
   // Private reference review. Load only when explicitly requested.
   let take;
   const review=new URLSearchParams(window.location?.search).get('aryeh');
+  const normal=!!window.location&&review===null;
   if(review==='reference'||review==='contact'){
     fetch('./approved-lion.json').then(r=>r.json()).then(data=>{take=data;})
       .catch(error=>console.error('Lion reference unavailable',error));
@@ -455,11 +456,15 @@
     coach.syncSkin();
   }
   function draw(view,render){
+    // Ordinary play: only the existing player Lion in standalone Fight.
+    // Story, other characters, training and the opponent retain their original renderer.
+    if(normal&&(!view?.match?.standaloneFinishers||view.storyFight||!view.engine?.player?.enabled||view.engine.player.actor()!=='lion'||view.coaches?.lion?.species!=='lion'||view.coaches.lion.character))return render();
     if(view?.match?.phase!=='round'||!view.specs)return render();
     if(Object.values(view.match.fighters).some(f=>f.action?.finisher||f.down))return render();
     const undo=[];
     try{
       for(const [actor,coach] of Object.entries(view.coaches)){
+        if(normal&&actor!=='lion')continue;
         const spec=view.specs[actor];
         // A reaction decays exponentially and may never reach exactly zero.
         const strength=1-smooth(view.reaction(actor)?.amount||0,.015,.18);
@@ -474,6 +479,7 @@
   // Use the pose actually chosen by each training clock, including combos,
   // held pads and character substitutions. Never pose the mitt holder.
   function practice(context,hero,partner,time,render){
+    if(normal)return render();
     const undo=[];
     try{
       for(const coach of [hero,partner]){
@@ -488,6 +494,7 @@
   }
   function arena(stage,render){
     if(!stage)return render();
+    if(normal)return stage.mode==='fight'?draw(stage.fightView,render):render();
     if(review==='reference'&&take&&stage.mode==='none'&&stage.engine.coach?.species==='lion'&&!stage.engine.coach.character){
       const undo=[];
       try{
@@ -500,7 +507,8 @@
     const hero=stage.engine.coach;
     return practice(stage.group,hero,stage.mode==='rabbit'?stage.rabbit:null,hero.renderTime,render);
   }
-  // Release staging only. Preserve the normal renderer outside explicit review.
-  if(!window.location || ['reference','contact','shared'].includes(review))
+  // The normal renderer uses the same baked Codex clips, only for the player Lion.
+  // Full reference/one-two diagnostic and roster-wide modes remain explicit reviews.
+  if(normal || !window.location || ['reference','contact','shared'].includes(review))
     window.FlexMotion={apply,draw,practice,arena};
 })();

@@ -1,0 +1,34 @@
+name: Codex motion player QA (draft only)
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  motion:
+    if: github.head_ref == 'review/codex-motion-on-2252'
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install pinned browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/motion-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/motion-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/motion-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Verify normal scope and actual player touch
+        run: |
+          node tests/normal-motion-scope.test.cjs
+          node tests/browser-motion-player.cjs .
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: codex-player-motion-frames
+          path: motion-qa-evidence/
+          if-no-files-found: ignore
