@@ -1162,10 +1162,28 @@
       return;
     }
     const short = !free && have < price, info = [goalLine(s), { text: fill(w.have, { c: have }) }, short ? { text: fill(w.short, { k: price - have }), cls: 'sf-beat-gate' } : null, standLine(s)];
-    const buy = async () => { const res = await recordStory(ctx, id); if (res.ok) { if(!walkOn())afterBeat(id, { ok: true, bought: true }); } else shop(ctx, id, { counter: true }); };
+    const profile=ctx.store.current()?.id;
+    let counter, buying=false;
+    const current=()=>!!profile&&ctx.store.current()?.id===profile&&counter?.isConnected;
+    const buy = async () => {
+      if(buying||!current())return;
+      // Keep the actual purchase counter modal on screen while the atomic
+      // career write is queued. A failed save must not expose the arena.
+      buying=true;
+      const controls=[...counter.querySelectorAll('button')], disabled=controls.map(b=>b.disabled);
+      controls.forEach(b=>b.disabled=true);counter.setAttribute('aria-busy','true');
+      let res;try{res=await recordStory(ctx,id);}catch(error){console.warn('Otto purchase',error);}
+      buying=false;
+      if(!current())return;
+      if(res?.ok){closeBeat();if(!walkOn())afterBeat(id,{ok:true,bought:true});}
+      else {
+        controls.forEach((b,i)=>b.disabled=disabled[i]);counter.removeAttribute('aria-busy');
+        shop(ctx,id,{counter:true});
+      }
+    };
     const back = () => { if(o.counter)openMap(CH[1].pin); };
-    const buttons = short ? [[`${T(SF().find('clean_gym').title)} ▶`, () => before(ctx, 'clean_gym'), true], [w.back, back]] : [[fill(w.buy, { p: price }), buy, true], [w.back, back]];
-    beat({ kicker: kickerOf(g, s), title: T(s.title), lines: said(id, 'intro'), info, buttons, mission:id, inShop:!!o.counter });
+    const buttons = short ? [[`${T(SF().find('clean_gym').title)} ▶`, () => before(ctx, 'clean_gym'), true], [w.back, back]] : [[fill(w.buy, { p: price }), buy, true, true], [w.back, back]];
+    counter=beat({ kicker: kickerOf(g, s), title: T(s.title), lines: said(id, 'intro'), info, buttons, mission:id, inShop:!!o.counter });
   }
   // Starts the step itself (no beat). Remembers the state before, so the AFTER beat can say what changed.
   async function launch(ctx, id, o = {}) {
