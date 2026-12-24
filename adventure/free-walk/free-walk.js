@@ -751,7 +751,7 @@
     // input
     const down = ev => {
       // The nested Options modal owns keyboard input while it is open.
-      if(R.mysteryOpen||R.cityMap||R.shopOpen||R.arcade?.active||R.fairChoiceOpen||R.d.querySelector('dialog.game-player-options[open]'))return;
+      if(R.mysteryOpen||R.cityMap||R.shopOpen||R.arcade?.active||R.fairChoiceOpen||R.d?.querySelector?.('dialog.game-player-options[open]'))return;
       if (R.closed) return;
       const k = ev.code;
       if(k==='KeyF'&&atOtto()){ev.preventDefault();if(!ev.repeat)enterOtto();return;}
@@ -1655,7 +1655,7 @@
   function step(dt, ms, pose) {
     const R = run, C = Core(), town = R.town;
     // Freeze walking and quest arrivals behind the real Options dialog.
-    if(R.mysteryOpen||R.cityMap||R.shopOpen||R.arcade?.active||R.fairChoiceOpen||R.d.querySelector('dialog.game-player-options[open]'))return;
+    if(R.mysteryOpen||R.cityMap||R.shopOpen||R.arcade?.active||R.fairChoiceOpen||R.d?.querySelector?.('dialog.game-player-options[open]'))return;
     {
       const K = R.keys, fixedAtFrameStart=!!lockedView(R);
       if (!fixedAtFrameStart) stepLookStick(R,dt);

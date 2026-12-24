@@ -1,6 +1,6 @@
 'use strict';
-const fs=require('node:fs'), vm=require('node:vm'), assert=require('node:assert/strict');
-const root=process.argv[2],baseline=process.argv[3]==='baseline';
+const fs=require('node:fs'), vm=require('node:vm'), assert=require('node:assert/strict'), path=require('node:path');
+const root=process.argv[2]||path.join(__dirname,'..'),baseline=process.argv[3]==='baseline';
 const html=fs.readFileSync(root+'/index.html','utf8'),src=html.slice(html.indexOf('      ensureTrainingBoxer(stillNeeded)'),html.indexOf('      useDefaultCoach()'));
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 const envFor=(shoulder=false)=>{
