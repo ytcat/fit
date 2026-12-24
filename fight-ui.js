@@ -63,9 +63,10 @@
     let timer;
     const settleReferee=refereeReady&&!window.RhinoReferee.MODEL.prepared
       ?Promise.race([refereeReady,new Promise(resolve=>{timer=setTimeout(resolve,3500);})]):Promise.resolve();
-    try{await Promise.allSettled([settleReferee,fightersReady]);}finally{clearTimeout(timer);}
+    let fighterResult;
+    try{[,fighterResult]=await Promise.allSettled([settleReferee,fightersReady]);}finally{clearTimeout(timer);}
     if(!d.open||!d.isConnected)return;
-    if(!e.coach||!e.arena){
+    if(!e.coach||!e.arena||e.trainingBoxerReady===false||fighterResult.status==='rejected'||fighterResult.value===false){
       starting=false;
       delete d.dataset.fightPreparing;
       preparation.textContent=({en:'The fighter did not load. Choose a bout to retry.',he:'המתאגרף לא נטען. בחרו קרב לניסיון נוסף.',ru:'Боксёр не загрузился. Выберите бой, чтобы повторить.'})[app.lang]||'The fighter did not load. Choose a bout to retry.';

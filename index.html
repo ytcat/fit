@@ -92,7 +92,7 @@
   <script src="./career-progress.js?v=20261201DevMissionTools3"></script>
   <script src="./game-presentation.js?v=20261130rd205"></script>
   <script src="./approved-fight-audio.js?v=20261206FANGAUDIO22232"></script>
-  <script src="./fight-ui.js?v=20261222DEV22250" defer></script>
+  <script src="./fight-ui.js?v=20261224DEV22256" defer></script>
   <script src="./training-controls.js?v=20261224DEV22255" defer></script>
   <script src="./character-roster.js?v=2026110607"></script>
   <script src="./glossary.js?v=20261123lang"></script>
@@ -101,14 +101,14 @@
   <script src="./occlusion-guard.js?v=2026111302"></script>
   <script src="./club-world.js?v=20261123lang"></script>
   <link rel="stylesheet" href="./club-interface.css?v=20261124lang" />
-  <script src="./version.js?v=20261224DEV22255"></script>
+  <script src="./version.js?v=20261224DEV22256"></script>
   <script src="./club-interface.js?v=20261218DEV22248" defer></script>
   <link rel="stylesheet" href="./ringfighter-controls.css?v=2026111012" />
   <script src="./ringfighter-controls.js?v=20261213TRAINMANUAL1" defer></script>
   <script src="./burst-ui.js?v=20261224DEV22255" defer></script>
   <script src="./fight-pause.js?v=20261123lang" defer></script>
   <link rel="stylesheet" href="./career-interface.css?v=20261123lang">
-  <script src="./career-interface.js?v=20261224DEV22255" defer></script>
+  <script src="./career-interface.js?v=20261224DEV22256" defer></script>
   <script src="./fight-presentation.js?v=20261201FairBrickRun1" defer></script>
   <link rel="stylesheet" href="./ringside-layout.css?v=20261123lang">
   <script src="./ringside-layout.js?v=20261123lang" defer></script>
@@ -198,7 +198,7 @@
   <script src="./adventure/story/mop-game.js?v=20261206grip" defer></script>
   <script src="./adventure/story-flow.js?v=20261212BRUNODELIVERY22240" defer></script>
   <script src="./adventure/story/rourke-combat-visual.js?v=20261211CH1INTEGRATED1" defer></script>
-  <script src="./adventure/oldtown.js?v=20261224DEV22255" defer></script>
+  <script src="./adventure/oldtown.js?v=20261224DEV22256" defer></script>
   <script src="./adventure/free-walk/free-walk-core.js?v=20261211CH1INTEGRATED1" defer></script>
   <script src="./adventure/free-walk/free-walk-look.js?v=20261202VISUAL2204" defer></script>
   <script src="./adventure/free-walk/city-storefronts.js?v=20261211CH1INTEGRATED1" defer></script>
@@ -224,12 +224,12 @@
   <script src="./adventure/free-walk/fair-arcade-entry.js?v=20261203FAIR2226" defer></script>
   <script src="./adventure/free-walk/city-ambience.js?v=20261206CITYAUDIO22230" defer></script>
   <script src="./adventure/free-walk/city-mystery.js?v=20261222DEV22250" defer></script>
-  <script src="./adventure/free-walk/free-walk.js?v=20261224DEV22255" defer></script>
+  <script src="./adventure/free-walk/free-walk.js?v=20261224DEV22256" defer></script>
   <script src="./adventure/adventure-ui.js?v=20261224DEV22255" defer></script>
   <link rel="prefetch" href="./adventure/gloryland-map.js?v=20261213FAIRWALL1">
   <link rel="stylesheet" href="./main-menu.css?v=20261222DEV22250">
   <link rel="prefetch" href="./assets/brand/first-menu-option-3.png?v=20261128menu1">
-  <script src="./main-menu.js?v=20261224DEV22255" defer></script>
+  <script src="./main-menu.js?v=20261224DEV22256" defer></script>
   <link rel="stylesheet" href="./modes-menu.css?v=20261213FIGHTHUD2">
   <script src="./modes-menu.js?v=20261224DEV22255" defer></script>
   <script src="./game-shell.js?v=20261215DEV22244" defer></script>
@@ -663,26 +663,45 @@
         if(this.coach&&this.arena&&this.trainingBoxerReady)return Promise.resolve(true);
         if(!this.renderer)return Promise.resolve(false);
         if(this.trainingBoxerLoad) {
+          // A fresh entry arriving during an idle abort must start a fresh
+          // load after the abandoned transfer settles, not share its failure.
+          if(this.trainingBoxerAbandoned)return this.trainingBoxerLoad.then(()=>!stillNeeded||stillNeeded()?this.ensureTrainingBoxer(stillNeeded):false);
           this.trainingBoxerDemand.add(stillNeeded);
           return this.trainingBoxerLoad;
         }
         // A chooser may close before the download finishes. Do not construct
         // an abandoned arena, but keep a shared load if another mode wants it.
         const demand=this.trainingBoxerDemand=new Set([stillNeeded]);
-        const hasDemand=()=>[...demand].some(needed=>!needed||needed());
+        this.trainingBoxerAbandoned=false;
+        const hasDemand=()=>!this.trainingBoxerAbandoned&&[...demand].some(needed=>!needed||needed());
         this.loadError=false;
         this.trainingBoxerReady=false;
-        this.trainingBoxerLoad=this.createTrainingBoxer(hasDemand).finally(()=>{
+        this.trainingBoxerLoad=this.createTrainingBoxer(hasDemand,()=>{this.trainingBoxerAbandoned=true;}).finally(()=>{
           this.trainingBoxerLoad=null;
           this.trainingBoxerDemand=null;
+          this.trainingBoxerAbandoned=false;
         });
         return this.trainingBoxerLoad;
       }
 
-      async createTrainingBoxer(hasDemand=()=>true) {
-        let optionalController=null;
+      async createTrainingBoxer(hasDemand=()=>true,markAbandoned=()=>{}) {
+        let optionalController=null,idleTimer;
         const requiredControllers=new Set();
+        // The load can be waiting for headers or large response bodies when
+        // the last chooser closes. Stop those transfers promptly when nobody
+        // owns the preparation anymore; active consumers keep sharing it.
+        const checkDemand=()=>{
+          if(!hasDemand()){
+            markAbandoned();
+            optionalController?.abort();
+            for(const controller of requiredControllers)controller.abort();
+            return;
+          }
+          idleTimer=setTimeout(checkDemand,150);
+        };
         try {
+          if(!hasDemand())return false;
+          idleTimer=setTimeout(checkDemand,150);
           // A failed initial arena target mount can leave a complete coach/arena
           // pair present. Retry that mount, not a false success or duplicate models.
           if(this.coach&&this.arena){
@@ -736,7 +755,7 @@
             const deadline=setTimeout(()=>optionalController.abort(),45000);
             shoulderData=fetch('./assets/models/shoulder-correctives-v2.json?v=2',{signal:optionalController.signal})
               .then(r=>r.ok?r.json():null)
-              .catch(error=>{console.warn('Shoulder detail unavailable; using original surface.');return null;})
+              .catch(error=>{if(hasDemand())console.warn('Shoulder detail unavailable; using original surface.');return null;})
               .finally(()=>clearTimeout(deadline));
           }
           const corrective=await shoulderData;
@@ -761,6 +780,7 @@
           window.dispatchEvent(new CustomEvent('shadowbox-load-error'));
           return false;
         }finally{
+          clearTimeout(idleTimer);
           if(optionalController)optionalController.abort();
           for(const controller of requiredControllers)controller.abort();
         }

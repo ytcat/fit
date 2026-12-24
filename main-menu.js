@@ -27,7 +27,8 @@
     const form = make('form', 'first-menu-profile first-menu-settings-profile');
     const title = make('label', '', words.player);
     const row = make('div', 'first-menu-profile-row');
-    const input = nameField(words, store().current().name);
+    const owner = store().current();
+    const input = nameField(words, owner.name);
     input.id = 'first-menu-profile-name';
     title.htmlFor = input.id;
     const status = make('p', 'first-menu-notice');
@@ -37,7 +38,7 @@
     form.addEventListener('submit', async event => {
       event.preventDefault();
       try {
-        const profile = await career().editPlayerName(input.value);
+        const profile = await career().editPlayerName(input.value, owner.id);
         input.value = profile.name;
         message(status, words.saved);
       } catch (err) { message(status, errorCopy(words, err)); }

@@ -1,0 +1,71 @@
+name: Arena entry and next recovery QA
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - index.html
+      - fight-ui.js
+      - main-menu.js
+      - career-interface.js
+      - adventure/oldtown.js
+      - adventure/free-walk/free-walk.js
+      - tests/browser-fight-mount-retry.cjs
+      - tests/browser-abandoned-arena-load.cjs
+      - tests/browser-morning-venue-recovery.cjs
+      - tests/browser-stale-career-rename.cjs
+      - tests/browser-city-options-input.cjs
+      - tests/city-options-input.test.cjs
+      - .github/workflows/next-recovery-qa.yml
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [arena, abandonment, morning, rename, city]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install pinned browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/recovery-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/recovery-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/recovery-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Verify isolated baseline and integrated candidate
+        run: |
+          case "${{ matrix.lane }}" in
+            arena)
+              node candidate/tests/browser-fight-mount-retry.cjs baseline baseline
+              node candidate/tests/browser-fight-mount-retry.cjs candidate candidate ;;
+            abandonment)
+              node candidate/tests/abandoned-arena-load.test.cjs baseline baseline
+              node candidate/tests/abandoned-arena-load.test.cjs candidate candidate
+              node candidate/tests/browser-abandoned-arena-load.cjs baseline baseline
+              node candidate/tests/browser-abandoned-arena-load.cjs candidate candidate ;;
+            morning)
+              node candidate/tests/browser-morning-venue-recovery.cjs baseline baseline film
+              node candidate/tests/browser-morning-venue-recovery.cjs candidate candidate film
+              node candidate/tests/browser-morning-venue-recovery.cjs baseline baseline continue
+              node candidate/tests/browser-morning-venue-recovery.cjs candidate candidate continue ;;
+            rename)
+              node candidate/tests/browser-stale-career-rename.cjs baseline baseline stale-rename
+              node candidate/tests/browser-stale-career-rename.cjs candidate candidate stale-rename ;;
+            city)
+              node candidate/tests/city-options-input.test.cjs baseline baseline
+              node candidate/tests/city-options-input.test.cjs candidate candidate
+              node candidate/tests/browser-city-options-input.cjs baseline baseline
+              node candidate/tests/browser-city-options-input.cjs candidate candidate ;;
+          esac
