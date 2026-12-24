@@ -41,14 +41,14 @@ const server=http.createServer((req,res)=>{
       const expected=motionQA.expected;
       if(expected){
         const canvas=stage.engine.renderer.domElement, cap=motionQA.captures[expected]??={shots:[],recovered:false};
-        const shot=label=>cap.shots.push({label,move:s.move,phase:s.phase,delta:d,time:m.time,png:canvas.toDataURL('image/png')});
+        const shot=label=>cap.shots.push({label,move:s.move,phase:s.phase,delta:d,time:m.time,opponentMove:v.specs.rabbit?.move,opponentAttack:!!v.specs.rabbit?.attack,opponentPhase:v.specs.rabbit?.phase,reaction:v.reaction('lion')?.amount||0,png:canvas.toDataURL('image/png')});
         const attack=s.move===expected||s.move==='rear_'+expected;
-        if(attack&&d>1e-5){
+        if(attack){
           for(const threshold of [.10,.25,.40,.55,.70,.85]){
             const label='phase-'+Math.round(threshold*100);
-            if(s.phase>=threshold&&!cap.shots.some(x=>x.label===label)){shot(label);break;}
+            if(s.phase>=threshold&&s.phase<threshold+.16&&!cap.shots.some(x=>x.label===label)){shot(label);break;}
           }
-        }else if(cap.shots.length&&s.move==='guard'&&d>1e-5&&!cap.recovered){shot('guard-return');cap.recovered=true;}
+        }else if(cap.shots.length&&s.move==='guard'&&!cap.recovered){shot('guard-return');cap.recovered=true;}
       }
       return result;});
       if(gap(before,snap(c))>1e-7||gap(rivalBefore,snap(rival))>1e-7)motionQA.restoreFailures++;else motionQA.restores++;
@@ -62,15 +62,30 @@ const server=http.createServer((req,res)=>{
   for(let i=0;i<42;i++){const d=await p.evaluate(()=>({phase:app.engine.arena?.fightView?.match?.phase,time:app.engine.arena?.fightView?.match?.time,mode:app.engine.targetMode,playing:app.engine.isPlaying,enabled:app.engine.player?.enabled,pad:window.fighterPad?.shown,dialogs:[...document.querySelectorAll('dialog[open]')].map(n=>n.innerText.slice(0,250)),renderer:app.engine.renderer?.info?.render}));console.log('PHASE',JSON.stringify(d));if(d.phase==='round'&&d.enabled&&d.pad)break;await p.waitForTimeout(10000);if(i===41)throw Error('unable to reach actual round');}
   console.log('NATIVE ROUND',await p.evaluate(()=>({actor:app.engine.player.actor(),phase:app.engine.arena.fightView.match.phase,time:app.engine.arena.fightView.match.time})));
   for(const control of ['jab','cross','hook','uppercut']){
+   let passed=false;
+   for(let attempt=1;attempt<=4&&!passed;attempt++){
     await p.waitForFunction(()=>{let m=app.engine.arena.fightView.match,f=m.fighters[app.engine.player.actor()];return !f.action?.attack&&m.playerQueue.length===0},null,{timeout:120000});
     const old=await p.evaluate(control=>{motionQA.expected=control;return fighterPad.log.length},control);
     await tap('#fighterPad [data-pad='+control+']');
     await p.waitForFunction(({control,old})=>fighterPad.log.slice(old).some(r=>r.control===control&&r.ok),{control,old},{timeout:60000});
     await p.waitForFunction(control=>motionQA.captures[control]?.recovered,control,{timeout:180000});
     console.log('RENDERED TOUCH',control,JSON.stringify(await p.evaluate(()=>motionQA.frames)));
-    const capture=await p.evaluate(control=>{const c=motionQA.captures[control];delete motionQA.captures[control];motionQA.expected=null;return c},control);const shots=capture.shots;assert(shots.length>=5,control+' insufficient actual sequence frames');assert(shots.some(x=>x.move===control&&x.phase>=.4&&x.phase<.8),control+' missing middle pose');assert(shots.some(x=>x.phase>=.8&&x.move===control),control+' missing late pose');assert.equal(shots.at(-1).label,'guard-return');
-    for(const [i,shot] of shots.entries()){assert(shot.png.startsWith('data:image/png;base64,'));const bytes=Buffer.from(shot.png.split(',')[1],'base64');assert(bytes.length>10000,'blank canvas');fs.writeFileSync(path.join(out,control+'-'+String(i).padStart(2,'0')+'-'+shot.label+'.png'),bytes);delete shot.png;console.log('CAPTURE',control,shot.label,shot.move,shot.phase,shot.delta,bytes.length)}
-    fs.writeFileSync(path.join(out,control+'.json'),JSON.stringify(shots,null,2));
+    const capture=await p.evaluate(control=>{const c=motionQA.captures[control];delete motionQA.captures[control];motionQA.expected=null;return c},control);
+    const shots=capture.shots, stem=control+'-attempt-'+attempt;
+    for(const [i,shot] of shots.entries()){
+      assert(shot.png.startsWith('data:image/png;base64,'));const bytes=Buffer.from(shot.png.split(',')[1],'base64');assert(bytes.length>10000,'blank canvas');
+      fs.writeFileSync(path.join(out,stem+'-'+String(i).padStart(2,'0')+'-'+shot.label+'.png'),bytes);delete shot.png;console.log('CAPTURE',stem,JSON.stringify(shot),bytes.length);
+    }
+    fs.writeFileSync(path.join(out,stem+'.json'),JSON.stringify(shots,null,2));
+    const actual=shots.filter(x=>x.move===control||x.move==='rear_'+control);
+    const learned=actual.filter(x=>x.delta>1e-5);
+    // A real opponent strike can intentionally suppress the learned overlay. Keep every such
+    // attempt as evidence; seek a genuinely uninterrupted attempt without changing fight state.
+    passed=actual.length>=5 && learned.some(x=>x.phase<.3) && learned.some(x=>x.phase>=.4&&x.phase<.8) && learned.some(x=>x.phase>=.8) && shots.at(-1)?.label==='guard-return'&&shots.at(-1).delta>1e-5;
+    console.log('SEQUENCE',stem,passed?'PASS':'INTERRUPTED/INCOMPLETE',JSON.stringify({samples:actual.length,learned:learned.length,guard:shots.at(-1)}));
+    if(passed)fs.writeFileSync(path.join(out,control+'-verified-attempt.txt'),stem);
+   }
+   assert(passed,control+' no full learned sequence across 4 genuine attempts');
   }
   const report=await p.evaluate(()=>({qa:motionQA,log:fighterPad.log.slice(-16),time:app.engine.arena.fightView.match.time}));
   assert.equal(report.qa.restoreFailures,0);assert.equal(report.qa.opponentFailures,0);assert(report.qa.restores>0);assert.deepEqual(errors,[]);console.log('PASS EXACT NATIVE',JSON.stringify(report));

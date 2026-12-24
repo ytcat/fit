@@ -9,7 +9,7 @@ jobs:
   motion:
     if: github.head_ref == 'review/codex-motion-on-2252'
     runs-on: ubuntu-22.04
-    timeout-minutes: 16
+    timeout-minutes: 26
     steps:
       - uses: actions/checkout@v6
         with:
