@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Punch joint editor</title>
+<meta name="claude:search" content="A frame-by-frame editor for placing body joints on a short boxing video. Drag head, shoulders, elbows, fists, back and legs onto the picture; corrections save automatically. A simple rotoscoping and pose-correction tool.">
+<style>
+:root{--bg:#f3f1ed;--card:#fff;--ink:#1d1b19;--mute:#6d675f;--accent:#b4232c;--line:#d9d3ca;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15130f;--card:#1f1c18;--ink:#eee9e1;--mute:#a49c90;--accent:#ff6b70;--line:#3a352e;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15130f;--card:#1f1c18;--ink:#eee9e1;--mute:#a49c90;--accent:#ff6b70;--line:#3a352e;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:12px 16px 32px}
+h1{font-size:18px;margin:0 0 2px}p{margin:0 0 8px;color:var(--mute)}
+canvas{width:100%;display:block;border-radius:8px;touch-action:none;background:#000}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}
+button,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:42px}
+button{cursor:pointer}button:disabled{opacity:.45;cursor:default}
+button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=range]{flex:1;min-width:180px;accent-color:var(--accent)}
+#where{font-variant-numeric:tabular-nums;font-weight:600}
+#status{color:var(--mute)}select{flex:1;min-width:160px}
+textarea{width:100%;height:90px;margin-top:8px}
+</style></head><body><main>
+<h1>Punch joint editor</h1>
+<p>Pick a part, then drag anywhere: the point moves with your finger. You can also start the drag right on a point.</p>
+<canvas id="view" width="1040" height="1160" aria-label="Video frame with joints"></canvas>
+<div class="row"><select id="part" aria-label="Body part"></select><button id="undo" disabled>Undo</button></div>
+<div class="row"><button id="prev" aria-label="Previous frame">◀</button><input id="frame" type="range" min="0" max="84" value="0" aria-label="Frame"><button id="next" aria-label="Next frame">▶</button></div>
+<div class="row"><span id="where"></span><span id="status" role="status">Loading your saved work…</span></div>
+<div class="row"><button id="pk">Previous checked frame</button><button id="nk">Next checked frame</button></div>
+<div class="row"><button id="play" aria-pressed="false">Play</button><button id="slow" aria-pressed="false">Half speed</button><button id="lines" aria-pressed="true">Skeleton</button></div>
+<div class="row"><button id="reset" disabled>Reset this frame</button><button id="copy">Copy my corrections</button></div>
+<textarea id="out" hidden aria-label="Corrections"></textarea>
+<p style="margin-top:12px">Blue is the lion's right side, yellow its left. A checked frame has points set by hand; the frames between follow them. Start with frames where a punch is fully out.</p>
+</main>
+<script src="data.js"></script><script src="frames.js"></script>
+<script>
+const {names,base,start,fps}=DATA,N=base.length,$=id=>document.getElementById(id);
+const LABEL={head:'Head centre',nose:'Nose (where it looks)',upperBack:'Upper back',midBack:'Middle of back',pelvis:'Hips',shoulderR:'Right shoulder',elbowR:'Right elbow',fistR:'Right fist',shoulderL:'Left shoulder',elbowL:'Left elbow',fistL:'Left fist',kneeR:'Right knee',ankleR:'Right ankle',toeR:'Right toes',kneeL:'Left knee',ankleL:'Left ankle',toeL:'Left toes'};
+const BONES=[['head','nose'],['head','upperBack'],['upperBack','midBack'],['midBack','pelvis'],['upperBack','shoulderR'],['shoulderR','elbowR'],['elbowR','fistR'],['upperBack','shoulderL'],['shoulderL','elbowL'],['elbowL','fistL'],['pelvis','kneeR'],['kneeR','ankleR'],['ankleR','toeR'],['pelvis','kneeL'],['kneeL','ankleL'],['ankleL','toeL']];
+const colour=n=>n.endsWith('R')?'#2f9bff':n.endsWith('L')?'#ffc400':'#ffffff';
+const saved={};let cur=0,sel='fistR',ready=false,db=null,lines=true,playing=null,slow=false,history=[],drag=null;
+const keyset=()=>[...new Set([...Object.keys(start),...Object.keys(saved)])].map(Number).sort((a,b)=>a-b);
+const at=k=>saved[k]||start[k];
+function correction(i,n){
+  const ks=keyset();let a=ks[0],b=ks[ks.length-1];
+  for(const k of ks){if(k<=i)a=k;if(k>=i){b=k;break}}
+  const t=a===b?0:(i-a)/(b-a),p=at(a)[n]||[0,0],q=at(b)[n]||[0,0];
+  return [p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+}
+const point=(i,n)=>{const c=correction(i,n),p=base[i][names.indexOf(n)];return [p[0]+c[0],p[1]+c[1]]};
+const imgs=FRAMES.map(src=>{const im=new Image();im.onload=()=>draw();im.src=src;return im});
+const view=$('view'),g=view.getContext('2d'),S=2; // canvas = video crop (40..560 x 120..700) at 2x
+const map=p=>[(p[0]-40)*S,(p[1]-120)*S];
+function draw(){
+  const im=imgs[cur];g.clearRect(0,0,1040,1160);if(im.complete)g.drawImage(im,0,0,1040,1160);
+  if(lines){
+    g.lineWidth=4;for(const [a,b] of BONES){const p=map(point(cur,a)),q=map(point(cur,b));g.strokeStyle=colour(b);g.beginPath();g.moveTo(...p);g.lineTo(...q);g.stroke()}
+    for(const n of names){const p=map(point(cur,n));g.beginPath();g.arc(...p,n===sel?13:7,0,7);g.fillStyle=colour(n);g.fill();g.lineWidth=n===sel?5:2;g.strokeStyle=n===sel?'#ff2d55':'#000';g.stroke()}
+  }
+  if(drag){ // magnifier in the corner away from the point
+    const p=map(point(cur,sel)),x=p[0]<520?800:240,R=200;
+    g.save();g.beginPath();g.arc(x,230,R,0,7);g.clip();g.drawImage(view,p[0]-70,p[1]-70,140,140,x-R,230-R,2*R,2*R);g.restore();
+    g.strokeStyle='#ff2d55';g.lineWidth=3;g.beginPath();g.arc(x,230,R,0,7);g.moveTo(x-18,230);g.lineTo(x+18,230);g.moveTo(x,212);g.lineTo(x,248);g.stroke();
+  }
+  $('where').textContent=`Frame ${cur+1} of ${N} · ${(cur/fps).toFixed(2)} s · ${saved[cur]?'you edited':start[cur]?'checked':'in between'}`;
+  $('frame').value=cur;$('undo').disabled=!history.length;$('reset').disabled=!saved[cur];
+}
+function go(i){cur=Math.max(0,Math.min(N-1,i));draw()}
+const pending=new Set();let writing=false;
+async function flush(){
+  if(writing||!db)return;writing=true;
+  while(pending.size){
+    const k=pending.values().next().value;pending.delete(k);$('status').textContent='Saving…';
+    try{const ref=db.doc('frames/f'+k);if(saved[k])await ref.set({c:saved[k]});else await ref.delete();$('status').textContent='Saved'}
+    catch(e){$('status').textContent='Not saved. Use “Copy my corrections”.';break}
+  }
+  writing=false;
+}
+function changed(k){if(db){pending.add(k);flush()}else $('status').textContent='Not saved here. Use “Copy my corrections” before closing.'}
+function editable(){ // turn the current frame into a checked frame holding what is on screen
+  history.push([cur,saved[cur]?structuredClone(saved[cur]):null]);
+  const c={};for(const n of names)c[n]=correction(cur,n).map(v=>Math.round(v*10)/10);saved[cur]=c;
+}
+const pos=e=>{const r=view.getBoundingClientRect();return [(e.clientX-r.left)*1040/r.width/S+40,(e.clientY-r.top)*1160/r.height/S+120]};
+view.addEventListener('pointerdown',e=>{
+  if(!ready)return;stop();const p=pos(e);
+  let near=null,d=16;for(const n of names){const q=point(cur,n),m=Math.hypot(q[0]-p[0],q[1]-p[1]);if(m<d){d=m;near=n}}
+  if(near){sel=near;$('part').value=near}
+  drag={from:p,moved:false};view.setPointerCapture(e.pointerId);draw();
+});
+view.addEventListener('pointermove',e=>{
+  if(!drag)return;const p=pos(e),dx=p[0]-drag.from[0],dy=p[1]-drag.from[1];
+  if(!drag.moved){if(Math.hypot(dx,dy)<2)return;editable();drag.moved=true;drag.c=[...saved[cur][sel]]}
+  saved[cur][sel]=[Math.round((drag.c[0]+dx)*10)/10,Math.round((drag.c[1]+dy)*10)/10];draw();
+});
+const end=()=>{if(!drag)return;const moved=drag.moved;drag=null;if(moved)changed(cur);draw()};
+view.addEventListener('pointerup',end);view.addEventListener('pointercancel',end);
+for(const n of names)$('part').add(new Option(LABEL[n],n));$('part').value=sel;
+$('part').onchange=e=>{sel=e.target.value;draw()};
+$('frame').oninput=e=>{stop();go(+e.target.value)};
+$('prev').onclick=()=>{stop();go(cur-1)};$('next').onclick=()=>{stop();go(cur+1)};
+$('pk').onclick=()=>{stop();go(keyset().filter(k=>k<cur).pop()??0)};$('nk').onclick=()=>{stop();go(keyset().find(k=>k>cur)??N-1)};
+$('undo').onclick=()=>{const [k,v]=history.pop();if(v)saved[k]=v;else delete saved[k];changed(k);go(k)};
+$('reset').onclick=()=>{history.push([cur,structuredClone(saved[cur])]);delete saved[cur];changed(cur);draw()};
+function stop(){if(playing){cancelAnimationFrame(playing);playing=null;$('play').textContent='Play';$('play').setAttribute('aria-pressed','false')}}
+$('play').onclick=()=>{
+  if(playing)return stop();$('play').textContent='Stop';$('play').setAttribute('aria-pressed','true');
+  let t0=performance.now(),from=cur;const tick=t=>{const i=(from+Math.floor((t-t0)/1000*fps*(slow?.5:1)))%N;if(i!==cur)go(i);playing=requestAnimationFrame(tick)};playing=requestAnimationFrame(tick);
+};
+$('slow').onclick=()=>{slow=!slow;$('slow').setAttribute('aria-pressed',slow);if(playing){stop();$('play').click()}};
+$('lines').onclick=()=>{lines=!lines;$('lines').setAttribute('aria-pressed',lines);draw()};
+$('copy').onclick=async()=>{const text=JSON.stringify(saved);try{await navigator.clipboard.writeText(text);$('status').textContent='Copied'}catch(e){$('out').hidden=false;$('out').value=text;$('out').select()}};
+draw();
+(async()=>{
+  const open=(msg)=>{ready=true;$('status').textContent=msg;draw()};
+  try{
+    db=await window.claude?.use?.('db')??null;
+    if(!db)return open('Saving is not available here. Use “Copy my corrections”.');
+    const snap=await Promise.race([db.collection('frames').get(),new Promise((_,no)=>setTimeout(no,10000))]);
+    for(const doc of snap.docs)saved[+doc.id.slice(1)]=structuredClone(doc.data().c);
+    open('Ready. Changes save by themselves.');
+  }catch(e){db=null;open('Could not load saved work. Reload before editing, or use “Copy my corrections”.')}
+})();
+</script></body></html>

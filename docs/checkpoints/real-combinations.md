@@ -57,3 +57,6 @@ Owner: the character render does not imitate the clip; "fix the skeleton". Fitti
 
 ### Hand-traced key frames (owner: punch height, shoulders, back, head and gaze, legs)
 18 key frames of the clip traced by eye (fists, elbows, shoulders, head centre, nose, upper and mid back, knees); the tracker supplies the motion between them. `ref-player.js` now bends the back through the traced points, moves the shoulder blades with the shoulders and sets head turn from the traced gaze. The tracing is derived from the owner's clip and is kept out of the repository (it would be lost with the session container). Overlay checked on stills, front-on camera only; joins not checked.
+
+### Joint editor (owner corrects the placement)
+`tools/joint-editor/index.html` is the page; its `data.js` and `frames.js` hold the owner's clip and are not committed. The live copy is the owner's private artifact "Punch joint editor" (https://claude.ai/artifact/CZSRSH2nF7qFxVfUvSetNt). Corrections are saved in its database, collection `frames`, one document per edited frame `f<n>`: `{c:{joint:[dx,dy]}}` in source pixels, relative to the tracked points. Next: read them, rebuild `ref.exact`, render.
