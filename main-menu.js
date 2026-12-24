@@ -200,7 +200,7 @@
   }
   async function prepareEntry(origin, stillNeeded=()=>dialog===origin&&origin?.open, row=origin.querySelector('[data-entry=train]')) {
     const engine=window.app.engine;
-    if(!engine.ensureTrainingBoxer||engine.coach&&engine.arena)return true;
+    if(!engine.ensureTrainingBoxer||engine.coach&&engine.arena&&engine.trainingBoxerReady!==false)return true;
     origin.querySelector('.first-menu-scene-loading')?.remove();
     origin.querySelector('.first-menu-entry-live')?.remove();
     const notice=make('span','first-menu-scene-loading');

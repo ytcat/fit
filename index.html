@@ -662,7 +662,7 @@
       // Fight/Training assets belong to a selected activity, not the menu.
       // Share the in-flight result across callers and allow retry after a failed download.
       ensureTrainingBoxer(stillNeeded) {
-        if(this.coach&&this.arena)return Promise.resolve(true);
+        if(this.coach&&this.arena&&this.trainingBoxerReady)return Promise.resolve(true);
         if(!this.renderer)return Promise.resolve(false);
         if(this.trainingBoxerLoad) {
           this.trainingBoxerDemand.add(stillNeeded);
@@ -673,6 +673,7 @@
         const demand=this.trainingBoxerDemand=new Set([stillNeeded]);
         const hasDemand=()=>[...demand].some(needed=>!needed||needed());
         this.loadError=false;
+        this.trainingBoxerReady=false;
         this.trainingBoxerLoad=this.createTrainingBoxer(hasDemand).finally(()=>{
           this.trainingBoxerLoad=null;
           this.trainingBoxerDemand=null;
@@ -684,6 +685,15 @@
         let optionalController=null;
         const requiredControllers=new Set();
         try {
+          // A failed initial arena target mount can leave a complete coach/arena
+          // pair present. Retry that mount, not a false success or duplicate models.
+          if(this.coach&&this.arena){
+            if(!hasDemand())return false;
+            this.arena.setTarget(this.targetMode||'none');
+            this.trainingBoxerReady=true;
+            window.dispatchEvent(new CustomEvent('shadowbox-ready'));
+            return true;
+          }
           // A required HTTP failure must not wait for unrelated response headers.
           // Leave deserialization until all three succeed and a mode still needs them.
           const required=async(url,error)=>{
@@ -741,9 +751,11 @@
           this.useDefaultCoach();
           this.arena=new TrainingArena(this,surface);
           this.arena.setTarget(this.targetMode||'none');
+          this.trainingBoxerReady=true;
           window.dispatchEvent(new CustomEvent('shadowbox-ready'));
           return true;
         } catch(error) {
+          this.trainingBoxerReady=false;
           if(!hasDemand())return false;
           console.error(error);
           this.loadError=true;
