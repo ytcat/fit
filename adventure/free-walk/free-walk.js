@@ -243,7 +243,7 @@
     }
     function down(ev, surface) {
       // The gameplay regions are siblings of HUD buttons, but also guard future embedded controls.
-      if (!R.town || R.busy || R.closed || (ev.button !== undefined && ev.button !== 0)
+      if (!R.town || R.busy || R.closed || (R.maze?.pending&&!R.maze?.active) || (ev.button !== undefined && ev.button !== 0)
           || ev.target?.closest?.('button,a,input,select,textarea,[role="button"],[data-fw-no-drag]')) return;
       if (surface === lookPad) {
         if (lockedView(R) || look || orbit) return;
@@ -751,7 +751,7 @@
     // input
     const down = ev => {
       // The nested Options modal owns keyboard input while it is open.
-      if(R.mysteryOpen||R.cityMap||R.shopOpen||R.arcade?.active||R.fairChoiceOpen||R.d?.querySelector?.('dialog.game-player-options[open]'))return;
+      if(R.mysteryOpen||R.cityMap||R.shopOpen||R.arcade?.active||R.fairChoiceOpen||(R.maze?.pending&&!R.maze?.active)||R.d?.querySelector?.('dialog.game-player-options[open]'))return;
       if (R.closed) return;
       const k = ev.code;
       if(k==='KeyF'&&atOtto()){ev.preventDefault();if(!ev.repeat)enterOtto();return;}
@@ -910,6 +910,13 @@
       R.maze = window.FairMaze?.mount({
         host:d, store:game()?.store, layout:town.map.layout?.fairMaze, S:town.S, lang, position:()=>R.s,
         entryRing:town.scene.getObjectByName('Fair maze ticket ground ring'),
+        // Once the player confirms payment, keep the entry in place until
+        // the lock and save settle; do not accept gestures behind the receipt.
+        freezeEntry(on) {
+          for(const part of [host,viewTools,nav,routeHelp,pad,keysHint,lookPad,shop,back])part.inert=on;
+          if(on){R.keys.clear();release(null,true);setRun(false);R.s.walking=false;R.camVX=R.camVZ=0;}
+          R.mystery?.tick();
+        },
         accessible:p=>!R.busy&&!R.lost&&!R.cityMap&&!R.fairChoiceOpen&&!R.pavilionView&&(!R.walk||fairStory(R))&&!opts.arrivalReplay&&town.hasFairAttendant('fair-maze')&&town.grid.allowed(p.x,p.z),
         relocate(p, ry) {
           if (!town.grid.allowed(p.x,p.z)) return false;
@@ -1655,7 +1662,7 @@
   function step(dt, ms, pose) {
     const R = run, C = Core(), town = R.town;
     // Freeze walking and quest arrivals behind the real Options dialog.
-    if(R.mysteryOpen||R.cityMap||R.shopOpen||R.arcade?.active||R.fairChoiceOpen||R.d?.querySelector?.('dialog.game-player-options[open]'))return;
+    if(R.mysteryOpen||R.cityMap||R.shopOpen||R.arcade?.active||R.fairChoiceOpen||(R.maze?.pending&&!R.maze?.active)||R.d?.querySelector?.('dialog.game-player-options[open]'))return;
     {
       const K = R.keys, fixedAtFrameStart=!!lockedView(R);
       if (!fixedAtFrameStart) stepLookStick(R,dt);

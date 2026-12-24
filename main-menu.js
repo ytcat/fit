@@ -237,7 +237,13 @@
     close();
     const game = window.ringfighterGame;
     if (game.modalTab || game.activity) return;
-    if (window.gotrBoot?.mode() === 'train') game.activity = true;
+    if (window.gotrBoot?.mode() === 'train') {
+      const e=window.app?.engine;
+      // Home releases an owned dummy instance but keeps the chosen station.
+      // Escape/Resume also needs to restore it, just like the Training button.
+      if(e?.targetMode==='dummy'&&e.arena?.mode==='none'&&!e.arena.models?.dummy)e.arena.setTarget('dummy');
+      game.activity = true;
+    }
     else game.home();
   }
   async function enter(mode, optionsForMode) {
@@ -446,6 +452,9 @@
       try {await e.career.finish?.();} catch { /* persisted work remains intact */ }
       game.close?.();game.activity=false;window.GameModes?.clearRound?.();
       if(e.targetMode==='fight')window.trainingControls?.chooseTarget?.('none');
+      // Park an active dummy before releasing its resources. Keep the
+      // logical training selection for the existing last-station return.
+      if(e.arena?.mode==='dummy')e.arena.setTarget('none');
       e.arena?.releaseInactiveDummy?.();
       e.isPlaying=false;e.lastRenderStamp=null;window.app.updatePlayBtnText?.();
       window.gotrBoot?.adventure?.(null);
