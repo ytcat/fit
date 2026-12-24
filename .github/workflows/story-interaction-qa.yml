@@ -1,0 +1,77 @@
+name: Story and interaction regression QA
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - modes-menu.js
+      - finisher-ui.js
+      - adventure/oldtown.js
+      - power-meter.js
+      - index.html
+      - main-menu.js
+      - tests/browser-finisher-cancel.cjs
+      - tests/apology-source.test.cjs
+      - tests/browser-apology-film.cjs
+      - tests/power-reset.test.cjs
+      - tests/browser-power-reset.cjs
+      - tests/browser-sound-pref.cjs
+      - tests/boss-verdict-source.test.cjs
+      - tests/browser-boss-verdict.cjs
+      - .github/workflows/story-interaction-qa.yml
+permissions:
+  contents: read
+jobs:
+  interaction:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 24
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [cancel, apology, power, sound, boss]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+      - uses: actions/checkout@v6
+        with:
+          # Exact verified public .58 commit, not moving main.
+          ref: 78a429d9668da7924f56f20a05527ebc42fbbc66
+          path: baseline
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install pinned browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ownership-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/ownership-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/ownership-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Prove baseline and integrated fix
+        run: |
+          case "${{ matrix.lane }}" in
+            cancel)
+              node candidate/tests/browser-finisher-cancel.cjs baseline baseline 393 852
+              EXPECT_IMMEDIATE=1 node candidate/tests/browser-finisher-cancel.cjs candidate candidate 393 852
+              EXPECT_IMMEDIATE=1 node candidate/tests/browser-finisher-cancel.cjs candidate candidate 320 700 ;;
+            apology)
+              node candidate/tests/apology-source.test.cjs baseline baseline baseline
+              node candidate/tests/apology-source.test.cjs baseline candidate candidate
+              GOTR_FAIR_INPUT_ONLY=1 node candidate/tests/browser-apology-film.cjs baseline baseline
+              GOTR_FAIR_INPUT_ONLY=1 node candidate/tests/browser-apology-film.cjs candidate candidate
+              GOTR_FAIR_INPUT_ONLY=1 node candidate/tests/browser-apology-film.cjs candidate candidate skip ;;
+            power)
+              BASE="$PWD/candidate" node candidate/tests/power-reset.test.cjs
+              node candidate/tests/browser-power-reset.cjs baseline baseline
+              node candidate/tests/browser-power-reset.cjs candidate candidate ;;
+            sound)
+              node candidate/tests/browser-sound-pref.cjs baseline baseline home-only
+              node candidate/tests/browser-sound-pref.cjs candidate candidate ;;
+            boss)
+              node candidate/tests/boss-verdict-source.test.cjs baseline baseline baseline
+              node candidate/tests/boss-verdict-source.test.cjs baseline candidate candidate
+              BOSS_VERDICT_POINT_FILE="$RUNNER_TEMP/boss-verdict.json" GOTR_FAIR_INPUT_ONLY=1 node candidate/tests/browser-boss-verdict.cjs baseline baseline
+              BOSS_VERDICT_POINT_FILE="$RUNNER_TEMP/boss-verdict.json" GOTR_FAIR_INPUT_ONLY=1 node candidate/tests/browser-boss-verdict.cjs candidate candidate
+              GOTR_FAIR_INPUT_ONLY=1 node candidate/tests/browser-boss-verdict.cjs candidate candidate active ;;
+          esac
+

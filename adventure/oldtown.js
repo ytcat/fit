@@ -282,6 +282,7 @@
     if (view.match?.finisherHold?.()) return; // the Super Punch film (knockout, blackout, celebration) plays to its end first; called again next frame
     r.fightDone = true;
     if (r.def.kind === 'boss') {
+      r.ui?.root?.querySelector?.('.adv-goal-quit')?.remove();
       if(!r.rematch){setTimeout(() => bossDone(view), 1500);return;}
       const started=performance.now(), finish=()=>{
         if(!currentBout(r)||r.ended||window.app.engine.arena?.fightView!==view)return;
@@ -480,7 +481,7 @@
   // GOTR-0078: Brick (agent/dream-1 StoryCast) stands in the partner slot only during his bouts; always put the partner back.
   function restoreCast(r) { try { r?.restore?.(); } catch (x) { console.warn('adventure', x); } if (r) r.restore = null; }
   function leave() { if(document.querySelector('.sf-gym-result'))closeBeat(); if (!run) { clearNext(); return null; } restoreCast(run); const pin = CH[chapterOfId(run.id)]?.pin || null; if (!run.ended) { if (run.def.kind === 'lesson') window.AcademyStage?.stop(); run.ended = true; try { window.app.engine.career.finish(); } catch { /* none active */ } } cleanup(); run = null; pendingAfter = false; return pin; }
-  function abort() { if (!run) return; restoreCast(run); const e = window.app.engine; if (run.def.kind === 'lesson') window.AcademyStage?.stop(); run.ended = true; try { e.career.finish(); } catch { /* none active */ } backToTown(); }
+  function abort() { if (!run || (run.def.kind==='boss'&&run.view?.match?.result)) return; restoreCast(run); const e = window.app.engine; if (run.def.kind === 'lesson') window.AcademyStage?.stop(); run.ended = true; try { e.career.finish(); } catch { /* none active */ } backToTown(); }
 
   async function finishRun() {
     const r = run; if (!r || r.ended) return; r.ended = true; r.ui?.root.remove(); document.getElementById('advCalls')?.remove(); document.body.classList.remove('adv-calling');
@@ -1047,8 +1048,8 @@
     return res;
   }
   // Portrait conversation (the fallback while a film is missing, and the talk steps): pages of up to three lines, tap Next.
-  function conversation(g, s, pages, done) {
-    const page = i => beat({ kicker: kickerOf(g, s), title: T(s.title), lines: pages[i], info: i === pages.length - 1 ? [standLine(s)] : [], buttons: [[i < pages.length - 1 ? FW().cont : FW().go, () => i < pages.length - 1 ? page(i + 1) : done(), true], [FW().skipBtn, done]] });
+  function conversation(g, s, pages, done, o={}) {
+    const page = i => beat({ kicker: kickerOf(g, s), title: T(s.title), lines: pages[i], info: i === pages.length - 1 ? [standLine(s)] : [], inGym:!!o.inGym, buttons: [[i < pages.length - 1 ? FW().cont : FW().go, () => i < pages.length - 1 ? page(i + 1) : done(), true], [FW().skipBtn, done]] });
     pages = pages.filter(p => p.length).reduce((out, p) => { const last = out[out.length - 1]; if (last && last.length + p.length <= 3) last.push(...p); else out.push([...p]); return out; }, []);
     if (!pages.length) { done(); return; } page(0);
   }
@@ -1086,14 +1087,14 @@
     const chapterHeading=id==='dream_arrival'?chapterTitle(1):undefined;
     const fallback=()=>{
       const fb=SF().firstBrick(g);
-      conversation(g,s,[said(id,'intro',fb),said(id,'outro',fb)],()=>finish({id,skipped:true,fallback:true}));
+      conversation(g,s,[said(id,'intro',fb),said(id,'outro',fb)],()=>finish({id,skipped:true,fallback:true}),{inGym:id==='dream_apology'});
     };
     if (S && (S.sceneIds || []).includes(d.scene)) {
       if(window.StoryScenes?.playing===d.scene)return;
       rg()?.close?.();mark(d.scene);
       if(fresh&&id==='fair_back_gym'&&FWalk()?.storyArrived?.(id))window.gotrBoot?.checkpoint?.('fair-home');
       S.play(d.scene,{onDone:result=>{
-        if (result?.error && (id==='fair_kai'||id==='fair_back_gym')) fallback();
+        if (result?.error && (id==='dream_apology'||id==='fair_kai'||id==='fair_back_gym')) fallback();
         else finish(result);
       },until,chapterHeading,recoverOpeningGraphics:!!(streetCut&&fresh)});return;
     }

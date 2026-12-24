@@ -67,7 +67,7 @@
    const mode=this.modeNow(),lang=window.app?.lang||'en',w=words(),view=this.engine.arena?.fightView;
    // A new bout or a new station starts empty.
    const key=mode==='fight'?view:null;if(key!==this.fightKey){this.fightKey=key;for(const c of Object.values(this.corners)){c.fill.style.setProperty('--p','0%');c.row.classList.remove('is-fresh');c.row.dataset.strong='0';}}
-   if(mode!==this.mode&&mode!=='fight'){this.mode=mode;this.best=0;this.last=null;this.gaugeBar.fill.style.setProperty('--p','0%');this.gaugeBar.best.hidden=true;this.gauge.classList.remove('is-fresh');this.writeText();}
+   if(mode!==this.mode){this.mode=mode;this.best=0;this.last=null;this.gaugeBar.fill.style.setProperty('--p','0%');this.gaugeBar.best.hidden=true;this.gauge.classList.remove('is-fresh');this.writeText();}
    if(mode==='fight'){this.cornerRow('lion');this.cornerRow('rabbit');}
    this.gauge.hidden=!TRAINING.includes(mode);
    if(lang!==this.lang){this.lang=lang;this.label.textContent=w.power;for(const c of Object.values(this.corners))c.label.textContent=w.power;this.writeText();}
