@@ -145,17 +145,24 @@
     const b = axis + off * u * u * (3 - 2 * u), gain = Math.min(1, (len - dead) / (radius - dead));
     return [Math.abs(Math.sin(b)) < 1e-8 ? 0 : gain * Math.sin(b), Math.abs(Math.cos(b)) < 1e-8 ? 0 : gain * Math.cos(b)];
   }
-  function walkingStickGain(h, v, precisionSide = false) {
+  function walkingStickGain(h, v, precisionSide = false, rawThrow = 1.29) {
     const g = Math.hypot(h, v);
     if (!g) return [0, 0];
     // Keep the steering angle; only ease the amount of drive. Short forward and
     // backward drags gain precision too; diagonals and side drags get extra easing.
     const side = (h / g) ** 2;
     const soft = g ** 1.24, k = (soft / g) * (1 - .84 * (1 - g) * side);
-    // The city movement pad gets extra lateral precision under partial throw.
-    // Keep the old vertical component and restore full diagonal/side authority at the rim.
+    // The city movement pad gets extra lateral precision. Preserve the old
+    // vertical component and normal 45-degree diagonal response.
     const bias = Math.min(1, Math.max(0, (side - .55) / .35));
-    const lateral = precisionSide ? 1 - .42 * (1 - Math.min(1, g) ** 2) * bias * bias * (3 - 2 * bias) : 1;
+    // A normal full-width horizontal stroke is still a precision walk. Restore
+    // the former full steering power only when the thumb deliberately travels
+    // beyond the rim, before the existing sprint threshold.
+    const outer = Math.min(1, Math.max(0, (rawThrow - 1) / .29));
+    // Keep a tiny deliberate lateral nudge usable just beyond the dead zone;
+    // the relief fades smoothly before the normal half-width stroke.
+    const innerRelief = .26 * Math.max(0, 1 - (g / .45) ** 2) ** 2;
+    const lateral = precisionSide ? 1 - (.42 * (1 - Math.min(1, g) ** 2) + .26 * (1 - outer * outer * (3 - 2 * outer)) - innerRelief) * bias * bias * (3 - 2 * bias) : 1;
     return [h * k * lateral, v * k];
   }
   // Remember the wall offset for deliberate two-thumb orbit. Walking uses a
@@ -228,7 +235,7 @@
       // The thumb's visible throw grows with intent, not with the softened
       // speed curve. The tinted ring then confirms when the sprint engages.
       const [h, v] = touchInput(dx, dy, move.r, true);
-      aimTouch(R, walkingStickGain(h, v, move.surface === pad && !R.maze?.active));
+      aimTouch(R, walkingStickGain(h, v, move.surface === pad && !R.maze?.active, R.moveThrow));
       if (move.surface !== pad) return;
       const display=Math.min(1.29,R.moveThrow)/Math.max(.0001,R.moveThrow);
       thumb.style.transform = `translate(calc(-50% + ${dx * display}px),calc(-50% + ${dy * display}px))`;

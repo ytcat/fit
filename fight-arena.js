@@ -170,10 +170,13 @@
    this.corner?.dispose();
    this.referee.modelOff=true;
    for(const coach of Object.values(this.coaches||{})){coach.root.scale.x=-1;if(coach.root.parent===this.cast)this.arena.group.add(coach.root);}this.cast?.parent?.remove(this.cast);
-   const materials=new Set();for(const root of [this.referee.root,this.audience.root,this.ring]){
-    root.traverse(node=>{if(!node.isMesh)return;node.geometry.dispose();for(const material of (Array.isArray(node.material)?node.material:[node.material])){if(root!==this.ring||![this.arena.dark,this.arena.leather,this.arena.accent].includes(material))materials.add(material);}});
+   const materials=new Set(),refereeSkeletons=new Set();for(const root of [this.referee.root,this.audience.root,this.ring]){
+    root.traverse(node=>{if(!node.isMesh)return;if(root===this.referee.root&&node.isSkinnedMesh&&node.skeleton)refereeSkeletons.add(node.skeleton);node.geometry.dispose();for(const material of (Array.isArray(node.material)?node.material:[node.material])){if(root!==this.ring||![this.arena.dark,this.arena.leather,this.arena.accent].includes(material))materials.add(material);}});
     root.parent?.remove(root);
    }const textures=new Set();for(const material of materials){for(const key of ['map','bumpMap','normalMap','roughnessMap'])if(material[key])textures.add(material[key]);material.dispose();}for(const texture of textures)texture.dispose();
+   // Every prepared referee rig is consumed by exactly one bout. Its bone
+   // textures belong to the rig, not the mesh materials disposed above.
+   for(const skeleton of refereeSkeletons)skeleton.dispose();
   }
   reaction(actor){
    const r=this.match.fighters[actor].reaction;if(!r)return null;const age=this.match.time-r.time;

@@ -31,7 +31,7 @@ function harness(holdBody){
  [...h.timers.values()][0]();
  assert.equal(await b,false);
  assert.equal(h.timers.size,0);
- assert.deepEqual(h.signals.map(s=>s.aborted),[false,false,true]);
+ assert.deepEqual(h.signals.map(s=>s.aborted),[true,true,true]);
  assert.deepEqual(h.events,['shadowbox-load-error']);
  assert.equal(h.builds(),0);
  assert.equal(await h.engine.ensureTrainingBoxer(),true);
@@ -41,10 +41,10 @@ function harness(holdBody){
  const slow=harness(true);
  const pending=slow.engine.ensureTrainingBoxer();
  await flush();
- assert.equal(slow.timers.size,0,'headers release all timers while a body is stalled');
+ assert.equal(slow.timers.size,0,'legacy non-stream response mocks release header timers');
  assert.equal(slow.builds(),0);
  slow.release({body:{}});
  assert.equal(await pending,true);
  assert.equal(slow.builds(),1);
- console.log('Held headers expire and a shared attempt can retry; a response body never runs on the header deadline.');
+ console.log('Held headers expire and a shared attempt can retry; companion requests cancel after failure; legacy non-stream mock remains supported.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

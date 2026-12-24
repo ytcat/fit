@@ -27,6 +27,16 @@
   });
   const RULES = { first: 1.2, rest: .55, penalty: 1.3, base: 1.05, perMove: .48, squeeze: .28, powerWait: .8, seed: 41 }; // penalty: the pause after a wrong move (spamming one button pays nothing)
   const moveOf = id => id === J || id === C || id === HG || id === LG ? id : /hook$/.test(id) ? H : /uppercut$/.test(id) ? U : /^slip/.test(id) ? SL : id === 'roll' ? D : null;
+  // A real accepted manual order may wait behind the current punch.
+  // Bind its call to the actual upcoming action serial rather than any
+  // same-family glove event from the previous punch.
+  function bagOrder(player, speed = 1) {
+    const q = player?.queue, a = player?.current;
+    if (!a || !Number.isInteger(a.id) || !Array.isArray(q) || !Number.isInteger(player.serial)) return null;
+    const rate = Number.isFinite(speed) && speed > 0 ? speed : 1;
+    const pending = q.length ? Math.max(0, a.start + a.duration - player.now()) + q.slice(0,-1).reduce((t,c) => t + Math.max(0,c.duration || 0),0) : 0;
+    return { actionId: q.length ? player.serial + q.length : a.id, queueDelay: pending / rate };
+  }
 
   class CallDrill {
     constructor(kind, o = {}) {
@@ -58,12 +68,12 @@
       this.flash = { ok, why: why || null, contactPower, t: this.t, seq: this.call.seq }; this.call = null; this.next = this.t + (ok || why !== 'wrong' ? this.r.rest : this.r.penalty);
     }
     /** A move the player made (a name from moveOf). Returns 'hit' | 'done' | 'wrong' | 'ignored'. */
-    input(move) {
+    input(move, order = null) {
       if (this.done || !move || (this.d.intro && !singles.some(([p])=>p===move))) return 'ignored'; const c = this.call; if (!c || c.wait != null) return 'ignored';
       if (move !== c.seq[c.at]) { this.end(false, 'wrong'); return 'wrong'; }
       c.at++;
       if (c.at < c.seq.length) return 'hit';
-      if (this.d.power && [J,C,H,U].includes(c.seq.at(-1))) { c.wait = this.t + this.r.powerWait; return 'hit'; } // the last punch must still land hard
+      if (this.d.power && [J,C,H,U].includes(c.seq.at(-1))) { c.bagActionId = Number.isInteger(order?.actionId) ? order.actionId : null; c.wait = this.t + this.r.powerWait + (c.bagActionId != null && Number.isFinite(order?.queueDelay) ? clamp(order.queueDelay,0,3) : 0); return 'hit'; } // the last punch must still land hard
       this.end(true); return 'done';
     }
     /** The station reported a hit at the power mark (heavy bag). */
@@ -73,7 +83,7 @@
       const c = this.call;
       if (this.kind !== 'bag' || !c || c.wait == null || this.t > c.wait ||
           hit?.actor !== 'lion' || hit?.receiver !== 'heavy' || hit?.kind !== 'bag' ||
-          moveOf(hit.move) !== c.seq.at(-1) || !(power > 0)) return false;
+          moveOf(hit.move) !== c.seq.at(-1) || (c.bagActionId != null && hit.bagActionId !== c.bagActionId) || !(power > 0)) return false;
       const mark = bagPowerMark(c.seq.at(-1));
       this.end(power >= mark, power < mark ? 'soft' : null, power);
       return true;
@@ -92,6 +102,6 @@
         seq: c ? c.seq : null, at: c ? c.at : 0, waiting: !!(c && c.wait != null), share: c ? clamp((c.end - this.t) / (c.end - c.start)) : 0, flash: this.flash && this.t - this.flash.t < .7 ? this.flash : null, done: this.done };
     }
   }
-  const api = { bagPowerMark, DRILLS, RULES, CallDrill, moveOf, MOVES: Object.freeze([J,C,H,U,SL,D,HG,LG]) };
+  const api = { bagOrder, bagPowerMark, DRILLS, RULES, CallDrill, moveOf, MOVES: Object.freeze([J,C,H,U,SL,D,HG,LG]) };
   if (typeof module !== 'undefined') module.exports = api; else window.CallCore = api;
 })();

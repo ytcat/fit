@@ -2,9 +2,9 @@
 (() => {
  'use strict';
  const WORDS={
-  en:{title:'Super Punch',hint:'Tap your fight buttons in this order',cancel:'Cancel',progress:(i,n)=>i+' of '+n,wrong:'Wrong move. Sequence stopped.',expired:'Time ran out.',blocked:'Super Punch blocked. Keep boxing.',missed:'Super Punch missed. Keep boxing.',cancelled:'Sequence cancelled.',canceled:'Sequence cancelled.',ready:'Sequence complete!',success:'Sequence complete!',help:'Super Punch: follow the shown punch sequence to unleash a finishing move.',moves:{jab:'Jab',cross:'Cross',hook:'Hook',uppercut:'Uppercut'},names:{sunday_punch:'Sunday Uppercut',thunder_cross:'Thunder cross',cyclone_hook:'Cyclone hook'}},
-  he:{title:'מכת סיום',hint:'לחצו על כפתורי הקרב לפי הסדר',cancel:'ביטול',progress:(i,n)=>i+' מתוך '+n,wrong:'מכה שגויה. הרצף הופסק.',expired:'הזמן נגמר.',blocked:'מכת הסיום נחסמה. הקרב ממשיך.',missed:'מכת הסיום החטיאה. הקרב ממשיך.',cancelled:'הרצף בוטל.',canceled:'הרצף בוטל.',ready:'הרצף הושלם!',success:'הרצף הושלם!',help:'כשהמכה זמינה, בצעו את רצף האגרופים שמופיע על המסך כדי להפעיל אותה.',moves:{jab:'ג׳אב',cross:'קרוס',hook:'הוק',uppercut:'אפרקאט'},names:{sunday_punch:'אפרקאט סאנדיי',thunder_cross:'קרוס רעם',cyclone_hook:'הוק ציקלון'}},
-  ru:{title:'Суперудар',hint:'Нажимайте боевые кнопки по порядку',cancel:'Отмена',progress:(i,n)=>i+' из '+n,wrong:'Не тот удар. Серия прервана.',expired:'Время вышло.',blocked:'Суперудар заблокирован. Бой продолжается.',missed:'Суперудар не попал. Бой продолжается.',cancelled:'Серия отменена.',canceled:'Серия отменена.',ready:'Серия выполнена!',success:'Серия выполнена!',help:'Чтобы выполнить суперудар, повторите показанную последовательность ударов.',moves:{jab:'Джеб',cross:'Кросс',hook:'Хук',uppercut:'Апперкот'},names:{sunday_punch:'Сандей-апперкот',thunder_cross:'Громовой кросс',cyclone_hook:'Хук-циклон'}}
+  en:{title:'Super Punch',hint:'Tap your fight buttons in this order',cancel:'Cancel',progress:(i,n)=>i+' of '+n,wrong:'Wrong move. Sequence stopped.',expired:'Time ran out.',blocked:'Super Punch blocked. Keep boxing.',missed:'Super Punch missed. Keep boxing.',landed:'Hit landed. Keep boxing.',cancelled:'Sequence cancelled.',canceled:'Sequence cancelled.',ready:'Sequence complete!',active:'Finishing punch',success:'Sequence complete!',help:'Super Punch: follow the shown punch sequence to unleash a finishing move.',moves:{jab:'Jab',cross:'Cross',hook:'Hook',uppercut:'Uppercut'},names:{sunday_punch:'Sunday Uppercut',thunder_cross:'Thunder cross',cyclone_hook:'Cyclone hook'}},
+  he:{title:'מכת סיום',hint:'לחצו על כפתורי הקרב לפי הסדר',cancel:'ביטול',progress:(i,n)=>i+' מתוך '+n,wrong:'מכה שגויה. הרצף הופסק.',expired:'הזמן נגמר.',blocked:'מכת הסיום נחסמה. הקרב ממשיך.',missed:'מכת הסיום החטיאה. הקרב ממשיך.',landed:'המכה פגעה. הקרב ממשיך.',cancelled:'הרצף בוטל.',canceled:'הרצף בוטל.',ready:'הרצף הושלם!',active:'מכת סיום',success:'הרצף הושלם!',help:'כשהמכה זמינה, בצעו את רצף האגרופים שמופיע על המסך כדי להפעיל אותה.',moves:{jab:'ג׳אב',cross:'קרוס',hook:'הוק',uppercut:'אפרקאט'},names:{sunday_punch:'אפרקאט סאנדיי',thunder_cross:'קרוס רעם',cyclone_hook:'הוק ציקלון'}},
+  ru:{title:'Суперудар',hint:'Нажимайте боевые кнопки по порядку',cancel:'Отмена',progress:(i,n)=>i+' из '+n,wrong:'Не тот удар. Серия прервана.',expired:'Время вышло.',blocked:'Суперудар заблокирован. Бой продолжается.',missed:'Суперудар не попал. Бой продолжается.',landed:'Удар попал. Бой продолжается.',cancelled:'Серия отменена.',canceled:'Серия отменена.',ready:'Серия выполнена!',active:'Добивающий удар',success:'Серия выполнена!',help:'Чтобы выполнить суперудар, повторите показанную последовательность ударов.',moves:{jab:'Джеб',cross:'Кросс',hook:'Хук',uppercut:'Апперкот'},names:{sunday_punch:'Сандей-апперкот',thunder_cross:'Громовой кросс',cyclone_hook:'Хук-циклон'}}
  };
  const moves=new Set(['jab','cross','hook','uppercut']);
  const t=lang=>WORDS[lang]||WORDS.en;
@@ -22,6 +22,13 @@
    const sequence=Array.isArray(f.sequence)&&f.sequence.every(x=>moves.has(x))?f.sequence:[];
    const complete=f.status==='ready'||f.status==='success';
    return {type:'feedback',status:f.status,id:f.id,sequence,index:complete?sequence.length:Math.min(sequence.length,Math.max(0,finite(f.index)))};
+  }
+  // The sequence-complete cue expires as the actual standalone strike
+  // begins. Keep its name visible while that move is still being played.
+  const a=m.fighters?.[actor]?.action;
+  if(m.standaloneFinishers&&a?.standaloneFinisher&&typeof a.finisher==='string'&&
+      !(f?.actor===actor&&['blocked','missed','landed'].includes(f.status))){
+   return {type:'active',status:'active',id:a.finisher,sequence:[],index:0};
   }
   return null;
  }
@@ -53,8 +60,8 @@
   function paint(){
    const m=match(),actor=player(),v=view(m,actor),lang=app.lang||'en',w=t(lang);
    if(m!==shownMatch){shownMatch=m;previous='';windowKey='';}
-   const status=v?.type==='feedback'&&w[v.status];
-   if(!v||v.type==='feedback'&&!status){if(!panel.hidden){panel.hidden=true;live.textContent='';}setHighlight(null);previous='';windowKey='';return;}
+   const status=(v?.type==='feedback'||v?.type==='active')&&w[v.status];
+   if(!v||v.type!=='challenge'&&!status){if(!panel.hidden){panel.hidden=true;live.textContent='';}setHighlight(null);previous='';windowKey='';return;}
    if(panel.hidden)panel.hidden=false;
    panel.dir='ltr';title.dir=message.dir=cancel.dir='auto';
    panel.dataset.presentation=v.type;

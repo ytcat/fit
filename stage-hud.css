@@ -167,6 +167,9 @@ body.fight-over .burst-control,body.fight-over #manualControls,body.fight-over .
   gap:6px;
   direction:ltr;
 }
+#stageContainer > #advGoal[data-layout=training].adv-goal-no-quit{
+  grid-template-columns:minmax(0,1fr) 74px;
+}
 #stageContainer > #advGoal[data-layout=training] .adv-goal-text{
   min-width:0;
   text-align:left;

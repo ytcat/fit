@@ -400,7 +400,7 @@
     this.emit('burst-stagger',{actor,receiver,hits:f.burst.run.hits,ends:victim.dazedUntil});
    }
    // GOTR-0088: the finisher landing clean on the head knocks the Opponent out cold (no count). Glove/arm = blocked: Burst is gone.
-   if(a.finisher){event.finisher=a.finisher;if(a.standaloneFinisher&&legal){if(quality>=.70)victim.stun=Math.max(victim.stun,19);}else if(legal&&part==='head'){victim.condition=0;victim.stun=40;this.finisherKO={actor,receiver,id:a.finisher,time:this.time,action:{...a},point,direction};this.emit('finisher-ko',{actor,receiver,id:a.finisher});}else this.reportFinisherMiss(actor,a,blocked);}
+   if(a.finisher){event.finisher=a.finisher;if(a.standaloneFinisher&&legal){if(quality>=.70)victim.stun=Math.max(victim.stun,19);if(actor===this.playerActor&&victim.condition>0&&victim.stun<=18)this.finisherChallengeFeedback={actor,id:a.finisher,status:'landed',sequence:[],index:0,until:this.time+1.45};}else if(legal&&part==='head'){victim.condition=0;victim.stun=40;this.finisherKO={actor,receiver,id:a.finisher,time:this.time,action:{...a},point,direction};this.emit('finisher-ko',{actor,receiver,id:a.finisher});}else this.reportFinisherMiss(actor,a,blocked);}
    if(legal&&victim.stun>18&&(!a.finisher||a.standaloneFinisher)){if(!victim.pendingDown){victim.pendingDown=true;this.roundStats[receiver].knockdowns++;this.totals[receiver].knockdowns++;}}
    return event;
   }
