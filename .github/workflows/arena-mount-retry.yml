@@ -1,0 +1,38 @@
+name: Arena mount retry QA
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - tests/arena-mount-retry.test.cjs
+      - tests/browser-arena-mount-retry.cjs
+      - .github/workflows/arena-mount-retry.yml
+permissions:
+  contents: read
+jobs:
+  mount-retry:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install pinned browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/mount-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/mount-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/mount-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Verify actual mount recovery
+        run: |
+          node candidate/tests/arena-mount-retry.test.cjs baseline baseline
+          node candidate/tests/arena-mount-retry.test.cjs candidate
+          node candidate/tests/browser-arena-mount-retry.cjs baseline baseline
+          node candidate/tests/browser-arena-mount-retry.cjs candidate

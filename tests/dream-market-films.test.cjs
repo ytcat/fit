@@ -95,7 +95,7 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     const before = await rigState();
     // dev: finish the steps up to beat 5 with their minimum pass (the development build's own skip)
     const ctx = () => p.evaluate(() => { window.__ctx = { store: ringfighterGame.store, startTraining: ringfighterGame.startTraining, startFight: ringfighterGame.startFight, change: async a => { const r = await ringfighterGame.store.actionAsync(a); if (r.ok) ringfighterGame.apply?.(); return r.ok; } }; });
-    // GOTR-0122: this test pins the film chain itself (the device fallback: no free walk, the films chain directly as before);
+    // GOTR-0122: this test pins the film chain itself (a rendering-failure fixture: verify retry then explicitly seed arrival before testing film continuity);
     // the story walks between the films are covered by tests/story-walk.test.cjs and qa/story-walk/play.cjs
     await p.evaluate(() => { if (window.FreeWalk) window.FreeWalk.available = () => false; });
     await ctx(); await p.evaluate(() => {
@@ -130,7 +130,22 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     assert.deepEqual(mid.scale, [-1, 1, 1], 'mirrored root'); assert.equal(mid.outfit, 'street'); assert.equal(mid.bag, 'broken', 'the old bag on the floor'); assert.ok(mid.skip);
     await p.evaluate(() => document.querySelector('dialog.dream-scene .dream-skip').click());
     console.log('PASS mounted apology');
-    // the apology leads straight into the robbery film
+    // A failed renderer can no longer mark an unwalked market route as arrived.
+    // Verify the real retry boundary, then explicitly seed arrival for this
+    // film-only fixture exactly as the separately tested Otto route below.
+    await p.locator('dialog.sf-fair-walk-retry[open]').waitFor({timeout:30000});
+    const marketRecovery=await p.evaluate(()=>({step:FreeWalk.storyWalk()?.step,
+      arrived:FreeWalk.storyArrived('market_robber'),playing:DreamScenes.playing,
+      robberyStarts:window.__plays.filter(id=>id==='dream_market_robbery').length}));
+    assert.deepEqual(marketRecovery,{step:'market_robber',arrived:false,playing:null,robberyStarts:0},'unavailable city preserves the unwalked market route');
+    await p.evaluate(()=>{
+      const retry=document.querySelector('dialog.sf-fair-walk-retry[open]');
+      retry.close();retry.remove();
+      FreeWalk.arrive('market_robber');
+      if(!FreeWalk.storyArrived('market_robber'))throw Error('Could not seed market arrival for the film-only fixture');
+      AdventureOldTown.before(__ctx,'market_robber');
+    });
+    // The completed market walk leads into the robbery film.
     await wait(() => DreamScenes.playing === 'dream_market_robbery' && DreamScenes.debug?.phase === 'play');
     assert.deepEqual(await p.evaluate(() => {
       const rigs = DreamScenes.debug.rigs;
@@ -277,3 +292,4 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     console.log('PASS browser: films at their steps, Skip, hand-off to the street fight vs Fang, reward = bag price, purchase in the film, rigs handed back');
   } finally { await browser.close(); server.close(); }
 })().catch(x => { console.error(x); process.exit(1); });
+

@@ -1,0 +1,38 @@
+name: Home Settings career QA
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - main-menu.js
+      - tests/browser-home-settings-career.cjs
+      - .github/workflows/home-settings-career.yml
+permissions:
+  contents: read
+jobs:
+  settings-career:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install pinned browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/settings-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/settings-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/settings-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Verify import and saved career transitions
+        run: |
+          node candidate/tests/browser-home-settings-career.cjs baseline baseline import
+          node candidate/tests/browser-home-settings-career.cjs candidate candidate import
+          node candidate/tests/browser-home-settings-career.cjs baseline baseline switch
+          node candidate/tests/browser-home-settings-career.cjs candidate candidate switch

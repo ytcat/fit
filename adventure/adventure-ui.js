@@ -630,10 +630,10 @@
           // The map can be opened cold. Load the boxer only after a venue
           // action, and do not save an abandoned or failed entry.
           const engine = app.engine;
-          if (!(engine?.coach && engine?.arena) && engine?.ensureTrainingBoxer) {
+          if ((!(engine?.coach && engine?.arena)||engine.trainingBoxerReady===false) && engine?.ensureTrainingBoxer) {
             const ready = await engine.ensureTrainingBoxer();
             if (!current()) return;
-            if (!ready || !(engine.coach && engine.arena)) { retry(); return; }
+            if (!ready || !(engine.coach && engine.arena) || engine.trainingBoxerReady===false) { retry(); return; }
           }
           const saved = await change({ type: 'venue', venueId: id }, { silent: true });
           if (!current()) return;

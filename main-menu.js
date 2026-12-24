@@ -95,8 +95,15 @@
     const status=make('p','first-menu-notice');status.setAttribute('role','status');message(status);
     const use=button(words.restore,'first-menu-compact',async()=>{
       use.disabled=true;
-      try { await career().activateProfile(select.value); draw('settings',true); }
-      catch(err){use.disabled=false;message(status,errorCopy(words,err));}
+      const origin=dialog;
+      try {
+        await career().activateProfile(select.value);
+        // A cross-tab storage lock can delay the write until after Back.
+        // Finish the requested selection, but never reopen an abandoned page.
+        if(dialog===origin&&dialog?.open&&view==='settings')draw('settings',true);
+        else refreshProfile();
+      }
+      catch(err){if(use.isConnected){use.disabled=false;message(status,errorCopy(words,err));}}
     });
     label.append(select);box.append(label,use,status);return box;
   }
@@ -200,7 +207,7 @@
   }
   async function prepareEntry(origin, stillNeeded=()=>dialog===origin&&origin?.open, row=origin.querySelector('[data-entry=train]')) {
     const engine=window.app.engine;
-    if(!engine.ensureTrainingBoxer||engine.coach&&engine.arena)return true;
+    if(!engine.ensureTrainingBoxer||engine.coach&&engine.arena&&engine.trainingBoxerReady!==false)return true;
     origin.querySelector('.first-menu-scene-loading')?.remove();
     origin.querySelector('.first-menu-entry-live')?.remove();
     const notice=make('span','first-menu-scene-loading');
@@ -318,7 +325,19 @@
       panel.append(language, choices, sound);
       if(store().current())panel.append(nameEditor(words));
       else panel.append(make('p','first-menu-notice',words.noProfile));
-      const backup=career().backupControls?.(()=>refreshProfile());
+      const backupOrigin=dialog;
+      const backup=career().backupControls?.(()=>{
+        // Import selects the new career; a previous name field or saves list
+        // must not silently edit that different player.
+        if(dialog===backupOrigin&&dialog?.open&&view==='settings'){
+          const importedNotice=backup.notice.textContent;
+          draw('settings',true);
+          const currentBackup=dialog.querySelector('.career-backup-group');
+          if(currentBackup)currentBackup.open=true;
+          const currentNotice=dialog.querySelector('.career-error');
+          if(currentNotice)currentNotice.textContent=importedNotice;
+        }else refreshProfile();
+      });
       if(backup){backup.backup.classList.add('first-menu-profile');panel.append(backup.backup,backup.notice);}
       if(store().current()&&store().data.profiles.length>1)panel.append(savedAdventures(words,lang));
       dialog.replaceChildren(bar, heading, panel);
