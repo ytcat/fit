@@ -61,7 +61,12 @@
    const p=store.forkAdventure();
    recap='';applyFighter();paint(true);return p;
   });}
-  function editPlayerName(name){return wrote(()=>{const p=store.rename(name);paint(true);return p;});}
+  function editPlayerName(name,owner=store.current()?.id){return wrote(()=>{
+   // Selection can be queued ahead of this edit under the same storage lock.
+   // Never let a form for one player rename another player when it finally saves.
+   if(!owner||store.current()?.id!==owner)throw Error('Choose a player first.');
+   const p=store.rename(name);paint(true);return p;
+  });}
   let returningProfile=null;
   const inFightFlow=()=>e.targetMode==='fight'||document.querySelector('dialog.fight-dialog[open]')?.open===true;
   function backupControls(onImported, notice=make('p','career-error'), busy=false){

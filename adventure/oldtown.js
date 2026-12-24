@@ -799,16 +799,20 @@
     shop(ctx,'buy_heavy_bag',{counter:true});
     return true;
   }
+  // The fair return and Continue share the same local gym retry. A
+  // failed arena transaction must not schedule a later exit to the map.
+  async function startMorningWarmup(ctx) {
+    const profile=ctx.store.current()?.id;
+    const ready=await launch(ctx,'morning_prep',{walked:true,chapterShown:true,stayAtVenue:true});
+    if(!profile||ctx.store.current()?.id!==profile)return false;
+    if(ready===false)return before(ctx,'morning_prep',{walked:true,chapterShown:true,missingFilm:true});
+    return ready===true;
+  }
   function resumeMorningGym() {
     const F=FWalk(),ctx=gameCtx(),g=ctx?.store.game(),flow=SF();
     if(!g||F?.playing||window.StoryScenes?.playing||
        flow?.state(g,1)?.current?.id!=='morning_prep'||!A().dreamDone(g,'fair_back_gym'))return false;
-    const profile=ctx.store.current()?.id;
-    void coverWhile(async()=>{
-      await launch(ctx,'morning_prep',{walked:true,chapterShown:true});
-      if(rg()?.store.current()?.id===profile&&(run?.id!=='morning_prep'||!window.app?.engine?.career?.active))
-        before(ctx,'morning_prep',{walked:true});
-    });
+    void coverWhile(()=>startMorningWarmup(ctx));
     return true;
   }
   function resumeReadyRematch() {
@@ -946,6 +950,7 @@
           if(ready===false)before(ctx,id,{...o,walked:true,missingFilm:true});
           else if(ready===true){await arenaPaint();window.gotrBoot?.checkpoint?.(null);}
         });
+        else if(id==='morning_prep')await coverWhile(()=>startMorningWarmup(ctx));
         else if(id==='advanced_training')await coverWhile(async()=>{
           const ready=await launch(ctx,id,{...o,stayAtVenue:true});
           if(rg()?.store.current()?.id!==profile)return;
@@ -1125,7 +1130,7 @@
     if (fresh && next && walkGate(next)) return; // the apology -> walk to the market
     if (fresh && next && DEFS[next]?.kind === 'film') { snaps[next] = { done: SF().doneOf(ctx.store.game(), SF().find(next)), stars: 0, level: A().level(ctx.store.game()) }; playFilm(ctx, next); return; }
     if (fresh && next === 'first_brick') return enterFirstBrick(ctx);
-    if (fresh && id === 'fair_back_gym' && next === 'morning_prep') return launch(ctx,next,{walked:true}).then(arenaPaint);
+    if (fresh && id === 'fair_back_gym' && next === 'morning_prep') return startMorningWarmup(ctx);
     if (fresh && next === 'market_robber' && before(ctx, next)) return; // beat 5 -> the robbery film -> the street fight (GOTR-0096)
     return returnToStoryCity(ctx,()=>afterBeat(id,{ok:true,inGym:true}));
   }
