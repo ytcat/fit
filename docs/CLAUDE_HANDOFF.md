@@ -74,6 +74,7 @@ The full rules are in AGENTS.md:
 
 Claude adds one line per task: date, what was done, branch@SHA, the checks run, and the status.
 
+- **2026-12-24** — GOTR-0174: placement checked and corrected by Claude; arms keep real length (gloves stay on), eyes on the traced point, elbow nearest the video. Branch `claude/upbeat-darwin-u6qg1u`. Combo test passed; stills only; no game file changed. Awaiting owner.
 - **2026-12-24** — GOTR-0174: joint editor page for the owner to correct joint placement (`tools/joint-editor/`, private artifact, clip not committed). Branch `claude/upbeat-darwin-u6qg1u`. Drag tested in a phone-size browser; saving not yet exercised. Awaiting owner corrections.
 - **2026-12-23** — GOTR-0174: key frames of the reference clip traced by hand (punch level, shoulders, back curve, head and gaze, knees), review only. Branch `claude/upbeat-darwin-u6qg1u`. Tracing data not committed. Combo test passed; stills only; no game file changed.
 - **2026-12-23** — GOTR-0174: fighter joints placed exactly on the reference clip (clip proportions, head from face fit), review only. Branch `claude/upbeat-darwin-u6qg1u`. Joint miss 0 px against the estimated skeleton; combo test passed; mane cut into chest, since fixed: head kept on its neck at rest length, lean limited to 25 degrees; no game file changed.

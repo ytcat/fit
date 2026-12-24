@@ -60,3 +60,6 @@ Owner: the character render does not imitate the clip; "fix the skeleton". Fitti
 
 ### Joint editor (owner corrects the placement)
 `tools/joint-editor/index.html` is the page; its `data.js` and `frames.js` hold the owner's clip and are not committed. The live copy is the owner's private artifact "Punch joint editor" (https://claude.ai/artifact/CZSRSH2nF7qFxVfUvSetNt). Corrections are saved in its database, collection `frames`, one document per edited frame `f<n>`: `{c:{joint:[dx,dy]}}` in source pixels, relative to the tracked points. Next: read them, rebuild `ref.exact`, render.
+
+### Claude checked and corrected the placement (owner: "you do")
+Skeleton drawn over 24 in-between frames and 7 points corrected (not committed, with the tracing). Eyes are now placed on the traced point (measured miss: 3 px median, 4 worst, sampled every 4th frame). Arms keep their real length, with any extra reach taken at the shoulder, so gloves no longer separate from forearms; the elbow takes the reachable position nearest the video's (19 px median, 33 at the 95th percentile). Shoulders, wrists, hips, knees, ankles: 0 px from the traced skeleton. Joins still unchecked; boot gap at the back of the ankle remains.

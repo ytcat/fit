@@ -73,7 +73,9 @@
     };
     move('hips',at('hips'));move('spine',at('spine'));aim('spine','chest',at('chest'));
     // The head sits at its traced place; the neck runs from it toward the top of the back.
-    const top=at('head').sub(V(0,.13,.04).applyQuaternion(head)),base=top.clone().add(at('neck').sub(top).setLength(.14));
+    // The traced head point is between the eyes, so put this fighter's eyes exactly there.
+    const eyes=j.head.children.filter(o=>o.userData.eye===true),mid=eyes.reduce((v,o)=>v.add(o.position),V()).divideScalar(eyes.length||1);
+    const top=at('head').sub(mid.applyQuaternion(head)),base=top.clone().add(at('neck').sub(top).setLength(.14));
     aim('chest','neck',base);
     coach.orient(j.neck,coach.parentRotation(j.neck).slerp(head,.5));move('head',top);coach.orient(j.head,head);
     for(const s of ['L','R']){
@@ -81,7 +83,25 @@
       const before=coach.point(j['arm'+s]),after=at('arm'+s);
       move('scapula'+s,coach.point(j['scapula'+s]).add(after.sub(before).multiplyScalar(.6)));
     }
-    for(const s of ['L','R'])for(const name of ['arm','elbow','hand','thigh','knee','foot'])move(name+s,at(name+s));
+    for(const s of ['L','R'])for(const name of ['thigh','knee','foot'])move(name+s,at(name+s));
+    // Arms keep their real length so the glove stays on the forearm; a longer reach comes from the shoulder.
+    for(const s of ['L','R']){
+      const reach=(j['elbow'+s].position.length()+j['hand'+s].position.length())*.995,hand=at('hand'+s),shoulder=at('arm'+s);
+      const gap=hand.clone().sub(shoulder),excess=gap.length()-reach;
+      if(excess>0)shoulder.addScaledVector(gap.normalize(),excess);
+      move('arm'+s,shoulder);
+      // Of all places a real-length elbow can be, take the one nearest the video's elbow as seen on screen.
+      const root=coach.point(j['arm'+s]),upper=j['elbow'+s].position.length(),lower=j['hand'+s].position.length();
+      const axis=hand.clone().sub(root),d=Math.min(axis.length(),(upper+lower)*.999);axis.normalize();
+      const along=(upper*upper-lower*lower+d*d)/(2*d),radius=Math.sqrt(Math.max(0,upper*upper-along*along));
+      const centre=root.clone().addScaledVector(axis,along),side=V(0,0,1).cross(axis).normalize(),other=axis.clone().cross(side),want=at('elbow'+s);
+      let best=null,score=Infinity;
+      for(let n=0;n<72;n++){
+        const a=n*Math.PI/36,p=centre.clone().addScaledVector(side,Math.cos(a)*radius).addScaledVector(other,Math.sin(a)*radius);
+        const miss=Math.hypot(p.x-want.x,p.y-want.y)+Math.abs(p.z-want.z)*.15;if(miss<score){score=miss;best=p;}
+      }
+      coach.solve(j['arm'+s],j['elbow'+s],j['hand'+s],hand,best.sub(root.lerp(hand,.5)));
+    }
     for(const s of ['L','R']){
       const sole=at('sole'+s).normalize();
       coach.orient(j['foot'+s],new T.Quaternion().setFromEuler(new T.Euler(T.MathUtils.clamp(-Math.asin(sole.y),-.2,.8),Math.atan2(sole.x,sole.z),0,'YXZ')));
