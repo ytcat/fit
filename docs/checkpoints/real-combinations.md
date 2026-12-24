@@ -63,3 +63,6 @@ Owner: the character render does not imitate the clip; "fix the skeleton". Fitti
 
 ### Claude checked and corrected the placement (owner: "you do")
 Skeleton drawn over 24 in-between frames and 7 points corrected (not committed, with the tracing). Eyes are now placed on the traced point (measured miss: 3 px median, 4 worst, sampled every 4th frame). Arms keep their real length, with any extra reach taken at the shoulder, so gloves no longer separate from forearms; the elbow takes the reachable position nearest the video's (19 px median, 33 at the 95th percentile). Shoulders, wrists, hips, knees, ankles: 0 px from the traced skeleton. Joins still unchecked; boot gap at the back of the ankle remains.
+
+### Bend only, no proportion changes (owner: "bend the head, do not change proportion")
+The placement above that moved joints (head, spine, shoulders) is replaced. `combos/ref-player.js` now only rotates bones; the hips alone translate. Measured over 85 frames: bone length change 0.000 m; on-screen direction of upper arm/forearm 0°, thigh/shin at most 2° (95th percentile). Upper back, neck and head curl forward 0.3 to 0.7 rad, more as a punch extends; that amount was set by eye. Joins unchecked, including mane against chest when bowed.

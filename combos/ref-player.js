@@ -56,53 +56,41 @@
     if(ref.exact)place(coach,ref,seconds);
     coach.syncSkin();
   }
-  // Put every joint exactly where the video has it (the clip's own proportions) and turn the head as it does.
+  // Bend the fighter into the traced pose. Only rotations: no bone is moved, so proportions never change.
+  // (The hips are the one exception: they carry the whole body over the floor.)
   function place(coach,ref,seconds){
     const j=coach.joints,x=T.MathUtils.clamp(seconds*ref.fps,0,ref.exact.length-1),i=Math.floor(x),t=x-i;
     const a=ref.exact[i],b=ref.exact[Math.min(ref.exact.length-1,i+1)],at=k=>V().fromArray(a[k]).lerp(V().fromArray(b[k]),t);
+    const dir=(from,to)=>at(to).sub(at(from)).normalize(),len=n=>j[n].position.length();
     const head=new T.Quaternion().fromArray(a.headTurn).slerp(new T.Quaternion().fromArray(b.headTurn),t);
-    const move=(name,target)=>{
-      const bone=j[name],parent=bone.parent===coach.root?V():coach.point(bone.parent);
-      bone.position.copy(target.sub(parent).applyQuaternion(coach.parentRotation(bone).invert()));coach.root.updateMatrixWorld(true);
+    // Turn a bone so the bone after it points the way the video shows, at most `limit` radians.
+    const bend=(name,child,want,limit)=>{
+      const from=coach.point(j[child]).sub(coach.point(j[name])).normalize(),full=new T.Quaternion().setFromUnitVectors(from,want.clone().normalize());
+      const angle=from.angleTo(want),turn=new T.Quaternion().slerp(full,Math.min(1,limit/Math.max(angle,1e-6)));
+      coach.orient(j[name],turn.multiply(coach.parentRotation(j[name]).multiply(j[name].quaternion)));coach.root.updateMatrixWorld(true);
     };
-    // Back curve: each back segment is turned toward the next traced point, then placed on it.
-    const aim=(name,child,to)=>{
-      const from=coach.point(j[child]).sub(coach.point(j[name])).normalize(),want=to.clone().sub(coach.point(j[name])).normalize();
-      coach.orient(j[name],new T.Quaternion().setFromUnitVectors(from,want).multiply(coach.parentRotation(j[name]).multiply(j[name].quaternion)));
-      move(child,to);
-    };
-    move('hips',at('hips'));move('spine',at('spine'));aim('spine','chest',at('chest'));
-    // The head sits at its traced place; the neck runs from it toward the top of the back.
-    // The traced head point is between the eyes, so put this fighter's eyes exactly there.
-    const eyes=j.head.children.filter(o=>o.userData.eye===true),mid=eyes.reduce((v,o)=>v.add(o.position),V()).divideScalar(eyes.length||1);
-    const top=at('head').sub(mid.applyQuaternion(head)),base=top.clone().add(at('neck').sub(top).setLength(.14));
-    aim('chest','neck',base);
-    coach.orient(j.neck,coach.parentRotation(j.neck).slerp(head,.5));move('head',top);coach.orient(j.head,head);
+    // Legs first: the lower ankle stands on the floor and the hips follow.
+    const reach=s=>dir('thigh'+s,'knee'+s).multiplyScalar(len('knee'+s)).addScaledVector(dir('knee'+s,'foot'+s),len('foot'+s));
+    j.hips.position.set(at('hips').x,.14-Math.min(reach('L').y,reach('R').y),0);coach.root.updateMatrixWorld(true);
+    // Back curve, then the head: the lean from the hips to the head is shared by the chest and the neck.
+    bend('spine','chest',dir('spine','chest'),.6);
+    bend('chest','neck',dir('chest','neck').add(dir('chest','head')),.6);
+    bend('neck','head',dir('neck','head'),.7);
+    // Chin tuck: upper back, neck and head curl forward, more as a punch reaches out, as in the video.
+    const out=Math.max(...['L','R'].map(s=>at('hand'+s).distanceTo(at('arm'+s))/at('elbow'+s).distanceTo(at('arm'+s))/2));
+    const curl=.3+.4*T.MathUtils.clamp((out-.65)/.3,0,1);
+    const ahead=V(0,0,1).applyQuaternion(head).setY(0).normalize(),axis=V(0,1,0).cross(ahead).normalize();
+    const nod=a=>new T.Quaternion().setFromAxisAngle(axis,a);
+    const turn=(name,a)=>{coach.orient(j[name],nod(a).multiply(coach.parentRotation(j[name]).multiply(j[name].quaternion)));coach.root.updateMatrixWorld(true);};
+    turn('chest',curl*.35);turn('neck',curl*.35);
+    coach.orient(j.head,nod(curl).multiply(head));coach.root.updateMatrixWorld(true);
     for(const s of ['L','R']){
-      // The shoulder blade goes with the shoulder, so the shoulder rounds and rises with the punch.
-      const before=coach.point(j['arm'+s]),after=at('arm'+s);
-      move('scapula'+s,coach.point(j['scapula'+s]).add(after.sub(before).multiplyScalar(.6)));
-    }
-    for(const s of ['L','R'])for(const name of ['thigh','knee','foot'])move(name+s,at(name+s));
-    // Arms keep their real length so the glove stays on the forearm; a longer reach comes from the shoulder.
-    for(const s of ['L','R']){
-      const reach=(j['elbow'+s].position.length()+j['hand'+s].position.length())*.995,hand=at('hand'+s),shoulder=at('arm'+s);
-      const gap=hand.clone().sub(shoulder),excess=gap.length()-reach;
-      if(excess>0)shoulder.addScaledVector(gap.normalize(),excess);
-      move('arm'+s,shoulder);
-      // Of all places a real-length elbow can be, take the one nearest the video's elbow as seen on screen.
-      const root=coach.point(j['arm'+s]),upper=j['elbow'+s].position.length(),lower=j['hand'+s].position.length();
-      const axis=hand.clone().sub(root),d=Math.min(axis.length(),(upper+lower)*.999);axis.normalize();
-      const along=(upper*upper-lower*lower+d*d)/(2*d),radius=Math.sqrt(Math.max(0,upper*upper-along*along));
-      const centre=root.clone().addScaledVector(axis,along),side=V(0,0,1).cross(axis).normalize(),other=axis.clone().cross(side),want=at('elbow'+s);
-      let best=null,score=Infinity;
-      for(let n=0;n<72;n++){
-        const a=n*Math.PI/36,p=centre.clone().addScaledVector(side,Math.cos(a)*radius).addScaledVector(other,Math.sin(a)*radius);
-        const miss=Math.hypot(p.x-want.x,p.y-want.y)+Math.abs(p.z-want.z)*.15;if(miss<score){score=miss;best=p;}
+      for(const [top,mid,end] of [['arm','elbow','hand'],['thigh','knee','foot']]){
+        const first=dir(top+s,mid+s),second=dir(mid+s,end+s),root=coach.point(j[top+s]);
+        const goal=root.addScaledVector(first,len(mid+s)).addScaledVector(second,len(end+s));
+        if(top==='thigh')goal.y=Math.max(.12,goal.y);
+        coach.solve(j[top+s],j[mid+s],j[end+s],goal,first.clone().sub(second));
       }
-      coach.solve(j['arm'+s],j['elbow'+s],j['hand'+s],hand,best.sub(root.lerp(hand,.5)));
-    }
-    for(const s of ['L','R']){
       const sole=at('sole'+s).normalize();
       coach.orient(j['foot'+s],new T.Quaternion().setFromEuler(new T.Euler(T.MathUtils.clamp(-Math.asin(sole.y),-.2,.8),Math.atan2(sole.x,sole.z),0,'YXZ')));
       const boot=j['foot'+s].userData.bootAnkle;
