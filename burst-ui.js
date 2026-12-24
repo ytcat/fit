@@ -55,9 +55,9 @@
    const m=match(),state=m&&!suspended()?m.burstState?.(actor()):null,v=view(state,{paused:!e.isPlaying,watch:!e.player?.enabled});
    if(tipAt!=null&&(!v||v.reason!=='ready'&&v.reason!=='paused'||m.time-tipAt>6))hideTip();
    if(tipAt!=null)tip.hidden=v.reason!=='ready';// kept through a pause, shown again on resume
-   const key=v?[v.reason,Math.round(v.fill*50),app.lang,v.icon,state.total].join('|'):'hidden';if(key===last)return v;last=key;
+   const key=v?[v.reason,Math.round(v.fill*50),app.lang,v.icon,state.total,!!e.player?.enabled].join('|'):'hidden';if(key===last)return v;last=key;
    button.hidden=!v;document.body.classList.toggle('burst-visible',!!v);if(!v){hideTip();return v;}
-   const words=w(),copy=details(state);button.dataset.state=v.reason;button.disabled=!v.enabled;button.style.setProperty('--burst-fill',v.fill.toFixed(3));
+   const words=w(),copy=details(state);button.dataset.state=v.reason;const canResume=v.reason==='paused'&&!!e.player?.enabled;button.disabled=!v.enabled&&!canResume;button.style.setProperty('--burst-fill',v.fill.toFixed(3));
    meter.innerHTML=ICONS[v.icon];caption.textContent=words[v.caption];
    button.setAttribute('aria-label',(v.enabled?words.ready:words.burst+' · '+words[v.caption]+(v.reason==='charging'?' '+Math.round(v.fill*100)+'%':''))+'. '+copy.label);button.title=copy.label;
    if(v.reason==='ready')showTip(m.time,state);if(!tip.hidden)placeTip();

@@ -238,7 +238,13 @@ function specialArt(invert,ready=true){
    }
    setPressed(h.node,false);if(!held.size&&holdTimer){clearInterval(holdTimer);holdTimer=null;}
   }
+  function releasePausedInputs(){
+   if(e.isPlaying&&!document.querySelector('dialog[open]'))return false;
+   if(held.size||dpadPointer!==null||fight()?.screenWalk||fight()?.screenStep)letGo();
+   return true;
+  }
   function repeat(){
+   if(releasePausedInputs())return;
    if(!shown){for(const c of [...held.keys()])release(c);return;}
    const b=busy(),now=performance.now();
    for(const [control,h] of held){
@@ -264,7 +270,7 @@ function specialArt(invert,ready=true){
    if(dir){setPressed(arrows[dir].b,true);act(dir);held.set(dir,{node:arrows[dir].b,pointerId:dpadPointer,at:performance.now()});if(!holdTimer)holdTimer=setInterval(repeat,50);}
   }
   dpad.addEventListener('pointerdown',ev=>{if(ev.button>0)return;ev.preventDefault();stop(ev);if(dpadPointer!==null&&dpadPointer!==ev.pointerId)dpadSet(null);/* GOTR-0053: a lost pointerup (iOS) must never lock the pad: a new touch always takes over */dpadPointer=ev.pointerId;try{dpad.setPointerCapture(ev.pointerId);}catch{/* optional */}dpadSet(dpadAt(ev));});
-  dpad.addEventListener('pointermove',ev=>{if(ev.pointerId!==dpadPointer)return;ev.preventDefault();dpadSet(dpadAt(ev));});
+  dpad.addEventListener('pointermove',ev=>{if(releasePausedInputs()||ev.pointerId!==dpadPointer)return;ev.preventDefault();dpadSet(dpadAt(ev));});
   const dpadUp=ev=>{if(ev.pointerId!==dpadPointer)return;dpadSet(null);dpadPointer=null;};
   for(const type of ['pointerup','pointercancel','lostpointercapture'])dpad.addEventListener(type,dpadUp);for(const type of ['pointerup','pointercancel'])document.addEventListener(type,dpadUp,true);
   dpad.addEventListener('contextmenu',ev=>ev.preventDefault());
@@ -443,6 +449,7 @@ function specialArt(invert,ready=true){
   }
   function paint(force=false){
    const on=visible();if(on!==shown)show(on);if(!on)return;
+   releasePausedInputs();
    const p=player(),t=w(),now=performance.now(),speed=e.targetMode==='speed',split=splitPunches(e.targetMode),bout=!!fight();
    put(pad,'data-split',String(split));
    const tactileBurst=split&&bout;put(burstDeck,'data-placement',tactileBurst?'between':'away');

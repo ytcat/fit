@@ -10,13 +10,15 @@ async function test({step='buy_heavy_bag',id=step,available=true,open=false,chan
 }
 (async()=>{
  let r=await test({available:false});assert.equal(r.ret,true);assert.equal(r.calls.panel.length,1);assert.equal(r.calls.open.length,0);
- r=await test({available:false,step:'docks_fight'});assert.equal(r.ret,false);assert.equal(r.calls.panel.length,0);
+ r=await test({available:false,step:'docks_fight'});assert.equal(r.ret,true);assert.equal(r.calls.panel.length,1);assert.equal(r.calls.open.length,0);
+ r=await test({available:false,step:'advanced_training'});assert.equal(r.ret,false);assert.equal(r.calls.panel.length,0);
  r=await test({step:'market_robber',id:'buy_heavy_bag'});assert.equal(r.ret,false);
  r=await test({});assert.equal(r.calls.panel.length,1);assert.equal(r.calls.arrive.length,0);
  r=await test({open:true});assert.equal(r.calls.open.length,1);assert.equal(r.calls.panel.length,0);assert.equal(r.calls.arrive.length,0);
  r=await test({changeProfile:true});assert.equal(r.calls.panel.length,0);assert.equal(r.calls.arrive.length,0);
  for(const step of ['fair_kai','fair_back_gym']){r=await test({step});assert.equal(r.calls.panel.length,1);assert.equal(r.calls.arrive.length,0)}
  r=await test({step:'bag_drill',paid:true});assert.equal(r.calls.open.length,0);assert.equal(r.calls.arrive.length,0);
- r=await test({step:'docks_fight'});assert.equal(r.calls.arrive.length,1);assert.equal(r.calls.before.length,1);
- console.log('PASS 10 exact route cases: unavailable/success/failure/stale profile, existing fair and paid-bag, unrelated route preserved');
+ r=await test({step:'docks_fight'});assert.equal(r.calls.panel.length,1);assert.equal(r.calls.arrive.length,0);assert.equal(r.calls.before.length,0);
+ r=await test({step:'advanced_training'});assert.equal(r.calls.arrive.length,1);assert.equal(r.calls.before.length,1);
+ console.log('PASS 12 exact route cases: unavailable/success/failure/stale profile, existing fair and paid-bag, unrelated route preserved');
 })().catch(e=>{console.error(e);process.exitCode=1})

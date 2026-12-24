@@ -1,0 +1,36 @@
+'use strict';
+const fs=require('node:fs'), assert=require('node:assert/strict');
+const source=fs.readFileSync(process.argv[2]||require('node:path').join(__dirname,'..','modes-menu.js'),'utf8');
+const extract=s=>{let a=s.indexOf("  let round ="),b=s.indexOf("  function paint()",a);let again=s.split("\n").find(l=>l.includes("line.querySelector('.gm-round-again').onclick ="));assert.ok(a>=0&&b>a&&again);return s.slice(a,b)+"\nline=document.line;\n"+again+"\nreturn {onRound, paintRound, clearRound:typeof clearRound==='function'?clearRound:null};"};
+const setup=s=>{
+ let nodes={};let line={hidden:true,dataset:{},style:{},querySelector(k){return nodes[k]??={textContent:"",hidden:false}}};
+ let e={career:{active:null},targetMode:"heavy",animTime:10,player:{enabled:true}};
+ let profile="p1", modal=false, clicks=0;let g={activity:true,modalTab:null,store:{current:()=>({id:profile})}};
+ let doc={line,getElementById:id=>id==="stageContainer"?{getBoundingClientRect:()=>({left:0,right:393,top:0,height:852})}:id==="startTraining"?{click:()=>{clicks++}}:null,querySelector:()=>modal?{}:null,querySelectorAll:()=>[]};
+ let t=new Function("window","document","app","g","setTimeout",`const lang=()=>'en', eng=()=>app, rg=()=>g, edgeOn=()=>true, fill=(t,v)=>t.replace(/\\{(\\w+)\\}/g,(_,k)=>v[k]??''), RC={en:{round:'{n}-second round',left:'{s} s left',play:'Play',stop:'Stop',mitts:'Mitts',auto:'Auto',rope:'Keep skipping',stopped:'Round stopped',over:'Round over',hits:'{n} clean hits',jumps:'{n} jumps',again:'Again'}};const root={querySelectorAll:()=>[]},paint=()=>{};${extract(s)}` )({},doc,e,g,()=>{});
+ const start=(id="a",mode=e.targetMode,owner=profile)=>{e.career.active={id,mode,profileId:owner,duration:15,seconds:5};t.onRound({detail:{phase:"start",sessionId:id,profileId:owner,mode,duration:15}});};
+ const finish=(id="a",mode=e.targetMode,owner=profile,hits=7,reason="stop")=>{t.onRound({detail:{phase:"end",sessionId:id,profileId:owner,mode,reason,hits}});t.paintRound();};
+ const stop=(id="a",mode=e.targetMode,owner=profile,hits=7,reason="stop")=>{e.career.active=null;finish(id,mode,owner,hits,reason)};
+ const state=()=>({hidden:line.hidden,phase:line.dataset.phase,sub:nodes[".gm-round-sub"]?.textContent,again:nodes[".gm-round-again"]?.hidden===false,clicks});
+ return {t,e,g,start,finish,stop,state,clear(){t.clearRound?.()},select(mode){e.targetMode=mode;t.clearRound?.()},profile(p){profile=p},modal(on){modal=on;t.paintRound()},again(){nodes[".gm-round-again"].onclick()}};
+};
+const cases=(s)=>{
+ const r={};let q=setup(s);q.start();q.stop();r.normal=q.state();q.again();r.again=q.state();
+ q=setup(s);q.start();q.stop();q.select("none");q.t.paintRound();r.station=q.state();
+ q=setup(s);q.start();q.e.career.active=null;q.t.paintRound();q.select("none");q.finish("a","heavy","p1");r.lateStation=q.state();
+ q=setup(s);q.start();q.stop();q.g.activity=false;q.clear();q.t.paintRound();q.g.activity=true;q.t.paintRound();r.home=q.state();
+ q=setup(s);q.start();q.e.career.active=null;q.t.paintRound();q.g.activity=false;q.clear();q.g.activity=true;q.finish();r.lateHome=q.state();
+ q=setup(s);q.start();q.stop();q.profile("p2");q.t.paintRound();r.newProfile=q.state();
+ q=setup(s);q.start();q.e.career.active=null;q.t.paintRound();q.profile("p2");q.t.paintRound();q.finish("a","heavy","p1");r.lateProfile=q.state();
+ q=setup(s);q.start();q.e.career.active=null;q.t.paintRound();q.start("b");q.stop("b","heavy","p1",3);q.finish("a","heavy","p1",7);r.outOfOrder=q.state();
+ q=setup(s);q.start();q.e.career.active=null;q.t.paintRound();q.finish();r.goodDelayed=q.state();
+ q=setup(s);q.start();q.stop();q.modal(true);r.tempHidden=q.state();q.modal(false);r.tempRestored=q.state();
+ q=setup(s);q.start();q.stop();q.e.animTime=22.1;q.t.paintRound();r.expired=q.state();
+ return r;
+};
+const r=cases(source);console.log(JSON.stringify(r,null,2));
+assert.equal(r.normal.hidden,false);assert.equal(r.normal.sub,'7 clean hits');assert.equal(r.again.clicks,1);
+assert.equal(r.station.hidden,true);assert.equal(r.lateStation.hidden,true);assert.equal(r.home.hidden,true);assert.equal(r.lateHome.hidden,true);
+assert.equal(r.newProfile.hidden,true);assert.equal(r.lateProfile.hidden,true);assert.equal(r.outOfOrder.sub,'3 clean hits');assert.equal(r.outOfOrder.hidden,false);
+assert.equal(r.goodDelayed.hidden,false);assert.equal(r.tempHidden.hidden,true);assert.equal(r.tempRestored.hidden,false);assert.equal(r.expired.hidden,true);
+console.log('PASS current station/profile/session reward ownership, temporary modal and Again');

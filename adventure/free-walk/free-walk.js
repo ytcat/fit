@@ -1599,6 +1599,23 @@
     }
     R.back.hidden = fairStory(R) || !R.opts.summary && !(R.arrived && (!R.ticket || R.opts.fromGymFight) && !R.launched && R.story && R.destination === R.story);
     if (R.arrived) { R.dist.textContent = t('arrived'); R.arrow.hidden = true; return; }
+    // The fair exhibition has a collidable fabric wall and only one entrance.
+    // Near the tent, the old straight-line arrow can point straight through that wall.
+    const fairNav=window.FreeWalkNav;
+    if(fairStory(R)&&!R.fairAccepted&&straight<14&&fairNav&&!fairNav.visible(town.grid,R.s,at)){
+      let g=R.fairDoorRoute&&fairNav.guide(town.grid,R.fairDoorRoute,R.s);
+      if((!g?.next||g.off>3)&&ms-(R.fairDoorRouteAt??-10000)>1000){
+        R.fairDoorRouteAt=ms;
+        const planner=R.cityPlan||=(fairNav.planner(R.maze?R.maze.routeGrid(town.grid,C.grid):town.grid,town.roads));
+        R.fairDoorRoute=planner.find(R.s,at,{snap:0});
+        g=R.fairDoorRoute&&fairNav.guide(town.grid,R.fairDoorRoute,R.s);
+      }
+      if(g?.next&&fairNav.visible(town.grid,R.s,g.next)){
+        R.dist.textContent=t('metres',{n:Math.max(1,Math.round(g.remaining))});
+        arrowTo(R,g.next);
+      }else{arrowTo(R,null);R.dist.textContent=t('noRoute');}
+      return;
+    }
     // the streets' route (the map's own street router, the same one that draws the Adventure route dots)
     const S = town.S;
     if (!R.route || ms - R.routeAt > 1500 || Math.hypot(R.routeFrom.x - R.s.x, R.routeFrom.z - R.s.z) > 6) {

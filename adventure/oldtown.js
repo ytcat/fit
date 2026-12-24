@@ -591,6 +591,7 @@
     if (!w || w.step !== id) return false;
     if (!F.available?.()) {
       if(id==='buy_heavy_bag'){showFairWalkRetry(F,id,rg()?.store.current()?.id);return true;}
+      if(id==='docks_fight'){showFairWalkRetry(F,id,rg()?.store.current()?.id);return true;}
       return false;
     }
     if (needsWalkFilm(id)) {
@@ -600,7 +601,7 @@
       S.play(film,{onDone:result=>{
         if(result?.replaced || !profile || rg()?.store.current()?.id!==profile || F.storyWalk()?.step!==id) return;
         mark(film);
-        startStoryWalk(id);
+        if(id==='docks_fight')walkGate(id);else startStoryWalk(id);
       }});
       return true;
     }
@@ -619,16 +620,18 @@
     retry.type=menu.type='button';
     const close=()=>{dlg.close?.();dlg.remove();};
     menu.onclick=()=>{close();window.gotrBoot?.adventure?.(null);
-      if(id==='buy_heavy_bag')void window.GameMainMenu?.returnToMainMenu?.();
+      if(id==='buy_heavy_bag'||id==='docks_fight')void window.GameMainMenu?.returnToMainMenu?.();
       else rg()?.home?.();
     };
     retry.onclick=async()=>{
       if(rg()?.store.current()?.id!==profile || F.storyWalk?.()?.step!==id){close();return;}
       retry.disabled=menu.disabled=true;
       let ok=false;try{
-        if(id==='buy_heavy_bag'&&!F.available?.())await window.app?.engine?.ensureTrainingBoxer?.();
-        if(rg()?.store.current()?.id===profile&&F.storyWalk()?.step===id)
-          ok=!!await F.open({walk:id,quality:'low'});
+        if((id==='buy_heavy_bag'||id==='docks_fight')&&!F.available?.())await window.app?.engine?.ensureTrainingBoxer?.();
+        if(rg()?.store.current()?.id===profile&&F.storyWalk()?.step===id){
+          if(id==='docks_fight'&&needsWalkFilm(id)&&F.available?.()){close();walkGate(id);return;}
+          if(id!=='docks_fight'||F.available?.())ok=!!await F.open({walk:id,quality:'low'});
+        }
       }catch(error){console.warn('retry story walk',error);}
       if(ok || rg()?.store.current()?.id!==profile){close();return;}
       retry.disabled=menu.disabled=false;
@@ -649,6 +652,7 @@
       // Keep the trip to Otto (and the existing exhibition routes) retryable.
       if(id==='fair_kai' || id==='fair_back_gym'){showFairWalkRetry(F,id,profile);return;}
       if(id==='buy_heavy_bag'){showFairWalkRetry(F,id,profile);return;}
+      if(id==='docks_fight'){showFairWalkRetry(F,id,profile);return;}
       try { F.arrive?.(id); } catch { /* the save of the walk is optional */ }
       before(gameCtx(), id, { walked: true });
     };
