@@ -119,9 +119,17 @@
 
   function strip(r) {
     const root = document.createElement('div'); root.className = 'adv-goal'; root.id = 'advGoal'; root.dir = document.documentElement.dir || 'ltr'; root.setAttribute('role', 'status');
-    const txt = document.createElement('span'), bar = document.createElement('span'), fillBar = document.createElement('i'), quit = document.createElement('button');
-    txt.className = 'adv-goal-text'; bar.className = 'adv-goal-bar'; bar.append(fillBar); quit.type = 'button'; quit.className = 'adv-goal-quit'; quit.textContent = '×';
-    quit.setAttribute('aria-label', W().quit); quit.title = W().quit; quit.onclick = () => abort();
+    const txt = document.createElement('span'), bar = document.createElement('span'), fillBar = document.createElement('i');
+    txt.className = 'adv-goal-text'; bar.className = 'adv-goal-bar'; bar.append(fillBar);
+    // As in a live story bout, the story training objective is a status label,
+    // not a one-touch abort that sends the player away from the current venue.
+    // Standalone legacy/optional drills retain their deliberate exit control.
+    const storyTraining = r.def.kind === 'training' && !!SF()?.find(r.id);
+    const quit = storyTraining ? null : document.createElement('button');
+    if (quit) {
+      quit.type = 'button'; quit.className = 'adv-goal-quit'; quit.textContent = '×';
+      quit.setAttribute('aria-label', W().quit); quit.title = W().quit; quit.onclick = () => abort();
+    } else root.classList.add('adv-goal-no-quit');
     let count;
     if (r.def.kind === 'training') {
       root.dataset.layout = 'training';
@@ -130,7 +138,7 @@
       progress.className = 'adv-training-progress';
       count = document.createElement('bdi'); count.className = 'adv-training-count'; count.dir = 'ltr';
       txt.dir = 'auto';
-      progress.append(count, bar); root.append(txt, progress, quit);
+      progress.append(count, bar); root.append(txt, progress); if (quit) root.append(quit);
     } else root.append(txt, bar, quit);
     const dev=devSkipButton(r.id,{ctx:r.ctx,allowed:()=>run===r&&!r.ended&&!r.fightDone});if(dev){dev.classList.add('sf-dev-live');root.append(dev);}
     (window.app?.engine?.stage || document.body).append(root); r.ui = { root, txt, count, fillBar, quit };
@@ -185,8 +193,7 @@
       if (r.ui.txt.textContent !== goal) r.ui.txt.textContent = goal;
       if (r.ui.root.lang !== lang()) {
         r.ui.root.lang = lang();
-        r.ui.quit.title = W().quit;
-        r.ui.quit.setAttribute('aria-label', W().quit);
+        if (r.ui.quit) { r.ui.quit.title = W().quit; r.ui.quit.setAttribute('aria-label', W().quit); }
       }
       r.ui.count.textContent = progress;
     } else r.ui.txt.textContent = `${goal} · ${progress}`;
@@ -239,7 +246,7 @@
       if (run && !run.ended) try { tickRun(frame, dt); } catch (x) { console.warn('adventure', x); }
       return out;
     };
-    const pl = e.player; if (pl && typeof pl.press === 'function' && !pl.advStepHook) { pl.advStepHook = true; const orig = pl.press; pl.press = function (id, ...a) { const ok = orig.call(this, id, ...a); if (ok && run && !run.ended && run.caller && playerOn()) { run.caller.input(window.CallCore.moveOf(String(id))); paintCalls(); } if (ok && run && !run.ended && run.def.steps && /^step/.test(String(id))) { run.value++; paintStrip(); } return ok; }; }
+    const pl = e.player; if (pl && typeof pl.press === 'function' && !pl.advStepHook) { pl.advStepHook = true; const orig = pl.press; pl.press = function (id, ...a) { const ok = orig.call(this, id, ...a); if (ok && run && !run.ended && run.caller && playerOn()) { if (run.id === 'night_bag') run.caller.input(window.CallCore.moveOf(String(id)), window.CallCore.bagOrder?.(pl, e.speed)); else run.caller.input(window.CallCore.moveOf(String(id))); paintCalls(); } if (ok && run && !run.ended && run.def.steps && /^step/.test(String(id))) { run.value++; paintStrip(); } return ok; }; }
     const prevFight = c.onFight; c.onFight = function (view) {
       const out = prevFight.call(this, view);
       if (run && !run.ended && (run.def.kind === 'fight' || run.def.kind === 'boss' || run.def.kind === 'story_fight') && view === run.view && view.match?.result) try { Promise.resolve(fightDone(view)).catch(x=>console.warn('adventure',x)); } catch (x) { console.warn('adventure', x); }
@@ -509,7 +516,9 @@
   function beat(o) {
     closeBeat();
     const gym = o.inGym || o.inShop ? mk('dialog',o.inShop ? 'sf-gym-result sf-otto-counter' : 'sf-gym-result') : null;
-    if (gym && (o.gymPrompt || o.firstBrickResult || o.docksPrompt || o.marketPrompt)) gym.classList.add('sf-gym-clean-hud');
+    // Every modal story beat owns the screen, including retry/results and
+    // the shop counter. A prior training HUD must not show through it.
+    if (gym) gym.classList.add('sf-gym-clean-hud');
     if (gym && o.docksPrompt) gym.classList.add('sf-docks-prompt');
     if (gym && o.marketPrompt) gym.dataset.marketPrompt = 'true';
     if (gym && o.gymPrompt) gym.dataset.gymPrompt = o.gymPrompt;
@@ -579,7 +588,11 @@
   });
   function walkGate(id) {
     const F = FWalk(), w = F?.storyWalk?.(), film = walkFilms[id], S = window.StoryScenes;
-    if (!w || w.step !== id || !F.available?.()) return false;
+    if (!w || w.step !== id) return false;
+    if (!F.available?.()) {
+      if(id==='buy_heavy_bag'){showWalkRetry(F,id,rg()?.store.current()?.id);return true;}
+      return false;
+    }
     if (needsWalkFilm(id)) {
       if (S.playing === film) return true;
       const profile = rg()?.store.current()?.id;
@@ -593,7 +606,7 @@
     }
     return startStoryWalk(id);
   }
-  function showFairWalkRetry(F, id, profile) {
+  function showWalkRetry(F, id, profile) {
     if (document.querySelector('dialog.sf-fair-walk-retry[open]')) return;
     const copy = T(L('The city could not open. Retry the walk or return to the main menu.',
       'לא הצלחנו לפתוח את העיר. אפשר לנסות שוב או לחזור לתפריט הראשי.',
@@ -605,11 +618,18 @@
     dlg.dir='ltr'; dlg.lang=lang(); dlg.setAttribute('aria-label',label);
     retry.type=menu.type='button';
     const close=()=>{dlg.close?.();dlg.remove();};
-    menu.onclick=()=>{close();window.gotrBoot?.adventure?.(null);rg()?.home?.();};
+    menu.onclick=()=>{close();window.gotrBoot?.adventure?.(null);
+      if(id==='buy_heavy_bag')void window.GameMainMenu?.returnToMainMenu?.();
+      else rg()?.home?.();
+    };
     retry.onclick=async()=>{
       if(rg()?.store.current()?.id!==profile || F.storyWalk?.()?.step!==id){close();return;}
       retry.disabled=menu.disabled=true;
-      let ok=false;try{ok=!!await F.open({walk:id,quality:'low'});}catch(error){console.warn('retry fair walk',error);}
+      let ok=false;try{
+        if(id==='buy_heavy_bag'&&!F.available?.())await window.app?.engine?.ensureTrainingBoxer?.();
+        if(rg()?.store.current()?.id===profile&&F.storyWalk()?.step===id)
+          ok=!!await F.open({walk:id,quality:'low'});
+      }catch(error){console.warn('retry story walk',error);}
       if(ok || rg()?.store.current()?.id!==profile){close();return;}
       retry.disabled=menu.disabled=false;
     };
@@ -625,8 +645,9 @@
     const profile = rg()?.store.current()?.id;
     const direct = () => {
       if (!profile || rg()?.store.current()?.id!==profile || F.storyWalk?.()?.step!==id) return;
-      // A failed town renderer never silently completes the exhibition. Keep its active map route retryable.
-      if(id==='fair_kai' || id==='fair_back_gym'){showFairWalkRetry(F,id,profile);return;}
+      // Do not pretend an unwalked route arrived when the city renderer failed.
+      // Keep the trip to Otto (and the existing exhibition routes) retryable.
+      if(id==='buy_heavy_bag' || id==='fair_kai' || id==='fair_back_gym'){showWalkRetry(F,id,profile);return;}
       try { F.arrive?.(id); } catch { /* the save of the walk is optional */ }
       before(gameCtx(), id, { walked: true });
     };
@@ -986,7 +1007,7 @@
     const again = d?.after && SF().doneOf(g, s) && S && (S.sceneIds || []).includes(d.after) ? [[T(L('Watch the scene ▶', 'לצפות בסצנה ◀', 'Смотреть сцену ▶')), () => { rg()?.close?.(); S.play(d.after, { onDone: () => openMap(CH[chapterOfId(id)]?.pin) }); }]] : [];
     // Gym briefings can appear over a still-mounted arena. Their dialog,
     // not the previous arena's pads, owns the input until the briefing closes.
-    const gymPrompt = (['first_brick','night_bag','clean_gym','bag_drill','fight_prep'].includes(id)||rematchPrelude) && !FWalk()?.playing &&
+    const gymPrompt = (['first_brick','clean_gym','bag_drill'].includes(id)||rematchPrelude||(s.chapter===1&&d?.kind==='training')) && !FWalk()?.playing &&
       beatHost() === window.app?.engine?.stage ? id : null;
     const docksPrompt = id==='docks_fight'&&!FWalk()?.playing;
     const marketPrompt = marketPrelude && !sc && !FWalk()?.playing;

@@ -42,7 +42,7 @@
 #stageContainer .sp-challenge-clock{display:flex;align-items:center;gap:6px;margin-top:5px;font:700 10px/1 monospace;color:#ffe2a5}
 #stageContainer .sp-challenge-track{display:block;flex:1;height:4px;overflow:hidden;border-radius:100px;background:#ffdc7734}
 #stageContainer .sp-challenge-bar{display:block;width:100%;height:100%;transform-origin:left center;background:#ffc75c}
-#stageContainer .sp-challenge[data-presentation=feedback][data-has-sequence=false]{width:max-content;max-width:calc(100% - 24px)}
+/* Outcome text uses the same readable, touch-transparent width as the challenge. */
 #stageContainer .sp-challenge-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #fighterPad [data-sp-cue=true]{outline:2px solid var(--fp-c,#ffe0a2);outline-offset:2px;box-shadow:0 0 14px var(--fp-c,#ffe0a2)!important}
 @media (max-height:480px) and (orientation:landscape){

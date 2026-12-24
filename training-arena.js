@@ -583,7 +583,7 @@
         this.impactPulse[key]={time,amount:pressure,contact:entry};
         if(receiver!=='speed')this.recoil[actor].impulse(V(0,0,Math.min(.7,closing*.065)));
        }
-       contacts.push({actor,side,receiver,move:spec.move,direction:velocity.clone().normalize().toArray(),kind:entry.kind,closingSpeed:closing,impulse:transferred,point:entry.point.toArray(),normal:entry.normal.toArray(),penetration:Math.max(0,current.penetration)});
+       contacts.push({actor,side,receiver,move:spec.move,direction:velocity.clone().normalize().toArray(),kind:entry.kind,closingSpeed:closing,impulse:transferred,point:entry.point.toArray(),normal:entry.normal.toArray(),penetration:Math.max(0,current.penetration),...(receiver==='heavy'&&actor==='lion'&&manual?{bagActionId:manual.index}:{})});
       }
      }
      const pulse=this.impactPulse[key];
