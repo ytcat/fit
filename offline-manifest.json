@@ -430,8 +430,6 @@
     "./adventure/minigames/dodge.js?v=20261225X9",
     "./assets/minigames/dodge-moves.json?v=20261225X5",
     "./assets/minigames/dodge-arms.json?v=20261225X9",
-    "./assets/minigames/dodge-king-arms.json?v=20261225X9",
-    "./assets/models/cast/dash/hi/league.glb?v=20261225X5",
-    "./assets/models/cast/dash/rig.json?v=20261225X5"
+    "./assets/minigames/dodge-king-arms.json?v=20261225X9"
   ]
 }

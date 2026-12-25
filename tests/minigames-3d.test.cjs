@@ -6,7 +6,7 @@ const S = require('./fake-screen.cjs')(), wait = ms => new Promise(r => setTimeo
   assert.deepEqual(A.ids, ['port_chase', 'last_round']); for (const id of A.ids) assert.ok(SS.gameIds.includes(id), id + ' is played by StoryScenes'); assert.equal(SS.playing, null);
   // every file it asks for is there, and the offline pack holds the code with the same mark
   const files = [...src.matchAll(/'(\.\/(?:adventure|assets)\/[^'`$]+\.\w+)(\?v=\w+)?'/g)]; assert.ok(files.length > 15); for (const [, f] of files) assert.ok(fs.existsSync(path.join(root, f)), f);
-  for (const k of ['raccoon/hi/street', 'king/hi/league', 'dash/hi/league']) assert.ok(fs.existsSync(path.join(root, 'assets/models/cast', k + '.glb')), k);
+  for (const k of ['raccoon/hi/street', 'king/hi/league']) assert.ok(fs.existsSync(path.join(root, 'assets/models/cast', k + '.glb')), k);
   const urls = JSON.parse(read('offline-manifest.json')).urls; for (const [, f, v] of files) if (f.endsWith('.js')) assert.ok(urls.includes(f + v), f + v);
   // stars: the step keeps its old measure, so old saves stay valid; hits decide
   const score = Function('return ' + src.match(/score: (s => \(\{[^}]+\}\))/)[1])(), stars = (hit, downs) => P.starsFor('whistle_chase', score({ hit, downs }).value);
