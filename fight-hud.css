@@ -59,6 +59,19 @@
 #fightHud .fight-hud-num{unicode-bidi:isolate}
 #fightHud .fight-hud-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
+/* Live range guidance must never squeeze the round number out of the clock
+   strip. In standalone Play only, let the complete guidance flow to a second
+   line when the four primary readouts need the width. Ordinary clock strips
+   (Watch, break, story bouts) retain their original layout. */
+#fightHud[data-standalone=true]:has(.fight-hud-range){flex-wrap:wrap;justify-content:center;row-gap:2px}
+#fightHud[data-standalone=true]:has(.fight-hud-range) .fight-hud-phase{flex:none}
+#fightHud[data-standalone=true] .fight-hud-range{flex:0 0 auto;box-sizing:border-box;max-width:calc(100% - .55em);white-space:normal;text-align:center;overflow-wrap:anywhere}
+@media(max-width:360px),(max-height:560px) and (min-width:600px) and (max-width:680px){
+ #fightHud[data-standalone=true]:has(.fight-hud-range){padding-inline:6px;column-gap:4px}
+ #fightHud[data-standalone=true]:has(.fight-hud-range) .fight-hud-score[data-corner=red]{padding-inline-end:5px}
+ #fightHud[data-standalone=true]:has(.fight-hud-range) .fight-hud-score[data-corner=blue]{padding-inline-start:5px}
+}
+
 /* Wide screens: larger type and bars; the Moves / Combos / Defence switch sits at 100px there. */
 @media(min-width:801px) and (min-height:561px){
  #fightHealth{--fh-name:14px;--fh-num:12px;--fh-bar:12px;--fh-badge:32px;--fh-pad:14px;top:10px;gap:0 10px}

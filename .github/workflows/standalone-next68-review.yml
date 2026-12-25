@@ -1,0 +1,76 @@
+name: Standalone input, scoring, audio and layout review
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - index.html
+      - fight-arena.js
+      - career-drills.js
+      - game-shell.js
+      - fight-ui.js
+      - fight-hud.css
+      - adventure/adventure.css
+      - tests/browser-fight-released-step.cjs
+      - tests/browser-mitt-control-mode.cjs
+      - tests/browser-shop-action-owner.cjs
+      - tests/audio-effort-cooldown-source-native.cjs
+      - tests/browser-fight-range-clock-layout.cjs
+      - tests/browser-atlas-caption-edge.cjs
+      - .github/workflows/standalone-next68-review.yml
+permissions:
+  contents: read
+jobs:
+  repair:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [footwork, mitts, shop, effort, range, atlas]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 6b62a4c00e02d9754d75ae578c50ae663ce453a8
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install pinned browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/repair-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/repair-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/repair-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Run exact released baseline and staged repair
+        run: |
+          cd candidate
+          case "${{ matrix.lane }}" in
+            footwork)
+              node tests/fight-released-step-source.cjs ../baseline ../baseline/fight-arena.js baseline
+              node tests/fight-released-step-source.cjs . ./fight-arena.js
+              node tests/browser-fight-released-step.cjs ../baseline baseline
+              node tests/browser-fight-released-step.cjs . candidate ;;
+            mitts)
+              node tests/mitt-control-mode-source.cjs ../baseline baseline
+              node tests/mitt-control-mode-source.cjs . candidate
+              node tests/browser-mitt-control-mode.cjs ../baseline baseline
+              node tests/browser-mitt-control-mode.cjs . candidate ;;
+            shop)
+              node tests/shop-action-owner-source.cjs ../baseline .
+              node tests/browser-shop-action-owner.cjs ../baseline baseline
+              node tests/browser-shop-action-owner.cjs . candidate ;;
+            effort)
+              node tests/audio-effort-cooldown-source-native.cjs ../baseline . --native ;;
+            range)
+              node tests/browser-fight-range-clock-layout.cjs ../baseline baseline
+              node tests/browser-fight-range-clock-layout.cjs . candidate ;;
+            atlas)
+              node tests/browser-atlas-caption-edge.cjs ../baseline baseline
+              node tests/browser-atlas-caption-edge.cjs . candidate ;;
+          esac
