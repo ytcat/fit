@@ -83,4 +83,5 @@ Claude adds one line per task: date, what was done, branch@SHA, the checks run, 
   - The four Bruno tests pass on the branch; the full suite has not been run on it.
 - **2026-11-25** — GOTR-0128, GOTR-0130 and GOTR-0131 fixed (now in v1.99). GOTR-0129 WIP. The owner paused development.
 
+- **2026-12-25, Chapter 1 city:** first finished street on `review/chapter1-city` (not merged, public game unchanged). See [checkpoint](checkpoints/chapter1-city.md).
 - **2026-12-09, Docks GOTR-0170:** Codex isolated the Docks slice of [PR #145](https://github.com/ytcat/fit/pull/145) on released 2.22.34. The next DEV candidate keeps the atlas scoped to active Docks sets and uses procedural workers when it fails. See [integration handoff](checkpoints/dock-crew.md). Other Claude changes were not included.

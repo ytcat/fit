@@ -32,7 +32,7 @@
   const SOLID = name => name === 'solid' || name === 'ground' || name === 'lit' || name === 'containers' || name.startsWith('facade ');
   const solidMesh = o => o.isMesh && (SOLID(o.name) || o.userData.fwSolid === true); // the map's solid batches and the story sets' walls and floors
   const TRUNK = { trees: .45, pines: .42, palms: .32, lamps: .2, bushes: .6, umbrellas: .22 }; // metres per unit instance scale
-  const MAX_CARS = 12, MAX_WALKERS = 10;
+  const MAX_CARS = 12, MAX_WALKERS = 10, NEAR_CARS = 5;
   const rng = seed => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
   // Partition only the walking renderer's large static vegetation batches.
@@ -460,24 +460,37 @@
     let cityBus=null;
     if(art?.bus?.scene&&art?.movingBusFar?.scene&&curveRoutes)
       try{cityBus=window.FreeWalkBus?.skin?.(art.bus,art.movingBusFar)||null;cityBus?.attach(scene);}catch(e){console.warn('free walk bus',e);}
+    const MAX_PARKED = 6;
     const carSrc = map.meshes.cars, cars = [], R = rng(1234);
     let manualCars=false;
-    const carMesh = carSrc ? new T.InstancedMesh(carSrc.geometry, carSrc.material, MAX_CARS) : null; // the map's own car, shared geometry
-    if (carMesh) { carMesh.name = 'street cars'; carMesh.frustumCulled = false; for (let i = 0; i < MAX_CARS; i++) carMesh.setColorAt(i, new T.Color(1, 1, 1)); carMesh.count = 0; scene.add(carMesh); } // colours first: the colour buffer is sized by the count
-    const palette = GlorylandMap.PAL.car.map(h => new T.Color(h).convertSRGBToLinear()), M4 = new T.Matrix4(), Q = new T.Quaternion(), E3 = new T.Euler(), P3 = new T.Vector3(), SC = new T.Vector3(S, S, S);
-    const detail = [];
+    let farCar = null; art?.movingHatchbackFar?.scene?.traverse(o => { if (o.isMesh) farCar = o; }); // the real car's own light copy; the map's plain car only where it is missing
+    const farMat = farCar && own(new T.MeshStandardMaterial({ vertexColors: true, roughness: .36, metalness: .12, envMapIntensity: 1.2 })), farGeo = farCar && own(farCar.geometry.clone().applyMatrix4(new T.Matrix4().makeRotationY(-Math.PI / 2)));
+    const carMesh = carSrc ? new T.InstancedMesh(farGeo || carSrc.geometry, farMat || carSrc.material, MAX_CARS + MAX_PARKED) : null; // the map's own car, shared geometry
+    if (carMesh) { carMesh.name = 'street cars'; carMesh.frustumCulled = false; for (let i = 0; i < MAX_CARS + MAX_PARKED; i++) carMesh.setColorAt(i, new T.Color(1, 1, 1)); carMesh.count = 0; scene.add(carMesh); } // colours first: the colour buffer is sized by the count
+    const palette = ['#e9dfc8', '#a8402f', '#2f6470', '#d7a441', '#6f8a6a', '#2b3a55', '#c9d3d2', '#8b5a3c'].map(h => new T.Color(h).convertSRGBToLinear()), M4 = new T.Matrix4(), Q = new T.Quaternion(), E3 = new T.Euler(), P3 = new T.Vector3(), SC = new T.Vector3(S, S, S), SHADE1 = new T.Vector3(1, 1, 1);
+    const detail = [], parkedCars = () => scene.userData.parkedCars || []; // cars left at the kerb by a dressed street: solid, never driven
+    let carShade = null;
+    // dust on the sills and wheel arches, a deeper shine on the paint above it
+    const SHINE = `
+ { vec3 cr = (vec4(reflect(normalize(-vViewPosition), normal), 0.) * viewMatrix).xyz; float up = cr.y, fr = .05 + .95 * pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 4.); float hz = up + .05 * sin(cr.x * 9.) + .03 * sin(cr.z * 21. + cr.x * 5.);
+ vec3 sky = mix(vec3(1., .86, .68), vec3(.42, .60, .86), smoothstep(.12, .75, up)), town = vec3(.20, .15, .11) * (.7 + .5 * step(.0, sin(cr.x * 14. + cr.z * 11.))), world = mix(vec3(.13, .105, .085), mix(town, sky, smoothstep(.16, .24, hz)), smoothstep(-.03, .02, up)); totalEmissiveRadiance += world * carLight * fr * SHINE_K; }`; // what the paint and the glass mirror: road, a row of houses, sky
+    const carLight = { value: 1 }, shine = (sh, k) => { sh.uniforms.carLight = carLight; sh.fragmentShader = 'uniform float carLight;\n' + sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + SHINE.replace('SHINE_K', k)); };
+    const carGlass = m => { m.onBeforeCompile = sh => shine(sh, '(.9) + world * carLight * .16'); m.customProgramCacheKey = () => 'car-glass'; return m; };
+    const roadDust = m => { m.roughness = .34; m.clearcoat = .75; m.clearcoatRoughness = .08; m.envMapIntensity = 1.3; m.onBeforeCompile = sh => { shine(sh, '.8 * (1. - carDust)'); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCarP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCarP = position;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCarP; float carN(vec3 p){ return .5 + .25 * sin(p.x * 7.1 + sin(p.y * 9.) * 1.3 + p.z * 5.) + .25 * sin(p.x * 17.3 + p.z * 13.1 + sin(p.x * 5.) * 2.); } float carDust;').replace('#include <color_fragment>', '#include <color_fragment>\nif (abs(vCarP.z) > .93 && vCarP.y > .94 && vCarP.x > .35 && vCarP.x < .85) diffuseColor.rgb = vec3(.022); carDust = (1. - smoothstep(.22, .62, vCarP.y + .16 * carN(vCarP))) * .55; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.20, .165, .13), carDust);').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .85, carDust);'); }; m.customProgramCacheKey = () => 'car-dust'; return m; };
     const hatchback = art?.movingHatchback;
     if (hatchback?.scene && carMesh) {
-      const group = new T.Group(); group.name = 'detailed moving traffic'; scene.add(group);
+      const group = new T.Group(); group.name = 'detailed moving traffic'; scene.add(group); carLight.value = hour === 'night' ? .10 : hour === 'evening' ? .38 : 1;
       for (const part of window.CityAssets.staticCar(hatchback)) {
         const paint = part.material.name === 'Deep vermilion pearl';
-        const material = paint ? own(part.material.clone()) : part.material;
-        if (paint) material.color.setRGB(1, 1, 1);
-        const mesh = new T.InstancedMesh(part.geometry, material, 2);
-        if (paint) for (let i = 0; i < 2; i++) mesh.setColorAt(i, new T.Color(1, 1, 1));
+        const glass = /glazing/i.test(part.material.name), material = paint || glass ? own(part.material.clone()) : part.material; if (glass) carGlass(material);
+        if (paint) roadDust(material).color.setRGB(1, 1, 1);
+        const mesh = new T.InstancedMesh(part.geometry, material, NEAR_CARS); mesh.castShadow = tier !== 'low' && /pearl|polymer|glazing|rubber/i.test(part.material.name);
+        if (paint) for (let i = 0; i < NEAR_CARS; i++) mesh.setColorAt(i, new T.Color(1, 1, 1));
         mesh.count = 0; mesh.frustumCulled = false;
         group.add(mesh); detail.push({ mesh, paint });
       }
+      // the dark that gathers under a car, which the sun's shadow alone does not give
+      carShade = new T.InstancedMesh(own(new T.PlaneGeometry(2.5, 4.9).rotateX(-Math.PI / 2)), own(new T.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, vertexShader: 'varying vec2 q; void main(){ q = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 q; void main(){ vec2 a = smoothstep(vec2(1.), vec2(.52, .66), abs(q)); gl_FragColor = vec4(.02, .016, .014, a.x * a.y * .80); }' })), NEAR_CARS); carShade.name = 'car shade'; carShade.count = 0; carShade.frustumCulled = false; carShade.renderOrder = 1; group.add(carShade);
     }
     // The authored bonnet points along +X. Match the lane's +Z heading; the body fits the existing 4.2 × 2 m footprint.
     const detailPose = new T.Matrix4().makeRotationY(-Math.PI / 2), metres = new T.Vector3(1, 1, 1);
@@ -596,7 +609,7 @@
       if(cityBus&&busRetry<=0&&cars.length<MAX_CARS&&!cars.some(c=>c.kind==='bus')){
         const b=spawnBus(p.x,p.z);if(b)cars.push(b);busRetry=3;
       }
-      while (cars.length < MAX_CARS) { const c = spawnCar(p.x, p.z, cars.length < 4 ? 25 : 60, 170); if (!c) break; cars.push(c); }
+      while (cars.length < MAX_CARS) { const c = spawnCar(p.x, p.z, cars.length < 7 ? 25 : 60, cars.length < 7 ? 110 : 170); if (!c) break; cars.push(c); }
       }
       for (const c of cars) {
         if(c.arc){advanceArc(c,dt,p);continue;}
@@ -609,6 +622,7 @@
             ahead=centreDistance;leader=o;
           }
         }
+        for (const o of scene.userData?.crossers || []) { const ox = o.x - q.x, oz = o.z - q.z, u = ox * q.ux + oz * q.uz; if (u > 0 && u < 30 && Math.abs(ox * q.rx + oz * q.rz) < size.halfWidth + 1.7 && u - 1.2 < ahead) { ahead = u - 1.2; leader = null; } } // people crossing a dressed street
         // the person in lane coordinates of this street; near a crossing also anyone just in front of the bonnet
         const dx = p.x - q.sx, dz = p.z - q.sz, local = { u: dx * q.ux + dz * q.uz, v: dx * q.rx + dz * q.rz - q.off };
         const fx = p.x - q.x, fz = p.z - q.z, front = fx * q.ux + fz * q.uz, side = Math.abs(fx * q.rx + fz * q.rz);
@@ -674,16 +688,19 @@
         c.x = q.x; c.z = q.z; c.ry = q.ry; c.ux = q.ux; c.uz = q.uz;
         c.distance = Math.hypot(c.x - p.x, c.z - p.z);
       }
-      const near = detail.length ? cars.filter(c => !(cityBus&&c.kind==='bus') && c.distance <= (c.detailed ? 52 : 42))
-        .sort((a, b) => a.distance - b.distance).slice(0, 2) : [];
+      const parked = parkedCars(); for (const c of parked) c.distance = Math.hypot(c.x - p.x, c.z - p.z);
+      const shown = parked.length ? cars.concat(parked.slice(0, MAX_PARKED)) : cars;
+      const near = detail.length ? shown.filter(c => !(cityBus&&c.kind==='bus') && c.distance <= (c.detailed ? 74 : 62))
+        .sort((a, b) => a.distance - b.distance).slice(0, NEAR_CARS) : [];
       let stockCount = 0, detailCount = 0;
       cityBus?.begin();
-      for (const c of cars) {
+      for (const c of shown) {
         c.detailed = near.includes(c);
         const y = grid.allowed(c.x, c.z) ? grid.height(c.x, c.z) : landY;
         if(cityBus&&c.kind==='bus'){cityBus.place(c,carPose(c),y,dt);continue;}
-        M4.compose(P3.set(c.x, y, c.z), Q.setFromEuler(E3.set(0, c.ry, 0)), c.detailed ? metres : SC);
+        M4.compose(P3.set(c.x, y, c.z), Q.setFromEuler(E3.set(0, c.ry, 0)), c.detailed || farGeo ? SHADE1 : SC);
         if (c.detailed) {
+          carShade?.setMatrixAt(detailCount, M4.compose(P3.set(c.x, y + .025, c.z), Q, SHADE1)); M4.compose(P3.set(c.x, y, c.z), Q, metres);
           M4.multiply(detailPose);
           for (const { mesh, paint } of detail) {
             mesh.setMatrixAt(detailCount, M4);
@@ -695,6 +712,7 @@
         }
       }
       carMesh.count = stockCount; carMesh.instanceMatrix.needsUpdate = true; carMesh.instanceColor.needsUpdate = true;
+      if (carShade) { carShade.count = detailCount; carShade.instanceMatrix.needsUpdate = true; }
       for (const { mesh } of detail) {
         mesh.count = detailCount; mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -702,7 +720,7 @@
     }
     // a stopped (or moving) car is solid for the person
     function blocked(x, z) {
-      for (const c of cars) { if (c.x === undefined) continue; const dx = x - c.x, dz = z - c.z, u = dx * c.ux + dz * c.uz, v = dx * -c.uz + dz * c.ux; if (C.carHits({ kind: c.kind, s: 0 }, u, v, .3)) return true; }
+      for (const c of scene.userData.parkedCars ? cars.concat(scene.userData.parkedCars) : cars) { if (c.x === undefined) continue; const dx = x - c.x, dz = z - c.z, u = dx * c.ux + dz * c.uz, v = dx * -c.uz + dz * c.ux; if (C.carHits({ kind: c.kind, s: 0 }, u, v, .3)) return true; }
       return false;
     }
 
@@ -788,8 +806,10 @@
     // the realistic town people (town-crew.js: one camera-facing card each) where loaded, else the modelled walkers
     // (every kind of passer-by but the stall keepers; the pool holds MAX_WALKERS of them - one picture each in GPU memory - taken
     // from a different place in the list each visit, each a little taller or shorter, broader or narrower: TownCrew.vary)
-    const TC = tier !== 'low' && window.TownCrew?.complete ? window.TownCrew : null, TOWN = TC ? TC.cast.filter(w => w !== 'shopkeep' && w !== 'seller') : [];
-    if (TC) { const o = Math.floor(Math.random() * TOWN.length); for (let k = 0; k < Math.min(MAX_WALKERS, TOWN.length); k++) { const who = TOWN[(o + k) % TOWN.length], m = TC.person(who, {...TC.vary(who,k),lazy:true}); m.visible = false; scene.add(m); pool.push(m); } }
+    const TF = tier !== 'low' && window.TownFolk?.ready ? window.TownFolk : null;
+    const TC = !TF && tier !== 'low' && window.TownCrew?.complete ? window.TownCrew : null, TOWN = TC ? TC.cast.filter(w => w !== 'shopkeep' && w !== 'seller') : [];
+    if (TF) { const o = Math.floor(Math.random() * 14); for (let k = 0; k < 11; k++) { const m = TF.person((o + k * 3) % 14); if (!m) break; if (hour === 'evening' || hour === 'night') window.CityFinish?.lamplight(m.userData.townFolk.b.material); m.visible = false; scene.add(m); pool.push(m); } } // real bodies (town-folk.js)
+    else if (TC) { const o = Math.floor(Math.random() * TOWN.length); for (let k = 0; k < Math.min(MAX_WALKERS, TOWN.length); k++) { const who = TOWN[(o + k) % TOWN.length], m = TC.person(who, {...TC.vary(who,k),lazy:true}); m.visible = false; scene.add(m); pool.push(m); } }
     else if (SL?.walker) for (let k = 0; k < MAX_WALKERS; k++) {
       const look = looks[k % Math.max(1, looks.length)] || {};
       const m = SL.civilianWalker ? SL.civilianWalker(look) : SL.walker({ ...look, bag: k % 3 === 0 ? look.bag : null });
@@ -815,16 +835,28 @@
       if (!pool.length) return null; const m = pool.splice(Math.floor(R() * pool.length), 1)[0]; m.visible = true; m.userData.townVisible?.(true);
       return { m, loop, d, v: (.95 + R() * .45) * (R() < .5 ? 1 : -1), ph: R(), wait: 0 };
     }
+    // people of town-folk.js: now and then one stops, looks round or at a window, and greets the lion when he comes close
+    function folkPace(w, near, dt) {
+      w.next = (w.next ?? 5 + R() * 12) - dt; if (w.next < 0 && !w.rest) { w.rest = 2.5 + R() * 4; w.next = 9 + R() * 16; w.act = 'stand'; }
+      if (near && !w.met) { w.met = true; if (R() < .6) { w.rest = 2.4; w.act = 'wave'; w.hi = 0; } }
+      if (w.rest) { w.rest = Math.max(0, w.rest - dt); if (!w.rest) w.act = null; }
+      w.pace = (w.pace ?? 1) + ((w.rest ? 0 : 1) - (w.pace ?? 1)) * Math.min(1, dt * 5); return w.pace < .02 ? 0 : w.pace;
+    }
+    function folkStep(w, moved, near, p, dt) {
+      const d = Math.hypot(p.x - w.x, p.z - w.z); if (d > 14) w.met = false; w.hi = (w.hi || 0) + dt; w.gait = (w.gait || 0) + moved / TF.stride(w.m);
+      const e = scene.userData.eye, c = e ? Math.hypot(e.x - w.x, e.z - w.z) : 99; w.m.visible = !(c < 3.6 && c < Math.hypot(e.x - p.x, e.z - p.z) - 2); // nobody's head in front of the lens
+      TF.light(w.m, d > 11); TF.look(w.m, d < 6 ? p.x : null, p.z); TF.pose(w.m, w.pace > .25 ? 'walk' : w.act || 'stand', w.pace > .25 ? w.gait : w.hi, dt);
+    }
     function updateWalkers(dt, p) {
       for (let i = walkers.length - 1; i >= 0; i--) { const w = walkers[i]; if (Math.hypot(w.x - p.x, w.z - p.z) > 95) { w.m.visible = false; w.m.userData.townVisible?.(false); pool.push(w.m); walkers.splice(i, 1); } }
-      if (walkers.length < (opts.quality === 'low' ? 6 : MAX_WALKERS) && pool.length) { const w = spawnWalker(p, walkers.length < 3 ? 8 : 30, 80); if (w) walkers.push(w); }
+      if (walkers.length < (opts.quality === 'low' ? 6 : MAX_WALKERS) && pool.length) { const w = spawnWalker(p, walkers.length < 6 ? 8 : 26, 70); if (w) walkers.push(w); }
       for (const w of walkers) {
         // a walker meeting the player steps aside (to the side away from the player) and slows; nobody blocks anybody
         const at0 = loopAt(w.loop, w.d), dir = Math.sign(w.v), fx = Math.sin(at0.ry) * dir, fz = Math.cos(at0.ry) * dir;
         const px = p.x - at0.x, pz = p.z - at0.z, along = px * fx + pz * fz, across = px * fz - pz * fx, near = Math.hypot(px, pz) < 2.4 && along > -.6;
         const want = near ? (across > 0 ? -.85 : .85) : 0;
         const prior=w.side||0,side=prior+(want-prior)*Math.min(1,dt*4);
-        const v=w.v*(near?.55:1), d=w.d+v*dt;
+        const v=w.v*(near?.55:1)*(TF?folkPace(w,near,dt):1), d=w.d+v*dt;
         const q=loopAt(w.loop,d), qf=[Math.sin(q.ry)*dir,Math.cos(q.ry)*dir];
         const from=[w.x??at0.x,w.z??at0.z];
         let next=null,offset=0,advance=true;
@@ -853,7 +885,8 @@
         const turn=Math.atan2(Math.sin(ry-(w.ry??ry)),Math.cos(ry-(w.ry??ry)));
         w.ry=(w.ry??ry)+turn*Math.min(1,dt*9);
         w.m.rotation.y=w.ry;
-        if(w.m.userData.townCrew)TC.walkPose(w.m,w.ph,moved>1e-6);else SL.walkPose(w.m,w.ph,moved>1e-6?1:0);
+        if(w.m.userData.townFolk)folkStep(w,moved,near,p,dt);
+        else if(w.m.userData.townCrew)TC.walkPose(w.m,w.ph,moved>1e-6);else SL.walkPose(w.m,w.ph,moved>1e-6?1:0);
       }
     }
     /* ---- pigeons: small flocks pecking on open pavement near the player; they burst up and away when the player comes close
@@ -977,13 +1010,16 @@
       })().finally(() => { const w = warming; setTimeout(() => { if (warming === w) warming = null; }, 0); });
       return warming;
     }
+    // surfaces, sky and light of the whole town, and the lived-in things of the finished streets (city-finish.js, street-dressing.js)
+    let finish = null, street = null;
+    if (tier !== 'low') { try { finish = window.CityFinish?.apply({ scene, grid }, { time: hour }) || null; street = TF ? window.StreetDressing?.build({ scene, grid }, 'bruno', { time: hour }) || null : null; } catch (x) { console.warn('city finish', x); } }
     if (!opts.defer) ms.warm = warm();
     mark('total');
     function update(dt, p, camera) {
       time += dt;
       if(!manualCars)updateCars(dt,p); updateWalkers(dt, p); updateBirds(dt, p);
       shoreAngler?.update(p,time);
-      near0.x = p.x; near0.z = p.z;
+      near0.x = p.x; near0.z = p.z; finish?.update(dt, camera); street?.update(dt, p, camera);
       containerDetail?.update(p);
       map.harbor?.update(p);
       map.prepareGalleryArt?.(p, renderer);
@@ -1020,12 +1056,13 @@
       ms.resumed = Math.round(performance.now() - t0); if (!defer) ms.warm = warm(); ms.resumeTotal = Math.round(performance.now() - t0);
     }
     function dispose() {
-      for (const m of [...pool, ...walkers.map(w => w.m)]) { scene.remove(m); if (m.userData.townCrew) { m.userData.dispose(); continue; } m.geometry.dispose(); m.material.dispose(); m.skeleton?.dispose?.(); } walkers.length = 0; pool.length = 0;
+      for (const m of [...pool, ...walkers.map(w => w.m)]) { scene.remove(m); if (m.userData.townCrew || m.userData.townFolk) { m.userData.dispose(); continue; } m.geometry.dispose(); m.material.dispose(); m.skeleton?.dispose?.(); } walkers.length = 0; pool.length = 0;
       cityBus?.remove(scene);
       if (carMesh) { scene.remove(carMesh); carMesh.dispose?.(); }
       scene.remove(scene.getObjectByName('detailed moving traffic'));
       for (const { mesh } of detail) { mesh.dispose?.(); mesh.geometry.dispose(); }
       for (const m of [bodyM, ...wingM]) if (m) { scene.remove(m); m.dispose?.(); }
+      try { street?.dispose(); finish?.dispose(); } catch (x) { console.warn('city finish dispose', x); }
       try { look?.dispose(); } catch (x) { console.warn('walk look dispose', x); }
       try { dress?.dispose(); } catch (x) { console.warn('walk dressing dispose', x); }
       try { places3d?.dispose(); } catch (x) { console.warn('walk sets dispose', x); }
@@ -1083,7 +1120,7 @@
     const key = tier === 'low' ? 'low' : 'high';
     let entry = preparation.get(key);
     if (!entry || (entry.settledAt && performance.now() - entry.settledAt > 20000)) {
-      entry = { ready: window.FreeWalkSets.prepare(ms, key), settledAt: 0 };
+      entry = { ready: Promise.all([window.FreeWalkSets.prepare(ms, key), key === 'low' ? null : Promise.race([window.TownFolk?.load({ renderer: window.app?.engine?.renderer }), new Promise(r => setTimeout(r, ms))])]).then(a => a[0]), settledAt: 0 };
       preparation.set(key, entry);
       const status = entry;
       status.ready.finally(() => { status.settledAt = performance.now(); });

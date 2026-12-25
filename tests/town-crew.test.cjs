@@ -35,7 +35,7 @@ assert.equal(T.complete, shipped.length === T.cast.length, 'complete only with e
 for (const w of shipped) {
   const b = fs.readFileSync(path.join(root, 'assets/town-crew', w + '.webp'));
   assert.equal(b.toString('ascii', 0, 4), 'RIFF'); assert.equal(b.toString('ascii', 8, 12), 'WEBP');
-  const [x, y] = sizeOf(b); assert.ok(x === 128 * T.cols && y === 256 * T.rows, w + ' atlas ' + x + 'x' + y);
+  const [x, y] = sizeOf(b); assert.ok(x === 96 * T.cols && y === 192 * T.rows, w + ' atlas ' + x + 'x' + y);
   assert.ok(b.length < 600e3, w + ' ' + b.length + ' bytes'); bytes += b.length; hashes.add(require('node:crypto').createHash('md5').update(b).digest('hex'));
 }
 assert.equal(hashes.size, shipped.length, 'every person has their own picture');

@@ -1,7 +1,7 @@
 /* Town crew: the realistic town people (business people, a mother, children, teenagers, a skater, a street cleaner, a
  * builder, a police officer, a hyena crook, a shop keeper, a market seller, a grandmother, and in other builds: a fat father, a
- * plump woman, a tall skinny man, a muscular boxer, a short stout worker, an old grey grandfather), made like the Docks crew
- * (dock-crew.js): each is a sculpted, textured Blender model, rigged and rendered standing and in an 8-frame walk from 5
+ * plump woman, a tall skinny man, a muscular boxer, a short stout worker, an old grey grandfather), drawn from the free
+ * bodies of town-folk.js (tools/town-crew/draw_cards.js): each is rendered standing and in an 8-frame walk from 5
  * directions (front, 45, 90, 135 deg, back; the other side's 3 are drawn mirrored) into one picture per person
  * (assets/town-crew/<who>.webp, 8 x 6 cells of 1:2, the feet on the bottom edge of each cell).
  * In the game a person is ONE upright card (2 triangles) that turns to face the camera. It shows the view from the side the
@@ -16,17 +16,17 @@
   const THREE = typeof window !== 'undefined' && window.THREE || (typeof global !== 'undefined' && global.THREE);
   // who -> [animal, role, height in metres, build (default 'average')]
   const CAST = {
-    suit: ['terrier', 'business', 1.78], officecat: ['cat', 'business', 1.7], mom: ['hare', 'parent', 1.72],
-    kid: ['raccoon', 'child', 1.2, 'small'], girl: ['fox', 'child', 1.15, 'small'], teen: ['fox', 'teen', 1.74], skater: ['otter', 'teen', 1.72],
-    cleaner: ['bear', 'worker', 1.86], builder: ['beaver', 'worker', 1.8], cop: ['shepherd', 'police', 1.84],
-    hyena: ['hyena', 'crook', 1.8], shopkeep: ['cat', 'shop', 1.72], seller: ['bear', 'market', 1.84], granny: ['goat', 'elder', 1.62, 'old'],
+    suit: ['raccoon', 'business', 1.78], officecat: ['jackal', 'business', 1.7], mom: ['fox', 'parent', 1.72],
+    kid: ['fox', 'child', 1.2, 'small'], girl: ['fox', 'child', 1.15, 'small'], teen: ['fox', 'teen', 1.74], skater: ['raccoon', 'teen', 1.72],
+    cleaner: ['raccoon', 'worker', 1.86], builder: ['raccoon', 'worker', 1.8], cop: ['hyena', 'police', 1.84],
+    hyena: ['raccoon', 'crook', 1.8], shopkeep: ['hyena', 'shop', 1.72], seller: ['hyena', 'market', 1.84], granny: ['fox', 'elder', 1.62, 'old'],
     // builds (owner 2026-12-09: "different sizes, smaller, taller, fat, skinny, muscular, old and gray")
-    dad: ['pig', 'parent', 1.76, 'fat'], lanky: ['greyhound', 'business', 1.94, 'skinny'], boxer: ['boxer', 'athlete', 1.84, 'muscular'],
-    grandpa: ['wolf', 'elder', 1.68, 'old'], badger: ['badger', 'worker', 1.52, 'stout'], ewe: ['sheep', 'parent', 1.66, 'fat'],
+    dad: ['raccoon', 'parent', 1.76, 'fat'], lanky: ['hyena', 'business', 1.94, 'skinny'], boxer: ['jackal', 'athlete', 1.84, 'muscular'],
+    grandpa: ['hyena', 'elder', 1.68, 'old'], badger: ['raccoon', 'worker', 1.52, 'stout'], ewe: ['fox', 'parent', 1.66, 'fat'],
   };
-  const NAMES = Object.keys(CAST), POSES = 9, DIRS = 5, COLS = 8, ROWS = 6, ASPECT = .5, SPAN = 2.1 / 2.0; // cell height / model height
+  const NAMES = Object.keys(CAST), POSES = 9, DIRS = 5, COLS = 8, ROWS = 6, ASPECT = .5, SPAN = 1.16; // cell height / model height
   const BASE = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src.replace(/[^/]*$/, '') : './';
-  const VER = '20261209TOWN', url = who => BASE + 'assets/town-crew/' + who + '.webp?v=' + VER;
+  const VER = '20261225CITY', url = who => BASE + 'assets/town-crew/' + who + '.webp?v=' + VER;
 
   const vertex = `
     #include <common>

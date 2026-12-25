@@ -29,6 +29,7 @@
   const PLACE_IDS = ['oldtown', 'market', 'docks', 'downtown', 'neon', 'dome', 'hill', 'tech', 'fair', 'cove', 'fort'];
   // GOTR-0122 (owner: "It has to be zoom out"): a wide chase view, behind and above the Fighter, showing the street round him
   const PITCH = .6, DIST = 11.5, FOV = 50, YAW0 = .24, ZOOM_MIN = .55, ZOOM_MAX = 1.45;
+  const STREET_PITCH = .27; // a walk opens at eye level: the street's depth, the houses and the sky are in the picture (the look stick still moves it)
   const PITCH_UP = -.22, PITCH_DOWN = 1.02, PITCH_ORBIT_MIN = .018;
   // Enterable venues share one oblique, non-orbiting camera. Per-venue
   // zoom limits frame the room or nearby corridors, never an entire maze.
@@ -401,7 +402,7 @@
     game()?.close?.();
     const cityQuality = opts.quality === 'low' || lowTier() ? 'low' : 'high';
     window.FreeWalkTown?.prepare?.(4000, null, cityQuality); // warm only the models this city tier can draw
-    const R = run = { closed: false, opts, e, plan, walk, profile: id, time: plan.time, zoom: 1, zoomTarget: 1, yaw: YAW0, keys: new Set(), analog: [0, 0], poseT: 0, last: { save: 0, hud: -1, guide: -1 }, perf: { n: 0, sum: 0, max: 0, calls: 0, tris: 0 }, destination: walk ? walk.to : plan.target, story: walk ? walk.to : plan.target, arrived: false };
+    const R = run = { closed: false, opts, e, plan, walk, profile: id, time: plan.time, zoom: 1, zoomTarget: 1, yaw: YAW0, pitchTarget: STREET_PITCH, keys: new Set(), analog: [0, 0], poseT: 0, last: { save: 0, hud: -1, guide: -1 }, perf: { n: 0, sum: 0, max: 0, calls: 0, tris: 0 }, destination: walk ? walk.to : plan.target, story: walk ? walk.to : plan.target, arrived: false };
     R.wasPlaying = e.isPlaying; e.isPlaying = false;
     R.footstep = side => {
       if (run!==R || R.closed || R.lost || R.busy || R.opts.arrivalReplay || R.pavilionView || R.maze?.active) return;
@@ -1472,7 +1473,8 @@
     R.camera.position.set(x + Math.sin(yaw) * cp * D, y + Math.sin(pitch) * D, z + Math.cos(yaw) * cp * D);
     const sky = orbitPitch - target, lens = R.skyTilt ?? 0;
     R.skyTilt = snap ? sky : lens + (sky - lens) * (1 - Math.exp(-dt * 10));
-    R.camera.lookAt(x, y + .2 + Math.tan(R.skyTilt) * D, z);
+    const street = Math.max(0, Math.min(1, (PITCH - pitch) / (PITCH - STREET_PITCH))) * 1.15; // at eye level the picture holds more houses and sky, less road
+    R.camera.lookAt(x, y + .2 + street + Math.tan(R.skyTilt) * D, z);
   }
   // Only a real arrival or the explicit gym-door story action can consume this ticket.
   function launchTicket(R, how = 'quest') {

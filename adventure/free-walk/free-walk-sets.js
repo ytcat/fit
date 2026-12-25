@@ -23,9 +23,10 @@
 (() => {
   'use strict';
   const S = 3, DOCK_LITTER_BIN = [6.4, .85];
-  const PUBLIC_ART = ['harborGull', 'ferrisWheel', 'bus', 'movingBusFar', 'movingHatchback', 'oldParkFountain', 'oldParkBroad', 'oldParkUpright'];
+  const PUBLIC_ART = ['harborGull', 'ferrisWheel', 'bus', 'movingBusFar', 'movingHatchback', 'movingHatchbackFar', 'oldParkFountain', 'oldParkBroad', 'oldParkUpright'];
   const MODELS = ['oldtown', 'station', 'hazelStall', 'props', 'marketProps', 'dockProps', 'stopProps'];
   const LOW_MODELS = MODELS.filter(name => name !== 'oldtown' && name !== 'station');
+  let roomsBehindGlass = false;
   const modelNames = tier => tier === 'low' ? LOW_MODELS : MODELS;
   // the films' sign words (dream-sets.js, market-sets.js, the map's SIGN_TEXT) in the player's language
   const WORDS = {
@@ -159,7 +160,7 @@
     Sets.register('walk_gym', c => {
       const { PAL, C, P, M, S: B, box, cyl, house, sign, lamp, bin, planter, bollard, tree, shade, joints } = c, X = extras(c), FZ = 9.5;
       // pavement: the block's pavement widened by 0.85 m over the road (to 13.6) with a kerb, slabs with joints up to the houses
-      box(B, 0, -.152, 13.175, 28.5, .162, .85, '#c3bfb6'); box(B, 0, -.18, 13.48, 28.5, .19, .24, '#b9b4aa'); box(B, 0, -.151, 13.75, 28.5, .006, .3, '#4c5463');
+      box(B, 0, -.152, 13.175, 28.5, .162, .85, '#c3bfb6'); box(B, 0, -.18, 13.48, 28.5, .19, .24, '#b9b4aa'); box(B, 0, -.151, 13.75, 28.5, .006, .3, '#6d6253');
       for (const s of [-1, 1]) box(B, s * 14.13, -.18, 13.18, .24, .19, .85, '#b9b4aa');
       box(B, 0, 0, 11.6, 28.5, .01, 4.0, '#c3bfb6'); box(B, -9.5, 0, 7.75, 6.5, .01, 3.5, '#c3bfb6');
       joints(-14, 14, FZ + .1, 13.5); joints(-12.6, -6.4, 6.1, FZ);
@@ -178,8 +179,8 @@
       board(c, X.lang, "BRUNO'S GYM", gx + .55, 3.38, gz + .2, 3.3, .82); sign('gym', gx - 1.7, 3.38, gz + .2, 1.1, .82);
       window.KaiCampaign?.mount(c,'training',gx+3.76,2.90,FZ+.098,1.38,1.035,0,X.lang);
       box(B, gx - 3.4, 3.0, gz + .64, .05, .05, .9, '#2f3640'); box(B, gx - 3.4, 2.3, gz + .96, .06, .62, .7, '#0d1118'); sign('gym', gx - 3.365, 2.6, gz + .96, .66, .46, Math.PI / 2); sign('gym', gx - 3.435, 2.6, gz + .96, .66, .46, -Math.PI / 2);
-      for (const side of [-1, 1]) c.displayBay(gx + side * 2.9, .32, gz + .16, 1.7, 1.7, 'gym', .30);
-      for (const side of [-1, 1]) c.displayBay(gx + side * 4.75, .32, gz + .16, 1.5, 1.7, 'gym', .30);
+      if (!roomsBehindGlass) for (const side of [-1, 1]) c.displayBay(gx + side * 2.9, .32, gz + .16, 1.7, 1.7, 'gym', .30); // with shop-windows.js the gym itself is seen through the front
+      if (!roomsBehindGlass) for (const side of [-1, 1]) c.displayBay(gx + side * 4.75, .32, gz + .16, 1.5, 1.7, 'gym', .30);
       shade(gx + 3.3, gz + .9, 1.9, .8); if (!c.prop('Bench', gx + 3.3, 0, gz + .86)) { box(B, gx + 3.3, .4, gz + .8, 1.6, .06, .4, '#9a7350'); for (const d of [-.7, .7]) box(B, gx + 3.3 + d, 0, gz + .8, .06, .4, .36, '#3d4654'); }
       planter(gx - 2.2, gz + .9); planter(gx + 2.0, gz + .9);
       // east: an Old Town brick house (the opening film's model), a garden wall behind it; west: the bus stop before a plaster house
@@ -595,6 +596,7 @@
   /** Builds the story places into the walk scene. */
   function build({ map, scene, renderer, time = 'morning', lang = 'en', tier = 'high' } = {}) {
     const Sets = window.StorySets; if (!Sets || !window.GlorylandMap?.kit || !register()) return null;
+    roomsBehindGlass = tier !== 'low' && !!window.ShopWindows;
     const city = window.CityAssets?.cached ? window.CityAssets.cached(modelNames(tier)) : {};
     if (tier === 'low') { city.oldtown = null; city.station = null; } // the light path: generated houses and stop (the films' fallback pieces)
     for (const g of Object.values(city)) if (g?.scene) prepModel(g, renderer);

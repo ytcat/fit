@@ -27,7 +27,9 @@ urls+=['./assets/brand/first-menu-option-3.png?v=20261212plainhome1']
 urls+=['./assets/brand/menu-lion-owner-poster.jpg','./assets/brand/menu-lion-owner-fallback.webp']
 # The Docks crew atlas (dock-crew.js): same URL as the page requests.
 urls+=['./assets/dock-crew/crew.webp?v=20261209FLOW']
-urls+=['./'+str(p.relative_to(root))+'?v=20261209TOWN' for p in sorted((root/'assets/town-crew').glob('*.webp'))]
+urls+=['./'+str(p.relative_to(root))+('?v=20261209TOWN' if p.name.startswith('crowd-') else '?v=20261225CITY') for p in sorted((root/'assets/town-crew').glob('*.webp'))]
+# The people of the walk town as bodies (town-folk.js): same URL as the page requests.
+urls+=['./assets/town-folk/folk.json?v=20261225']
 # The approved Blender notebook remains available during offline play.
 urls+=['./'+str(p.relative_to(root))+('?v=22238father1' if p.name.startswith('father-letter-') else '?v=22237book3' if p.name.startswith(('notebook-cover-', 'notebook-hinge-', 'notebook-icon-')) else '?v=22237book2') for p in sorted((root/'assets/adventure/journal').glob('*.webp'))]
 urls=list(dict.fromkeys(urls))

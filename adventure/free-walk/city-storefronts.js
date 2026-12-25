@@ -186,7 +186,7 @@
       }
     }
     function facadeDetails(f,key){
-      const {root,w,d}=f, tr=builder(root,false,false), sash='#c6b795', faces=key==='tv'?[-1.55,.62]:[-1.85,.88];
+      const {root,w,d}=f, tr=builder(root,false,false), sash='#c6b795', faces=key==='tv'?(tier==='low'?[-1.55,.62]:[]):[-1.85,.88];
       for(let i=0;i<(key==='records'?0:faces.length);i++) {
         const x=faces[i], y=4.30+(i%2*.09), z=.21;
         tr.box(x,y,z-.08,.98,1.25,.25,key==='tv'?'#30343e':'#40333a');

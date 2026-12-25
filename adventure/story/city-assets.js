@@ -21,7 +21,8 @@
  * The GPU copies are disposed when the set is disposed; the parsed models stay cached for a replay. */
 (() => {
   const FILES = {
-    movingHatchback: './assets/vehicles/northline-review/northline-5-static-mobile.glb',
+    movingHatchback: './assets/vehicles/town/hatchback-light.glb',
+    movingHatchbackFar: './assets/vehicles/town/hatchback-far.glb', // the same car for the distance: one mesh, colours in its points
     harborcranefar: './assets/street/city-review/harbor-v2/crane-far.glb',
     harborcranemid: './assets/street/city-review/harbor-v2/crane-mid.glb',
     harborcranenear: './assets/street/city-review/harbor-v2/crane-near.glb',

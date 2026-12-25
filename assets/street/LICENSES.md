@@ -27,3 +27,10 @@ The broadleaf tree, its four textures and its three-bone breeze animation are or
 ## `ch01-market/`
 
 Hazel's fruit stall and textures are original project artwork. The editable source and build instructions are on the [city art branch](https://github.com/ytcat/fit/tree/cf31ccd5435c1f5c99d6d81127b40d9fac103b9e/assets/street/ch01-market). Wood color and roughness and the fruit skin normals were generated with NumPy and Pillow. The lettering uses Blender's bundled font. The game uses the exported GLB.
+
+## Walk town finish: `assets/town-folk/`, `assets/vehicles/town/`, `assets/town-crew/` (2026-12-25)
+
+- **People** (`assets/town-folk/folk.json`, and the 20 redrawn cards in `assets/town-crew/`): bodies from MakeHuman's CC0 base mesh, with heads, fur, clothes and movement made for this project. The cards are pictures of these same bodies, drawn by `tools/town-crew/draw_cards.js`. They replace the earlier generated pictures. `crowd-a.webp`, `crowd-b.webp` and `assets/dock-crew/crew.webp` are still the earlier ones and are to be replaced before a wide release.
+- **Cars** (`hatchback-light.glb`, `hatchback-far.glb`): this project's own Blender hatchback with fewer triangles. No real maker's badge or design.
+- **Ground, walls, sky, shop windows, trees, cafe and street furniture** (`adventure/free-walk/city-finish.js`, `shop-windows.js`, `street-dressing.js`): drawn or shaped by code in this repository. No photo, texture or model was downloaded.
+- Build-time tools, not shipped: meshoptimizer (MIT) and glTF Transform (MIT).
