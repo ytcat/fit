@@ -76,10 +76,10 @@ const snap=()=>({target:e.targetMode,arenaMode:arena.mode,cached:!!arena.models.
  await returnHome();assert.equal(arena.models.speed,undefined);assert.equal(built,3);
  // Explicit reselection (the ordinary Training entry's returnToGym action) restores the chosen target again.
  arena.setTarget(e.targetMode);assert.equal(arena.mode,'speed');assert.equal(built,4);assert.equal(e.coach,switched);
- // An already inactive speed is released as before; the selected heavy bag is not demounted.
+ // An already inactive speed is released as before; the roster-owned sparring partner is not demounted.
  const third=arena.models.speed,thirdD=countSpeed(third);
- e.targetMode='heavy';arena.setTarget('heavy');const heavy=arena.models.heavy;ringfighterGame.activity=true;
- await returnHome();assert.equal(e.targetMode,'heavy');assert.equal(arena.mode,'heavy');assert.equal(arena.models.heavy,heavy);assert.equal(heavy.parent,arena.group);assert.equal(arena.models.speed,undefined);assert.deepEqual(thirdD,thirdD.expected);assert.equal(sharedDisposed,0);assert.equal(templateDisposed,0);
+ e.targetMode='rabbit';arena.setTarget('rabbit');const partner=arena.models.rabbit;ringfighterGame.activity=true;
+ await returnHome();assert.equal(e.targetMode,'rabbit');assert.equal(arena.mode,'rabbit');assert.equal(arena.models.rabbit,partner);assert.equal(partner.parent,arena.group);assert.equal(arena.models.speed,undefined);assert.deepEqual(thirdD,thirdD.expected);assert.equal(sharedDisposed,0);assert.equal(templateDisposed,0);
  console.log('PASS active speed resources dispose on Home, no hidden reconstruction, resume creates fresh same station/species, profile switch stays parked, shared assets preserved, other active stations unaffected');
 })().catch(e=>{console.error(e);process.exitCode=1});
 

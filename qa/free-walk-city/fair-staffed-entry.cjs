@@ -54,16 +54,27 @@ const A=require(root+'/adventure-progress.js'),C=require(root+'/adventure/free-w
   await p.waitForFunction(()=>!document.querySelector('.fw-maze:not([hidden])'));
   cue=await ring();assert.ok(cue.visible&&!cue.active);assert.equal(cue.coins,coins);
   assert.equal(await p.evaluate(()=>{
-   FreeWalk.qa.yaw=-Math.PI/2;
    return FreeWalk.qa.teleport(89.48*FreeWalk.qa.town.S-3.05,-3.54*FreeWalk.qa.town.S);
   }),true);
   const pad=await p.getByRole('group',{name:'Movement stick (arrow keys or WASD)',exact:true}).boundingBox();
-  assert.ok(pad);const x=pad.x+pad.width/2,y=pad.y+pad.height/2;
+  assert.ok(pad);const x=Math.round(pad.x+pad.width/2),y=Math.round(pad.y+pad.height/2);
   const cdp=await ctx.newCDPSession(p);
   const dispatch=(type,dy=0)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y:y+dy,id:1}]});
-  await dispatch('touchStart');await dispatch('touchMove',-Math.min(35,pad.height*.42));
-  try{await p.waitForFunction(()=>FreeWalk.snapshot().s.x>=89.48*FreeWalk.qa.town.S-.25,null,{timeout:20000});}
-  finally{await dispatch('touchEnd');await cdp.detach();}
+  // A real captured finger owns the test drag. Align the QA camera only
+  // after capture, not before teleport and multiple browser round trips:
+  // the ordinary street camera can rotate in those intervening frames.
+  await dispatch('touchStart');
+  try{
+   await p.waitForSelector('.fw-pad.active',{timeout:10000});
+   const initial=await p.evaluate(()=>{FreeWalk.qa.yaw=-Math.PI/2;const f=FreeWalk.snapshot();return {s:f.s,yaw:f.yaw,heading:f.headingTarget};});
+   assert.ok(initial.s.x<89.48*3-2.9,'native walk must begin outside the ring');
+   await dispatch('touchMove',-Math.min(35,pad.height*.42));
+   await p.waitForFunction(()=>Number(document.querySelector('.fw-pad.active .fw-glow')?.style.opacity)>.5,null,{timeout:10000});
+   await p.waitForFunction(()=>FreeWalk.snapshot().s.x>=89.48*FreeWalk.qa.town.S-.25,null,{timeout:20000,polling:100});
+  }finally{
+   console.log(hour+': native walk '+JSON.stringify(await p.evaluate(()=>{const f=FreeWalk.snapshot();return {s:f.s,yaw:f.yaw,heading:f.headingTarget,perf:f.perf,pad:document.querySelector('.fw-pad')?.className,glow:document.querySelector('.fw-glow')?.style.opacity};})));
+   await dispatch('touchEnd');await cdp.detach();
+  }
   const stayed=await p.evaluate(()=>({money:ringfighterGame.store.wallet().coins,map:FreeWalk.snapshot().mapOpen,
    maze:document.querySelector('.fw-maze-active')!=null,pos:FreeWalk.snapshot().s.x}));
   assert.equal(stayed.money,coins);assert.equal(stayed.maze,false);assert.equal(stayed.map,false);

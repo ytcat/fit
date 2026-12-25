@@ -311,11 +311,22 @@ function ready(id, found, complete, visitedOtto=false){
 }
 // A saved Market win guarantees the bag was recovered. The returning city
 // records the observation even after Skip or reload; it never opens the book.
+// The saved arrival step is independent of the journal write. If that write
+// failed after the opening, ordinary Continue restores the first clue quietly,
+// in chronological order, without replaying the letter or changing the route.
+function arrivalStoryClue(state,complete){
+ return !state.found.includes('father_letter')&&complete('dream_arrival')?{...state,found:['father_letter',...state.found]}:state;
+}
 function marketStoryClue(state,complete){
  return ready('medal',state.found,complete)?{...state,found:[...state.found,'medal']}:state;
 }
 function mergeState(state,persisted,edit){
  const found=[...new Set([...persisted.found,...state.found])];
+ // A missing first letter recovered from the story must not become the
+ // newest page and displace another clue the player already collected.
+ if(!persisted.found.includes('father_letter')&&state.found[0]==='father_letter'&&found[0]!=='father_letter'){
+  found.splice(found.indexOf('father_letter'),1);found.unshift('father_letter');
+ }
  const deduced=[...new Set([...persisted.deduced,...state.deduced])].filter(id=>!found.includes(id));
  let pins=persisted.pins,theory=persisted.theory;
  if(edit?.type==='pin')pins=edit.on?[...new Set([...pins,edit.id])]:pins.filter(id=>id!==edit.id);
@@ -761,7 +772,10 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
   if(town===pinnedTown)return;
   unbind();pinnedTown=town;
   if(!R.opts.arrivalReplay){
-   const next=marketStoryClue(state,complete);
+   // Fresh arrival still owns the one-time automatic opening below the
+   // first fully presented street frame. Ordinary/resumed city entry restores
+   // only the saved evidence, never opens the journal automatically.
+   const next=marketStoryClue(R.opts.arrivalStart?state:arrivalStoryClue(state,complete),complete);
    if(next!==state){state=next;save();}
   }
   locations=placeEvidence(town);if(Three)markerSet=exhibits(town,Three,locations);tick();
@@ -782,5 +796,5 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
  }
  return {tick,close,bind,unbind,openArrivalLetter,markOttoVisited,destroy(){unbind();delete R.d.dataset.cmJournalActive;brand.remove();journal.remove();near.remove();panel.remove();},isWaypoint(id,p){return Object.values(locations).some(q=>q.location===id&&Math.hypot(p.x-q.x,p.z-q.z)<.025);},has(id){return state.found.includes(id);},get anchors(){return {...locations};}};
 }
-const api={mount,rows,gates,ready,readState,placeEvidence,mergeState,notebookPages,marketStoryClue};root.CityMystery=api;if(typeof module==='object'&&module.exports)module.exports=api;
+const api={mount,rows,gates,ready,readState,placeEvidence,mergeState,notebookPages,arrivalStoryClue,marketStoryClue};root.CityMystery=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

@@ -592,7 +592,7 @@
     const timer=setTimeout(resolve,400);
     requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(timer);resolve();}));
   });
-  const rendererRetryWalk = id => ['buy_heavy_bag','docks_fight','advanced_training','market_robber'].includes(id);
+  const rendererRetryWalk = id => ['buy_heavy_bag','docks_fight','advanced_training','market_robber','fair_back_gym'].includes(id);
   function walkGate(id) {
     const F = FWalk(), w = F?.storyWalk?.(), film = walkFilms[id], S = window.StoryScenes;
     if (!w || w.step !== id) return false;

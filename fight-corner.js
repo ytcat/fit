@@ -402,7 +402,15 @@
   }
   dispose(){if(this.disposed)return;this.disposed=true;
    if(this.prewarmTimer!==null){clearTimeout(this.prewarmTimer);this.prewarmTimer=null;}
-   this.end();this.root.traverse(o=>{if(o.isMesh){o.geometry.dispose();for(const m of [].concat(o.material)){m.map?.dispose();m.dispose();}}});this.root.parent?.remove(this.root);}
+   this.end();
+   // Towel finishes belong to the bout even if the first rest never
+   // mounted their meshes. Held towel and wipe cloth share one finish.
+   const geometries=new Set(),materials=new Set(Object.values(this.towelMaterials)),textures=new Set();
+   this.root.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);for(const m of [].concat(o.material))materials.add(m);}});
+   for(const g of geometries)g.dispose();
+   for(const m of materials){if(m.map)textures.add(m.map);m.dispose();}
+   for(const t of textures)t.dispose();
+   this.root.parent?.remove(this.root);}
  }
  window.FightCorner={create:view=>new CornerBreak(view),CornerBreak,TIMELINE:T,STATES,NOMINAL,nominal,stateAt,SEAT,CORNERS};
 })();

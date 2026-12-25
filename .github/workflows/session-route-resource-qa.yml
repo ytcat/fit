@@ -1,0 +1,73 @@
+name: Session, route and resource recovery QA
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - training-arena.js
+      - main-menu.js
+      - character-roster.js
+      - fight-corner.js
+      - adventure/oldtown.js
+      - career-interface.js
+      - adventure/free-walk/city-mystery.js
+      - tests/browser-active-heavy-home.cjs
+      - tests/browser-fight-corner-resource-lifecycle.cjs
+      - tests/browser-fair-home-unavailable.cjs
+      - tests/browser-training-recap-owner.cjs
+      - tests/browser-father-letter-recovery.cjs
+      - .github/workflows/session-route-resource-qa.yml
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [heavy, corner, fair, recap, journal]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+      - uses: actions/checkout@v6
+        with:
+          ref: b39997db16ae2837a878ba2f3a8d2365493adbfc
+          path: baseline
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install pinned browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/session-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/session-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/session-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Reproduce and verify
+        run: |
+          case "${{ matrix.lane }}" in
+            heavy)
+              node candidate/tests/active-heavy-home.test.cjs baseline baseline
+              node candidate/tests/active-heavy-home.test.cjs candidate candidate
+              node candidate/tests/active-speed-home.test.cjs
+              node candidate/tests/active-dummy-home.test.cjs
+              node candidate/tests/browser-active-heavy-home.cjs baseline baseline
+              node candidate/tests/browser-active-heavy-home.cjs candidate candidate ;;
+            corner)
+              node candidate/tests/fight-corner-resource-lifecycle.test.cjs baseline baseline
+              node candidate/tests/fight-corner-resource-lifecycle.test.cjs candidate candidate
+              node candidate/tests/browser-fight-corner-resource-lifecycle.cjs baseline baseline
+              node candidate/tests/browser-fight-corner-resource-lifecycle.cjs candidate candidate ;;
+            fair)
+              node candidate/tests/story-walk-recovery.test.cjs
+              GOTR_FAIR_RETURN_SOFTWARE=1 node candidate/tests/browser-fair-home-unavailable.cjs baseline baseline
+              GOTR_FAIR_RETURN_SOFTWARE=1 node candidate/tests/browser-fair-home-unavailable.cjs candidate candidate ;;
+            recap)
+              node candidate/tests/browser-training-recap-owner.cjs baseline baseline
+              node candidate/tests/browser-training-recap-owner.cjs candidate candidate ;;
+            journal)
+              node --test candidate/tests/father-letter-recovery.test.cjs candidate/tests/chapter-one-mystery.test.cjs candidate/tests/trophy-otto-medal-gates.test.cjs
+              node candidate/tests/browser-father-letter-recovery.cjs baseline baseline
+              node candidate/tests/browser-father-letter-recovery.cjs candidate candidate ;;
+          esac
