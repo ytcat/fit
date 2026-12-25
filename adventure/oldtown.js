@@ -976,6 +976,12 @@
           else if(ready===true){await arenaPaint();window.gotrBoot?.checkpoint?.(null);}
         });
         else if(id==='morning_prep')await coverWhile(()=>startMorningWarmup(ctx));
+        else if(id==='night_shadow')await coverWhile(async()=>{
+          if(ctx.store.current()?.id!==profile)return;
+          const ready=await launch(ctx,id,{...o,stayAtVenue:true});
+          if(ready===false&&ctx.store.current()?.id===profile)
+            before(ctx,id,{...o,walked:true,chapterShown:true,missingFilm:true});
+        });
         else if(id==='advanced_training')await coverWhile(async()=>{
           const ready=await launch(ctx,id,{...o,stayAtVenue:true});
           if(rg()?.store.current()?.id!==profile)return;
@@ -1008,9 +1014,9 @@
         onFirstFrame:marketPrelude?()=>marketFilmState(profile,'shown'):undefined,onDone:result=>{
         if(result?.replaced||!profile||rg()?.store.current()?.id!==profile)return;
         if(marketPrelude)marketFilmState(profile,result?.error?'failed':'settled');
-        if((marketPrelude||lateVenuePrelude)&&result?.error){
-          // If the cinematic renderer cannot start, show the story lines
-          // and an explicit Fight button instead of silently auto-starting.
+        if((marketPrelude||lateVenuePrelude||id==='night_shadow')&&result?.error){
+          // If the cinematic renderer cannot start, show the existing story
+          // lines and an explicit start button instead of silently auto-starting.
           before(ctx,id,{...o,walked:true,missingFilm:true});return;
         }
         // An interrupted opening remains unseen, so Continue can replay

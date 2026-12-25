@@ -1,0 +1,78 @@
+name: City and session recovery QA
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - adventure/gloryland-map.js
+      - adventure/free-walk/free-walk.js
+      - adventure/adventure-ui.js
+      - adventure/story/story-sets.js
+      - fight-ui.js
+      - main-menu.js
+      - character-roster.js
+      - adventure/oldtown.js
+      - adventure/free-walk/city-mystery.js
+      - tests/browser-city-map-instance-owner.cjs
+      - tests/browser-fight-result-navigation.cjs
+      - tests/browser-active-mitts-home.cjs
+      - tests/browser-night-shadow-film-failure.cjs
+      - tests/browser-journal-story-save-retry.cjs
+      - .github/workflows/city-session-recovery-qa.yml
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [city, fight, training, story, journal]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 50815096a8f637dba0e5c95399669a27830d6011
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install pinned browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/recovery-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/recovery-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/recovery-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Actual baseline and repair
+        run: |
+          case "${{ matrix.lane }}" in
+            city)
+              node candidate/tests/city-map-instance-owner.test.cjs baseline baseline
+              node candidate/tests/city-map-instance-owner.test.cjs candidate candidate
+              node candidate/tests/browser-city-map-instance-owner.cjs baseline baseline
+              node candidate/tests/browser-city-map-instance-owner.cjs candidate candidate ;;
+            fight)
+              node candidate/tests/fight-result-navigation.test.cjs baseline baseline
+              node candidate/tests/fight-result-navigation.test.cjs candidate candidate
+              node candidate/tests/browser-fight-result-navigation.cjs baseline baseline
+              node candidate/tests/browser-fight-result-navigation.cjs candidate candidate ;;
+            training)
+              node candidate/tests/active-mitts-home.test.cjs baseline baseline
+              node candidate/tests/active-mitts-home.test.cjs candidate candidate
+              node candidate/tests/browser-active-mitts-home.cjs baseline baseline
+              node candidate/tests/browser-active-mitts-home.cjs candidate candidate ;;
+            story)
+              node candidate/tests/night-shadow-film-failure.test.cjs baseline baseline
+              node candidate/tests/night-shadow-film-failure.test.cjs candidate candidate
+              GOTR_NIGHT_SHADOW_SOFTWARE=1 node candidate/tests/browser-night-shadow-film-failure.cjs baseline baseline
+              GOTR_NIGHT_SHADOW_SOFTWARE=1 node candidate/tests/browser-night-shadow-film-failure.cjs candidate candidate ;;
+            journal)
+              node --test candidate/tests/journal-story-save-retry.test.cjs candidate/tests/journal-bookmark-save.test.cjs candidate/tests/father-letter-recovery.test.cjs
+              node candidate/tests/browser-journal-story-save-retry.cjs baseline baseline
+              node candidate/tests/browser-journal-story-save-retry.cjs candidate candidate ;;
+          esac

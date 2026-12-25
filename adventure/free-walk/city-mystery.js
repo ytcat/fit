@@ -423,7 +423,7 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
   visitedOtto=true;
   try{root.localStorage.setItem(visitKey,'1');}catch{/* keep current visit available even without storage */}
  };
- let mode='',markerSet=null,locations={},pinnedTown=null,selectedClue=null,tracking=null,opening=null,openingSerial=0,preparedCover=null,coverRetryAt=0,unsavedTheory=null;
+ let mode='',markerSet=null,locations={},pinnedTown=null,selectedClue=null,tracking=null,opening=null,openingSerial=0,preparedCover=null,coverRetryAt=0,unsavedTheory=null,pendingStorySave=false,storyRetryAt=0;
  const animatable=()=>!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const journalArt=(kind)=>'./assets/adventure/journal/notebook-'+kind+'-'+(['he','ru'].includes(lang())?lang():'en')+'.webp?v=22237book3';
  const tr=v=>typeof v==='string'?v:v?.[lang()]||v?.en||'';
@@ -435,8 +435,8 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
  }catch{/* keep the mounted journal when storage is unavailable */}};
  const save=edit=>{try{
   const fresh=readState(root.localStorage.getItem(key)),merged=mergeState(state,fresh,edit);
-  root.localStorage.setItem(key,JSON.stringify(merged));state=merged;return true;
- }catch{return false;}};
+  root.localStorage.setItem(key,JSON.stringify(merged));state=merged;pendingStorySave=false;return true;
+ }catch{if(pendingStorySave)storyRetryAt=Date.now()+5000;return false;}};
  const allowed=()=>!R.closed&&!R.busy&&!R.lost&&!R.cityMap&&!R.shopOpen&&!R.arcade?.active&&!R.arcade?.busy&&!R.maze?.active&&!R.maze?.pending&&!R.fairChoiceOpen&&!R.pavilionView&&!R.opts.arrivalReplay&&!R.launched;
  const panel=node('section','cm-panel');panel.dataset.cmPanel='';panel.dir='ltr';panel.tabIndex=-1;panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','cm-heading');
  const journal=button('',()=>openJournal(),'journal');journal.classList.add('cm-journal');journal.setAttribute('aria-label',tr(UI.journal));journal.dir='ltr';journal.hidden=true;
@@ -514,7 +514,7 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
  function openArrivalLetter(){
   if(!R.opts.arrivalStart||!R.town||!allowed()||mode||root.DreamScenes?.playing)return false;
   refresh();if(state.found.includes('father_letter'))return false;
-  state.found.push('father_letter');save();
+  state.found.push('father_letter');pendingStorySave=true;save();
   tick();hintHinge();openJournal('father_letter');return true;
  }
  function openJournal(highlight){
@@ -783,12 +783,15 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
    // first fully presented street frame. Ordinary/resumed city entry restores
    // only the saved evidence, never opens the journal automatically.
    const next=marketStoryClue(R.opts.arrivalStart?state:arrivalStoryClue(state,complete),complete);
-   if(next!==state){state=next;save();}
+   if(next!==state){state=next;pendingStorySave=true;save();}
   }
   locations=placeEvidence(town);if(Three)markerSet=exhibits(town,Three,locations);tick();
  }
  function tick(){
   const showable=allowed();
+  // A transient storage failure must not leave story evidence visible only
+  // in RAM. Retry at a bounded interval, only while the same city is usable.
+  if(showable&&pendingStorySave&&Date.now()>=storyRetryAt)save();
   journal.setAttribute('aria-label',tr(UI.journal));journal.title=tr(UI.journal);
   const iconURL=journalArt('icon'),count=String(visibleJournal().found.reduce((n,id)=>n+Number(!retiredTrail.has(id)),0));if(journalIcon.getAttribute('src')!==iconURL)journalIcon.src=iconURL;if(journalCount.textContent!==count)journalCount.textContent=count;
   if(showable){if(R.d.dataset.cmJournalActive!=='yes')R.d.dataset.cmJournalActive='yes';}

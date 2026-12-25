@@ -116,7 +116,8 @@
    he:{outside:'מחוץ לטווח',straight:'טווח ג׳אב וקרוס',inside:'טווח קרוב',headWarning:'מכה לראש',bodyWarning:'מכה לגוף',opening:'חלון לתגובה'},
    ru:{outside:'Вне дистанции',straight:'Дистанция джеба и кросса',inside:'Ближняя дистанция',headWarning:'Удар в голову',bodyWarning:'Удар по корпусу',opening:'Момент для атаки'}
   };
-  let last='',resultOwner=null,resultLayout='',resultTitle=null,resultTotals=[];
+  let last='',resultOwner=null,resultLayout='',resultTitle=null,resultTotals=[],resultButtons=[],pendingHomeOwner=null;
+  const syncResultActions=()=>{const locked=!!resultOwner&&pendingHomeOwner===resultOwner;for(const button of resultButtons)button.disabled=locked;};
   function render(view){
    const m=view.match,s=m.snapshot(),key=[labels(view).lion,labels(view).rabbit,app.lang,s.phase,s.round,Math.ceil(s.remaining),Math.ceil(s.restRemaining),s.count,s.cardsShown,s.totals.lion.landed,s.totals.rabbit.landed,s.health?.lion,s.health?.rabbit,!!view.storyFight,story(view),!!s.finisher?.hold,view.distanceRead?.mode,view.pressureCue?.()].join('|');if(last===key)return;last=key;
    health.hidden=false;health.setAttribute('aria-label',labels(view).lion+' VS '+labels(view).rabbit);
@@ -141,16 +142,23 @@
    const onCards=s.result.stoppage==='points',showHome=!story(view)&&e.fightOptions?.standaloneFight&&!view.storyFight&&!!window.GameMainMenu?.returnToMainMenu;
    const layoutKey=[app.lang,labels(view).lion,labels(view).rabbit,story(view),showHome,onCards,s.result.method].join('|');
    if(resultOwner!==view||resultLayout!==layoutKey){
-    resultOwner=view;resultLayout=layoutKey;resultTotals=[];panel.replaceChildren();
+    resultOwner=view;resultLayout=layoutKey;resultTotals=[];resultButtons=[];panel.replaceChildren();
     panel.dataset.cards=String(onCards);resultTitle=make('strong','fight-result-title',title);panel.append(resultTitle);
     if(onCards){const cards=make('div','fight-card-grid');cards.setAttribute('aria-label',w().judges);for(const [i,card] of s.result.cards.entries()){const cell=make('div','fight-card'),total=make('strong','','');cell.append(make('span','',w().judge+' '+(i+1)),total);cards.append(cell);resultTotals.push(total);}panel.append(cards);}
     if(s.result.method==='TKO')panel.append(make('p','fight-note',w().stoppage));
-    const actions=make('div','fight-result-actions'),details=make('button','workout-tool',w().details),again=make('button','workout-tool',w().new);details.onclick=()=>detail(view);again.onclick=configure;if(story(view))actions.append(details);else{actions.append(details,again);
+    const actions=make('div','fight-result-actions'),details=make('button','workout-tool',w().details),again=make('button','workout-tool',w().new);details.onclick=()=>{if(pendingHomeOwner!==view)detail(view);};again.onclick=()=>{if(pendingHomeOwner!==view)configure();};if(story(view))actions.append(details);else{actions.append(details,again);
      if(showHome){
       const home=make('button','workout-tool',({en:'Main menu',he:'תפריט ראשי',ru:'Главное меню'})[app.lang]||'Main menu');
-      home.type='button';home.onclick=()=>{if(home.disabled)return;home.disabled=true;void window.GameMainMenu.returnToMainMenu();};actions.append(home);
+      home.type='button';home.onclick=async()=>{
+       if(home.disabled||pendingHomeOwner===view)return;
+       // Home waits for the current career write. Do not let a second result
+       // action open a chooser or scorecard during that committed navigation.
+       pendingHomeOwner=view;syncResultActions();
+       try{await window.GameMainMenu.returnToMainMenu();}catch(_){/* failed navigation remains retryable */}
+       finally{if(pendingHomeOwner===view){pendingHomeOwner=null;syncResultActions();}}
+      };actions.append(home);
      }
-    }panel.append(actions); // a story fight goes on with the story's own Next button; New fight only in free fights
+    }panel.append(actions);resultButtons=[...actions.children];syncResultActions(); // a story fight goes on with the story's own Next button; New fight only in free fights
    }
    if(resultTitle.textContent!==title)resultTitle.textContent=title;
    for(const [i,total] of resultTotals.entries()){const value=i<s.cardsShown?s.result.cards[i].totals.join(' – '):'•• – ••';if(total.textContent!==value)total.textContent=value;}

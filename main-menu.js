@@ -242,7 +242,7 @@
       // Home parks scene-owned training resources but keeps the selection.
       // Escape/Resume restores the chosen station, like the Training button.
       const mode=e?.targetMode,arena=e?.arena;
-      const parked=arena?.mode==='none'&&(['heavy','dummy','speed'].includes(mode)?!arena.models?.[mode]:mode==='rope'&&!arena.careerDrill);
+      const parked=arena?.mode==='none'&&(['heavy','dummy','speed'].includes(mode)?!arena.models?.[mode]:['rope','pads'].includes(mode)&&!arena.careerDrill);
       if(parked)arena.setTarget(mode);
       game.activity = true;
     }
@@ -458,7 +458,7 @@
       // cannot keep its old boost clock or attached hand gear on Home.
       const mountedMode=e.arena?.mode;
       if(mountedMode==='rope'){e.ropeTrick=null;e.pendingRopeTrick=null;}
-      if(['heavy','dummy','speed','rope'].includes(mountedMode))e.arena.setTarget('none');
+      if(['heavy','dummy','speed','rope','pads'].includes(mountedMode))e.arena.setTarget('none');
       e.arena?.releaseInactiveHeavy?.();
       e.arena?.releaseInactiveDummy?.();
       e.arena?.releaseInactiveSpeed?.();

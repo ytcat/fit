@@ -11,7 +11,7 @@
    const e=this.engine,playing=e.isPlaying,mode=e.targetMode||'none';
    // Home retains selected stations without scene-owned props. A profile
    // switch must not mount retired training equipment on the new fighter.
-   const parked=e.arena?.mode==='none'&&(['heavy','dummy','speed'].includes(mode)?!e.arena.models?.[mode]:mode==='rope'&&!e.arena.careerDrill);
+   const parked=e.arena?.mode==='none'&&(['heavy','dummy','speed'].includes(mode)?!e.arena.models?.[mode]:['rope','pads'].includes(mode)&&!e.arena.careerDrill);
    const mountedMode=parked?'none':mode;
    e.coach.root.parent?.remove(e.coach.root);
    e.coach=this.get(species);e.demoModel=e.activeModel=e.coach.root;
