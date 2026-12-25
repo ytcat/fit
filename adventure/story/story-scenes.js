@@ -429,8 +429,7 @@
         const f = x.rigs.fighter, rc = x.rigs.raccoon, X0 = -1.4, cell = p => ({ x: X0 + p.c * 1.15, z: -2.0 + p.r * .8 }), F = cell(v.f), Rc = cell(v.rc), o = x.set.objects;
         x.place(f, { ...F, ry: Math.atan2(Rc.x - F.x, Rc.z - F.z) }); x.place(rc, { ...Rc, ry: Math.atan2(Rc.x - F.x, Rc.z - F.z) + (v.options ? 0 : Math.PI) });
         pose(f, { act: 'idle', walking: v.f.moving, stepPhase: v.f.k }, x.t); // a chase on foot, not a fight
-        const caught = v.flash && v.flash.type === 'catch' && v.t - v.flash.t < .8;
-        pose(rc, caught || x.over && v.catches >= v.need ? { act: 'down', actT: 1 } : { act: 'idle', walking: v.rc.moving, stepPhase: v.rc.k }, x.t);
+        pose(rc, v.caught || x.over && v.catches >= v.need ? { act: 'down', actT: 1 } : { act: 'idle', walking: v.rc.moving, stepPhase: v.rc.k }, x.t);
         for (const [m, z] of [[o.crate, -1.7], [o.crate2, .5]]) { m.visible = true; m.position.set(X0 - 1.15, 0, z); } o.bar.visible = true; o.bar.position.set(X0 - 1.15, 0, -.4);
         const wh = o.whistle, hand = rc.joints?.handL; if (wh && hand) { wh.visible = true; hand.getWorldPosition(wh.position); wh.scale.setScalar(2); }
         return { pos: [2.05, 5.2, 4.9], look: [2.05, .6, -.5], fit: [f, rc] };

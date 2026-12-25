@@ -331,7 +331,7 @@
   // seconds (the one-star mark of the public game), so every build old and new accepts the saved result.
   const CUTOFF = Object.freeze({ missionId: 'whistle_chase', metric: 'secondsToFinish', cols: 7, rows: 5, catches: 5, beat: [.7, .64, .58, .54, .5], move: .15, hold: .24, pass: 40, escape: 5, timeout: 60, starts: [[3, 2], [4, 0], [3, 4], [4, 1], [4, 3]], seed: 5 });
   class CutoffTrial extends Trial {
-    constructor(rules = CUTOFF, opts) { super(rules, opts); this.R = rng(rules.seed + this.salt); this.held = null; this.catches = 0; this.escapes = 0; this.place(); }
+    constructor(rules = CUTOFF, opts) { super(rules, opts); this.R = rng(rules.seed + this.salt); this.held = null; this.catches = 0; this.escapes = 0; this.caught = 0; this.place(); }
     place() { const [c, r] = this.r.starts[this.catches % this.r.starts.length]; this.rc = { c, r, fc: c, fr: r, t0: this.t }; this.f = { c: 6, r: 2, fc: 6, fr: 2, t0: this.t }; this.nextBeat = this.t + .9; this.ready = 0; }
     reach(c, r, f = this.f) { return Math.max(Math.abs(c - f.c), Math.abs(r - f.r)) <= 1; }
     key(k, down) {
@@ -339,7 +339,7 @@
       this.held = k; this.walk(k);
     }
     walk(k) {
-      if (this.t < this.ready) return;
+      if (this.caught > 0 || this.t < this.ready) return;
       const d = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[k]; if (!d) return;
       const c = this.f.c + d[0], r = this.f.r + d[1]; if (c < 0 || c >= this.r.cols || r < 0 || r >= this.r.rows || (c === this.rc.c && r === this.rc.r)) return;
       this.f = { c, r, fc: this.f.c, fr: this.f.r, t0: this.t }; this.ready = this.t + this.r.move;
@@ -353,11 +353,13 @@
       return out;
     }
     step(dt) {
-      if (this.done || !(dt > 0)) return this; dt = Math.min(dt, .1); this.t += dt;
+      if (this.done || !(dt > 0)) return this; dt = Math.min(dt, .1);
+      if (this.caught > 0) { this.caught -= dt; if (this.caught <= 0) { this.caught = 0; this.place(); } return this; } // a catch is seen where it happened; the clock stands still meanwhile
+      this.t += dt;
       if (this.held && this.t >= this.f.t0 + this.r.hold) this.walk(this.held);
       if (this.t >= this.nextBeat) {
         const o = this.options().sort((a, b) => b.score - a.score)[0];
-        if (!o) { this.catches++; this.gain(300, 'catch'); if (this.catches >= this.r.catches) { this.done = true; this.event('end'); } else this.place(); }
+        if (!o) { this.catches++; this.gain(300, 'catch'); if (this.catches >= this.r.catches) { this.done = true; this.event('end'); } else this.caught = .8; }
         else if (o.exit) { this.escapes++; this.t += this.r.escape; this.fail('escape'); this.place(); }
         else { this.rc = { c: o.c, r: o.r, fc: this.rc.c, fr: this.rc.r, t0: this.t }; this.nextBeat = this.t + this.r.beat[Math.min(this.catches, this.r.beat.length - 1)] / this.k; }
       }
@@ -365,8 +367,8 @@
       return this;
     }
     view() {
-      const mv = (p, d) => { const k = clamp((this.t - p.t0) / d); return { c: lerp(p.fc, p.c, k), r: lerp(p.fr, p.r, k), k, moving: k < 1 }; };
-      return { ...this.base(), f: mv(this.f, this.r.move), rc: mv(this.rc, .22), cell: { f: [this.f.c, this.f.r], rc: [this.rc.c, this.rc.r] }, catches: this.catches, need: this.r.catches, escapes: this.escapes, options: this.options().length, left: Math.max(0, this.r.timeout - this.t), progress: this.catches / this.r.catches, prompt: null, hint: this.catches ? null : this.way };
+      const mv = (p, d) => { const k = this.caught > 0 ? 1 : clamp((this.t - p.t0) / d); return { c: lerp(p.fc, p.c, k), r: lerp(p.fr, p.r, k), k, moving: k < 1 }; };
+      return { ...this.base(), f: mv(this.f, this.r.move), rc: mv(this.rc, .22), cell: { f: [this.f.c, this.f.r], rc: [this.rc.c, this.rc.r] }, catches: this.catches, caught: this.caught > 0, need: this.r.catches, escapes: this.escapes, options: this.options().length, left: Math.max(0, this.r.timeout - this.t), progress: this.catches / this.r.catches, prompt: null, hint: this.catches ? null : this.way };
     }
     result(starsFor) { return { ...this.finish(starsFor, this.catches >= this.r.catches ? Math.min(this.r.pass, +this.t.toFixed(1)) : +this.t.toFixed(1), this.catches >= this.r.catches), catches: this.catches, escapes: this.escapes }; }
   }
