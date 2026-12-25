@@ -15,5 +15,5 @@ assert.match(pad, /put\(this\.el, 0, 0, W, H\)/); assert.match(pad, /FightPad\.l
 // the bag falls in the game itself: its old film counts as seen, then the morning comes
 assert.match(town, /id==='night_bag'\)mark\(DEFS\[id\]\.after\)/); assert.match(town, /night_bag:'dream_apology'\}\[id\]/);
 // played from start to end without a screen: the script of the game by itself
-const html = read('index.html'), v = html.match(/gym-games\.js(\?v=\w+)"/)[1], urls = JSON.parse(read('offline-manifest.json')).urls.filter(u => u.includes('/gym-games/')); assert.equal(urls.length, 32, String(urls.length)); for (const u of urls) assert.ok(u.endsWith(v), u); assert.ok(html.indexOf('gym-games.js') < html.indexOf('oldtown.js')); new vm.Script(host); new vm.Script(pad);
+const html = read('index.html'), v = html.match(/gym-games\.js(\?v=\w+)"/)[1], urls = JSON.parse(read('offline-manifest.json')).urls.filter(u => u.includes('/gym-games/')); assert.equal(urls.length, 33, String(urls.length)); for (const u of urls) assert.ok(u.endsWith(v), u); assert.ok(html.indexOf('gym-games.js') < html.indexOf('oldtown.js')); new vm.Script(host); new vm.Script(pad);
 console.log('PASS gym-games in Chapter 1');
