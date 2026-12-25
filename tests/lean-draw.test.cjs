@@ -28,4 +28,14 @@ const plain=new THREE.PlaneGeometry(1,1,30,30);mesh.geometry=plain;r.render();as
 // a painted edge keeps its midpoints; the plain part of the surface is still joined, without cracks
 const paint=g.p.map((_,i)=>g.p[i-i%3]<20.4?1:0),kept=LeanDraw.join(Uint32Array.from(g.fine),new THREE.Float32BufferAttribute(paint,3),new THREE.Float32BufferAttribute(g.p,3));
 assert(kept.length>g.idx.length&&kept.length<g.idx.length*1.2,'only the triangles along the painted edge stay fine');assert(Math.abs(area(g.p,kept)-1600)<1e-6);
+// a place dresses its fighters in the scene's onBeforeRender, inside render(): that code works on the full mesh, three draws the twin, and the
+// scene's own hook is back in its place (the lion lost his face in the street rounds, 2026-12-25)
+LeanDraw.enabled=true;mesh.geometry=new THREE.BufferGeometry();mesh.geometry.setAttribute('position',new THREE.Float32BufferAttribute(g.p,3));mesh.geometry.setIndex(new THREE.BufferAttribute(Uint32Array.from(g.fine),1));
+{const full=mesh.geometry,scene=new THREE.Scene();let inHook=null,inDraw=null,nested=null,lost=false;
+ const q={domElement:null,render(sc){if(lost)return;sc.onBeforeRender(this,sc);inDraw=mesh.geometry;}};LeanDraw.install(q);
+ const hook=function(re,sc){assert.equal(this,scene);assert.equal(sc.onBeforeRender,hook,'the hook finds itself on the scene');inHook=mesh.geometry;if(!nested){const other=new THREE.Scene();q.render(other);nested=inDraw;assert.equal(mesh.geometry,full,'a picture drawn inside the hook leaves it on the full mesh');}};
+ scene.onBeforeRender=hook;q.render(scene);assert.equal(inHook,full,'dressing sees the full mesh');assert.notEqual(inDraw,full,'three draws the twin');assert.notEqual(nested,full);assert.equal(mesh.geometry,full);assert.equal(scene.onBeforeRender,hook);
+ lost=true;q.render(scene);assert.equal(scene.onBeforeRender,hook,'a lost context leaves the hook in place');lost=false;
+ const next=()=>{};scene.onBeforeRender=function(){scene.onBeforeRender=next;};q.render(scene);assert.equal(scene.onBeforeRender,next,'a hook that replaces itself stays replaced');
+ const bare=new THREE.Scene();q.render(bare);assert(!Object.prototype.hasOwnProperty.call(bare,'onBeforeRender'));}
 console.log('lean-draw ok');

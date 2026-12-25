@@ -16,6 +16,10 @@
  *                                position (attributes, optional) keep midpoints that differ from the middle of their edge
  *   LeanDraw.shadows(root)       parts too small or too thin to show in a shadow map (laces, stitches, eyes, whiskers) and fur locks stop casting
  *   LeanDraw.enabled = false     draws the full meshes again (QA; ?lean=0 in the address)
+ * The scene's own onBeforeRender runs inside render(), before three reads a mesh, and places dress the fighters there
+ * (ringless-venues.js). It sees the full meshes: dressed on a twin, the lion lost his whole skin on a phone, which gives the
+ * twin's numbers up once they are uploaded (a dark mane lining and floating eyes where his face should be).
+ *
  * A drawn geometry never changes its index: a new outfit makes a new twin (re-indexing a drawn body once made it vanish on an iPhone). */
 (() => {
   'use strict';
@@ -114,7 +118,14 @@
   };
   api.install = function (renderer) {
     const render = renderer.render;
-    renderer.render = function (...a) { drawing++; painter = this; try { return render.apply(this, a); } finally { drawing--; } };
+    renderer.render = function (...a) {
+      const was = drawing, scene = a[0], hook = scene?.isScene ? scene.onBeforeRender : null, own = hook && Object.prototype.hasOwnProperty.call(scene, 'onBeforeRender');
+      const back = () => { if (own) scene.onBeforeRender = hook; else delete scene.onBeforeRender; };
+      const before = hook && function (...x) { back(); drawing = 0; try { return hook.apply(this, x); } finally { drawing = was + 1; painter = renderer; } };
+      if (hook) scene.onBeforeRender = before;
+      drawing = was + 1; painter = this;
+      try { return render.apply(this, a); } finally { drawing = was; if (hook && scene.onBeforeRender === before) back(); } // a lost context: three never called it
+    };
     renderer.domElement?.addEventListener?.('webglcontextrestored', () => { epoch++; });
     return renderer;
   };

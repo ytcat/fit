@@ -500,7 +500,9 @@
   // GOTR-0129: the camera floor (camera-director.js stageFit): between the facades and the parked cars' far edge, up the street to the last shops,
   // under the banners strung across it (bottom 3.2 m); it rises over the people round the fight and widens the lens on a tall phone.
   k.cameraStage={room:[[-11.5,-5.6],[-9.5,-7.2],[9.5,-7.2],[11.5,-5.6],[11.5,5.6],[9.5,7.2],[-9.5,7.2],[-11.5,5.6]],top:3.1,rise:.2,pitch:.27,lens:1.55};
-  k.ambient={sky:[.022,.03,.062],ground:[.012,.011,.014]};
+  k.ambient={sky:[.045,.056,.098],ground:[.030,.027,.030]};
+  // The fight's own light: a warm pool on the asphalt under the string of lamps, so that dark clothes and feet stand out from it on a phone.
+  k.lights.push({x:0,y:4.6,z:0,c:[1,.84,.62],power:2.6,r:4.2,wrap:.3,aim:[0,-1,0],cone:[.05,.7]});
   const lamps=[[5.4,-KERB-.25],[-5.4,-KERB-.25],[5.4,KERB+.25],[-5.4,KERB+.25]];
   for(const [x,z] of lamps)k.lights.push({x,y:5.0,z:z*.86,c:[1,.56,.2],power:4.4,r:3.4,wrap:.3,aim:[0,-1,0],cone:[.1,.8]});
   k.lights.push({x:6.9,y:.8,z:0,c:[1,.93,.78],power:3.0,r:2.5,wrap:.5,aim:[-1,0,0],cone:[.3,.85]},{x:-6.9,y:.8,z:0,c:[1,.93,.78],power:3.0,r:2.5,wrap:.5,aim:[1,0,0],cone:[.3,.85]});
@@ -570,7 +572,7 @@
   const rnd=random(77);
   for(const [x,z,y] of [[-1.9,5.2,1.42],[-1.1,5.3,1.42],[2.4,-5.2,1.42],[3.1,-5.3,1.42],[-2.2,-5.3,1.42],[3.3,5.3,1.45],[4.2,5.2,1.45]])k.person('s'+sector(x,z),x,z,G+y,Math.atan2(-x,-z),rnd,style);
   for(let i=0;i<34;i++){const side=i%2?1:-1,x=-13+rnd()*26,z=side*(KERB+.7+rnd()*1.9);if(Math.abs(x)<4.4&&rnd()<.2)continue;k.person((i&2?'a':'b')+sector(x,z),x,z,G+.16,Math.atan2(-x,-z)+(rnd()-.5),rnd,style);}
-  return {ring:false,referee:false,background:SKY,fog:[17,52],lights:{hemi:[0x9fb4ff,.40,0x3a2c22],key:[0xffd6a8,2.5],fill:[0x7f9cff,.72],rimA:[0xffb070,1.9],rimB:[0xffb070,1.7],a:[0xff9a3c,1.8],b:[0x6f8cff,1.3]}};
+  return {ring:false,referee:false,background:SKY,fog:[17,52],lights:{hemi:[0xc4cef6,.85,0x6e5644],key:[0xffdcb4,2.7],fill:[0x9db2ff,.95],rimA:[0xffb070,1.9],rimB:[0xffb070,1.7],a:[0xff9a3c,1.8],b:[0x6f8cff,1.3]}};
  }
 
  // ---------------------------------------------------------------- championship
