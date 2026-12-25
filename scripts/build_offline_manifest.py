@@ -31,7 +31,7 @@ urls+=['./'+str(p.relative_to(root))+'?v=20261209TOWN' for p in sorted((root/'as
 # The approved Blender notebook remains available during offline play.
 urls+=['./'+str(p.relative_to(root))+('?v=22238father1' if p.name.startswith('father-letter-') else '?v=22237book3' if p.name.startswith(('notebook-cover-', 'notebook-hinge-', 'notebook-icon-')) else '?v=22237book2') for p in sorted((root/'assets/adventure/journal').glob('*.webp'))]
 # The rebuilt mini-games of Chapter 1 (adventure/gym-games): same version as their script tag. The two bodies (.glb) stay on demand; offline the old mitts step plays instead.
-urls+=['./'+str(p.relative_to(root))+'?v=20261225GG4' for p in sorted((root/'adventure/gym-games').rglob('*')) if p.is_file() and p.suffix not in ('.md','.glb')]
+urls+=['./'+str(p.relative_to(root))+'?v=20261226GG5' for p in sorted((root/'adventure/gym-games').rglob('*')) if p.is_file() and p.suffix not in ('.md','.glb')]
 urls=list(dict.fromkeys(urls))
 for url in urls:
     if not (root/url.split('?')[0]).is_file():
