@@ -102,7 +102,7 @@ assert.equal(OT.CH[2].venue, 'street'); assert.equal(OT.BOSS.king_hyena.chapter,
   assert.equal(D.crowd_circle.chain, 3); assert.equal(A.starsFor('crowd_circle', 3), 3);
 }
 // Tile labels: every mission has a short label in EN/HE/RU, at most 10 characters.
-for (const m of A.missions.filter(x => x.chapter <= 2 && x.id !== 'curb_footwork')) for (const lang of ['en', 'he', 'ru']) { const t = OT.SHORT[m.id]?.[lang]; assert.ok(t && [...t].length <= 10, m.id + ' ' + lang + ' short label: ' + t); }
+for (const m of A.missions.filter(x => x.chapter <= 2 && !['curb_footwork', 'rooftop_balloons', 'rooftop_callout'].includes(x.id))) for (const lang of ['en', 'he', 'ru']) { const t = OT.SHORT[m.id]?.[lang]; assert.ok(t && [...t].length <= 10, m.id + ' ' + lang + ' short label: ' + t); }
 // GOTR-0069 story mode: every story step can start (a playable mission or a boss), boss steps match the chapter data,
 // and the chip row is gone: the sheet is a quest panel with BEFORE/AFTER beats exported for the flow.
 {

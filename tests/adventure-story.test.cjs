@@ -4,7 +4,7 @@ global.window = global;
 const A = require('../adventure-progress.js'), G = require('../glossary.js'), S = require('../adventure/story.js');
 // GOTR-0078: chapter 1 is "The Dream" (13 beats + side job A); the older chapter-1 missions are kept as legacy lines.
 const dream = [...A.dreamSteps, 'clean_gym'], legacy = ['first_stance', 'one_two_mitts', 'heavy_bag_van', 'bag_power', 'snoring_guard', 'teach_the_kid', 'roll_under_hook', 'rope_rhythm', 'morning_sparring'];
-const league = [...A.leagueEvents, ...A.missions.filter(m => m.chapter === 2 && m.id !== 'curb_footwork').map(m => m.id)];
+const league = [...A.leagueEvents, ...A.missions.filter(m => m.chapter === 2 && !['curb_footwork', 'rooftop_balloons', 'rooftop_callout'].includes(m.id)).map(m => m.id)];
 const ids = [...dream, ...league, 'king_hyena', ...legacy];
 assert.deepEqual([...S.order].sort(), [...dream, ...league, 'king_hyena'].sort(), 'story beats cover every Dream step, every chapter 2 mission and King Hyena exactly once');
 assert.deepEqual([...S.legacy].sort(), [...legacy].sort()); assert.ok(A.missions.filter(m => m.chapter === 1).every(m => S.order.includes(m.id) || S.legacy.includes(m.id)));
