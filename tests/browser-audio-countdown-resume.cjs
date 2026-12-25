@@ -12,7 +12,19 @@ function extract(root){
 }
 const [base,candidate]=roots.map(extract);
 assert.equal(base.audio.split(original).length,2);
-assert.equal(candidate.audio,base.audio.replace(original,changed),'only the scoped countdown hunk');
+// Later .68 independently fixes pain() in both cold and warm paths. Permit only
+// this exact, separately tested replacement; the entire rest of the class,
+// including the original countdown hunk and actual caller, must still match.
+const painBefore="      pain(impact) {\n        if(!this.live()||!['head','body'].includes(impact.kind))return;\n        this.prepareSamples('effort-1','effort-2');\n        const ctx=this.ctx,t=ctx.currentTime,level=Math.min(.08,.025+(impact.severity||.5)*.025);\n        if(this.samples.has('effort-1')){\n          if(impact.blocked||!['lion','rabbit'].includes(impact.receiver)||(impact.closingSpeed!=null&&impact.closingSpeed<.75))return;\n          const last=this.lastPain.get(impact.receiver)??-1;if(t-last<.24)return;this.lastPain.set(impact.receiver,t);\n          const strength=Math.min(1,impact.severity??(impact.closingSpeed||3)/6);\n          const name='effort-'+(1+this.soundSerial++%2);this.playSample(this.samples.has(name)?name:'effort-1',.065+strength*.07,1,0,5000);return;\n        }\n        // Air-only fallback while local Foley loads. Never substitute a\n        // game-character voice or a swept sawtooth vocal oscillator.\n        if(impact.blocked||!['lion','rabbit'].includes(impact.receiver))return;\n";
+const painAfter="      pain(impact) {\n        if(!this.live()||!['head','body'].includes(impact.kind))return;\n        if(impact.blocked||!['lion','rabbit'].includes(impact.receiver)||(impact.closingSpeed!=null&&impact.closingSpeed<.75))return;\n        this.prepareSamples('effort-1','effort-2');\n        const ctx=this.ctx,t=ctx.currentTime;\n        // A graze or repeated contact should not add extra breath noises while\n        // the recorded Foley is loading/offline. Share the per-fighter gate\n        // across both paths, including the first hit after decoding finishes.\n        const last=this.lastPain.get(impact.receiver)??-1;if(t-last<.24)return;this.lastPain.set(impact.receiver,t);\n        if(this.samples.has('effort-1')){\n          const strength=Math.min(1,impact.severity??(impact.closingSpeed||3)/6);\n          const name='effort-'+(1+this.soundSerial++%2);this.playSample(this.samples.has(name)?name:'effort-1',.065+strength*.07,1,0,5000);return;\n        }\n        // Air-only fallback while local Foley loads. Never substitute a\n        // game-character voice or a swept sawtooth vocal oscillator.\n";
+assert.equal(base.audio.split(painBefore).length,2,'exact original pain hunk');
+const expectedCountdown=base.audio.replace(original,changed);
+const expectedWithPain=expectedCountdown.replace(painBefore,painAfter);
+if(candidate.audio!==expectedCountdown){
+ assert.equal(candidate.audio,expectedWithPain,'only exact scoped countdown and independently verified pain hunks');
+} else {
+ assert.equal(candidate.audio,expectedCountdown,'only the scoped countdown hunk');
+}
 assert.equal(candidate.presentation,base.presentation,'actual caller unchanged');
 (async()=>{
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});

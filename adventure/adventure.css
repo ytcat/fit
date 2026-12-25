@@ -207,3 +207,19 @@ dialog.adv-title-card[open]{position:fixed;inset:0;margin:0;border:0;width:100vw
 .adv-live-map .adv-pin-in-scene .adv-pin-icon{visibility:hidden}
 .adv-live-map .adv-pin-in-scene:focus-visible .adv-pin-icon{visibility:visible;background:none;box-shadow:none}
 .adv-live-map .adv-pin-in-scene:focus-visible .adv-pin-icon svg{visibility:hidden}
+
+/* Keep the route caption readable while its circular action group follows a
+   panned destination to either edge. Use the actual overlay width, and the
+   caption's own width for the two translation limits (not the button width). */
+@supports (width: 1cqw) {
+  .adv-live-map .adv-live-nav { container-type: inline-size; }
+  .adv-live-map .adv-live-caption {
+    --atlas-caption-x: var(--atlas-x, 50cqw);
+    left: var(--atlas-caption-x);
+    width: max-content;
+    max-width: calc(100% - 16px);
+    transform: translateX(clamp(calc(8px - var(--atlas-caption-x)), -50%, calc(100cqw - var(--atlas-caption-x) - 100% - 8px)));
+  }
+  /* The error message is centered when there is no route/action group. */
+  .adv-live-map .adv-live-nav:has(.adv-live-actions[hidden]) .adv-live-caption { --atlas-caption-x: 50cqw; }
+}
