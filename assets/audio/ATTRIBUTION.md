@@ -88,3 +88,28 @@ Rebuild: `python scripts/build_recorded_boxing_audio.py SOURCE_DIRECTORY`.
 Exact source revisions, original hashes, output hashes and processing metadata:
 [recorded-v3-manifest.json](recorded-v3-manifest.json). Legacy files and their
 licenses remain for cached clients. Full CC0 license: [CC0-1.0.txt](CC0-1.0.txt).
+
+## Referee's call at the bell — Nabu Casa voice datasets, CC0
+
+Source: https://github.com/NabuCasa/voice-datasets (the same as https://github.com/OHF-Voice/voice-datasets), commit
+`1692a7c509e35eceb5d3bd6a7581a104629ded0f`, archives of release v1.0.0. Read on 2026-12-25.
+Exact words of its README: "These datasets are licensed under [CC0 (public domain)](https://creativecommons.org/publicdomain/zero/1.0/).
+If you use them, please cite this repository!"
+CC0 1.0 waives the rights worldwide "for any purpose whatsoever, including without limitation commercial, advertising or
+promotional purposes": full text in [CC0-1.0.txt](CC0-1.0.txt). These are recordings of real people, not a voice model.
+
+| Bundled file (`approved/`, .opus and .m4a) | Voice | Original file | What was taken |
+| --- | --- | --- | --- |
+| referee-fight-en-v2 | en_US "mike" | `en_US-mike.zip`: `en-US/mike/wav/Harvard_L08_S04_0.wav` | the word "fight" (2.005 to 2.460 s) of "The walled town was seized without a fight." |
+| referee-fight-ru-v2 | ru_RU "dmitri" | `ru_RU-dmitri.zip`: `ru-RU/3000000001_3000000300_Chat/3000000130.webm` | the syllable «бой» (2.090 to 2.420 s) of «Ну, друг, теперь дело за тобой.», used as the word «Бой!» |
+
+SHA-256 of the originals: EN `6dfcd26e527d6d5bea9e7018fb6039418725318a86e35101537b7e16ec8c45df`,
+RU `fd172c1d8abe7bfb6590d19f3ca474490f3e4ea253e3d98ea952b973f7434800`.
+
+Changed for this game: cut out, vowel drawn out, short fades, high-pass and a little presence, compressor and limiter, short
+hall echo, peak about -0.5 dB, mono 48 kHz. Rebuild: `python3 scripts/build_referee_voices.py EN_WAV RU_WEBM`.
+
+Hebrew has no voice on purpose: no Hebrew recording or voice with a licence for a commercial game was found. In Hebrew the ring
+bell sounds and the word «קרב!» is written on the picture (`fight-presentation.js`).
+
+Removed on 2026-12-25: `referee_en` (made with HeyGen's free plan), `referee_he` and `referee-fight-ru` (maker not recorded).

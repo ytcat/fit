@@ -200,7 +200,7 @@
   e.onFightEvent=(event,view)=>{
    if(approvedAudio?.handleFang(event,app,view,window.AdventureOldTown?.run))return;
    if(event.type==='announcement'){if(!approvedAudio?.handle(event,app))app.audio.applause?.();}
-   else if(event.type==='bell'&&event.kind==='start'){app.audio.bell('start');approvedAudio?.handle(event,app);} // referee command once, in the player's language
+   else if(event.type==='bell'&&event.kind==='start'){app.audio.bell('start');approvedAudio?.handle(event,app);} // the bell always; then the referee's command once in English and Russian (Hebrew: the written word only)
    else if(!approvedAudio?.handle(event,app))app.audio.bell(event.type==='final-bell'?'final':event.kind||'start');
   };
   window.fightUI={configure,detail,render,hide,words:()=>w()};
