@@ -29,15 +29,15 @@
       score: s => ({ value: Math.min(60, 15 + 5 * s.hit + 12 * s.downs), hits: s.hit, downs: s.downs })
     },
     last_round: {
-      title: L('Last round!', 'הסיבוב האחרון!', 'Последний раунд!'), up: L('He’s getting up. Last round!', 'הוא קם. הסיבוב האחרון!', 'Он встаёт. Последний раунд!'), leave: W.skip, cover: './assets/minigames/dodge-cover.webp?v=20261225X5', ahead: ['king', 'dash'].flatMap(k => [`./assets/models/cast/${k}/rig.json?v=20261225X5`, `./assets/models/cast/${k}/hi/league.glb?v=20261225X5`]).concat('./assets/minigames/dodge-crowd.webp?v=20261225X5'),
-      code: [CODE.body, CODE.puppet, './adventure/minigames/dodge-sound.js?v=20261225X5', './adventure/minigames/dodge.js?v=20261225X8'], hold: fightPad,
-      data: { moves: './assets/minigames/dodge-moves.json?v=20261225X5', sounds: './assets/minigames/sounds.json' },
+      title: L('Last round!', 'הסיבוב האחרון!', 'Последний раунд!'), up: L('He’s getting up. Last round!', 'הוא קם. הסיבוב האחרון!', 'Он встаёт. Последний раунд!'), leave: W.skip, cover: './assets/minigames/dodge-cover.webp?v=20261225X9', ahead: ['./assets/models/cast/king/rig.json?v=20261225X5', './assets/models/cast/king/hi/league.glb?v=20261225X5', './assets/minigames/dodge-crowd.webp?v=20261225X5', './assets/minigames/dodge-medal.webp?v=20261225X9'], after: 5.2,
+      code: [CODE.body, CODE.puppet, './adventure/minigames/dodge-sound.js?v=20261225X5', './adventure/minigames/boxarms.js?v=20261225X9', './adventure/minigames/medal.js?v=20261225X9', './adventure/minigames/dodge.js?v=20261225X9'], hold: fightPad,
+      data: { moves: './assets/minigames/dodge-moves.json?v=20261225X5', arms: './assets/minigames/dodge-arms.json?v=20261225X9', kingArms: './assets/minigames/dodge-king-arms.json?v=20261225X9', sounds: './assets/minigames/sounds.json' },
       async open(x) {
         const body = id => CastBody.load(id, { dir: './assets/models/cast/', version: '20261225X5', level: x.level, outfit: 'league', renderer: x.renderer });
-        const King = x.own(await body('king')); x.tell(.5); await x.breathe(); const Lion = x.own(await body('dash')); x.tell(.8); if (!King?.shown || !Lion?.shown) throw Error('a fighter did not load'); await x.breathe();
+        const King = x.own(await body('king')); x.tell(.5); await x.breathe(); const Lion = x.own(new BoxArms(x.data.arms, { glove: 'blue' })); x.data.arms = null; const medal = new Image(); medal.src = './assets/minigames/dodge-medal.webp?v=20261225X9'; x.tell(.8); if (!King?.shown) throw Error('a fighter did not load'); await x.breathe();
         const tex = x.own(await new THREE.TextureLoader().loadAsync('./assets/minigames/dodge-crowd.webp?v=20261225X5')); tex.flipY = false;
         const sound = new DodgeSound(x.data.sounds); await x.breathe();
-        const G = new SlowDodge({ renderer: x.renderer, canvas2d: x.hud, King, Lion, crowd: { tex, cols: 4, rows: 2, down: true }, moves: new Puppet.Moves(x.data.moves), sound: x.cue(sound, ['ko'], ['hit', 'hurt']), lang: lang(), story: true, pads: true });
+        const G = new SlowDodge({ renderer: x.renderer, canvas2d: x.hud, King, Lion, medal, kingArms: x.data.kingArms, gloves: 'blue', crowd: { tex, cols: 4, rows: 2, down: true }, moves: new Puppet.Moves(x.data.moves), sound: x.cue(sound, ['ko'], ['hit', 'hurt']), lang: lang(), story: true, pads: true });
         return { G, sound, tick: () => sound.level(G.scale) };
       }
     }
@@ -145,7 +145,7 @@
     function draw(delta) {
       if (me.closed || !now) return; const raw = Math.max(0, delta || 0), dt = Math.min(raw, .05); if (asked) return; me.t += dt; size(); now.G.frame(dt); now.G.draw(); now.tick(); H?.lit(now.G.hint); H?.tick(dt); pace(raw);
       last = { id, calls: r.info.render.calls, triangles: r.info.render.triangles, state: now.G.state, step };
-      if (now.G.state === 'won') { if (!ended) { ended = true; out.remove(); H?.stop(); hold.remove(); void keep(now.G.stats); } if (now.G.st > AFTER) finish(); }
+      if (now.G.state === 'won') { if (!ended) { ended = true; out.remove(); H?.stop(); hold.remove(); void keep(now.G.stats); } if (now.G.st > (def.after || AFTER)) finish(); }
     }
     /** The result goes into the save at the catch, not after the last picture. */
     async function keep(stats) {
@@ -156,7 +156,7 @@
     }
     // ---- the pad or the stick plays; a tap on the picture only gets him up again, or goes on at the end
     const wake = () => { if (!now) return; const s = now.sound, c = window.app?.audio?.ctx; if (!s.shared && !s.c && c && c.state !== 'closed') s.shared = c; void s.unlock(); };
-    const tap = () => { if (me.phase !== 'play' || asked) return; if (now.G.state === 'won' && now.G.st > 1.2) return finish(); if (now.G.state === 'floor') now.G.tap(); };
+    const tap = () => { if (me.phase !== 'play' || asked) return; if (now.G.state === 'won' && now.G.st > (def.after ? 2.6 : 1.2)) return finish(); if (now.G.state === 'floor') now.G.tap(); };
     pad.addEventListener('pointerdown', ev => { ev.preventDefault(); wake(); }); pad.addEventListener('pointerup', () => { wake(); tap(); });
     function leave() {
       if (ended) return; if (def.leave === W.skip || me.phase !== 'play') return finish({ skipped: true, quit: true }); if (asked) return;
