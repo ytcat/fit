@@ -1,14 +1,15 @@
 # Chapter 2 branch: note for whoever works on Chapter 1 at the same time
 
-Written Dec 25, 2026. Branch `review/chapter2-junior-league`. For reading and comparing only: **do not merge it and do not release it.** The owner decides when Chapter 2 goes public.
+Written Dec 25, 2026. Branch `review/chapter2-on-2264`. For reading and comparing only: **do not merge it and do not release it.** The owner decides when Chapter 2 goes public.
 
-**Base:** `b4f7973` (2.22.55 on main). Main has moved to 2.22.64 since then (pull request 179 is in it). Every Chapter 1 fix made there stays; this branch gives way.
+**Base:** main 2.22.64 (`ba05ee0`), with every Chapter 1 fix made there kept. It replaces the older branch `review/chapter2-junior-league` (on 2.22.55). How each colliding place was resolved: `docs/adventure/JOIN_DECISIONS.md`. Chapter 1 work goes on from main as usual; this branch follows.
 
 ## What this branch holds
 | Part | Files |
 | --- | --- |
 | Chapter 2 story, films, mini-games, King Hyena | `adventure/league*.{js,css}`, `adventure/story/league-*.js`, `cast-league.js`, `story-flow.js`, `story.js`, chapter 2 parts of `oldtown.js`, `story-scenes.js`, `dream-scenes.js`, `trials-core.js` |
 | Clue journal | `adventure/clue-journal.{js,css}`, `casebook.{js,css}`, `assets/adventure/journal/clues/`, `assets/fonts/` (OFL) |
+| Better places: market at dusk, Sports Hall | `adventure/story/league-places.js` |
 | No gap between a film and the game | `adventure/story-curtain.js`, used by chapter 2 only |
 | Speed and memory | `slices.js`, `lean-draw.js`, `surface-pack.js`, `geometry-speed.js`, `game-life.js`, `render-look.js`, `StoryCast.trim()` in `story-cast.js`, `assets/characters/paws/`, packed skins in `assets/models/*.gz` |
 
@@ -17,7 +18,7 @@ Not touched: `boxing-fight.js` (fight rules and motion), `version.js`, the Chapt
 ## Files changed on both sides since the base
 `adventure/adventure-ui.js`, `adventure/free-walk/city-mystery.js`, `adventure/free-walk/fair-maze.js`, `adventure/free-walk/free-walk.js`, `adventure/gloryland-map.js`, `adventure/oldtown.js`, `adventure/story/dream-scenes.js`, `adventure/story/story-scenes.js`, `adventure/story/story-sets.js`, `career-interface.js`, `fight-arena.js`, `fight-corner.js`, `fighter-pad.js`, `game-shell.js`, `gym-details.js`, `main-menu.js`, `training-arena.js`, `index.html`, `offline-manifest.json`, `scripts/build_offline_manifest.py`, `tests/story-walk.test.cjs`.
 
-Git reports conflicts (trial merge, nothing merged):
+Where both sides collided (all resolved on this branch):
 - **Same function changed on both sides:** the Otto counter (`shop` in `oldtown.js`), the start of a mini-game (`start` in `oldtown.js`), `restart` and the result screen in `story-scenes.js` (main: `savingResult`; here: practice round, leave question), the first clue in `city-mystery.js` (main: `arrivalStoryClue`; here: `storedFound`), the store in `career-interface.js`, towels in `fight-corner.js`, ring labels in `gym-details.js` (both sides fixed the same leak in two ways; keep main's).
 - **Since 2.22.64 also:** `adventure/gloryland-map.js` and `adventure/story/dream-scenes.js`.
 - **Version marks only:** `index.html`, `offline-manifest.json`. Take both lists, then run `scripts/build_offline_manifest.py`.
