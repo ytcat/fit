@@ -469,12 +469,15 @@
     // A finished cinematic can release/rebuild the live canvas while Safari
     // restores the document. Checkpoint the handoff, not the film or its rewards.
     const onDone=opts.onDone;
-    if(typeof onDone==='function' && !games[id])opts={...opts,onDone(result){
+    if(typeof onDone==='function' && !games[id] && !window.StoryArcade?.has(id))opts={...opts,onDone(result){
       if(result?.replaced!==true)window.gotrBoot?.checkpoint?.(id==='dream_opening'?'arrival':id==='dream_after_brick'?'brick':id==='dream_gym_talk'?'first-brick-start':id==='dream_market_reward'?'market':id==='dream_new_bag'?'bag':id==='dream_mitts_intro'?'prep':id==='dream_fair_invite'?'fair':id==='dream_docks'?'docks-entry':id==='dream_advanced_training'?'advanced-entry':'film');
       return onDone(result);
     }};
+    const ahead = { ch2_gloves: 'port_chase', ch2_hall: 'last_round' }[id]; if (ahead) setTimeout(() => window.StoryArcade?.preload(ahead), 4000);
     if (window.DreamScenes?.has(id)) return window.DreamScenes.play(id, opts); // Chapter 1 "The Dream" (GOTR-0078): dream-scenes.js
     if (window.BagBreak?.has(id)) return window.BagBreak.play(id, opts); // beat 4, the old bag breaks (GOTR-0087): bag-break.js
+    // The 3D mini-games of Chapter 2: adventure/minigames/host.js. Where 3D fails, the chase falls back to the flat one, so the story never stops there.
+    if (window.StoryArcade?.has(id)) return window.StoryArcade.play(id, id !== 'port_chase' ? opts : { ...opts, onDone: r => r?.error && !r.replaced ? void play('cut_him_off', opts) : opts.onDone?.(r) });
     const C = Core(), e = window.app?.engine, done = typeof opts.onDone === 'function' ? opts.onDone : () => {};
     const game = games[id] || null, scene0 = C?.scenes[id];
     const direct = !!game?.direct;
@@ -801,14 +804,14 @@
   window.StoryScenes = {
     play, games, looks, best,
     get sceneIds() { return [...Object.keys(Core()?.scenes || {}), ...(window.DreamScenes?.ids || []), ...(window.BagBreak?.ids || [])]; },
-    get gameIds() { return Object.keys(games); },
+    get gameIds() { return [...Object.keys(games), ...(window.StoryArcade?.ids || [])]; },
     get ids() { return [...this.sceneIds, ...this.gameIds]; },
-    get playing() { return current ? current.id : window.DreamScenes?.playing || window.BagBreak?.playing || null; },
+    get playing() { return current ? current.id : window.DreamScenes?.playing || window.BagBreak?.playing || window.StoryArcade?.playing || null; },
     /** Ends the current scene as skipped. */
-    stop(options={}) { current?.finish({ skipped:true,...(options.devSilent&&window.GameDomain?.freeMode?.()?{devSilent:true}:{}) }); window.DreamScenes?.stop(options); window.BagBreak?.stop(options); },
+    stop(options={}) { current?.finish({ skipped:true,...(options.devSilent&&window.GameDomain?.freeMode?.()?{devSilent:true}:{}) }); window.DreamScenes?.stop(options); window.BagBreak?.stop(options); window.StoryArcade?.stop(options); },
     /** Last rendered frame: draw calls, triangles, the set's own meshes/triangles, frame edge (QA, performance report). */
-    stats: () => window.DreamScenes?.playing ? window.DreamScenes.stats() : lastStats,
+    stats: () => window.DreamScenes?.playing ? window.DreamScenes.stats() : window.StoryArcade?.playing ? window.StoryArcade.stats() : lastStats,
     /** QA: the running scene or mini-game (read-only use). */
-    get debug() { return current; }
+    get debug() { const a = window.StoryArcade?.debug; return current || (a && a.phase !== 'failed' ? a : null); }
   };
 })();

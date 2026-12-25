@@ -103,6 +103,7 @@ body dialog.case-book.cb-won[open]{justify-content:center}
 .cb-result .cb-next{padding-top:10px;border-top:1px solid #b89971;font-weight:800}
 .cb-won .cb-acts{margin-top:4px}
 .case-book[lang=he] :is(.cb-t,.cb-line,.cb-more,.cb-notebook,.cb-empty,.cb-card strong,.cb-card span,.cb-ask,.cb-say,.cb-result p){text-align:right}
+.case-book[lang=he] .cb-group-name,.free-walk .cm-panel[lang=he] .cb-group-name{flex-direction:row-reverse}
 .case-book[lang=he] button.cb-card{align-items:stretch}
 .case-book[lang=he] .cb-seal{justify-self:end}
 

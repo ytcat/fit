@@ -212,7 +212,8 @@
 				requestHeader: this.requestHeader,
 				manager: this.manager,
 				ktx2Loader: this.ktx2Loader,
-				meshoptDecoder: this.meshoptDecoder
+				meshoptDecoder: this.meshoptDecoder,
+				keepParser: this.keepParser === true
 			} );
 			parser.fileLoader.setRequestHeader( this.requestHeader );
 
@@ -1805,7 +1806,7 @@
 					animations: dependencies[ 1 ],
 					cameras: dependencies[ 2 ],
 					asset: json.asset,
-					parser: null, // Glory of the Ring: nothing here reads it, and it kept the whole raw file, the undecoded pictures and the JSON of every cached model
+					parser: parser.options.keepParser ? parser : null, // Glory of the Ring: only cast-body.js asks for it (and drops it after use); it kept the whole raw file, the undecoded pictures and the JSON of every cached model
 					userData: {}
 				};
 				addUnknownExtensionsToUserData( extensions, result, json );

@@ -91,13 +91,13 @@
         { event: true, who: 'brick', scene: 'ch2_form', goal: L('Read the league poster', 'קראו את הפוסטר של הליגה', 'Прочитай афишу лиги'), unlock: L('your league form', 'טופס הליגה שלכם', 'твой бланк лиги') }),
       // Vix's test is one step: the walk to her, her film, one round, her stamp. (Older builds had 'curb_footwork' before it; saves may still hold that id.)
       S('clean_hands', L("Vix's test", 'המבחן של ויקס', 'Проверка Викс'),
-        L('Vix has the first stamp, and she only gives it to people who can move.', 'החותמת הראשונה אצל ויקס. היא מסתכלת על הרגליים לפני שהיא מסתכלת על הפנים.', 'Первая печать у Викс. Сначала она смотрит на ноги, а уже потом в лицо.'),
+        L('Vix has the first stamp, and she only gives it to people who can move.', 'החותמת הראשונה אצל ויקס, והיא נותנת אותה רק למי שיודע לזוז.', 'Первая печать у Викс, и ставит она её только тем, кто умеет двигаться.'),
         L('First stamp: Vix. The King’s crew was watching.', 'חותמת ראשונה: ויקס. החבורה של המלך הסתכלה.', 'Первая печать: Викс. Банда Короля смотрела.'),
         { who: 'vix', scene: 'ch2_vix', stamp: 0, unlock: L('stamp 1 of 3', 'חותמת 1 מתוך 3', 'печать 1 из 3') }),
       S('league_kit', L('A kit of your own', 'ציוד משלך', 'Своя форма'),
-        L('It’s Tuesday. You can’t fight in the league with borrowed gloves, and Otto has a kit in your size.', 'יום שלישי. לזירה של הליגה לא עולים עם כפפות של אחרים, ובחנות של אוטו מחכה ציוד במידה שלכם.', 'Вторник. В лиге не дерутся в чужих перчатках, а у Отто есть комплект твоего размера.'),
+        L('It’s Tuesday. No borrowed gloves in the league. Otto has a kit in your size.', 'יום שלישי. בליגה לא נלחמים עם כפפות שאולות. לאוטו יש ציוד במידה שלכם.', 'Вторник. В лиге не дерутся в чужих перчатках. У Отто есть форма твоего размера.'),
         L('Bought your first professional kit with the money from the Docks.', 'קניתם את הציוד המקצועי הראשון שלכם, בכסף מהקרב בנמל.', 'Купил свою первую профессиональную форму на деньги из Доков.'),
-        { event: true, who: 'otto', scene: 'ch2_kit', goal: L('Buy the league kit at Otto’s Corner', 'קנו את ציוד הליגה בפינה של אוטו', 'Купи форму лиги в «Уголке Отто»'), unlock: L('gloves, trunks, boots and belt', 'כפפות, מכנסיים, נעליים וחגורה', 'перчатки, трусы, боксёрки и пояс') }),
+        { event: true, who: 'otto', scene: 'ch2_kit', goal: L('Buy the league kit at Otto’s Corner', 'קנו את ציוד הליגה בפינה של אוטו', 'Купи форму лиги в «Уголке Отто»'), unlock: L('gloves, trunks, boots and belt', 'כפפות, מכנסיים, נעליים וחגורה', 'перчатки, шорты, боксёрки и пояс') }),
       S('kids_skateboard', L('The skateboard', 'הסקייטבורד', 'Скейтборд'),
         L('Nico was bringing you the kit. One of the King’s crew stopped him on the way.', 'ניקו היה בדרך אליכם עם הציוד. אחד מהחבורה של המלך עצר אותו.', 'Нико вёз тебе форму. По дороге его остановил один из банды Короля.'),
         L('Got Nico’s board back. The parcel with your kit was already gone.', 'החזרתם לניקו את הסקייטבורד. החבילה עם הציוד כבר נעלמה.', 'Вернул Нико скейт. А посылка с формой уже исчезла.'),
@@ -111,11 +111,11 @@
         L('Got through the alley under the roofs and found the wrapping: 214 had become 274.', 'עברתם את הסמטה מתחת לגגות ומצאתם את האריזה: 214 הפך ל־274.', 'Прошёл переулок под крышами и нашёл обёртку: 214 стало 274.'),
         { who: 'vix' }),
       S('whistle_chase', L('The stolen gloves', 'הכפפות הגנובות', 'Украденные перчатки'),
-        L('A raccoon is running around in your new league gloves. Cut him off.', 'דביבון מסתובב עם כפפות הליגה החדשות שלכם. חסמו אותו.', 'По рынку бегает енот в твоих новых перчатках. Отрежь ему путь.'),
+        L('A raccoon is running around the market in your new league gloves. Get them back.', 'דביבון מסתובב בשוק עם כפפות הליגה החדשות שלכם. קחו אותן בחזרה.', 'По рынку бегает енот в твоих новых перчатках. Верни их.'),
         L('Second stamp: the stalls. Mrs. Hazel had been saving it.', 'חותמת שנייה: הדוכנים. גברת הייזל שמרה אותה.', 'Вторая печать: прилавки. Миссис Хейзел её берегла.'),
         { who: 'raccoon', scene: 'ch2_gloves', stamp: 1, unlock: L('stamp 2 of 3', 'חותמת 2 מתוך 3', 'печать 2 из 3') }),
       S('nico_name', L('Nico’s name', 'השם הטוב של ניקו', 'Честное имя Нико'),
-        L('Six other parcels went missing this month, and Otto blames Nico. If nobody can explain it by tonight, he loses his job.', 'עוד שש חבילות נעלמו החודש, ואוטו מאשים את ניקו. אם אף אחד לא יסביר את זה עד הערב, הוא מפוטר.', 'В этом месяце пропали ещё шесть посылок, и Отто винит Нико. Если никто не объяснит это до вечера, его уволят.'),
+        L('Six more parcels are missing, and Otto blames Nico. Prove it wasn’t him by tonight, or he loses his job.', 'נעלמו עוד שש חבילות, ואוטו מאשים את ניקו. תוכיחו עד הערב שזה לא הוא, אחרת הוא מפוטר.', 'Пропали ещё шесть посылок, и Отто винит Нико. Докажи до вечера, что это не он, иначе его уволят.'),
         L('Proved that Nico never lost a parcel. All six were kits for new boxers.', 'הוכחתם שניקו לא איבד אף חבילה. בכולן היה ציוד למתאגרפים חדשים.', 'Доказал, что Нико не терял посылок. Во всех была форма для новичков.'),
         { side: true, after: 'whistle_chase', who: 'nico' }),
       S('influencer_challenge', L('The show-off', 'השוויצר', 'Хвастун'),
@@ -123,26 +123,26 @@
         L("Beat the show-off's speed-bag record.", 'שברתם את השיא של השוויצר בשק המהירות.', 'Побил рекорд хвастуна на груше.'),
         { side: true, after: 'whistle_chase' }),
       S('grandma_groceries', L("The hustler's bet", 'ההימור של הנוכל', 'Пари жулика'),
-        L('The raccoon is back with a new trick, and Mrs. Hazel has lost her fruit money to him. He only leaves himself open for a moment.', 'הדביבון חזר עם תרגיל חדש, וגברת הייזל הפסידה לו את הכסף של הפירות. הוא מוריד את ההגנה רק לרגע.', 'Енот вернулся с новым фокусом и выиграл у миссис Хейзел все её деньги. Раскрывается он всего на секунду.'),
-        L('Won back Mrs. Hazel’s fruit money.', 'החזרתם לגברת הייזל את הכסף של הפירות.', 'Вернул миссис Хейзел деньги на фрукты.'),
+        L('The raccoon has a new trick, and it cost Mrs. Hazel her fruit money. He’s only open for a moment.', 'לדביבון יש תרגיל חדש, וגברת הייזל הפסידה לו את הכסף של הפירות. הוא פתוח רק לרגע.', 'У енота новый фокус, и миссис Хейзел проиграла ему деньги за фрукты. Раскрывается он всего на миг.'),
+        L('Won back Mrs. Hazel’s fruit money.', 'החזרתם לגברת הייזל את הכסף של הפירות.', 'Вернул миссис Хейзел деньги за фрукты.'),
         { who: 'raccoon', scene: 'ch2_bet', recapChoice: {
           freed: L('Won back Mrs. Hazel’s money and let the raccoon go. His tip: the King laughs right before he really hits.', 'החזרתם לגברת הייזל את הכסף ונתתם לדביבון ללכת. הטיפ שלו: המלך צוחק רגע לפני שהוא באמת מכה.', 'Вернул миссис Хейзел деньги и отпустил енота. Его совет: Король смеётся прямо перед настоящим ударом.'),
           handed: L('Won back Mrs. Hazel’s money and took the raccoon to the guard. The stalls paid the reward.', 'החזרתם לגברת הייזל את הכסף ולקחתם את הדביבון לשומר. הדוכנים שילמו את הפרס.', 'Вернул миссис Хейзел деньги и сдал енота охраннику. Прилавки заплатили награду.') } }),
       S('crowd_circle', L('The crowd circle', 'מעגל הקהל', 'Круг зрителей'),
-        L('The last stamp comes from the crowd: three challengers, one after the other.', 'את החותמת האחרונה נותן הקהל: שלושה מתמודדים, אחד אחרי השני.', 'Последнюю печать даёт толпа: трое соперников, один за другим.'),
+        L('The last stamp comes from the crowd: three challengers, one after the other.', 'את החותמת האחרונה נותן הקהל: שלושה יריבים, אחד אחרי השני.', 'Последнюю печать даёт толпа: трое соперников, один за другим.'),
         L('Third stamp: the crowd. Then the King laughed and broke a crate.', 'חותמת שלישית: הקהל. ואז המלך צחק ושבר ארגז.', 'Третья печать: толпа. А потом Король засмеялся и разбил ящик.'),
         { who: 'dash', scene: 'ch2_circle', stamp: 2, unlock: L('stamp 3 of 3', 'חותמת 3 מתוך 3', 'печать 3 из 3') }),
       S('fang_form', L('Fang wants the form', 'פאנג רוצה את הטופס', 'Фангу нужен бланк'),
         L('Somebody is waiting outside the market. You’ve met him before.', 'מישהו מחכה ביציאה מהשוק. כבר פגשתם אותו.', 'Кто-то ждёт у выхода с рынка. Вы уже встречались.'),
         L('Kept the form. Fang dropped a pay slip: no name, one gold stamp.', 'שמרתם על הטופס. לפאנג נפל פתק תשלום: בלי שם, עם חותמת זהב.', 'Отстоял бланк. Фанг обронил квитанцию: без имени, с золотой печатью.'),
-        { event: true, who: 'fang', scene: 'ch2_fang', goal: L('Win two bare-hand rounds', 'נצחו בשני סיבובים בלי כפפות', 'Выиграй два раунда без перчаток') }),
+        { event: true, who: 'fang', scene: 'ch2_fang', goal: L('Win a two-round fight with bare hands', 'נצחו בקרב של שני סיבובים, בלי כפפות', 'Выиграй бой из двух раундов без перчаток') }),
       S('laugh_drill', L('Learning the laugh', 'ללמוד את הצחוק', 'Урок смеха'),
         L('Saturday morning. Vix walks into Bruno’s Gym for the first time. She has a plan, and it needs Brick.', 'שבת בבוקר. ויקס נכנסת בפעם הראשונה למכון של ברונו. יש לה תוכנית, והיא צריכה את בריק.', 'Субботнее утро. Викс впервые входит в зал Бруно. У неё есть план, и для него нужен Брик.'),
-        L('Learned the King’s tell: the laugh, then the blow. Slip, then the straight.', 'למדתם את הסימן של המלך: צחוק, ואז מכה. Slip ואז הישר.', 'Выучил примету Короля: смех, потом удар. Слип, потом прямой.'),
+        L('Learned the King’s tell: the laugh, then the blow. Slip, then the straight.', 'למדתם את הסימן של המלך: צחוק, ואז מכה. קודם Slip, ואז מכה ישרה.', 'Выучил примету Короля: смех, потом удар. Сначала Slip, потом прямой.'),
         { who: 'brick', scene: 'ch2_laugh', unlock: L('the King’s tell', 'הסימן של המלך', 'примета Короля') }),
       S('king_hyena', L('League night', 'ערב הליגה', 'Вечер лиги'),
         L('City Sports Hall. King Hyena is in the other corner. Yours is still empty.', 'אולם הספורט העירוני. מלך הצבועים בפינה השנייה. הפינה שלכם עדיין ריקה.', 'Городской спортзал. В другом углу Король гиен. Твой угол всё ещё пуст.'),
-        L('Won your first league night. Bruno stood in the corner.', 'ניצחתם בערב הליגה הראשון שלכם. ברונו עמד בפינה.', 'Выиграл свой первый вечер лиги. В углу стоял Бруно.'),
+        L('Won your first league night, with Bruno in your corner.', 'ניצחתם בערב הליגה הראשון שלכם, וברונו עמד בפינה שלכם.', 'Выиграл свой первый вечер лиги. В твоём углу стоял Бруно.'),
         { boss: true, who: 'king', scene: 'ch2_hall', outro: 'ch2_win', unlock: L('Chapter 3 (coming next)', 'פרק 3 (בקרוב)', 'Глава 3 (скоро)') })
     ] }
   };
@@ -161,7 +161,7 @@
   // Chapter openers (the first time a chapter opens) and the end-of-chapter line.
   const opener = {
     1: L('Gloryland. One bag, no money, and a dream: world champion.', 'גלורילנד. תיק אחד, בלי כסף, וחלום: אלוף העולם.', 'Глориленд. Одна сумка, ни денег, и мечта: стать чемпионом мира.'),
-    2: L('A form, three empty boxes and one empty line.', 'טופס, שלושה עיגולים ריקים ושורה ריקה אחת.', 'Бланк, три пустых круга и одна пустая строка.')
+    2: L('A form, three empty circles and one empty line.', 'טופס, שלושה עיגולים ריקים ושורה ריקה אחת.', 'Бланк, три пустых круга и одна пустая строка.')
   };
   const titles = { 1: L('The Dream', 'החלום', 'Мечта'), 2: L('Junior League', 'ליגת הנוער', 'Юниорская лига') };
   const copy = {

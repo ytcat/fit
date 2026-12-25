@@ -35,6 +35,11 @@ urls+=['./'+str(p.relative_to(root))+('?v=22238father1' if p.name.startswith('fa
 # The clue journal: the things stuck to its pages (clue-journal.js, V) and its handwriting.
 urls+=['./'+str(p.relative_to(root))+'?v=20261225J1' for p in sorted((root/'assets/adventure/journal/clues').glob('*.webp'))]
 urls+=['./'+str(p.relative_to(root)) for p in sorted((root/'assets/fonts').glob('*.woff2'))]
+# The two 3D mini-games of Chapter 2 (adventure/minigames/host.js fetches them when they are played): every file with the mark it is asked for with.
+import re as _re
+_host=(root/'adventure/minigames/host.js').read_text();_mark=_re.search(r"cast-body\.js(\?v=\w+)",_host).group(1)
+urls+=[u for u in _re.findall(r"'(\./(?:adventure|assets)/[^'`$]+\.\w+(?:\?v=\w+)?)'",_host)]
+urls+=['./'+str(p.relative_to(root))+_mark for p in sorted((root/'assets/models/cast').rglob('*')) if p.is_file()]
 urls=list(dict.fromkeys(urls))
 for url in urls:
     if not (root/url.split('?')[0]).is_file():

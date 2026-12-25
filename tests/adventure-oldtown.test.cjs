@@ -82,7 +82,7 @@ for (const lang of ['en', 'he', 'ru']) {
   window.app.lang = lang;
   for (const m of [...town, ...street].filter(x => D[x.id])) {
     const text = OT.goalText(m.id, m.thresholds[2]);
-    assert.ok(text.includes(String(m.id === 'rooftop_balloons' ? 12 - m.thresholds[2] : m.thresholds[2])), lang + ' ' + m.id + ' shows the goal number');
+    if (m.id !== 'whistle_chase') /* the port chase: its goal is the catch, its stars count what he runs into */ assert.ok(text.includes(String(m.id === 'rooftop_balloons' ? 12 - m.thresholds[2] : m.thresholds[2])), lang + ' ' + m.id + ' shows the goal number');
     if (lang !== 'en') assert.ok(!/[A-Za-z]/.test(G.strip(text)), lang + ' ' + m.id + ' has untranslated Latin text: ' + text);
   }
 }

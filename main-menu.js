@@ -496,6 +496,7 @@
     // The clue book is always one tap away from here, except while punches are thrown. Closing it comes back to this menu.
     const match=e.targetMode==='fight'?e.arena?.fightView?.match:null, clueLabel=match&&!match.result?null:window.CaseBook?.label?.();
     if(clueLabel){const book=menuRow(clueLabel,()=>window.CaseBook.open());book.dataset.option='clues';home.before(book);}
+    if(window.StoryArcade?.credits){const credits=menuRow(window.StoryArcade.creditsLabel,()=>window.StoryArcade.credits());credits.dataset.option='credits';box.append(credits);}
     if(walk&&typeof openDevMissions==='function'&&window.AdventureOldTown?.devMode?.()){
       const missions=menuRow(words.devMissions,()=>{if(leaving||!window.AdventureOldTown?.devMode?.())return;leaving=true;box.close();openDevMissions();});
       missions.dataset.option='dev-missions';box.append(missions);

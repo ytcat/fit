@@ -106,7 +106,7 @@
     goal_clean_hands: L('Take the form to Vix at the market', 'קחו את הטופס לוויקס בשוק', 'Отнеси бланк Викс на рынок'),
     goal_league_kit: L('Walk to Otto’s for your own kit', 'לכו לחנות של אוטו לקנות ציוד משלכם', 'Иди в магазин Отто за своей формой'),
     goal_kids_skateboard: L('Nico is late with your kit. Look for him at the market', 'ניקו מאחר עם הציוד שלכם. חפשו אותו בשוק', 'Нико опаздывает с твоей формой. Поищи его на рынке'),
-    goal_rooftop_balloons: L('Follow the parcel through the market', 'בעקבות החבילה דרך השוק', 'За посылкой через рынок'),
+    goal_rooftop_balloons: L('Follow the parcel through the market', 'לכו בעקבות החבילה דרך השוק', 'За посылкой через рынок'),
     goal_whistle_chase: L('Find your gloves at the market', 'מצאו את הכפפות שלכם בשוק', 'Найди свои перчатки на рынке'),
     goal_grandma_groceries: L('Mrs. Hazel needs you at her stall', 'גברת הייזל צריכה אתכם ליד הדוכן', 'Миссис Хейзел ждёт у прилавка'),
     goal_crowd_circle: L('The crowd is gathering at the market', 'הקהל מתאסף בשוק', 'На рынке собирается толпа'),
@@ -114,7 +114,7 @@
     goal_laugh_drill: L('Walk back to Bruno’s gym. Vix has a plan', 'חזרו למכון של ברונו. לוויקס יש תוכנית', 'Возвращайся в зал Бруно. У Викс есть план'),
     goal_king_hyena: L('Saturday. Walk to the City Sports Hall', 'שבת. לכו לאולם הספורט העירוני', 'Суббота. Иди в городской спортзал'),
     goalPlace: L('The story goes on here: {place}', 'הסיפור ממשיך כאן: {place}', 'История продолжается здесь: {place}'),
-    goalClues: L('Two clues still belong together: open Clues', 'שני רמזים עדיין קשורים זה לזה: פתחו את הרמזים', 'Две улики ещё связаны: открой «Улики»'),
+    goalClues: L('You can connect two clues: open Clues', 'אפשר לחבר שני רמזים: פתחו את הרמזים', 'Можно связать две улики: открой «Улики»'),
     goalDone: L('Chapter complete: walk anywhere', 'הפרק הושלם: אפשר ללכת לכל מקום', 'Глава пройдена: гуляйте где угодно'),
     lookStick: L('Camera stick: look left, right, up and down', 'ג׳ויסטיק מצלמה: מבט שמאלה, ימינה, למעלה ולמטה', 'Стик камеры: обзор влево, вправо, вверх и вниз'),
     lookDrag: L('↔ ↕ Drag to look', '↔ ↕ גררו להזזת המצלמה', '↔ ↕ Сдвиг для обзора'),
@@ -388,7 +388,7 @@
    *  story): the nights of the old bag and the Docks (and the walk back from them), fight night in the evening, else the
    *  chapter's own grade (GlorylandMap.gradeForChapter). */
   const STEP_TIME = Object.freeze({ night_shadow: 'night', night_bag: 'night', docks_fight: 'night', advanced_training: 'night', fair_kai: 'evening', fair_back_gym:'night', morning_prep:'morning', brick: 'evening',
-    league_form: 'morning', clean_hands: 'morning', league_kit: 'day', kids_skateboard: 'day', rooftop_balloons: 'day', whistle_chase: 'day', grandma_groceries: 'day', crowd_circle: 'evening', fang_form: 'evening', laugh_drill: 'morning', king_hyena: 'evening' });
+    league_form: 'morning', clean_hands: 'morning', league_kit: 'day', kids_skateboard: 'day', rooftop_balloons: 'day', whistle_chase: 'evening', grandma_groceries: 'day', crowd_circle: 'evening', fang_form: 'evening', laugh_drill: 'morning', king_hyena: 'evening' });
   const CHAPTER_TIME = Object.freeze({ 1: 'morning', 2: 'evening', 3: 'night', 4: 'night', 5: 'night' });
   const storyTime = (step, chapter) => (step && Object.hasOwn(STEP_TIME, step) ? STEP_TIME[step] : CHAPTER_TIME[chapter] || 'day');
   /** Where the arrival bus stops in the town: the middle of a street 40-70 m from Bruno's gym (nearest to 52 m), on the kerb

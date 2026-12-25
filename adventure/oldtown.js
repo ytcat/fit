@@ -38,23 +38,23 @@
       teach_the_kid: L(`Show the ${jab}-${cross} cleanly ${n} times`, `הדגימו ${jab}-${cross} נקי ${n} פעמים`, `Покажите ${jab}-${cross} чисто: ${n} раза`),
       snoring_guard: L(`Sleep talker: repeat ${n} combos he mumbles`, `מדבר מתוך שינה: חזרו על ${n} רצפים שהוא ממלמל`, `Говорун во сне: повторите ${n} серий`), // GOTR-0061 skill trials
       heavy_bag_van: L(`Brick's bag: meet every swing with the punch he calls (up to ${n} misses)`, `השק של בריק: פגשו כל תנופה במכה שהוא קורא (עד ${n} החטאות)`, `Мешок Брика: встречайте каждый замах названным ударом (промахов: до ${n})`),
-      rooftop_balloons: L(`Rooftop barrage: get splashed ${12 - n} times or fewer`, `מטח מהגגות: להירטב עד ${12 - n} פעמים`, `Обстрел с крыш: не больше ${12 - n} попаданий`),
-      whistle_chase: n >= (A().missions.find(m => m.id === id)?.thresholds[0]) ? L('Cut him off: corner the raccoon 5 times', 'לחסום אותו: דחקו את הדביבון לפינה 5 פעמים', 'Отрежь путь: загоните енота в угол 5 раз') : L(`Cut him off: corner the raccoon 5 times in ${n} seconds`, `לחסום אותו: דחקו את הדביבון לפינה 5 פעמים ב-${n} שניות`, `Отрежь путь: загоните енота в угол 5 раз за ${n} секунд`),
-      grandma_groceries: L(`The hustler's bet: ${n} clean hits on real openings`, `ההימור של הנוכל: ${n} פגיעות נקיות בפתחים אמיתיים`, `Пари жулика: ${n} чистых попаданий в настоящие окна`),
+      rooftop_balloons: L(`Get splashed ${12 - n} times or fewer`, `להירטב עד ${12 - n} פעמים`, `Шариков в тебя: не больше ${12 - n}`),
+      whistle_chase: L('Catch the raccoon at the docks. ★★★ if you run into one thing at most', 'תפסו את הדביבון ברציפים. ★★★ אם נתקעתם בדבר אחד לכל היותר', 'Поймай енота в доках. ★★★, если врежешься не больше одного раза'),
+      grandma_groceries: L(`Hit him ${n} times when he’s open`, `פגעו בו ${n} פעמים כשהוא פתוח`, `Попаданий, когда он открыт: ${n}`),
       laugh_drill: L(`Loud laugh: ${slip}, then ${jab} or ${cross}. Quiet laugh: wait. ${n} right answers`, `צחוק חזק: ${slip}, ואז ${jab} או ${cross}. צחוק שקט: לחכות. ${n} תשובות נכונות`, `Громкий смех: ${slip}, потом ${jab} или ${cross}. Тихий: жди. Верных ответов: ${n}`),
       nico_name: L(`Find the six real numbers. ★★★ for up to ${n} wrong taps`, `מצאו את ששת המספרים האמיתיים. ★★★ עד ${n} טעויות`, `Найди шесть настоящих номеров. ★★★, если ошибок не больше ${n}`),
       clean_hands: L(`Stay on your feet for 30 seconds. ★★★ for ${n} hits taken or fewer`, `תישארו על הרגליים 30 שניות. ★★★ עד ${n} מכות שחטפתם`, `Продержись на ногах 30 секунд. ★★★, если пропущено не больше ${n}`),
       kids_skateboard: L(`${n} hits to the body`, `${n} פגיעות בגוף`, `Попаданий в корпус: ${n}`),
-      crowd_circle: L(`Beat ${n} challengers in a row`, `נצחו ${n} מתמודדים ברצף`, `Победите ${n} соперников подряд`),
-      rooftop_callout: L(`Land ${n} punches in a 10-second round`, `פגעו ${n} פעמים בסיבוב של 10 שניות`, `Нанесите ${n} ударов за раунд в 10 секунд`),
+      crowd_circle: L(`Beat ${n} challengers in a row`, `נצחו ${n} יריבים ברצף`, `Победи соперников подряд: ${n}`),
+      rooftop_callout: L(`Land ${n} punches in a 10-second round`, `פגעו ${n} פעמים בסיבוב של 10 שניות`, `Попаданий за 10 секунд: ${n}`),
       influencer_challenge: L(`${n} speed-bag punches in 15 seconds`, `${n} מכות בשק המהירות ב-15 שניות`, `${n} ударов по скоростной груше за 15 секунд`),
       morning_sparring: L(`Land ${n} punches in a 30-second round`, `פגעו ${n} פעמים בסיבוב של 30 שניות`, `Нанесите ${n} ударов за раунд в 30 секунд`)
     }[id];
     return t ? t[l] : '';
   }
-  // The goal a player needs first is the pass mark (one star: the story goes on); the gold mark is the extra. Four goals say both in their
+  // The goal a player needs first is the pass mark (one star: the story goes on); the gold mark is the extra. Five goals say both in their
   // own words (clean_hands, laugh_drill) or are the whole event (crowd_circle: three challengers).
-  const OWN_GOAL = ['clean_hands', 'laugh_drill', 'crowd_circle', 'nico_name'];
+  const OWN_GOAL = ['clean_hands', 'laugh_drill', 'crowd_circle', 'nico_name', 'whistle_chase'];
   const goldMark = (id, n) => id === 'rooftop_balloons' ? 12 - n : id === 'whistle_chase' ? n + { en: ' s', he: ' שנ׳', ru: ' с' }[lang()] : n;
   function goalAndGold(id) { const t = A().missions.find(m => m.id === id).thresholds; return OWN_GOAL.includes(id) ? goalText(id, t[2]) : `${goalText(id, t[0])} · ★★★ ${goldMark(id, t[2])}`; }
   // One line on the card before a coach drill: where to look and what to press.
@@ -94,7 +94,7 @@
     // ---- older chapter-1 missions (GOTR-0069 list): still valid in saves, no longer story steps
     heavy_bag_van: { kind: 'scene', scene: 'carry_bag' },
     snoring_guard: { kind: 'scene', scene: 'snoring_guard' }, // GOTR-0056 / GOTR-0061 skill trials in the story sets (adventure/story/story-scenes.js)
-    rooftop_balloons: { kind: 'scene', scene: 'rooftop_barrage' }, whistle_chase: { kind: 'scene', scene: 'cut_him_off', after: 'ch2_stamp2' }, grandma_groceries: { kind: 'scene', scene: 'hustlers_bet', after: 'ch2_choice' },
+    rooftop_balloons: { kind: 'scene', scene: 'rooftop_barrage' }, whistle_chase: { kind: 'scene', scene: 'port_chase', after: 'ch2_stamp2' }, grandma_groceries: { kind: 'scene', scene: 'hustlers_bet', after: 'ch2_choice' },
     // first_stance (guard hold) stays "Coming soon": the sparring partner did not reliably throw at a guarding Fighter in testing, so no honest signal yet.
     one_two_mitts: { kind: 'training', mode: 'pads', duration: 60,
       imp: (r, h) => { if (playerOn() && h.actor === 'lion' && h.receiver === 'pads' && !h.blocked && (h.move === 'jab' || h.move === 'cross')) r.value++; } },
@@ -126,7 +126,7 @@
   const CH = { 1: { venue: 'default', pin: 'oldtown', boss: 'brick' }, 2: { venue: 'street', pin: 'market', boss: 'king_hyena' } };
   const BOSS = {
     brick: { chapter: 1, name: L('Brick', 'בריק', 'Брик'), power: 1.08, tempo: 1.03, skill: .04, place: 'gym_ring' }, // fight night in Bruno's Gym (gym-fight.js ring mode)
-    king_hyena: { chapter: 2, rounds: 3, venue: 'regional', cast: 'king', name: L('King Hyena', 'מלך הצבועים', 'Король гиен'), beaten: L('You beat King Hyena!', 'ניצחתם את מלך הצבועים!', 'Ты победил Короля гиен!'), power: 1.14, tempo: 1.08, skill: .07 }
+    king_hyena: { chapter: 2, rounds: 2, /* the third is played through the lion's eyes: last_round, adventure/minigames */ venue: 'regional', cast: 'king', name: L('King Hyena', 'מלך הצבועים', 'Король гиен'), beaten: L('You beat King Hyena!', 'ניצחתם את מלך הצבועים!', 'Ты победил Короля гиен!'), power: 1.14, tempo: 1.08, skill: .07 }
   };
   const chapterOfId = id => A().missions?.find(m => m.id === id)?.chapter || BOSS[id]?.chapter || window.StoryFlow?.find?.(id)?.chapter || 1;
   let run = null, hooked = false;
@@ -321,7 +321,7 @@
     r.fightDone = true;
     if (r.def.kind === 'boss') {
       r.ui?.root?.querySelector?.('.adv-goal-quit')?.remove();
-      if(!r.rematch){setTimeout(() => bossDone(view), 1500);return;}
+      if(!r.rematch){setTimeout(() => bossDone(view), r.id==='king_hyena'&&view.match.result.winner===view.careerEntry?.species?500:1500);return;}
       const started=performance.now(), finish=()=>{
         if(!currentBout(r)||r.ended||window.app.engine.arena?.fightView!==view)return;
         const m=view.match;
@@ -354,7 +354,7 @@
   }
   async function saveBoss(r, won) {
     const res = await careerAction(r.ctx.store, { type: 'adventure', adventure: 'boss', bossId: r.id, won });
-    if (r.id === 'king_hyena' && won && res.ok) lsSet(kingEndingKey(), '1'); return res;
+    if (r.id === 'king_hyena' && won && res.ok) { lsSet(kingLastKey(), '0'); lsSet(kingEndingKey(), '1'); } return res;
   }
   // Wins in a row survive a restart of the page for a day (a phone may close a page that is in the background).
   const chainKey = r => 'gotr.chain.v1.' + r.profileId + '.' + r.id;
@@ -863,7 +863,18 @@
   }
   // League night is won: the two films, the clue board and the summary come back if the player closed the game before the end of them.
   const kingEndingKey=()=>'gotr.adv.king-ending.'+(rg()?.store?.current?.()?.id||'');
-  async function kingEnding(){
+  // The win is safe at the bell of the second round. The last round follows at once, in slow motion through his own eyes: it cannot be lost (whoever
+  // falls gets up again), and a page that closed in it starts it again; one that does not load leaves the way to the film open.
+  const kingLastKey=()=>'gotr.adv.king-last.'+(rg()?.store?.current?.()?.id||'');
+  async function kingEnding(o={}){
+    if(o.again||lsGet(kingLastKey())!=='1'){
+      const S=window.StoryScenes,profile=rg()?.store.current()?.id;
+      if(S?.gameIds?.includes('last_round')){
+        rg()?.close?.();const res=await new Promise(done=>S.play('last_round',{knockout:!!o.knockout,onDone:done}));
+        if(res?.replaced||rg()?.store.current()?.id!==profile)return;
+      }
+      lsSet(kingLastKey(),'1');toast(T(BOSS.king_hyena.beaten),'gold');
+    }
     if(await playOne('ch2_win')===false||await playOne('ch2_pinned')===false)return;
     if(await caseBoard()==='stamp')await caseBoard();
     lsSet(kingEndingKey(),'0');leagueSummary();
@@ -1661,14 +1672,15 @@ const el = beat({ kicker: fill(FW().chapter, { n: 2, c: T(SF().titles[2]) }), ch
     const res = await (r.saved || careerAction(store,{ type: 'adventure', adventure: 'boss', bossId: r.id, won }));
     if(firstVictory&&!res?.ok){markVictoryFilm(r.profileId,'brick',false);if(r.rematch&&currentBout(r))window.gotrBoot?.checkpoint?.('brick-rematch');}
     if (r.id === 'brick' && !currentBout(r)) return;
-    if (won || !res.ok || chapterOfId(r.id) !== 2) toast(res.ok ? bossVerdict(r.id, won) : w.err + res.error, won ? 'gold' : 'bad');
+    const last = won && res.ok && r.id === 'king_hyena'; // the bout goes on: its result is told after the last round
+    if (!last && (won || !res.ok || chapterOfId(r.id) !== 2)) toast(res.ok ? bossVerdict(r.id, won) : w.err + res.error, won ? 'gold' : 'bad');
     stamp(); pendingAfter = true;
     const chp = BOSS[r.id].chapter, pin = pinOf(chp), S = window.StoryScenes, out = BOSS_SCENE[r.id]?.[1];
     if (BOSS[r.id].chapter === 2) { // League night: the win film, what was pinned to the door, then the chapter summary on the same stage
       setTimeout(async () => {
         if (!currentBout(r)) return; pendingAfter = false; restoreCast(r); window.League?.kingEnd(r); cleanup(); run = null;
-        if (won && res.ok) await kingEnding(); else afterBeat(r.id, { won: false, inGym: true, play: window.League?.tally(r) });
-      }, won ? 600 : 1200); return;
+        if (won && res.ok) await kingEnding({ again: true, knockout: !['health', 'points', 'draw'].includes(view.match.result.method) }); else afterBeat(r.id, { won: false, inGym: true, play: window.League?.tally(r) });
+      }, last ? 60 : 1200); return;
     }
     if (won && res.ok) {
       lsSet('gotr.adv.route.' + chp, '1'); // don't re-run the old map's automatic chapter transition
@@ -2154,7 +2166,7 @@ const el = beat({ kicker: fill(FW().chapter, { n: 2, c: T(SF().titles[2]) }), ch
     first_stance: L('Stance', 'עמידה', 'Стойка'), one_two_mitts: L('One-two', 'ימין-שמאל', 'Двойка'), bag_power: L('Power', 'כוח', 'Сила'), roll_under_hook: L('Roll', 'Roll', 'Roll'), rope_rhythm: L('Rope', 'חבל', 'Скакалка'),
     heavy_bag_van: L('New bag', 'שק חדש', 'Мешок'), teach_the_kid: L('Teach kid', 'ללמד', 'Малыш'), morning_sparring: L('Sparring', 'ספארינג', 'Спарринг'), snoring_guard: L('Guard', 'שומר', 'Сторож'),
     rooftop_balloons: L('Balloons', 'בלונים', 'Шарики'), whistle_chase: L('Gloves', 'כפפות', 'Перчатки'), kids_skateboard: L('Skateboard', 'סקייט', 'Скейт'), grandma_groceries: L('The bet', 'ההימור', 'Пари'), league_form: L('The form', 'הטופס', 'Бланк'), league_kit: L('League kit', 'ציוד', 'Форма'), fang_form: L('Fang', 'פאנג', 'Фанг'), laugh_drill: L('The laugh', 'הצחוק', 'Смех'), nico_name: L('Nico', 'ניקו', 'Нико'),
-    influencer_challenge: L('Show-off', 'משפיען', 'Блогер'), clean_hands: L('Vix', 'ויקס', 'Викс'), crowd_circle: L('Crowd', 'מעגל', 'Круг'), rooftop_callout: L('Callout', 'אתגר', 'Вызов')
+    influencer_challenge: L('Show-off', 'השוויצר', 'Хвастун'), clean_hands: L('Vix', 'ויקס', 'Викс'), crowd_circle: L('Crowd', 'מעגל', 'Круг'), rooftop_callout: L('Callout', 'אתגר', 'Вызов')
   };
   // GOTR-0069: the chapter sheet is a QUEST panel (chapter, step N of M, title, why, goal, reward, one primary button, progress
   // and Fighter Level), then a vertical timeline of every step (done / current / locked, side steps marked) and "Story so far".

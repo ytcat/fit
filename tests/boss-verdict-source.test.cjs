@@ -22,11 +22,11 @@ async function scenario(completed){
  run={id:'king_hyena',profileId:store.current().id,def:{kind:'boss'},ctx:{store},view,rematch:false,ui:{root},ended:false};
  const scope={run,A:()=>A,window:{app:{engine:{career:{finish(){events.push('finish-career');}},arena:{fightView:view}}},StoryScenes:{play(id){events.push(id);}},gotrBoot:{checkpoint(){}}},
  restoreCast(){},backToTown(){events.push('map');scope.run=null;},currentBout:r=>scope.run===r,careerAction:async(st,a)=>{events.push('save');return st.actionAsync(a);},toast(){},stamp(){},pendingAfter:false,
- bossVerdict:()=>'',chapterOfId:()=>2,kingEndingKey:()=>'k',BOSS:{king_hyena:{chapter:2}},BOSS_SCENE:{king_hyena:[null,'hyena_outro']},pinOf:()=> 'market',W:()=>({}),lsSet(){},setTimeout(fn,ms){sched.push({fn,ms});}};
+ bossVerdict:()=>'',chapterOfId:()=>2,kingEndingKey:()=>'k',kingLastKey:()=>'l',BOSS:{king_hyena:{chapter:2}},BOSS_SCENE:{king_hyena:[null,'hyena_outro']},pinOf:()=> 'market',W:()=>({}),lsSet(){},setTimeout(fn,ms){sched.push({fn,ms});}};
  vm.createContext(scope);vm.runInContext(code,scope);
  if(completed)scope.fightDone(view);
  const visibleAtResult=xVisible;scope.abort(); // exact X handler (guard also covers pre-removal pointer)
- if(completed){const t=sched.find(x=>x.ms===1500);assert.ok(t);await t.fn();}
+ if(completed){const t=sched.find(x=>x.ms===(baseline?1500:500));assert.ok(t);await t.fn();}
  const won=A.bossWon(store.game(),'king_hyena');
  console.log(baseline?'BASE':'CAND',completed?'RESULT':'ACTIVE',{visibleAtResult,won,events});
  if(completed){assert.equal(won,!baseline);assert.equal(visibleAtResult,baseline);assert.equal(events.includes('map'),baseline);if(!baseline)assert.ok(events.includes('save'));}

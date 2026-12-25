@@ -127,7 +127,7 @@
       beats: [
         { who: 'vix', to: 'fighter', mark: 'stamp', text: L('You’re still standing. Here’s my stamp.', 'נשארת על הרגליים. קח, החותמת שלי.', 'Устоял на ногах. Держи мою печать.') },
         { who: 'fighter', to: 'vix', text: L('Great. Two to go.', 'מעולה. נשארו שתיים.', 'Отлично. Осталось две.') },
-        { who: 'vix', to: 'fighter', do: { vix: { face: [2.6, 1.4], look: 'hyena', arms: { L: 'hips' } } }, text: L('The King’s crew watched the whole round. They never stay till the end.', 'החבורה של המלך הסתכלה עליך עד הסוף. הם אף פעם לא נשארים עד הסוף.', 'Банда Короля смотрела весь раунд. Обычно они уходят раньше.') },
+        { who: 'vix', to: 'fighter', do: { vix: { face: [2.6, 1.4], look: 'hyena', arms: { L: 'hips' } } }, text: L('The King’s crew watched the whole round. They never stay till the end.', 'החבורה של המלך ראתה את כל הסיבוב. בדרך כלל הם הולכים באמצע.', 'Банда Короля смотрела весь раунд. Обычно они уходят раньше.') },
         { wait: 1.7, shot: { pos: [3.1, 1.7, .5], look: [5.0, 1.6, -1.7], fov: 34 }, do: { fighter: { look: 'hyena' }, hyena: { look: 'fighter' } } },
         { who: 'fighter', to: 'vix', do: { fighter: { face: 'vix' } }, text: L('Why? What do they want from me?', 'למה? מה הם רוצים ממני?', 'Зачем? Что им от меня нужно?') },
         { who: 'vix', to: 'fighter', do: { vix: { face: 'fighter', arms: {} } }, text: L('No idea. Go to Otto’s and get a kit, you can’t fight in a hoodie.', 'אין לי מושג. תקפוץ לחנות של אוטו ותקנה ציוד, לא נלחמים עם קפוצ׳ון.', 'Понятия не имею. Зайди к Отто за формой, в худи не дерутся.') }
@@ -140,13 +140,13 @@
       open: { pos: [X + 1.7, 1.8, 3.15], look: [X + 1.0, 1.3, -1.6], fov: 43, to: [X + 1.55, 1.75, 2.7] },
       cast: { fighter: { at: [X + 1.35, -.35], from: [X + 3.4, 1.4], face: 'otto' }, otto: { at: [X + 1.2, -2.2], face: 'fighter', arms: { L: 'hips', R: 'hips' } }, nico: { at: [X + 3.5, 1.4], off: true, face: 'otto' } },
       beats: [
-        { who: 'otto', to: 'fighter', do: { otto: { arms: { R: 'wave' } } }, text: L('Vix called this morning, so I packed you a league kit. This is what’s in it.', 'ויקס התקשרה הבוקר, אז ארזתי לך ציוד ליגה. זה מה שיש בפנים.', 'Викс звонила утром, и я собрал тебе комплект для лиги. Вот что внутри.') },
+        { who: 'otto', to: 'fighter', do: { otto: { arms: { R: 'wave' } } }, text: L('Vix called this morning, so I packed you a league kit. This is what’s in it.', 'ויקס התקשרה הבוקר, אז ארזתי לך ציוד לליגה. זה מה שיש בפנים.', 'Викс звонила утром, и я собрал тебе комплект для лиги. Вот что внутри.') },
         { who: 'fighter', to: 'otto', shot: { pos: [X + 1.15, 1.5, -.1], look: [X + .42, 1.2, -1.55], fov: 40 }, do: { otto: { arms: {} }, fighter: { look: [X + .18, 1.08, -1.38] } }, text: L('You’ve still got that old glove.', 'הכפפה הישנה ההיא עדיין אצלך.', 'Та старая перчатка всё ещё у тебя.') },
         { who: 'otto', to: 'fighter', buy: true, do: { otto: { arms: { L: 'open' } } }, shot: { pos: [X + 1.12, 1.98, -.72], look: [X + 1.35, 1.08, -1.46], fov: 42, to: [X + 1.17, 1.88, -.82] }, text: L('Still not for sale. Gloves, trunks, boots, a belt. Pay me, and they’re all yours.', 'והיא עדיין לא למכירה. כפפות, מכנסיים, נעליים וחגורה. תשלם, והכול שלך.', 'И всё ещё не продаётся. Перчатки, шорты, боксёрки, пояс. Заплатишь, и всё твоё.') },
         { who: 'fighter', to: 'otto', do: { fighter: { arms: { R: 'fist' } }, otto: { arms: {} } }, text: L('Here. That’s what I won at the Docks on Friday.', 'קח. זה מה שהרווחתי בנמל ביום שישי.', 'Держи. Это я выиграл в Доках в пятницу.') },
         { who: 'otto', to: 'fighter', do: { fighter: { arms: {} }, otto: { arms: { L: 'hips', R: 'hips' } } }, text: L('I can’t think of a better way to spend it.', 'אין דרך טובה יותר לבזבז את זה.', 'Лучше и не потратишь.') },
         { wait: 1.6, shot: { pos: [X + 1.55, 1.75, -1.85], look: [X + 2.85, 1.15, .35], fov: 40 }, do: { nico: { act: 'idle' }, fighter: { look: 'nico' }, otto: { look: 'nico' } }, go: { nico: [X + 2.55, -.55, 1.5] } },
-        { who: 'otto', to: 'nico', do: { otto: { arms: { R: 'point' } } }, text: L('Don’t carry it around all day. Nico! Parcel 214, by the back door, goes to Bruno’s gym.', 'חבל שתסחב את זה כל היום. ניקו! חבילה 214, ליד הדלת האחורית, הולכת למכון של ברונו.', 'Не таскай это весь день. Нико! Посылка 214, у задней двери, едет в зал Бруно.') },
+        { who: 'otto', to: 'nico', do: { otto: { arms: { R: 'point' } } }, text: L('Don’t carry it around all day. Nico! Parcel 214, by the back door, goes to Bruno’s gym.', 'חבל שתסחב את זה כל היום. ניקו! חבילה 214, ליד הדלת האחורית, הולכת למכון של ברונו.', 'Зачем тебе таскать это весь день? Нико! Посылка 214, у задней двери, едет в зал Бруно.') },
         { who: 'nico', mark: 'go', to: 'fighter', do: { nico: { arms: { L: 'thumb' } }, otto: { arms: {} } }, text: L('You’ll have it before dark, I promise!', 'היא תהיה אצלך לפני שמחשיך, מבטיח!', 'Привезу до темноты, обещаю!') }
       ]
     }),
@@ -180,7 +180,7 @@
 
     /* 6 to 7 · The roofs, and the raccoon in brand-new league gloves. */
     ch2_gloves: talk({
-      ...ROW, outfit: { fighter: 'street' }, finaleStage: 'league', league: { gloves: [{ t: 0, at: 'worn', who: 'raccoon' }] }, start: 1.6,
+      ...NIGHT, outfit: { fighter: 'street' }, finaleStage: 'league', league: { gloves: [{ t: 0, at: 'worn', who: 'raccoon' }] }, start: 1.6,
       open: { pos: [-3.3, 1.5, 2.5], look: [-.6, 1.3, -.6], fov: 42 },
       cast: { fighter: { at: [-.9, -.3], from: [-3.1, .3], face: [2.6, -1] }, nico: { at: [-1.9, -.95], from: [-4.4, -.4], face: 'raccoon' }, raccoon: { at: [2.7, -1.1], face: 'fighter', arms: { L: 'pound', R: 'pound' } } },
       beats: [
@@ -189,10 +189,10 @@
         { who: 'fighter', to: 'raccoon', text: L('They’re mine, and I want them back.', 'הן שלי, ואני רוצה אותן בחזרה.', 'Они мои, и я хочу их вернуть.') },
         { who: 'raccoon', to: 'fighter', do: { raccoon: { arms: { L: 'shrug', R: 'shrug' } } }, text: L('Sure, you can have them! You just have to catch me first!', 'אין בעיה, קח! רק תתפוס אותי קודם!', 'Да забирай! Только сначала поймай!') },
         { wait: 1.2, shot: { pos: [.5, 1.9, 3.4], look: [4.2, 1.1, -.6], fov: 42 }, do: { raccoon: { arms: {} } }, go: { raccoon: [9.5, -.6, 2.0] } }
-      ], tail: .5
+      ], tail: .1
     }),
     ch2_stamp2: talk({
-      ...ROW, outfit: { fighter: 'street' }, finaleStage: 'league', league: { gloves: [{ t: 0, at: 'hand', who: 'fighter' }], form: [{ t: 0, at: 'none' }, { t: '@two', at: 'hand', who: 'hazel' }, { t: '@two+1.05', at: 'none' }], stamps: 2, inset: [['@two', '@two+1.05', 'form', .05]] }, start: 1.3,
+      ...NIGHT, outfit: { fighter: 'street' }, finaleStage: 'league', league: { gloves: [{ t: 0, at: 'hand', who: 'fighter' }], form: [{ t: 0, at: 'none' }, { t: '@two', at: 'hand', who: 'hazel' }, { t: '@two+1.05', at: 'none' }], stamps: 2, inset: [['@two', '@two+1.05', 'form', .05]] }, start: 1.3,
       cast: { raccoon: { at: [3.1, -1.75], face: 'fighter', arms: { L: 'shrug', R: 'shrug' } }, fighter: { at: [1.35, -.35], face: 'raccoon' }, hazel: { at: [-.4, -.75], from: [-2.7, -.9], face: 'fighter' } },
       beats: [
         { who: 'raccoon', to: 'fighter', text: L('Okay, you win. They were too tight for me anyway.', 'טוב, ניצחת. הן גם ככה היו קטנות עליי.', 'Ладно, твоя взяла. Они мне всё равно жмут.') },
@@ -239,7 +239,7 @@
       cast: { hazel: { at: [1.35, -1.55], face: 'fighter' }, raccoon: { at: [2.7, -.9], face: 'fighter', arms: { L: 'shrug', R: 'shrug' } }, fighter: { at: [-.35, -.35], face: 'hazel' } },
       beats: [
         { who: 'raccoon', to: 'fighter', text: L('You’re making a mistake! I could have told you something!', 'אתה עושה טעות! יכולתי לספר לך משהו!', 'Зря ты так! Я мог бы тебе кое-что рассказать!') },
-        { who: 'hazel', to: 'fighter', do: { hazel: { arms: { R: 'open' } } }, text: L('Here’s your reward, forty coins. He had a note on him with just a number, 274.', 'הנה הפרס שלך, ארבעים מטבעות. היה אצלו פתק עם מספר אחד, 274.', 'Вот твоя награда, сорок монет. У него была записка, а в ней только номер, 274.') },
+        { who: 'hazel', to: 'fighter', do: { hazel: { arms: { R: 'open' } } }, text: L('Here’s your reward, forty coins. He had a note on him with just a number, 274.', 'הנה הפרס שלך, ארבעים מטבעות. היה לו פתק, ורק מספר כתוב בו: 274.', 'Вот твоя награда, сорок монет. У него была записка, а в ней только номер, 274.') },
         { who: 'hazel', to: 'fighter', mark: 'medal', do: { fighter: { face: 'hazel' }, hazel: { face: 'fighter', arms: {} } }, text: L('You know, that wolf had my money in his hand, and he put it back.', 'אתה יודע, הזאב ההוא החזיק את הכסף שלי ביד, והוא החזיר אותו.', 'Знаешь, тот волк держал мои деньги в лапах и положил их обратно.') },
         { who: 'hazel', to: 'fighter', size: .46, aim: 1.74, text: L('All he wanted was this old medal. It isn’t even mine.', 'כל מה שהוא רצה זה את המדליה הישנה הזאת. והיא אפילו לא שלי.', 'Ему нужна была только эта старая медаль. А она ведь даже не моя.') }
       ]
@@ -251,7 +251,7 @@
       cast: { dash: { at: [1.2, -.9], face: 'fighter', arms: { L: 'hips', R: 'hips' } }, fighter: { at: [-.6, -.3], from: [-4.2, .3], face: 'dash' }, vix: { at: [-.2, -2.0], face: 'fighter' }, rourke: { at: [1.35, .75], face: 'fighter' } },
       beats: [
         { who: 'dash', to: 'fighter', text: L('You’ve got two stamps already? It’s only Thursday!', 'כבר יש לך שתי חותמות? היום רק יום חמישי!', 'У тебя уже две печати? Сегодня только четверг!') },
-        { who: 'fighter', to: 'dash', text: L('You said it took you a week.', 'אמרת שלך זה לקח שבוע.', 'Ты говорил, что у тебя ушла неделя.') },
+        { who: 'fighter', to: 'dash', text: L('You said it took you a week.', 'אמרת שלקח לך שבוע.', 'Ты говорил, что у тебя ушла неделя.') },
         { who: 'dash', to: 'fighter', do: { dash: { arms: { R: 'count' } } }, text: L('Yeah, well, the last one is the hardest. There are three of us, one after the other.', 'כן, טוב, האחרונה הכי קשה. אנחנו שלושה, אחד אחרי השני.', 'Ну да, но последняя самая трудная. Нас трое, один за другим.') },
         { who: 'rourke', to: 'fighter', do: { dash: { arms: {} }, fighter: { face: 'rourke' } }, text: L('Remember me from Friday? I came for a rematch.', 'זוכר אותי מיום שישי? באתי לקרב חוזר.', 'Помнишь меня с пятницы? Я хочу отыграться.') },
         { who: 'rourke', to: 'fighter', text: L('You know, after our fight somebody went around asking who you were.', 'אתה יודע, אחרי הקרב שלנו מישהו הסתובב ושאל מי אתה.', 'Знаешь, после нашего боя кто-то ходил и расспрашивал, кто ты такой.') },
@@ -269,7 +269,7 @@
         { who: 'king', to: 'fighter', text: L('Not so fast. This is my market, and I decide who fights here.', 'לא כל כך מהר. זה השוק שלי, ואני מחליט מי נלחם כאן.', 'Не спеши. Это мой рынок, и я решаю, кто здесь дерётся.') },
         { who: 'fighter', to: 'king', text: L('Then come and fight me yourself.', 'אז בוא תילחם בי בעצמך.', 'Тогда выходи против меня сам.') },
         { wait: 3.4, mark: 'laugh', shot: { pos: [-.05, 1.35, 1.2], look: [1.72, 1.5, -.72], fov: 38, to: [.08, 1.35, 1.05] }, do: { king: { arms: { L: 'hips', R: 'hips' }, look: { yaw: 0, pitch: .35 } } } },
-        { who: 'king', to: 'fighter', do: { king: { arms: { R: 'point' }, look: 'fighter' } }, text: L('I will. Saturday, at the City Sports Hall. Bring somebody to carry you home.', 'בשמחה. ביום שבת, באולם הספורט העירוני. תביא מישהו שיסחוב אותך הביתה.', 'С радостью. В субботу, в городском спортзале. Захвати кого-нибудь, кто понесёт тебя домой.') },
+        { who: 'king', to: 'fighter', do: { king: { arms: { R: 'point' }, look: 'fighter' } }, text: L('I will. Saturday, at the City Sports Hall. Bring somebody to carry you home.', 'בשמחה. בשבת, באולם הספורט העירוני. תביא מישהו שיסחוב אותך הביתה.', 'С радостью. В субботу, в городском спортзале. Захвати кого-нибудь, кто понесёт тебя домой.') },
         { wait: 1.6, shot: 'all', go: { king: [8.4, -.3, 4.2], hyena: [9.4, -1.5, 4.0] }, do: { king: { arms: {} } } },
         { who: 'vix', to: 'fighter', do: { vix: { arms: {} }, fighter: { face: 'vix' }, king: { act: 'off' }, hyena: { act: 'off' } }, text: L('Did you see that? He laughed, and then he smashed that crate. He does that in the ring too.', 'ראית את זה? הוא צחק, ואז ריסק את הארגז. ככה הוא גם בזירה.', 'Видел? Он засмеялся, а потом разбил ящик. На ринге он делает так же.') }
       ]
@@ -342,8 +342,8 @@
         { who: 'king', to: 'fighter', do: { king: { arms: { R: 'open' } } }, text: L('I never saw him. I just got an envelope with a gold stamp on it.', 'אף פעם לא ראיתי אותו. פשוט הגיעה מעטפה עם חותמת זהב.', 'Я его ни разу не видел. Просто приходил конверт с золотой печатью.') },
         { wait: 2.2, shot: { pos: [9.7, 1.75, -2.5], look: [8.05, 1.35, .15], fov: 42 }, do: { fighter: { arms: {} } }, go: { king: [12.8, -.45, 3.0, { arms: {} }], nico: [8.35, .5, 2.0] } },
         { who: 'nico', to: 'fighter', do: { fighter: { face: 'nico' }, king: { act: 'off' } }, text: L('You won! The whole place went crazy! Well, everybody except one guy.', 'ניצחת! כל האולם השתגע! טוב, כולם חוץ מאחד.', 'Ты победил! Весь зал с ума сошёл! Ну, все, кроме одного.') },
-        { who: 'nico', to: 'fighter', do: { nico: { arms: { R: 'thumb' } } }, text: L('He was at the back with his hood up. He had gloves with a gold seam, and he walked out the second you won.', 'הוא עמד מאחור עם קפוצ׳ון על הראש, היו לו כפפות עם תפר זהוב, והוא יצא ברגע שניצחת.', 'Он стоял сзади, в капюшоне и в перчатках с золотым швом, и вышел, как только ты победил.') },
-        { who: 'vix', to: 'fighter', do: { nico: { arms: {} }, fighter: { face: 'vix' } }, text: L('The Docks already called. I said no. You’ve got a licence now, and you’d lose it.', 'כבר התקשרו מהנמל. אמרתי להם שלא. עכשיו יש לך רישיון, ועל קרב שם לוקחים אותו.', 'Из Доков уже звонили. Я отказалась. У тебя теперь лицензия, а за бой там её отберут.') }
+        { who: 'nico', to: 'fighter', do: { nico: { arms: { R: 'thumb' } } }, text: L('He stood at the back with his hood up and a gold seam on his gloves. The second you won, he left.', 'הוא עמד מאחור עם קפוצ׳ון על הראש ותפר זהוב על הכפפות. ברגע שניצחת, הוא הלך.', 'Он стоял сзади, в капюшоне и в перчатках с золотым швом. Ты победил, и он сразу ушёл.') },
+        { who: 'vix', to: 'fighter', do: { nico: { arms: {} }, fighter: { face: 'vix' } }, text: L('The Docks already called. I said no. You’ve got a licence now, and you’d lose it.', 'כבר התקשרו מהנמל. אמרתי להם שלא. יש לך רישיון עכשיו, ואם תילחם שם ייקחו לך אותו.', 'Из Доков уже звонили. Я отказалась. У тебя теперь лицензия, а за бой там её отберут.') }
       ]
     }),
     ch2_pinned: talk({

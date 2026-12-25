@@ -23,7 +23,7 @@
     parcels: [L('Six parcels gone. Was it Nico?', 'שש חבילות נעלמו. זה ניקו?', 'Шесть посылок пропали. Это Нико?')],
     label: [L('214 became 274. In gold.', '214 הפך ל־274. בזהב.', '214 стало 274. Золотом.')],
     number: [L('The raccoon only got a number.', 'הדביבון קיבל רק מספר.', 'Еноту дали только номер.')],
-    laugh: [L('He laughed. Then he smashed it.', 'הוא צחק. ואז הוא ריסק אותו.', 'Он засмеялся. Потом разбил его.')],
+    laugh: [L('He laughed. Then he smashed it.', 'הוא צחק. ואז ריסק את הארגז.', 'Он засмеялся. И разбил ящик.')],
     vixpays: [L('Vix pays the King’s crew. Why?', 'ויקס משלמת לחבורה של המלך. למה?', 'Викс платит банде Короля. За что?')],
     fruit: [L('Mrs. Hazel lost it on a bet.', 'גברת הייזל הפסידה את זה בהתערבות.', 'Миссис Хейзел проиграла их в споре.')],
     paidfor: [L('Somebody paid the King. Because of me.', 'מישהו שילם למלך. בגללי.', 'Королю заплатили. Из-за меня.')],
@@ -33,7 +33,7 @@
   };
   /* What two clues have in common, and only what he knows himself. The two right answers of the boards (label + slip, poster + slip) and everything a
    * later step explains stay out until then: the last field is a board that was finished, or a clue that must be solved. */
-  const SAME = { gold: L('The same gold stamp', 'אותה חותמת זהב', 'Та же золотая печать'), n274: L('The same number: 274', 'אותו מספר: 274', 'Тот же номер: 274'), docks: L('Both at the Docks', 'שניהם מהנמל', 'Оба из Доков'), friday: L('Both on Friday', 'שניהם ביום שישי', 'Оба в пятницу'), crew: L('The King’s crew again', 'שוב החבורה של המלך', 'Снова банда Короля'), otto: L('Both from Otto’s shop', 'שניהם מהחנות של אוטו', 'Оба из лавки Отто') };
+  const SAME = { gold: L('The same gold stamp', 'אותה חותמת זהב', 'Та же золотая печать'), n274: L('The same number: 274', 'אותו מספר: 274', 'Тот же номер: 274'), docks: L('Both at the Docks', 'שניהם מהנמל', 'Оба из Доков'), friday: L('Both on Friday', 'שניהם ביום שישי', 'Оба в пятницу'), crew: L('The King’s crew again', 'שוב החבורה של המלך', 'Снова банда Короля'), otto: L('Both from Otto’s shop', 'שניהם מהחנות של אוטו', 'Оба из магазина Отто') };
   const LINKS = [
     ['father_letter', 'thumb', L('Dad’s way of wrapping', 'ככה אבא היה קושר', 'Так бинтовал папа')],
     ['father_letter', 'ticket', L('Both from the bus station', 'שניהם מתחנת האוטובוס', 'Оба с автостанции')],
@@ -42,7 +42,7 @@
     ['wrap', 'angler', SAME.docks], ['wrap', 'asked', SAME.docks], ['wrap', 'docks', SAME.docks],
     ['trophy', 'label', SAME.otto], ['trophy', 'parcels', SAME.otto],
     ['poster', 'gold_stamp', SAME.gold], ['gold_stamp', 'slip', SAME.gold], ['gold_stamp', 'label', SAME.gold, 'stamp'], ['slip', 'label', L('One man paid for both', 'אותו אדם שילם על שניהם', 'За обоих заплатил один человек'), 'stamp'], ['poster', 'slip', L('Friday came before Monday', 'שישי היה לפני שני', 'Пятница была раньше понедельника'), 'friday'],
-    ['label', 'number', SAME.n274], ['label', 'stolen_kit', L('The label from my parcel', 'התווית מהחבילה שלי', 'Ярлык с моей посылки')], ['number', 'stolen_kit', L('He was sent for my kit', 'שלחו אותו להביא את הציוד שלי', 'Его послали за моей формой'), 'number'], ['number', 'fruit', L('The same raccoon', 'אותו דביבון', 'Тот же енот')],
+    ['label', 'number', SAME.n274], ['label', 'stolen_kit', L('The label from my parcel', 'התווית מהחבילה שלי', 'Этикетка моей посылки')], ['number', 'stolen_kit', L('He was sent for my kit', 'שלחו אותו להביא את הציוד שלי', 'Его послали за моей формой'), 'number'], ['number', 'fruit', L('The same raccoon', 'אותו דביבון', 'Тот же енот')],
     ['stolen_kit', 'parcels', L('Nico carried them all', 'ניקו סחב את כולן', 'Все их вёз Нико')], ['parcels', 'label', L('Marked in gold ink', 'סומנו בדיו זהובה', 'Помечены золотыми чернилами'), 'parcels'],
     ['stolen_kit', 'laugh', SAME.crew], ['laugh', 'vixpays', SAME.crew], ['vixpays', 'paidfor', L('Money for the King’s crew', 'כסף לחבורה של המלך', 'Деньги для банды Короля')], ['vixpays', 'parcels', L('She did it for Nico', 'היא עשתה את זה בשביל ניקו', 'Она сделала это ради Нико'), 'vixpays'], ['laugh', 'paidfor', L('Both about the King', 'שניהם קשורים למלך', 'Оба про Короля')],
     ['paidfor', 'slip', L('Somebody paid them both', 'מישהו שילם לשניהם', 'Кто-то заплатил обоим')],
