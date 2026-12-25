@@ -642,7 +642,7 @@
     const stop = () => { clearInterval(timer); main.classList.remove('sf-auto'); main.style.removeProperty('--auto'); };
     const covered = () => { const own = el.closest('dialog'), all = [...document.querySelectorAll('dialog[open]')]; return all.length && all[all.length - 1] !== own; };
     const timer = setInterval(() => {
-      if (!el.isConnected || !main.isConnected) return stop(); if (document.hidden || covered()) return;
+      if (!el.isConnected || !main.isConnected || el.hidden) return stop(); /* a mini-game card that was started, or put away for the question "Leave?", never presses its own button again */ if (document.hidden || covered()) return;
       t += .1; main.style.setProperty('--auto', (t / need).toFixed(3)); if (t >= need) { stop(); if (!main.disabled) main.click(); }
     }, 100);
     main.classList.add('sf-auto'); el.addEventListener('pointerdown', ev => { if (!main.contains(ev.target)) stop(); }); el.addEventListener('wheel', stop, { once: true, passive: true });
