@@ -86,7 +86,7 @@
         { t: 5.1, pos: [x+1.48,2.04,z+4.13], look: [x-.54,1.46,z+1.2], fov: 44, ease: 'smooth' }
       ],
       lines: [{ t: 1.0, who: 'bruno', hold: true, dur: 2.2,
-        text: L('All right, Mack. Grab the mitts and run him through a session.', 'טוב, מאק, קח את הכפות ותעביר לו אימון.', 'Ладно, Мак. Бери лапы, проведи с ним тренировку.') }]
+        text: L('Not today, Mack. I’ll hold the mitts myself.', 'לא היום, מאק. את הכפות אני אחזיק בעצמי.', 'Не сегодня, Мак. Лапы подержу я сам.') }]
     },
     dream_offer: {
       set: 'dream_gym', place: 'gym', chapter: 1, tap: true, playTailAfterDialogue: true, duration: 9, gymBag: 'new',

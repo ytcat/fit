@@ -84,3 +84,7 @@ Claude adds one line per task: date, what was done, branch@SHA, the checks run, 
 - **2026-11-25** — GOTR-0128, GOTR-0130 and GOTR-0131 fixed (now in v1.99). GOTR-0129 WIP. The owner paused development.
 
 - **2026-12-09, Docks GOTR-0170:** Codex isolated the Docks slice of [PR #145](https://github.com/ytcat/fit/pull/145) on released 2.22.34. The next DEV candidate keeps the atlas scoped to active Docks sets and uses procedural workers when it fails. See [integration handoff](checkpoints/dock-crew.md). Other Claude changes were not included.
+
+- **2026-12-25, Chapter 1 mini-games:** branch `review/chapter1-mini-games` (on DEV 2.22.67, not merged, not released). Four training steps get a new game of their own in `adventure/gym-games/` (see its README): `night_shadow`, `night_bag`, `fight_prep`, `morning_prep`. Owner's rule: no joystick in mini-games; punch buttons and a swipe. Saves, stars, coins and the order of the story stay as they are; `GymGames.off = true` brings the old steps back.
+  - Shared files touched, keep both sides when you merge: `adventure/oldtown.js` (one line in `launch()` and the new function `gymGame()`), `index.html` (one script tag, four version tags), `adventure/story.js` and `adventure/story/gym-return-core.js` (Bruno's lines before the mitts and before the run), `adventure/story-flow.js` (the line under the run), `scripts/build_offline_manifest.py`, `offline-manifest.json` (generated), `tests/lang-allow.json`.
+  - Checked in a stand-in for a browser only; not yet played on a phone.

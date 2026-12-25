@@ -29,7 +29,7 @@
       night_bag: L(`Land ${n} clean single punches on the bag`, `פגעו בשק ${n} פעמים, מכה אחת בכל פעם`, `Нанесите ${n} чистых одиночных ударов по мешку`),
       bag_drill: L(`${n} hits on the new bag in 40 seconds`, `${n} פגיעות בשק החדש ב-40 שניות`, `${n} ударов по новому мешку за 40 секунд`),
       fight_prep: L(`Mitts: ${n} called combos with ${slip} and Duck`, `כפות: ${n} צירופים שנקראו עם ${slip} והתכופפות`, `Лапы: ${n} названных серий со ${slip} и нырком`),
-      morning_prep: L(`Morning warm-up: ${n} called combinations`, `חימום בוקר: ${n} צירופים לפי הקריאה`, `Разминка: ${n} серий по команде`),
+      morning_prep: window.GymGames?.has('morning_prep') ? L('Run with Bruno through the market', 'רוצים עם ברונו דרך השוק', 'Пробежка с Бруно через рынок') : L(`Morning warm-up: ${n} called combinations`, `חימום בוקר: ${n} צירופים לפי הקריאה`, `Разминка: ${n} серий по команде`),
       advanced_training: L(`Defend, then counter: ${n} called combos`, `הגנה ואז מכת נגד: ${n} צירופים שנקראו`, `Защита и контратака: ${n} названных серий`),
       first_stance: L(`Block ${n} partner punches with your ${guard}`, `חסמו ${n} מכות של בן הזוג עם ${guard}`, `Отбейте ${n} ударов партнёра, держа ${guard}`),
       one_two_mitts: L(`${n} clean ${jab}-${cross} hits on the mitts`, `${n} פגיעות נקיות של ${jab}-${cross} בכפות`, `${n} чистых попаданий ${jab}-${cross} по лапам`),
@@ -1261,6 +1261,8 @@
       } });
       return;
     }
+    // The rebuilt mini-games of Chapter 1 (adventure/gym-games/): same step, same measure, same stars and rewards; without 3D the old step plays.
+    if (window.GymGames?.has(id) && !o.flat) { void gymGame(ctx, id, o); return true; }
     if (d0 && d0.kind === 'scene') {
       const profile=ctx.store.current()?.id;
       return S ? S.play(d0.scene,{onDone:res=>{
@@ -1289,6 +1291,23 @@
       if(ui?.txt)ui.txt.textContent=x.message;
       setTimeout(()=>{if(currentBout(active)&&active.ended)backToTown();},1800);
     }
+  }
+  async function gymGame(ctx, id, o) {
+    const profile=ctx.store.current()?.id, e=window.app?.engine, r=await window.GymGames.play(id,{lang:lang(),renderer:e?.renderer,engine:e,sound:ctx.store.current()?.settings?.sound!==false});
+    if(!profile||ctx.store.current()?.id!==profile)return;
+    if(r.error)return launch(ctx,id,{...o,flat:true,chapterShown:true});
+    if(!r.won)return afterBeat(id,{stars:0,inGym:true});
+    const m=A().missions.find(x=>x.id===id), saved=await careerAction(ctx.store,{type:'adventure',adventure:'mission',missionId:id,measured:{[m.metric]:r.measured}});
+    if(ctx.store.current()?.id!==profile)return;
+    if(saved.ok)rg()?.apply?.();else{toast(W().err+saved.error,'bad');return before(ctx,id,{...o,walked:true,chapterShown:true,missingFilm:true});}
+    stamp();window.dispatchEvent(new CustomEvent('adventure-mission-result',{detail:{missionId:id,value:r.measured,result:saved}}));
+    // Same hand-overs as afterRun. The bag has just fallen in front of him, so the film of its fall counts as seen.
+    const first=!snaps[id]?.done, next={night_shadow:'night_bag',night_bag:'dream_apology'}[id];
+    if(first&&id==='night_bag')mark(DEFS[id].after);
+    if(first&&next&&continueNightGym(id,next))return;
+    if(first&&id==='fight_prep'&&walkOn())return;
+    if(first&&id==='morning_prep'&&before(gameCtx(),'brick',{walked:true}))return;
+    afterBeat(id,{stars:saved.stars??r.stars,coins:saved.pay||0,inGym:true});
   }
   // Older entry point (Next bar, tests, QA): a story step goes through its BEFORE beat when it is a story step.
   function start(ctx, id) { if (SF()?.find(id) && SF().playable(ctx.store.game(), id)) { if (!before(ctx, id)) launch(ctx, id); } else launch(ctx, id); }

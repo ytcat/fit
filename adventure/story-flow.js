@@ -76,7 +76,7 @@
         L('Went back to Bruno’s gym and slept before fight day.', 'חזרתם למכון של ברונו וישנתם לפני יום הקרב.', 'Вернулся в зал Бруно и выспался перед днём боя.'),
         { event: true, who: 'bruno', goal: L('Return to Bruno’s gym', 'חזרו למכון של ברונו', 'Вернись в зал Бруно') }),
       S('morning_prep', L('Morning warm-up', 'חימום בוקר', 'Утренняя разминка'),
-        L('There’s time before tonight’s rematch. Warm up with the mitts.', 'יש עוד זמן לפני הקרב החוזר בערב. מתחממים על הכפות.', 'До вечернего реванша ещё есть время. Разомнись на лапах.'),
+        L('There’s time before tonight’s rematch. Run with Bruno through the market.', 'יש עוד זמן לפני הקרב החוזר בערב. רוצים עם ברונו דרך השוק.', 'До вечернего реванша ещё есть время. Пробежка с Бруно через рынок.'),
         L('Finished the morning session before the rematch.', 'סיימתם את אימון הבוקר לפני הקרב החוזר.', 'Закончил утреннюю тренировку перед реваншем.'),
         { who: 'bruno' }),
       S('brick', L('Rematch: Brick', 'קרב חוזר: בריק', 'Реванш: Брик'),
