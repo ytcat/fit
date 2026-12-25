@@ -2089,8 +2089,11 @@
         if (R.borrow.parent) R.borrow.parent.add(c.root);
         c.root.position.copy(R.borrow.pos); c.root.quaternion.copy(R.borrow.q); c.root.scale.copy(R.borrow.scale); c.root.visible = R.borrow.visible; c.maneInitialized = false;
       }
-      if (R.ringMesh) { R.ringMesh.geometry.dispose(); R.ringMesh.material.dispose(); }
-      if (R.blob) { R.blob.geometry.dispose(); R.blob.material.map.dispose(); R.blob.material.dispose(); }
+      // The high-tier town can keep its scene for a later walk. Remove the
+      // run-owned marker and contact shadow before parking that scene, not
+      // just their GPU resources (which Three could upload again on resume).
+      if (R.ringMesh) { R.ringMesh.parent?.remove(R.ringMesh); R.ringMesh.geometry.dispose(); R.ringMesh.material.dispose(); R.ringMesh = null; }
+      if (R.blob) { R.blob.parent?.remove(R.blob); R.blob.geometry.dispose(); R.blob.material.map.dispose(); R.blob.material.dispose(); R.blob = null; }
       R.arcade?.dispose();R.town?.dispose();
       if (R.stageMove) { const m = R.stageMove; m.ph.replaceWith(m.stage); m.stage.classList.remove('game-preview-live', 'story-live'); m.stage.style.pointerEvents = m.pe; }
       if (R.oldFit) e.fitCameraToModel = R.oldFit;

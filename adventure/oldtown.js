@@ -1076,12 +1076,12 @@
   // lines are shown as a portrait conversation. Skip always advances. On the first run the films chain: arrival -> talk -> Brick.
   function playFilm(ctx, id) {
     const S = window.StoryScenes, d = DEFS[id], s = SF().find(id), g = ctx.store.game(), fresh = !SF().doneOf(g, s);
+    const profile=ctx.store.current()?.id, active=()=>!!profile&&ctx.store.current()?.id===profile;
     const finish = async res => {
-      if (res?.replaced) return;
+      if (res?.replaced||!active()) return;
       // Closing the film restores the shared canvas before the async venue
       // transaction completes. Cover it until the real bout owns the stage.
       const firstFight = fresh && id === 'dream_gym_talk';
-      const profile = ctx.store.current()?.id;
       const label=firstFight ? T(L('Getting the bout ready…','מתכוננים לקרב…','Подготовка к бою…')) : undefined;
       return coverWhile(async()=>{
         // A replay must not write the player's Adventure progress again.
@@ -1105,15 +1105,17 @@
     const until = streetCut ? OPENING_CUT : undefined; // GOTR-0122
     const chapterHeading=id==='dream_arrival'?chapterTitle(1):undefined;
     const fallback=()=>{
+      if(!active())return;
       const fb=SF().firstBrick(g);
-      conversation(g,s,[said(id,'intro',fb),said(id,'outro',fb)],()=>finish({id,skipped:true,fallback:true}),{inGym:id==='dream_apology'});
+      conversation(g,s,[said(id,'intro',fb),said(id,'outro',fb)],()=>finish({id,skipped:true,fallback:true}),{inGym:id==='dream_apology'||id==='dream_gym_talk'});
     };
     if (S && (S.sceneIds || []).includes(d.scene)) {
       if(window.StoryScenes?.playing===d.scene)return;
       rg()?.close?.();mark(d.scene);
       if(fresh&&id==='fair_back_gym'&&FWalk()?.storyArrived?.(id))window.gotrBoot?.checkpoint?.('fair-home');
       S.play(d.scene,{onDone:result=>{
-        if (result?.error && (id==='dream_apology'||id==='fair_kai'||id==='fair_back_gym')) fallback();
+        if(result?.replaced||!active())return;
+        if (result?.error && (id==='dream_gym_talk'||id==='dream_apology'||id==='fair_kai'||id==='fair_back_gym')) fallback();
         else finish(result);
       },until,chapterHeading,recoverOpeningGraphics:!!(streetCut&&fresh)});return;
     }
