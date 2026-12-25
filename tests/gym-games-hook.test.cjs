@@ -10,6 +10,8 @@ const games = ['shadow', 'last-link', 'mitts', 'morning'].map(n => read(`adventu
 // several games live on one page: every global name belongs to one file
 const names = {}; [pad, ...games].forEach((t, i) => { for (const m of t.matchAll(/(?:window|root)\.([A-Z]\w+) = /g)) { assert.ok(names[m[1]] === undefined || names[m[1]] === i, m[1]); names[m[1]] = i; } });
 assert.match(host, /morning_prep: \{[^}]*swipe: true/, 'the run is played by swipes'); assert.match(town, /id==='morning_prep'&&before\(gameCtx\(\),'brick'/);
+// the pad may not hang on the height of .fighter-pad (it is 0): it writes its own size in pixels
+assert.match(pad, /put\(this\.el, 0, 0, W, H\)/); assert.match(pad, /FightPad\.lessons = /); for (const id of ids) assert.match(host, new RegExp(`    ${id}: \\{\\n      en: `), id + ' has its card');
 // the bag falls in the game itself: its old film counts as seen, then the morning comes
 assert.match(town, /id==='night_bag'\)mark\(DEFS\[id\]\.after\)/); assert.match(town, /night_bag:'dream_apology'\}\[id\]/);
 // played from start to end without a screen: the script of the game by itself
