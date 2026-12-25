@@ -73,11 +73,37 @@
       for(const b of buttons)b.disabled=false;
       return;
     }
-    window.AdventureOldTown?.clearNext?.(); // Adventure's action bar never belongs to a standalone fight.
-    e.fightOptions={preset,standaloneFight:true,seed:Math.floor(Math.random()*4294967296)};
-    if(e.player&&!e.player.enabled)e.player.setEnabled(true);
-    e.animTime=0;e.targetMode='fight';e.technique='fight';e.speed=1;e.isPlaying=true;
-    window.trainingControls.chooseTarget('fight');d.close();
+    const mount=()=>{
+     window.AdventureOldTown?.clearNext?.(); // Adventure's action bar never belongs to a standalone fight.
+     e.fightOptions={preset,standaloneFight:true,seed:Math.floor(Math.random()*4294967296)};
+     if(e.player&&!e.player.enabled)e.player.setEnabled(true);
+     e.animTime=0;e.targetMode='fight';e.technique='fight';e.speed=1;e.isPlaying=true;
+     window.trainingControls.chooseTarget('fight');
+    };
+    // The cold Home chooser can fail after fighter readiness but while the
+    // live ring is being mounted. Roll back that uncommitted navigation;
+    // never dispose or reconstruct a previously running bout here.
+    const cold=!e.arena.fightView&&!window.ringfighterGame?.activity&&!window.AdventureOldTown?.run;
+    if(cold){
+     const before={options:e.fightOptions,mode:e.targetMode,technique:e.technique,animTime:e.animTime,speed:e.speed,playing:e.isPlaying,manual:e.player?.enabled};
+     const restore=()=>{e.fightOptions=before.options;e.targetMode=before.mode;e.technique=before.technique;e.animTime=before.animTime;e.speed=before.speed;};
+     try{mount();}
+     catch(_){
+      e.isPlaying=false;restore();
+      // A complete but uncommitted fight view owns a ring, opponents and
+      // referee. Retire it (or the partially entered mode) before retry.
+      try{if(e.arena.fightView||e.arena.mode!==before.mode)e.arena.setTarget(before.mode);}catch(_){}
+      restore();
+      if(e.player&&e.player.enabled!==before.manual)e.player.setEnabled(before.manual);
+      e.isPlaying=before.playing;e.lastRenderStamp=null;e.lastPoseStamp=null;
+      hide();try{window.trainingControls?.refresh?.();window.manualControls?.paint?.(true);}catch(_){}
+      starting=false;delete d.dataset.fightPreparing;
+      preparation.textContent=({en:'The ring did not open. Choose a bout to retry.',he:'הזירה לא נפתחה. בחרו קרב לניסיון נוסף.',ru:'Ринг не открылся. Выберите бой, чтобы повторить.'})[app.lang]||'The ring did not open. Choose a bout to retry.';
+      for(const b of buttons)b.disabled=false;
+      return;
+     }
+    }else mount();
+    d.close();
    };
    let debug=false;
    if(typeof location!=='undefined'){

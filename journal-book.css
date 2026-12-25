@@ -65,7 +65,9 @@
 .free-walk .cm-panel .cm-book-foot [data-cm-page-turn]:focus-visible{outline:2px solid #604228;outline-offset:-4px;border-radius:4px}
 .free-walk .cm-panel[data-cm-opening] .cm-book-foot [data-cm-page-turn]{pointer-events:none}
 .free-walk .cm-panel .cm-book-sections{position:absolute;left:22.6%;right:11.8%;top:16%}
-.free-walk .cm-panel:is([data-cm-view=index],[data-cm-view=theory],[data-cm-view=empty]) .cm-book-page{top:26%}
+/* The tabs occupy 16% + 9px margin + 45px control row even on short books.
+   Keep the scrollable page below their complete touch targets. */
+.free-walk .cm-panel:is([data-cm-view=index],[data-cm-view=theory],[data-cm-view=empty]) .cm-book-page{top:max(26%,calc(16% + 56px))}
 .free-walk .cm-panel .cm-book-contents{margin:5px 0;padding-left:20px}
 .free-walk .cm-panel .cm-book-contents li{border-bottom:1px solid #b899716c}
 .free-walk .cm-panel .cm-book-index-bookmark{padding:0 5px}
