@@ -17,7 +17,7 @@ for (const m of town) {
   if (D[m.id]) assert.ok(['training', 'help'].includes(m.type) || m.id === 'morning_sparring' || D[m.id].kind === 'scene', m.id + ' type'); // GOTR-0056: funny missions play as story-set scenes
   else assert.ok(m.type === 'funny' || m.id === 'first_stance', m.id + ' is not playable yet');
 }
-assert.deepEqual(Object.keys(D).sort(), ['advanced_training', 'bag_drill', 'bag_power', 'buy_heavy_bag', 'clean_gym', 'clean_hands', 'crowd_circle', 'docks_fight', 'dream_apology', 'dream_arrival', 'dream_gym_talk', 'fair_back_gym', 'fair_kai', 'fang_form', 'fight_prep', 'first_brick', 'grandma_groceries', 'heavy_bag_van', 'influencer_challenge', 'kids_skateboard', 'laugh_drill', 'league_form', 'league_kit', 'market_robber', 'morning_prep', 'morning_sparring', 'nico_name', 'night_bag', 'night_shadow', 'one_two_mitts', 'roll_under_hook', 'rooftop_balloons', 'rooftop_callout', 'rope_rhythm', 'snoring_guard', 'teach_the_kid', 'whistle_chase']);
+assert.deepEqual(Object.keys(D).sort(), ['advanced_training', 'bag_drill', 'bag_power', 'buy_heavy_bag', 'clean_gym', 'clean_hands', 'crowd_circle', 'docks_fight', 'dream_apology', 'dream_arrival', 'dream_gym_talk', 'fair_back_gym', 'fair_kai', 'fang_form', 'fight_prep', 'first_brick', 'grandma_groceries', 'heavy_bag_van', 'influencer_challenge', 'kids_skateboard', 'laugh_drill', 'league_form', 'league_kit', 'market_robber', 'morning_prep', 'morning_sparring', 'nico_name', 'night_bag', 'night_shadow', 'one_two_mitts', 'roll_under_hook', 'rope_rhythm', 'snoring_guard', 'teach_the_kid', 'whistle_chase']);
 
 const run = id => ({ id, value: 0 });
 const stars = r => A.starsFor(r.id, r.value);
@@ -82,14 +82,14 @@ for (const lang of ['en', 'he', 'ru']) {
   window.app.lang = lang;
   for (const m of [...town, ...street].filter(x => D[x.id])) {
     const text = OT.goalText(m.id, m.thresholds[2]);
-    if (m.id !== 'whistle_chase') /* the port chase: its goal is the catch, its stars count what he runs into */ assert.ok(text.includes(String(m.id === 'rooftop_balloons' ? 12 - m.thresholds[2] : m.thresholds[2])), lang + ' ' + m.id + ' shows the goal number');
+    if (m.id !== 'whistle_chase') /* the port chase: its goal is the catch, its stars count what he runs into */ assert.ok(text.includes(String(m.thresholds[2])), lang + ' ' + m.id + ' shows the goal number');
     if (lang !== 'en') assert.ok(!/[A-Za-z]/.test(G.strip(text)), lang + ' ' + m.id + ' has untranslated Latin text: ' + text);
   }
 }
 for (const lang of ['he', 'ru']) for (const [k, v] of Object.entries(OT.copy[lang])) if (typeof v === 'string') assert.ok(!/[A-Za-z]/.test(G.strip(v).replace(/\{\w+\}/g, '')), lang + ' ' + k + ': ' + v);
 for (const k of Object.keys(OT.copy.en)) for (const lang of ['he', 'ru']) assert.ok(k in OT.copy[lang], lang + ' is missing ' + k);
 // Chapter 2 (Market Row): measures and stars. Street mini-games without a signal stay "coming soon".
-for (const m of street) assert.ok(D[m.id] || ['rooftop_balloons', 'whistle_chase', 'grandma_groceries', 'curb_footwork'].includes(m.id), m.id + ' is playable or one of the three street mini-games (curb_footwork: only in saves)');
+for (const m of street) assert.ok(D[m.id] || ['rooftop_balloons', 'rooftop_callout', 'whistle_chase', 'grandma_groceries', 'curb_footwork'].includes(m.id), m.id + ' is playable or one of the three street mini-games (curb_footwork: only in saves)');
 assert.equal(OT.CH[2].venue, 'street'); assert.equal(OT.BOSS.king_hyena.chapter, 2); assert.equal(A.bosses.find(b => b.id === 'king_hyena').entry, 5);
 {
   const me = { landed: 12, body: 6 }, opp = { landed: 1 };
@@ -98,7 +98,6 @@ assert.equal(OT.CH[2].venue, 'street'); assert.equal(OT.BOSS.king_hyena.chapter,
   assert.equal(D.clean_hands.measure({ landed: 0 }, { landed: 14 }, false, false), 10, 'still standing at the bell: the stamp, always'); assert.equal(D.clean_hands.measure(me, opp, false, true), 99, 'knocked out: again'); assert.equal(A.starsFor('clean_hands', 99), 0);
   assert.equal(A.starsFor('clean_hands', 0), 3);
   assert.equal(D.kids_skateboard.measure(me), 6); assert.equal(A.starsFor('kids_skateboard', 6), 2);
-  assert.equal(D.rooftop_callout.measure(me), 12); assert.equal(A.starsFor('rooftop_callout', 5), 3);
   const r = run('influencer_challenge'); for (let i = 0; i < 20; i++) { window.app.engine.targetMode = 'speed'; D.influencer_challenge.imp(r, { actor: 'lion', receiver: 'speedbag' }); } assert.equal(stars(r), 1);
   assert.equal(D.crowd_circle.chain, 3); assert.equal(A.starsFor('crowd_circle', 3), 3);
 }

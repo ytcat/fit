@@ -106,7 +106,6 @@
     goal_clean_hands: L('Take the form to Vix at the market', 'קחו את הטופס לוויקס בשוק', 'Отнеси бланк Викс на рынок'),
     goal_league_kit: L('Walk to Otto’s for your own kit', 'לכו לחנות של אוטו לקנות ציוד משלכם', 'Иди в магазин Отто за своей формой'),
     goal_kids_skateboard: L('Nico is late with your kit. Look for him at the market', 'ניקו מאחר עם הציוד שלכם. חפשו אותו בשוק', 'Нико опаздывает с твоей формой. Поищи его на рынке'),
-    goal_rooftop_balloons: L('Follow the parcel through the market', 'לכו בעקבות החבילה דרך השוק', 'За посылкой через рынок'),
     goal_whistle_chase: L('Find your gloves at the market', 'מצאו את הכפפות שלכם בשוק', 'Найди свои перчатки на рынке'),
     goal_grandma_groceries: L('Mrs. Hazel needs you at her stall', 'גברת הייזל צריכה אתכם ליד הדוכן', 'Миссис Хейзел ждёт у прилавка'),
     goal_crowd_circle: L('The crowd is gathering at the market', 'הקהל מתאסף בשוק', 'На рынке собирается толпа'),
@@ -330,7 +329,7 @@
   const STORY_TARGETS = Object.freeze({ dream_gym_talk: 'bruno', first_brick: 'bruno', clean_gym: 'bruno', night_shadow: 'bruno', night_bag: 'bruno', dream_apology: 'bruno',
     market_robber: 'market_stall', buy_heavy_bag: 'otto', bag_drill: 'bruno', fight_prep: 'bruno', docks_fight: 'docks_quay', advanced_training: 'bruno', fair_kai:'kai_tent', fair_back_gym:'bruno', morning_prep:'bruno', brick: 'bruno',
     // Chapter 2, Junior League
-    league_form: 'bruno', clean_hands: 'market_stall', league_kit: 'otto', kids_skateboard: 'market_stall', rooftop_balloons: 'market_stall', whistle_chase: 'market_stall',
+    league_form: 'bruno', clean_hands: 'market_stall', league_kit: 'otto', kids_skateboard: 'market_stall', whistle_chase: 'market_stall',
     grandma_groceries: 'market_stall', crowd_circle: 'market_stall', fang_form: 'market_stall', laugh_drill: 'bruno', king_hyena: 'downtown' });
   const storyTarget = step => Object.hasOwn(STORY_TARGETS, step) ? STORY_TARGETS[step] : null;
   // Main-story waypoint only. Input is the active Adventure save, never a player position or an existing route.
@@ -388,7 +387,7 @@
    *  story): the nights of the old bag and the Docks (and the walk back from them), fight night in the evening, else the
    *  chapter's own grade (GlorylandMap.gradeForChapter). */
   const STEP_TIME = Object.freeze({ night_shadow: 'night', night_bag: 'night', docks_fight: 'night', advanced_training: 'night', fair_kai: 'evening', fair_back_gym:'night', morning_prep:'morning', brick: 'evening',
-    league_form: 'morning', clean_hands: 'morning', league_kit: 'day', kids_skateboard: 'day', rooftop_balloons: 'day', whistle_chase: 'evening', grandma_groceries: 'day', crowd_circle: 'evening', fang_form: 'evening', laugh_drill: 'morning', king_hyena: 'evening' });
+    league_form: 'morning', clean_hands: 'morning', league_kit: 'day', kids_skateboard: 'evening', whistle_chase: 'evening', grandma_groceries: 'day', crowd_circle: 'evening', fang_form: 'evening', laugh_drill: 'morning', king_hyena: 'evening' });
   const CHAPTER_TIME = Object.freeze({ 1: 'morning', 2: 'evening', 3: 'night', 4: 'night', 5: 'night' });
   const storyTime = (step, chapter) => (step && Object.hasOwn(STEP_TIME, step) ? STEP_TIME[step] : CHAPTER_TIME[chapter] || 'day');
   /** Where the arrival bus stops in the town: the middle of a street 40-70 m from Bruno's gym (nearest to 52 m), on the kerb

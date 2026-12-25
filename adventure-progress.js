@@ -73,6 +73,7 @@
  // is finished, so a save that has not started the chapter still opens in an older build. raccoon = the one choice of the chapter: 'freed'
  // (his tip about the King) or 'handed' (the stalls' reward). Neither locks anything. Inserted steps count as finished in a save that is
  // already past them (leaguePast: any of the listed later results).
+ // rooftop_balloons and rooftop_callout are no longer steps (owner, 2026-12-25: not his kind of game, and a third way to play); their results stay valid in saves.
  const leagueEvents=Object.freeze(['league_form','league_kit','fang_form']);
  const leaguePast=freeze({league_form:['curb_footwork','clean_hands','kids_skateboard','rooftop_balloons','whistle_chase','grandma_groceries','crowd_circle'],league_kit:['kids_skateboard','rooftop_balloons','whistle_chase','grandma_groceries','crowd_circle'],fang_form:['laugh_drill'],laugh_drill:[]});
  const leagueBefore=freeze({league_form:null,league_kit:'clean_hands',fang_form:'crowd_circle'});
@@ -136,7 +137,7 @@ const leagueCase=freeze(['stamp','friday']);
  const chapterOpen=(g,n,free=freeMode())=>!!chapterOf(n)&&(free||n===1||bossWon(g,chapterOf(n-1).boss));
  const storyRematchReady=g=>(adv(g)?.missions?.morning_prep?.stars||0)>0&&['fair_kai','fair_back_gym'].every(id=>adv(g)?.story?.done?.includes(id))&&dreamDone(g,'advanced_training');
  // League night: whoever finished every main step of Chapter 2 may fight the King, also with one star in each (14 stars, one short of his entry level since Vix's test is a single step).
- const leagueNightReady=g=>['clean_hands','kids_skateboard','rooftop_balloons','whistle_chase','grandma_groceries','crowd_circle','laugh_drill'].every(id=>(adv(g)?.missions?.[id]?.stars||0)>0);
+ const leagueNightReady=g=>['clean_hands','kids_skateboard','whistle_chase','grandma_groceries','crowd_circle','laugh_drill'].every(id=>(adv(g)?.missions?.[id]?.stars||0)>0);
  const bossEntryMet=(g,b)=>level(g)>=b.entry||(b.id==='brick'&&storyRematchReady(g))||(b.id==='king_hyena'&&leagueNightReady(g));
  function canChallenge(g,bossId,free=freeMode()){const b=bossOf(bossId);return !!b&&(free||bossEntryMet(g,b));}
  // Estimated win chance (%) against an opponent level: 50 at equal level, +7 per level above (max +5 levels = 85), -5 per level below (floor 5).

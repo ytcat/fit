@@ -6,7 +6,7 @@ global.AdventureProgress = A; global.StoryFlow = F; const Form = require('../adv
 const steps = F.chapters[2].steps, main = steps.filter(s => !s.side), langs = ['en', 'he', 'ru'];
 
 // 1. Story data: every step speaks three languages, has a line before and after, and a place in the city.
-assert.deepEqual(main.map(s => s.id), ['league_form', 'clean_hands', 'league_kit', 'kids_skateboard', 'rooftop_balloons', 'whistle_chase', 'grandma_groceries', 'crowd_circle', 'fang_form', 'laugh_drill', 'king_hyena']);
+assert.deepEqual(main.map(s => s.id), ['league_form', 'clean_hands', 'league_kit', 'kids_skateboard', 'whistle_chase', 'grandma_groceries', 'crowd_circle', 'fang_form', 'laugh_drill', 'king_hyena']);
 for (const s of steps) {
   for (const k of ['title', 'why', 'recap', 'goal', 'unlock']) if (s[k]) for (const l of langs) assert.ok(s[k][l], `${s.id}.${k}.${l}`);
   assert.ok(S.lines[s.id]?.outro?.length, s.id + ' has a line after'); if (!s.side) { assert.ok(Core.storyTarget(s.id), s.id + ' has a place'); assert.ok(Core.text('he', 'goal_' + s.id) !== 'goal_' + s.id, s.id + ' has a street goal'); }
@@ -49,10 +49,10 @@ const walk = (o, at) => { if (!o || typeof o !== 'object') return; if ('en' in o
 walk({ c: League.CHOICE, s: League.SUMMARY, l: League.LAUGH, p: League.PHASES, f: Form.TEXT, n: Form.NOTE }, 'league');
 // 6. Every played step says what to press and what counts, names the buttons exactly as the pads show them, and a failed try explains itself.
 { const fs = require('fs'), path = require('path'), read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), P = League.PLAY, pad = read('fighter-pad.js'), town = read('adventure/oldtown.js'), scenes = read('adventure/story/story-scenes.js');
-  global.AdventureProgress = globalThis.AdventureProgress = A; const played = ['clean_hands', 'kids_skateboard', 'rooftop_callout', 'rooftop_balloons', 'whistle_chase', 'nico_name', 'influencer_challenge', 'grandma_groceries', 'crowd_circle', 'fang_form', 'laugh_drill', 'king_hyena'];
+  global.AdventureProgress = globalThis.AdventureProgress = A; const played = ['clean_hands', 'kids_skateboard', 'whistle_chase', 'nico_name', 'influencer_challenge', 'grandma_groceries', 'crowd_circle', 'fang_form', 'laugh_drill', 'king_hyena'];
   assert.deepEqual(Object.keys(P).sort(), [...played].sort());
   const x = { value: 1, landed: 1, took: 12, body: 1, mine: 20, his: 60, hits: 9, bites: 3, catches: 2, slips: 0 };
-  const own = ['rooftop_balloons', 'whistle_chase', 'nico_name', 'grandma_groceries']; // these explain themselves on their own screen, once
+  const own = ['whistle_chase', 'nico_name', 'grandma_groceries']; // these explain themselves on their own screen, once
   for (const id of played) for (const l of ['en', 'he', 'ru']) { const h = League.how(id, l); if (own.includes(id)) assert.equal(h, null, id + ' has one how-to card, its own'); else assert.equal(h.length, id === 'clean_hands' ? 4 : 2); for (const t of h || []) assert.ok(t && t.length <= 125 && !/undefined|NaN/.test(t), `${id} ${l}: ${t}`);
     { const b = P[id].bad(x); assert.equal(b.length, 2, id + ': what happened and one thing to try'); for (const t of b) assert.ok(t[l] && !/undefined|NaN/.test(t[l]), id + ' ' + l); } }
   for (const [id, words] of Object.entries({ clean_hands: ['שמאלה', 'ימינה', 'ראש', 'Влево', 'Вправо', 'Голова'] })) { const all = Object.values(P[id].how).join(' '); for (const t of words) { assert.ok(all.includes(t), id + ' names ' + t); assert.ok(pad.includes("'" + t + "'"), t + ' is on the pad'); } }

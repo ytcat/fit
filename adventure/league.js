@@ -28,7 +28,6 @@
   const n3 = id => root.AdventureProgress.missions.find(m => m.id === id).thresholds, starRow = (id, first) => { const [a, b, c] = n3(id), rest = `\u00a0★ · ${b}\u00a0★★ · ${c}\u00a0★★★`; return L(...['en', 'he', 'ru'].map(l => first(a)[l].replace('#', a + rest))); };
   const times = n => ({ en: n === 1 ? 'once' : `${n} times`, he: n === 1 ? 'פעם אחת' : n === 2 ? 'פעמיים' : `${n} פעמים`, ru: `${n} ${n % 10 > 1 && n % 10 < 5 && (n < 11 || n > 14) ? 'раза' : 'раз'}` });
   const health = x => L(`Your health ${x.mine} · his ${x.his}`, `החיים שלכם ${x.mine} · שלו ${x.his}`, `Твоё здоровье ${x.mine} · его ${x.his}`);
-  const balloons = () => root.StoryTrials?.BARRAGE.count ?? 16;
   const FIGHT_TIP = L('Hold High when he punches. When he stops, press Jab and Cross.', 'כשהוא מכה, החזיקו את הכפתור ״ראש״. כשהוא מפסיק, לחצו Jab ו־Cross.', 'Когда он бьёт, держи «Голова». Когда остановится, жми «Джеб» и «Кросс».');
   const PLAY = {
     // Vix: one round. The bell always brings the stamp; only a knock-out sends him back to the start of the same round.
@@ -45,11 +44,6 @@
       stars: () => starRow('kids_skateboard', () => L('Body hits in 30 seconds: #', 'פגיעות בגוף ב־30 שניות: #', 'Попаданий в корпус за 30 секунд: #')),
       now: L('Press any punch button', 'לחצו על כל כפתור של מכה', 'Жми любую кнопку удара'), count: L('Body hits', 'פגיעות בגוף', 'В корпус'),
       bad: x => [L(`Your body hits: ${x.value}. You need ${n3('kids_skateboard')[0]}.`, `פגיעות בגוף: ${x.value}. צריך ${n3('kids_skateboard')[0]}.`, `Попаданий в корпус: ${x.value}. Нужно ${n3('kids_skateboard')[0]}.`), L('Keep pressing the punch buttons, one after the other. Use all four.', 'המשיכו ללחוץ על כפתורי המכות בזה אחר זה. השתמשו בכל הארבעה.', 'Жми кнопки ударов одну за другой. Используй все четыре.')] },
-    rooftop_callout: { keys: ['jab', 'cross'],
-      how: L('Press Jab and Cross, one after the other. You have 10 seconds.', 'לחצו Jab ו־Cross בזה אחר זה. יש לכם 10 שניות.', 'Жми «Джеб» и «Кросс» по очереди. У тебя 10 секунд.'),
-      stars: () => starRow('rooftop_callout', () => L('Hits: #', 'פגיעות: #', 'Попаданий: #')),
-      now: L('Press Jab and Cross', 'לחצו Jab ו־Cross', 'Жми «Джеб» и «Кросс»'), count: L('Hits', 'פגיעות', 'Попадания'),
-      bad: x => [L(`Your hits: ${x.value}. You need ${n3('rooftop_callout')[0]}.`, `הפגיעות שלכם: ${x.value}. צריך ${n3('rooftop_callout')[0]}.`, `Твои попадания: ${x.value}. Нужно ${n3('rooftop_callout')[0]}.`), L('Start punching at the bell and don’t stop.', 'התחילו להכות מיד עם הפעמון ואל תפסיקו.', 'Бей сразу после гонга и не останавливайся.')] },
     influencer_challenge: { keys: ['straight'],
       how: L('Press Tap as fast as you can for 15 seconds.', 'לחצו על ״מכה״ הכי מהר שאפשר במשך 15 שניות.', 'Жми «Удар» как можно быстрее 15 секунд.'),
       stars: () => starRow('influencer_challenge', () => L('Hits: #', 'פגיעות: #', 'Попаданий: #')),
@@ -76,13 +70,10 @@
       how: L('“HA HA HA!” means a punch is coming: press Slip, then Jab or Cross. “heh…” is a trick: wait.', '״חה חה חה!״ אומר שמכה בדרך: לחצו Slip, ואז Jab או Cross. ״חה…״ זו הטעיה: חכו.', '«ХА-ХА-ХА!» — сейчас ударит: жми Slip, потом «Джеб» или «Кросс». «хе…» — обман: жди.'),
       stars: () => L('Two rounds of 30 seconds. Finish them with more health than the King, and the last round is yours.', 'שני סיבובים של 30 שניות. סיימו אותם עם יותר חיים מהמלך, ותגיעו לסיבוב האחרון.', 'Два раунда по 30 секунд. Закончи их с большим здоровьем, чем Король, и выйдешь в последний раунд.'),
       bad: x => [L(`The King won. ${health(x).en}.`, `המלך ניצח. ${health(x).he}.`, `Король победил. ${health(x).ru}.`), x.slips ? L('Your Slip worked. After it press Cross at once, he can’t block then.', 'ה־Slip שלכם עבד. מיד אחריו לחצו Cross, כי אז הוא לא יכול לחסום.', 'Твой Slip сработал. Сразу после него жми «Кросс»: в этот миг он не закрыт.') : L('When he laughs “HA HA HA!”, press Slip (the top button) at once.', 'כשהוא צוחק ״חה חה חה!״, לחצו מיד Slip (הכפתור העליון).', 'Когда он смеётся «ХА-ХА-ХА!», сразу жми Slip (верхняя кнопка).')] },
-    // The parcels and the three street mini-games explain themselves on their own screen (PT below, story-scenes.js `words`): here is only what the result card says.
+    // The parcels, the chase and the bet explain themselves on their own screen (PT below, story-scenes.js `words`): here is only what the result card says.
     nico_name: {
       done: x => L(`Six numbers found. Wrong taps: ${x.value}.`, `מצאתם שישה מספרים. טעויות: ${x.value}.`, `Все шесть номеров найдены. Ошибок: ${x.value}.`),
       bad: x => [L(`Wrong taps: ${x.value}. The limit is ${n3('nico_name')[0]}.`, `טעויות: ${x.value}. מותר עד ${n3('nico_name')[0]}.`, `Ошибок: ${x.value}. Можно не больше ${n3('nico_name')[0]}.`), L('Hold the lamp over every digit first. The added lines glow gold. The right number is the one without them.', 'קודם העבירו את המנורה מעל כל ספרה. הקווים שנוספו זוהרים בזהב. המספר הנכון הוא בלעדיהם.', 'Сначала проведи лампой по каждой цифре. Дорисованные линии светятся золотом. Верный номер без них.')] },
-    rooftop_balloons: {
-      done: x => L(`Splashes: ${x.hits} of ${balloons()}.`, `נרטבתם ${times(x.hits).he} מתוך ${balloons()}.`, `Шариков попало: ${x.hits} из ${balloons()}.`),
-      bad: x => [L(`You got splashed ${times(x.hits).en}. The limit is ${12 - n3('rooftop_balloons')[0]}.`, `נרטבתם ${times(x.hits).he}. מותר עד ${12 - n3('rooftop_balloons')[0]}.`, `В тебя попали ${times(x.hits).ru}. Можно не больше ${12 - n3('rooftop_balloons')[0]}.`), x.wrong ? L('Press only the button that lights up.', 'לחצו רק על הכפתור שנדלק.', 'Жми только ту кнопку, что загорелась.') : x.early ? L('Too early. Wait until the button lights up, then press.', 'מוקדם מדי. חכו שהכפתור יידלק, ואז לחצו.', 'Слишком рано. Дождись, пока кнопка загорится, и жми.') : L('Too slow. Press as soon as a button lights up.', 'לאט מדי. לחצו ברגע שכפתור נדלק.', 'Слишком медленно. Жми, как только загорится кнопка.')] },
     whistle_chase: {
       done: x => x.hits == null ? null : x.downs ? L('You caught him, after a fall or two.', 'תפסתם אותו, אחרי נפילה או שתיים.', 'Ты его поймал, хоть и упал разок-другой.') : x.hits ? L(`You caught him. You ran into something ${times(x.hits).en}.`, `תפסתם אותו. נתקעתם במשהו ${times(x.hits).he}.`, `Ты его поймал. Врезался ${times(x.hits).ru}.`) : L('You caught him without running into anything.', 'תפסתם אותו בלי להיתקע בכלום.', 'Ты его поймал и ни во что не врезался.'),
       bad: () => [L('He got away.', 'הוא ברח.', 'Он убежал.'), L('Swipe left or right to change lanes, up to jump, down to slide.', 'החליקו שמאלה או ימינה כדי לעבור מסלול, למעלה כדי לקפוץ, למטה כדי לגלוש.', 'Смахни влево или вправо, чтобы сменить дорожку, вверх — прыжок, вниз — подкат.')] },

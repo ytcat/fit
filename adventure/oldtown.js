@@ -38,7 +38,6 @@
       teach_the_kid: L(`Show the ${jab}-${cross} cleanly ${n} times`, `הדגימו ${jab}-${cross} נקי ${n} פעמים`, `Покажите ${jab}-${cross} чисто: ${n} раза`),
       snoring_guard: L(`Sleep talker: repeat ${n} combos he mumbles`, `מדבר מתוך שינה: חזרו על ${n} רצפים שהוא ממלמל`, `Говорун во сне: повторите ${n} серий`), // GOTR-0061 skill trials
       heavy_bag_van: L(`Brick's bag: meet every swing with the punch he calls (up to ${n} misses)`, `השק של בריק: פגשו כל תנופה במכה שהוא קורא (עד ${n} החטאות)`, `Мешок Брика: встречайте каждый замах названным ударом (промахов: до ${n})`),
-      rooftop_balloons: L(`Get splashed ${12 - n} times or fewer`, `להירטב עד ${12 - n} פעמים`, `Шариков в тебя: не больше ${12 - n}`),
       whistle_chase: L('Catch the raccoon at the docks. ★★★ if you run into one thing at most', 'תפסו את הדביבון ברציפים. ★★★ אם נתקעתם בדבר אחד לכל היותר', 'Поймай енота в доках. ★★★, если врежешься не больше одного раза'),
       grandma_groceries: L(`Hit him ${n} times when he’s open`, `פגעו בו ${n} פעמים כשהוא פתוח`, `Попаданий, когда он открыт: ${n}`),
       laugh_drill: L(`Loud laugh: ${slip}, then ${jab} or ${cross}. Quiet laugh: wait. ${n} right answers`, `צחוק חזק: ${slip}, ואז ${jab} או ${cross}. צחוק שקט: לחכות. ${n} תשובות נכונות`, `Громкий смех: ${slip}, потом ${jab} или ${cross}. Тихий: жди. Верных ответов: ${n}`),
@@ -46,7 +45,6 @@
       clean_hands: L(`Stay on your feet for 30 seconds. ★★★ for ${n} hits taken or fewer`, `תישארו על הרגליים 30 שניות. ★★★ עד ${n} מכות שחטפתם`, `Продержись на ногах 30 секунд. ★★★, если пропущено не больше ${n}`),
       kids_skateboard: L(`${n} hits to the body`, `${n} פגיעות בגוף`, `Попаданий в корпус: ${n}`),
       crowd_circle: L(`Beat ${n} challengers in a row`, `נצחו ${n} יריבים ברצף`, `Победи соперников подряд: ${n}`),
-      rooftop_callout: L(`Land ${n} punches in a 10-second round`, `פגעו ${n} פעמים בסיבוב של 10 שניות`, `Попаданий за 10 секунд: ${n}`),
       influencer_challenge: L(`${n} speed-bag punches in 15 seconds`, `${n} מכות בשק המהירות ב-15 שניות`, `${n} ударов по скоростной груше за 15 секунд`),
       morning_sparring: L(`Land ${n} punches in a 30-second round`, `פגעו ${n} פעמים בסיבוב של 30 שניות`, `Нанесите ${n} ударов за раунд в 30 секунд`)
     }[id];
@@ -55,7 +53,7 @@
   // The goal a player needs first is the pass mark (one star: the story goes on); the gold mark is the extra. Five goals say both in their
   // own words (clean_hands, laugh_drill) or are the whole event (crowd_circle: three challengers).
   const OWN_GOAL = ['clean_hands', 'laugh_drill', 'crowd_circle', 'nico_name', 'whistle_chase'];
-  const goldMark = (id, n) => id === 'rooftop_balloons' ? 12 - n : id === 'whistle_chase' ? n + { en: ' s', he: ' שנ׳', ru: ' с' }[lang()] : n;
+  const goldMark = (id, n) => id === 'whistle_chase' ? n + { en: ' s', he: ' שנ׳', ru: ' с' }[lang()] : n;
   function goalAndGold(id) { const t = A().missions.find(m => m.id === id).thresholds; return OWN_GOAL.includes(id) ? goalText(id, t[2]) : `${goalText(id, t[0])} · ★★★ ${goldMark(id, t[2])}`; }
   // One line on the card before a coach drill: where to look and what to press.
   const ONE_CALL = L('A punch appears at the top and its button lights up. Press it before the bar runs out.', 'המכה מופיעה למעלה והכפתור שלה נדלק. לחצו לפני שהפס נגמר.', 'Удар появляется вверху, и его кнопка загорается. Нажмите, пока полоса не кончилась.');
@@ -94,7 +92,7 @@
     // ---- older chapter-1 missions (GOTR-0069 list): still valid in saves, no longer story steps
     heavy_bag_van: { kind: 'scene', scene: 'carry_bag' },
     snoring_guard: { kind: 'scene', scene: 'snoring_guard' }, // GOTR-0056 / GOTR-0061 skill trials in the story sets (adventure/story/story-scenes.js)
-    rooftop_balloons: { kind: 'scene', scene: 'rooftop_barrage' }, whistle_chase: { kind: 'scene', scene: 'port_chase', after: 'ch2_stamp2' }, grandma_groceries: { kind: 'scene', scene: 'hustlers_bet', after: 'ch2_choice' },
+    whistle_chase: { kind: 'scene', scene: 'port_chase', after: 'ch2_stamp2' }, grandma_groceries: { kind: 'scene', scene: 'hustlers_bet', after: 'ch2_choice' },
     // first_stance (guard hold) stays "Coming soon": the sparring partner did not reliably throw at a guarding Fighter in testing, so no honest signal yet.
     one_two_mitts: { kind: 'training', mode: 'pads', duration: 60,
       imp: (r, h) => { if (playerOn() && h.actor === 'lion' && h.receiver === 'pads' && !h.blocked && (h.move === 'jab' || h.move === 'cross')) r.value++; } },
@@ -118,7 +116,6 @@
     // Vix's plan: Brick laughs like the King. A big laugh = Slip, then a Straight; a small one is bait (call-core.js 'laugh')
     laugh_drill: { kind: 'training', mode: 'pads', duration: 45, calls: 'laugh', venue: 'default' },
     nico_name: { kind: 'puzzle' }, // adventure/league.js: six parcels whose numbers were changed with gold ink
-    rooftop_callout: { kind: 'fight', rounds: 1, roundSeconds: 10, restSeconds: 0, cast: ['hyena'], opponent: L('Rooftop caller', 'המאתגר מהגג', 'Вызывающий с крыши'), foe: { power: .6, tempo: .8, skill: -.25 }, live: me => me.landed, measure: me => me.landed },
     influencer_challenge: { kind: 'training', mode: 'speed', duration: 15,
       imp: (r, h) => { if (playerOn() && h.actor === 'lion' && h.receiver !== 'lion' && h.receiver !== 'platform' && window.app.engine.targetMode === 'speed') r.value++; } }
   };
@@ -1524,10 +1521,12 @@ const el = beat({ kicker: fill(FW().chapter, { n: 2, c: T(SF().titles[2]) }), ch
   }
   const clueLines = id => (window.CaseBook?.gain(id, true, lang()) || []).filter(n => !window.CaseBook.isTold(n.clue)), asked = id => { const C = window.CaseBook; return !!C?.HOOK[id] && C.asks(id, rg().store.game()); };
   // One clue and the question it leaves, nothing else. on = what comes next (else the next step).
+  const HERE = { kids_skateboard: 'whistle_chase' }; // the thieves are still in sight: on with the story, no walk through the city in between
+  const onFoot = (id, next) => HERE[id] === next ? { walked: true } : {};
   function tellCard(id, on) {
     const s = SF().find(id), g = rg().store.game(), w = FW(), ctx = gameCtx(), next = SF().nextAfter(g, id), walk = !!FWalk()?.storyWalk?.(), info = clueLines(id).map(n => ({ text: n.text, cls: 'sf-beat-clue' + (n.done ? ' is-solved' : ''), clue: n.clue }));
     if (asked(id)) info.push({ text: T(window.CaseBook.HOOK[id]), cls: 'sf-beat-hook' });
-    const go = on || (() => next ? before(ctx, next) : returnToStoryCity(ctx, () => openMap(CH[2].pin))), buttons = [[on || walk || !next ? T(ON) : fill(w.next, { t: stepLabel(next) }), go, true]];
+    const go = on || (() => next ? before(ctx, next, onFoot(id, next)) : returnToStoryCity(ctx, () => openMap(CH[2].pin))), buttons = [[on || walk || !next ? T(ON) : fill(w.next, { t: stepLabel(next) }), go, true]];
     if (!on) buttons.push([T(window.League.SUMMARY.walk), () => returnToStoryCity(ctx, () => openMap(CH[2].pin)), 'out']);
     beat({ kicker: `${fill(w.chapter, { n: s.chapter, c: T(SF().titles[s.chapter]) })} — ${stepLabel(id)}`, lines: s.event ? said(id, 'outro').slice(0, 1) : [], info, inGym: true, alone: true, chapter: s.chapter, auto: true, buttons });
   }
@@ -1597,7 +1596,7 @@ const el = beat({ kicker: fill(FW().chapter, { n: 2, c: T(SF().titles[2]) }), ch
     const buttons = [];
     if (at.onward) { buttons.push([T(ON), at.onward, true]); if (best < 3) buttons.push([w.retry, () => before(ctx, id, { walked: true })]); }
     else if (got > 0 || (done && !s.boss && !s.event)) {
-      if (next) buttons.push([fill(w.next, { t: stepLabel(next) }), () => { const n2 = SF().find(next); if (n2.chapter !== s.chapter) { selectPin?.(SF().chapters[n2.chapter].pin); setTimeout(() => before(ctx, next), 400); } else if(at.inGym&&next==='clean_gym')launch(ctx,next,{walked:true}); else before(ctx, next,at.inGym&&s.chapter===1?{walked:true}:{}); }, true]);
+      if (next) buttons.push([fill(w.next, { t: stepLabel(next) }), () => { const n2 = SF().find(next); if (n2.chapter !== s.chapter) { selectPin?.(SF().chapters[n2.chapter].pin); setTimeout(() => before(ctx, next), 400); } else if(at.inGym&&next==='clean_gym')launch(ctx,next,{walked:true}); else before(ctx, next,at.inGym&&s.chapter===1?{walked:true}:onFoot(id,next)); }, true]);
       if (!s.boss && !s.event && best < 3) buttons.push([w.retry, () => before(ctx, id, PL ? { walked: true } : {}), !next]);
     } else if (failed) {
       const redo = easy => () => launch(ctx, id, { walked: true, chapterShown: true, easy }), level = PL.tries.level(id, who); buttons.push([T(PL.TRY.again), redo(0), true]);
@@ -2165,8 +2164,8 @@ const el = beat({ kicker: fill(FW().chapter, { n: 2, c: T(SF().titles[2]) }), ch
     fight_prep: L('Prep', 'הכנה', 'Подготовка'), advanced_training: L('Advanced', 'מתקדם', 'Мастерство'),
     first_stance: L('Stance', 'עמידה', 'Стойка'), one_two_mitts: L('One-two', 'ימין-שמאל', 'Двойка'), bag_power: L('Power', 'כוח', 'Сила'), roll_under_hook: L('Roll', 'Roll', 'Roll'), rope_rhythm: L('Rope', 'חבל', 'Скакалка'),
     heavy_bag_van: L('New bag', 'שק חדש', 'Мешок'), teach_the_kid: L('Teach kid', 'ללמד', 'Малыш'), morning_sparring: L('Sparring', 'ספארינג', 'Спарринг'), snoring_guard: L('Guard', 'שומר', 'Сторож'),
-    rooftop_balloons: L('Balloons', 'בלונים', 'Шарики'), whistle_chase: L('Gloves', 'כפפות', 'Перчатки'), kids_skateboard: L('Skateboard', 'סקייט', 'Скейт'), grandma_groceries: L('The bet', 'ההימור', 'Пари'), league_form: L('The form', 'הטופס', 'Бланк'), league_kit: L('League kit', 'ציוד', 'Форма'), fang_form: L('Fang', 'פאנג', 'Фанг'), laugh_drill: L('The laugh', 'הצחוק', 'Смех'), nico_name: L('Nico', 'ניקו', 'Нико'),
-    influencer_challenge: L('Show-off', 'השוויצר', 'Хвастун'), clean_hands: L('Vix', 'ויקס', 'Викс'), crowd_circle: L('Crowd', 'מעגל', 'Круг'), rooftop_callout: L('Callout', 'אתגר', 'Вызов')
+    whistle_chase: L('Gloves', 'כפפות', 'Перчатки'), kids_skateboard: L('Skateboard', 'סקייט', 'Скейт'), grandma_groceries: L('The bet', 'ההימור', 'Пари'), league_form: L('The form', 'הטופס', 'Бланк'), league_kit: L('League kit', 'ציוד', 'Форма'), fang_form: L('Fang', 'פאנג', 'Фанг'), laugh_drill: L('The laugh', 'הצחוק', 'Смех'), nico_name: L('Nico', 'ניקו', 'Нико'),
+    influencer_challenge: L('Show-off', 'השוויצר', 'Хвастун'), clean_hands: L('Vix', 'ויקס', 'Викс'), crowd_circle: L('Crowd', 'מעגל', 'Круг')
   };
   // GOTR-0069: the chapter sheet is a QUEST panel (chapter, step N of M, title, why, goal, reward, one primary button, progress
   // and Fighter Level), then a vertical timeline of every step (done / current / locked, side steps marked) and "Story so far".

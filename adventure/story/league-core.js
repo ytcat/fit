@@ -153,7 +153,7 @@
 
     /* 5 · The skateboard. Vix may not step in: the league would take her licence. The Fighter has none to lose yet. */
     ch2_board: talk({
-      ...ROW, outfit: { fighter: 'street' }, finaleStage: 'league', league: { board: [{ t: 0, at: 'hand', who: 'hyena' }] }, start: 2.3,
+      ...NIGHT, outfit: { fighter: 'street' }, finaleStage: 'league', league: { board: [{ t: 0, at: 'hand', who: 'hyena' }] }, start: 2.3,
       open: { pos: [1.0, 1.95, 5.1], look: [.9, 1.15, -1.0], fov: 43, to: [.9, 1.85, 4.5] },
       cast: { hyena: { at: [2.1, -1.2], face: 'nico', arms: { R: 'low' } }, nico: { at: [.75, -.75], face: 'hyena', arms: { L: 'shrug', R: 'shrug' } }, fighter: { at: [-.65, .25], from: [-4.6, .7], face: 'hyena' }, vix: { at: [-1.75, -1.2], from: [-5.6, -.4], face: 'hyena', delay: .3 } },
       beats: [
@@ -167,18 +167,18 @@
       ]
     }),
     ch2_board_after: talk({
-      ...ROW, outfit: { fighter: 'street' }, finaleStage: 'league', league: { board: [{ t: 0, at: 'hand', who: 'nico' }] }, start: 1.3,
+      ...NIGHT, outfit: { fighter: 'street' }, finaleStage: 'league', league: { board: [{ t: 0, at: 'hand', who: 'nico' }] }, start: 1.3,
       cast: { nico: { at: [.75, -.75], face: 'fighter' }, fighter: { at: [-.75, -.35], face: 'nico' }, vix: { at: [-.35, -2.0], face: 'nico' } },
       beats: [
         { who: 'nico', to: 'fighter', text: L('You got my board back! Thank you!', 'החזרת לי את הסקייטבורד! תודה!', 'Ты вернул мою доску! Спасибо!') },
         { who: 'nico', to: 'fighter', do: { nico: { look: [.6, .4, .4], lean: .08 } }, text: L('But they took your parcel. Otto’s going to think I lost another one.', 'אבל הם לקחו את החבילה שלך. אוטו יחשוב שאיבדתי עוד אחת.', 'Но они забрали твою посылку. Отто решит, что я потерял ещё одну.') },
         { who: 'fighter', to: 'nico', do: { fighter: { arms: { R: 'open' } }, nico: { lean: 0 } }, text: L('My new gloves were in there.', 'הכפפות החדשות שלי היו שם.', 'Там были мои новые перчатки.') },
         { who: 'vix', to: 'fighter', do: { fighter: { arms: {} } }, text: L('He’s my nephew. Thank you for helping him.', 'הוא האחיין שלי. תודה שעזרת לו.', 'Это мой племянник. Спасибо, что помог ему.') },
-        { who: 'vix', to: 'fighter', do: { vix: { arms: { R: 'thumb' } } }, text: L('They ran off over the roofs. If you hurry, you can still catch them.', 'הם ברחו דרך הגגות. אם תמהר, עוד תוכל לתפוס אותם.', 'Они ушли по крышам. Поторопись, ещё можешь их догнать.') }
+        { who: 'vix', to: 'fighter', do: { vix: { arms: { R: 'thumb' } } }, text: L('They ran that way, with the parcel. If you hurry, you can still catch them.', 'הם ברחו לשם, עם החבילה. אם תמהר, עוד תוכל לתפוס אותם.', 'Они убежали туда, с посылкой. Поторопись, ещё можешь их догнать.') }
       ]
     }),
 
-    /* 6 to 7 · The roofs, and the raccoon in brand-new league gloves. */
+    /* 6 · Right after the theft, on foot: the raccoon in brand-new league gloves. */
     ch2_gloves: talk({
       ...NIGHT, outfit: { fighter: 'street' }, finaleStage: 'league', league: { gloves: [{ t: 0, at: 'worn', who: 'raccoon' }] }, start: 1.6,
       open: { pos: [-3.3, 1.5, 2.5], look: [-.6, 1.3, -.6], fov: 42 },
