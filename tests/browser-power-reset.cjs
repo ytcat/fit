@@ -40,6 +40,9 @@ const server=http.createServer((req,res)=>{
   await tap('#trainingDrawer[open] [data-equipment="heavy"]');
   await wait(()=>app.engine.targetMode==='heavy'&&app.engine.arena.mode==='heavy'&&!document.querySelector('#trainingDrawer[open]'));
   if(await p.evaluate(()=>app.engine.player.enabled))await tap('.gm-tool-auto');
+  // PowerMeter.paint() owns visibility on a 300 ms interval. Wait for the
+  // actual station HUD before synchronously accelerating real contacts.
+  await wait(()=>app.engine.powerMeter.mode==='heavy'&&!app.engine.powerMeter.gauge.hidden);
   const hit=await p.evaluate(()=>{
    const e=app.engine,g=e.powerMeter;
    // Synchronous accelerated real arena stepping: onImpact receives only

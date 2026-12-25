@@ -1,0 +1,70 @@
+name: Standalone repair and compact UI review
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - index.html
+      - fight-ui.js
+      - ringside-layout.js
+      - main-menu.css
+      - journal-book.css
+      - tests/browser-fight-paused-break-skip.cjs
+      - tests/browser-speed-drill-drawer.cjs
+      - tests/browser-audio-countdown-resume.cjs
+      - tests/browser-home-status-row-wrap.cjs
+      - tests/browser-journal-clue-edges.cjs
+      - .github/workflows/standalone-next66-review.yml
+permissions:
+  contents: read
+jobs:
+  repair:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [fight, training, audio, home, journal]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 690bd6ba7a25246654cae3c05182ba5aefa6c2b3
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install pinned browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/repair-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/repair-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/repair-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Run exact released baseline and staged repair
+        run: |
+          cd candidate
+          case "${{ matrix.lane }}" in
+            fight)
+              node tests/fight-paused-break-skip.test.cjs ../baseline baseline
+              node tests/fight-paused-break-skip.test.cjs .
+              node tests/browser-fight-paused-break-skip.cjs ../baseline baseline
+              node tests/browser-fight-paused-break-skip.cjs . ;;
+            training)
+              node tests/speed-drill-drawer.test.cjs ../baseline baseline
+              node tests/speed-drill-drawer.test.cjs .
+              node tests/browser-speed-drill-drawer.cjs ../baseline baseline
+              node tests/browser-speed-drill-drawer.cjs . ;;
+            audio)
+              node tests/audio-countdown-resume.test.cjs
+              node tests/browser-audio-countdown-resume.cjs ../baseline . ;;
+            home)
+              node tests/browser-home-status-row-wrap.cjs ../baseline baseline
+              node tests/browser-home-status-row-wrap.cjs . candidate ;;
+            journal)
+              node tests/browser-journal-clue-edges.cjs ../baseline baseline
+              node tests/browser-journal-clue-edges.cjs . ;;
+          esac

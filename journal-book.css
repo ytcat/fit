@@ -132,3 +132,11 @@
 /* Keep the action strip inside the scrollable paper on narrow/long translations.
    The page footer remains its own touch target below the paper. */
 .free-walk .cm-panel .cm-book-page .cm-book-controls{position:sticky;bottom:0;z-index:1;background:#f0e9d7}
+
+/* A normal clue leaf owns both its heading and the independent paging arrows.
+   Reserve their real control heights, not just percentages of a short book. */
+.free-walk .cm-panel[data-cm-view=clue]:not([data-cm-father]) .cm-book-page{
+ top:max(17.6%,calc(13.9% + 29px));
+ bottom:max(23%,calc(11.7% + 48px));
+}
+

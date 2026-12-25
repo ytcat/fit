@@ -469,3 +469,11 @@ body dialog.first-menu[data-menu-page="home"]:has(.first-menu-motion) {
 }
 .first-menu-scene-loading[hidden] { display: none !important; }
 .first-menu-entry-live { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+
+/* Localized loading/failure feedback may wrap on compact phones. Only an
+   active status row can grow; the approved hero and ordinary menu rows stay
+   exactly as authored. Keep the complete notice inside its own hit target. */
+body dialog.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) .first-menu-choice:has(.first-menu-scene-loading:not([hidden])) {
+  height: auto;
+}
+
