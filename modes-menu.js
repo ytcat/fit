@@ -57,6 +57,8 @@
       const fromActivity = g.activity && !g.modalTab && e.targetMode !== 'fight' && !window.AdventureOldTown?.run;
       window.AdventureOldTown?.leave?.(); g.close(); g.activity = true; window.gotrBoot?.mode('train'); // the next start opens in the gym
       if (!fromActivity) window.clubInterface?.returnToGym();
+      // Entering Training explicitly asks for a station, not the last drawer tab.
+      window.ringsideLayout?.setPanel('practice');
       document.getElementById('openTrainingDrawer')?.click();
       return;
     }

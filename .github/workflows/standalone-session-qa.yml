@@ -1,0 +1,77 @@
+name: Standalone controls and graphics QA
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - index.html
+      - fight-ui.js
+      - main-menu.js
+      - modes-menu.js
+      - journal-book.css
+      - adventure/gloryland-map.js
+      - tests/browser-fight-late-mount.cjs
+      - tests/browser-training-entry-picker.cjs
+      - tests/browser-settings-language-name-draft.cjs
+      - tests/browser-audio-mute-voices.cjs
+      - tests/browser-journal-compact-tabs.cjs
+      - tests/browser-map-road-car-turn.cjs
+      - .github/workflows/standalone-session-qa.yml
+permissions:
+  contents: read
+jobs:
+  repair:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [fight, training, settings, audio, journal, map]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: ba05ee0801423845efbbcb3bc43931ae3d0bc957
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install pinned browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/repair-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/repair-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/repair-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Run actual baseline and repair
+        run: |
+          cd candidate
+          case "${{ matrix.lane }}" in
+            fight)
+              node tests/fight-late-mount.test.cjs .
+              node tests/browser-fight-late-mount.cjs ../baseline baseline
+              node tests/browser-fight-late-mount.cjs . candidate ;;
+            training)
+              node tests/training-entry-picker.test.cjs
+              node tests/browser-training-entry-picker.cjs ../baseline baseline
+              node tests/browser-training-entry-picker.cjs . candidate ;;
+            settings)
+              node --test tests/settings-language-name-draft.test.cjs
+              node tests/browser-settings-language-name-draft.cjs ../baseline baseline
+              node tests/browser-settings-language-name-draft.cjs . candidate ;;
+            audio)
+              node tests/audio-mute-voices.test.cjs .
+              node tests/browser-audio-mute-voices.cjs ../baseline --baseline
+              node tests/browser-audio-mute-voices.cjs . candidate ;;
+            journal)
+              node --test tests/journal-compact-tabs.test.cjs
+              node tests/browser-journal-compact-tabs.cjs ../baseline baseline
+              node tests/browser-journal-compact-tabs.cjs . candidate ;;
+            map)
+              node tests/map-road-car-turn.test.cjs
+              node tests/browser-map-road-car-turn.cjs ../baseline baseline
+              node tests/browser-map-road-car-turn.cjs . candidate ;;
+          esac
