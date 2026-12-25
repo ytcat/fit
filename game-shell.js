@@ -248,9 +248,17 @@
   if(repair){
    const pid=current().id, F=window.FreeWalk, bus=repair==='arrival'&&window.AdventureProgress?.dreamDone(game(),'dream_arrival');
    const runRepair=async()=>{
+    if(current()?.id!==pid)return false;
+    // A second interruption while preparing the first street (or replaying
+    // an unsaved opening) must remain recoverable until the city is ready.
+    if(repair==='arrival')window.gotrBoot?.checkpoint?.('arrival');
     if(e.ensureTrainingBoxer&&!await e.ensureTrainingBoxer())return false;
     if(current()?.id!==pid)return false;
     try{
+     if(repair==='arrival'&&!bus){
+      if(!window.AdventureOldTown?.openingPending?.({store}))return false;
+      home({freshAdventure:true});return true;
+     }
      if(window.AdventureOldTown?.resumeVictoryFilm?.())return true;
      if((repair==='first-brick-start'||repair==='film')&&window.AdventureOldTown?.resumeFirstBrickStart?.())return true;
      if(repair==='first-brick-start'&&window.AdventureOldTown?.resumeFirstBrickGym?.())return true;
