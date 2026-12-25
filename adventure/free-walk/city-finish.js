@@ -73,7 +73,7 @@ vec3 cfBump; float cfRough;`;
   const TINTED = 'diffuseColor.rgb = mix(diffuseColor.rgb, vTint * vec3(.60, .54, .48), tintM);\n';
   const FBRICK = TINTED + BRICK.replace('float red = side * smoothstep(.012, .05, c0.r - c0.b * 1.15) * smoothstep(5.2, 5.6, vCfP.y)', 'float red = side * tintM');
   // the pointed end walls under the roofs: old brick under worn limewash
-  const GABLE = WALL.replace(/\}$/, ` float blank = side * smoothstep(5.5, 6.5, vCfP.y) * (1. - smoothstep(.03, .09, max(c0.r, max(c0.g, c0.b)) - min(c0.r, min(c0.g, c0.b)))) * step(.12, c0.g);
+  const GABLE = WALL.replace(/\}$/, ` float blank = side * smoothstep(5.5, 6.5, vCfP.y) * (1. - step(212., vCfP.x) * step(-100., vCfP.z) * step(vCfP.z, 16.)) * (1. - smoothstep(.03, .09, max(c0.r, max(c0.g, c0.b)) - min(c0.r, min(c0.g, c0.b)))) * step(.12, c0.g);
  if (blank > .01) { vec2 k = vec2(w.x / .26, w.y / .085); float r = floor(k.y); k.x += .5 * mod(r, 2.); vec2 id = vec2(floor(k.x), r), f = fract(k); float m = smoothstep(0., .07, f.x) * smoothstep(1., .93, f.x) * smoothstep(0., .18, f.y) * smoothstep(1., .82, f.y), h = cfH(id), worn = smoothstep(.44, .60, cfV(w * vec2(.42, .30) + 7.) * .7 + cfV(w * 2.1) * .3), far2 = smoothstep(45., 110., far);
   vec3 br = mix(vec3(.26, .10, .06), vec3(.46, .20, .11), h) * mix(.55, 1., mix(m, .85, far2)), lime = vec3(.50, .45, .37) * (.74 + .4 * a) * mix(.86, 1., mix(m, 1., far2)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(lime, br, worn) * (.82 + .3 * run), blank); }
 }`);
