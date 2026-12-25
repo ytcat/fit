@@ -10,7 +10,7 @@ const {CareerStore}=require('../../career-progress.js'),Adventure=require('../..
   const data=new Map(),s=new CareerStore({getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)});
   await s.withWrite(()=>s.create('Disposable local gym result QA'));
   for(const id of ['dream_arrival','dream_gym_talk','first_brick','clean_gym']){
-   const action=id==='clean_gym'?{type:'adventure',adventure:'gym-delivery',pairs:12,play:1}:{type:'adventure',adventure:'story',step:id,...(id==='first_brick'?{outcome:'lost'}:{})};
+   const action=id==='clean_gym'?{type:'adventure',adventure:'gym-delivery',pairs:6,play:1}:{type:'adventure',adventure:'story',step:id,...(id==='first_brick'?{outcome:'lost'}:{})};
    assert.ok((await s.actionAsync(action)).ok,id);
   }
   const id=s.current().id;
@@ -84,6 +84,7 @@ const {CareerStore}=require('../../career-progress.js'),Adventure=require('../..
    // Supply a deterministic scored-count fixture; keep the real session end,
    // result handler and career-save/award action exactly as the game uses them.
    await p.evaluate(n=>{AdventureOldTown.run.value=n;app.engine.career.finish();},n);
+   if(n)await p.locator('#sfBeat .sf-beat-main').tap({timeout:60000}); // the bag drill's goal card
    await wait(n=>!!resultsQA.map||(n?AdventureOldTown.run?.id==='night_bag'&&!!app.engine.career.active:!!document.querySelector('dialog.sf-gym-result[open]')),n);
    assert.equal((await read()).maps,0,'session result must not open the Adventure map');
    assert.equal(await result.isVisible(),!n,'only a failed result may show the retry panel');
@@ -101,6 +102,7 @@ const {CareerStore}=require('../../career-progress.js'),Adventure=require('../..
    await wait(n=>AdventureOldTown.run?.value===n,pass);
    // This only ends the clock. The passing score comes from the live inputs.
    await p.evaluate(()=>app.engine.career.finish());
+   await p.locator('#sfBeat .sf-beat-main').tap({timeout:60000}); // the bag drill's goal card
    await wait(()=>!!resultsQA.map||(AdventureOldTown.run?.id==='night_bag'&&!!app.engine.career.active));
   }else await train(pass);
   const won=await read();assert.equal(won.step,'night_bag');

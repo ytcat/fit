@@ -5,6 +5,20 @@
  'use strict';
  const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+ // For rays straight along Z: the same geometry with only the triangles near (x,y), in their own order. The ray test itself
+ // stays three's, so every hit is the one the whole surface gives; asking all triangles 150 times held the bout up.
+ const trianglesUnder=geometry=>{
+  const N=40,p=geometry.attributes.position,index=geometry.index,count=index?index.count:p.count,at=i=>index?index.getX(i):i;
+  if(!geometry.boundingBox)geometry.computeBoundingBox();if(!geometry.boundingSphere)geometry.computeBoundingSphere();
+  const {min,max}=geometry.boundingBox,w=(max.x-min.x)/N||1,h=(max.y-min.y)/N||1,cells=Array.from({length:N*N},()=>[]);
+  const col=x=>clamp(Math.floor((x-min.x)/w),0,N-1),row=y=>clamp(Math.floor((y-min.y)/h),0,N-1),e=1e-6;
+  for(let t=0;t+2<count;t+=3){
+   const a=at(t),b=at(t+1),c=at(t+2),ax=p.getX(a),bx=p.getX(b),cx=p.getX(c),ay=p.getY(a),by=p.getY(b),cy=p.getY(c);
+   const x1=col(Math.max(ax,bx,cx)+e),y0=row(Math.min(ay,by,cy)-e),y1=row(Math.max(ay,by,cy)+e);
+   for(let i=col(Math.min(ax,bx,cx)-e);i<=x1;i++)for(let j=y0;j<=y1;j++)cells[j*N+i].push(a,b,c);
+  }
+  return (x,y)=>{const g=new THREE.BufferGeometry();g.attributes=geometry.attributes;g.boundingSphere=geometry.boundingSphere;g.setIndex(new THREE.BufferAttribute(new Uint32Array(cells[row(y)*N+col(x)]),1));return g;};
+ };
  class RhinoReferee {
   constructor({canUseModel=()=>true,maxAnisotropy=1,preparedOnly=false}={}){
    this.canUseModel=canUseModel;
@@ -81,8 +95,8 @@
      [[.165,.143,.126],[.064,.076,.083]]
    ],[-.28,-.15,-.26],[.28,.39,.52],.013);
    make(this.head,skull,skin).name='Connected rhino skull, jaw and muzzle';
-   const surface=new THREE.Mesh(skull,skin),frontCache=new Map();
-   this.headFront=(x,y)=>{const key=x+','+y;if(!frontCache.has(key)){const hit=new THREE.Raycaster(V(x,y,1),V(0,0,-1)).intersectObject(surface,false)[0];frontCache.set(key,hit?.point.z||0);}return frontCache.get(key);};
+   const surface=new THREE.Mesh(skull,skin),frontCache=new Map(),under=trianglesUnder(skull);
+   this.headFront=(x,y)=>{const key=x+','+y;if(!frontCache.has(key)){surface.geometry=under(x,y);const hit=new THREE.Raycaster(V(x,y,1),V(0,0,-1)).intersectObject(surface,false)[0];frontCache.set(key,hit?.point.z||0);}return frontCache.get(key);};
    this.eyeParts=[];this.browParts=[];
    const eye=(...args)=>{const part=ell(...args);this.eyeParts.push({part,sy:part.scale.y});return part;};
    // Recessed expression, natural ears, nostrils and muscular facial folds.
@@ -211,7 +225,7 @@
    // the badge in the player's language (owner rule 2026-11-23); GotrGlossary.relabel repaints it on a language change
    const badgeWords={en:'OFFICIAL',he:'שופט',ru:'СУДЬЯ'},paintBadge=lang=>{badgeCtx.fillStyle='#19222b';badgeCtx.fillRect(20,20,472,216);badgeCtx.fillStyle='#e4c98f';badgeCtx.font='bold 58px sans-serif';badgeCtx.textAlign='center';badgeCtx.direction=lang==='he'?'rtl':'ltr';badgeCtx.fillText(badgeWords[lang]||badgeWords.en,256,150);};
    let badgeLang=window.app?.lang||'en';paintBadge(badgeLang);
-   const badgeMap=new THREE.CanvasTexture(badgeCanvas);window.GotrGlossary?.onLanguage?.(lang=>{if(lang===badgeLang)return;badgeLang=lang;paintBadge(lang);badgeMap.needsUpdate=true;});badgeMap.encoding=THREE.sRGBEncoding;
+   const badgeMap=new THREE.CanvasTexture(badgeCanvas);this.offLanguage=window.GotrGlossary?.onLanguage?.(lang=>{if(lang===badgeLang)return;badgeLang=lang;paintBadge(lang);badgeMap.needsUpdate=true;});badgeMap.encoding=THREE.sRGBEncoding;
    const badgeMaterial=mat(0xffffff,.8,{map:badgeMap,bumpMap:detail,bumpScale:.0004});
    panel(.17,1.40,.102,.058,badgeMaterial,.005).name='Embroidered official badge';
    // One deformation surface per arm. The sleeve and bare forearm are
@@ -290,7 +304,7 @@
   // tools/dock-crew/rig.py (hips, spine, head, clav/upper/fore/hand, thigh/shin/foot; L = -x). The arm IK below drives its bones
   // to the same shoulder / elbow / wrist points it reports, the head bone takes the gaze, step() swings the legs.
   useModel(buf){
-   new THREE.GLTFLoader().parse(buf,'',gltf=>this.installModel(gltf.scene),()=>{RhinoReferee.MODEL.failed=true;});
+   new THREE.GLTFLoader().parse(buf,'',async gltf=>{await window.GpuOnly?.model(gltf.scene);this.installModel(gltf.scene);},()=>{RhinoReferee.MODEL.failed=true;});
   }
   installModel(scene){
     if(!this.canShowModel()){this.discardModel(scene);return;}
@@ -304,6 +318,8 @@
       if(m[k]&&m[k].anisotropy!==this.anisotropy){m[k].anisotropy=this.anisotropy;m[k].needsUpdate=true;}
      }
     });
+    // The loader gives each of the 16 meshes a skeleton of its own over the same bones: one is enough to compute and to upload.
+    const skeletons=[];scene.traverse(o=>{if(!o.isSkinnedMesh)return;const s=o.skeleton,same=skeletons.find(k=>k.bones.length===s.bones.length&&k.bones.every((b,i)=>b===s.bones[i]&&k.boneInverses[i].elements.every((v,e)=>Math.abs(v-s.boneInverses[i].elements[e])<1e-7)));if(same&&same!==s){o.skeleton=same;s.dispose();}else if(!same)skeletons.push(s);});
     const shapes=[...this.root.children];this.root.add(scene);this.root.updateMatrixWorld(true);
     const B={};for(const n of ['hips','spine','head','upperL','foreL','handL','upperR','foreR','handR','thighL','shinL','footL','thighR','shinR','footR'])B[n]=scene.getObjectByName(n);
     if(Object.values(B).some(b=>!b)){this.root.remove(scene);this.discardModel(scene);return;}
@@ -438,7 +454,7 @@
   if(!M.preparing)M.preparing=RhinoReferee.loadModel().then(buf=>{
    if(!buf)return false;
    return new Promise(resolve=>{
-    new THREE.GLTFLoader().parse(buf,'',gltf=>{M.prepared=gltf.scene;resolve(true);},()=>resolve(false));
+    new THREE.GLTFLoader().parse(buf,'',async gltf=>{await window.GpuOnly?.model(gltf.scene);M.prepared=gltf.scene;resolve(true);},()=>resolve(false));
    });
   }).catch(()=>false).finally(()=>{M.preparing=null;});
   return M.preparing;

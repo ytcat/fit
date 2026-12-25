@@ -4,8 +4,9 @@
   const SIDEWALK_OFFSET=.74, WALK_RADIUS=.33, WALKER_CLEARANCE=1.82, LIMIT=42;
   const districtStyles={oldtown:'heritage',market:'heritage',suburb:'heritage',downtown:'civic'};
   const districtCaps={oldtown:12,market:8,suburb:10,downtown:12,promenade:7,docks:4};
-  const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
-  function plan(layout,grid,places,targets,S=3,loops=[]){
+  const near=(ax,az,x,z,r)=>{const u=ax-x,v=az-z;return u*u+v*v<r*r;};
+  function plan(...a){const steps=planSteps(...a);for(;;){const r=steps.next();if(r.done)return r.value;}}
+  function* planSteps(layout,grid,places,targets,S=3,loops=[]){ // the same with pauses (slices.js)
     const out=[],counts={},land=layout.landY*S,block=layout.blockY*S,mf=layout.marketFrame;
     const blocked=Object.values(targets).filter(q=>q&&Number.isFinite(q.x)).map(q=>[q.x,q.z]);
     for(const p of places)if(p.spawn)blocked.push([p.spawn.x,p.spawn.z]);
@@ -17,7 +18,7 @@
       return loopEdges.every(({ax,az,dx,dz,n})=>{
         const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/n));
         // Full ±.85m sidestep plus the .33m disc and the half-cell/corner allowance.
-        return Math.hypot(x-ax-t*dx,z-az-t*dz)>=WALKER_CLEARANCE;
+        const u=x-ax-t*dx,v=z-az-t*dz;return u*u+v*v>=WALKER_CLEARANCE*WALKER_CLEARANCE;
       });
     }
     const props=['lamps','trees','pines','palms','umbrellas','statues'].flatMap(k=>(layout.inst[k]?.list||[]).map(o=>[o.x*S,o.z*S]));
@@ -42,8 +43,8 @@
     };
     function tryPoint(x,z,u,v,n,m,district,base,ignoreMarket=false){
       if((counts[district]||0)>=districtCaps[district]||out.length>=LIMIT)return;
-      if(!ignoreMarket&&inMarket(x,z)||closeToBlockDoor(x,z)||blocked.some(q=>dist(q,[x,z])<7.6)||props.some(q=>dist(q,[x,z])<1.9)||
-        out.some(q=>dist([q.x,q.z],[x,z])<(district==='promenade'?19:17)))return;
+      if(!ignoreMarket&&inMarket(x,z)||closeToBlockDoor(x,z)||!grid.allowed(x,z)||blocked.some(q=>near(q[0],q[1],x,z,7.6))||props.some(q=>near(q[0],q[1],x,z,1.9))||
+        out.some(q=>near(q.x,q.z,x,z,district==='promenade'?19:17)))return;
       if(!clearOfWalker(x,z))return;
       const y=grid.top(x,z);
       if(!grid.allowed(x,z)||!Number.isFinite(y)||Math.abs(y-base)>.075)return;
@@ -71,6 +72,7 @@
       if(!districtStyles[s.district])continue;
       const [ax,az]=s.a.map(x=>x*S),[bx,bz]=s.b.map(x=>x*S),len=Math.hypot(bx-ax,bz-az);
       if(len<15)continue;
+      yield;
       const u=(bx-ax)/len,v=(bz-az)/len;
       for(const k of [.47,.67,.32,.56])for(const side of [1,-1])for(const off of [SIDEWALK_OFFSET,.91,1.16,1.42,1.75,2.05,2.28]){
         if(Math.min(k,1-k)*len<5.8)continue;
@@ -116,5 +118,5 @@
     scene.add(group);
     return {group,park(){for(const m of output)m.dispose();},dispose(){scene.remove(group);for(const m of output){m.dispose();m.geometry.dispose();m.material.dispose();}}};
   }
-  window.FreeWalkStreetBins={plan,mount};
+  window.FreeWalkStreetBins={plan,planSteps,mount};
 })();

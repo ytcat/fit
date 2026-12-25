@@ -41,6 +41,7 @@ async function main(){
   });
   await p.waitForFunction(()=>typeof qaEntry.onDone==='function',null,{timeout:120000});
   await p.evaluate(()=>qaEntry.onDone({skipped:true})); // controlled cinematic handoff; not a playback claim
+  if(!baseline){const card=p.locator('#sfBeat .sf-beat-main').first();await card.waitFor({state:'visible',timeout:120000});assert.equal(await p.evaluate(()=>qaEntry.changes),0,'the goal card comes first');await card.tap();await p.waitForFunction(()=>qaEntry.changes===1,null,{timeout:60000});}
   if(baseline){
     await p.waitForFunction(()=>qaEntry.map===1,null,{timeout:60000});
     const out=await p.evaluate(()=>({map:qaEntry.map,changes:qaEntry.changes,start:qaEntry.start,coins:GameDomain.wallet(ringfighterGame.store.game()).coins,arrived:FreeWalk.storyArrived('advanced_training')}));

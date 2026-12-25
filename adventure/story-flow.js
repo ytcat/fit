@@ -30,7 +30,7 @@
       S('clean_gym', L('Sort the gym delivery', 'לסדר את המשלוח במכון', 'Разобрать доставку в зале'),
         L('Match the gear and shelve Bruno’s delivery.', 'מצאו את הזוגות במשלוח של ברונו וסדרו על המדף.', 'Найди пары и разложи доставку Бруно на полке.'),
         L('Sorted Bruno’s delivery and earned a wage.', 'סידרתם את המשלוח של ברונו וקיבלתם שכר.', 'Разобрал доставку Бруно и получил плату.'),
-        { who: 'bruno', beat: 'A', goal: L('Find all 12 pairs in the cartons.', 'מצאו את כל 12 הזוגות בקרטונים.', 'Найди в коробках все 12 пар.'), unlock: L('the gym at night', 'האולם בלילה', 'ночной зал') }),
+        { who: 'bruno', beat: 'A', goal: L('Find all 6 pairs in the cartons.', 'מצאו את כל 6 הזוגות בקרטונים.', 'Найди в коробках все 6 пар.'), unlock: L('the gym at night', 'האולם בלילה', 'ночной зал') }),
       S('night_shadow', L('Night Shadowboxing', 'Shadowboxing בלילה', 'Shadowboxing ночью'),
         L('Night, the gym is empty. Just you and your shadow.', 'לילה, האולם ריק. רק אתם והצל.', 'Ночь, зал пуст. Только ты и твоя тень.'),
         L('Trained Shadowboxing alone at night.', 'התאמנתם Shadowboxing לבד בלילה.', 'Ночью в одиночку тренировал Shadowboxing.'),
@@ -85,63 +85,65 @@
         { boss: true, who: 'brick', beat: 12, scene: 'dream_fight_night', unlock: L('Chapter 2: Junior League', 'פרק 2: ליגת הנוער', 'Глава 2: Юниорская лига') })
     ] },
     2: { coach: 'vix', pin: 'market', boss: 'king_hyena', steps: [
-      S('curb_footwork', L("Vix's test", 'המבחן של ויקס', 'Проверка Викс'),
-        L("Mack's hand wraps got you in front of Vix, the fox who coaches Market Row. She trains nobody who cannot move: quick feet on the curb, now.",
-          'החבישות של מאק הביאו אתכם אל ויקס, השועלה שמאמנת בשדרת השוק. היא לא מאמנת מי שלא זז: רגליים מהירות על המדרכה, עכשיו.',
-          'Бинты Мака привели тебя к Викс, лисе, что тренирует на Рыночном ряду. Она не учит тех, кто не умеет двигаться: быстрые ноги у бордюра, сейчас.'),
-        L("Passed Vix's footwork test on the curb.", 'עברתם את מבחן עבודת הרגליים של ויקס.', 'Прошёл проверку работы ног у Викс.'),
-        { scene: 'vix_intro', unlock: L('training with Vix', 'אימונים עם ויקס', 'тренировки у Викс') }),
-      S('clean_hands', L('Clean hands', 'ידיים נקיות', 'Чистые руки'),
-        L('Vix: "In the street nobody gets hit twice." Win a round against a street regular and take as few hits as you can.',
-          'ויקס: "ברחוב לא חוטפים פעמיים." נצחו סיבוב מול מקומי מהרחוב וספגו כמה שפחות מכות.',
-          'Викс: «На улице дважды не бьют». Выиграй раунд у уличного бойца и пропусти как можно меньше.'),
-        L('Won a street round with clean hands; the Hyena crew noticed.', 'ניצחתם סיבוב ברחוב בידיים נקיות; חבורת הצבועים שמה לב.', 'Выиграл уличный раунд чисто; банда гиен заметила.')),
+      S('league_form', L('Three stamps', 'שלוש חותמות', 'Три печати'),
+        L('It’s Monday morning, and there’s a new poster in Bruno’s Gym. Brick is standing in front of it.', 'יום שני בבוקר, ובמכון של ברונו תלוי פוסטר חדש. בריק עומד מולו.', 'Утро понедельника, и в зале Бруно висит новая афиша. Перед ней стоит Брик.'),
+        L('Took a Junior League form: three stamps, and a corner that is still empty.', 'לקחתם טופס של ליגת הנוער: שלוש חותמות, ואיש פינה שעוד חסר.', 'Взял бланк Юниорской лиги: три печати и пустая строка «Угол».'),
+        { event: true, who: 'brick', scene: 'ch2_form', goal: L('Read the league poster', 'קראו את הפוסטר של הליגה', 'Прочитай афишу лиги'), unlock: L('your league form', 'טופס הליגה שלכם', 'твой бланк лиги') }),
+      // Vix's test is one step: the walk to her, her film, one round, her stamp. (Older builds had 'curb_footwork' before it; saves may still hold that id.)
+      S('clean_hands', L("Vix's test", 'המבחן של ויקס', 'Проверка Викс'),
+        L('Vix has the first stamp, and she only gives it to people who can move.', 'החותמת הראשונה אצל ויקס. היא מסתכלת על הרגליים לפני שהיא מסתכלת על הפנים.', 'Первая печать у Викс. Сначала она смотрит на ноги, а уже потом в лицо.'),
+        L('First stamp: Vix. The King’s crew was watching.', 'חותמת ראשונה: ויקס. החבורה של המלך הסתכלה.', 'Первая печать: Викс. Банда Короля смотрела.'),
+        { who: 'vix', scene: 'ch2_vix', stamp: 0, unlock: L('stamp 1 of 3', 'חותמת 1 מתוך 3', 'печать 1 из 3') }),
+      S('league_kit', L('A kit of your own', 'ציוד משלך', 'Своя форма'),
+        L('It’s Tuesday. You can’t fight in the league with borrowed gloves, and Otto has a kit in your size.', 'יום שלישי. לזירה של הליגה לא עולים עם כפפות של אחרים, ובחנות של אוטו מחכה ציוד במידה שלכם.', 'Вторник. В лиге не дерутся в чужих перчатках, а у Отто есть комплект твоего размера.'),
+        L('Bought your first professional kit with the money from the Docks.', 'קניתם את הציוד המקצועי הראשון שלכם, בכסף מהקרב בנמל.', 'Купил свою первую профессиональную форму на деньги из Доков.'),
+        { event: true, who: 'otto', scene: 'ch2_kit', goal: L('Buy the league kit at Otto’s Corner', 'קנו את ציוד הליגה בפינה של אוטו', 'Купи форму лиги в «Уголке Отто»'), unlock: L('gloves, trunks, boots and belt', 'כפפות, מכנסיים, נעליים וחגורה', 'перчатки, трусы, боксёрки и пояс') }),
       S('kids_skateboard', L('The skateboard', 'הסקייטבורד', 'Скейтборд'),
-        L("The Hyena crew runs the market and just took a kid's skateboard. Vix will not step in, so you do: body shots until the hyena gives it back.",
-          'חבורת הצבועים שולטת בשוק ועכשיו לקחה לילד את הסקייטבורד. ויקס לא תתערב, אז אתם כן: מכות לגוף עד שהצבוע יחזיר אותו.',
-          'Банда гиен держит рынок и только что отняла у мальчишки скейт. Викс не вмешается, значит, вмешаешься ты: удары в корпус, пока гиена не вернёт доску.'),
-        L("Got a kid's skateboard back from the Hyena crew.", 'החזרתם לילד את הסקייטבורד מחבורת הצבועים.', 'Вернул мальчишке скейт, отобранный гиенами.')),
+        L('Nico was bringing you the kit. One of the King’s crew stopped him on the way.', 'ניקו היה בדרך אליכם עם הציוד. אחד מהחבורה של המלך עצר אותו.', 'Нико вёз тебе форму. По дороге его остановил один из банды Короля.'),
+        L('Got Nico’s board back. The parcel with your kit was already gone.', 'החזרתם לניקו את הסקייטבורד. החבילה עם הציוד כבר נעלמה.', 'Вернул Нико скейт. А посылка с формой уже исчезла.'),
+        { who: 'hyena', scene: 'ch2_board' }),
       S('rooftop_callout', L('Rooftop callout', 'אתגר על הגג', 'Вызов с крыши'),
-        L('Optional: a hyena on a roof bets you cannot land five punches in ten seconds. Easy coins and a little respect.',
-          'רשות: צבוע על גג מתערב שלא תצליחו לפגוע חמש פעמים בעשר שניות. מטבעות קלים וקצת כבוד.',
-          'По желанию: гиена на крыше спорит, что ты не нанесёшь пять ударов за десять секунд. Лёгкие монеты и немного уважения.'),
+        L('Somebody up there bets you can’t land two punches in ten seconds.', 'מישהו שם למעלה מתערב שלא תצליחו לפגוע פעמיים בעשר שניות.', 'Кто-то наверху спорит, что ты не попадёшь и двух раз за десять секунд.'),
         L('Won the rooftop bet.', 'ניצחתם בהתערבות על הגג.', 'Выиграл спор на крыше.'),
-        { side: true, after: 'kids_skateboard' }),
-      S('rooftop_balloons', L('Rooftop barrage', 'מטח מהגגות', 'Обстрел с крыш'),
-        L('The crew did not like losing the board. Now they pelt you with water balloons from the roofs on your way to Vix. Stay dry.',
-          'החבורה לא אהבה לאבד את הסקייטבורד. עכשיו הם מפציצים אתכם בבלוני מים מהגגות בדרך לוויקס. הישארו יבשים.',
-          'Банде не понравилось терять доску. Теперь они кидают в тебя водяные шарики с крыш по дороге к Викс. Останься сухим.'),
-        L("Stayed dry under the crew's balloon barrage.", 'נשארתם יבשים תחת מטח הבלונים של החבורה.', 'Остался сухим под обстрелом шариков.')),
-      S('whistle_chase', L('The stolen whistle', 'המשרוקית הגנובה', 'Украденный свисток'),
-        L("Mack came to see how you are doing, and a raccoon from the crew snatched his whistle. Cut him off before he vanishes into the market.",
-          'מאק בא לראות מה שלומכם, ודביבון מהחבורה חטף לו את המשרוקית. חסמו אותו לפני שייעלם בשוק.',
-          'Мак пришёл проведать тебя, а енот из банды стащил его свисток. Отрежь ему путь, пока он не скрылся на рынке.'),
-        L("Cornered the raccoon and got Mack's whistle back.", 'דחקתם את הדביבון לפינה והחזרתם למאק את המשרוקית.', 'Загнал енота в угол и вернул Маку свисток.'),
-        { scene: 'whistle_theft' }),
-      S('influencer_challenge', L('The show-off', 'המתנשא', 'Хвастун'),
-        L('Optional: a show-off keeps filming you for his channel. Beat his speed-bag challenge and the camera goes off.',
-          'רשות: מתנשא אחד מצלם אתכם בלי הפסקה לערוץ שלו. נצחו את אתגר שק המהירות שלו והמצלמה נכבית.',
-          'По желанию: хвастун снимает тебя для своего канала. Побей его рекорд на скоростной груше — и камера выключится.'),
-        L("Beat the show-off's speed-bag challenge.", 'ניצחתם את אתגר שק המהירות של המתנשא.', 'Побил рекорд хвастуна на груше.'),
+        { side: true, after: 'kids_skateboard', who: 'hyena' }),
+      S('rooftop_balloons', L('Under the roofs', 'מתחת לגגות', 'Под крышами'),
+        L('They took your parcel over the roofs, and they don’t want company. Keep moving.', 'הם ברחו עם החבילה דרך הגגות, והם לא רוצים חברה. אל תעצרו.', 'Они унесли посылку по крышам и гостей не ждут. Не останавливайся.'),
+        L('Got through the alley under the roofs and found the wrapping: 214 had become 274.', 'עברתם את הסמטה מתחת לגגות ומצאתם את האריזה: 214 הפך ל־274.', 'Прошёл переулок под крышами и нашёл обёртку: 214 стало 274.'),
+        { who: 'vix' }),
+      S('whistle_chase', L('The stolen gloves', 'הכפפות הגנובות', 'Украденные перчатки'),
+        L('A raccoon is running around in your new league gloves. Cut him off.', 'דביבון מסתובב עם כפפות הליגה החדשות שלכם. חסמו אותו.', 'По рынку бегает енот в твоих новых перчатках. Отрежь ему путь.'),
+        L('Second stamp: the stalls. Mrs. Hazel had been saving it.', 'חותמת שנייה: הדוכנים. גברת הייזל שמרה אותה.', 'Вторая печать: прилавки. Миссис Хейзел её берегла.'),
+        { who: 'raccoon', scene: 'ch2_gloves', stamp: 1, unlock: L('stamp 2 of 3', 'חותמת 2 מתוך 3', 'печать 2 из 3') }),
+      S('nico_name', L('Nico’s name', 'השם הטוב של ניקו', 'Честное имя Нико'),
+        L('Six other parcels went missing this month, and Otto blames Nico. If nobody can explain it by tonight, he loses his job.', 'עוד שש חבילות נעלמו החודש, ואוטו מאשים את ניקו. אם אף אחד לא יסביר את זה עד הערב, הוא מפוטר.', 'В этом месяце пропали ещё шесть посылок, и Отто винит Нико. Если никто не объяснит это до вечера, его уволят.'),
+        L('Proved that Nico never lost a parcel. All six were kits for new boxers.', 'הוכחתם שניקו לא איבד אף חבילה. בכולן היה ציוד למתאגרפים חדשים.', 'Доказал, что Нико не терял посылок. Во всех была форма для новичков.'),
+        { side: true, after: 'whistle_chase', who: 'nico' }),
+      S('influencer_challenge', L('The show-off', 'השוויצר', 'Хвастун'),
+        L('He films you for his channel and won’t stop. Beat his speed-bag record and the camera goes off.', 'הוא מצלם אתכם לערוץ שלו ולא מפסיק. שברו את השיא שלו בשק המהירות והמצלמה נכבית.', 'Он снимает тебя для своего канала и не отстаёт. Побей его рекорд на груше — и камера выключится.'),
+        L("Beat the show-off's speed-bag record.", 'שברתם את השיא של השוויצר בשק המהירות.', 'Побил рекорд хвастуна на груше.'),
         { side: true, after: 'whistle_chase' }),
       S('grandma_groceries', L("The hustler's bet", 'ההימור של הנוכל', 'Пари жулика'),
-        L("The same raccoon is hustling Grandma's grocery money with a rigged bet. Take the bet and hit him only when he really opens up.",
-          'אותו דביבון מוציא מסבתא את כסף הקניות בהימור מכור. קבלו את ההימור והכו רק כשהוא באמת נפתח.',
-          'Тот же енот выманивает у бабушки деньги на продукты нечестным пари. Прими пари и бей, только когда он правда открылся.'),
-        L("Beat the raccoon at his own bet and won back Grandma's money.", 'ניצחתם את הדביבון בהימור שלו והחזרתם לסבתא את הכסף.', 'Обыграл енота в его же пари и вернул бабушке деньги.'),
-        { unlock: L("the crowd circle", 'מעגל הקהל', 'круг зрителей') }),
+        L('The raccoon is back with a new trick, and Mrs. Hazel has lost her fruit money to him. He only leaves himself open for a moment.', 'הדביבון חזר עם תרגיל חדש, וגברת הייזל הפסידה לו את הכסף של הפירות. הוא מוריד את ההגנה רק לרגע.', 'Енот вернулся с новым фокусом и выиграл у миссис Хейзел все её деньги. Раскрывается он всего на секунду.'),
+        L('Won back Mrs. Hazel’s fruit money.', 'החזרתם לגברת הייזל את הכסף של הפירות.', 'Вернул миссис Хейзел деньги на фрукты.'),
+        { who: 'raccoon', scene: 'ch2_bet', recapChoice: {
+          freed: L('Won back Mrs. Hazel’s money and let the raccoon go. His tip: the King laughs right before he really hits.', 'החזרתם לגברת הייזל את הכסף ונתתם לדביבון ללכת. הטיפ שלו: המלך צוחק רגע לפני שהוא באמת מכה.', 'Вернул миссис Хейзел деньги и отпустил енота. Его совет: Король смеётся прямо перед настоящим ударом.'),
+          handed: L('Won back Mrs. Hazel’s money and took the raccoon to the guard. The stalls paid the reward.', 'החזרתם לגברת הייזל את הכסף ולקחתם את הדביבון לשומר. הדוכנים שילמו את הפרס.', 'Вернул миссис Хейзел деньги и сдал енота охраннику. Прилавки заплатили награду.') } }),
       S('crowd_circle', L('The crowd circle', 'מעגל הקהל', 'Круг зрителей'),
-        L('Word spread: the street holds a crowd circle tonight, but Dash got there first. Beat three challengers in a row to take the crowd back.',
-          'השמועה התפשטה: הלילה יש מעגל קהל ברחוב, אבל דאש הגיע ראשון. נצחו שלושה מתמודדים ברצף כדי להחזיר את הקהל.',
-          'Слух разошёлся: вечером на улице круг зрителей, но Дэш пришёл первым. Победи троих подряд, чтобы вернуть толпу.'),
-        L('Took the crowd circle back from Dash.', 'החזרתם את מעגל הקהל מדאש.', 'Отбил круг зрителей у Дэша.'),
-        { scene: 'dash_circle', unlock: L("King Hyena's challenge", 'האתגר של מלך הצבועים', 'вызов Короля гиен') }),
-      S('king_hyena', L('King Hyena', 'מלך הצבועים', 'Король гиен'),
-        L('King Hyena says nobody fights in his market without his say. Beat him and the market is free, and the road to the Docks opens.',
-          'מלך הצבועים אומר שאף אחד לא נלחם בשוק שלו בלי רשותו. נצחו אותו והשוק חופשי, והדרך לנמל נפתחת.',
-          'Король гиен говорит, что на его рынке без его слова не дерутся. Победи его — рынок свободен, и открыта дорога в Доки.'),
-        L('Beat King Hyena; the crew whispers about real fights at the Docks.', 'ניצחתם את מלך הצבועים; החבורה לוחשת על קרבות אמיתיים בנמל.', 'Победил Короля гиен; банда шепчется о настоящих боях в Доках.'),
-        { boss: true, scene: 'hyena_intro', outro: 'hyena_outro', unlock: L('The Docks (coming next)', 'הנמל (בקרוב)', 'Доки (скоро)') })
+        L('The last stamp comes from the crowd: three challengers, one after the other.', 'את החותמת האחרונה נותן הקהל: שלושה מתמודדים, אחד אחרי השני.', 'Последнюю печать даёт толпа: трое соперников, один за другим.'),
+        L('Third stamp: the crowd. Then the King laughed and broke a crate.', 'חותמת שלישית: הקהל. ואז המלך צחק ושבר ארגז.', 'Третья печать: толпа. А потом Король засмеялся и разбил ящик.'),
+        { who: 'dash', scene: 'ch2_circle', stamp: 2, unlock: L('stamp 3 of 3', 'חותמת 3 מתוך 3', 'печать 3 из 3') }),
+      S('fang_form', L('Fang wants the form', 'פאנג רוצה את הטופס', 'Фангу нужен бланк'),
+        L('Somebody is waiting outside the market. You’ve met him before.', 'מישהו מחכה ביציאה מהשוק. כבר פגשתם אותו.', 'Кто-то ждёт у выхода с рынка. Вы уже встречались.'),
+        L('Kept the form. Fang dropped a pay slip: no name, one gold stamp.', 'שמרתם על הטופס. לפאנג נפל פתק תשלום: בלי שם, עם חותמת זהב.', 'Отстоял бланк. Фанг обронил квитанцию: без имени, с золотой печатью.'),
+        { event: true, who: 'fang', scene: 'ch2_fang', goal: L('Win two bare-hand rounds', 'נצחו בשני סיבובים בלי כפפות', 'Выиграй два раунда без перчаток') }),
+      S('laugh_drill', L('Learning the laugh', 'ללמוד את הצחוק', 'Урок смеха'),
+        L('Saturday morning. Vix walks into Bruno’s Gym for the first time. She has a plan, and it needs Brick.', 'שבת בבוקר. ויקס נכנסת בפעם הראשונה למכון של ברונו. יש לה תוכנית, והיא צריכה את בריק.', 'Субботнее утро. Викс впервые входит в зал Бруно. У неё есть план, и для него нужен Брик.'),
+        L('Learned the King’s tell: the laugh, then the blow. Slip, then the straight.', 'למדתם את הסימן של המלך: צחוק, ואז מכה. Slip ואז הישר.', 'Выучил примету Короля: смех, потом удар. Слип, потом прямой.'),
+        { who: 'brick', scene: 'ch2_laugh', unlock: L('the King’s tell', 'הסימן של המלך', 'примета Короля') }),
+      S('king_hyena', L('League night', 'ערב הליגה', 'Вечер лиги'),
+        L('City Sports Hall. King Hyena is in the other corner. Yours is still empty.', 'אולם הספורט העירוני. מלך הצבועים בפינה השנייה. הפינה שלכם עדיין ריקה.', 'Городской спортзал. В другом углу Король гиен. Твой угол всё ещё пуст.'),
+        L('Won your first league night. Bruno stood in the corner.', 'ניצחתם בערב הליגה הראשון שלכם. ברונו עמד בפינה.', 'Выиграл свой первый вечер лиги. В углу стоял Бруно.'),
+        { boss: true, who: 'king', scene: 'ch2_hall', outro: 'ch2_win', unlock: L('Chapter 3 (coming next)', 'פרק 3 (בקרוב)', 'Глава 3 (скоро)') })
     ] }
   };
   // The chapter's Coach reacts to the result first: fail / 1-2 stars / 3 stars. Plain lines, the story line follows.
@@ -152,14 +154,14 @@
     pip: { fail: L('Not yet. Breathe, shake it out, go again.', 'עוד לא. נשימה, לנער את הידיים, ושוב.', 'Пока нет. Выдохни, встряхнись и ещё раз.'),
       some: L('Done. There is a third star in there if you want it.', 'עשיתם את זה. יש שם עוד כוכב שלישי, אם תרצו.', 'Готово. Там есть и третья звезда, если хочешь.'),
       three: L('Three stars. I have nothing to fix.', 'שלושה כוכבים. אין לי מה לתקן.', 'Три звезды. Мне нечего поправить.') },
-    vix: { fail: L('The street gives no second looks. I do. Again.', 'הרחוב לא נותן הזדמנות שנייה. אני כן. שוב.', 'Улица второго шанса не даёт. Я даю. Ещё раз.'),
-      some: L('Passed. Sloppy, but passed.', 'עברתם. מרושל, אבל עברתם.', 'Прошёл. Небрежно, но прошёл.'),
-      three: L('Clean. I almost smiled.', 'נקי. כמעט חייכתי.', 'Чисто. Я почти улыбнулась.') }
+    vix: { fail: L('That didn’t work, but I’ll give you another try.', 'זה לא הצליח, אבל אני נותנת לך עוד ניסיון.', 'Не вышло, но я дам тебе ещё одну попытку.'),
+      some: L('You passed. You can do better than that, though.', 'עברת. אבל אתה יכול יותר טוב מזה.', 'Ты прошёл. Но ты можешь и лучше.'),
+      three: L('Wow, that was clean. You almost made me smile.', 'וואו, זה היה נקי. כמעט הצלחת לגרום לי לחייך.', 'Ого, чисто сработано. Я чуть не улыбнулась.') }
   };
   // Chapter openers (the first time a chapter opens) and the end-of-chapter line.
   const opener = {
     1: L('Gloryland. One bag, no money, and a dream: world champion.', 'גלורילנד. תיק אחד, בלי כסף, וחלום: אלוף העולם.', 'Глориленд. Одна сумка, ни денег, и мечта: стать чемпионом мира.'),
-    2: L('Real gear, a real league. The Arena is waiting.', 'ציוד אמיתי, ליגה אמיתית. הזירה הגדולה מחכה.', 'Настоящая экипировка, настоящая лига. Арена ждёт.')
+    2: L('A form, three empty boxes and one empty line.', 'טופס, שלושה עיגולים ריקים ושורה ריקה אחת.', 'Бланк, три пустых круга и одна пустая строка.')
   };
   const titles = { 1: L('The Dream', 'החלום', 'Мечта'), 2: L('Junior League', 'ליגת הנוער', 'Юниорская лига') };
   const copy = {
@@ -173,7 +175,7 @@
   const find = id => { for (const n of Object.keys(chapters)) { const s = all(+n).find(x => x.id === id); if (s) return { ...s, chapter: +n }; } return null; };
   const starsOf = (g, id) => g?.adventure?.missions?.[id]?.stars || 0;
   // Chapter 1 beats use the Dream save (adventure.story + stars + boss win, adventure-progress.js dreamDone); the rest stars / boss wins.
-  const doneOf = (g, s) => P().dreamSteps?.includes(s.id) ? P().dreamDone(g, s.id) : s.boss ? P().bossWon(g, s.id) : starsOf(g, s.id) > 0;
+  const doneOf = (g, s) => P().leagueEvents?.includes(s.id) || s.id === 'laugh_drill' ? P().leagueDone(g, s.id) : P().dreamSteps?.includes(s.id) ? P().dreamDone(g, s.id) : s.boss ? P().bossWon(g, s.id) : starsOf(g, s.id) > 0;
   const firstBrick = g => g?.adventure?.story?.firstBrick || null;
   // Chapter 1 is always open. Chapter n opens when the previous boss is beaten, or when an old save already finished a step there.
   function chapterOpen(g, n) { if (!chapters[n]) return false; if (n === 1) return true; return P().bossWon(g, chapters[n - 1].boss) || all(n).some(s => doneOf(g, s)); }
@@ -203,7 +205,7 @@
   // Boss gate: when the boss is the current step and the Fighter Level is below his entry level, say exactly what to do.
   function gate(g, n) {
     const A = P(), st = state(g, n), b = A.bosses.find(x => x.id === chapters[n].boss), lvl = A.level(g);
-    if (lvl >= b.entry || (b.id==='brick' && A.storyRematchReady(g))) return null;
+    if (lvl >= b.entry || (b.id==='brick' && A.storyRematchReady(g)) || (b.id==='king_hyena' && A.leagueNightReady(g))) return null;
     const pool = [...st.main.filter(m => !m.boss && !m.event && m.status === 'done' && m.stars < 3), ...st.side.filter(s => s.status !== 'hidden' && s.stars < 3)]
       .sort((a, c) => a.stars - c.stars || st.timeline.indexOf(a) - st.timeline.indexOf(c));
     return { need: b.entry, level: lvl, stars: starsToLevel(g, b.entry), steps: pool.slice(0, 2).map(s => s.id), ready: st.current?.boss === true };
@@ -224,7 +226,7 @@
   }
   const react3 = n => n >= 3 ? 'three' : n >= 1 ? 'some' : 'fail';
   // "Story so far": finished steps, one line each, in story order.
-  function journal(g, lang = 'en') { const out = []; for (const n of Object.keys(chapters)) for (const s of all(+n)) if (doneOf(g, s)) { const r = s.recapWon && firstBrick(g) === 'won' ? s.recapWon : s.recap; out.push({ id: s.id, chapter: +n, text: r[lang] || r.en }); } return out; }
+  function journal(g, lang = 'en') { const out = []; for (const n of Object.keys(chapters)) for (const s of all(+n)) if (doneOf(g, s)) { const r = s.recapWon && firstBrick(g) === 'won' ? s.recapWon : s.recapChoice?.[P().raccoonChoice?.(g)] || s.recap; out.push({ id: s.id, chapter: +n, text: r[lang] || r.en }); } return out; }
   const api = { firstBrick, chapters, react, opener, titles, copy, fill, find, all, chapterOpen, state, playable, starsToLevel, gate, unlocks, nextAfter, react3, journal, doneOf };
   if (typeof module !== 'undefined') module.exports = api; else window.StoryFlow = api;
 })();

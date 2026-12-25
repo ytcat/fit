@@ -476,7 +476,7 @@
     for(const a of [geometries,materials,textures])for(const v of a)v.dispose();
   }
   function attach(sceneId,actor,source) {
-    if(!scenes.has(sceneId)||actor!=='otto'||source?.character!=='otto'||!source.root||attached.has(source))return null;
+    if(!scenes.has(sceneId)&&!/^ch2_/.test(sceneId)||actor!=='otto'||source?.character!=='otto'||!source.root||attached.has(source))return null;
     const candidate=boneRig(), root=candidate.root, originals=[];
     let outfit, head;
     try {

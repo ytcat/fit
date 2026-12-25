@@ -10,7 +10,7 @@ const {CareerStore}=require('../../career-progress.js'),Adventure=require('../..
   const data=new Map(),s=new CareerStore({getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)});
   await s.withWrite(()=>s.create('Disposable local gym result QA'));
   for(const id of ['dream_arrival','dream_gym_talk','first_brick','clean_gym']){
-   const action=id==='clean_gym'?{type:'adventure',adventure:'gym-delivery',pairs:12,play:1}:{type:'adventure',adventure:'story',step:id,...(id==='first_brick'?{outcome:'lost'}:{})};
+   const action=id==='clean_gym'?{type:'adventure',adventure:'gym-delivery',pairs:6,play:1}:{type:'adventure',adventure:'story',step:id,...(id==='first_brick'?{outcome:'lost'}:{})};
    assert.ok((await s.actionAsync(action)).ok,id);
   }
   const id=s.current().id;

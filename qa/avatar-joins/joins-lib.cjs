@@ -7,7 +7,7 @@ const pose = (c, fn) => { fn(c); c.root.updateMatrixWorld(true); c.syncSkin(); }
 /** Boxing shorts openings: the steepest (most horizontal) fabric facet within 12 mm of the leg hems / the waist cut, and how
  *  many such facets there are. A saw-tooth rim is a row of near-horizontal chamfer facets along the opening. */
 function shortsRim(c, HEM = .735, TOP = 1.085) {
-  const P = c.shorts.geometry.attributes.position.array, a = V(), b = V(), n = V(); let worst = 0, steep = 0;
+  const g = c.shorts.geometry, P = (g.index ? g.toNonIndexed() : g).attributes.position.array, a = V(), b = V(), n = V(); let worst = 0, steep = 0;
   for (let i = 0; i < P.length; i += 9) {
     const ys = [P[i + 1], P[i + 4], P[i + 7]], near = ys.every(y => Math.abs(y - HEM) < .012) || ys.every(y => Math.abs(y - TOP) < .012); if (!near) continue;
     a.set(P[i + 3] - P[i], P[i + 4] - P[i + 1], P[i + 5] - P[i + 2]); b.set(P[i + 6] - P[i], P[i + 7] - P[i + 1], P[i + 8] - P[i + 2]); n.crossVectors(a, b); if (n.lengthSq() < 1e-14) continue; n.normalize();

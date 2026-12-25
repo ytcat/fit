@@ -76,7 +76,8 @@
     g.fillStyle = gr; g.fillRect(0, 0, 4, 256); const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; return t;
   }
 
-  function build(id, scene, opts = {}) {
+  function build(...a) { const s = steps(...a); for (;;) { const r = s.next(); if (r.done) return r.value; } }
+  function* steps(id, scene, opts = {}) { // the same with pauses (slices.js); the kit's pause keeps this set's dice to itself
     const K = window.GlorylandMap.kit, PAL = window.GlorylandMap.PAL, C = K.C, P = K.P, M = K.M;
     K.initProtos(); K.seed(id === 'busstop' ? 4021 : 7333);
     const group = new THREE.Group(); group.name = 'Story set ' + id;
@@ -285,6 +286,7 @@
       if (evening) { G.p.push(...LN.p); G.n.push(...LN.n); G.c.push(...LN.c); for (const [x, z] of lanterns) pool(x, z, 2.2, '#ffcf8a'); }
       else { const glass = C('#c9d4d6'); GL.p.push(...LN.p); GL.n.push(...LN.n); for (let i = 0; i < LN.c.length; i += 3) GL.c.push(LN.c[i] * .2 + glass.r * .8, LN.c[i + 1] * .2 + glass.g * .8, LN.c[i + 2] * .2 + glass.b * .8); }
     }
+    yield* K.pause();
     if (GL.tris) { const gm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: 0 }), g = add(new THREE.Mesh(GL.geometry(), gm)); g.name = 'props (gloss)'; g.matrixAutoUpdate = false; g.updateMatrix(); }
     if (treeLeaves.p.length) { const leaves = window.CityTrees.mesh(treeLeaves, 'street tree leaves', 'leaf'); add(leaves, true, true); leaves.matrixAutoUpdate = false; leaves.updateMatrix(); }
 
@@ -297,6 +299,7 @@
       pane.name = 'street frontage clear panes'; pane.renderOrder = 2;
     }
     // ---- meshes: street (1), signs (1), houses (1 + one per facade style)
+    yield* K.pause();
     const street = add(new THREE.Mesh(S.geometry(), mat)); street.name = 'street'; street.matrixAutoUpdate = false; street.updateMatrix();
     if (SG.tris) { const sg = add(new THREE.Mesh(SG.geometry(), signMat), false, true); sg.name = 'signs'; sg.matrixAutoUpdate = false; sg.updateMatrix(); }
     if (G.tris) { const gm = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), g = add(new THREE.Mesh(G.geometry(), gm), false, false); g.name = 'glow'; g.matrixAutoUpdate = false; g.updateMatrix(); }
@@ -313,12 +316,14 @@
       }
       const pl = add(new THREE.Mesh(PL.geometry(), pm), false, false); pl.name = 'light pools'; pl.renderOrder = 1; pl.matrixAutoUpdate = false; pl.updateMatrix();
     }
+    yield* K.pause();
     const houses = new THREE.Group(); houses.scale.setScalar(U); houses.name = 'houses (map pieces)'; group.add(houses); houses.updateMatrix();
     const addH = m => { m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); houses.add(m); disposables.push(m.geometry, m.material); };
     addH(new THREE.Mesh(W.solid.geometry(), mat));
-    const aniso = opts.renderer ? Math.min(4, opts.renderer.capabilities.getMaxAnisotropy()) : 2, tex = K.paintFacades(evening, aniso, s => W.facade[s].tris ? (s === 'shop' ? 3 : 2) : 0);
+    const aniso = opts.renderer ? Math.min(4, opts.renderer.capabilities.getMaxAnisotropy()) : 2, paint = s => W.facade[s].tris ? (s === 'shop' ? 3 : 2) : 0;
     for (const s of Object.keys(K.FACADE)) {
-      const t = tex[s]; if (!t) continue; disposables.push(t.map); if (t.emissive) disposables.push(t.emissive);
+      if (!paint(s)) continue; yield* K.pause();
+      const t = K.paintFacades(evening, aniso, k => k === s ? paint(s) : 0)[s]; yield* K.pause(); disposables.push(t.map); if (t.emissive) disposables.push(t.emissive);
       const fm = K.facadeMaterial(t, evening, s === 'office' ? .45 : .85, s === 'office' ? .75 : .12); if (evening) fm.emissiveIntensity = 1.5; // lit windows at dusk
       addH(new THREE.Mesh(W.facade[s].geometry(), fm));
     }
@@ -328,6 +333,7 @@
       seam.receiveShadow = true; seam.matrixAutoUpdate = false; seam.updateMatrix();
       houses.add(seam); disposables.push(seam.geometry);
     }
+    yield* K.pause();
     // ---- morning light: low warm sun (long shadows), cool sky fill, warm sky gradient, light haze
     const hemi = evening ? new THREE.HemisphereLight(0x8f9cff, 0x7a4f3c, .46) : new THREE.HemisphereLight(0xc4dcff, 0xdcb98c, .54), sun = new THREE.DirectionalLight(evening ? 0xff9450 : 0xffd7a3, evening ? 1.85 : 2.05), amb = new THREE.AmbientLight(0xffffff, .05);
     const sunDir = (evening ? new THREE.Vector3(-.72, .3, .62) : new THREE.Vector3(.58, .44, .68)).normalize();
@@ -555,5 +561,5 @@
     return { x: 0, z: -1, r: 12, time: 'evening' };
   };
 
-  window.StorySets = { ready, build, register(id, fn) { SETS[id] = fn; }, ids: () => Object.keys(SETS) };
+  window.StorySets = { ready, build, steps, register(id, fn) { SETS[id] = fn; }, get: id => SETS[id] || null, ids: () => Object.keys(SETS) };
 })();

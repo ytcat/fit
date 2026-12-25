@@ -123,30 +123,34 @@
 
   /** Bake the actual fixed collision meshes, independent of renderer visibility,
    * shadow/depth state and mobile render-target limits. No per-frame raster work. */
-  function heightField(scene, options) {
+  function heightField(...a) { const steps = heightSteps(...a); for (;;) { const r = steps.next(); if (r.done) return r.value; } }
+  function* heightSteps(scene, options) { // the same with pauses (slices.js)
     const T=THREE,nx=Math.round((BOUNDS.x1-BOUNDS.x0)*S/CELL),nz=Math.round((BOUNDS.z1-BOUNDS.z0)*S/CELL);
     const field=Core().heightRaster(options?.grid || {x0:BOUNDS.x0*S,z0:BOUNDS.z0*S,cell:CELL,nx,nz});
     const includes=options?.includes || solidMesh;
-    const local=new T.Matrix4(),instance=new T.Matrix4(),p=new T.Vector3();
+    const local=new T.Matrix4(),instance=new T.Matrix4(),list=[];
     scene.updateMatrixWorld(true);
-    scene.traverseVisible(o=>{
-      if(!includes(o)||!o.geometry?.attributes.position)return;
+    scene.traverseVisible(o=>{if(includes(o)&&o.geometry?.attributes.position)list.push(o);});
+    for(const o of list){
+      yield;
       const {geometry:g}=o,P=g.attributes.position,I=g.index;
       const total=I?.count||P.count,first=Math.max(0,g.drawRange.start),end=Math.min(total,first+g.drawRange.count);
       const c=o.isInstancedMesh?o.count:1,buf=new Float64Array(P.count*3);
       for(let k=0;k<c;k++){
         let m=o.matrixWorld;
         if(o.isInstancedMesh){o.getMatrixAt(k,instance);m=local.multiplyMatrices(o.matrixWorld,instance);}
+        const e=m.elements;
         for(let v=0,a=0;v<P.count;v++,a+=3){
-          p.fromBufferAttribute(P,v).applyMatrix4(m);
-          buf[a]=p.x;buf[a+1]=p.y;buf[a+2]=p.z;
+          const x=P.getX(v),y=P.getY(v),z=P.getZ(v),w=1/(e[3]*x+e[7]*y+e[11]*z+e[15]);
+          buf[a]=(e[0]*x+e[4]*y+e[8]*z+e[12])*w;buf[a+1]=(e[1]*x+e[5]*y+e[9]*z+e[13])*w;buf[a+2]=(e[2]*x+e[6]*y+e[10]*z+e[14])*w;
         }
         for(let v=first;v+2<end;v+=3){
+          if((v-first)%60000===59997)yield;
           const a=3*(I?I.getX(v):v),b=3*(I?I.getX(v+1):v+1),c=3*(I?I.getX(v+2):v+2);
           field.triangle(buf[a],buf[a+1],buf[a+2],buf[b],buf[b+1],buf[b+2],buf[c],buf[c+1],buf[c+2]);
         }
       }
-    });
+    }
     const {triangle,...data}=field;
     return data;
   }
@@ -255,13 +259,14 @@
     const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
   }
 
-  function buildTown(opts = {}, keep = {}) {
+  // a builder with pauses (slices.js): build() runs it in one go, build.grow() a slice at a time behind the loading cover
+  function* townSteps(opts = {}, keep = {}) {
     const C = Core(), T = THREE, renderer = opts.renderer, lang = C.langOf(opts.lang);
     const scene = new T.Scene(), owned = [], own = x => { owned.push(x); return x; };
     const hour = ['morning', 'day', 'evening', 'night'].includes(opts.time) ? opts.time : 'day', tier = opts.quality === 'low' ? 'low' : 'high';
     const Sets = window.FreeWalkSets, Look = window.FreeWalkLook, ms = { start: performance.now() }, mark = k => { ms[k] = Math.round(performance.now() - ms.start); };
     const art = window.CityAssets?.cached?.(Sets?.PUBLIC_ART || [], false);
-    const map = GlorylandMap.build(scene, { time: hour, renderer, quality: tier, curb: .05, lang, scale: S, walk: true, art, harbor: window.FreeWalkHarborDetail?.mount, shadowSize: 1024, skip: Sets?.skip, facadeScale: tier === 'low' ? 0 : 2, litWindows: hour === 'evening' });
+    const map = yield* (GlorylandMap.steps || inOne(GlorylandMap.build))(scene, { time: hour, renderer, quality: tier, curb: .05, lang, scale: S, walk: true, art, harbor: window.FreeWalkHarborDetail?.mount, shadowSize: 1024, skip: Sets?.skip, facadeScale: tier === 'low' ? 0 : 2, litWindows: hour === 'evening' });
     keep.map = map; keep.scene = scene;
     const lay = map.layout, landY = lay.landY * S;
     map.sun.castShadow = false;
@@ -271,7 +276,8 @@
     if (Look) try { Look.facades(map, { renderer, sharp: tier === 'low' ? 1 : 2 }); } catch (x) { console.warn('walk facades', x); }
     let places3d = null;
     mark('map');
-    if (Sets) try { places3d = Sets.build({ map, scene, renderer, time: hour, lang, tier }); keep.sets = places3d; } catch (x) { console.warn('walk sets', x); places3d = null; }
+    yield;
+    if (Sets) try { places3d = yield* (Sets.steps || inOne(Sets.build))({ map, scene, renderer, time: hour, lang, tier }); keep.sets = places3d; } catch (x) { console.warn('walk sets', x); places3d = null; }
     mark('sets');
     // Keep a steady cool fill for character readability, never a warm light attached to the player.
     if (night) scene.add(new T.HemisphereLight(0x8fa3d8, 0x2a2438, .7));
@@ -281,17 +287,21 @@
     // Apply the same real replacement-set cuts before the collision bake;
     // after that point, visual tiling does not change the geometry.
     if(Look&&places3d?.cuts?.length)try{
-      for(const c of places3d.cuts)Look.clip(map.group,[c],c.yMin,/^(ground|sea|road marks|clouds)$/);
+      for(const c of places3d.cuts){yield;Look.clip(map.group,[c],c.yMin,/^(ground|sea|road marks|clouds)$/);}
     }catch(x){console.warn('walk cuts',x);}
+    yield;
     if(Look&&places3d?.marks?.length)try{
       Look.clip(map.group,places3d.marks,-Infinity,/^$/,/^road marks$/);
     }catch(x){console.warn('walk marks',x);}
+    yield;
     /* ---- where a person can stand */
     const t0 = performance.now();
-    const field = heightField(scene);
+    const field = yield* heightSteps(scene);
+    yield;
     const gymCameraShell = gymCameraHeight(scene);
     const gymWallContact = brunoWallContact(scene.getObjectByName('walk set gym'));
     const msHeight = performance.now() - t0;
+    yield;
     const cellOf = (x, z) => { const i = Math.floor((x - field.x0) / CELL), j = Math.floor((z - field.z0) / CELL); return i < 0 || j < 0 || i >= field.nx || j >= field.nz ? -1 : j * field.nx + i; };
     const segs = [];
     for (const s of lay.streets) segs.push({ a: [s.a[0] * S, s.a[1] * S], b: [s.b[0] * S, s.b[1] * S], w: s.w * S, ext: s.w * S / 2 });
@@ -303,13 +313,16 @@
     }
     const seeds = [];
     for (const s of segs) for (const t of [.25, .5, .75]) seeds.push(cellOf(s.a[0] + (s.b[0] - s.a[0]) * t, s.a[1] + (s.b[1] - s.a[1]) * t));
+    yield;
     const walk = C.walkGrid(field.heights, field.nx, field.nz, { step: .32, sea: .15, seeds, erode: 1 });
+    yield;
     const discs = [];
     for (const [name, r] of Object.entries(TRUNK)) for (const o of lay.inst[name]?.list || []) discs.push([o.x * S, o.z * S, r * (o.s || 1)]);
     if (places3d) discs.push(...places3d.discs);
     if (map.harbor) discs.push(...map.harbor.colliders);
     discs.push(...(lay.fairTentWallSamples || [])); // static fabric walls; the exhibition doorway stays connected
     C.blockDiscs(walk, field, discs);
+    yield;
     const pockets = C.keepConnected(walk, field.nx, field.nz, seeds); // pockets closed by trunks and posts are not walkable
     // tree crowns, market umbrellas and the sets' awnings and stall roofs (not in the height field: a person walks under them):
     // use vertical bands for camera visibility; a canopy does not occupy the open air beneath it
@@ -353,12 +366,15 @@
     };
     const grid = C.grid({ ...field, walk });
     const mountFairStaff=()=>window.FreeWalkVenueAttendants?.mountFair(scene,lay,grid,{tier,time:hour,scale:S})||null;
+    yield;
     let fairStaff=keep.fairStaff=mountFairStaff();
+    yield;
     const mountFairFamilies=()=>{
       try { return window.FreeWalkFairFamilies?.mount(scene,lay,grid,{tier,scale:S})||null; }
       catch(x) { console.warn('walk fair families',x); return null; }
     };
     let fairFamilies=keep.fairFamilies=mountFairFamilies();
+    yield;
     // Give the camera a little more clearance around the wheel's fixed
     // boarding platform. Use the deck footprint rather than the narrow
     // support beams, so the lift remains smooth across the full solid edge.
@@ -377,6 +393,7 @@
     // a device that cannot read the height field back (or renders it wrong) gets a clean failure, never a walk inside walls
     let open = 0; for (let k = 0; k < walk.length; k += 7) open += walk[k]; if (open * 7 < 100000) throw Error('free walk: the town could not be measured on this device');
 
+    yield;
     /* ---- districts, landmarks and story waypoints (metres) */
     const near = (x, z) => grid.nearest(x, z, 400) || { x, z };
     // a district starts on its nearest street crossing (open view), the landmark itself is the place to walk to
@@ -429,14 +446,18 @@
       scene.add(board); C.blockDiscs(walk, field, [[at[0], at[1], .25]]);
     }
 
+    yield;
     map.resolveSidewalkCrossings?.(grid,places3d?.marks);
+    yield;
 
     /* ---- the picture: tiles of the merged meshes (view and shadow culling), the films' light and the quality ladder */
     mark('walkable');
-    let tiles = 0; if (Look) try { tiles = Look.tile(map.group, 96).length; } catch (x) { console.warn('walk tiles', x); }
+    let tiles = 0; if (Look) try { tiles = (yield* (Look.tileSteps || inOne(Look.tile))(map.group, 96)).length; } catch (x) { console.warn('walk tiles', x); }
     const vegetation = /[?&]walkSpatial=off(?:&|$)/.test(window.location?.search || '') ? null : tileVegetation(map);
     keep.vegetation = vegetation;
+    yield;
     let look = null; if (Look) try { look = Look.attach({ renderer, scene, map, time: hour, tier }); keep.look = look; } catch (x) { console.warn('walk look', x); look = null; }
+    yield;
     // the town's own trees and lamps near the player in the films' detail (the map's low copies far away)
     let dress = null; if (Sets?.dressing) try { dress = Sets.dressing({ map, scene, city: window.CityAssets?.cached?.(['props'], false), time: hour, tier }); keep.dress = dress; } catch (x) { console.warn('walk dressing', x); dress = null; }
 
@@ -456,6 +477,7 @@
           26*S*Math.abs(x*ux+z*uz)+3.5*S*Math.abs(x*rx+z*rz));
     };
     const trafficQA=opts.trafficProbe;
+    yield;
     /* ---- traffic */
     let cityBus=null;
     if(art?.bus?.scene&&art?.movingBusFar?.scene&&curveRoutes)
@@ -730,8 +752,10 @@
     }
     // The height field stays the pavement. Match each small opaque body
     // with a foot-sized disc, after protecting every existing doorway.
+    yield;
     const binsAPI=window.FreeWalkStreetBins;
-    const streetBins=binsAPI?.plan(lay,grid,places,targets,S,loops)||[];
+    const streetBins=binsAPI?(yield* (binsAPI.planSteps||inOne(binsAPI.plan))(lay,grid,places,targets,S,loops)):[];
+    yield;
     if(streetBins.length)C.blockDiscs(walk,field,streetBins.map(o=>[o.x,o.z,o.radius]));
     keep.streetBins=binsAPI?.mount(scene,streetBins);
     const anglerAPI=window.FreeWalkShoreAngler;
@@ -784,6 +808,7 @@
       }
     }
 
+    yield;
     const SL = window.StreetLife, looks = SL?.civilianLooks || SL?.walkers || [], walkers = [], pool = [];
     // the realistic town people (town-crew.js: one camera-facing card each) where loaded, else the modelled walkers
     // (every kind of passer-by but the stall keepers; the pool holds MAX_WALKERS of them - one picture each in GPU memory - taken
@@ -932,7 +957,7 @@
       }
     }
     function textures() { if (renderer.initTexture) scene.traverse(o => { for (const m of [].concat(o.material || [])) for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'alphaMap', 'aoMap', 'envMap']) if (m[k]?.isTexture && !m[k].isRenderTargetTexture) renderer.initTexture(m[k]); }); }
-    function warm() { const t0 = performance.now(); try { textures(); } catch (x) { console.warn('walk warm-up', x); } slice(null, true); return Math.round(performance.now() - t0); }
+    function warm() { const t0 = performance.now(); try { textures(); } catch (x) { console.warn('walk warm-up', x); } slice(null, true); window.CityAssets?.rest?.(); return Math.round(performance.now() - t0); }
     // one object for each program it can need (material, instanced, coloured instances, skinned, morphed)
     function representatives() {
       const seen = new Map(), rig = RIG();
@@ -957,6 +982,10 @@
       if (warming) return warming;
       const t0 = performance.now(), say = f => { try { progress(Math.max(0, Math.min(1, f))); } catch { /* the cover is gone */ } };
       warming = (async () => {
+        if (window.Slices) { // one program and one picture at a time: the page answers while they are made
+          const cam = new T.PerspectiveCamera(60, 1, .1, 3000); cam.position.set(0, 400, 1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+          await window.Slices.run(window.Slices.shaders(renderer, scene, cam, [RIG()]), { alive }); await window.Slices.run(window.Slices.textures(renderer, scene), { alive }); if (!alive()) return false;
+        }
         if (!fences) { ms.warm = warm(); say(1); return true; }
         // every program compiled and every texture uploaded at once, then the GPU's first draw of each program a few at a time
         // without the shadow pass (each slice has a fixed cost: few, large slices), then everything once with the shadow
@@ -971,12 +1000,26 @@
           log.push([Math.round(c - a), Math.round(performance.now() - c), renderer.info.programs?.length || 0]); say(++k / n);
         }
         if (!alive()) return false;
-        a = performance.now(); slice(null, true); c = performance.now(); await settle(alive); log.push(['all', Math.round(c - a), Math.round(performance.now() - c), renderer.info.programs?.length || 0]); say(1);
+        a = performance.now(); slice(null, true); window.CityAssets?.rest?.(); c = performance.now(); await settle(alive); log.push(['all', Math.round(c - a), Math.round(performance.now() - c), renderer.info.programs?.length || 0]); say(1);
         ms.warm = Math.round(performance.now() - t0); ms.warmSlices = k + 1; ms.programs = renderer.info.programs?.length || 0;
         return true;
       })().finally(() => { const w = warming; setTimeout(() => { if (warming === w) warming = null; }, 0); });
       return warming;
     }
+    // On a phone the town is not parked but built again (dispose = destroy), so what it uploads needs no copy on the page's side.
+    // Left whole: the hedges and the gym set (the maze locator and the camera shoot rays at them) and everything that belongs
+    // to a model kept for later scenes. `gpuOnly` tells the walk to rebuild the town after a lost graphics context.
+    let gpuOnly = false;
+    function handOver() {
+      const G = window.GpuOnly; if (!G) return; gpuOnly = true;
+      const keepWhole = new Set(), gymSet = scene.getObjectByName('walk set gym');
+      gymSet?.traverse(o => keepWhole.add(o));
+      scene.traverse(o => {
+        if (o.geometry?.userData.oneBuild && !keepWhole.has(o) && !o.name.includes('living hedges')) G.mesh(o.geometry);
+        for (const m of [].concat(o.material || [])) for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'alphaMap']) { const t = m[k]; if (t?.isCanvasTexture && t.image?.nodeName === 'CANVAS' && t.image.width * t.image.height >= 32768) G.picture(t); }
+      });
+    }
+    if (window.GpuOnly?.small() || tier === 'low') handOver();
     if (!opts.defer) ms.warm = warm();
     mark('total');
     function update(dt, p, camera) {
@@ -1020,6 +1063,7 @@
       ms.resumed = Math.round(performance.now() - t0); if (!defer) ms.warm = warm(); ms.resumeTotal = Math.round(performance.now() - t0);
     }
     function dispose() {
+      scene.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); // their placements on the graphics chip
       for (const m of [...pool, ...walkers.map(w => w.m)]) { scene.remove(m); if (m.userData.townCrew) { m.userData.dispose(); continue; } m.geometry.dispose(); m.material.dispose(); m.skeleton?.dispose?.(); } walkers.length = 0; pool.length = 0;
       cityBus?.remove(scene);
       if (carMesh) { scene.remove(carMesh); carMesh.dispose?.(); }
@@ -1040,7 +1084,7 @@
       map.dispose();
     }
     const tileMeshes = () => map.group.children.filter(o => o.userData.tileOf);
-    return { scene, map, grid, cameraCover, gymCameraShell, gymWallContact, wheelDolly, hasFairAttendant:id=>fairStaff?.group.userData.anchors.some(a=>a.id===id)??false, places, targets, roads, trafficRoads, night, update, blocked: (x,z)=>gymWallContact?.(x,z)||blocked(x,z), snapshot, dispose, park, resume, ready, S, tier,
+    return { scene, map, grid, get gpuOnly() { return gpuOnly; }, cameraCover, gymCameraShell, gymWallContact, wheelDolly, hasFairAttendant:id=>fairStaff?.group.userData.anchors.some(a=>a.id===id)??false, places, targets, roads, trafficRoads, night, update, blocked: (x,z)=>gymWallContact?.(x,z)||blocked(x,z), snapshot, dispose, park, resume, ready, S, tier,
       turnProbe:curveRoutes?{curve,pose:carPose,busLoops:()=>trafficRoads.edges.flatMap(e=>(e.fleet?.includes('bus')?[1,-1]:[]).flatMap(dir=>{
         const base={kind:'bus',e:e.id,dir},loop=chooseBusCircuit(base);
         return loop?[{...base,loop,anchor:C.lanePose(trafficRoads,e.id,dir,e.len*.5)}]:[];
@@ -1052,17 +1096,36 @@
   // Safari does not report memory and holding a high-quality parked town
   // alongside a film/arena can retain its CPU geometry and decoded textures.
   // Don't change the chosen quality while playing; release the closed town.
+  // The same rule as the walk's own tier choice: such a device gets the light town from the start.
   const smallDevice = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
     navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.platform || '') ||
     (navigator.deviceMemory && navigator.deviceMemory < 4) || /[?&]gfx=low/.test(location.search);
   function drop() { if (!parked) return; clearTimeout(parked.timer); const t = parked.town; parked = null; try { t.destroy(); } catch (x) { console.warn('free walk town', x); } }
+  const keyOf = opts => [opts.time, Core().langOf(opts.lang), opts.quality === 'low' ? 'low' : 'high'].join('|');
+  function wake(opts, key) { // the parked town, when it is the one asked for
+    if (!parked || parked.key !== key || parked.renderer !== opts.renderer) return null;
+    const t = parked.town; clearTimeout(parked.timer); parked = null; t.resume(opts.defer); return t;
+  }
+  const release = keep => { try { for (const k of ['dress', 'look', 'sets', 'fairStaff', 'fairFamilies', 'streetBins', 'shoreAngler', 'vegetation', 'map']) keep[k]?.dispose(); } catch { /* already gone */ } };
+  const clearRoom = () => { window.StoryCast?.trim?.(0); const e = window.app?.engine; e?.arena?.releasePartners?.(); e?.world?.restSigns?.(); };
+  const inOne = make => function* (...a) { return make(...a); };
+  // without slices.js (a page of tools) everything happens in one go
+  const Slicer = () => window.Slices || { drain: steps => { for (;;) { const r = steps.next(); if (r.done) return r.value; } }, run: async steps => Slicer().drain(steps) };
   function build(opts = {}) {
-    const key = [opts.time, Core().langOf(opts.lang), opts.quality === 'low' ? 'low' : 'high'].join('|');
-    if (parked && parked.key === key && parked.renderer === opts.renderer) { const t = parked.town; clearTimeout(parked.timer); parked = null; t.resume(opts.defer); return t; }
-    drop();
+    const key = keyOf(opts), kept = wake(opts, key); if (kept) return kept;
+    drop(); clearRoom(); // the town is the largest scene: nobody else waits in memory
+    return Slicer().drain(growing(opts, key));
+  }
+  /** The same town a slice at a time: a promise of the town, or of undefined when o.alive() turned false (all of it released). */
+  build.grow = async (opts = {}, o = {}) => {
+    const key = keyOf(opts), kept = wake(opts, key); if (kept) return kept;
+    drop(); clearRoom(); // the town is the largest scene: nobody else waits in memory
+    return Slicer().run(growing(opts, key), o);
+  };
+  function* growing(opts, key) {
     const keep = {};
     let town;
-    try { town = buildTown(opts, keep); } catch (x) { try { keep.dress?.dispose(); keep.look?.dispose(); keep.sets?.dispose(); keep.fairStaff?.dispose(); keep.fairFamilies?.dispose(); keep.streetBins?.dispose(); keep.shoreAngler?.dispose(); keep.vegetation?.dispose(); keep.map?.dispose(); } catch { /* already gone */ } throw x; }
+    try { town = yield* townSteps(opts, keep); } finally { if (!town) release(keep); }
     // the mode calls dispose() when the walk closes: the town is parked instead (released for good later, or on a small device now)
     const destroy = town.dispose; town.destroy = destroy;
     town.dispose = () => {
@@ -1094,5 +1157,5 @@
     }
     return entry.ready;
   }
-  window.FreeWalkTown = { build, prepare, drop, tileVegetation, S, CELL, BOUNDS, REACH, get parked() { return parked ? parked.key : null; } };
+  window.FreeWalkTown = { build, prepare, smallDevice, drop, tileVegetation, S, CELL, BOUNDS, REACH, get parked() { return parked ? parked.key : null; } };
 })();

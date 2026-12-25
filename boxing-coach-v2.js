@@ -68,37 +68,43 @@
     ctx.putImageData(pixels,0,0);const map=new THREE.CanvasTexture(canvas);map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(4,4);map.anisotropy=4;roughnessMap.cache.set(kind,map);return map;
   }
   function meshFrom(data,refine=false) {
-    let armBlend=data.armBlend?.slice();
+    let armBlend=data.armBlend;
     if(refine&&data.normal) {
       // Phong subdivision projects edge midpoints onto the two endpoint tangent
       // planes. Smooth silhouettes without subdividing a faceted linear surface.
-      const p=data.position.slice(),n=data.normal.slice(),indices=[],edges=new Map();
+      // Plain numbers and typed arrays: the vector-object form of the same sums held a phone for most of a second.
+      const src=data.position,nor=data.normal,ix=data.index,t3=ix.length,n0=src.length/3,room=n0+t3;
+      const p=new Float64Array(room*3),n=new Float64Array(room*3),arm=armBlend?new Float64Array(room):null,out=new Uint32Array(t3*4);
+      p.set(src);n.set(nor);if(arm)arm.set(armBlend);let used=n0,o=0;
+      let bits=12;while((1<<bits)<t3*1.5)bits++;const mask=(1<<bits)-1,slot=new Int32Array(1<<bits),lo=new Int32Array(t3),hi=new Int32Array(t3); // edge -> midpoint
       const midpoint=(a,b)=>{
-        const key=Math.min(a,b)+':'+Math.max(a,b);if(edges.has(key))return edges.get(key);
-        const va=V(...p.slice(a*3,a*3+3)),vb=V(...p.slice(b*3,b*3+3));
-        const na=V(...n.slice(a*3,a*3+3)),nb=V(...n.slice(b*3,b*3+3));
-        const m=va.clone().add(vb).multiplyScalar(.5);
-        const pa=m.clone().addScaledVector(na,-m.clone().sub(va).dot(na));
-        const pb=m.clone().addScaledVector(nb,-m.clone().sub(vb).dot(nb));
-        m.lerp(pa.add(pb).multiplyScalar(.5),.75);
-        const id=p.length/3;p.push(m.x,m.y,m.z);if(armBlend)armBlend.push((armBlend[a]+armBlend[b])*.5);const normal=na.add(nb).normalize();n.push(normal.x,normal.y,normal.z);edges.set(key,id);return id;
+        const l=a<b?a:b,h=a<b?b:a;let k=(Math.imul(l,0x9E3779B1)^Math.imul(h,0x85EBCA6B))>>>(32-bits);
+        for(;slot[k];k=(k+1)&mask){const e=slot[k]-n0-1;if(lo[e]===l&&hi[e]===h)return e+n0;}
+        const id=used++,A=a*3,B=b*3,I=id*3;slot[k]=id+1;lo[id-n0]=l;hi[id-n0]=h;
+        const ax=p[A],ay=p[A+1],az=p[A+2],bx=p[B],by=p[B+1],bz=p[B+2],nax=n[A],nay=n[A+1],naz=n[A+2],nbx=n[B],nby=n[B+1],nbz=n[B+2];
+        const mx=(ax+bx)*.5,my=(ay+by)*.5,mz=(az+bz)*.5,da=-((mx-ax)*nax+(my-ay)*nay+(mz-az)*naz),db=-((mx-bx)*nbx+(my-by)*nby+(mz-bz)*nbz);
+        p[I]=mx+((mx+nax*da+(mx+nbx*db))*.5-mx)*.75;p[I+1]=my+((my+nay*da+(my+nby*db))*.5-my)*.75;p[I+2]=mz+((mz+naz*da+(mz+nbz*db))*.5-mz)*.75;
+        if(arm)arm[id]=(arm[a]+arm[b])*.5;
+        const nx=nax+nbx,ny=nay+nby,nz=naz+nbz,s=1/(Math.sqrt(nx*nx+ny*ny+nz*nz)||1);n[I]=nx*s;n[I+1]=ny*s;n[I+2]=nz*s;return id;
       };
-      for(let i=0;i<data.index.length;i+=3){const [a,b,c]=data.index.slice(i,i+3),ab=midpoint(a,b),bc=midpoint(b,c),ca=midpoint(c,a);indices.push(a,ab,ca,ab,b,bc,ca,bc,c,ab,bc,ca);}
-      data={position:p,normal:n,index:indices};
+      for(let i=0;i<t3;i+=3){const a=ix[i],b=ix[i+1],c=ix[i+2],ab=midpoint(a,b),bc=midpoint(b,c),ca=midpoint(c,a);out[o++]=a;out[o++]=ab;out[o++]=ca;out[o++]=ab;out[o++]=b;out[o++]=bc;out[o++]=ca;out[o++]=bc;out[o++]=c;out[o++]=ab;out[o++]=bc;out[o++]=ca;}
+      if(arm)armBlend=arm.subarray(0,used);
+      data={position:p.subarray(0,used*3),normal:n.subarray(0,used*3),index:new THREE.BufferAttribute(used>65536?out:Uint16Array.from(out),1)};
     }
     const g=new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(data.position,3));g.setIndex(data.index);
     if(armBlend)g.setAttribute('coachArmBlend',new THREE.Float32BufferAttribute(armBlend,1));
     if(data.normal)g.setAttribute('normal',new THREE.Float32BufferAttribute(data.normal,3));
     else g.computeVertexNormals();
-    const uv=[];
-    for(let i=0;i<data.position.length;i+=3) uv.push(data.position[i]*2,data.position[i+1]*2);
-    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));return g;
+    const uv=new Float32Array(data.position.length/3*2);
+    for(let i=0,k=0;i<data.position.length;i+=3){uv[k++]=data.position[i]*2;uv[k++]=data.position[i+1]*2;}
+    g.setAttribute('uv',new THREE.BufferAttribute(uv,2));return g;
   }
 
   // Joined, smooth leather volumes. Build once per coach; no external assets or
   // engines. The small thumb is joined to the palm instead of a separate finger.
-  function leatherSurface(volumes,lo,hi,step=.012) {
+  const leatherSurface=(...a)=>{const steps=leatherSteps(...a);for(;;){const r=steps.next();if(r.done)return r.value;}};
+  function* leatherSteps(volumes,lo,hi,step=.012) { // pauses between the layers of the grid (Slices.run)
     const field=typeof volumes==='function'?volumes:p=>{
       let d=10;
       for(const [c,r,power=2] of volumes){
@@ -110,36 +116,58 @@
     };
     const corners=[[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]];
     const tetra=[[0,5,1,6],[0,1,2,6],[0,2,3,6],[0,3,7,6],[0,7,4,6],[0,4,5,6]];
-    const counts=hi.map((n,i)=>Math.ceil((n-lo[i])/step));
-    const points=[],values=[],id=(x,y,z)=>(x*(counts[1]+1)+y)*(counts[2]+1)+z;
-    for(let x=0;x<=counts[0];x++)for(let y=0;y<=counts[1];y++)for(let z=0;z<=counts[2];z++){
-      const p=V(lo[0]+x*step,lo[1]+y*step,lo[2]+z*step);points.push(p);values.push(field(p));
-    }
-    const positions=[],normals=[];
-    const normal=p=>{const e=.0001;return V(field(p.clone().add(V(e,0,0)))-field(p.clone().sub(V(e,0,0))),field(p.clone().add(V(0,e,0)))-field(p.clone().sub(V(0,e,0))),field(p.clone().add(V(0,0,e)))-field(p.clone().sub(V(0,0,e)))).normalize();};
-    const triangle=(a,b,c)=>{
-      if(b.clone().sub(a).cross(c.clone().sub(a)).dot(normal(a.clone().add(b).add(c).divideScalar(3)))<0)[b,c]=[c,b];
-      for(const p of [a,b,c]){positions.push(...p.toArray());normals.push(...normal(p).toArray());}
+    const counts=hi.map((n,i)=>Math.ceil((n-lo[i])/step)),q=V();
+    const sy=counts[1]+1,sz=counts[2]+1,values=new Float64Array((counts[0]+1)*sy*sz),at=(x,y,z)=>{q.x=x;q.y=y;q.z=z;return field(q);};
+    let row=0;for(let x=0;x<=counts[0];x++){for(let y=0;y<=counts[1];y++)for(let z=0;z<=counts[2];z++)values[row++]=at(lo[0]+x*step,lo[1]+y*step,lo[2]+z*step);yield;}
+    const positions=[],normals=[],N=new Float64Array(3),E=new Float64Array(12),e=.0001;
+    const normal=(x,y,z)=>{const nx=at(x+e,y,z)-at(x-e,y,z),ny=at(x,y+e,z)-at(x,y-e,z),nz=at(x,y,z+e)-at(x,y,z-e),s=1/(Math.sqrt(nx*nx+ny*ny+nz*nz)||1);N[0]=nx*s;N[1]=ny*s;N[2]=nz*s;};
+    const triangle=(a,b,c)=>{ // corners of E, three numbers each
+      const ax=E[a],ay=E[a+1],az=E[a+2],ux=E[b]-ax,uy=E[b+1]-ay,uz=E[b+2]-az,vx=E[c]-ax,vy=E[c+1]-ay,vz=E[c+2]-az,k=1/3;
+      normal((ax+E[b]+E[c])*k,(ay+E[b+1]+E[c+1])*k,(az+E[b+2]+E[c+2])*k);
+      if((uy*vz-uz*vy)*N[0]+(uz*vx-ux*vz)*N[1]+(ux*vy-uy*vx)*N[2]<0){const t=b;b=c;c=t;}
+      for(let i=0;i<3;i++){const p=i===0?a:i===1?b:c;positions.push(E[p],E[p+1],E[p+2]);normal(E[p],E[p+1],E[p+2]);normals.push(N[0],N[1],N[2]);}
     };
-    for(let x=0;x<counts[0];x++)for(let y=0;y<counts[1];y++)for(let z=0;z<counts[2];z++){
-      const ids=corners.map(c=>id(x+c[0],y+c[1],z+c[2]));
-      if(ids.every(i=>values[i]>=0)||ids.every(i=>values[i]<0))continue;
+    const ids=new Int32Array(8),inside=[0,0,0,0],outside=[0,0,0,0];
+    for(let x=0;x<counts[0];x++){yield;for(let y=0;y<counts[1];y++)for(let z=0;z<counts[2];z++){
+      let out=0;for(let i=0;i<8;i++){const c=corners[i];if(values[ids[i]=((x+c[0])*sy+y+c[1])*sz+z+c[2]]>=0)out++;}
+      if(out===8||out===0)continue;
+      const edge=(o,a,b)=>{const va=values[ids[a]],vb=values[ids[b]],t=va/(va-vb),A=corners[a],B=corners[b];for(let k=0;k<3;k++){const c=k===0?x:k===1?y:z,f=lo[k]+(c+A[k])*step,g=lo[k]+(c+B[k])*step;E[o+k]=f+(g-f)*t;}};
       for(const t of tetra){
-        const inside=t.filter(i=>values[ids[i]]<0),outside=t.filter(i=>values[ids[i]]>=0);
-        const edge=(a,b)=>{a=ids[a];b=ids[b];return points[a].clone().lerp(points[b],values[a]/(values[a]-values[b]));};
-        if(inside.length===1)triangle(...outside.map(b=>edge(inside[0],b)));
-        else if(inside.length===3)triangle(...inside.map(b=>edge(outside[0],b)));
-        else if(inside.length===2){const [a,b]=inside,[c,d]=outside,ac=edge(a,c),ad=edge(a,d),bc=edge(b,c),bd=edge(b,d);triangle(ac,ad,bc);triangle(ad,bd,bc);}
+        let n=0,m=0;for(let i=0;i<4;i++)if(values[ids[t[i]]]<0)inside[n++]=t[i];else outside[m++]=t[i];
+        if(n===1){for(let i=0;i<3;i++)edge(i*3,inside[0],outside[i]);triangle(0,3,6);}
+        else if(n===3){for(let i=0;i<3;i++)edge(i*3,outside[0],inside[i]);triangle(0,3,6);}
+        else if(n===2){const [a,b]=inside,[c,d]=outside;edge(0,a,c);edge(3,a,d);edge(6,b,c);edge(9,b,d);triangle(0,3,6);triangle(3,9,6);}
       }
-    }
+    }}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
     g.setAttribute('uv',new THREE.Float32BufferAttribute(positions.flatMap((v,i)=>i%3===2?[]:[v*3]),2));
-    g.computeBoundingBox();return g;
+    joinCorners(g);g.computeBoundingBox();return g;
+  }
+  // The extraction above writes three corners per triangle; every corner is shared by about six triangles and has the same
+  // normal in all of them. Shared corners mean a sixth of the vertices to store, to skin and to upload. No visible change.
+  function joinCorners(g) {
+    const p=g.attributes.position.array,at=new Map(),first=[],index=[],id=v=>Math.round(v*1e6);
+    for(let i=0;i<p.length;i+=9){
+      const t=[0,3,6].map(k=>{const key=id(p[i+k])+','+id(p[i+k+1])+','+id(p[i+k+2]);let n=at.get(key);if(n===undefined){at.set(key,n=first.length);first.push((i+k)/3);}return n;});
+      if(t[0]!==t[1]&&t[1]!==t[2]&&t[2]!==t[0])index.push(...t);
+    }
+    for(const name of Object.keys(g.attributes)){const a=g.attributes[name],s=a.itemSize,out=new Float32Array(first.length*s);first.forEach((v,i)=>{for(let k=0;k<s;k++)out[i*s+k]=a.array[v*s+k];});g.setAttribute(name,new THREE.BufferAttribute(out,s));}
+    g.setIndex(index);return g;
   }
 
+  // The rest skin of a species (0.12 M vertices) is worked out once per loaded model. Every further fighter of that species gets
+  // its own positions, normals, colours and muscle streams, and shares the ones nothing writes to: 12 MB less per fighter, in
+  // memory and on the graphics chip. What a story character changes on itself (SKIN_OWN) is copied for it.
+  const REST=new WeakMap(),SKIN_SHARED=['uv','coachArmBlend','coachLinear','skinIndex','skinWeight','avatarAxilla','shoulderDelta','shoulderNormal'],
+    SKIN_OWN=['avatarMuscle','avatarMuscleNormal','avatarDefinition','avatarDefinitionNormal','avatarMass'];
   const hookFit=.85; // GOTR-0032: share of a fitted hook's swing at which the glove meets the target
   class LionCoach {
+    // A fighter is built in one go by `new`, or a slice at a time by Slices.run(LionCoach.grow(data,options)).
     constructor(data,options={}) {
+      if(!options.later)for(const _ of this.assemble(data,options));
+    }
+    static *grow(data,options={}) {const coach=new LionCoach(data,{...options,later:true});yield* coach.assemble(data,options);return coach;}
+    *assemble(data,options) {
       this.species=options.species||'lion';this.cast=options.cast||null;this.character=this.cast?.id||null; // GOTR-0078: story characters (adventure/story/story-cast.js) reshape and dress the same rig
       this.armHingeFrame='posterior-z';this.shoulderData=data.shoulderCorrectives?.armHingeFrame==='posterior-z'?(data.shoulderCorrectives.species?.[this.species]||null):null;this.nativeRabbit=this.species==='rabbit'&&Boolean(data.rabbitBody);
       this.root=new THREE.Group();this.root.name='Lion boxing coach';
@@ -183,8 +211,10 @@
         bumpMap:fur,bumpScale:this.species==='rabbit'?.0043:.0035,skinning:true});
       const cloth=new THREE.MeshStandardMaterial({color:this.species==='rabbit'?0x134c55:0x152635,roughness:.72,roughnessMap:roughnessMap('cloth'),
         bumpMap:detailMap('cloth'),bumpScale:.00065,skinning:true,side:THREE.DoubleSide});
-      this.skin=this.skinned(this.sculptBody(meshFrom(this.species==='rabbit'&&data.rabbitBody?data.rabbitBody:data.body,true)),skin,true);
-      this.sculptHead();this.cast?.sculpt?.(this);
+      yield* this.buildSkin(data,skin);yield;
+      this.sculptHead();yield;
+      if(this.cast?.sculptSteps)yield* this.cast.sculptSteps(this);else this.cast?.sculpt?.(this);
+      yield;
       // A continuous saddle at the crotch with two separate, open leg hems.
       // The previous solid ellipsoid bridge stretched into a flap between legs.
       const field=LionCoach.shortsField||(LionCoach.shortsField=p=>{
@@ -205,7 +235,7 @@
         // waistband) and the leg hems (.735). Capping the field there and dropping the flat caps left the cells that
         // straddle the corner: a saw-tooth hem and a jagged rim under the waistband (seen from below and at the waist).
         const HEM=.735,TOP=1.085;
-        const source=leatherSurface(field,[-.34,HEM-.03,-.21],[.34,TOP+.03,.21],.009),p=source.attributes.position,n=source.attributes.normal,uv=source.attributes.uv,positions=[],normals=[],uvs=[];
+        const source=(yield* leatherSteps(field,[-.34,HEM-.03,-.21],[.34,TOP+.03,.21],.014)).toNonIndexed(),p=source.attributes.position,n=source.attributes.normal,uv=source.attributes.uv,positions=[],normals=[],uvs=[];
         const at=i=>[p.getX(i),p.getY(i),p.getZ(i),n.getX(i),n.getY(i),n.getZ(i),uv.getX(i),uv.getY(i)];
         // points within 0.1 mm of a cut sit on it (no slivers); a cut edge's new points lie exactly on the plane
         const snap=v=>{if(Math.abs(v[1]-HEM)<1e-4)v[1]=HEM;else if(Math.abs(v[1]-TOP)<1e-4)v[1]=TOP;return v;};
@@ -223,7 +253,9 @@
         LionCoach.shortsGeometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
         LionCoach.shortsGeometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
         LionCoach.shortsGeometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+        joinCorners(LionCoach.shortsGeometry);
       }
+      yield;
       this.shorts=this.skinned(LionCoach.shortsGeometry.clone(),cloth,false);
       // Satin side piping on the outside front of each leg, seated 3 mm over the fabric and skinned like it. As a rigid
       // tube on the thigh bone it sank into the shorts whenever the hip moved off the thigh (a dashed, saw-toothed stripe).
@@ -288,7 +320,7 @@
         }
         return d;
       };
-      const gloveGeometry=LionCoach.gloveGeometry||(LionCoach.gloveGeometry=leatherSurface(gloveField,[-.125,-.218,-.115],[.105,.05,.125],.006));
+      const gloveGeometry=LionCoach.gloveGeometry||(LionCoach.gloveGeometry=yield* leatherSteps(gloveField,[-.125,-.218,-.115],[.105,.05,.125],.0075));
       const colour=[];const gp=gloveGeometry.attributes.position;
       for(let i=0;i<gp.count;i++){
         const x=gp.getX(i),y=gp.getY(i),z=gp.getZ(i);
@@ -325,7 +357,7 @@
         }
         const details=[];
         const seam=(name,xy,material=seamMaterial,r=.0010)=>{
-          const part=this.curve(glove,xy.map(([x,y])=>surface(x,y)),material,r);part.name=name;details.push(part);return part;
+          const part=this.curve(glove,xy.map(([x,y])=>surface(x,y)),material,r,xy.length>2?24:1);part.name=name;details.push(part);return part;
         };
         seam('Curled finger pocket seam',[[-.014,-.155],[.010,-.152],[.043,-.142],[.064,-.122],[.070,-.098]]);
         seam('Attached curved thumb seam',[[-.058,-.037],[-.083,-.064],[-.090,-.094],[-.075,-.125],[-.050,-.146]],seamMaterial,.0012);
@@ -362,9 +394,12 @@
         });
         glove.userData.deformParts=[glove,...details];
         for(const part of glove.userData.deformParts){part.userData.restPosition=new Float32Array(part.geometry.attributes.position.array);part.userData.restNormal=new Float32Array(part.geometry.attributes.normal.array);}
+        yield;
         this.addBoot(this.joints['foot'+side]);
+        yield;
       }
       if(this.cast?.face)this.cast.face(this);else if(this.species==='rabbit')this.addRabbitFace();else {this.addFace();this.addMane();}
+      yield;
       this.fitFaceToSkull();
       // Adult athletic proportions: reduce skull/face size consistently with the
       // sculpted skin while retaining a broad lion mane around the neck.
@@ -392,8 +427,11 @@
       const tip=this.ellipsoid(this.tail,new THREE.MeshStandardMaterial({color:0x44301d,roughness:1}),V(.23,-.54,-.29),V(.04,.075,.04));
       tip.rotation.z=-.6;
       if(this.species==='rabbit'){this.tail.clear();this.ellipsoid(this.tail,this.cream,V(0,-.11,-.18),V(.085,.085,.08));}
-      this.cast?.finish?.(this);if(!this.cast)window.StoryCast?.groom?.(this); // GOTR-0078: fur locks for the rabbit
+      yield;
+      if(this.cast?.finishSteps)yield* this.cast.finishSteps(this);else this.cast?.finish?.(this);if(!this.cast)window.StoryCast?.groom?.(this); // GOTR-0078: fur locks for the rabbit
+      yield;
       window.AvatarSurface?.addFur(this);
+      yield;
       const convertedMaterials=new Set();
       this.root.traverse(n=>{if(n.isMesh){
         if(n.material.color&&!convertedMaterials.has(n.material)) {
@@ -401,6 +439,7 @@
         }
         n.castShadow=n!==this.bodyFur&&n!==this.mane;n.receiveShadow=n!==this.skin&&n!==this.bodyFur;
       }});
+      window.LeanDraw?.shadows(this.root);
       this.update(0,'combo','one_two');
     }
 
@@ -421,6 +460,25 @@
       const influence=g.attributes.coachLinear.getX(index);
       target.copy(p).applyQuaternion(rotation).add(V(translation.x*2,translation.y*2,translation.z*2)).lerp(linear,influence);
       target.applyMatrix4(mesh.bindMatrixInverse);return window.AvatarSurface?.correct(target,this,index,g)||target;
+    }
+
+    *buildSkin(data,material) {
+      const key=this.species+(this.nativeRabbit?'|own':'')+(this.shoulderData?'|shoulder':''),kept=REST.get(data)||REST.set(data,{}).get(data),rest=kept[key];
+      if(rest){
+        const g=new THREE.BufferGeometry();g.setAttribute('position',rest.position.clone());g.setIndex(rest.index);g.setAttribute('normal',rest.normal.clone());
+        for(const k of SKIN_SHARED)if(rest.streams[k])g.setAttribute(k,rest.streams[k]);
+        for(const k of SKIN_OWN)if(rest.streams[k])g.setAttribute(k,this.cast?rest.streams[k].clone():rest.streams[k]);
+        this.definitionData=rest.definitionData;if(rest.shoulder){this.shoulderBuffers=rest.shoulder;this.shoulderUniforms={frame:{value:new THREE.Matrix4()},weight:{value:new THREE.Vector2()}};}
+        this.skin=this.skinned(g,material,true);return;
+      }
+      const raw=meshFrom(this.nativeRabbit?data.rabbitBody:data.body,true);yield;
+      const g=this.sculptBody(raw);yield;
+      if(window.AvatarAnatomy?.definition?.enabled&&window.AvatarAnatomy.definition.prepare)yield* window.AvatarAnatomy.definition.prepare(g,this.species);
+      const position=g.attributes.position.clone(),normal=g.attributes.normal.clone();
+      this.skin=this.skinned(g,material,true);
+      const streams={};for(const k of [...SKIN_SHARED,...SKIN_OWN])if(g.attributes[k])streams[k]=g.attributes[k];
+      kept[this.species+(this.nativeRabbit?'|own':'')+(this.shoulderData?'|shoulder':'')]={position,normal,index:g.index,streams,definitionData:this.definitionData,shoulder:this.shoulderBuffers};
+      if(this.cast)for(const k of SKIN_OWN)if(streams[k])g.setAttribute(k,streams[k].clone());
     }
 
     sculptBody(g) {
@@ -522,72 +580,78 @@
     }
 
     skinned(g,material,colour,bindMatrix) {
-      const positions=g.attributes.position, ids=[],weights=[],colors=[],linear=[];
+      const positions=g.attributes.position,count=positions.count,own=!g.attributes.skinWeight,ids=own&&new Uint16Array(count*4),weights=own&&new Float32Array(count*4),colors=colour?new Float32Array(count*3):null,linear=own&&new Float32Array(count);
       const tawny=new THREE.Color(this.cast?.fur||(this.species==='rabbit'?'#939ba7':'#b98143')).convertSRGBToLinear(), light=new THREE.Color(this.cast?.light||(this.species==='rabbit'?'#f0e9df':'#e1cda1')).convertSRGBToLinear();
-      for(let i=0;i<positions.count;i++) {
-        const p=V().fromBufferAttribute(positions,i);
-        const u=Math.abs(p.x);
+      const B={};for(const name in this.joints)B[name]=this.bones.indexOf(this.joints[name]);
+      // The influences of one vertex, in the order they are put (a second put of a bone keeps its place).
+      const id=new Int32Array(12),wt=new Float64Array(12);let used=0;
+      const put=(bone,w)=>{for(let k=0;k<used;k++)if(id[k]===bone){wt[k]=w;return;}id[used]=bone;wt[used++]=w;};
+      const mix=(a,b,t,w)=>{put(a,(1-t)*w);put(b,t*w);};
+      const p=V(),c=new THREE.Color(),blend=g.attributes.coachArmBlend,paint=this.cast?.colour?this.cast:null;
+      for(let i=0;i<count;i++) {
+        const x=positions.getX(i),y=positions.getY(i),z=positions.getZ(i),u=Math.abs(x);
+        if(own){used=0;
         // Blend linear skinning into the axillary fold to reduce DQ bulging;
         // the shoulder cap and arm bellies retain their volume.
-        linear.push(colour?.30*smooth((u-.23)/.08)*(1-smooth((u-.38)/.12))*smooth((p.y-1.30)/.12)*(1-smooth((p.y-1.53)/.10)):0);
-        const influences=new Map();
-        const put=(name,w)=>influences.set(this.bones.indexOf(this.joints[name]),w);
-        const mix=(a,b,t,w=1)=>{put(a,(1-t)*w);put(b,t*w);};
-        if(p.y>1.76) {
-          mix('neck','head',smooth((p.y-1.76)/.12));
-        } else if(!colour||(p.y<1.06&&Math.abs(p.x)<.32)) {
-          const side=p.x<0?'L':'R';
-          if(p.y>.64){
+        if(colour)linear[i]=.30*smooth((u-.23)/.08)*(1-smooth((u-.38)/.12))*smooth((y-1.30)/.12)*(1-smooth((y-1.53)/.10));
+        if(y>1.76) {
+          mix(B.neck,B.head,smooth((y-1.76)/.12),1);
+        } else if(!colour||(y<1.06&&u<.32)) {
+          const left=x<0;
+          if(y>.64){
             // Keep the groin under the pelvis and blend both legs continuously
             // across the centre seam. An x<0 switch tears the crotch in a stride.
-            const medial=1-smooth(Math.abs(p.x)/.13);
-            const thigh=smooth((1.06-p.y)/.17)*(1-.90*medial*smooth((p.y-.68)/.14));
-            const right=smooth((p.x+.055)/.11);
-            put('hips',1-thigh);put('thighL',thigh*(1-right));put('thighR',thigh*right);
+            const medial=1-smooth(u/.13);
+            const thigh=smooth((1.06-y)/.17)*(1-.90*medial*smooth((y-.68)/.14));
+            const right=smooth((x+.055)/.11);
+            put(B.hips,1-thigh);put(B.thighL,thigh*(1-right));put(B.thighR,thigh*right);
           }
-          else if(p.y>.24)mix('thigh'+side,'knee'+side,smooth((.65-p.y)/.16));
-          else mix('knee'+side,'foot'+side,smooth((.24-p.y)/.13));
+          else if(y>.24)mix(left?B.thighL:B.thighR,left?B.kneeL:B.kneeR,smooth((.65-y)/.16),1);
+          else mix(left?B.kneeL:B.kneeR,left?B.footL:B.footR,smooth((.24-y)/.13),1);
         } else {
           // Harmonic attachment follows mesh connectivity around the T-pose
           // shoulder. Opposing chest/arm surfaces across an empty armpit never
           // share weights merely because their coordinates are close.
-          const arm=g.attributes.coachArmBlend.getX(i);
-          if(p.y<1.28)mix('hips','spine',smooth((p.y-1.06)/.18),1-arm);
-          else if(p.y<1.67)mix('spine','chest',smooth((p.y-1.28)/.22),1-arm);
-          else mix('chest','neck',smooth((p.y-1.67)/.12),1-arm);
+          const arm=blend.getX(i);
+          if(y<1.28)mix(B.hips,B.spine,smooth((y-1.06)/.18),1-arm);
+          else if(y<1.67)mix(B.spine,B.chest,smooth((y-1.28)/.22),1-arm);
+          else mix(B.chest,B.neck,smooth((y-1.67)/.12),1-arm);
           if(arm>0) {
-            const side=p.x<0?'L':'R';
-            const along=Math.abs(p.x)-.6538361203;
-            mix('arm'+side,'elbow'+side,smooth((along+.055)/.11),arm);
+            const along=u-.6538361203;
+            mix(x<0?B.armL:B.armR,x<0?B.elbowL:B.elbowR,smooth((along+.055)/.11),arm);
           }
         }
         // Shoulder blades glide around the rib cage as the shoulder reaches.
         // Keep the medial spine fixed while the outer back follows the scapula.
-        if(colour&&p.y>1.36&&p.y<1.73&&p.z<-.04){
-          const amount=.52*Math.exp(-(((Math.abs(p.x)-.18)/.095)**2))*smooth((p.y-1.36)/.13)*(1-smooth((p.y-1.64)/.09))*smooth((-p.z-.04)/.07);
-          for(const [id,weight] of influences)influences.set(id,weight*(1-amount));
-          put('scapula'+(p.x<0?'L':'R'),amount);
+        if(colour&&y>1.36&&y<1.73&&z<-.04){
+          const amount=.52*Math.exp(-(((u-.18)/.095)**2))*smooth((y-1.36)/.13)*(1-smooth((y-1.64)/.09))*smooth((-z-.04)/.07);
+          for(let k=0;k<used;k++)wt[k]=wt[k]*(1-amount);
+          put(x<0?B.scapulaL:B.scapulaR,amount);
         }
-        const entries=[...influences].filter(([,w])=>w>0).sort((a,b)=>b[1]-a[1]).slice(0,4);
-        const total=entries.reduce((sum,entry)=>sum+entry[1],0)||1;for(const entry of entries)entry[1]/=total;
-        while(entries.length<4)entries.push([0,0]);
-        ids.push(...entries.map(([i])=>i));weights.push(...entries.map(([,w])=>w));
+        // the four strongest, strongest first (equal ones keep their order), adding up to 1
+        let n=0;for(let k=0;k<used;k++)if(wt[k]>0){id[n]=id[k];wt[n++]=wt[k];}
+        for(let k=1;k<n;k++){const a=id[k],w=wt[k];let j=k-1;for(;j>=0&&wt[j]<w;j--){id[j+1]=id[j];wt[j+1]=wt[j];}id[j+1]=a;wt[j+1]=w;}
+        if(n>4)n=4;let total=0;for(let k=0;k<n;k++)total+=wt[k];total=total||1;
+        for(let k=0;k<n;k++){ids[i*4+k]=id[k];weights[i*4+k]=wt[k]/total;}
+        }
         if(colour) {
-          const face=p.y>1.82 && p.z>.175;
-          const muzzle=face && p.y<1.954 ? smooth((p.z-.18)*14) : 0;
-          const bib=p.z>.08&&p.y>1.13&&p.y<1.70 ? .48*Math.exp(-((p.x/.16)**2))*smooth((p.y-1.13)/.12)*smooth((1.70-p.y)/.10) : 0;
-          const c=tawny.clone().lerp(light,Math.max(muzzle,bib));this.cast?.colour?.(p,c,tawny,light);
-          c.multiplyScalar(1+.04*Math.sin(p.y*110+p.x*56)*Math.sin(p.z*143));
-          c.multiplyScalar(1-.13*smooth((-p.z-.03)/.15));
+          const face=y>1.82 && z>.175;
+          const muzzle=face && y<1.954 ? smooth((z-.18)*14) : 0;
+          const bib=z>.08&&y>1.13&&y<1.70 ? .48*Math.exp(-((x/.16)**2))*smooth((y-1.13)/.12)*smooth((1.70-y)/.10) : 0;
+          c.copy(tawny).lerp(light,Math.max(muzzle,bib));if(paint)paint.colour(p.set(x,y,z),c,tawny,light);
+          c.multiplyScalar(1+.04*Math.sin(y*110+x*56)*Math.sin(z*143));
+          c.multiplyScalar(1-.13*smooth((-z-.03)/.15));
           // Tonal separation at muscle borders now comes from the muscle-definition
           // crease term (avatar-anatomy.js), which follows every muscle, not one band.
-          colors.push(c.r,c.g,c.b);
+          colors[i*3]=c.r;colors[i*3+1]=c.g;colors[i*3+2]=c.b;
         }
       }
-      g.setAttribute('coachLinear',new THREE.Float32BufferAttribute(linear,1));
-      g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(ids,4));
-      g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));
-      if(colour)g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+      if(own){
+        g.setAttribute('coachLinear',new THREE.BufferAttribute(linear,1));
+        g.setAttribute('skinIndex',new THREE.BufferAttribute(ids,4));
+        g.setAttribute('skinWeight',new THREE.BufferAttribute(weights,4));
+      }
+      if(colour)g.setAttribute('color',new THREE.BufferAttribute(colors,3));
       const m=new THREE.SkinnedMesh(g,material);this.root.add(m);m.bind(this.skeleton,bindMatrix);
       // Dual-quaternion skinning preserves elbow/shoulder volume when a straight
       // rest arm folds into a tight guard. Linear matrix blends collapse the joint.
@@ -644,16 +708,18 @@
       }
       window.AvatarSurface?.install(m,this,colour);
       // Pose changes extend beyond the rest-pose bounding sphere.
-      m.frustumCulled=false;return m;
+      m.frustumCulled=false;if(colour&&g.index)window.LeanDraw?.adopt(m);return m;
     }
 
     ellipsoid(parent,material,p,scale) {
-      const m=new THREE.Mesh(new THREE.SphereGeometry(1,32,24),material);
+      // a freckle does not need the 1,472 triangles of a skull: detail follows the size
+      const size=Math.max(scale.x,scale.y,scale.z),[around,up]=size<.013?[10,8]:size<.032?[18,14]:[32,24];
+      const m=new THREE.Mesh(new THREE.SphereGeometry(1,around,up),material);
       m.position.copy(p);m.scale.copy(scale);parent.add(m);return m;
     }
-    curve(parent,points,material,r=.003) {
+    curve(parent,points,material,r=.003,steps=24) {
       const path=new THREE.CatmullRomCurve3(points);
-      const m=new THREE.Mesh(new THREE.TubeGeometry(path,24,r,5,false),material);parent.add(m);return m;
+      const m=new THREE.Mesh(new THREE.TubeGeometry(path,steps,r,5,false),material);parent.add(m);return m;
     }
     addLabel(parent,text,p,w,h) {
       const c=document.createElement('canvas');c.width=256;c.height=64;
@@ -810,18 +876,26 @@
       const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
       g.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
       g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+      // The locks swing in the vertex shader: each vertex follows its spring guide by the square of its distance along the lock.
+      g.setAttribute('maneSwing',new THREE.Float32BufferAttribute(flex.flatMap((f,i)=>[f*f,guideIds[i]]),2));joinCorners(g);
       const mane=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:1}));
-      head.add(mane);this.mane=mane;
-      this.maneRest=new Float32Array(positions);this.maneFlex=new Float32Array(flex);this.maneGuideIds=new Uint8Array(guideIds);
+      head.add(mane);this.mane=mane;this.maneRest=g.attributes.position.array;
       this.maneGuides=Array.from({length:24},(_,i)=>{
         const y=-.75+Math.floor(i/6)*.5,a=-Math.PI+(i%6+.5)*Math.PI/3,r=Math.sqrt(1-y*y),normal=V(Math.cos(a)*r,y,Math.sin(a)*r);
         return {rest:normal.clone().multiplyScalar(hood(normal)+.06).add(centre),position:V(),velocity:V(),offset:V(),normal};
       });
+      const drift={value:this.maneGuides.map(guide=>guide.offset)};
+      mane.material.onBeforeCompile=shader=>{
+        shader.uniforms.maneDrift=drift;
+        shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 maneSwing;uniform vec3 maneDrift[24];')
+          .replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed+=maneDrift[int(maneSwing.y+.5)]*maneSwing.x;');
+      };
+      mane.material.customProgramCacheKey=()=>'lion-mane-swing';
     }
 
     updateMane(time) {
       if(!this.maneGuides)return;
-      this.root.updateMatrixWorld(true);
+      this.root.updateMatrixWorld(true);if(this.solving)this.mane.updateMatrixWorld(true);
       const dt=this.maneTime==null?0:time-this.maneTime;
       this.maneTime=time;
       const frame=this.root.parent||this.root;
@@ -846,13 +920,6 @@
         if(inward<-.018)guide.offset.addScaledVector(guide.normal,-.018-inward);
       }
       this.maneInitialized=true;
-      const hair=this.mane.geometry.attributes.position;
-      const vertices=hair.array;
-      for(let i=0;i<hair.count;i++){
-        const f=this.maneFlex[i]**2,offset=this.maneGuides[this.maneGuideIds[i]].offset,k=i*3;
-        vertices[k]=this.maneRest[k]+offset.x*f;vertices[k+1]=this.maneRest[k+1]+offset.y*f;vertices[k+2]=this.maneRest[k+2]+offset.z*f;
-      }
-      hair.needsUpdate=true;
     }
 
     point(bone) { return this.root.worldToLocal(bone.getWorldPosition(V())); }
@@ -1145,9 +1212,41 @@
       if(this.mirrorReady)return;this.mirrorReady=true;const root=this.root,coach=this;
       for(const joint of Object.values(this.joints))joint.getWorldQuaternion=function(target){return root.getWorldQuaternion(target).multiply(coach.parentRotation(this)).multiply(this.quaternion);};
     }
+    // While a pose is being solved, only the skeleton is needed: the ~230 parts it carries (laces, stitches, eyes, whiskers,
+    // boots, gloves) get their matrices once, when the pose is done, instead of at every step of the solver.
+    bonesOnly(work){
+      if(!this.leanJoints){
+        this.leanJoints=true;const coach=this,P=THREE.Object3D.prototype;
+        for(const bone of this.bones){
+          bone.updateMatrixWorld=function(force){
+            if(!coach.solving)return P.updateMatrixWorld.call(this,force);
+            if(this.matrixAutoUpdate)this.updateMatrix();
+            if(this.matrixWorldNeedsUpdate||force){if(this.parent)this.matrixWorld.multiplyMatrices(this.parent.matrixWorld,this.matrix);else this.matrixWorld.copy(this.matrix);this.matrixWorldNeedsUpdate=false;force=true;}
+            for(const child of this.children)if(child.isBone)child.updateMatrixWorld(force);
+          };
+          bone.updateWorldMatrix=function(parents,children){
+            if(!coach.solving||!children)return P.updateWorldMatrix.call(this,parents,children);
+            // asked for from outside the solver, parents and children: someone is about to measure the parts (dream-pose.js hands)
+            if(parents){coach.solving=false;try{P.updateWorldMatrix.call(this,true,true);}finally{coach.solving=true;}return;}
+            P.updateWorldMatrix.call(this,false,false);for(const child of this.children)if(child.isBone)child.updateWorldMatrix(false,true);
+          };
+        }
+      }
+      const held=this.solving;this.solving=true;
+      try{return work();}finally{this.solving=held;}
+    }
+    wholeBody(work){
+      const held=this.solving;this.solving=false;
+      try{this.root.updateMatrixWorld(true);return work();}finally{this.solving=held;}
+    }
+    update(t,technique,combo,options={}) {
+      const metrics=this.bonesOnly(()=>this.solvePose(t,technique,combo,options));
+      if(options.deferVisuals)this.root.updateMatrixWorld(true);else this.syncSkin();
+      return metrics;
+    }
     // A world-space direction in this fighter's own (choreography) space.
     localDirection(v){this.root.updateWorldMatrix(true,false);return v.clone().transformDirection(new THREE.Matrix4().copy(this.root.matrixWorld).invert());}
-    update(t,technique,combo,options={}) {
+    solvePose(t,technique,combo,options) {
       this.mirrorSafe();
       this.renderTime=options.simulationTime??t;
       const seq=technique==='combo'?(sequences[combo]||sequences.one_two):[technique];
@@ -1782,7 +1881,9 @@
       else if(this.inertia)this.inertia.time=null;
       // Arena-space spring guides retain inertia under head/root acceleration; orbit adds no force.
       // Seek/teleport resets avoid integrating stale state or a whole hidden tab.
-      const overlay=options.poseOverlay?.(this);
+      // A caller's last word on the pose may aim with what the hands carry (the trainer's mitts): it sees every part up to date,
+      // unless it says that it only reads joints (dream-pose.js).
+      const overlay=options.poseOverlay&&(options.poseOverlay.jointsOnly?options.poseOverlay(this):this.wholeBody(()=>options.poseOverlay(this)));
       if(overlay?.gloves)gloves.splice(0,2,...overlay.gloves);
       if(overlay?.footTargets)footTargets.splice(0,footTargets.length,...overlay.footTargets);
       if(overlay?.handErrors){le=overlay.handErrors[0];re=overlay.handErrors[1];}
@@ -1807,7 +1908,6 @@
         j['scapula'+side].rotation.y=-s*.14*amount;
       }
       this.beforeCitySkin?.();
-      if(options.deferVisuals)this.root.updateMatrixWorld(true);else this.syncSkin();
       this.metrics={move,phase,strike,gloves,footTargets,handErrors:[le,re],
         hands:[this.point(j.handL).toArray(),this.point(j.handR).toArray()],
         head:this.point(j.head).toArray(),hips:this.point(hips).toArray()};
@@ -1816,10 +1916,10 @@
   }
   leatherSurface.fromPacked=data=>{
     const g=new THREE.BufferGeometry();
-    g.setAttribute('position',new THREE.Float32BufferAttribute(data.position,3));
-    g.setAttribute('normal',new THREE.Float32BufferAttribute(data.normal,3));
-    g.setAttribute('uv',new THREE.Float32BufferAttribute(data.uv,2));
-    g.setIndex(data.index);g.computeBoundingBox();return g;
+    // surface-pack.js gives the finished arrays (used as they are, no second copy), the .json files plain lists
+    const put=(k,n)=>g.setAttribute(k,data[k] instanceof Float32Array?new THREE.BufferAttribute(data[k],n):new THREE.Float32BufferAttribute(data[k],n));
+    put('position',3);put('normal',3);put('uv',2);
+    g.setIndex(Array.isArray(data.index)?data.index:new THREE.BufferAttribute(data.index,1));g.computeBoundingBox();return g;
   };
   window.LionCoach=LionCoach;window.CoachSurface=leatherSurface;
   window.COACH_TECHNIQUES={

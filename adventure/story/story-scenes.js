@@ -13,7 +13,7 @@
  *   StoryScenes.looks[role] = { gloves, shorts }   colours for a character played by the opponent-species rig
  *   StoryScenes.best(id) -> { score, hard, gold }   personal best kept in this browser
  *   StoryScenes.playing / stop() / stats() (last frame: draw calls, triangles, set meshes, worst frame edge of a framed actor)
- * A trial: 3 s tutorial with ghost input on the pad, the game's D-pad and punch buttons (keyboard: arrows, J K L), hit-stop
+ * A trial: a card (what to do, what passes, what is gold; "Let's go" or an unrecorded try) with ghost input on the pad, the game's D-pad and punch buttons (keyboard: arrows, J K L), hit-stop
  * and score pops, instant retry, medal + personal best, a harder variant unlocked by gold.
  * Tap (or Esc) skips a scene; reduced motion: no dolly or pan, the camera cuts. Uses the engine's renderer through its
  * demo hook (engine.fightIQDemo), so no second WebGL context; the set is built when played and disposed after, borrowed
@@ -23,9 +23,9 @@
   const Core = () => window.StoryCore;
   const term = (x, l) => window.GotrGlossary ? window.GotrGlossary.term(x, l) : x;
   const W = {
-    en: { skip: 'Skip', quit: 'Quit', again: 'Try again', next: 'Continue', none: 'No medal yet', medal: ['', 'Bronze', 'Silver', 'Gold'], score: 'Score', best: 'Best', newBest: 'New best!', streak: 'Best streak', hardGo: 'Hard mode', hardTag: 'Hard', hardNew: 'Hard mode unlocked', retry: 'Restart', ready: 'Get ready', why: { early: 'Too early', late: 'Too late', wrong: 'Wrong punch', bagged: 'Bagged!' }, punch: { straight: 'Straight', hook: 'Hook', uppercut: 'Uppercut' }, saveErr: 'Could not save the result: ', dir: { up: 'Up', down: 'Down', left: 'Left', right: 'Right' } },
-    he: { skip: 'דילוג', quit: 'יציאה', again: 'עוד פעם', next: 'המשך', none: 'עדיין בלי מדליה', medal: ['', 'ארד', 'כסף', 'זהב'], score: 'ניקוד', best: 'שיא', newBest: 'שיא חדש!', streak: 'הרצף הטוב', hardGo: 'מצב קשה', hardTag: 'קשה', hardNew: 'מצב קשה נפתח', retry: 'מחדש', ready: 'היכונו', why: { early: 'מוקדם מדי', late: 'מאוחר מדי', wrong: 'מכה לא נכונה', bagged: 'השק פגע!' }, punch: { straight: 'ישרה', hook: '\u2068Hook\u2069', uppercut: '\u2068Uppercut\u2069' }, saveErr: 'לא ניתן לשמור את התוצאה: ', dir: { up: 'למעלה', down: 'למטה', left: 'שמאלה', right: 'ימינה' } },
-    ru: { skip: 'Пропустить', quit: 'Выйти', again: 'Ещё раз', next: 'Дальше', none: 'Пока без медали', medal: ['', 'Бронза', 'Серебро', 'Золото'], score: 'Очки', best: 'Рекорд', newBest: 'Новый рекорд!', streak: 'Лучшая серия', hardGo: 'Сложный режим', hardTag: 'Сложно', hardNew: 'Открыт сложный режим', retry: 'Заново', ready: 'Приготовьтесь', why: { early: 'Рано', late: 'Поздно', wrong: 'Не тот удар', bagged: 'Мешок попал!' }, punch: { straight: 'Прямой', hook: 'Hook', uppercut: 'Uppercut' }, saveErr: 'Не удалось сохранить результат: ', dir: { up: 'Вверх', down: 'Вниз', left: 'Влево', right: 'Вправо' } }
+    en: { skip: 'Skip', quit: 'Leave for now', again: 'Try again', next: 'Continue', none: 'No medal yet', medal: ['', 'Bronze', 'Silver', 'Gold'], score: 'Score', best: 'Best', newBest: 'New best!', streak: 'Best streak', hardGo: 'Hard mode', hardTag: 'Hard', hardNew: 'Hard mode unlocked', retry: 'Restart', ready: 'Get ready', why: { early: 'Too early', late: 'Too late', wrong: 'Wrong button', bagged: 'Bagged!', splash: 'Splashed!', bite: 'Not a real opening', feint: 'That was a feint', closed: 'He was not open', bust: 'Double lost', faded: 'Too slow', escape: 'He got past' }, was: 'It was {p}', go: "Let's go ▶", tryIt: 'Try it first', tryAgain: 'Practise again', trying: 'Practice. Nothing counts yet.', tried: 'That was practice. Now it counts.', toPass: 'To pass: {n}', forGold: '★★★ {n}', leaveQ: 'Leave the game?', leaveWhy: 'This try will not count.', stay: 'Keep playing', leave: 'Leave', punch: { straight: 'Straight', hook: 'Hook', uppercut: 'Uppercut' }, saveErr: 'Could not save the result: ', dir: { up: 'Up', down: 'Down', left: 'Left', right: 'Right' } },
+    he: { skip: 'דילוג', quit: 'לצאת בינתיים', again: 'עוד פעם', next: 'המשך', none: 'עדיין בלי מדליה', medal: ['', 'ארד', 'כסף', 'זהב'], score: 'ניקוד', best: 'שיא', newBest: 'שיא חדש!', streak: 'הרצף הטוב', hardGo: 'מצב קשה', hardTag: 'קשה', hardNew: 'מצב קשה נפתח', retry: 'מחדש', ready: 'היכונו', why: { early: 'מוקדם מדי', late: 'מאוחר מדי', wrong: 'כפתור לא נכון', bagged: 'השק פגע!', splash: 'נרטבתם!', bite: 'זה לא היה פתח', feint: 'זו הייתה הטעיה', closed: 'הוא לא היה פתוח', bust: 'הכפול אבד', faded: 'לאט מדי', escape: 'הוא חמק' }, was: 'היה צריך {p}', go: 'יוצאים ◀', tryIt: 'קודם ניסיון', tryAgain: 'עוד ניסיון', trying: 'ניסיון. עוד לא נספר.', tried: 'זה היה ניסיון. עכשיו זה נספר.', toPass: 'כדי לעבור: {n}', forGold: '★★★ {n}', leaveQ: 'לצאת מהמשחק?', leaveWhy: 'הניסיון הזה לא ייספר.', stay: 'ממשיכים לשחק', leave: 'לצאת', punch: { straight: 'ישרה', hook: '\u2068Hook\u2069', uppercut: '\u2068Uppercut\u2069' }, saveErr: 'לא ניתן לשמור את התוצאה: ', dir: { up: 'למעלה', down: 'למטה', left: 'שמאלה', right: 'ימינה' } },
+    ru: { skip: 'Пропустить', quit: 'Выйти пока', again: 'Ещё раз', next: 'Дальше', none: 'Пока без медали', medal: ['', 'Бронза', 'Серебро', 'Золото'], score: 'Очки', best: 'Рекорд', newBest: 'Новый рекорд!', streak: 'Лучшая серия', hardGo: 'Сложный режим', hardTag: 'Сложно', hardNew: 'Открыт сложный режим', retry: 'Заново', ready: 'Приготовьтесь', why: { early: 'Рано', late: 'Поздно', wrong: 'Не та кнопка', bagged: 'Мешок попал!', splash: 'Облили!', bite: 'Это не окно', feint: 'Это был финт', closed: 'Он был закрыт', bust: 'Удвоение потеряно', faded: 'Слишком медленно', escape: 'Проскочил' }, was: 'Нужно: {p}', go: 'Вперёд ▶', tryIt: 'Сначала попробовать', tryAgain: 'Ещё проба', trying: 'Проба. Пока не считается.', tried: 'Это была проба. Теперь по-настоящему.', toPass: 'Чтобы пройти: {n}', forGold: '★★★ {n}', leaveQ: 'Выйти из игры?', leaveWhy: 'Эта попытка не засчитается.', stay: 'Играть дальше', leave: 'Выйти', punch: { straight: 'Прямой', hook: 'Hook', uppercut: 'Uppercut' }, saveErr: 'Не удалось сохранить результат: ', dir: { up: 'Вверх', down: 'Вниз', left: 'Влево', right: 'Вправо' } }
   };
   const lang = () => W[window.app?.lang] ? window.app.lang : 'en', w = () => W[lang()];
   const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -34,6 +34,8 @@
   const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
   const CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5.5 15.5 12 9l6.5 6.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   let current = null, lastStats = null;
+  const tries = {}; // how often a trial was started since the page was opened: every try deals another order (trials-core.js `run`)
+  const nextTry = id => tries[id] = (tries[id] ?? -1) + 1;
 
   /* ---------------------------------------------------------------- rigs and looks */
   // Characters of the opponent species wear their own colours on a rig this module owns (never on a borrowed game rig).
@@ -44,6 +46,8 @@
   const best = id => bestAll()[id] || { score: 0, hard: 0, gold: false };
   function saveBest(id, res) { const all = bestAll(), b = all[id] || { score: 0, hard: 0, gold: false }, key = res.hard ? 'hard' : 'score', isNew = res.finished && res.score > (b[key] || 0); if (isNew) b[key] = res.score; const unlocked = !b.gold && res.stars === 3; if (res.stars === 3) b.gold = true; all[id] = b; try { localStorage.setItem(BEST, JSON.stringify(all)); } catch { /* optional */ } return { isNew, unlocked, best: b[key] || 0, gold: b.gold }; }
   const cast = {}; // species -> [own rigs], reused between scenes
+  // phones: at the main menu and before the town the spare rigs of these scenes go with the story cast's
+  window.StoryCast?.onEmpty?.(() => { for (const k in cast) { const go = cast[k].filter(c => !c.root.parent && !current); cast[k] = cast[k].filter(c => !go.includes(c)); for (const c of go) window.StoryCast.free(c.root); } });
   function inScene(c, scene) { let o = c?.root; while (o) { if (o === scene) return true; o = o.parent; } return false; }
   function dress(c, look) {
     const paint = (m, hex) => { if (!m?.color) return; if (!m.userData.storyBase) m.userData.storyBase = m.color.clone(); if (hex) m.color.set(hex).convertSRGBToLinear(); else m.color.copy(m.userData.storyBase); };
@@ -167,6 +171,12 @@
     } else { const hot = !!(x.view?.prompt || x.view?.canReflect || x.view?.open || (a && age < 1.0)) && !x.over; pose(c, { act: hot ? 'guard' : 'idle', walking: !!o.walking, stepPhase: o.stepPhase || 0 }, x.t); } // guard only in the fight moment
     const fl = x.view.flash, hurt = fl && ['bagged', 'splash'].includes(fl.type) ? Math.max(0, 1 - (x.view.t - fl.t) / .45) : 0;
     if (hurt && !x.reduced) { c.root.rotation.z = .08 * Math.sin(x.t * 30) * hurt; c.root.updateMatrixWorld(true); }
+  }
+  /** A dodge as the rules see it (view.dodge): down or over quickly, held while it counts, up again. 0..1 = how far he is out of the way. */
+  const dodgeOut = d => d ? ease(Math.min(1, d.age / .16, d.left / .16)) : 0;
+  function dodgePose(c, x, d) {
+    const u = dodgeOut(d), rising = d.left < .16;
+    pose(c, { act: 'move', move: d.key === 'down' ? 'roll' : 'slip', phase: rising ? .94 - .46 * u : .14 + .34 * u }, x.t, { options: { defenceSide: d.key === 'right' ? 1 : -1, guardCover: 1, power: 1.2, recoil: 0, advance: 0, contactDrive: 0 } });
   }
   /** The bag on its rope: pivot, rope length, swing angle toward the Fighter (-x), swing plane turned by yaw. */
   function hangBag(bag, px, py, pz, L, th, yaw = 0) {
@@ -300,6 +310,11 @@
     return { pos: [9.35, 1.85, 4.1], look: [9.5, 1.3, BAGF.z], fit: [f, b], cue }; // wide enough for the step back: the camera does not have to back off
   }
   const T_PUNCH = ['straight', 'hook', 'uppercut'];
+  /** The mission's marks: [pass (one star), two stars, gold]. */
+  const marksOf = missionId => window.AdventureProgress?.missions.find(m => m.id === missionId)?.thresholds || [0, 0, 0];
+  /** "Hits 3/4" until the pass, then "Hits 7 ✓ · ★★★ 12" (up: more is better); "Misses 2 (up to 6)", with ✕ once it is too many (down: fewer is better). */
+  const markUp = (word, n, t) => n < t[0] ? `${word} ${n}/${t[0]}` : n < t[2] ? `${word} ${n} ✓ · ★★★ ${t[2]}` : `${word} ${n} ★★★`;
+  const markDown = (word, n, of) => `${word} ${n} (${of})${n > +of.match(/\d+/) ? ' ✕' : ''}`;
   const pw = (g, k, l) => W[l].punch[k];
   const games = {
     // Two-sided drill (Chapter 1 beat 8, GOTR-0106): Mack and the Fighter on the two sides of the new heavy bag in Bruno's Gym.
@@ -307,11 +322,11 @@
     bag_duo: {
       set: 'dream_gym', wear: 'kit', dpad: false, roles: { fighter: {}, pip: {} }, make: (T, o) => new T.DuoTrial(undefined, o), pads: T_PUNCH, ghost: ['straight', 'hook', 'uppercut'],
       words: {
-        en: { title: 'Two-sided drill', goal: 'Hit the bag back to Mack', count: 'Hits', miss: 'Misses', help: 'Mack hits, then it is your turn: hit the bag when it swings to you, with the punch he calls. ×2 means twice.', caps: { up: '', down: '', left: '', right: '' } },
-        he: { title: 'תרגיל משני הצדדים', goal: 'החזירו את השק למאק', count: 'פגיעות', miss: 'החטאות', help: 'מאק מכה ואז תורכם: הכו בשק כשהוא מגיע אליכם, במכה שהוא קורא. ×2 זה פעמיים.', caps: { up: '', down: '', left: '', right: '' } },
-        ru: { title: 'Мешок с двух сторон', goal: 'Отбейте мешок Маку', count: 'Удары', miss: 'Промахи', help: 'Мак бьёт, потом ваш ход: бейте, когда мешок качнётся к вам, тем ударом, который он называет. ×2 — дважды.', caps: { up: '', down: '', left: '', right: '' } }
+        en: { title: 'Two-sided drill', goal: 'Hit the bag back to Mack', count: 'Hits', miss: 'Misses', pass: '{n} hits', gold: '{n} hits', help: 'Mack hits, then it is your turn: when a punch lights up, press it. ×2 means press it twice.', caps: { up: '', down: '', left: '', right: '' } },
+        he: { title: 'תרגיל משני הצדדים', goal: 'החזירו את השק למאק', count: 'פגיעות', miss: 'החטאות', pass: '{n} פגיעות', gold: '{n} פגיעות', help: 'מאק מכה ואז תורכם: כשמכה נדלקת, לחצו עליה. ×2 זה פעמיים.', caps: { up: '', down: '', left: '', right: '' } },
+        ru: { title: 'Мешок с двух сторон', goal: 'Отбейте мешок Маку', count: 'Удары', miss: 'Промахи', pass: '{n} ударов', gold: '{n} ударов', help: 'Мак бьёт, потом ваш ход: удар загорелся — нажмите его. ×2 — нажмите дважды.', caps: { up: '', down: '', left: '', right: '' } }
       },
-      hud: (v, g, l) => ({ goal: `${g.goal} · ${g.count} ${v.landed} · ${Math.ceil(v.left || 0)} s`, prompt: v.prompt ? pw(g, v.prompt, l) + (v.double ? ` ×${v.need - v.hits}` : '') : '', arrow: v.prompt || '', kind: v.prompt || '', ring: v.phase === 'toward' ? v.k : -1, now: !!v.open }),
+      hud: (v, g, l) => ({ goal: `${markUp(g.count, v.landed, marksOf('bag_drill'))} · ${Math.ceil(v.left || 0)} s`, prompt: v.prompt ? pw(g, v.prompt, l) + (v.double ? ` ×${v.need - v.hits}` : '') : '', arrow: v.open ? v.prompt : '', kind: v.prompt || '', ring: v.phase === 'toward' ? v.k : -1, now: !!v.open }),
       detail: (r, g) => `${g.count} ${r.value} · ${g.miss} ${r.misses} · ${r.time} s`,
       frame(x, v) {
         // Contact without the glove going into the bag (owner, 2026-11-21: "the hands of players are inside the bag"). Measured in the game
@@ -322,7 +337,7 @@
         const P = window.BagBreakCore.PLACE, B = window.BagBreakCore.BAG, R0 = 1.45, ARM = 1.57, f = x.rigs.fighter, m = x.rigs.pip, bag = x.set.objects.oldBag;
         const CONTACT = { straight: [.36, .90], hook: [.40, .80], uppercut: [.38, .715] }, amp = ([, reach]) => Math.asin(Math.min(.6, Math.max(0, R0 - reach - .06 - B.r)) / ARM);
         x.place(f, { x: P.x + R0, z: P.z, ry: -Math.PI / 2 }); x.place(m, { x: P.x - R0, z: P.z, ry: Math.PI / 2 });
-        const a = x.memo.act, age = a ? x.t - a.t : 9, C = window.StoryTrials.DUO.contact, opt = { options: { guardCover: 1, power: 1.2, recoil: 0, advance: 0, contactDrive: 0 } };
+        const a = v.punch, age = a ? a.age : 9, C = window.StoryTrials.DUO.contact, opt = { options: { guardCover: 1, power: 1.2, recoil: 0, advance: 0, contactDrive: 0 } };
         if (a && T_PUNCH.includes(a.k) && age < C + .3) { const hit = CONTACT[a.k][0]; pose(f, { act: 'move', move: { straight: a.n % 2 ? 'jab' : 'cross', hook: 'hook', uppercut: 'uppercut' }[a.k], phase: age < C ? .14 + age / C * (hit - .14) : hit - Math.min(1, Math.max(0, age - C - .05) / .25) * (hit - .14) }, x.t, opt); }
         else pose(f, { act: v.phase === 'end' ? 'idle' : 'guard' }, x.t);
         // trial mackPhase runs .14 -> .375 (contact) -> .14; scaled to the Straight's contact phase
@@ -340,11 +355,11 @@
     carry_bag: {
       set: 'gymfront', roles: { fighter: { wear: 'kit' }, brick: { rig: 'brick', cast: true } }, make: (T, o) => new T.BagTrial(undefined, o), pads: T_PUNCH, ghost: ['straight', 'hook', 'uppercut', 'left'],
       words: {
-        en: { title: "Brick's bag", goal: 'Hit the bag as it swings in', count: 'Misses', help: 'Brick swings the bag at you and calls the punch. Throw it so the glove meets the leather as the ring closes on the bag. Miss, and he shoves it back: step back (←).', back: 'Step back!', caps: { up: '', down: '', left: 'Back', right: '' } },
-        he: { title: 'השק של בריק', goal: 'הכו בשק כשהוא מתנדנד אליכם', count: 'החטאות', help: 'בריק מנדנד אליכם את השק וקורא את המכה. זרקו אותה כך שהכפפה פוגשת את העור כשהטבעת נסגרת על השק. פספסתם? הוא דוחף אותו בחזרה: צעד אחורה (←).', back: 'צעד אחורה!', caps: { up: '', down: '', left: 'אחורה', right: '' } },
-        ru: { title: 'Мешок Брика', goal: 'Бейте мешок, когда он летит к вам', count: 'Промахи', help: 'Брик раскачивает мешок на вас и называет удар. Бейте так, чтобы перчатка встретила кожу, когда кольцо сомкнётся на мешке. Промах — он толкнёт мешок обратно: шаг назад (←).', back: 'Шаг назад!', caps: { up: '', down: '', left: 'Назад', right: '' } }
+        en: { title: "Brick's bag", goal: 'Hit the bag as it swings in', count: 'Misses', of: 'up to {n}', pass: '{n} misses or fewer', gold: 'no misses', help: 'Brick swings the bag at you and calls the punch. Throw it so the glove meets the leather as the ring closes on the bag. Miss, and he shoves it back: step back (←).', back: 'Step back!', caps: { up: '', down: '', left: 'Back', right: '' } },
+        he: { title: 'השק של בריק', goal: 'הכו בשק כשהוא מתנדנד אליכם', count: 'החטאות', of: 'עד {n}', pass: 'עד {n} החטאות', gold: 'בלי החטאות', help: 'בריק מנדנד אליכם את השק וקורא את המכה. זרקו אותה כך שהכפפה פוגשת את העור כשהטבעת נסגרת על השק. פספסתם? הוא דוחף אותו בחזרה: צעד אחורה (←).', back: 'צעד אחורה!', caps: { up: '', down: '', left: 'אחורה', right: '' } },
+        ru: { title: 'Мешок Брика', goal: 'Бейте мешок, когда он летит к вам', count: 'Промахи', of: 'до {n}', pass: 'не больше {n} промахов', gold: 'без промахов', help: 'Брик раскачивает мешок на вас и называет удар. Бейте так, чтобы перчатка встретила кожу, когда кольцо сомкнётся на мешке. Промах — он толкнёт мешок обратно: шаг назад (←).', back: 'Шаг назад!', caps: { up: '', down: '', left: 'Назад', right: '' } }
       },
-      hud: (v, g, l) => ({ goal: `${g.goal} · ${Math.min(v.i + 1, v.total)}/${v.total} · ${g.count} ${v.mistakes}`, prompt: v.prompt === 'back' ? g.back : v.prompt ? pw(g, v.prompt, l) : '', arrow: v.prompt === 'back' ? 'left' : v.prompt || '', kind: v.prompt === 'back' ? 'warn' : v.prompt || '', ring: v.prompt && v.prompt !== 'back' ? v.k : -1, now: !!v.open || (v.phase === 'bite' && !v.hold) }),
+      hud: (v, g, l) => ({ goal: `${Math.min(v.i + 1, v.total)}/${v.total} · ${markDown(g.count, v.mistakes, g.of.replace('{n}', marksOf('heavy_bag_van')[0]))}`, prompt: v.prompt === 'back' ? g.back : v.prompt ? pw(g, v.prompt, l) : '', arrow: v.prompt === 'back' ? 'left' : v.prompt || '', kind: v.prompt === 'back' ? 'warn' : v.prompt || '', ring: v.prompt && v.prompt !== 'back' ? v.k : -1, now: !!v.open || (v.phase === 'bite' && !v.hold) }),
       detail: (r, g) => `${g.count} ${r.value} · ${r.time} s`,
       frame(x, v, dt) { return bagFrame(x, v, dt); },
       dispose({ scene, memo }) { const P = memo.props; if (!P) return; scene?.remove(P.group); P.dispose(); memo.props = null; }
@@ -353,11 +368,11 @@
     snoring_guard: {
       set: 'gymfront', roles: { fighter: {}, guard: { rig: 'guard' } }, make: (T, o) => new T.EchoTrial(undefined, o), pads: T_PUNCH, ghost: ['straight', 'hook', 'uppercut', 'down'],
       words: {
-        en: { title: 'Sleep talker', goal: 'Repeat the combo he mumbles', count: 'Combos', help: 'Watch the lamps, then hit the same combo before it fades. Wrong hit? Duck the pillow.', watch: 'z Z z', duck: 'Duck!', caps: { up: '', down: 'Duck', left: '', right: '' } },
-        he: { title: 'מדבר מתוך שינה', goal: 'חזרו על הרצף שהוא ממלמל', count: 'רצפים', help: 'עקבו אחרי המנורות ואז הכו את אותו רצף לפני שהוא דועך. טעיתם? התכופפו מהכרית.', watch: 'ז ז ז', duck: 'להתכופף!', caps: { up: '', down: 'להתכופף', left: '', right: '' } },
-        ru: { title: 'Говорун во сне', goal: 'Повторите серию, которую он бормочет', count: 'Серии', help: 'Следите за лампами и повторите серию, пока она не погасла. Ошиблись? Ныряйте под подушку.', watch: 'х р р', duck: 'Нырок!', caps: { up: '', down: 'Нырок', left: '', right: '' } }
+        en: { title: 'Sleep talker', goal: 'Repeat the combo he mumbles', count: 'Combos', pass: '{n} combos', gold: '{n} combos', help: 'Watch the lamps, then hit the same combo before it fades. Wrong hit? Duck the pillow.', watch: 'z Z z', duck: 'Duck!', caps: { up: '', down: 'Duck', left: '', right: '' } },
+        he: { title: 'מדבר מתוך שינה', goal: 'חזרו על הרצף שהוא ממלמל', count: 'רצפים', pass: '{n} רצפים', gold: '{n} רצפים', help: 'עקבו אחרי המנורות ואז הכו את אותו רצף לפני שהוא דועך. טעיתם? התכופפו מהכרית.', watch: 'ז ז ז', duck: 'להתכופף!', caps: { up: '', down: 'להתכופף', left: '', right: '' } },
+        ru: { title: 'Говорун во сне', goal: 'Повторите серию, которую он бормочет', count: 'Серии', pass: '{n} серии', gold: '{n} серий', help: 'Следите за лампами и повторите серию, пока она не погасла. Ошиблись? Ныряйте под подушку.', watch: 'х р р', duck: 'Нырок!', caps: { up: '', down: 'Нырок', left: '', right: '' } }
       },
-      hud: (v, g, l) => ({ goal: `${g.goal} · ${g.count} ${v.round}/${v.rounds} · ${'♥'.repeat(v.lives)}`, prompt: v.prompt === 'down' ? g.duck : v.prompt === 'watch' ? v.seq.slice(0, v.lit + 1).map(k => pw(g, k, l)).join(' … ') || g.watch : v.prompt === 'repeat' ? v.seq.map((k, i) => i < v.idx ? '●' : '○').join(' ') : g.watch,
+      hud: (v, g, l) => ({ goal: `${markUp(g.count, v.round, marksOf('snoring_guard'))} · ${'♥'.repeat(v.lives)}`, prompt: v.prompt === 'down' ? g.duck : v.prompt === 'watch' ? v.seq.slice(0, v.lit + 1).map(k => pw(g, k, l)).join(' … ') || g.watch : v.prompt === 'repeat' ? v.seq.map((k, i) => i < v.idx ? '●' : '○').join(' ') : g.watch,
         arrow: v.prompt === 'down' ? 'down' : v.litType || '', kind: v.prompt === 'down' ? 'warn' : v.litType || (v.prompt === 'repeat' ? 'repeat' : 'zzz'), ring: v.prompt === 'repeat' ? 1 - v.fade : -1 }),
       detail: (r, g) => `${g.count} ${r.value}/${Trials().ECHO.lengths.length} · ${'♥'.repeat(r.lives)} · ${r.time} s`,
       frame(x, v) {
@@ -374,19 +389,21 @@
         return { pos: [9.2, 1.7, 3.7], look: [9.5, 1.45, -1.7], fit: [f, gd] };
       }
     },
-    // Rooftop barrage: read the arc (Slip the lob, duck the swinging one, step out of the splash), punch the gold ones back.
+    // Rooftop barrage: a button lights when the balloon is close: Slip (↑) the lob, duck (↓) the swinging one, step (→) out of the splash,
+    // Straight for the gold ones.
     rooftop_barrage: {
-      set: 'market', roles: { fighter: {} }, make: (T, o) => new T.BarrageTrial(undefined, o), pads: ['straight'], ghost: ['left', 'down', 'right', 'straight'],
+      set: 'market', roles: { fighter: {} }, make: (T, o) => new T.BarrageTrial(undefined, o), pads: ['straight'], ghost: ['up', 'down', 'right', 'straight'],
       words: {
-        en: { title: 'Rooftop barrage', goal: 'Stay dry. Punch the gold balloons back', count: 'Dry', help: 'Lob: Slip. Swinging: duck. Big one: step out. Gold: punch it back late, for a bonus.', left: 'Slip!', down: 'Duck!', right: 'Step out!', bonus: 'Punch it back!', caps: { up: '', down: 'Duck', left: 'Slip', right: 'Step' } },
-        he: { title: 'מטח מהגגות', goal: 'הישארו יבשים. החזירו את בלוני הזהב במכה', count: 'יבש', help: 'קשת: Slip. מתנדנד: התכופפו. גדול: צעד הצידה. זהב: הכו אותו חזרה ברגע האחרון, לבונוס.', left: 'Slip!', down: 'להתכופף!', right: 'צעד הצידה!', bonus: 'החזירו במכה!', caps: { up: '', down: 'להתכופף', left: 'Slip', right: 'צעד' } },
-        ru: { title: 'Обстрел с крыш', goal: 'Останьтесь сухим. Отбивайте золотые шарики', count: 'Сухо', help: 'Навесом: Slip. Качается: нырок. Большой: шаг в сторону. Золотой: отбейте в последний момент, за бонус.', left: 'Slip!', down: 'Нырок!', right: 'Шаг в сторону!', bonus: 'Отбей!', caps: { up: '', down: 'Нырок', left: 'Slip', right: 'Шаг' } }
+        en: { title: 'Rooftop barrage', goal: 'Balloon', count: 'Splashes', of: 'up to {n}', pass: '{n} splashes or fewer', gold: 'stay completely dry', help: 'Don’t get wet. When a button lights up, press it: ↑ Slip, ↓ Duck, → Step. A gold balloon lights up Straight: punch it back.', wait: 'Wait…', up: 'Slip!', down: 'Duck!', right: 'Step!', straight: 'Punch it back!', caps: { up: 'Slip', down: 'Duck', left: '', right: 'Step' } },
+        he: { title: 'מטח מהגגות', goal: 'בלון', count: 'נרטבתם', of: 'עד {n}', pass: 'להירטב עד {n} פעמים', gold: 'להישאר יבשים לגמרי', help: 'לא להירטב. כשכפתור נדלק, לחצו עליו: ↑ Slip, ↓ להתכופף, → צעד. את בלוני הזהב החזירו במכה עם הישרה.', wait: 'חכו…', up: 'Slip!', down: 'להתכופף!', right: 'צעד!', straight: 'החזירו במכה!', caps: { up: 'Slip', down: 'להתכופף', left: '', right: 'צעד' } },
+        ru: { title: 'Обстрел с крыш', goal: 'Шарик', count: 'Попали', of: 'до {n}', pass: 'не больше {n} попаданий', gold: 'ни одного попадания', help: 'Не промокни. Загорелась кнопка — жми её: ↑ Slip, ↓ нырок, → шаг. Золотые шарики отбивай: «Прямой».', wait: 'Жди…', up: 'Slip!', down: 'Нырок!', right: 'Шаг!', straight: 'Отбей!', caps: { up: 'Slip', down: 'Нырок', left: '', right: 'Шаг' } }
       },
-      hud: (v, g) => ({ goal: `${g.goal} · ${v.i}/${v.total} · ${g.count} ${v.clean}`, prompt: v.canReflect ? g.bonus : v.prompt ? g[v.prompt] : '', arrow: v.canReflect ? 'straight' : v.prompt || '', kind: v.bonus ? 'uppercut' : v.prompt ? 'hook' : '', ring: v.balloon && v.balloon.state === 'fly' ? v.balloon.k : -1, now: v.canReflect }),
-      detail: (r, g) => `${g.count} ${r.clean}/${Trials().BARRAGE.count} · ★ ${r.reflected} · ${r.time} s`,
+      hud: (v, g) => ({ goal: `${g.goal} ${Math.min(v.i + 1, v.total)}/${v.total} · ${markDown(g.count, v.hits, g.of.replace('{n}', Trials().BARRAGE.max - marksOf('rooftop_balloons')[0]))}`, prompt: v.prompt ? g[v.prompt] : v.wait ? g.wait : '', arrow: v.prompt || '', kind: v.prompt === 'straight' ? 'uppercut' : v.prompt ? 'hook' : 'clock', ring: v.balloon && v.balloon.state === 'fly' ? v.balloon.k : -1, now: !!v.prompt && !v.dodge }),
+      marks: t => [Trials().BARRAGE.max - t[0], Trials().BARRAGE.max - t[2]], // value = 12 minus the splashes
+      detail: (r, g) => `${g.count} ${r.hits} · ★ ${r.reflected} · ${r.time} s`,
       frame(x, v) {
-        const f = x.rigs.fighter, FX = -4.7, FZ = -1.0, a = x.memo.act, age = a ? x.t - a.t : 9, side = a && a.k === 'right' && age < .46 ? Math.sin(Math.min(1, age / .46) * Math.PI) * .7 : 0;
-        x.place(f, { x: FX + side, z: FZ, ry: Math.PI }); fighterAct(f, x);
+        const f = x.rigs.fighter, FX = -4.7, FZ = -1.0, d = v.dodge, side = d && d.key === 'right' ? dodgeOut(d) * .7 : 0;
+        x.place(f, { x: FX + side, z: FZ, ry: Math.PI }); if (d) dodgePose(f, x, d); else fighterAct(f, x, { still: x.memo.act?.k !== 'straight' });
         const o = x.set.objects, b = v.balloon; o.balloon.visible = o.balloon2.visible = false;
         if (b) {
           const m = b.marked ? o.balloon2 : o.balloon, sx = [-7, -2.4, 3.2][b.from], S0 = V(sx + .45, 4.7, -3.8), k = b.state === 'back' ? 1 - b.back : b.k;
@@ -401,18 +418,19 @@
     cut_him_off: {
       set: 'market', roles: { fighter: {}, raccoon: { rig: 'raccoon' } }, make: (T, o) => new T.CutoffTrial(undefined, o), pads: [], ghost: ['up', 'down', 'left'],
       words: {
-        en: { title: 'Cut him off', goal: 'Corner the raccoon', count: 'Caught', help: 'He only runs where you cannot reach. Stay level with him, then step in.', esc: 'He got past! +5 s', caps: { up: 'Side', down: 'Side', left: 'Step in', right: 'Step out' } },
-        he: { title: 'לחסום אותו', goal: 'דחקו את הדביבון לפינה', count: 'נתפס', help: 'הוא בורח רק לאן שאינכם מגיעים. הישארו מולו ואז צעדו פנימה.', esc: 'הוא חמק! +5 שנ׳', caps: { up: 'הצידה', down: 'הצידה', left: 'פנימה', right: 'החוצה' } },
-        ru: { title: 'Отрежь путь', goal: 'Загоните енота в угол', count: 'Поймано', help: 'Он бежит только туда, куда вы не достаёте. Держитесь напротив и шагайте вперёд.', esc: 'Проскочил! +5 с', caps: { up: 'Вбок', down: 'Вбок', left: 'Вперёд', right: 'Назад' } }
+        en: { title: 'Cut him off', goal: 'Corner the raccoon', count: 'Caught', pass: 'catch him 5 times', gold: '5 times in {n} seconds', help: 'Trap the raccoon against the crates, 5 times in 60 seconds. Hold ↑ or ↓ until you stand level with him. Then hold ← and walk at him.', esc: 'He got past! You lose 5 seconds', caps: { up: 'Up', down: 'Down', left: 'At him', right: 'Back' } },
+        he: { title: 'לחסום אותו', goal: 'דחקו את הדביבון לפינה', count: 'נתפס', pass: 'לתפוס אותו 5 פעמים', gold: '5 פעמים ב־{n} שניות', help: 'דחקו את הדביבון אל הארגזים, 5 פעמים ב־60 שניות. החזיקו ↑ או ↓ עד שתעמדו בקו שלו. ואז החזיקו ← ולכו אליו.', esc: 'הוא חמק! הפסדתם 5 שניות', caps: { up: 'למעלה', down: 'למטה', left: 'אליו', right: 'אחורה' } },
+        ru: { title: 'Отрежь путь', goal: 'Загони енота в угол', count: 'Поймано', pass: 'поймать его 5 раз', gold: '5 раз за {n} секунд', help: 'Прижми енота к ящикам 5 раз за 60 секунд. Держи ↑ или ↓, пока не встанешь на одну линию с ним. Потом держи ← и иди на него.', esc: 'Проскочил! Минус 5 секунд', caps: { up: 'Вверх', down: 'Вниз', left: 'К нему', right: 'Назад' } }
       },
-      hud: (v, g) => ({ goal: `${g.goal} · ${g.count} ${v.catches}/${v.need}`, prompt: v.flash && v.flash.type === 'escape' && v.t - v.flash.t < 6.2 ? g.esc : `${Math.floor(v.t / 60)}:${String(Math.floor(v.t % 60)).padStart(2, '0')}`, arrow: '', kind: v.flash && v.flash.type === 'escape' && v.t - v.flash.t < 6.2 ? 'warn' : 'clock', ring: -1 }),
+      hud: (v, g) => ({ goal: `${g.count} ${v.catches}/${v.need}`, prompt: v.flash && v.flash.type === 'escape' && v.t - v.flash.t < 6.2 ? g.esc : `${Math.floor(v.t / 60)}:${String(Math.floor(v.t % 60)).padStart(2, '0')} / 1:00`, arrow: v.hint || '', kind: v.flash && v.flash.type === 'escape' && v.t - v.flash.t < 6.2 ? 'warn' : 'clock', ring: -1 }),
+      practice: 1,
       detail: (r, g) => `${r.time} s · ${g.count} ${r.catches}/${Trials().CUTOFF.catches}`,
       frame(x, v) {
         const f = x.rigs.fighter, rc = x.rigs.raccoon, X0 = -1.4, cell = p => ({ x: X0 + p.c * 1.15, z: -2.0 + p.r * .8 }), F = cell(v.f), Rc = cell(v.rc), o = x.set.objects;
         x.place(f, { ...F, ry: Math.atan2(Rc.x - F.x, Rc.z - F.z) }); x.place(rc, { ...Rc, ry: Math.atan2(Rc.x - F.x, Rc.z - F.z) + (v.options ? 0 : Math.PI) });
         pose(f, { act: 'idle', walking: v.f.moving, stepPhase: v.f.k }, x.t); // a chase on foot, not a fight
         const caught = v.flash && v.flash.type === 'catch' && v.t - v.flash.t < .8;
-        pose(rc, caught || x.over ? { act: 'down', actT: 1 } : { act: 'idle', walking: v.rc.moving, stepPhase: v.rc.k }, x.t);
+        pose(rc, caught || x.over && v.catches >= v.need ? { act: 'down', actT: 1 } : { act: 'idle', walking: v.rc.moving, stepPhase: v.rc.k }, x.t);
         for (const [m, z] of [[o.crate, -1.7], [o.crate2, .5]]) { m.visible = true; m.position.set(X0 - 1.15, 0, z); } o.bar.visible = true; o.bar.position.set(X0 - 1.15, 0, -.4);
         const wh = o.whistle, hand = rc.joints?.handL; if (wh && hand) { wh.visible = true; hand.getWorldPosition(wh.position); wh.scale.setScalar(2); }
         return { pos: [2.05, 5.2, 4.9], look: [2.05, .6, -.5], fit: [f, rc] };
@@ -422,11 +440,12 @@
     hustlers_bet: {
       set: 'market', roles: { fighter: {}, raccoon: { rig: 'raccoon' } }, make: (T, o) => new T.BetTrial(undefined, o), pads: ['straight'], ghost: ['straight'],
       words: {
-        en: { title: "The hustler's bet", goal: 'Hit him only when he really opens up', count: 'Clean hits', help: 'A twitch is a feint. Arm up and a grin is the real opening. Three bites and you lose.', offer: 'Double or nothing?', yes: 'Double', no: 'Keep it', caps: { up: 'Double', down: 'Keep', left: '', right: '' } },
-        he: { title: 'ההימור של הנוכל', goal: 'הכו רק כשהוא באמת נפתח', count: 'פגיעות נקיות', help: 'קפיצה קטנה היא הטעיה. יד למעלה וחיוך הם פתח אמיתי. שלוש נפילות בפח והפסדתם.', offer: 'כפול או כלום?', yes: 'כפול', no: 'לשמור', caps: { up: 'כפול', down: 'לשמור', left: '', right: '' } },
-        ru: { title: 'Пари жулика', goal: 'Бейте, только когда он правда открылся', count: 'Чистые попадания', help: 'Рывок — это финт. Рука вверх и ухмылка — настоящее окно. Три ошибки, и пари проиграно.', offer: 'Вдвое или ничего?', yes: 'Вдвое', no: 'Оставить', caps: { up: 'Вдвое', down: 'Оставить', left: '', right: '' } }
+        en: { title: "The hustler's bet", slips: 'Mistakes', goal: 'Hit him only when he really opens up', count: 'Hits', pass: '{n} hits', gold: '{n} hits', help: 'Hit him only when he lifts his arm and grins: press Straight. Any other move is a trick, so don’t press. Three mistakes end the bet.', teachFeint: 'A feint. Wait!', teachOpen: 'Open! Hit!', offer: 'Double or nothing?', stake: 'You’ve already passed, so Keep is safe. Double: hit one last opening for {w} hits and double score. Miss it, and you drop to {l} hits and no score.', stakeFull: 'You’ve already passed, so Keep is safe. Double: hit one last opening and your score doubles. Miss it, and you drop to {l} hits and no score.', bonus: 'One opening. Wait for it.', caps: { up: 'Double', down: 'Keep', left: '', right: '' } },
+        he: { title: 'ההימור של הנוכל', slips: 'טעויות', goal: 'הכו רק כשהוא באמת נפתח', count: 'פגיעות', pass: '{n} פגיעות', gold: '{n} פגיעות', help: 'הכו רק כשהוא מרים יד ומחייך: לחצו על הישרה. כל תנועה אחרת היא טריק, ואז לא לוחצים. אחרי שלוש טעויות ההימור נגמר.', teachFeint: 'הטעיה. חכו!', teachOpen: 'פתוח! הכו!', offer: 'כפול או כלום?', stake: 'כבר עברתם, ולכן ״לשמור״ זה בטוח. ״כפול״: פגעו בפתח אחרון, ותקבלו {w} פגיעות וניקוד כפול. פספסתם? תרדו ל־{l} פגיעות ובלי ניקוד.', stakeFull: 'כבר עברתם, ולכן ״לשמור״ זה בטוח. ״כפול״: פגעו בפתח אחרון, והניקוד יוכפל. פספסתם? תרדו ל־{l} פגיעות ובלי ניקוד.', bonus: 'פתח אחד. חכו לו.', caps: { up: 'כפול', down: 'לשמור', left: '', right: '' } },
+        ru: { title: 'Пари жулика', slips: 'Ошибки', goal: 'Бей, только когда он правда открылся', count: 'Попадания', pass: '{n} попадания', gold: '{n} попаданий', help: 'Бей, только когда он поднял лапу и ухмыльнулся: жми «Прямой». Остальное — обман, не нажимай. После трёх ошибок пари окончено.', teachFeint: 'Финт. Жди!', teachOpen: 'Открыт! Бей!', offer: 'Вдвое или ничего?', stake: 'Пари ты уже выиграл, «Оставить» ничем не грозит. «Вдвое»: попади в последнее окно, и будет {w} и двойные очки. Промахнёшься, останется {l} и ноль очков.', stakeFull: 'Пари ты уже выиграл, «Оставить» ничем не грозит. «Вдвое»: попади в последнее окно, и очки удвоятся. Промахнёшься, останется {l} и ноль очков.', bonus: 'Одно окно. Дождись.', caps: { up: 'Вдвое', down: 'Оставить', left: '', right: '' } }
       },
-      hud: (v, g) => ({ goal: `${g.goal} · ${g.count} ${v.hits} · ${'✕'.repeat(v.bites)}${'·'.repeat(v.maxBites - v.bites)}`, prompt: v.phase === 'offer' ? g.offer : v.stage === 'bonus' ? '×2' : '', arrow: v.phase === 'offer' ? 'up' : '', kind: v.phase === 'offer' || v.stage === 'bonus' ? 'uppercut' : '', ring: -1 }),
+      hud: (v, g) => ({ goal: `${markUp(g.count, v.value, marksOf('grandma_groceries'))} · ${g.slips} ${v.bites}/${v.maxBites}`, prompt: v.stake ? g.offer : v.teach ? v.teach === 'open' ? g.teachOpen : g.teachFeint : v.stage === 'bonus' ? '×2' : '', note: v.stake ? (v.stake.win > v.value ? g.stake : g.stakeFull).replace('{h}', v.value).replace('{w}', v.stake.win).replace('{l}', v.stake.lose) : v.stage === 'bonus' ? g.bonus : '',
+        arrow: v.teach === 'open' ? 'straight' : '', lit: v.stake ? ['up', 'down'] : null, kind: v.teach === 'feint' ? 'clock' : 'uppercut', ring: -1, now: v.teach === 'open' }),
       detail: (r, g) => `${g.count} ${r.hits} · ${'✕'.repeat(r.bites)} · ${r.time} s`,
       frame(x, v) {
         const f = x.rigs.fighter, rc = x.rigs.raccoon, t = x.t, fl = v.flash, hit = fl && ['hit', 'double'].includes(fl.type) ? v.t - fl.t : 9;
@@ -434,7 +453,7 @@
         let hop = 0;
         if (hit < .5) pose(rc, { act: 'down', actT: Math.min(.3, hit) }, t);
         else if (v.phase === 'feint') pose(rc, { act: 'move', move: v.k < .5 ? 'jab' : 'cross', phase: .1 + Math.sin(v.k * Math.PI) * .16 }, t);
-        else if (v.phase === 'open') pose(rc, { act: 'flex', actT: .25 + v.k * .3 }, t);
+        else if (v.phase === 'open' && !v.punished) pose(rc, { act: 'flex', actT: .25 + v.k * .3 }, t);
         else if (v.phase === 'offer') pose(rc, { act: 'point', actT: 1 }, t);
         else { pose(rc, { act: 'guard' }, t); if (!x.reduced) hop = .03 * Math.abs(Math.sin(t * 7)); }
         rc.root.position.y = hop; rc.root.updateMatrixWorld(true);
@@ -447,6 +466,7 @@
   /* ---------------------------------------------------------------- runner */
   function play(id, opts = {}) {
     window.RinglessVenues?.release(window.app?.engine, true); // a story scene takes over from any street/Docks bout: the Fighter gets his own gloves back
+    window.StoryCurtain?.up();
     // A finished cinematic can release/rebuild the live canvas while Safari
     // restores the document. Checkpoint the handoff, not the film or its rewards.
     const onDone=opts.onDone;
@@ -471,11 +491,11 @@
     current = run;
     let set = null, scene = null, camera = null, borrowed = [], mitts = [], rigs = {}, sim = null, stageMove = null, oldFit = null, finished = false, blobs = [];
     let directInput = null;
-    let memo = {}, hard = !!opts.hard, acts = 0; const look = V(), extras = [], dressed = [];
+    let memo = {}, hard = !!opts.hard, easy = Math.max(0, opts.easy | 0), acts = 0; const look = V(), extras = [], dressed = [];
     const placeKind = C.placeOf(game || scene0), wear = game?.wear || C.outfitFor(placeKind); run.place = placeKind; run.wear = wear; // a job in the gym (GOTR-0099) is street clothes
     const finish = (result = {}) => {
       if (run.closed) return; run.closed = true; if (current === run) current = null;
-      try { cleanup(); } catch (x) { console.warn('story', x); }
+      try { cleanup(); } catch (x) { console.warn('story', x); } window.StoryCast?.trim?.();
       ui.d.close?.(); ui.d.remove(); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey);
       if(!result.devSilent)done({ id, ...result });
     };
@@ -498,18 +518,20 @@
     const KEYMAP = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', j: 'straight', k: 'hook', l: 'uppercut', z: 'straight', x: 'hook', c: 'uppercut' };
     const press = (k, down) => {
       if (!sim || run.result) return;
-      if (run.intro > 0) { if (down) run.intro = 0; return; } // any input ends the tutorial
+      if (run.intro > 0 || run.asking) return; // the card stays until "Let's go": a stray tap does nothing
       if (down) memo.act = { k, t: run.t, n: ++acts };
       sim.key(k, down); const b = ui.keys?.[k]; if (b) { b.dataset.pressed = String(down); if (ui.arrows[k]) { if (down) ui.dpad.dataset.dir = k; else if (ui.dpad.dataset.dir === k) delete ui.dpad.dataset.dir; } }
     };
     const onKey = ev => {
-      if (ev.key === 'Escape') { ev.preventDefault(); finish({ skipped: true }); return; }
+      if (ev.key === 'Escape') { ev.preventDefault(); if (ev.repeat) return; if (game && !direct) { escAt = performance.now(); askLeave(); } else finish({ skipped: true }); return; }
       if (direct && ev.target !== ui.surface && ev.type === 'keydown') return;
       const k = (game?.keymap || KEYMAP)[ev.key.length === 1 ? ev.key.toLowerCase() : ev.key]; if (!k || !game) return;
       ev.preventDefault(); if (ev.type === 'keydown' && ev.repeat) return; press(k, ev.type === 'keydown');
     };
     window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKey);
-    ui.d.addEventListener('cancel', ev => { ev.preventDefault(); finish({ skipped: true }); });
+    let escAt = -9999; // the same Escape can arrive as a key and as a cancel
+    ui.d.addEventListener('cancel', ev => { ev.preventDefault(); if (!game || direct) finish({ skipped: true }); else if (performance.now() - escAt > 400) askLeave(); }); // the phone's Back button: a trial asks first
+    if (game && !direct) ui.d.addEventListener('close', () => { if (!run.closed) try { ui.d.showModal(); } catch { /* shown already */ } }); // a second Back closes a dialog without asking: bring the game back instead of leaving a blank screen
     if (!game) {
       ui.hint.addEventListener('pointerdown', ev => ev.stopPropagation());
       ui.hint.addEventListener('click', () => finish({ skipped: true }));
@@ -517,17 +539,31 @@
     }
     if (game) buildGameUi();
 
-    window.StorySets.ready().then(() => new Promise(r => requestAnimationFrame(() => r()))).then(() => {
+    window.StorySets.ready().then(() => new Promise(r => requestAnimationFrame(() => r()))).then(async () => {
       if (run.closed) return;
       scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(36, 1, .1, 220);
-      set = window.StorySets.build(game ? game.set : scene0.set, scene, { renderer: e.renderer, shadows: !!e.renderer.shadowMap?.enabled });
+      // The place and the characters are made a slice at a time (slices.js), before anything is borrowed from the ring behind.
+      const S = window.Slices, Sets = window.StorySets, Cast = window.StoryCast, alive = () => !run.closed, setId = game ? game.set : scene0.set, setup = { renderer: e.renderer, shadows: !!e.renderer.shadowMap?.enabled };
+      const made = S && Sets.steps ? await S.run(Sets.steps(setId, scene, setup), { alive }) : Sets.build(setId, scene, setup);
+      if (run.closed) { made?.dispose(); return; } set = made;
+      if (S && Cast?.prepare) {
+        const roles = Object.entries(game ? game.roles : scene0.actors), ids = roles.filter(([key, a]) => (a.rig || key) !== 'fighter' && (!looks[a.rig || key] || a.cast)).map(([key, a]) => a.rig || key);
+        await Cast.prepare(ids, e, { alive, street: roles.some(([key, a]) => (a.rig || key) === 'fighter' && (a.wear || wear) === 'street') ? e.coach : null });
+        if (run.closed) return;
+        const need = {}, data = e.roster?.data || e.arena?.data; // the spare rigs rigFor() dresses up
+        for (const [key, a] of roles) { const role = a.rig || key; if (!looks[role] || a.cast || !window.LionCoach.grow || !data) continue;
+          const species = e.coach.species === 'rabbit' ? 'lion' : 'rabbit', pool = cast[species] || (cast[species] = []); need[species] = (need[species] || 0) + 1;
+          if (pool.length < need[species]) { const c = await S.run(window.LionCoach.grow(data, { species }), { alive }); if (run.closed) { if (c) pool.push(c); return; } pool.push(c); }
+          if ((a.wear || wear) === 'street') { const c = pool[need[species] - 1]; if (c && Cast.streetWear?.prewarmSteps) await S.run(Cast.streetWear.prewarmSteps(c), { alive }); if (run.closed) return; } // its street clothes are sewn in slices too
+        }
+      }
       for (const [key, a] of Object.entries(game ? game.roles : scene0.actors)) {
         const c = rigFor(a.rig || key, e, borrowed.map(b => b.c), a), wearOf = a.wear || wear;
         borrowed.push(borrow(c)); scene.add(c.root); c.root.visible = true; c.root.rotation.set(0, 0, 0); c.root.scale.set(-1, 1, 1); /* GOTR-0074: fighters are mirrored at the root; a plain scale of 1 tears the skin */ c.maneInitialized = false; rigs[key] = c;
         window.DreamPose?.reset(c); if (window.StoryCast) { window.StoryCast.outfit(c, wearOf, { tint: looks[a.rig || key]?.shorts }); dressed.push(c); } // clothes follow the place (kit and gloves only in the gym and the ring; a role may say otherwise: the Fighter's gloves at Brick's bag)
         if (a.mitts && window.TrainingGear && wearOf === 'kit') mitts.push(window.TrainingGear.mitt(c, 'L'), window.TrainingGear.mitt(c, 'R'));
       }
-      if (game) { sim = game.make(Trials(), { hard }); run.intro = opts.noIntro || direct ? 0 : 3; }
+      if (game) { sim = game.make(Trials(), { hard, easy, run: opts.run ?? nextTry(id) }); run.intro = opts.noIntro || direct ? 0 : 1; if (run.intro) { requestAnimationFrame(() => ui.goBtn?.focus({ preventScroll: true })); if (window.StoryCurtain?.shown) window.AdventureOldTown?.autoGo?.(ui.help, ui.goBtn); } if (run.wanted && run.intro) startRound(run.wanted === 'try'); }
       // Soft contact shade under every character: keeps feet on the ground when the device has turned shadows off.
       const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g2 = cv.getContext('2d'), gr = g2.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(20,14,8,1)'); gr.addColorStop(.55, 'rgba(20,14,8,.55)'); gr.addColorStop(1, 'rgba(20,14,8,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 64, 64);
       const blobGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), blobMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, opacity: e.renderer.shadowMap?.enabled ? .3 : .55, toneMapped: false });
@@ -594,11 +630,28 @@
     }
 
     /* ---- skill trial: 3 s tutorial, fixed-step rules, hit-stop, the game's own frame, HUD with the fighter pad */
-    function restart(nextHard = hard) { directInput?.clear(); hard = nextHard; ui.result?.remove(); ui.result = null; run.result = null; run.saved = null; sim = game.make(Trials(), { hard }); memo = memo.props ? { props: memo.props } : {}; acts = 0; run.intro = 0; run.freeze = 0; run.flashT = -1; ui.promptKey = null; ui.d.dataset.hard = String(hard); }
+    /** A new round forgets the last press and hit; what belongs to the set (props, lamps, the bag's rest position) stays. */
+    function clearMemo() { for (const k of ['act', 'cueKey', 'cuePos', 'dentFor', 'dent']) delete memo[k]; }
+    function restart(nextHard = hard) { directInput?.clear(); hard = nextHard; ui.result?.remove(); ui.result = null; run.result = null; run.saved = null; sim = game.make(Trials(), { hard, easy, run: nextTry(id) }); clearMemo(); acts = 0; run.intro = 0; run.practice = false; closeAsk(); run.freeze = 0; run.flashT = -1; ui.promptKey = null; ui.d.dataset.hard = String(hard); }
+    /** The card is closed by its own buttons only: "Let's go" starts the game, "Try it first" a short round that is not recorded. */
+    function startRound(practice) { if (!sim) { run.wanted = practice ? 'try' : 'go'; return; } /* pressed while the scene still loads: starts as soon as it is there */ run.practice = practice; run.practiceEnd = null; run.intro = 0; run.freeze = 0; run.flashT = -1; clearMemo(); if (practice || run.practised) sim = game.make(Trials(), { hard, easy, run: practice ? 99 : opts.run ?? tries[id] }); document.activeElement?.blur?.(); }
+    function endPractice() { run.practice = false; run.practised = true; run.intro = 1; releaseKeys(); ui.triedNote.hidden = false; ui.tryBtn.textContent = w().tryAgain; ui.goBtn.focus({ preventScroll: true }); }
+    function releaseKeys() { for (const [k, b] of Object.entries(ui.keys || {})) if (b.dataset.pressed === 'true') { b.dataset.pressed = 'false'; sim?.key(k, false); } if (ui.dpad) delete ui.dpad.dataset.dir; }
+    /** × and Escape: the game holds still and asks. After the result × is the same as Continue, so a finished run is never thrown away. */
+    function askLeave() {
+      if (run.result) { if (run.result.failed) finish({ skipped: true, quit: true }); else finish({ skipped: false, mission: run.result, saved: run.saved, best: run.best }); return; }
+      if (run.asking) { closeAsk(); return; }
+      if (!sim) { finish({ skipped: true, quit: true }); return; }
+      run.asking = true; releaseKeys();
+      const box = el('div', 'story-ask'), stay = el('button', 'story-btn story-btn-main', w().stay), leave = el('button', 'story-btn', w().leave), row = el('div', 'story-ask-row'); stay.type = leave.type = 'button';
+      box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-label', w().leaveQ); stay.onclick = closeAsk; leave.onclick = () => finish({ skipped: true, quit: true });
+      row.append(stay, leave); box.append(el('strong', 'story-ask-title', w().leaveQ), el('p', '', w().leaveWhy), row); for (const n of box.children) n.dir = 'auto'; ui.d.append(box); ui.ask = box; stay.focus({ preventScroll: true });
+    }
+    function closeAsk() { if (!run.asking) return; run.asking = false; ui.ask?.remove(); ui.ask = null; if (!(run.intro > 0)) run.freeze = .7; } // a breath before it goes on
     function gameFrame(dt) {
-      if (run.intro > 0) run.intro = Math.max(0, run.intro - dt);
+      if (run.intro > 0 || run.asking) { /* the card or the question is up: nothing moves */ }
       else if (run.freeze > 0) run.freeze -= dt; // hit-stop: the world holds for a moment on a clean hit
-      else if (!run.result) { for (let left = dt; left > 1e-6 && !sim.done; left -= 1 / 120) sim.step(Math.min(left, 1 / 120)); if (sim.done) endGame(); } // 120 Hz rules: timing windows do not depend on the frame rate
+      else if (!run.result) { for (let left = dt; left > 1e-6 && !sim.done; left -= 1 / 120) sim.step(Math.min(left, 1 / 120)); if (run.practice) { if (sim.done || Trials().answered(sim) >= (game.practice || 3) || sim.t > 18) { run.practiceEnd = (run.practiceEnd ?? 1) - dt; if (run.practiceEnd <= 0) endPractice(); } } else if (sim.done) endGame(); } // 120 Hz rules: timing windows do not depend on the frame rate
       const v = sim.view(), fl = v.flash;
       if (fl && fl.t !== run.flashT) { run.flashT = fl.t; pop(fl); if (['hit', 'perfect', 'reflect', 'catch', 'combo', 'double'].includes(fl.type) && !reduced) run.freeze = fl.type === 'hit' ? .05 : .09; }
       const shot = game.frame({ set, scene, rigs, sim, view: v, t: run.t, reduced, memo, extras, place, over: !!run.result, overAt: run.overAt || 0 }, v, dt);
@@ -614,11 +667,21 @@
       n.style.transform = `translate(${(r.left - box.left + (p.x + 1) / 2 * r.width).toFixed(1)}px,${(r.top - box.top + (1 - p.y) / 2 * r.height).toFixed(1)}px)`;
       n.firstChild.style.transform = `translate(-50%,-50%) scale(${(1 + 2.2 * (1 - Math.min(1, c.k))).toFixed(3)})`; n.firstChild.style.opacity = String((.35 + .65 * Math.min(1, c.k)).toFixed(2));
     }
+    /** Why it went wrong, in words: "Too late", "Wrong button. It was ↓ Duck", "Splashed! Too early". */
+    function whyText(fl) {
+      const y = w().why, bits = [y[fl.type] || ''].concat(fl.why && fl.type !== 'bite' ? y[fl.why] || '' : []); if (fl.type === 'bite' && fl.why) bits[0] = y[fl.why] || bits[0];
+      const want = fl.want && (fl.type === 'wrong' || fl.why === 'wrong') ? ({ up: '↑ ', down: '↓ ', left: '← ', right: '→ ' }[fl.want] || '') + (gw.caps[fl.want] || w().punch[fl.want] || '') : '';
+      return bits.filter(Boolean).map(t => /[!.?]$/.test(t) ? t : t + '.').join(' ').replace(/\.$/, '') + (want ? `. ${w().was.replace('{p}', want)}` : '');
+    }
     function pop(fl) {
-      const good = ['hit', 'perfect', 'reflect', 'catch', 'combo', 'dodge', 'double'].includes(fl.type), why = w().why[fl.type], n = el('div', 'story-pop', fl.type === 'note' ? '' : good ? (fl.type === 'perfect' ? '★ ' : '') + (fl.pts ? '+' + fl.pts : '✓') + (fl.mult > 1 ? ' ×' + fl.mult : '') : '✕' + (why ? ' ' + why : ''));
-      if (fl.type === 'note') return; n.dataset.kind = good ? (fl.type === 'perfect' || fl.type === 'reflect' || fl.type === 'double' ? 'gold' : 'good') : 'bad'; ui.d.append(n); setTimeout(() => n.remove(), 700);
+      if (fl.type === 'note') return;
+      const good = ['hit', 'perfect', 'reflect', 'catch', 'combo', 'dodge', 'double'].includes(fl.type), n = el('div', 'story-pop', good ? (fl.type === 'perfect' ? '★ ' : '') + (fl.pts ? '+' + fl.pts : '✓') + (fl.mult > 1 ? ' ×' + fl.mult : '') : '✕ ' + whyText(fl));
+      for (const old of ui.d.querySelectorAll('.story-pop')) old.remove(); // one message at a time
+      n.dir = 'auto'; n.dataset.kind = good ? (fl.type === 'perfect' || fl.type === 'reflect' || fl.type === 'double' ? 'gold' : 'good') : 'bad'; ui.d.append(n); setTimeout(() => n.remove(), good ? 700 : 1500);
       if (!good && !reduced) { ui.d.classList.remove('shake'); void ui.d.offsetWidth; ui.d.classList.add('shake'); }
     }
+    /** [what passes, what is gold] in words, from the mission's own marks. */
+    function marksText() { const T = Trials(), t = marksOf(sim?.r.missionId || game.make(T, { hard }).r.missionId), n = game.marks ? game.marks(t) : [t[0], t[2]]; return [w().toPass.replace('{n}', gw.pass.replace('{n}', n[0])), w().forGold.replace('{n}', gw.gold.replace('{n}', n[1]))]; }
     /** One spoken line inside the tutorial or the result (portrait, name, words): never a box over the scene. */
     function said(l) {
       const p = el('p', 'story-say'); p.dataset.who = l.who; const bust = window.AdventureStory?.bust?.(l.who); if (bust) { bust.classList.add('story-face'); p.append(bust); }
@@ -645,13 +708,15 @@
     }
     function buildGameUi() {
       if (direct) { buildDirectUi(); return; }
-      const hud = el('div', 'story-hud'), goal = el('p', 'story-goal'), score = el('p', 'story-score'), help = el('div', 'story-tutorial'), prompt = el('div', 'story-prompt'), ring = el('span', 'story-ring'), pIcon = el('span', 'story-prompt-arrow'), pText = el('span', 'story-prompt-text'), bar = el('div', 'story-progress'), barFill = el('i'), quit = el('button', 'story-quit', '×'), again = el('button', 'story-quit story-retry', '↻');
-      quit.type = again.type = 'button'; quit.setAttribute('aria-label', w().quit); quit.title = w().quit; quit.onclick = () => finish({ skipped: true, quit: true });
+      const hud = el('div', 'story-hud'), goal = el('p', 'story-goal'), score = el('p', 'story-score'), help = el('div', 'story-tutorial'), prompt = el('div', 'story-prompt'), ring = el('span', 'story-ring'), note = el('p', 'story-note'), pIcon = el('span', 'story-prompt-arrow'), pText = el('span', 'story-prompt-text'), bar = el('div', 'story-progress'), barFill = el('i'), quit = el('button', 'story-quit', '×'), again = el('button', 'story-quit story-retry', '↻');
+      quit.type = again.type = 'button'; quit.setAttribute('aria-label', w().quit); quit.title = w().quit; quit.onclick = () => askLeave();
       again.setAttribute('aria-label', w().retry); again.title = w().retry; again.onclick = () => restart();
       pIcon.innerHTML = CHEVRON; prompt.append(ring, pIcon, pText); bar.append(barFill);
       help.append(el('strong', 'story-tutorial-title', gw.title), el('p', '', gw.help));
       const intro = game.say?.('intro'); if (intro) help.append(said(intro)); // GOTR-0099: the Coach's one line before the job
-      help.append(el('span', 'story-tutorial-count'));
+      const [toPass, forGold] = marksText(), marks = el('p', 'story-marks'), row = el('div', 'story-tutorial-row'), goBtn = el('button', 'story-btn story-btn-main', w().go), tryBtn = el('button', 'story-btn', w().tryIt), triedNote = el('p', 'story-tried', w().tried);
+      marks.append(el('strong', '', toPass), el('span', '', forGold)); for (const n of [...help.children, ...marks.children, triedNote]) n.dir = 'auto'; triedNote.hidden = true;
+      goBtn.type = tryBtn.type = 'button'; goBtn.onclick = () => startRound(false); tryBtn.onclick = () => startRound(true); row.append(goBtn, tryBtn); help.append(marks, triedNote, row);
       // The game's own pad (fighter-pad.css): round D-pad on the left, punch buttons on the right.
       const pad = el('div', 'fighter-pad story-pad'), zone = el('div', 'fp-zone fp-left'), dpad = el('div', 'fp-dpad'), face = el('div', 'fp-face'), arrows = {}, keys = {};
       const bind = (b, k) => { const on = down => ev => { ev.preventDefault(); if (down) b.setPointerCapture?.(ev.pointerId); if (down === (b.dataset.pressed === 'true') && !(run.intro > 0)) return; press(k, down); }; b.addEventListener('pointerdown', on(true)); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, on(false)); keys[k] = b; };
@@ -667,10 +732,10 @@
       }
       hud.append(goal, score, bar);
       const cue = el('div', 'story-cue'); cue.hidden = true; cue.append(el('i'), el('b')); cue.setAttribute('aria-hidden', 'true');
-      ui.d.append(cue, hud, prompt, help, pad, again, quit); ui.d.dataset.hard = String(hard); Object.assign(ui, { goal, score, prompt, ring, pIcon, pText, help, pad, dpad, arrows, keys, hud, barFill, cue });
+      note.dir = 'auto'; note.setAttribute('role', 'status'); ui.d.append(cue, hud, prompt, note, help, pad, again, quit); ui.d.dataset.hard = String(hard); goal.dir = 'auto'; Object.assign(ui, { goBtn, tryBtn, triedNote, goal, score, prompt, note, ring, pIcon, pText, help, pad, dpad, arrows, keys, hud, barFill, cue });
     }
     function paintHud(v) {
-      const h = game.hud(v, gw, L), intro = run.intro > 0;
+      const h = game.hud(v, gw, L), intro = run.intro > 0; if (run.practice) h.goal = w().trying;
       if (ui.goal.textContent !== h.goal) ui.goal.textContent = h.goal;
       if (direct) {
         ui.barFill.style.width=v.score+'%'; ui.bar.setAttribute('aria-valuenow',String(v.score));
@@ -679,20 +744,20 @@
       }
       const sc = `${v.score}${v.mult > 1 ? '  ×' + v.mult : ''}${hard ? '  · ' + w().hardTag : ''}`; if (ui.score.textContent !== sc) { ui.score.textContent = sc; ui.score.dataset.mult = String(v.mult); }
       ui.barFill.style.width = Math.round((v.progress || 0) * 100) + '%';
-      // tutorial: the keys of this trial pulse on the pad one after another (ghost input), with a 3-2-1
-      ui.help.hidden = !intro;
-      const ghost = intro ? game.ghost[Math.floor((3 - run.intro) / .45) % game.ghost.length] : null;
-      if (intro) ui.help.lastChild.textContent = String(Math.ceil(run.intro));
-      const p = run.result || intro ? '' : h.prompt, arrow = run.result ? '' : intro ? ghost : h.arrow, key = p + '|' + arrow + '|' + h.kind + '|' + !!h.now;
+      // the card: the keys of this trial pulse on the pad one after another (ghost input)
+      ui.help.hidden = !intro || !!run.asking; ui.d.dataset.card = String(intro);
+      const ghost = intro ? game.ghost[Math.floor(run.t / .6) % game.ghost.length] : null;
+      const p = run.result || intro ? '' : h.prompt, arrow = run.result ? '' : intro ? ghost : h.arrow, note = run.result || intro ? '' : h.note || '', lit = run.result || intro ? null : h.lit, key = p + '|' + arrow + '|' + h.kind + '|' + !!h.now + '|' + note + '|' + (lit || '');
       if (ui.promptKey !== key) {
         ui.promptKey = key; ui.pText.textContent = p; ui.prompt.dataset.kind = run.result || intro ? '' : h.kind; ui.prompt.dataset.arrow = ui.arrows[arrow] && !intro ? arrow : ''; ui.prompt.dataset.now = String(!!h.now && !intro);
-        for (const k of Object.keys(ui.keys)) { ui.keys[k].dataset.active = String(arrow === k); ui.keys[k].dataset.ghost = String(intro && arrow === k); }
+        ui.note.textContent = note;
+        for (const k of Object.keys(ui.keys)) { ui.keys[k].dataset.active = String(arrow === k || !!lit?.includes(k)); ui.keys[k].dataset.ghost = String(intro && arrow === k); }
       }
       const r = intro || run.result ? -1 : h.ring; ui.ring.style.display = r >= 0 ? '' : 'none'; if (r >= 0) ui.ring.style.transform = `translate(-50%,-50%) scale(${(1 + (1 - Math.min(1, r)) * .8).toFixed(3)})`;
     }
     async function endGame() {
       directInput?.clear();
-      const A = window.AdventureProgress, res = sim.result(A?.starsFor); run.result = res; run.overAt = run.t;
+      const A = window.AdventureProgress, res = sim.result(A?.starsFor), PL = window.League?.PLAY?.[res.missionId] && window.League, who = window.ringfighterGame?.store?.current?.()?.id; if (easy && !hard && PL && res.finished) { res.value = PL.cap(res.missionId, res.value); res.stars = A.starsFor(res.missionId, res.value); } run.result = res; run.overAt = run.t;
       for (const k of Object.keys(ui.keys)) ui.keys[k].dataset.pressed = 'false'; delete ui.dpad.dataset.dir;
       let saved = null;
       if (res.finished) {
@@ -710,10 +775,18 @@
       const box = el('div', 'story-result'), medal = el('p', 'story-medal', res.stars ? `${stars(res.stars)}  ${w().medal[res.stars]}` : w().none), sc = el('p', 'story-result-score', String(res.score)), detail = el('p', 'story-result-detail', direct ? game.detail(res, gw) : `${game.detail(res, gw)} · ${w().streak} ${res.streak}`);
       medal.dataset.medal = String(res.stars || 0);
       const bestLine = el('p', 'story-result-best', pb.isNew ? w().newBest : `${w().best} ${pb.best}`); bestLine.dataset.new = String(pb.isNew);
+      const left = !direct && gw.pass && res.stars < 3 ? el('p', 'story-result-need', marksText()[res.stars ? 1 : 0]) : null; if (left) left.dir = 'auto'; // what is still missing
       if (saved && !saved.ok) detail.textContent += ' · ' + w().saveErr + saved.error;
       const again = el('button', 'story-btn', w().again), next = el('button', 'story-btn story-btn-main', w().next); again.type = next.type = 'button';
-      again.onclick = () => restart(); next.onclick = () => finish({ skipped: false, mission: res, saved: run.saved, best: pb });
-      box.append(medal, sc, bestLine, detail); if (pb.unlocked && !direct) box.append(el('p', 'story-result-unlock', w().hardNew));
+      again.onclick = () => { easy = 0; restart(); }; next.onclick = () => finish({ skipped: false, mission: res, saved: run.saved, best: pb });
+      const told = PL?.report(res.missionId, res, res.stars > 0);
+      if (PL && !res.stars) { // Chapter 2: what happened, one thing to try, and the same game again; leaving is the small button
+        PL.tries.fail(res.missionId, who); res.failed = true; const level = PL.tries.level(res.missionId, who), t = o => o[lang()] || o.en; again.textContent = t(PL.TRY.again); again.classList.add('story-btn-main'); next.classList.remove('story-btn-main'); next.textContent = w().quit; next.onclick = () => finish({ skipped: true, quit: true });
+        box.append(medal, el('p', 'story-result-detail', told.what), el('p', 'story-result-detail story-result-tip', told.tip), again); if (level) { const b = el('button', 'story-btn', t(PL.TRY.easy)); b.type = 'button'; b.onclick = () => { easy = level; restart(false); }; box.append(b); }
+        box.append(next); ui.d.append(box); ui.result = box; again.focus({ preventScroll: true }); return;
+      }
+      PL?.tries.clear(res.missionId, who);
+      if (told) detail.textContent = told.what; box.append(medal, ...(left ? [left] : []), sc, bestLine, detail); if (pb.unlocked && !direct) box.append(el('p', 'story-result-unlock', w().hardNew));
       if (res.pay) box.append(el('p', 'story-result-pay', (gw.pay || '+{n}').replace('{n}', res.pay)));
       const end = game.say?.('end', res); if (end) box.append(said(end)); // the Coach's one-line reaction
       box.append(again); if (pb.gold && !hard && !direct) { const hb = el('button', 'story-btn story-btn-hard', w().hardGo); hb.type = 'button'; hb.onclick = () => restart(true); box.append(hb); }

@@ -576,6 +576,8 @@ const matchCrocBody=function(rig,donor){
      if(detached)return;detached=true;
      view.update=oldUpdate;view.dispose=oldDispose;
      graft.dispose();look.set(false);balance.apply(false);view.rourkeCombatVisual=null;
+     // three 2048 px pictures (48 MB decoded) are not kept on a phone for a bout that may never come again
+     if(window.GpuOnly?.small()&&doc===cached){cached=null;doc.scene.traverse(o=>{for(const v of Object.values(o.material||{}))if(v?.isTexture){v.dispose();v.image?.close?.();}});}
    }
    view.rourkeCombatVisual={mode:'hybrid-scutes',head:graft.head,triangles:graft.triangles,verticesUpdated:graft.dynamicVertices,detach:release};
    view.update=function(...args){

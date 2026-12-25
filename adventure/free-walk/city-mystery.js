@@ -329,6 +329,8 @@ function notebookPages(state, view, selected){
  return {ids,id,index,prev:index>0?ids[index-1]:null,next:index>=0&&index+1<ids.length?ids[index+1]:null,view:page};
 }
 const RADIUS=4.2;
+// The black wrap lies 5 m from where the walk back from the Docks begins, and that walk leads away from it: its button shows from there already.
+const reach=id=>id==='wrap'?7:RADIUS;
 function placeEvidence(town){
  const placed={};
  for(const [id,r] of Object.entries(rows)){
@@ -404,7 +406,12 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
  try{state=readState(root.localStorage.getItem(key));visitedOtto=root.localStorage.getItem(visitKey)==='1';}catch{/* storage unavailable */}
  // Historical trophy entries remain saved. Until a confirmed visit (or the
  // recorded story purchase), do not expose the accidentally collected pages.
- const visibleJournal=()=>ottoAccess(complete,visitedOtto)?state:{...state,found:state.found.filter(id=>!trophyTrail.has(id))};
+ const cityFound=()=>ottoAccess(complete,visitedOtto)?state.found:state.found.filter(id=>!trophyTrail.has(id));
+ // The clue book (adventure/casebook.js) adds what the story itself found, and says which clue is open, answered or crossed out.
+ const caseClues=()=>root.CaseBook?.mine?.(cityFound())||[];
+ const caseOf=id=>caseClues().find(c=>c.id===id)||null;
+ const rowOf=id=>own(rows,id)?rows[id]:caseOf(id);
+ const visibleJournal=()=>{const found=cityFound(),mine=caseClues().slice().sort((a,b)=>a.order-b.order).filter(c=>!found.includes(c.id)).map(c=>c.id);return {...state,found:[...found,...mine]};};
  const markOttoVisited=()=>{
   visitedOtto=true;
   try{root.localStorage.setItem(visitKey,'1');}catch{/* keep current visit available even without storage */}
@@ -426,7 +433,7 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
  const allowed=()=>!R.closed&&!R.busy&&!R.lost&&!R.cityMap&&!R.shopOpen&&!R.arcade?.active&&!R.arcade?.busy&&!R.maze?.active&&!R.maze?.pending&&!R.fairChoiceOpen&&!R.pavilionView&&!R.opts.arrivalReplay&&!R.launched;
  const panel=node('section','cm-panel');panel.dataset.cmPanel='';panel.dir='ltr';panel.tabIndex=-1;panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','cm-heading');
  const journal=button('',()=>openJournal(),'journal');journal.classList.add('cm-journal');journal.setAttribute('aria-label',tr(UI.journal));journal.dir='ltr';journal.hidden=true;
- const journalIcon=node('img','cm-journal-book'),journalCount=node('span','cm-journal-count','0');
+ const journalIcon=node('img','cm-journal-book'),journalCount=node('span','cm-journal-count','0'),journalWord=node('span','cm-journal-word',tr(UI.clues)),journalNote=node('p','cm-journal-note',' ');
  journalIcon.alt='';journalIcon.draggable=false;
  const brand=node('img','cm-brand-mark');brand.alt='';brand.setAttribute('aria-hidden','true');brand.src='./assets/brand/logo-square.svg?v=2026112304';brand.draggable=false;brand.hidden=true;
  R.d.append(brand);
@@ -442,8 +449,22 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
  };
  const hintHinge=()=>{if(animatable()&&allowed())fetch(journalArt('hinge'),{cache:'force-cache'}).catch(()=>{});};
  journal.addEventListener('pointerover',hintHinge,{once:true,passive:true});journal.addEventListener('focus',hintHinge,{once:true});
- journalIcon.setAttribute('aria-hidden','true');journalCount.setAttribute('aria-hidden','true');journal.append(journalIcon,journalCount);R.d.append(journal);
+ journalIcon.setAttribute('aria-hidden','true');journalCount.setAttribute('aria-hidden','true');journalWord.setAttribute('aria-hidden','true');journal.append(journalIcon,journalCount,journalWord);
+ journalNote.setAttribute('role','status');journalNote.hidden=true;R.d.append(journal,journalNote);
+ // A clue the story writes down by itself says so beside the book (from Chapter 2 on the Clues button does, casebook.js).
+ let fresh=null,freshAt=0;
  const near=button('',()=>{const id=nearest();if(id)inspect(id);},'inspect');near.classList.add('cm-near');near.hidden=true;R.d.append(near,panel);
+ // From Chapter 2 on the notebook's little picture gives way to the labelled Clues button, the same one as on the cards and the maps. It
+ // stays on the city map, and it opens the clue book over the paused street; the notebook itself is one tap further, inside the book.
+ const clueStreet=()=>!R.closed&&!R.busy&&!R.lost&&!R.shopOpen&&!R.arcade?.active&&!R.arcade?.busy&&!R.maze?.active&&!R.maze?.pending&&!R.fairChoiceOpen&&!R.pavilionView&&!R.opts.arrivalReplay&&!R.launched&&!root.DreamScenes?.playing&&(!mode||mode==='book');
+ const clueDock=root.CaseBook?.dock?.(R.d,{place:'city',show:()=>clueStreet()&&!!root.CaseBook.active(root.CaseBook.game()),open:o=>openBook(o)})||null;
+ function openBook({focus,onClose}={}){
+  if(mode||!clueStreet())return false;
+  pause();mode='book';R.mysteryOpen=true;
+  const done=()=>{if(mode!=='book')return;mode='';R.mysteryOpen=false;tick();onClose?.();};
+  if(root.CaseBook.open({focus,onClose:done,...(R.cityMap?{}:{notebook:()=>{done();openJournal();}})}))return true;
+  done();return false;
+ }
  const others=()=>[...R.d.children].filter(x=>x!==panel&&x!==near&&x.tagName!=='STYLE');
  let inertParts=[];
  function show(heading,view='case'){
@@ -455,18 +476,19 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
  }
  function close(){
   if(!mode)return;
+  if(mode==='book'){mode='';R.mysteryOpen=false;root.CaseBook.close();tick();return;}
   clearTimeout(opening);delete R.d.dataset.cmJournalOpening;panel.removeAttribute('data-cm-opening');panel.querySelector('.cm-book-opening-cover')?.remove();
   mode='';clearSwipe();panel.hidden=true;R.mysteryOpen=false;
   inertParts.forEach(([x,b])=>{x.inert=b;});inertParts=[];
-  tick();if(!journal.disabled)journal.focus({preventScroll:true});
+  tick();if(!journal.disabled)journal.focus({preventScroll:true});else if(clueDock&&!clueDock.el.hidden)clueDock.button.focus({preventScroll:true});
  }
  function active(id){return ready(id,state.found,complete,visitedOtto);}
  function nearest(){
   if(!allowed()||mode||!R.s)return null;
-  let id=null,dist=RADIUS;
+  let id=null,dist=Infinity;
   for(const [k,p] of Object.entries(locations)){
    const d=Math.hypot(R.s.x-p.x,R.s.z-p.z);
-   if(d<dist&&active(k)){id=k;dist=d;}
+   if(d<reach(k)&&d<dist&&active(k)){id=k;dist=d;}
   }
   return id;
  }
@@ -506,7 +528,7 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
  function openJournal(highlight){
   if(!allowed()||mode)return;
   const icon=journalIcon.getBoundingClientRect();
-  refresh();showJournal(highlight,{announce:false});
+  refresh();showJournal(highlight,{announce:false,...(!highlight&&root.CaseBook&&visibleJournal().found.length>1?{view:'index'}:{})});
   if(animatable()){
    const book=panel.getBoundingClientRect();
    const dx=icon.left+icon.width/2-book.left-book.width/2;
@@ -595,7 +617,7 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
  function showJournal(highlight,{view='clue',focus='',announce=!!highlight,turn=''}={}){
   panel.removeAttribute('data-cm-opening');
   const book=notebookPages(visibleJournal(),view,highlight||selectedClue);
-  selectedClue=book.id;
+  selectedClue=book.id;if(book.view==='clue')root.CaseBook?.seen?.(book.id);
   show(tr(UI.journal),book.view);
   if(book.view==='clue'&&book.id==='father_letter'){
    panel.dataset.cmFather='yes';
@@ -639,12 +661,13 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
    const hint=node('p','cm-book-text',tr(UI.theoryHint));hint.id='cm-theory-hint';
    field.oninput=()=>{save({type:'theory',text:field.value});};label.append(field);page.append(hint,label);
   } else if(book.view==='index'){
-   page.append(node('h3','',tr(UI.index)));
-   if(!book.ids.length)page.append(node('p','cm-book-text',tr(UI.empty)));
+   const cases=root.CaseBook,g=cases?.game?.();
+   if(cases&&g&&book.ids.length)cases.list(page,{g,found:cityFound(),lang:lang(),onPick:c=>showJournal(c.id,{focus:'page',announce:false}),onBoard:w=>{close();cases.board(w,{onDone:()=>openJournal()});}});
+   else if(!book.ids.length)page.append(node('p','cm-book-text',tr(UI.empty)));
    else{
     const list=node('ol','cm-book-contents');
     for(const id of book.ids){
-     const li=node('li',''),r=rows[id];
+     const li=node('li',''),r=rowOf(id);
      const open=button(tr(r.title),()=>showJournal(id,{focus:'page',announce:false}),'goto',id);
      if(id===book.id)open.setAttribute('aria-current','page');
      if(state.pins.includes(id)){
@@ -655,13 +678,16 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
     page.append(list);
    }
   } else if(book.view==='clue'){
-   const id=book.id,r=rows[id],actions=node('nav','cm-card-actions cm-book-controls');actions.setAttribute('aria-label',tr(UI.journal));page.dataset.cmClue=id;
-   const title=node('h3','',tr(r.title));title.tabIndex=-1;title.id='cm-clue-title';
+   const id=book.id,r=rowOf(id),mine=caseOf(id),actions=node('nav','cm-card-actions cm-book-controls');actions.setAttribute('aria-label',tr(UI.journal));page.dataset.cmClue=id;
+   const title=node('h3','',tr((mine||r).title));title.tabIndex=-1;title.id='cm-clue-title';
    panel.setAttribute('aria-labelledby','cm-heading cm-clue-title');
-   page.append(title,node('small','cm-book-kicker',tr(names[r.location])));
+   page.append(title,node('small','cm-book-kicker',tr(names[r.location])||tr(root.CaseBook?.UI.chapter).replace('{n}',String(r.chapter||1))));
+   if(mine){const chip=node('small','cb-chip cb-chip-'+mine.status,tr(root.CaseBook.STATUS[mine.status]));chip.dir='auto';page.lastChild.after(chip);if(mine.status==='solved')title.classList.add('cb-struck');}
    const visual=evidenceVisual(id);if(visual)page.append(visual);
    page.append(node('p','cm-book-text',tr(r.note)));
-   if(closedIds.has(id))page.append(node('p','cm-closed',tr(UI.resume)));
+   if(mine?.more)page.append(node('p','cm-book-text',tr(mine.more)));
+   if(mine?.proof||mine?.ask)page.append(node('p','cm-book-lead cb-said',tr(mine.status==='solved'?mine.proof:mine.ask)));
+   if(closedIds.has(id)&&!mine)page.append(node('p','cm-closed',tr(UI.resume)));
    if(r.next&&r.lead)page.append(node('p','cm-book-lead',tr(r.lead)));
    const pin=button(tr(state.pins.includes(id)?UI.unpin:UI.pin),()=>{
     save({type:'pin',id,on:!state.pins.includes(id)});showJournal(id,{focus:'pin',announce:false});
@@ -745,17 +771,24 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
   unbind();pinnedTown=town;
   if(!R.opts.arrivalReplay){
    const next=marketStoryClue(state,complete);
-   if(next!==state){state=next;save();}
+   if(next!==state){fresh=next.found.find(id=>!state.found.includes(id))||null;freshAt=0;state=next;save();}
   }
   locations=placeEvidence(town);if(Three)markerSet=exhibits(town,Three,locations);tick();
  }
  function tick(){
   const showable=allowed();
   journal.setAttribute('aria-label',tr(UI.journal));journal.title=tr(UI.journal);
-  const iconURL=journalArt('icon'),count=String(visibleJournal().found.reduce((n,id)=>n+Number(!retiredTrail.has(id)),0));if(journalIcon.getAttribute('src')!==iconURL)journalIcon.src=iconURL;if(journalCount.textContent!==count)journalCount.textContent=count;
-  if(showable){if(R.d.dataset.cmJournalActive!=='yes')R.d.dataset.cmJournalActive='yes';}
+  const iconURL=journalArt('icon'),count=String(caseClues().length||visibleJournal().found.reduce((n,id)=>n+Number(!retiredTrail.has(id)),0));if(journalIcon.getAttribute('src')!==iconURL)journalIcon.src=iconURL;if(journalCount.textContent!==count)journalCount.textContent=count;
+  const docked=!!root.CaseBook?.active?.(root.CaseBook.game());clueDock?.paint();
+  if(showable&&!docked){if(R.d.dataset.cmJournalActive!=='yes')R.d.dataset.cmJournalActive='yes';}
   else if(R.d.dataset.cmJournalActive)delete R.d.dataset.cmJournalActive;
-  brand.hidden=!showable;journal.hidden=!showable;journal.disabled=!showable;
+  brand.hidden=!showable;journal.hidden=!showable||docked;journal.disabled=!showable||docked;
+  journalWord.textContent=tr(UI.clues);
+  if(fresh&&showable&&!docked&&!mode){
+   if(!freshAt){freshAt=performance.now();journalNote.textContent=(root.CaseBook?tr(root.CaseBook.UI.gained):'{t}').replace('{t}',tr((caseOf(fresh)||rows[fresh]).title));journalNote.hidden=false;}
+   else if(performance.now()-freshAt>5000)fresh=null;
+  }
+  if(!fresh||!showable||docked||mode)journalNote.hidden=true;
   if(showable&&animatable())coverArt();
   const id=nearest();near.hidden=!id;
   if(id){near.dataset.cmInspect=id;near.textContent='◇ '+tr(rows[id].action);}else delete near.dataset.cmInspect;
@@ -763,7 +796,12 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
    const p=locations[k];o.visible=showable&&Math.hypot(R.s.x-p.x,R.s.z-p.z)<24&&active(k);
   }
  }
- return {tick,close,bind,unbind,openArrivalLetter,markOttoVisited,destroy(){unbind();delete R.d.dataset.cmJournalActive;brand.remove();journal.remove();near.remove();panel.remove();},isWaypoint(id,p){return Object.values(locations).some(q=>q.location===id&&Math.hypot(p.x-q.x,p.z-q.z)<.025);},has(id){return state.found.includes(id);},get anchors(){return {...locations};}};
+ return {tick,close,bind,unbind,openArrivalLetter,markOttoVisited,destroy(){unbind();delete R.d.dataset.cmJournalActive;brand.remove();journal.remove();journalNote.remove();clueDock?.destroy();near.remove();panel.remove();},isWaypoint(id,p){return Object.values(locations).some(q=>q.location===id&&Math.hypot(p.x-q.x,p.z-q.z)<.025);},has(id){return state.found.includes(id);},get anchors(){return {...locations};}};
 }
-const api={mount,rows,gates,ready,readState,placeEvidence,mergeState,notebookPages,marketStoryClue};root.CityMystery=api;if(typeof module==='object'&&module.exports)module.exports=api;
+// What the city notebook of a profile shows, for the clue book outside the walk: the same rule as cityFound() above.
+function storedFound(profile,complete){
+ const found=readState(root.localStorage.getItem('gotr.mystery.v2.'+profile)).found;
+ return ottoAccess(complete,root.localStorage.getItem('gotr.mystery.otto-visited.v1.'+profile)==='1')?found:found.filter(id=>!trophyTrail.has(id));
+}
+const api={mount,storedFound,rows,gates,ready,readState,placeEvidence,mergeState,notebookPages,marketStoryClue};root.CityMystery=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

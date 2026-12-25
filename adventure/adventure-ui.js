@@ -28,7 +28,10 @@
   function loadMap() {
     if (window.GlorylandMap) return Promise.resolve();
     if (loader) return loader;
-    loader = new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = MAP_SRC; s.onload = () => resolve(); s.onerror = () => { loader = null; reject(Error('map script')); }; document.head.append(s); });
+    loader = new Promise((resolve, reject) => {
+      const s = document.createElement('script'), fail = () => { clearTimeout(timer); loader = null; s.onload = s.onerror = null; reject(Error('map script')); }, timer = setTimeout(fail, 15000); // a request that never answers: say so, and let the next opening ask again
+      s.src = MAP_SRC; s.onload = () => { clearTimeout(timer); resolve(); }; s.onerror = fail; document.head.append(s);
+    });
     return loader;
   }
   const VIEW = { yaw: .24, pitch: .9 };
@@ -166,6 +169,7 @@
       navTools.append(caption,actions,next,back);
     }
     stage.append(status,pinsEl,marker,routeHint,tools);
+    if(!navigation)window.CaseBook?.dock?.(stage,{place:'map',show:()=>!stage.querySelector('.sf-beat')}); // over the street map the walk's own button stays
     if(navigation)stage.append(navTools);
     function setRouting(on){
       routing=on;stage.dataset.routing=on?'on':'off';routeB.setAttribute('aria-pressed',String(on));routeHint.hidden=!on;
@@ -755,7 +759,11 @@
         setTimeout(() => { if (alive) checkRoute(); }, 900);
         setTimeout(() => { if (alive) window.AdventureOldTown?.onOpen?.(ctx); }, 400);
       }
-    }).catch(() => { if(alive)status.textContent=w.failed; });
+    }).catch(error => {
+      if (!alive) return; console.warn('story map', error); status.textContent = w.failed;
+      // The result card and the Next button of a step wait for the map: without a map they come anyway.
+      if (!raf) { raf = -1; ctx.onReady?.({ route(){}, map: null, cam, select(){}, pins: () => [], story: ticket => alive && !!window.FreeWalk?.tickets?.().still(ticket) && !!window.AdventureOldTown?.start && (window.AdventureOldTown.start(ctx, ticket.step), true) }); }
+    });
     if(navigation){
       previewRoute=navigation.active||null;
       if(previewRoute?.story)selectedMission={id:previewRoute.id,step:previewRoute.step};

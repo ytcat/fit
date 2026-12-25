@@ -4,8 +4,9 @@ global.window = global;
 const A = require('../adventure-progress.js'), G = require('../glossary.js'), S = require('../adventure/story.js');
 // GOTR-0078: chapter 1 is "The Dream" (13 beats + side job A); the older chapter-1 missions are kept as legacy lines.
 const dream = [...A.dreamSteps, 'clean_gym'], legacy = ['first_stance', 'one_two_mitts', 'heavy_bag_van', 'bag_power', 'snoring_guard', 'teach_the_kid', 'roll_under_hook', 'rope_rhythm', 'morning_sparring'];
-const ids = [...dream, ...A.missions.filter(m => m.chapter === 2).map(m => m.id), 'king_hyena', ...legacy];
-assert.deepEqual([...S.order].sort(), [...dream, ...A.missions.filter(m => m.chapter === 2).map(m => m.id), 'king_hyena'].sort(), 'story beats cover every Dream step, every chapter 2 mission and King Hyena exactly once');
+const league = [...A.leagueEvents, ...A.missions.filter(m => m.chapter === 2 && m.id !== 'curb_footwork').map(m => m.id)];
+const ids = [...dream, ...league, 'king_hyena', ...legacy];
+assert.deepEqual([...S.order].sort(), [...dream, ...league, 'king_hyena'].sort(), 'story beats cover every Dream step, every chapter 2 mission and King Hyena exactly once');
 assert.deepEqual([...S.legacy].sort(), [...legacy].sort()); assert.ok(A.missions.filter(m => m.chapter === 1).every(m => S.order.includes(m.id) || S.legacy.includes(m.id)));
 assert.deepEqual(S.beats.map(b => b.n), [1, 2, 3, 4, 5, 1, 2, 3, 4, 5]);
 assert.equal(S.beatOf('first_brick'), 1); assert.equal(S.beatOf('brick'), 5); assert.equal(S.beatOf('kids_skateboard'), 2);

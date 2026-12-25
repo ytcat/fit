@@ -54,7 +54,7 @@ for (const e of eyes) assert.ok(e.position.y + 1.84 > restTop - .01, 'the eyes s
 // teeth along the closed jaw, the upper row hanging over the lower jaw; the lower teeth ride on the jaw hinge
 const upper = c.joints.head.children.find(o => o.name === 'Rourke: upper teeth'), hinge = c.castMouth.lower, lowerT = hinge.children.find(o => o.name === 'Rourke: lower teeth');
 assert.ok(upper && upper.visible && lowerT && lowerT.visible, 'teeth show with the mouth closed');
-assert.ok(upper.geometry.attributes.position.count / 3 / 36 > 30, 'a full row of teeth: ' + Math.round(upper.geometry.attributes.position.count / 108));
+assert.ok((upper.geometry.index || upper.geometry.attributes.position).count / 3 / 36 > 30, 'a full row of teeth: ' + Math.round((upper.geometry.index || upper.geometry.attributes.position).count / 108));
 // the jaw morph on anatomy channel 12 (and nothing else of the lion's face left on the head)
 { const M = c.skin.geometry.attributes.avatarMuscle; let jawN = 0, down = 0, other = 0;
   for (let i = 0; i < M.count; i++) { if (P.getY(i) < 1.72) continue; const d = Math.hypot(M.getX(i), M.getY(i), M.getZ(i)); if (M.getW(i) === 12 && M.getY(i) < -1e-4) { jawN++; down += M.getY(i); } else if (d > 1e-5 && M.getW(i) !== 12) other++; }

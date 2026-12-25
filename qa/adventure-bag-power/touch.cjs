@@ -15,7 +15,7 @@ const {CareerStore}=require('../../career-progress.js');
    await store.withWrite(()=>store.create('Disposable bag touch QA'));
    const actions=[
     ...['dream_arrival','dream_gym_talk','first_brick'].map(step=>({adventure:'story',step,...(step==='first_brick'?{outcome:'lost'}:{})})),
-    {adventure:'gym-delivery',pairs:12,play:1},
+    {adventure:'gym-delivery',pairs:6,play:1},
     {adventure:'mission',missionId:'night_shadow',measured:{combos:26}}
    ];
    for(const a of actions)assert.equal((await store.actionAsync({type:'adventure',...a})).ok,true,JSON.stringify(a));

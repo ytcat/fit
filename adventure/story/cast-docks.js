@@ -17,7 +17,7 @@
   const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
   const smooth = t => { t = clamp(t); return t * t * (3 - 2 * t); }, bell = (v, c, r) => Math.exp(-(((v - c) / r) ** 2));
   const band = (v, a, b, e = .02) => smooth((v - a) / e) * (1 - smooth((v - b) / e));
-  const lin = hex => new THREE.Color(hex).convertSRGBToLinear();
+  const LIN = new Map(), lin = hex => { let c = LIN.get(hex); if (!c) LIN.set(hex, c = new THREE.Color(hex).convertSRGBToLinear()); return c.clone(); };
   const HEAD_Y = 1.84, HS = .9;
   const SWAP = ['position', 'normal', 'color', 'avatarMuscle', 'avatarMuscleNormal', 'avatarDefinition', 'avatarDefinitionNormal', 'avatarMass'];
   const use = (g, s) => { for (const k of SWAP) if (s[k]) g.setAttribute(k, s[k]); };
@@ -195,6 +195,7 @@
     for (let i = 0; i < n; i++) { if (!inR[i] || rep[i] !== i) continue; const t = fixed[i] ? th[i] : T[i], z = fixed[i] ? zz[i] : Zs[i], R = fixed[i] ? rho[i] : env(t, z); out[i * 3] = Math.sin(t) * R * HS; out[i * 3 + 1] = (YA + Math.cos(t) * R) * HS + HEAD_Y; out[i * 3 + 2] = z * HS; }
     for (let i = 0; i < n; i++) { const j = rep[i]; if (inR[j] && !fixed[j]) P.setXYZ(i, out[j * 3], out[j * 3 + 1], out[j * 3 + 2]); }
     // a few triangles of the lion's folded sockets still face into the snout once laid on the envelope: turn them outward
+    g.setIndex(g.index.clone()); // the fighters of a species share one list of triangles: his turned ones are his own
     let turned = 0; const ix = g.index.array, A = V(), B = V(), Cc = V(), N = V();
     for (let t = 0; t < ix.length; t += 3) {
       if (!inR[rep[ix[t]]] || !inR[rep[ix[t + 1]]] || !inR[rep[ix[t + 2]]]) continue;
@@ -468,7 +469,7 @@
     id: 'rourke', fur: '#3d4a24', light: '#d9d09a', talkGain: .65,
     build: { torso: .09, depth: .08, belly: .05, bellyY: 1.2, bellyH: .2, chest: -.022, arm: .12, leg: .1, neck: .7, hips: .03, back: .025, traps: .06 }, // the lion fighter's body, a few percent heavier than Fang
     headForm,
-    sculpt(rig) {
+    *sculptSteps(rig) {
       const g = rig.skin.geometry; reshapeLocal(g, p => bulk(p, ROURKE.build));
       // the lion's muscle definition carries its own face (displacement, cavity shading): none on the crocodile's head
       { const D = g.attributes.avatarDefinition, DN = g.attributes.avatarDefinitionNormal, MA = g.attributes.avatarMass, P = g.attributes.position;
@@ -476,15 +477,15 @@
           for (let c = 0; c < 3; c++) { if (D) D.array[i * 4 + c] = Math.round(D.array[i * 4 + c] * k); if (DN) DN.array[i * 4 + c] = Math.round(DN.array[i * 4 + c] * k); if (MA) MA.array[i * 3 + c] = Math.round(MA.array[i * 3 + c] * k); }
           if (DN) DN.array[i * 4 + 3] = Math.round(DN.array[i * 4 + 3] * k); }
         for (const a of [D, DN, MA]) if (a) a.needsUpdate = true; }
-      rig.castUnfolded = unfold(g);
+      yield; rig.castUnfolded = unfold(g); yield;
       // where the lion's eye pits were filled the skin is crumpled: relax it, then iron the whole face and skull (no shrinking)
       iron(g, p => { if (p.y < 1.72) return 0; const [hx, hy, hz] = hc(p), ax = Math.abs(hx); return band(hz, .15, .44, .04) * band(hy, .07, .25, .03) * band(ax, .015, .175, .02); }, 6, true);
       iron(g, p => { if (p.y < 1.72) return 0; const [hx, hy, hz] = hc(p); return Math.max(smooth((hz - .1) / .06) * smooth((hy + .06) / .04) * (1 - .5 * bell(Math.abs(hx), .1, .03) * bell(hz, .12, .04)), .6 * smooth((hy - .02) / .06) * smooth((.08 - hz) / .06)); }, 60);
-      scaleSkin(rig);
+      yield; scaleSkin(rig); yield;
       // the lion's own mouth morph (anatomy channel 12 over its short muzzle) would sag the snout top in speech: cleared on the head
       { const M = g.attributes.avatarMuscle, MN = g.attributes.avatarMuscleNormal, P = g.attributes.position; if (M) for (let i = 0; i < P.count; i++) if (P.getY(i) > 1.7) { M.setXYZ(i, 0, 0, 0); if (MN) MN.setXYZ(i, 0, 0, 0); } }
       rig.castJawVerts = jaw(rig, { from: .02, to: ZT, ramp: .1, back: -.06, width: .26, hinge: [.075, -.02], angle: .2, depth: .012, depthZ: .006, band: .006, throat: .12, lips: '#4a4a26', inner: '#7a3a34' });
-      rig.castBase = dress(g, rourkeClothes(rig), { relax: 22 }); use(g, rig.castBase); gloss(rig, rig.castGlossOf, .42);
+      rig.castBase = yield* SC.dressSteps(g, rourkeClothes(rig), { relax: 22 }); use(g, rig.castBase); gloss(rig, rig.castGlossOf, .42);
       rig.castWear = 'work';
     },
     face(rig) {

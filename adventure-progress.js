@@ -19,13 +19,14 @@
  ]);
  const bosses=freeze([
   {id:'brick',chapter:1,entry:5,names:L('Brick, the gym bully','בריק, הבריון של האולם','Брик, задира зала')},
-  {id:'king_hyena',chapter:2,entry:12,names:L('King Hyena','מלך הצבועים','Король гиен')},
+  {id:'king_hyena',chapter:2,entry:5,names:L('King Hyena','מלך הצבועים','Король гиен')},
   {id:'iron_bull',chapter:3,entry:20,names:L('The Iron Bull','שור הברזל','Железный бык')},
   {id:'onyx',chapter:4,entry:30,names:L('Onyx, city champion','אוניקס, אלוף העיר','Оникс, чемпион города')},
   {id:'blaze',chapter:5,entry:40,names:L('Blaze, world champion','בלייז, אלוף העולם','Блейз, чемпион мира')}
  ]);
  // M(id, chapter, place, type, stat (training only), metric, [1,2,3 star thresholds], titles EN/HE/RU)
  const M=(id,chapter,place,type,stat,metric,t,en,he,ru)=>({id,chapter,place,type,stat,metric,thresholds:t,titles:L(en,he,ru)});
+ // A changed scale must keep saved results valid: only the first threshold got easier (whistle_chase 40 -> 60, nico_name 9 -> 18, rooftop_callout 3 -> 2), or the old scale is in LEGACY below (clean_hands).
  const missions=freeze([
   M('first_stance',1,'home_gym','training','stamina','guards',[1,2,3],'First stance','עמידת פתיחה','Первая стойка'),
   M('one_two_mitts',1,'home_gym','training','speed','cleanHits',[8,14,20],'One-two on the mitts','ימין-שמאל על הכפות','Двойка на лапах'),
@@ -47,13 +48,16 @@
   M('morning_prep',1,'home_gym','training','speed','combos',[6,11,17],'Morning warm-up','חימום בוקר','Утренняя разминка'),
   M('curb_footwork',2,'street_fight','training','speed','marks',[5,8,12],'Curb footwork','עבודת רגליים על המדרכה','Работа ног у бордюра'),
   M('rooftop_balloons',2,'street_fight','funny',null,'dodges',[6,9,12],'Rooftop water balloons','בלוני מים מהגג','Водяные шарики с крыши'),
-  M('whistle_chase',2,'street_fight','funny',null,'secondsToFinish',[40,30,20],"The coach's whistle",'משרוקית המאמן','Свисток тренера'),
+  M('whistle_chase',2,'street_fight','funny',null,'secondsToFinish',[60,30,20],"The coach's whistle",'משרוקית המאמן','Свисток тренера'),
   M('kids_skateboard',2,'street_fight','help',null,'bodyHits',[3,6,9],"The kid's skateboard",'הסקייטבורד של הילד','Скейтборд мальчишки'),
   M('grandma_groceries',2,'street_fight','help',null,'dodges',[4,8,12],"Grandma's groceries",'הקניות של סבתא','Продукты бабушки'),
   M('influencer_challenge',2,'street_fight','funny',null,'landed',[20,30,40],'The show-off influencer','המשפיען המתנשא','Хвастливый блогер'),
-  M('clean_hands',2,'street_fight','training','stamina','hitsTaken',[4,2,0],'Clean hands','ידיים נקיות','Чистые руки'),
+  M('clean_hands',2,'street_fight','training','stamina','hitsTaken',[10,5,2],'Clean hands','ידיים נקיות','Чистые руки'),
   M('crowd_circle',2,'street_fight','event',null,'wins',[1,2,3],'Crowd circle','מעגל הקהל','Круг зрителей'),
-  M('rooftop_callout',2,'street_fight','event',null,'landed',[3,4,5],'Rooftop callout','אתגר על הגג','Вызов с крыши')
+  M('rooftop_callout',2,'street_fight','event',null,'landed',[2,4,5],'Rooftop callout','אתגר על הגג','Вызов с крыши'),
+  // Chapter 2 "Junior League": the drill that teaches King Hyena's tell, and the side story of Nico's lost parcels.
+  M('laugh_drill',2,'home_gym','training','power','combos',[6,10,15],'Learning the laugh','ללמוד את הצחוק','Урок смеха'),
+  M('nico_name',2,'street_fight','help',null,'mistakes',[18,5,2],"Nico's name",'השם של ניקו','Имя Нико')
  ]);
  // GOTR-0055: each side zone is an optional bonus attached to a chapter; it shows once that chapter is reached. Data only: no rules, no saved state.
  const sideZones=freeze([{id:'fort',chapter:1},{id:'fair',chapter:2},{id:'cove',chapter:3},{id:'tech',chapter:4}]);
@@ -64,7 +68,36 @@
  const legacyDreamSteps=Object.freeze(['dream_arrival','dream_gym_talk','first_brick','night_shadow','night_bag','dream_apology','market_robber','buy_heavy_bag','bag_drill','fight_prep','docks_fight','advanced_training','brick']);
  const fairSequence=Object.freeze(['fair_kai','fair_back_gym','morning_prep']);
  const dreamSteps=Object.freeze([...legacyDreamSteps.slice(0,-1),...fairSequence,'brick']);
- const storyEvents=Object.freeze(['dream_arrival','dream_gym_talk','first_brick','dream_apology','market_robber','buy_heavy_bag','docks_fight','fair_kai','fair_back_gym']);
+ const dreamEvents=Object.freeze(['dream_arrival','dream_gym_talk','first_brick','dream_apology','market_robber','buy_heavy_bag','docks_fight','fair_kai','fair_back_gym']);
+ // Chapter 2 "Junior League": its story events live in their own optional record, adventure.league { done, raccoon }, written the first time one
+ // is finished, so a save that has not started the chapter still opens in an older build. raccoon = the one choice of the chapter: 'freed'
+ // (his tip about the King) or 'handed' (the stalls' reward). Neither locks anything. Inserted steps count as finished in a save that is
+ // already past them (leaguePast: any of the listed later results).
+ const leagueEvents=Object.freeze(['league_form','league_kit','fang_form']);
+ const leaguePast=freeze({league_form:['curb_footwork','clean_hands','kids_skateboard','rooftop_balloons','whistle_chase','grandma_groceries','crowd_circle'],league_kit:['kids_skateboard','rooftop_balloons','whistle_chase','grandma_groceries','crowd_circle'],fang_form:['laugh_drill'],laugh_drill:[]});
+ const leagueBefore=freeze({league_form:null,league_kit:'clean_hands',fang_form:'crowd_circle'});
+ const leagueChoices=freeze(['freed','handed']);
+// The clue board (adventure/casebook.js): 'stamp' closes the case of the chapter, 'friday' opens it again after League night. In this order.
+const leagueCase=freeze(['stamp','friday']);
+ const storyEvents=Object.freeze([...dreamEvents,...leagueEvents]);
+ function leagueDone(g,id){const a=adv(g);if(!a||!(id in leaguePast))return false;return !!a.league?.done?.includes(id)||(a.missions?.[id]?.stars||0)>0||bossWon(g,'king_hyena')||leaguePast[id].some(x=>(a.missions?.[x]?.stars||0)>0);}
+ const raccoonChoice=g=>adv(g)?.league?.raccoon||null;
+ function recordLeague(g,step,outcome,free=false){
+  if(!adv(g))g.adventure=fresh();const a=g.adventure,L0=()=>a.league||(a.league={done:[]});
+  if(!chapterOpen(g,2,free))fail('This chapter is not open yet.');
+  if(step==='raccoon_choice'){
+   if(!leagueChoices.includes(outcome))fail('Choose what to do with the raccoon.');if(!free&&!((a.missions?.grandma_groceries?.stars||0)>0))fail('Win the bet first.');
+   const first=!a.league?.raccoon;if(first)L0().raccoon=outcome;return {step,first,raccoon:a.league.raccoon};
+  }
+  if(step==='league_case'){
+   const i=leagueCase.indexOf(outcome);if(i<0)fail('Unknown answer.');if(!free&&!(leagueDone(g,'fang_form')&&(i===0||bossWon(g,'king_hyena')&&a.league?.case?.includes('stamp'))))fail('Find the clues first.');
+   const first=!a.league?.case?.includes(outcome);if(first){const l=L0();l.case=leagueCase.filter(k=>k===outcome||l.case?.includes(k));}return {step,first,case:[...a.league.case]};
+  }
+  if(!leagueEvents.includes(step))fail('Unknown story step.');const need=leagueBefore[step];
+  if(!free&&need&&!((a.missions?.[need]?.stars||0)>0))fail('Finish the step before this one first.');
+  if(step==='fang_form'&&outcome!=='won')fail('Win the fight to finish this step.');
+  const first=!a.league?.done.includes(step);if(first)L0().done.push(step);return {step,first,done:[...a.league.done]};
+ }
  // Old chapter-1 step (GOTR-0069 list) -> the new beat it is equivalent to. A save that finished an old step keeps every new beat up
  // to and including that one (the old list was played in order too). Old side step rope_rhythm and the unplayable first_stance map to nothing.
  const legacyBeat=Object.freeze({one_two_mitts:1,heavy_bag_van:2,bag_power:4,snoring_guard:5,teach_the_kid:8,roll_under_hook:9,morning_sparring:10,brick:12});
@@ -87,8 +120,8 @@
  // GOTR-0112 (v1.87): these trainings became coach-called combos (metric 'combos'). Saves from v1.86 and earlier keep the
  // result measured the old way (landed / powerMarks / dodges / combos), with these thresholds: such a record stays valid and
  // its stars are kept until a new play earns at least as many.
- const LEGACY=Object.freeze({night_shadow:[20,35,50],night_bag:[1,3,5],fight_prep:[4,7,10],advanced_training:[1,2,3]});
- const legacyStars=(missionId,value)=>LEGACY[missionId]&&bound(value)?LEGACY[missionId].reduce((n,t)=>n+(value>=t?1:0),0):-1;
+ const LEGACY=Object.freeze({night_shadow:[20,35,50],night_bag:[1,3,5],fight_prep:[4,7,10],advanced_training:[1,2,3],clean_hands:[4,2,0]});
+ const legacyStars=(missionId,value)=>LEGACY[missionId]&&bound(value)?LEGACY[missionId].reduce((n,t)=>n+((metrics[missionOf(missionId).metric].lower?value<=t:value>=t)?1:0),0):-1;
  const better=(m,a,b)=>metrics[m.metric].lower?a<b:a>b;
  const adv=g=>g?.adventure||null;
  const stars=g=>Object.values(adv(g)?.missions||{}).reduce((n,r)=>n+r.stars,0);
@@ -102,7 +135,9 @@
  const bossWon=(g,id)=>(adv(g)?.bosses?.[id]?.wins||0)>0;
  const chapterOpen=(g,n,free=freeMode())=>!!chapterOf(n)&&(free||n===1||bossWon(g,chapterOf(n-1).boss));
  const storyRematchReady=g=>(adv(g)?.missions?.morning_prep?.stars||0)>0&&['fair_kai','fair_back_gym'].every(id=>adv(g)?.story?.done?.includes(id))&&dreamDone(g,'advanced_training');
- const bossEntryMet=(g,b)=>level(g)>=b.entry||(b.id==='brick'&&storyRematchReady(g));
+ // League night: whoever finished every main step of Chapter 2 may fight the King, also with one star in each (14 stars, one short of his entry level since Vix's test is a single step).
+ const leagueNightReady=g=>['clean_hands','kids_skateboard','rooftop_balloons','whistle_chase','grandma_groceries','crowd_circle','laugh_drill'].every(id=>(adv(g)?.missions?.[id]?.stars||0)>0);
+ const bossEntryMet=(g,b)=>level(g)>=b.entry||(b.id==='brick'&&storyRematchReady(g))||(b.id==='king_hyena'&&leagueNightReady(g));
  function canChallenge(g,bossId,free=freeMode()){const b=bossOf(bossId);return !!b&&(free||bossEntryMet(g,b));}
  // Estimated win chance (%) against an opponent level: 50 at equal level, +7 per level above (max +5 levels = 85), -5 per level below (floor 5).
  function chanceVs(fighterLevel,opponentLevel){const d=fighterLevel-opponentLevel;const pct=d>=0?50+7*Math.min(d,rules.maxEdgeLevels):50+5*Math.max(d,-9);return Math.round(Math.max(5,Math.min(85,pct)));}
@@ -153,17 +188,19 @@
   return {bossId,won,wins:r.wins,losses:r.losses,nextChapterOpen:b.chapter<5&&bossWon(g,bossId)};
  }
  // Is a Dream beat finished? (story.done for events and migrated beats, stars for mission beats, a win for the boss beat)
- function dreamDone(g,id){const a=adv(g);if(!a)return false;if(a.story?.done?.includes(id))return true;if(id==='brick')return bossWon(g,id);if(fairSequence.includes(id)&&bossWon(g,'brick'))return true;if(id==='first_brick')return !!a.story?.firstBrick;return (a.missions?.[id]?.stars||0)>0;}
+ function dreamDone(g,id){const a=adv(g);if(!a)return false;if(id in leaguePast)return leagueDone(g,id);if(a.story?.done?.includes(id))return true;if(id==='brick')return bossWon(g,id);if(fairSequence.includes(id)&&bossWon(g,'brick'))return true;if(id==='first_brick')return !!a.story?.firstBrick;return (a.missions?.[id]?.stars||0)>0;}
  // Existing saves with real recorded progress beyond Brick keep their place without receiving a synthetic cleaning star or wage.
  const firstBout=dreamSteps.indexOf('first_brick'), stepsAfterGym=dreamSteps.slice(firstBout+1);
  const gymShiftGrandfathered=g=>stepsAfterGym.some(id=>dreamDone(g,id));
  const gymShiftPending=g=>dreamDone(g,'first_brick')&&!dreamDone(g,'clean_gym')&&!gymShiftGrandfathered(g);
  const blockedByGymShift=(g,id)=>gymShiftPending(g)&&stepsAfterGym.includes(id);
  // Can this story event be recorded now? It must be a known event and the beat before it must be finished (any order in the development build).
- function storyReady(g,step,free=false){const i=dreamSteps.indexOf(step);if(!storyEvents.includes(step))fail('Unknown story step.');if(blockedByGymShift(g,step))fail('Finish cleaning the gym first.');if(!free&&i>0&&!dreamDone(g,dreamSteps[i-1]))fail('Finish the step before this one first.');return true;}
+ function storyReady(g,step,free=false){if(leagueEvents.includes(step)||step==='raccoon_choice'||step==='league_case')return true; // checked by recordLeague
+  const i=dreamSteps.indexOf(step);if(!storyEvents.includes(step))fail('Unknown story step.');if(blockedByGymShift(g,step))fail('Finish cleaning the gym first.');if(!free&&i>0&&!dreamDone(g,dreamSteps[i-1]))fail('Finish the step before this one first.');return true;}
  // Records a finished story event. first_brick keeps the FIRST outcome ('lost' | 'won'): a loss advances the story too. The two
  // street fights must be won (the caller pays their reward); the purchase is charged by the caller (game-domain.js).
  function recordStory(g,step,outcome,free=false){
+  if(leagueEvents.includes(step)||step==='raccoon_choice'||step==='league_case')return recordLeague(g,step,outcome,free);
   if(!adv(g))g.adventure=fresh();migrate(g.adventure);storyReady(g,step,free);const st=g.adventure.story;
   if(step==='first_brick'){if(!['lost','won'].includes(outcome))fail('Invalid fight result.');if(!st.firstBrick)st.firstBrick=outcome;}
   if(['market_robber','docks_fight'].includes(step)&&outcome!=='won')fail('Win the fight to finish this step.');
@@ -178,7 +215,8 @@
  function validate(a){
   if(a?.version!==1)fail('Incompatible adventure version.');
   migrate(a);rescale(a);
-  if(!object(a,['version','missions','bosses','story'])||!object(a.story,['done','firstBrick'])||!Array.isArray(a.story.done)||new Set(a.story.done).size!==a.story.done.length||a.story.done.some(id=>!dreamSteps.includes(id)||id==='brick')||!(a.story.firstBrick===undefined||['lost','won'].includes(a.story.firstBrick))||a.story.done.includes('first_brick')&&!a.story.firstBrick||!object(a.missions,missions.map(m=>m.id))||!object(a.bosses,bosses.map(b=>b.id)))fail('Invalid adventure progress.');
+  if(a.league!==undefined&&(!object(a.league,['done','raccoon','case'])||a.league.case!==undefined&&(!Array.isArray(a.league.case)||new Set(a.league.case).size!==a.league.case.length||a.league.case.some(id=>!leagueCase.includes(id)))||!Array.isArray(a.league.done)||new Set(a.league.done).size!==a.league.done.length||a.league.done.some(id=>!leagueEvents.includes(id))||a.league.raccoon!==undefined&&!leagueChoices.includes(a.league.raccoon)))fail('Invalid league progress.');
+  if(!object(a,['version','missions','bosses','story','league'])||!object(a.story,['done','firstBrick'])||!Array.isArray(a.story.done)||new Set(a.story.done).size!==a.story.done.length||a.story.done.some(id=>!dreamSteps.includes(id)||id==='brick')||!(a.story.firstBrick===undefined||['lost','won'].includes(a.story.firstBrick))||a.story.done.includes('first_brick')&&!a.story.firstBrick||!object(a.missions,missions.map(m=>m.id))||!object(a.bosses,bosses.map(b=>b.id)))fail('Invalid adventure progress.');
   for(const [id,r] of Object.entries(a.missions)){
    if(!object(r,['stars','value','plays'])||!Number.isSafeInteger(r.plays)||r.plays<1||r.plays>1e6||!bound(r.value)||r.value!==round1(r.value)||!Number.isSafeInteger(r.stars)||r.stars<1||r.stars>3||starsFor(id,r.value)!==r.stars&&legacyStars(id,r.value)!==r.stars)fail('Mission stars do not match the recorded result.');}
   const g={adventure:a};
@@ -194,6 +232,6 @@
   if(a.adventure==='story')return recordStory(g,a.step,a.outcome,free); // development build: any order (owner's dev skip)
   fail('Unknown adventure action.');
  }
- const api={sideZones,rules,stats,metrics,chapters,bosses,missions,opponentBase,fresh,validate,action,starsFor,stars,statPoints,level,chapterOpen,canChallenge,storyRematchReady,chance,chanceVs,bossEdge,fightEdge,opponent,levelFromScore,fighterScore,compare,summary,recordMission,recordBoss,bossWon,freeMode,dreamSteps,storyEvents,legacyBeat,migrate,dreamDone,gymShiftGrandfathered,gymShiftPending,blockedByGymShift,storyReady,recordStory};
+ const api={sideZones,rules,stats,metrics,chapters,bosses,missions,opponentBase,fresh,validate,action,starsFor,stars,statPoints,level,chapterOpen,canChallenge,storyRematchReady,leagueNightReady,chance,chanceVs,bossEdge,fightEdge,opponent,levelFromScore,fighterScore,compare,summary,recordMission,recordBoss,bossWon,freeMode,dreamSteps,storyEvents,leagueEvents,leagueDone,raccoonChoice,legacyBeat,migrate,dreamDone,gymShiftGrandfathered,gymShiftPending,blockedByGymShift,storyReady,recordStory};
  if(typeof module!=='undefined')module.exports=api;else window.AdventureProgress=api;
 })();

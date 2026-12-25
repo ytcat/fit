@@ -37,7 +37,7 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
       await store.withWrite(()=>store.create('Disposable Market ringless QA'));
       for(const step of ['dream_arrival','dream_gym_talk','first_brick','clean_gym','night_shadow','night_bag','dream_apology']){
         const mission=A.missions.find(m=>m.id===step);
-        const req=step==='clean_gym'?{adventure:'gym-delivery',pairs:12,play:1}:mission?{adventure:'mission',missionId:step,measured:{[mission.metric]:mission.thresholds[0]}}:{adventure:'story',step,...(step==='first_brick'?{outcome:'lost'}:{})};
+        const req=step==='clean_gym'?{adventure:'gym-delivery',pairs:6,play:1}:mission?{adventure:'mission',missionId:step,measured:{[mission.metric]:mission.thresholds[0]}}:{adventure:'story',step,...(step==='first_brick'?{outcome:'lost'}:{})};
         const result=await store.actionAsync({type:'adventure',...req});
         assert.ok(result.ok,step+': '+result.error);
       }

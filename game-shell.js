@@ -235,7 +235,8 @@
   // A fresh tab still starts on Home. A browser recovery during a map or
   // cinema handoff may resume the same tab and same player once, with no writes
   // to story progression or wallet and without recreating the expensive map.
-  const repair=window.gotrBoot?.recover?.(current()?.id);
+  // game-life.js: the page may have died in the middle of play (iOS ends pages without a word); then the player goes back there.
+  const life=window.GameLife?.start?.(), saved=window.gotrBoot?.recover?.(current()?.id), repair=life&&(!life.auto||window.StoryFlow?.chapterOpen?.(game(),2))?null:saved;
   if(repair){
    const pid=current().id, F=window.FreeWalk, bus=repair==='arrival'&&window.AdventureProgress?.dreamDone(game(),'dream_arrival');
    const runRepair=async()=>{
@@ -268,6 +269,9 @@
    };
    window.GameModes?.paint();
    void runRepair().then(ok=>{if(!ok)keepAdventure();window.gotrBoot?.done();});
+  }else if(life?.auto){
+   window.GameModes?.paint();
+   void window.GameLife.resume().then(ok=>{if(!ok)window.GameMainMenu?.show();window.gotrBoot?.done();});
   }else{
    window.GameMainMenu?.show();
    window.GameModes?.paint();window.gotrBoot?.done();

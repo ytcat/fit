@@ -44,7 +44,7 @@
    const c=document.createElement('canvas');c.width=1024;c.height=512;const x=c.getContext('2d'),motto={en:'TRAIN  •  MOVE  •  BOX',he:'להתאמן  •  לזוז  •  להתאגרף',ru:'ТРЕНИРУЙСЯ  •  ДВИГАЙСЯ  •  БОКСИРУЙ'};
    const paint=lang=>{x.clearRect(0,0,1024,512);x.textAlign='center';x.direction=lang==='he'?'rtl':'ltr';x.fillStyle='rgba(205,220,231,.18)';x.font='900 112px sans-serif';x.fillText('GLORY OF THE RING',512,245,920);x.font='600 30px sans-serif';x.fillText(motto[lang]||motto.en,512,305,920);};
    let shown=window.app?.lang||'en';paint(shown);const tex=new THREE.CanvasTexture(c);
-   relabels.push(lang=>{if(lang===shown)return;shown=lang;paint(lang);tex.needsUpdate=true;});
+   const again=lang=>{if(lang===shown)return;shown=lang;paint(lang);tex.needsUpdate=true;};relabels.push(again);root.userData.offLanguage=()=>{const i=relabels.indexOf(again);if(i>=0)relabels.splice(i,1);};
    const print=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,opacity:.8});const label=mesh(root,new THREE.PlaneGeometry(1.9,.95),print,V(0,.004,0));label.rotation.x=-Math.PI/2;label.castShadow=false;label.name='Printed canvas mark';
   },
   heavy(root){

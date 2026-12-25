@@ -12,12 +12,12 @@
  const normalFrame='(bindMatrixInverse*vec4(qrotate(coachQ,(bindMatrix*vec4(normal,0.0)).xyz),0.0)).xyz';
  const api={normalFrameShader:normalFrame,
   install(mesh,coach,body){
-   const p=mesh.geometry.attributes.position,mask=[];
-   for(let i=0;i<p.count;i++){
+   const p=mesh.geometry.attributes.position,known=mesh.geometry.attributes.avatarAxilla,mask=known?null:new Float32Array(p.count); // known: a shared rest skin (LionCoach.buildSkin)
+   if(body&&!known)for(let i=0;i<p.count;i++){
     const x=Math.abs(p.getX(i)),y=p.getY(i);
-    mask.push(body?smooth((x-.18)/.07)*(1-smooth((x-.44)/.10))*smooth((y-1.34)/.09)*(1-smooth((y-1.67)/.10)):0);
+    mask[i]=smooth((x-.18)/.07)*(1-smooth((x-.44)/.10))*smooth((y-1.34)/.09)*(1-smooth((y-1.67)/.10));
    }
-   mesh.geometry.setAttribute('avatarAxilla',new THREE.Float32BufferAttribute(mask,1));
+   if(!known)mesh.geometry.setAttribute('avatarAxilla',new THREE.BufferAttribute(mask,1));
    if(!coach.surfaceUniforms)coach.surfaceUniforms={dent:{value:new THREE.Vector4()},dentNormal:{value:V(0,0,1)},fur:{value:coach.bones.map(()=>V())}};
    for(const material of [mesh.material,mesh.customDepthMaterial,mesh.customDistanceMaterial]){
     const previous=material.onBeforeCompile;

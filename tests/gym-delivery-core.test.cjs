@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { Delivery, ITEMS, COUNT } = require('../adventure/story/gym-delivery-core.js');
-assert.equal(COUNT, 12);
+assert.equal(COUNT, 6);
 assert.equal(new Set(ITEMS.map(x => x.id)).size, 24);
 assert.equal(new Set(ITEMS.map(x => x.family)).size, 6);
 
@@ -8,7 +8,7 @@ function discover(seed) {
   const g = new Delivery(seed);
   const found = new Map();
   // Read each item through the same public reveal method used by the renderer.
-  for (let i = 0; i < 24; i += 2) {
+  for (let i = 0; i < 12; i += 2) {
     g.tap(i);
     const result = g.tap(i + 1);
     for (const box of g.view().boxes.filter(b => b.state === 'open')) {
@@ -23,12 +23,13 @@ function discover(seed) {
 }
 for (const seed of [1, 10, 42, 8128]) {
   const groups = discover(seed);
-  assert.equal(groups.size, 12);
+  assert.equal(groups.size, 6);
+  assert.equal(new Set([...groups.keys()].map(id => id.split('-')[0])).size, 6, 'one of each kind: never two alike in another colour');
   assert.ok([...groups.values()].every(ids => ids.length === 2 && ids[0] !== ids[1]));
   const g = new Delivery(seed);
-  assert.equal(g.view().boxes.length, 24);
+  assert.equal(g.view().boxes.length, 12);
   assert.ok(g.view().boxes.every(b => b.item === null && b.state === 'closed'));
-  assert.equal(g.tap(-1), null); assert.equal(g.tap(24), null);
+  assert.equal(g.tap(-1), null); assert.equal(g.tap(12), null);
   const pairs = [...groups.values()];
   const [a, sibling] = pairs[0], [b] = pairs[1];
   assert.equal(g.tap(a).kind, 'open');
@@ -47,12 +48,12 @@ for (const seed of [1, 10, 42, 8128]) {
     assert.equal(outcome.kind, 'match');
     const result = g.resolve(outcome.token);
     assert.equal(result.shelf, index);
-    assert.equal(result.completed, index === 11);
+    assert.equal(result.completed, index === 5);
     assert.equal(g.tap(x), null);
   });
-  assert.equal(g.view().pairs.length, 12);
+  assert.equal(g.view().pairs.length, 6);
   assert.ok(g.view().boxes.every(b => b.state === 'shelved'));
   assert.ok(g.completed);
 }
 assert.notDeepEqual([...discover(1)], [...discover(2)]);
-console.log('Gym delivery: 24 cartons, 12 distinct pairs, mismatches, lock, shelf and completion pass');
+console.log('Gym delivery: 12 cartons, 6 distinct pairs, mismatches, lock, shelf and completion pass');

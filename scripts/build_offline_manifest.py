@@ -6,6 +6,8 @@ html=(root/'index.html').read_text()
 urls=['./index.html','./fight-iq-content.json','./adventure/free-walk/lion-motion.json?v=20261214PATCH22243']
 urls+=re.findall(r'(?:src|href)=[\"\'](\./[^\"\']+)[\"\']',html)
 urls+=re.findall(r"(?:fetch|required)\('(\./assets/models/[^']+)'",html)
+# the same skins packed (surface-pack.js), which is what the page asks for wherever gzip can be unpacked
+urls+=re.findall(r"'(\./assets/models/[\w-]+\.bin\.gz[^']*)'",(root/'surface-pack.js').read_text())
 urls += ['./'+str(p.relative_to(root))+'?v=79' for p in sorted((root/'assets/audio').glob('*.wav'))]
 urls += ['./'+str(p.relative_to(root)) for ext in ('opus','m4a') for p in sorted((root/'assets/audio/approved').glob('*.'+ext))]
 urls += ['./assets/club/lion.svg','./assets/club/rabbit.svg','./assets/brand/logo-gloves.svg?v=2026111101','./assets/brand/logo-square.svg?v=2026112304']
@@ -30,6 +32,9 @@ urls+=['./assets/dock-crew/crew.webp?v=20261209FLOW']
 urls+=['./'+str(p.relative_to(root))+'?v=20261209TOWN' for p in sorted((root/'assets/town-crew').glob('*.webp'))]
 # The approved Blender notebook remains available during offline play.
 urls+=['./'+str(p.relative_to(root))+('?v=22238father1' if p.name.startswith('father-letter-') else '?v=22237book3' if p.name.startswith(('notebook-cover-', 'notebook-hinge-', 'notebook-icon-')) else '?v=22237book2') for p in sorted((root/'assets/adventure/journal').glob('*.webp'))]
+# The clue journal: the things stuck to its pages (clue-journal.js, V) and its handwriting.
+urls+=['./'+str(p.relative_to(root))+'?v=20261225J1' for p in sorted((root/'assets/adventure/journal/clues').glob('*.webp'))]
+urls+=['./'+str(p.relative_to(root)) for p in sorted((root/'assets/fonts').glob('*.woff2'))]
 urls=list(dict.fromkeys(urls))
 for url in urls:
     if not (root/url.split('?')[0]).is_file():

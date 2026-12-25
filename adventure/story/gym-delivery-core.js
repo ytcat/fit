@@ -5,7 +5,7 @@
   const colors = Object.freeze(['oxblood', 'navy', 'forest', 'sand']);
   const ITEMS = Object.freeze(families.flatMap((family, f) => colors.map((color, style) =>
     Object.freeze({ id: family + '-' + color, family, color, style, slot: f * colors.length + style }))));
-  const COUNT = 12; // A shift draws two designs per family; the permanent Shop catalogue keeps all 24.
+  const COUNT = 6; // A shift draws one design per family (no two alike in another colour); the permanent Shop catalogue keeps all 24.
   const designs = Object.freeze({
     oxblood: { tint: 0x893638, accent: 0xecd9ab, label: ['Oxblood', 'בורדו', 'Бордовый'] },
     navy: { tint: 0x244a68, accent: 0x84b6cb, label: ['Navy', 'כחול כהה', 'Тёмно-синий'] },
@@ -34,8 +34,8 @@
   function arrange(seed) {
     const next = random(seed);
     const assortment=families.flatMap(family=>{
-      const choices=ITEMS.filter(v=>v.family===family),a=choices.splice(Math.floor(next()*choices.length),1)[0];
-      return [a,choices[Math.floor(next()*choices.length)]];
+      const choices=ITEMS.filter(v=>v.family===family);
+      return [choices[Math.floor(next()*choices.length)]];
     });
     const boxes = assortment.flatMap(item => [0, 1].map(side => ({ item, side })));
     for (let i = boxes.length - 1; i > 0; --i) {

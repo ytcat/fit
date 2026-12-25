@@ -161,6 +161,19 @@
    const bag=this.mesh(swing,CoachSurface([[[0,-.17,0],[.115,.14,.115]],[[0,-.055,0],[.047,.085,.047]]],[-.15,-.34,-.15],[.15,.04,.15],.013),this.leather);bag.name='Pear-shaped speed bag';root.userData.soft=bag;
    this.rod(swing,V(0,0,0),V(0,-.03,0),.011,this.accent);window.GymDetails?.speed(root);return root;
   }
+  /** Phones, before the town is built: the sparring partner of the last bout and the trainer with the pads leave memory (15 MB of
+   *  numbers each, as much on the graphics chip). The next bout or pad drill builds one again. */
+  releasePartners(){
+   const e=this.engine,coaches=e.roster?.coaches||{},pads=this.padTrainers||{};let n=0;
+   if(this.castOpponent||this.fightView||!window.GpuOnly?.small()||!window.StoryCast?.free)return n;
+   for(const c of new Set([this.rabbit,...Object.values(pads)])){
+    if(!c?.root||c===e.coach||c.character||c.root.parent)continue;
+    for(const all of [coaches,pads])for(const k in all)if(all[k]===c)delete all[k];
+    if(this.rabbit===c){this.rabbit=null;delete this.models.rabbit;}
+    window.StoryCast.free(c.root);n++;
+   }
+   return n;
+  }
   setTarget(mode){
    if(!['none','heavy','dummy','speed','rabbit'].includes(mode))mode='none';
    const e=this.engine;this.mode=mode;e.player?.reset();

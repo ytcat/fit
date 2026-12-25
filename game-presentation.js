@@ -26,10 +26,16 @@
  // band let the shorts push through it by up to 7 cm). It uses the shorts' own skinning shader and shadow materials.
  function waistbandMesh(coach,geometry,material,slots,base){const sh=coach.shorts,hips=coach.joints.hips;let mesh;
   if(sh?.isSkinnedMesh&&sh.geometry.attributes.skinIndex){const g=geometry.clone(),bi=coach.bones.indexOf(hips),/* GOTR-0079: the inverse of the shorts' BIND matrix. bindMatrixInverse is rewritten every frame from the mesh's current world matrix, so a band first built while the Fighter stood at a station was baked that far from the pelvis. */toBind=sh.bindMatrix.clone().invert().multiply(coach.skeleton.boneInverses[bi].clone().invert());g.applyMatrix4(toBind);
-   const P=g.attributes.position,S=sh.geometry.attributes.position,SI=sh.geometry.attributes.skinIndex,SW=sh.geometry.attributes.skinWeight,b=new THREE.Box3().setFromBufferAttribute(P),near=[],v=new THREE.Vector3(),q=new THREE.Vector3();
-   for(let j=0;j<S.count;j++){q.fromBufferAttribute(S,j);if(q.y>b.min.y-.04&&q.y<b.max.y+.04)near.push(j);}
+   const P=g.attributes.position,S=sh.geometry.attributes.position,SI=sh.geometry.attributes.skinIndex,SW=sh.geometry.attributes.skinWeight,b=new THREE.Box3().setFromBufferAttribute(P),near=[];
+   for(let j=0;j<S.count;j++){const y=S.getY(j);if(y>b.min.y-.04&&y<b.max.y+.04)near.push(j);}
    const ids=new Uint16Array(P.count*4),weights=new Float32Array(P.count*4),source=new Int32Array(P.count);
-   for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i);let best=near[0],d=Infinity;for(const j of near){q.fromBufferAttribute(S,j);const e=q.distanceToSquared(v);if(e<d){d=e;best=j;}}source[i]=best;for(let k=0;k<4;k++){ids[i*4+k]=SI.array[best*4+k];weights[i*4+k]=SW.array[best*4+k];}}
+   // The nearest of ~thousands of shorts points for each band point, in plain numbers and outward from the point's own height
+   // (the lowest index wins a tie). Trying every pair with vector objects held the page at every fighter's first dressing.
+   near.sort((a,b)=>S.getY(a)-S.getY(b)||a-b);const N=near.length,X=new Float64Array(N),Y=new Float64Array(N),Z=new Float64Array(N);for(let c=0;c<N;c++){X[c]=S.getX(near[c]);Y[c]=S.getY(near[c]);Z[c]=S.getZ(near[c]);}
+   for(let i=0;i<P.count;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i);let lo=0,hi=N;while(lo<hi){const c=(lo+hi)>>1;if(Y[c]<y)lo=c+1;else hi=c;}
+    let at=-1,d=Infinity;const see=c=>{const dx=X[c]-x,dy=Y[c]-y,dz=Z[c]-z,e=dx*dx+dy*dy+dz*dz;if(e<d||e===d&&near[c]<near[at]){d=e;at=c;}return dy*dy<=d;};
+    for(let c=lo;c<N&&see(c);c++);for(let c=lo-1;c>=0&&see(c);c--);
+    const best=near[at];source[i]=best;for(let k=0;k<4;k++){ids[i*4+k]=SI.array[best*4+k];weights[i*4+k]=SW.array[best*4+k];}}
    g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(ids,4));g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));// Every other per-vertex input of the shorts' shader chain (linear blend, anatomy, shoulder and surface corrections)
    // is copied from the source vertex: a missing vec4 input reads (0,0,0,1) on the GPU and threw parts of the band sideways.
    for(const [name,attr] of Object.entries(sh.geometry.attributes)){if(['position','normal','uv','uv2','color','tangent','skinIndex','skinWeight'].includes(name))continue;const n=attr.itemSize,out=new Float32Array(P.count*n);for(let i=0;i<P.count;i++)for(let k=0;k<n;k++)out[i*n+k]=attr.array[source[i]*n+k];g.setAttribute(name,new THREE.BufferAttribute(out,n));}

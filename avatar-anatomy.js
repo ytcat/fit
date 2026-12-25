@@ -83,7 +83,7 @@
   m=Math.max(m,arm*cuff*(.016*bell(u,.50,.13)+.011*bell(u,.38,.07)*(.5+.5*top)+.010*bell(u,.735,.075)));
   return m*k;
  }
- function buildDefinition(g,profile){
+ function* buildDefinition(g,profile){
   const P=g.attributes.position.array,N=g.attributes.normal.array,count=P.length/3,index=g.index?.array;
   if(!index)return null;
   const unit=profile.unit;
@@ -153,6 +153,7 @@
    }
    for(const i of touched){H[i]+=gv[i];gv[i]=0;}
   }
+  yield;
   // Neighbouring groups that overlap do not stack into a double bulge: the strongest belly leads.
   for(let i=0;i<count;i++)H[i]=dominant[i]+.25*(H[i]-dominant[i]);
   // Mesh neighbourhood (CSR) for band-pass and crease measures on the actual surface.
@@ -187,6 +188,7 @@
    }
    return out;
   };
+  yield;
   // Limbs keep more of their bellies (biceps peak, deltoid cap, calf) than the torso.
   const low=lowpass(H),limbs=new Float32Array(count);let D=new Float32Array(count);
   for(let i=0;i<count;i++){const x=Math.abs(P[i*3]),y=P[i*3+1],limb=Math.max(y>1.38?smooth01((x-.34)/.10):0,1-smooth01((y-.66)/.12)),keep=profile.keep+(1-profile.keep)*.55*limb;limbs[i]=limb;D[i]=H[i]-(1-keep)*low[i];
@@ -201,10 +203,12 @@
   // (the old dark/white flecks and hard groove lines) the displacement is relaxed locally.
   const M=new Float32Array(count);for(let i=0;i<count;i++)M[i]=muscleMass(P[i*3],P[i*3+1],P[i*3+2],profile);
   // Spatial (metric) low-pass: the graph Laplacian is uneven across the mesh's sliver strips.
+  yield;
   let Ds=lowpass(D).map(v=>v*(profile.reliefGain??1.5)),Ms=lowpass(M);
+  yield;
   // Move along a smoothed normal field: in tight folds (axilla, under the pecs) raw normals cross, and
   // pushing along them tears the surface into flecks; the smoothed field keeps neighbours parallel.
-  const Ns=new Float32Array(count*3);{const comp=k=>lowpass(Float32Array.from({length:count},(_,i)=>N[i*3+k])),nx=comp(0),ny=comp(1),nz=comp(2);
+  const Ns=new Float32Array(count*3);{const comp=k=>{const a=new Float32Array(count);for(let i=0;i<count;i++)a[i]=N[i*3+k];return lowpass(a);},nx=comp(0),ny=comp(1),nz=comp(2);yield;
    for(let i=0;i<count;i++){const l=Math.hypot(nx[i],ny[i],nz[i])||1;Ns[i*3]=nx[i]/l;Ns[i*3+1]=ny[i]/l;Ns[i*3+2]=nz[i]/l;}}
   for(let i=0;i<count;i++){Ds[i]=Math.max(-.006,Math.min(.010,Ds[i]));const y=P[i*3+1];Ms[i]=Math.max(0,Ms[i])*smooth01((y-1.20)/.08)*(1-smooth01((Math.abs(P[i*3])-.84)/.03));if(y<1.28&&y>.95){const cap=.0005+.02*smooth01((y-1.225)/.055);Ds[i]=Math.min(Ds[i],cap);Ms[i]=Math.min(Ms[i],Math.max(0,cap-Math.max(Ds[i],0)));}}
   const faceN=new Float32Array(index.length),positions=new Float32Array(P.length),M2=new Float32Array(count*3);
@@ -219,7 +223,7 @@
    if(!bad)break;
    for(let r=0;r<1;r++){const grow=Float32Array.from(relax);for(let i=0;i<count;i++)if(relax[i])for(let k=degree[i];k<degree[i+1];k++)grow[adjacent[k]]=1;relax.set(grow);}
    for(let i=0;i<count;i++)if(relax[i]){Ds[i]*=.7;Ms[i]*=.7;}
-   Ds=lowpass(Ds);Ms=lowpass(Ms);
+   yield;Ds=lowpass(Ds);Ms=lowpass(Ms);yield;
   }
   const delta=new Int16Array(count*4),normal=new Int8Array(count*4),mass=new Int16Array(count*3);
   for(let i=0;i<count;i++){const off=Ds[i]+Ms[i];for(let k=0;k<3;k++){mass[i*3+k]=Math.round(Math.max(-1,Math.min(1,Ns[i*3+k]*Ms[i]/MASS_RANGE))*32767);positions[i*3+k]=P[i*3+k]+Ns[i*3+k]*off;}}
@@ -228,7 +232,7 @@
    const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;M2[a]+=nx;M2[a+1]+=ny;M2[a+2]+=nz;M2[b]+=nx;M2[b+1]+=ny;M2[b+2]+=nz;M2[c]+=nx;M2[c+1]+=ny;M2[c+2]+=nz;
   }
   for(let i=0;i<count;i++){const l=Math.hypot(M2[i*3],M2[i*3+1],M2[i*3+2])||1;M2[i*3]/=l;M2[i*3+1]/=l;M2[i*3+2]/=l;}
-  D=Ds;const near=smooth(D,9);
+  yield;D=Ds;const near=smooth(D,9);yield;
   const q=v=>Math.max(-32767,Math.min(32767,Math.round(v/DEF_RANGE*32767))),b=v=>Math.max(-127,Math.min(127,Math.round(v*127)));
   for(let i=0;i<count;i++){
    for(let k=0;k<3;k++){delta[i*4+k]=q(Ns[i*3+k]*D[i]);normal[i*4+k]=b(M2[i*3+k]-N[i*3+k]);}
@@ -238,20 +242,22 @@
  }
  const definition={
   channels:DEF_CHANNELS,atlas:MUSCLE_ATLAS,profiles:MUSCLE_PROFILES,range:DEF_RANGE,massRange:MASS_RANGE,mass:muscleMass,
-  build(g,species){
+  *prepare(g,species){ // the same as build(), pausing between its steps (Slices.run)
    const P=g.attributes.position;let hash=2166136261;for(let i=0;i<P.array.length;i+=97)hash=Math.imul(hash^Math.round(P.array[i]*1e5),16777619)>>>0;
-   const key=species+':'+P.count+':'+hash;if(!definitionCache.has(key))definitionCache.set(key,buildDefinition(g,MUSCLE_PROFILES[species]||MUSCLE_PROFILES.other));return definitionCache.get(key);
+   const key=species+':'+P.count+':'+hash;if(!definitionCache.has(key)){const made=yield* buildDefinition(g,MUSCLE_PROFILES[species]||MUSCLE_PROFILES.other);definitionCache.set(key,made);}return definitionCache.get(key);
   },
+  build(g,species){const steps=definition.prepare(g,species);for(;;){const r=steps.next();if(r.done)return r.value;}},
   enabled:true, // a kill switch for future graphics settings and the A/B cost probe (qa/gotr-0037/perf.cjs)
   attach(mesh,coach){
    if(!definition.enabled)return false;
    const g=mesh.geometry,fur=Boolean(g.attributes.avatarFurFlex),count=g.attributes.position.count;let data;
-   if(fur){
+   if(!fur&&g.attributes.avatarDefinition&&coach.definitionData)data=null; // a shared rest skin (LionCoach.buildSkin)
+   else if(fur){
     const source=coach.definitionData,roots=g.userData.furRoots;if(!source||!roots||roots.length!==count)return false;
     data={delta:new Int16Array(count*4),normal:new Int8Array(count*4),mass:new Int16Array(count*3)};
-    for(let i=0;i<count;i++){const j=roots[i]*4;data.delta.set(source.delta.subarray(j,j+4),i*4);data.normal.set(source.normal.subarray(j,j+4),i*4);data.mass.set(source.mass.subarray(roots[i]*3,roots[i]*3+3),i*3);}delete g.userData.furRoots;
+    for(let i=0;i<count;i++){const j=roots[i]*4,m=roots[i]*3;for(let k=0;k<4;k++){data.delta[i*4+k]=source.delta[j+k];data.normal[i*4+k]=source.normal[j+k];}for(let k=0;k<3;k++)data.mass[i*3+k]=source.mass[m+k];}delete g.userData.furRoots;
    }else{data=definition.build(g,coach.species);if(!data)return false;coach.definitionData=data;}
-   g.setAttribute('avatarDefinition',new THREE.BufferAttribute(data.delta,4,true));g.setAttribute('avatarDefinitionNormal',new THREE.BufferAttribute(data.normal,4,true));g.setAttribute('avatarMass',new THREE.BufferAttribute(data.mass,3,true));
+   if(data)g.setAttribute('avatarDefinition',new THREE.BufferAttribute(data.delta,4,true));if(data)g.setAttribute('avatarDefinitionNormal',new THREE.BufferAttribute(data.normal,4,true));if(data)g.setAttribute('avatarMass',new THREE.BufferAttribute(data.mass,3,true));
    if(!coach.definition){const profile=MUSCLE_PROFILES[coach.species]||MUSCLE_PROFILES.other;coach.definition={values:new Float32Array(24).fill(1),scale:{value:[0,1,2,3,4,5].map(()=>new THREE.Vector4(1,1,1,1))},look:{value:new THREE.Vector2(profile.cavity,profile.sheen)},detail:definition.quality};}
    return true;
   },
@@ -310,10 +316,10 @@ if(avatarDefDetail>0.0)vNormal=normalize(vNormal+normalMatrix*(bindMatrixInverse
  }
  const api={
   install(mesh,coach,body){
-   const g=mesh.geometry,p=g.attributes.position,n=g.attributes.normal,morph=[],normalDelta=[];
-   const fur=Boolean(g.attributes.avatarFurFlex),deformed=body&&!fur?g.clone():null;
-   for(let i=0;i<p.count;i++){
-    const x=p.getX(i),y=p.getY(i),z=p.getZ(i),u=Math.abs(x),side=x<0?0:1;let delta=V(),channel=13;
+   const g=mesh.geometry,p=g.attributes.position,n=g.attributes.normal,morph=g.attributes.avatarMuscle?null:new Float32Array(p.count*4),normalDelta=morph&&new Float32Array(p.count*3),delta=V();
+   const fur=Boolean(g.attributes.avatarFurFlex),known=g.attributes.avatarMuscle,deformed=body&&!fur&&!known?new THREE.BufferGeometry():null;if(deformed){deformed.setAttribute('position',p.clone());if(g.index)deformed.setIndex(g.index);}
+   if(!known)for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i),u=Math.abs(x),side=x<0?0:1;let channel=13;delta.x=delta.y=delta.z=0;
     if(body){
      if(u>.32&&u<.68&&y>1.44&&y<1.79){
       channel=z>=0?side:4+side;
@@ -333,12 +339,11 @@ if(avatarDefDetail>0.0)vNormal=normalize(vNormal+normalMatrix*(bindMatrixInverse
       channel=12;delta.y=-.020*bell(x,0,.11)*bell(y,1.88,.055)*clamp((z-.13)/.08)*clamp((y-1.80)/.04)*clamp((2-y)/.06);
      }
     }
-    morph.push(delta.x,delta.y,delta.z,channel);
+    morph[i*4]=delta.x;morph[i*4+1]=delta.y;morph[i*4+2]=delta.z;morph[i*4+3]=channel;
     if(deformed)deformed.attributes.position.setXYZ(i,x+delta.x,y+delta.y,z+delta.z);
    }
-   if(deformed){deformed.computeVertexNormals();for(let i=0;i<p.count;i++)normalDelta.push(deformed.attributes.normal.getX(i)-n.getX(i),deformed.attributes.normal.getY(i)-n.getY(i),deformed.attributes.normal.getZ(i)-n.getZ(i));deformed.dispose();}
-   else for(let i=0;i<p.count;i++)normalDelta.push(0,0,0);
-   g.setAttribute('avatarMuscle',new THREE.Float32BufferAttribute(morph,4));g.setAttribute('avatarMuscleNormal',new THREE.Float32BufferAttribute(normalDelta,3));
+   if(deformed){deformed.computeVertexNormals();const a=deformed.attributes.normal.array,b=n.array;for(let i=0;i<normalDelta.length;i++)normalDelta[i]=a[i]-b[i];deformed.dispose();}
+   if(!known){g.setAttribute('avatarMuscle',new THREE.BufferAttribute(morph,4));g.setAttribute('avatarMuscleNormal',new THREE.BufferAttribute(normalDelta,3));}
    if(!coach.anatomy)coach.anatomy={value:new Float32Array(14)};
    const defined=Boolean(body&&definition.attach(mesh,coach));
    for(const material of [mesh.material,mesh.customDepthMaterial,mesh.customDistanceMaterial]){

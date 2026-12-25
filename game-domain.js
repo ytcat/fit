@@ -41,7 +41,10 @@
  const L3=(en,he,ru)=>({en,he,ru});
  const gear=Object.freeze([Object.freeze({id:'heavy_bag',kind:'gym',price:90,listPrice:105,step:'buy_heavy_bag',names:Object.freeze(L3('Heavy bag (Otto\'s Corner)','שק כבד (הפינה של אוטו)','Тяжёлый мешок (лавка Отто)'))})]);
  const gearPurchase=id=>'purchase:gear:'+id,storyRewardId=step=>'story:'+step;
- const storyRewards=Object.freeze({market_robber:gear.find(x=>x.id==='heavy_bag').price,docks_fight:120});
+ const storyRewards=Object.freeze({market_robber:gear.find(x=>x.id==='heavy_bag').price,docks_fight:120,fang_form:60,raccoon_handed:40});
+ // Chapter 2: the first professional kit at Otto's Corner is the Shop's own Midnight set, bought in one go and put on.
+ const leagueKit=Object.freeze(slots.map(slot=>slot+'_midnight'));
+ const leagueKitPrice=g=>leagueKit.filter(id=>!g.inventory.includes(id)).reduce((n,id)=>n+catalog.find(c=>c.id===id).price,0);
  const ownsGear=(g,id)=>!!g?.ledger?.some(t=>t.id===gearPurchase(id));
  // GOTR-0099 side jobs: a small wage for every finished shift with at least one star (repeatable), coins by that shift's stars.
  // A shift can only be paid once its result is in the adventure save: paid shifts <= recorded plays, stars <= the best stars.
@@ -152,9 +155,9 @@
    if(b)return {id,...adventureRules.recordBoss(g,id,true,true)};
    if(m&&!adventureRules.storyEvents.includes(id))return {id,...adventureRules.recordMission(g,id,{[m.metric]:m.thresholds[0]},true)};
    if(adventureRules.storyEvents.includes(id)){
-    const outcome=id==='first_brick'?'lost':id==='market_robber'||id==='docks_fight'?'won':undefined;
+    const outcome=id==='first_brick'?'lost':['market_robber','docks_fight','fang_form'].includes(id)?'won':undefined;
     // The item must exist when the next mission starts, but never synthesize wages or fight rewards.
-    return {id,...(id==='buy_heavy_bag'?storyAction(g,{step:id,outcome}):adventureRules.recordStory(g,id,outcome,true))};
+    return {id,...(id==='buy_heavy_bag'||id==='league_kit'?storyAction(g,{step:id,outcome}):adventureRules.recordStory(g,id,outcome,true))};
    }
    fail('Unknown development mission.');
   }
@@ -189,6 +192,16 @@
  function storyAction(g,a){
   if(!g.adventure)g.adventure=adventureRules.fresh();adventureRules.migrate(g.adventure);adventureRules.storyReady(g,a.step,freeMode());
   const extra={};
+  if(a.step==='league_kit'&&!adventureRules.leagueDone(g,'league_kit')){
+   const free=freeMode(),price=leagueKitPrice(g);if(!free&&wallet(g).coins<price)fail('Not enough coins.');if(g.ledger.length>=20010)fail('History is full. Export a backup.');
+   for(const id of leagueKit){if(!g.inventory.includes(id)){g.ledger.push(free?grant('purchase:'+id,{itemId:id}):{id:'purchase:'+id,type:'spend',coins:-catalog.find(c=>c.id===id).price,xp:0,itemId:id,rule:'shop-v1'});g.inventory.push(id);}g.equipment[catalog.find(c=>c.id===id).slot]=id;}
+   extra.spent=free?0:price;extra.kit=true;
+  }
+  if(a.step==='raccoon_choice'){
+   const first=!adventureRules.raccoonChoice(g),res=adventureRules.action(g,{adventure:'story',step:a.step,outcome:a.outcome},freeMode()),id=storyRewardId('raccoon_handed');
+   if(first&&a.outcome==='handed'&&!g.ledger.some(t=>t.id===id)){g.ledger.push({id,type:'earn',coins:storyRewards.raccoon_handed,xp:0,rule:'story-reward-v1',storyStep:'raccoon_handed'});return {...res,coins:storyRewards.raccoon_handed,transactionId:id};}
+   return res;
+  }
   if(a.step in storyRewards&&a.outcome==='won'){const id=storyRewardId(a.step);if(!g.ledger.some(t=>t.id===id)){if(g.ledger.length>=20015)fail('History is full. Export a backup.');g.ledger.push({id,type:'earn',coins:storyRewards[a.step],xp:0,rule:'story-reward-v1',storyStep:a.step});extra.coins=storyRewards[a.step];extra.transactionId=id;}else extra.coins=0;}
   const item=gear.find(x=>x.step===a.step);
   if(item&&!ownsGear(g,item.id)){const free=freeMode();if(!free&&wallet(g).coins<item.price)fail('Not enough coins.');if(g.ledger.length>=20015)fail('History is full. Export a backup.');g.ledger.push(free?grant(gearPurchase(item.id),{gearId:item.id}):{id:gearPurchase(item.id),type:'spend',coins:-item.price,xp:0,gearId:item.id,rule:'gear-shop-v1'});extra.spent=free?0:item.price;extra.gearId=item.id;extra.free=free;}
@@ -205,5 +218,5 @@
   return {coins,unlocks,activityId:event.id,transactionId,record,...(cup&&!cup.ignored?{cup}:{})};
  }
  const lessonPassed=(g,id)=>!!g?.ledger.some(t=>t.id===lessonId(id));
- const api={jobs,finishers,finisherPurchase,ownsFinisher,finishersOwned,gear,storyRewards,gearPurchase,ownsGear,freeMode,fightPay,venueIds,catalog,combos,quests,slots,species,fresh,wallet,validate,action,reward,evidence,cleanName,lesson,lessonPassed};if(typeof module!=='undefined')module.exports=api;else window.GameDomain=api;
+ const api={leagueKit,leagueKitPrice,jobs,finishers,finisherPurchase,ownsFinisher,finishersOwned,gear,storyRewards,gearPurchase,ownsGear,freeMode,fightPay,venueIds,catalog,combos,quests,slots,species,fresh,wallet,validate,action,reward,evidence,cleanName,lesson,lessonPassed};if(typeof module!=='undefined')module.exports=api;else window.GameDomain=api;
 })();

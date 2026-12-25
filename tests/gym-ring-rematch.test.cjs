@@ -6,7 +6,7 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const town = read('adventure/oldtown.js'), gym = read('adventure/story/gym-fight.js'), sets = read('adventure/story/dream-sets.js'), arena = read('fight-arena.js'), corner = read('fight-corner.js');
 assert.match(town, /brick: \{ chapter: 1, name: L\('Brick', 'בריק', 'Брик'\), power: 1\.08, tempo: 1\.03, skill: \.04, place: 'gym_ring' \}/);
 const bossStart=town.slice(town.indexOf('async function bossStart('),town.indexOf('async function bossDone('));
-assert.match(bossStart, /ctx\.startFight\(\{\s*preset:\s*'quick',\s*rounds:\s*2,\s*roundSeconds:\s*30,\s*restSeconds:\s*8,\s*\.\.\.\(cfg\.place\s*\?\s*\{\s*place:\s*cfg\.place\s*\}\s*:\s*\{\s*\}\s*\)\s*\}\s*\);/, 'boss fight keeps the two 30 second gym rings and 8 second rest');
+assert.match(bossStart, /ctx\.startFight\(\{\s*preset:\s*'quick',\s*rounds:\s*2,\s*roundSeconds:\s*30,\s*restSeconds:\s*8,\s*(?:\.\.\.\(cfg\.rounds\?\{rounds:cfg\.rounds\}:\{\}\),)?\s*\.\.\.\(cfg\.place\s*\?\s*\{\s*place:\s*cfg\.place\s*\}\s*:\s*\{\s*\}\s*\)\s*\}\s*\);/, 'boss fight keeps the two 30 second gym rings and 8 second rest');
 assert.match(town, /DEFS\[run\.id\]\?\.imp\?\.\(run, hit\)/, 'boss bouts have no step definition: no warning on every hit');
 assert.match(arena, /gymPlace==='gym'\|\|gymPlace==='gym_ring'/); assert.match(arena, /install\(this,gymPlace==='gym_ring'\?'ring':'floor'\)/);
 assert.match(corner, /\(!!v\.gymFight&&!v\.gymFight\.ring\)/, 'the gym ring keeps ring corners');

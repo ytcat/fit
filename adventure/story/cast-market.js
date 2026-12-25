@@ -14,7 +14,7 @@
   const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
   const smooth = t => { t = clamp(t); return t * t * (3 - 2 * t); }, bell = (v, c, r) => Math.exp(-(((v - c) / r) ** 2));
   const band = (v, a, b, e = .02) => smooth((v - a) / e) * (1 - smooth((v - b) / e));
-  const lin = hex => new THREE.Color(hex).convertSRGBToLinear();
+  const LIN = new Map(), lin = hex => { let c = LIN.get(hex); if (!c) LIN.set(hex, c = new THREE.Color(hex).convertSRGBToLinear()); return c.clone(); };
   const HEAD_Y = 1.84, HS = .9, HEAD0 = V(0, HEAD_Y, 0), CHEST0 = V(0, 1.36, 0), SPINE0 = V(0, 1.13, 0), HIPS0 = V(0, .99, 0);
   const SWAP = ['position', 'normal', 'color', 'avatarMuscle', 'avatarMuscleNormal', 'avatarDefinition', 'avatarDefinitionNormal', 'avatarMass'];
   const use = (g, s) => { for (const k of SWAP) if (s[k]) g.setAttribute(k, s[k]); };
@@ -305,13 +305,13 @@
         c.multiplyScalar(1 - .25 * smooth((.0 - hy) / .07) * smooth((hz - .1) / .1) * smooth((.06 - hy) / .1) * (1 - smooth((hz - .25) / .1))); // under the jaw
       }
     },
-    sculpt(rig) {
+    *sculptSteps(rig) {
       const g = rig.skin.geometry; reshapeLocal(g, p => bulk(p, FANG.build));
-      paint(rig, FANG.coat);
+      yield; paint(rig, FANG.coat); yield;
       jaw(rig, { lip: hz => .052 - .02 * smooth((hz - .36) / .08) + .006 * bell(hz, .26, .05), from: .17, to: .5, back: .06, hinge: [.07, .04], angle: .26, depth: .02, depthZ: .012, band: .011, throat: .1, lips: '#121012', inner: '#4a1a1e' });
       // street (leather jacket) and fight (fitted tank top: the bare arms keep the lion's muscle relief, the fabric none) from the same body
-      rig.castFight = dress(g, fangClothes(rig, true), { relax: 14 }); const fightGloss = new THREE.BufferAttribute(rig.castGlossOf, 1);
-      rig.castBase = dress(g, fangClothes(rig), { relax: 24 }); const jacketGloss = new THREE.BufferAttribute(rig.castGlossOf, 1);
+      rig.castFight = yield* SC.dressSteps(g, fangClothes(rig, true), { relax: 14 }); const fightGloss = new THREE.BufferAttribute(rig.castGlossOf, 1);
+      rig.castBase = yield* SC.dressSteps(g, fangClothes(rig), { relax: 24 }); const jacketGloss = new THREE.BufferAttribute(rig.castGlossOf, 1);
       use(g, rig.castBase); gloss(rig, jacketGloss.array, .38); rig.castGlossSets = { jacket: g.attributes.castGloss, fight: fightGloss }; rig.castWear = 'jacket';
     },
     face(rig) {
@@ -327,7 +327,7 @@
       N.sph(V(-.012, .131, nz + .012), V(.012, .006, .005), '#8a8490'); N.ribbon([V(0, .088, nz + .006), V(0, .066, Z(0, .066) + .001)], .006, .006, '#0e0c0e', V(1, 0, 0), 6, 6);
       head.add(meshOf(N, 'Fang: nose', m.glossy));
     },
-    finish(rig) {
+    *finishSteps(rig) {
       const j = rig.joints, m = mats(rig), head = j.head, at = (x, y, z) => V(x, y, z).sub(HEAD0);
       rig.tail.clear(); hideKit(rig); rig.bodyFurOff = true;
       // pointed ears, set high and wide; the left one has an old notch out of its edge
@@ -341,9 +341,9 @@
         neck: (p, n) => { if (p.y > 1.87 || p.y < 1.775 || Math.hypot(p.x, p.z + .02) > .17) return 0; const [hx, hy, hz] = hc(p); return band(p.y, 1.79, 1.86, .015) * (1 - .6 * smooth((hz - .1) / .08) * bell(hx, 0, .12)); },
         crown: (p, n) => { const [hx, hy, hz] = hc(p); return p.y > 1.8 && !shoulder(p) ? Math.max(smooth((hy - .2) / .05) * smooth((-hz + .14) / .08) * (1 - .4 * smooth((hz - .05) / .06)), smooth((-hz - .02) / .05) * smooth((hy + .02) / .05)) : 0; } };
       const ruff = tufts(rig, where.cheek, { count: 1500, len: .085, width: .024, lift: .3, droop: .22, origin: HEAD0, seed: 41, name: 'Fang: cheek ruff', flow: q => V(q.x * 1.3, -.55, -.85).normalize() });
-      const neck = tufts(rig, where.neck, { count: 1300, len: .095, width: .026, lift: .34, droop: .3, origin: HEAD0, seed: 43, name: 'Fang: neck ruff', flow: q => V(q.x * .6, -1, q.z * .3 - .2).normalize() });
-      const crown = tufts(rig, where.crown, { count: 1600, len: .046, width: .017, lift: .22, droop: .12, origin: HEAD0, seed: 47, name: 'Fang: crown fur', flow: q => V(q.x * .5, q.z < -.05 ? -.8 : .1, -1).normalize() });
-      const brow = tufts(rig, (p) => { const [hx, hy, hz] = hc(p); return p.y > 1.9 ? bell(hy, .238, .016) * bell(Math.abs(hx), .09, .04) * smooth((hz - .12) / .04) : 0; }, { count: 140, len: .026, width: .01, lift: .5, droop: .02, origin: HEAD0, seed: 49, name: 'Fang: brows', flow: q => V(q.x * 3, .5, -.2).normalize() });
+      yield; const neck = tufts(rig, where.neck, { count: 1300, len: .095, width: .026, lift: .34, droop: .3, origin: HEAD0, seed: 43, name: 'Fang: neck ruff', flow: q => V(q.x * .6, -1, q.z * .3 - .2).normalize() });
+      yield; const crown = tufts(rig, where.crown, { count: 1600, len: .046, width: .017, lift: .22, droop: .12, origin: HEAD0, seed: 47, name: 'Fang: crown fur', flow: q => V(q.x * .5, q.z < -.05 ? -.8 : .1, -1).normalize() });
+      yield; const brow = tufts(rig, (p) => { const [hx, hy, hz] = hc(p); return p.y > 1.9 ? bell(hy, .238, .016) * bell(Math.abs(hx), .09, .04) * smooth((hz - .12) / .04) : 0; }, { count: 140, len: .026, width: .01, lift: .5, droop: .02, origin: HEAD0, seed: 49, name: 'Fang: brows', flow: q => V(q.x * 3, .5, -.2).normalize() });
       for (const t of [ruff, neck, crown, brow]) { t.material = m.fur; head.add(t); }
       for (const t of [ruff, neck]) rig.castSprings.push({ o: t, rest: t.position.clone(), k: t === neck ? .6 : 1, kind: 'ruff' });
       // teeth: upper canines and incisors show when the mouth opens; the lower set rides on the jaw
@@ -358,7 +358,7 @@
       // whisker studs and long whiskers on the muzzle
       const W = new Parts(); for (const s of [-1, 1]) for (let k = 0; k < 5; k++) { const z = seat(rig, s * .05, .07 - k * .004) * HS, y0 = (.075 - k * .006) * HS, x0 = s * (.045 + k * .002) * HS, zz = z - .03 - k * .012; W.ribbon([V(x0, y0, zz), V(x0 + s * .06, y0 - .004 + k * .002, zz - .02), V(x0 + s * .12, y0 - .012 + k * .004, zz - .05)], .0016, .0016, '#e6e1d8', V(0, 1, 0), 10, 4); }
       head.add(meshOf(W, 'Fang: whiskers', m.parts));
-      fangOutfit(rig);
+      yield; fangOutfit(rig); yield;
       if (rig.definition?.look) rig.definition.look.value.multiplyScalar(1.5); // muscle lines read on grey fur like the lion's on tawny
       // bushy tail: a tapered core hidden in long locks
       const tl = new THREE.Group(); tl.name = 'Fang: tail'; rig.tail.add(tl); tl.position.set(0, -.04, -.2); const core = new Parts(), path = [V(0, 0, 0), V(0, -.12, -.1), V(.04, -.32, -.16), V(.08, -.52, -.12)], curve = new THREE.CatmullRomCurve3(path);
@@ -543,16 +543,18 @@
     mat.customProgramCacheKey = () => 'brick-fawn-neck-fit-216';
   }
   const headFiles = {};
+  window.StoryCast?.onRelease?.(rig => { for (const f of Object.values(headFiles)) f.rigs.delete(rig); });
   const fileOf = id => headFiles[id] || (headFiles[id] = { id, state: 'idle', promise: null, scene: null, rigs: new Set() });
   function loadHead(id = 'fang') {
     const f = fileOf(id), cfg = HEADS[id]; if (!cfg) return Promise.resolve(null);
-    if (f.promise && f.state !== 'failed') return f.promise;
+    if (f.promise && f.state !== 'failed') { const w = f.pictures?.wake(); return w ? w.then(() => f.promise) : f.promise; }
     f.state = 'loading';
     f.promise = new Promise(res => {
       let L; try { L = new THREE.GLTFLoader(); } catch (x) { res(null); return; }
       L.load(cfg.url, g => res(g), undefined, x => { console.warn(cfg.label + ' head', x?.message || x?.type || x); res(null); });
-    }).then(g => {
+    }).then(async g => {
       let ok = false; g?.scene?.traverse(o => { if (o.isMesh && o.geometry?.attributes.position?.count) ok = true; });
+      if (ok) f.pictures = await window.GpuOnly?.model(g.scene);
       f.state = ok ? 'ready' : 'failed'; f.scene = ok ? g.scene : null;
       if (ok) for (const r of f.rigs) headOn(r, r.castHead?.want !== false);
       return f.scene;
@@ -564,7 +566,13 @@
   function authoredHead(rig) {
     const id = rig.character || rig.cast?.id, f = fileOf(id); if (!HEADS[id]) return;
     f.rigs.add(rig); rig.castHead = { id, on: false, want: true, group: null, hidden: [], skin: null };
-    if (f.state === 'ready') headOn(rig, true); else loadHead(id);
+    f.pictures?.wake(); if (f.state === 'ready') headOn(rig, true); else loadHead(id);
+  }
+  // Outside headOn: the material belongs to the loaded file, and a function made in there would keep the first rig that wore it (20 MB) for good.
+  function edgeFade(mt) {
+    if (mt.userData.edgeFade) return; mt.userData.edgeFade = true;
+    mt.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a *= 1.0 - smoothstep(.3, .72, abs(dot(normalize(vNormal), normalize(vViewPosition))));\n#include <alphatest_fragment>'); };
+    mt.customProgramCacheKey = () => 'bruno-fur-cards-edge';
   }
   /** Puts the authored head on (true) or back to the code-built one (false). Returns whether the authored head is on. */
   function headOn(rig, on = true) {
@@ -581,9 +589,7 @@
         m.traverse(o => { const k = o.morphTargetDictionary?.jaw; if (k !== undefined) { o.morphTargetInfluences.fill(0); face.jaw.push([o, k]); } for (const k of ['blink', 'jowls', 'ears', 'gazeLeft', 'gazeRight']) if (o.morphTargetDictionary?.[k] !== undefined) face[k].push([o, o.morphTargetDictionary[k]]); if (/Lid[LR]$/.test(o.name)) face.lids.push([o, o.quaternion.clone()]); if (o.isMesh) o.userData.part = o.name; });
         // fur cards (Bruno, main review round 5c): faded out where a card faces the camera, so the strands show on the outline only
         // (alpha-tested: the fade erodes the strands, nothing is blended or sorted)
-        m.traverse(o => { const mt = o.isMesh && o.material; if (!mt || !/fur cards/.test(mt.name) || mt.userData.edgeFade) return; mt.userData.edgeFade = true;
-          mt.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a *= 1.0 - smoothstep(.3, .72, abs(dot(normalize(vNormal), normalize(vViewPosition))));\n#include <alphatest_fragment>'); };
-          mt.customProgramCacheKey = () => 'bruno-fur-cards-edge'; });
+        m.traverse(o => { if (o.isMesh && o.material && /fur cards/.test(o.material.name)) edgeFade(o.material); });
         if (h.id === 'brick') brickNapeOn(rig,g);
         if (h.id === 'bruno') m.traverse(o => { if (o.isMesh && o.userData.part === 'brunoHead') brunoCap(o.material); });
         g.traverse(o => { o.userData.storyPart = true; o.userData.mane = true; if (o.isMesh) { o.name = name; o.castShadow = true; o.receiveShadow = true; } });
@@ -888,10 +894,10 @@
         c.multiplyScalar(1 - .3 * bell(hy, .175, .016) * bell(ahx, .125, .035) * smooth((hz - .02) / .06) * 0 - .22 * bell(hy, .045, .02) * bell(ahx, .07, .04) * smooth((hz - .18) / .06)); // shade at the mouth corners
       }
     },
-    sculpt(rig) {
-      const g = rig.skin.geometry; reshapeLocal(g, p => bulk(p, HAZEL.build)); paint(rig, HAZEL.coat);
+    *sculptSteps(rig) {
+      const g = rig.skin.geometry; reshapeLocal(g, p => bulk(p, HAZEL.build)); yield; paint(rig, HAZEL.coat); yield;
       jaw(rig, { lip: hz => .045 - .015 * smooth((hz - .3) / .06), from: .17, to: .45, back: .07, hinge: [.07, .05], angle: .18, depth: .012, depthZ: .008, band: .01, throat: .09, lips: '#2a1d1c', inner: '#5a2a2c' });
-      rig.castBase = dress(g, hazelClothes(rig), { relax: 24 }); use(g, rig.castBase);
+      rig.castBase = yield* SC.dressSteps(g, hazelClothes(rig), { relax: 24 }); use(g, rig.castBase);
     },
     face(rig) {
       const head = rig.joints.head, Z = (x, y) => seat(rig, x, y), m = mats(rig);
@@ -909,7 +915,7 @@
       for (const s of [-1, 1]) for (const k of [0, 1]) N.ribbon([V(s * (.15 + k * .006), .19 - k * .012, Z(.15 + k * .006, .19 - k * .012) - .003), V(s * (.168 + k * .006), .182 - k * .016, Z(.168 + k * .006, .182 - k * .016) - .004)], .003, .0025, '#6b4630', V(0, 0, 1), 4, 4); // crow's feet
       head.add(meshOf(N, 'Hazel: nose', m.glossy));
     },
-    finish(rig) {
+    *finishSteps(rig) {
       const j = rig.joints, m = mats(rig), head = j.head;
       rig.tail.clear(); hideKit(rig); rig.bodyFurOff = true;
       // long oval ears out from under the scarf, held sideways
@@ -929,7 +935,7 @@
       K.sph(nape.clone().add(V(0, .01, -.012)), V(.038, .03, .028), '#9a2f26');
       for (const s of [-1, 1]) K.ribbon([nape.clone().add(V(s * .01, 0, -.02)), nape.clone().add(V(s * .04, -.05, -.03)), nape.clone().add(V(s * .055, -.11, -.02))], .045, .008, '#a6342a', V(s, 0, .4), 12, 8);
       head.add(meshOf(K, 'Hazel: scarf knot', m.parts));
-      hazelOutfit(rig);
+      yield; hazelOutfit(rig); yield;
       install(rig);
       authoredHead(rig);
     }
@@ -1016,10 +1022,10 @@
         c.multiplyScalar(1 - .3 * bell(hy, .186, .02) * bell(ahx, .1, .035) * smooth((hz - .08) / .06) - .25 * bell(hy, .025, .02) * bell(ahx, .08, .05) * smooth((hz - .15) / .05));
       }
     },
-    sculpt(rig) {
-      const g = rig.skin.geometry; reshapeLocal(g, p => bulk(p, OTTO.build)); paint(rig, OTTO.coat);
+    *sculptSteps(rig) {
+      const g = rig.skin.geometry; reshapeLocal(g, p => bulk(p, OTTO.build)); yield; paint(rig, OTTO.coat); yield;
       jaw(rig, { lip: hz => .03 + .004 * bell(hz, .26, .04), from: .16, to: .36, back: .05, hinge: [.06, .04], angle: .2, depth: .014, depthZ: .01, band: .01, throat: .08, lips: '#2a1a14', inner: '#62302e' });
-      rig.castBase = dress(g, ottoClothes(rig), { relax: 24 }); use(g, rig.castBase);
+      rig.castBase = yield* SC.dressSteps(g, ottoClothes(rig), { relax: 24 }); use(g, rig.castBase);
       const P = g.attributes.position, G = new Float32Array(P.count); for (let i = 0; i < P.count; i++) if (P.getY(i) > 1.72) G[i] = .7; gloss(rig, G, .5); // the wet-look sheen of otter fur
     },
     face(rig) {
@@ -1032,7 +1038,7 @@
       for (const s of [-1, 1]) for (let k = 0; k < 9; k++) N.sph(V(s * (.045 + (k % 3) * .018), .085 - Math.floor(k / 3) * .014, Z(.045 + (k % 3) * .018, .085 - Math.floor(k / 3) * .014) - .001), V(.003, .003, .002), '#3a2618'); // whisker pores
       head.add(meshOf(N, 'Otto: nose', m.glossy));
     },
-    finish(rig) {
+    *finishSteps(rig) {
       const j = rig.joints, m = mats(rig), head = j.head;
       rig.tail.clear(); hideKit(rig); rig.bodyFurOff = true;
       // small round ears low on the sides of the head
@@ -1042,7 +1048,7 @@
       for (const s of [-1, 1]) for (let k = 0; k < 7; k++) { const y = (.09 - k * .009) * HS, x = s * (.06 + (k % 2) * .02) * HS, z = wz(Math.abs(x / HS), y / HS) - .004; W.ribbon([V(x, y, z), V(x + s * .07, y - .005 + k * .002, z - .01), V(x + s * .15, y - .02 + k * .005, z - .045)], .0017, .0017, '#efe9de', V(0, 1, 0), 10, 4); }
       head.add(meshOf(W, 'Otto: whiskers', m.parts));
       const cheek = tufts(rig, (p) => { const [hx, hy, hz] = hc(p), ax = Math.abs(hx); return p.y > 1.74 ? smooth((ax - .14) / .04) * band(hy, -.06, .14, .04) * smooth((hz + .08) / .1) * (1 - smooth((hz - .16) / .05)) : 0; }, { count: 700, len: .04, width: .017, lift: .22, droop: .15, origin: HEAD0, seed: 61, name: 'Otto: cheek fur', flow: q => V(q.x * 1.6, -.6, -.6).normalize() });
-      const crown = tufts(rig, (p) => { const [hx, hy, hz] = hc(p); return p.y > 1.9 ? smooth((hy - .18) / .05) * smooth((-hz + .12) / .08) : 0; }, { count: 700, len: .03, width: .014, lift: .18, droop: .05, origin: HEAD0, seed: 67, name: 'Otto: crown fur', flow: q => V(q.x * .4, .05, -1).normalize() });
+      yield; const crown = tufts(rig, (p) => { const [hx, hy, hz] = hc(p); return p.y > 1.9 ? smooth((hy - .18) / .05) * smooth((-hz + .12) / .08) : 0; }, { count: 700, len: .03, width: .014, lift: .18, droop: .05, origin: HEAD0, seed: 67, name: 'Otto: crown fur', flow: q => V(q.x * .4, .05, -1).normalize() });
       for (const t of [cheek, crown]) { t.material = m.fur; head.add(t); } rig.castSprings.push({ o: cheek, rest: cheek.position.clone(), k: .7, kind: 'ruff' });
       // reading glasses low on the muzzle, the cord round behind the head and down to the chest
       const Gl = new Parts(), bridgeY = .162 * HS, gz = wz(0, .162) + .004;
@@ -1050,7 +1056,7 @@
       Gl.ribbon([V(-.018, bridgeY - .004, gz), V(0, bridgeY + .004, gz + .004), V(.018, bridgeY - .004, gz)], .006, .004, '#6b4a2a', V(0, 0, 1), 8, 6);
       head.add(meshOf(Gl, 'Otto: glasses frame', m.glossy));
       const Ln = new Parts(); for (const c of lensC) Ln.sph(c, V(.031, .022, .003), '#ffffff'); const lens = meshOf(Ln, 'Otto: lenses', m.lens); lens.castShadow = false; head.add(lens);
-      ottoOutfit(rig);
+      yield; ottoOutfit(rig); yield;
       // a thick tapering otter tail
       const tl = new THREE.Group(); tl.name = 'Otto: tail'; rig.tail.add(tl); tl.position.set(0, -.08, -.2); const T = new Parts();
       T.ribbon([V(0, 0, 0), V(0, -.15, -.12), V(0, -.36, -.17), V(0, -.55, -.12)], .11, .085, '#4c301d', V(1, 0, 0), 22, 12); T.sph(V(0, .0, .01), V(.06, .06, .05), '#4c301d');
@@ -1181,12 +1187,12 @@
   // is ready, never both), and the ground rule on his own update
   const BRUNO = SC.defs.bruno;
   if (BRUNO && !BRUNO.castHeadHook) {
-    const finish = BRUNO.finish; BRUNO.castHeadHook = true;
-    BRUNO.finish = function (rig) {
-      finish.call(this, rig);
+    const finish = BRUNO.finishSteps; BRUNO.castHeadHook = true;
+    BRUNO.finishSteps = function* (rig) {
+      yield* finish.call(this, rig); yield;
       const base = rig.updateMane.bind(rig);
       rig.updateMane = time => { base(time); if (rig.castHead) { headGround(rig, time); headFace(rig, time); } };
-      brunoTowel(rig);
+      yield* brunoTowel(rig); yield;
       authoredHead(rig);
     };
   }
@@ -1199,7 +1205,7 @@
    *  to 0.11 wide over the shoulder, between the neck tube (r 0.2) and the arm's root (the raised arm's skin must not rise over it); the ends hang straight down (front to y 1.33, back to 1.40) and are closed
    *  (the shell's walls); no arm skin (coachArmBlend) and nothing above the collar line. Its boundary vertices are relaxed along the
    *  boundary so the hems are straight, not the skin's triangle steps. Built once, at rest. */
-  function brunoTowel(rig) {
+  function* brunoTowel(rig) {
     const orig = rig.root.getObjectByName('Bruno: towel and whistle'); if (!orig || rig.castTowel) return;
     const C0 = orig.geometry.attributes.color, red = lin('#b3261e'); let cord = 0;
     for (let i = 0; i < C0.count; i++) if (Math.abs(C0.getX(i) - red.r) < .01 && Math.abs(C0.getY(i) - red.g) < .01 && Math.abs(C0.getZ(i) - red.b) < .01) { cord = i; break; }
@@ -1231,6 +1237,7 @@
       p.fromBufferAttribute(P, i); if (nS.has(i)) n.copy(nS.get(i)); else n.fromBufferAttribute(N, i); pos.push(p.x + n.x * d, p.y + n.y * d, p.z + n.z * d); const c = inner ? r.c.clone().multiplyScalar(.8) : r.c; col.push(c.r, c.g, c.b);
       si.push(SI.getX(i), SI.getY(i), SI.getZ(i), SI.getW(i)); sw.push(SW.getX(i), SW.getY(i), SW.getZ(i), SW.getW(i)); cl.push(CL ? CL.getX(i) : 0); src.push(inner ? -1 - i : i); m.set(i, k); return k;
     };
+    yield;
     const edges = new Map(), faces = [];
     for (let t = 0; t < idx.length; t += 3) {
       const a = R(idx[t]), b = R(idx[t + 1]), c = R(idx[t + 2]); if (a === b || b === c || a === c || !info[a] || !info[b] || !info[c]) continue;
@@ -1244,6 +1251,7 @@
     let main = null, best = -1; for (const [r, k] of size) if (k > best) { best = k; main = r; }
     // the offset follows a smoothed normal (the cloth stream's own normals are noisy at the shoulder crest: offsetting along them
     // turned 224 of the towel's triangles inside out at rest)
+    yield;
     const nS = new Map(), adjS = new Map();
     for (const [a, b, c] of faces) { if (find(a) !== main) continue; for (const [x, y] of [[a, b], [b, c], [c, a]]) { if (!adjS.has(x)) adjS.set(x, new Set()); if (!adjS.has(y)) adjS.set(y, new Set()); adjS.get(x).add(y); adjS.get(y).add(x); } }
     for (const i of adjS.keys()) nS.set(i, V().fromBufferAttribute(N, i));
@@ -1265,6 +1273,7 @@
         for (let k = 0; k < no; k++) { if (isB[k] || !adj[k].size) continue; let mx = 0, my = 0, mz = 0; for (const j of adj[k]) { mx += pos[j * 3]; my += pos[j * 3 + 1]; mz += pos[j * 3 + 2]; } const m = adj[k].size, dv = V(mx / m - pos[k * 3], my / m - pos[k * 3 + 1], mz / m - pos[k * 3 + 2]), nn = nrm[k]; dv.addScaledVector(nn, -dv.dot(nn)); nx.push([k, dv.multiplyScalar(.5)]); }
         for (const [k, dv] of nx) { pos[k * 3] += dv.x; pos[k * 3 + 1] += dv.y; pos[k * 3 + 2] += dv.z; const o = V(pos[k * 3] - p0[k * 3], pos[k * 3 + 1] - p0[k * 3 + 1], pos[k * 3 + 2] - p0[k * 3 + 2]); if (o.length() > T.tangentMax) { o.setLength(T.tangentMax); pos[k * 3] = p0[k * 3] + o.x; pos[k * 3 + 1] = p0[k * 3 + 1] + o.y; pos[k * 3 + 2] = p0[k * 3 + 2] + o.z; } } }
     }
+    yield;
     // straight hems: boundary vertices relaxed along the boundary (outer and inner layer alike)
     const bnd = [...edges.values()].filter(e => e.n === 1), nb = new Map();
     for (const e of bnd) { if (!nb.has(e.u)) nb.set(e.u, []); if (!nb.has(e.v)) nb.set(e.v, []); nb.get(e.u).push(e.v); nb.get(e.v).push(e.u); }
@@ -1282,7 +1291,7 @@
       towelTurned = SC.untangle({ rep: Int32Array.from({ length: no }, (_, k) => k), start: deg, nb: nbA, index: Uint32Array.from(tri) }, base, top, 60, { pin });
       for (let k = 0; k < no * 3; k++) pos[k] = top[k]; }
     for (const e of bnd) { const A = vert(e.u), B = vert(e.v), Ai = vert(e.u, true), Bi = vert(e.v, true); tri.push(A, Ai, B, B, Ai, Bi); } // closed hems and ends
-    relax(inn, T.relax);
+    yield; relax(inn, T.relax); yield;
     // cloth, not skin: the bone weights are smoothed over the towel (`smoothW` passes), so it spans the skin's tight creases at the
     // shoulder top (where arms-down skin folds over itself) instead of folding with them
     { const nvt = pos.length / 3, adj = Array.from({ length: nvt }, () => new Set());
@@ -1294,6 +1303,7 @@
       }
       W.forEach((m, k) => { const top = [...m].sort((a, b) => b[1] - a[1]).slice(0, 4), tot = top.reduce((a, q) => a + q[1], 0) || 1; for (let q = 0; q < 4; q++) { si[k * 4 + q] = top[q] ? top[q][0] : 0; sw[k * 4 + q] = top[q] ? top[q][1] / tot : 0; } cl[k] = L[k]; });
     }
+    yield;
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(pos.length / 3 * 2).fill(0), 2)); geo.setIndex(tri); geo.computeVertexNormals();
     // the same surface deformation as the cardigan under it (main review round 3: with an arm raised the cardigan came through the
@@ -1321,9 +1331,9 @@
   // Brick's sculpt is loaded by the same cache/fallback path as the other authored cast heads.
   const BRICK = SC.defs.brick;
   if (BRICK && !BRICK.castHeadHook) {
-    const finish = BRICK.finish; BRICK.castHeadHook = true;
-    BRICK.finish = function (rig) {
-      finish.call(this, rig);
+    const finish = BRICK.finishSteps; BRICK.castHeadHook = true;
+    BRICK.finishSteps = function* (rig) {
+      yield* finish.call(this, rig); yield;
       const base = rig.updateMane.bind(rig);
       rig.updateMane = time => { base(time); if (rig.castHead) { headFace(rig, time); if (rig.castHead.on) followBrickNape(rig); } };
       authoredHead(rig);
@@ -1349,5 +1359,7 @@
     };
   };
   SC.market = { ids: Object.keys(DEFS), barehanded: ['fang'], handbag: rig => rig?.castProps?.handbag || null, wear, jacketOff, settle, version: 3,
+    // the building tools of this file, for the Market Row crew of Chapter 2 (cast-league.js)
+    kit: { mats, vmat, meshOf, mark, paint, jaw, shell, locksAt, ear, eye, shoes, install, sHead, hideKit, reshapeLocal, use, tube, sleeve, trouser, hc, rnd, HS, HEAD0, CHEST0 },
     head: headApi('fang'), heads: { fang: headApi('fang'), hazel: headApi('hazel'), bruno: headApi('bruno'), brick: headApi('brick') } };
 })();

@@ -40,12 +40,12 @@
   function load(id) {
     const C = cast.get(id);
     if (!C) return Promise.resolve(null);
-    if (C.promise && C.state !== 'failed') return C.promise;
+    if (C.promise && C.state !== 'failed') { const w = C.pictures?.wake(); return w ? w.then(() => C.promise) : C.promise; }
     if (isOff(C) || !T.GLTFLoader) return Promise.resolve(null);
     C.state = 'loading';
     C.promise = new Promise(res => {
       try { new T.GLTFLoader().load(C.cfg.url, res, undefined, () => res(null)); } catch (x) { res(null); }
-    }).then(doc => loaded(C, doc));
+    }).then(async doc => { C.pictures = await window.GpuOnly?.model(doc?.scene); return loaded(C, doc); });
     return C.promise;
   }
   function loaded(C, doc) {
@@ -779,6 +779,8 @@
     const SC = window.StoryCast;
     if (rigWrapped || !SC?.rig) return;
     rigWrapped = true;
+    // a character let go on a phone takes its model along (the rig wore the loaded scene itself): the next one reads the file again
+    SC.onRelease?.((rig, id) => { const C = cast.get(id); if (!C) return; C.waiting.delete(rig); if (C.state === 'ready') { SC.free(C.doc?.scene); C.doc = C.promise = C.pictures = null; C.state = 'idle'; } });
     const base = SC.rig;
     SC.rig = (id, engine) => { const c = base(id, engine); if (c && cast.has(id)) attach(c, id); return c; };
   }

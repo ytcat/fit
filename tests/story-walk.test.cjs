@@ -18,7 +18,7 @@ const src = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
     walks.push(`${from}->${to}`);
   }
   assert.deepEqual(walks, ['bus_stop->bruno', 'bruno->market_stall', 'market_stall->otto', 'otto->bruno', 'bruno->docks_quay', 'docks_quay->bruno', 'bruno->kai_tent', 'kai_tent->bruno']);
-  assert.deepEqual(Object.keys(C.STORY_WALKS).sort(), ['advanced_training', 'bag_drill', 'buy_heavy_bag', 'docks_fight', 'dream_gym_talk', 'fair_back_gym', 'fair_kai', 'market_robber']);
+  assert.deepEqual(Object.keys(C.STORY_WALKS).sort(), ['advanced_training', 'bag_drill', 'buy_heavy_bag', 'clean_hands', 'docks_fight', 'dream_gym_talk', 'fair_back_gym', 'fair_kai', 'kids_skateboard', 'king_hyena', 'laugh_drill', 'league_kit', 'market_robber']);
   assert.equal(C.walkFor('dream_gym_talk').carry, 'duffel', 'off the bus with his duffel'); assert.equal(C.walkFor('bag_drill').carry, 'heavybag', 'the new bag on his shoulder');
   assert.equal(C.walkFor('brick'), null, 'the rematch is in the gym: no walk'); assert.equal(C.walkFor('nope'), null);
 }
@@ -71,7 +71,7 @@ const src = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
   for (const k of [...Object.keys(C.STORY_WALKS).map(s => 'goal_' + s), 'goalPlace', 'goalDone', 'walkHelp', 'keysHint', 'entry', 'entryLabel', 'entryBusy']) {
     assert.ok(HE.test(C.COPY[k].he), k + ' he'); assert.ok(RU.test(C.COPY[k].ru), k + ' ru'); assert.notEqual(C.COPY[k].he, C.COPY[k].en);
   }
-  assert.equal(C.text('he', 'goalPlace', { place: 'X' }), 'סיפור: X'); assert.equal(C.text('ru', 'goal_docks_fight'), 'Иди в доки на подпольный бой');
+  assert.equal(C.text('he', 'goalPlace', { place: 'X' }), 'הסיפור ממשיך כאן: X'); assert.equal(C.text('ru', 'goal_docks_fight'), 'Иди в доки на подпольный бой');
 }
 
 /* ---- 6. the wiring: the walk is story-led, opens where the film ended, starts the step once; a device that cannot walk

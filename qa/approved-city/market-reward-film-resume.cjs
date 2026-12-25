@@ -13,7 +13,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await store.withWrite(()=>store.create('Disposable Market reward QA'));
   for(const id of [...A.dreamSteps.slice(0,3),'clean_gym',...A.dreamSteps.slice(3,A.dreamSteps.indexOf(target))]){
    const m=A.missions.find(x=>x.id===id);
-   const req=id==='clean_gym'?{adventure:'gym-delivery',pairs:12,play:1}:m?{adventure:'mission',missionId:id,measured:{[m.metric]:m.thresholds[0]}}:{adventure:'story',step:id,...(id==='first_brick'?{outcome:'lost'}:['market_robber','docks_fight'].includes(id)?{outcome:'won'}:{})};
+   const req=id==='clean_gym'?{adventure:'gym-delivery',pairs:6,play:1}:m?{adventure:'mission',missionId:id,measured:{[m.metric]:m.thresholds[0]}}:{adventure:'story',step:id,...(id==='first_brick'?{outcome:'lost'}:['market_robber','docks_fight'].includes(id)?{outcome:'won'}:{})};
    const r=await store.actionAsync({type:'adventure',...req});assert.ok(r.ok,id+' '+r.error);
   }
   const id=store.current().id;

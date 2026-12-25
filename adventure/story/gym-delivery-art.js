@@ -355,13 +355,13 @@
     }
     const pos=(i)=>{
       // Real clusters and small aisles, rather than a rectangular memory-card matrix.
-      const rows=[4,4,5,4,4,3],starts=[0,4,8,13,17,21],row=starts.findIndex((v,j)=>i>=v&&i<v+rows[j]);
+      const rows=[3,3,3,3],starts=[0,3,6,9],row=starts.findIndex((v,j)=>i>=v&&i<v+rows[j]);
       const cols=rows[row],col=i-starts[row],aisle=row>=4,step=(aisle?3.87:6.05)/cols;
       const cellX=(col-(cols-1)/2)*step-(aisle?.685:0),cellZ=-2.57+row*1.59+(row===5?.26:0);
       const halfWidth=step*.483, dx=(noise(i,1)-.5)*step*.15,dz=(noise(i,2)-.5)*.30;
       const yaw=(noise(i,10)-.5)*.69, [w,d]=profiles[Math.floor(noise(i,14)*profiles.length)];
       const c=Math.abs(Math.cos(yaw)),r=Math.abs(Math.sin(yaw));
-      const preferred=(aisle?(cols===4?1.25:1.48):cols===5?1.30:1.52)*(1+(noise(i,7)-.5)*.09);
+      const preferred=(aisle?(cols===4?1.25:1.48):cols===5?1.30:cols===3?1.72:1.52)*(1+(noise(i,7)-.5)*.09);
       // Bound the complete flap sweep inside its bay, not just the closed box.
       // The stiff leaves are open past upright, but never enter a neighbour's bay.
       const openW=w*(1-Math.cos(openAngles.major[1]))+.025;

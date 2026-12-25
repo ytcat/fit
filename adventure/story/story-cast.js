@@ -21,7 +21,7 @@
   const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
   const smooth = t => { t = clamp(t); return t * t * (3 - 2 * t); }, bell = (v, c, r) => Math.exp(-(((v - c) / r) ** 2));
   const band = (v, a, b, e = .02) => smooth((v - a) / e) * (1 - smooth((v - b) / e)); // 1 inside [a, b], soft edges
-  const lin = hex => new THREE.Color(hex).convertSRGBToLinear();
+  const LIN = new Map(), lin = hex => { let c = LIN.get(hex); if (!c) LIN.set(hex, c = new THREE.Color(hex).convertSRGBToLinear()); return c.clone(); }; // some callers ask for the same colour per vertex
   const HEAD_Y = 1.84, HS = .9; // head joint height at rest, head scale
 
   /* ---------------------------------------------------------------- merged vertex-coloured parts (one draw call) */
@@ -66,19 +66,43 @@
   }
 
   /* ---------------------------------------------------------------- the skin as editable streams */
+  const drain = steps => { for (;;) { const r = steps.next(); if (r.done) return r.value; } }; // a pausable builder in one go
+  /** For every vertex the first vertex at the same place (within 1/20000 m): duplicates along seams move and shade together. */
+  function weld(P) {
+    const n = P.length / 3, rep = new Int32Array(n), q = new Int32Array(n * 3); let bits = 8; while ((1 << bits) < n * 1.6) bits++;
+    const mask = (1 << bits) - 1, slot = new Int32Array(1 << bits);
+    for (let i = 0; i < n; i++) {
+      const a = Math.round(P[i * 3] * 20000), b = Math.round(P[i * 3 + 1] * 20000), c = Math.round(P[i * 3 + 2] * 20000); q[i * 3] = a; q[i * 3 + 1] = b; q[i * 3 + 2] = c;
+      let k = (Math.imul(a, 0x9E3779B1) ^ Math.imul(b, 0x85EBCA6B) ^ Math.imul(c, 0xC2B2AE35)) >>> (32 - bits), r = i;
+      for (; slot[k]; k = (k + 1) & mask) { const e = slot[k] - 1; if (q[e * 3] === a && q[e * 3 + 1] === b && q[e * 3 + 2] === c) { r = e; break; } }
+      if (r === i) slot[k] = i + 1; rep[i] = r;
+    }
+    return rep;
+  }
+  /** Neighbours of every vertex along the triangle edges (each edge once, in the order the triangles bring them): nb[start[i] .. start[i + 1]].
+   *  rep (optional): work on the welded vertices. */
+  function rings(n, idx, rep = null) {
+    const m = idx.length, lo = new Int32Array(m), hi = new Int32Array(m), deg = new Int32Array(n); let bits = 8; while ((1 << bits) < m) bits++;
+    const mask = (1 << bits) - 1, slot = new Int32Array(1 << bits), first = new Int32Array(m); let used = 0;
+    for (let t = 0; t < m; t += 3) for (let e = 0; e < 3; e++) {
+      let a = idx[t + e], b = idx[t + (e + 1) % 3]; if (rep) { a = rep[a]; b = rep[b]; } if (a === b) continue;
+      const l = a < b ? a : b, h = a < b ? b : a; let k = (Math.imul(l, 0x9E3779B1) ^ Math.imul(h, 0x85EBCA6B)) >>> (32 - bits), seen = false;
+      for (; slot[k]; k = (k + 1) & mask) { const q = slot[k] - 1; if (lo[q] === l && hi[q] === h) { seen = true; break; } }
+      if (seen) continue; slot[k] = used + 1; lo[used] = l; hi[used] = h; first[used++] = a; deg[a]++; deg[b]++;
+    }
+    const start = new Int32Array(n + 1); for (let i = 0; i < n; i++) start[i + 1] = start[i] + deg[i];
+    const fill = start.slice(0, n), nb = new Int32Array(start[n]);
+    for (let e = 0; e < used; e++) { const a = first[e], b = a === lo[e] ? hi[e] : lo[e]; nb[fill[a]++] = b; nb[fill[b]++] = a; }
+    return { start, nb };
+  }
   /** Welded topology of the rig's skin (duplicate vertices along seams move and shade together). Cached per geometry. */
   function topology(g) {
     if (g.userData.storyTopo) return g.userData.storyTopo;
-    const P = g.attributes.position, n = P.count, rep = new Int32Array(n), map = new Map();
-    for (let i = 0; i < n; i++) { const k = Math.round(P.getX(i) * 20000) + ':' + Math.round(P.getY(i) * 20000) + ':' + Math.round(P.getZ(i) * 20000), r = map.get(k); if (r == null) { map.set(k, i); rep[i] = i; } else rep[i] = r; }
-    const idx = g.index.array, deg = new Int32Array(n), seen = new Set();
-    const edges = [];
-    for (let t = 0; t < idx.length; t += 3) for (let k = 0; k < 3; k++) { const a = rep[idx[t + k]], b = rep[idx[t + (k + 1) % 3]]; if (a === b) continue; const key = a < b ? a * 131072 + b : b * 131072 + a; if (seen.has(key)) continue; seen.add(key); edges.push(a, b); deg[a]++; deg[b]++; }
-    const start = new Int32Array(n + 1); for (let i = 0; i < n; i++) start[i + 1] = start[i] + deg[i];
-    const fill = new Int32Array(n), nb = new Int32Array(start[n]);
-    for (let e = 0; e < edges.length; e += 2) { const a = edges[e], b = edges[e + 1]; nb[start[a] + fill[a]++] = b; nb[start[b] + fill[b]++] = a; }
-    return (g.userData.storyTopo = { rep, start, nb });
+    const rep = weld(g.attributes.position.array), idx = g.index.array; let r = null; const ring = () => r || (r = rings(rep.length, idx, rep));
+    return (g.userData.storyTopo = { rep, get start() { return ring().start; }, get nb() { return ring().nb; }, rest() { r = null; } });
   }
+  /** A finished body keeps the welded vertices only; the neighbours (3.3 MB a character) are worked out again for the next outfit. */
+  const restTopology = rig => rig?.skin?.geometry.userData.storyTopo?.rest?.();
   /** Smooth normals for welded vertices (area weighted), written for every duplicate. */
   function normals(g, pos, out) {
     const { rep } = topology(g), idx = g.index.array, n = pos.length / 3, acc = new Float32Array(pos.length);
@@ -93,16 +117,21 @@
   }
   /** Laplacian smoothing of the masked vertices (washes the muscle relief out from under cloth). */
   function relax(g, pos, mask, rounds = 8, amount = .5) {
-    const { rep, start, nb } = topology(g), n = pos.length / 3, next = new Float32Array(pos.length);
+    if (!(rounds > 0)) return;
+    const { rep, start, nb } = topology(g), n = pos.length / 3, act = new Int32Array(n), wt = new Float64Array(n); let na = 0;
+    const follow = () => { for (let i = 0; i < n; i++) { const j = rep[i]; if (j !== i) { pos[i * 3] = pos[j * 3]; pos[i * 3 + 1] = pos[j * 3 + 1]; pos[i * 3 + 2] = pos[j * 3 + 2]; } } };
+    for (let i = 0; i < n; i++) if (rep[i] === i && start[i + 1] > start[i]) { const w = mask[i] * amount; if (w > 0) { act[na] = i; wt[na++] = w; } }
+    // only the masked welded vertices move; their neighbours are welded vertices too, so the duplicates follow once at the end
+    const next = new Float32Array(na * 3);
     for (let r = 0; r < rounds; r++) {
-      for (let i = 0; i < n; i++) {
-        if (rep[i] !== i) continue; const w = mask[i] * amount, a = start[i], b = start[i + 1];
-        if (!(w > 0) || a === b) { next[i * 3] = pos[i * 3]; next[i * 3 + 1] = pos[i * 3 + 1]; next[i * 3 + 2] = pos[i * 3 + 2]; continue; }
-        let x = 0, y = 0, z = 0; for (let k = a; k < b; k++) { const j = nb[k] * 3; x += pos[j]; y += pos[j + 1]; z += pos[j + 2]; }
-        const m = 1 / (b - a); next[i * 3] = lerp(pos[i * 3], x * m, w); next[i * 3 + 1] = lerp(pos[i * 3 + 1], y * m, w); next[i * 3 + 2] = lerp(pos[i * 3 + 2], z * m, w);
+      for (let q = 0; q < na; q++) {
+        const i = act[q], a = start[i], b = start[i + 1], w = wt[q], o = i * 3; let x = 0, y = 0, z = 0;
+        for (let k = a; k < b; k++) { const j = nb[k] * 3; x += pos[j]; y += pos[j + 1]; z += pos[j + 2]; }
+        const m = 1 / (b - a), px = pos[o], py = pos[o + 1], pz = pos[o + 2]; next[q * 3] = px + (x * m - px) * w; next[q * 3 + 1] = py + (y * m - py) * w; next[q * 3 + 2] = pz + (z * m - pz) * w;
       }
-      for (let i = 0; i < n; i++) { const j = rep[i] * 3; pos[i * 3] = next[j]; pos[i * 3 + 1] = next[j + 1]; pos[i * 3 + 2] = next[j + 2]; }
+      for (let q = 0; q < na; q++) { const o = act[q] * 3; pos[o] = next[q * 3]; pos[o + 1] = next[q * 3 + 1]; pos[o + 2] = next[q * 3 + 2]; }
     }
+    follow();
   }
   /** Laplacian smoothing (step .5 x w) of the vertices with weight w > 0 over `rounds` rounds: relax() for a small region
    *  (visits only the weighted vertices). It fills concave creases, as cloth bridges them. */
@@ -121,7 +150,8 @@
    *  smoothed (Laplacian on the positions) until none is left, at most `rounds` times. base: bare positions, pos: dressed
    *  (edited in place). Returns the turned triangles left. g: the skin geometry, or { rep, start, nb, index } of another
    *  surface (the street clothes); opt.pin: vertices that must not move (cut edges). */
-  function untangle(g, base, pos, rounds = 40, opt = {}) {
+  const untangle = (...a) => drain(untangleSteps(...a));
+  function* untangleSteps(g, base, pos, rounds = 40, opt = {}) {
     const { rep, start, nb } = g.isBufferGeometry ? topology(g) : g, idx = g.isBufferGeometry ? g.index.array : g.index, n = pos.length / 3, tris = [], bn = [], pin = opt.pin;
     for (let t = 0; t < idx.length; t += 3) {
       const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3, ax = Math.abs(base[a]), y = base[a + 1];
@@ -130,27 +160,37 @@
       const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz); if (l < 1e-12) continue;
       tris.push(t); bn.push(nx / l, ny / l, nz / l);
     }
-    const bad = new Uint8Array(n), grow = new Uint8Array(n), q = new Float32Array(pos.length);
+    const bad = new Uint8Array(n);
     let left = 0, best = Infinity, stall = 0;
+    const N = Float64Array.from(bn), dup = []; for (let i = 0; i < n; i++) if (rep[i] !== i) dup.push(i);
+    let hot = [], more = []; // the vertices marked bad this round
+    const markBad = i => { if (!bad[i]) { bad[i] = 1; hot.push(i); } };
+    // Which of the watched triangles touch a (welded) vertex: after a round only those round the moved vertices are looked at again.
+    const nt = tris.length, corner = new Int32Array(nt * 3), first = new Int32Array(n + 1), turned = new Uint8Array(nt), due = new Uint8Array(nt).fill(1); let look = null;
+    for (let k = 0; k < nt; k++) for (let e = 0; e < 3; e++) first[(corner[k * 3 + e] = rep[idx[tris[k] + e]]) + 1]++;
+    for (let i = 0; i < n; i++) first[i + 1] += first[i]; const touch = new Int32Array(nt * 3), put = first.slice(0, n); for (let k = 0; k < nt * 3; k++) touch[put[corner[k]]++] = k / 3 | 0;
     for (let r = 0; r <= rounds; r++) {
-      bad.fill(0); left = 0;
-      for (let k = 0; k < tris.length; k++) {
-        const t = tris[k], a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+      if (r % 5 === 0) yield;
+      for (const i of hot) bad[i] = 0; hot = []; left = 0;
+      for (let h = 0, m = look ? look.length : nt; h < m; h++) {
+        const k = look ? look[h] : h, t = tris[k], a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3; due[k] = 0;
         const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
         const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz);
-        if (l > 1e-14 && (nx * bn[k * 3] + ny * bn[k * 3 + 1] + nz * bn[k * 3 + 2]) / l > -.17) continue;
-        left++; bad[rep[idx[t]]] = bad[rep[idx[t + 1]]] = bad[rep[idx[t + 2]]] = 1;
+        turned[k] = l > 1e-14 && (nx * N[k * 3] + ny * N[k * 3 + 1] + nz * N[k * 3 + 2]) / l > -.17 ? 0 : 1;
       }
+      for (let k = 0; k < nt; k++) if (turned[k]) { left++; markBad(corner[k * 3]); markBad(corner[k * 3 + 1]); markBad(corner[k * 3 + 2]); }
       if (!left || r === rounds) break; if (left < best) { best = left; stall = 0; } else if (++stall >= 6) break; // no progress: stop
-      for (let ring = 0; ring < 2; ring++) { grow.set(bad); for (let i = 0; i < n; i++) if (grow[i]) for (let e = start[i]; e < start[i + 1]; e++) bad[nb[e]] = 1; }
-      q.set(pos);
-      for (let i = 0; i < n; i++) {
-        if (!bad[i] || rep[i] !== i || start[i] === start[i + 1] || (pin && pin[i])) continue;
-        let x = 0, y = 0, z = 0; for (let e = start[i]; e < start[i + 1]; e++) { const j = nb[e] * 3; x += q[j]; y += q[j + 1]; z += q[j + 2]; }
-        const m = 1 / (start[i + 1] - start[i]);
-        pos[i * 3] = lerp(q[i * 3], x * m, .6); pos[i * 3 + 1] = lerp(q[i * 3 + 1], y * m, .6); pos[i * 3 + 2] = lerp(q[i * 3 + 2], z * m, .6);
+      for (let ring = 0, from = 0; ring < 2; ring++) { const to = hot.length; for (let h = from; h < to; h++) { const i = hot[h]; for (let e = start[i]; e < start[i + 1]; e++) markBad(nb[e]); } from = to; }
+      more.length = 0;
+      for (const i of hot) {
+        if (rep[i] !== i || start[i] === start[i + 1] || (pin && pin[i])) continue;
+        let x = 0, y = 0, z = 0; for (let e = start[i]; e < start[i + 1]; e++) { const j = nb[e] * 3; x += pos[j]; y += pos[j + 1]; z += pos[j + 2]; }
+        const m = 1 / (start[i + 1] - start[i]); more.push(i, x * m, y * m, z * m);
       }
-      for (let i = 0; i < n; i++) { const j = rep[i]; if (j !== i) { pos[i * 3] = pos[j * 3]; pos[i * 3 + 1] = pos[j * 3 + 1]; pos[i * 3 + 2] = pos[j * 3 + 2]; } }
+      look = [];
+      for (let h = 0; h < more.length; h += 4) { const o = more[h] * 3, i = more[h]; for (let e = first[i]; e < first[i + 1]; e++) if (!due[touch[e]]) { due[touch[e]] = 1; look.push(touch[e]); } pos[o] = lerp(pos[o], more[h + 1], .6); pos[o + 1] = lerp(pos[o + 1], more[h + 2], .6); pos[o + 2] = lerp(pos[o + 2], more[h + 3], .6); }
+      for (const i of dup) { const j = rep[i]; pos[i * 3] = pos[j * 3]; pos[i * 3 + 1] = pos[j * 3 + 1]; pos[i * 3 + 2] = pos[j * 3 + 2]; }
+      if (!r) look = null; // the first copy to the duplicates can move any of them: look at everything once more
     }
     if (g.isBufferGeometry) g.userData.untangled = left;
     return left;
@@ -162,7 +202,10 @@
   const SWAP = ['position', 'normal', 'color', 'avatarMuscle', 'avatarMuscleNormal', 'avatarDefinition', 'avatarDefinitionNormal', 'avatarMass'];
   /** Dresses a copy of the skin's streams. cloth(v) -> null (bare) or { d: offset along the normal (m), c: THREE.Color (linear),
    *  loose?: 0..1 relief washed out (default 1) }. v = { x, y, z, nx, ny, nz, arm (0..1 arm blend) } in the rest pose. */
-  function dress(g, cloth, opt = {}) {
+  const dress = (g, cloth, opt) => drain(dressSteps(g, cloth, opt));
+  /** dress() that may pause between its rounds (Slices.run): the same result. */
+  function* dressSteps(g, cloth, opt = {}) {
+    const soft = function* (pos, mask, rounds) { for (let r = 0; r < rounds; r += 12) { relax(g, pos, mask, Math.min(12, rounds - r)); yield; } };
     const P = g.attributes.position, N = g.attributes.normal, n = P.count, pos = new Float32Array(P.array), col = new Float32Array(g.attributes.color.array), mask = new Float32Array(n), off = new Float32Array(n);
     const arm = g.attributes.coachArmBlend, v = {};
     for (let i = 0; i < n; i++) {
@@ -171,7 +214,8 @@
       mask[i] = o.loose ?? 1; off[i] = o.d; if (o.c) { col[i * 3] = o.c.r; col[i * 3 + 1] = o.c.g; col[i * 3 + 2] = o.c.b; }
       if (o.move) { pos[i * 3] += o.move[0]; pos[i * 3 + 1] += o.move[1]; pos[i * 3 + 2] += o.move[2]; }
     }
-    if (opt.relax !== 0) relax(g, pos, mask, opt.relax ?? 14);
+    yield; topology(g).nb; yield;
+    if (opt.relax !== 0) yield* soft(pos, mask, opt.relax ?? 14);
     // GOTR-0127 #7: the armpit folds of the T-pose rest surface are tight concave creases (pectoral / arm root in front, lat /
     // arm root behind). A cloth thickness of 1-3 cm along the normals there crossed itself (Bruno 1,783 crossing triangle
     // pairs at rest, Fang 1,292, Hazel 760, Otto 321): the light cracks along the back and front armpit folds in every pose.
@@ -182,11 +226,12 @@
     { const pit = new Float32Array(n);
       for (let i = 0; i < n; i++) { if (!mask[i]) continue; const ax = Math.abs(pos[i * 3]), y = pos[i * 3 + 1]; pit[i] = mask[i] * Math.max(smooth((ax - .14) / .04) * (1 - smooth((ax - .28) / .04)) * smooth((y - 1.50) / .06) * (1 - smooth((y - 1.74) / .04)) * smooth(pos[i * 3 + 2] / .05), smooth((ax - .25) / .03) * (1 - smooth((ax - .39) / .03)) * smooth((y - 1.35) / .03) * (1 - smooth((y - 1.50) / .03))); }
       fill(g, pos, pit, 150); }
+    yield;
     const nor = normals(g, pos, new Float32Array(pos.length));
-    { const sm = new Float32Array(pos), m = new Float32Array(n); for (let i = 0; i < n; i++) m[i] = off[i] ? 1 : 0; relax(g, sm, m, 60); normals(g, sm, nor); } // the thickness follows a smoothed surface's normals
+    { const sm = new Float32Array(pos), m = new Float32Array(n); for (let i = 0; i < n; i++) m[i] = off[i] ? 1 : 0; yield* soft(sm, m, 60); normals(g, sm, nor); yield; } // the thickness follows a smoothed surface's normals
     for (let i = 0; i < n; i++) if (off[i]) { pos[i * 3] += nor[i * 3] * off[i]; pos[i * 3 + 1] += nor[i * 3 + 1] * off[i]; pos[i * 3 + 2] += nor[i * 3 + 2] * off[i]; }
-    untangle(g, P.array, pos);
-    normals(g, pos, nor);
+    yield* untangleSteps(g, P.array, pos); yield;
+    normals(g, pos, nor); yield;
     const out = { position: new THREE.BufferAttribute(pos, 3), normal: new THREE.BufferAttribute(nor, 3), color: new THREE.BufferAttribute(col, 3) };
     // no muscle flex, definition lines or cavity shading under cloth
     for (const k of SWAP.slice(3)) { const a = g.attributes[k]; if (!a) continue; const arr = a.array.slice(), s = a.itemSize; for (let i = 0; i < n; i++) if (mask[i] > 0) { const keep = 1 - Math.min(1, mask[i] * 1.5); for (let j = 0; j < s; j++) arr[i * s + j] = k === 'avatarMuscle' && j === 3 ? arr[i * s + j] : arr[i * s + j] * keep; } out[k] = new THREE.BufferAttribute(arr, s, a.normalized); }
@@ -194,6 +239,26 @@
   }
   const use = (g, streams) => { for (const k of SWAP) if (streams[k]) g.setAttribute(k, streams[k]); };
   const grab = g => { const s = {}; for (const k of SWAP) if (g.attributes[k]) s[k] = g.attributes[k]; return s; };
+  /** Phones: a look nobody wears right now (10 MB of numbers) is kept as its differences from the one that is worn, bit for bit: the
+   *  corners that differ and their values. The first read of `array` (use() and an upload, a paw's colour sample) brings it back.
+   *  Only for looks whose numbers nobody edits after the build. o.keys: which streams (not those shared by a species). */
+  const bitsOf = a => a instanceof Float32Array ? new Uint32Array(a.buffer, a.byteOffset, a.length) : a;
+  function shelve(idle, worn, keys = SWAP) {
+    if (!idle || !worn || idle === worn || !window.GpuOnly?.small()) return;
+    for (const k of keys) {
+      const a = idle[k], b = worn[k]; if (!a || !b || a === b || Object.getOwnPropertyDescriptor(a, 'array').get) continue;
+      const src = a.array, ref = b.array, s = a.itemSize; if (src === ref || src.length !== ref.length || src.constructor !== ref.constructor) continue;
+      const x = bitsOf(src), y = bitsOf(ref), n = src.length / s, marks = new Uint8Array((n + 7) >> 3); let m = 0, zero = true;
+      for (let i = 0, o = 0; i < n; i++, o += s) for (let j = 0; j < s; j++) if (x[o + j] !== y[o + j]) { marks[i >> 3] |= 1 << (i & 7); m++; for (let q = 0; q < s; q++) if (x[o + q]) zero = false; break; }
+      if (!zero && m > n * .85) continue; // hardly smaller
+      let values = null; if (!zero) { values = new src.constructor(m * s); for (let i = 0, o = 0; i < n; i++) if (marks[i >> 3] >> (i & 7) & 1) for (let q = 0; q < s; q++) values[o++] = src[i * s + q]; }
+      const put = v => Object.defineProperty(a, 'array', { value: v, writable: true, configurable: true, enumerable: true });
+      Object.defineProperty(a, 'array', { configurable: true, enumerable: true, set: put, get() {
+        const out = ref.slice(); for (let i = 0, o = 0; i < n; i++) if (marks[i >> 3] >> (i & 7) & 1) for (let q = 0; q < s; q++) out[i * s + q] = values ? values[o++] : 0;
+        put(out); return out;
+      } });
+    }
+  }
 
   /* ---------------------------------------------------------------- body bulk (rest pose, after skinning) */
   /** Moves a rest-pose point for a heavier build. o: { torso, depth, belly, bellyY, chest, arm, leg, neck, hips } (fractions / metres). */
@@ -313,7 +378,7 @@
       const jaw = bell(y, -.03, .05) * smooth((z + .02) / .1); dx += s * .020 * jaw * smooth(ax / .04);
       return growField(out.set(dx * fade, dy * fade, dz * fade), x, y, z, BRUNO.K, smooth((y + .10) / .13));
     },
-    sculpt(rig) { reshape(rig.skin.geometry, p => { bulk(p, BRUNO.build); }); rig.castBase = brunoClothes(rig); use(rig.skin.geometry, rig.castBase); },
+    *sculptSteps(rig) { reshape(rig.skin.geometry, p => { bulk(p, BRUNO.build); }); yield; rig.castBase = yield* brunoClothes(rig); yield; use(rig.skin.geometry, rig.castBase); },
     face(rig) {
       castMats(rig); emptyMane(rig);
       const head = rig.joints.head, P = new Parts(), fur = lin(BRUNO.fur), Z = seatHead(rig, BRUNO.K);
@@ -339,7 +404,7 @@
       head.add(grow(P.mesh('Bruno: ears, nose, flat cap'), BRUNO.K));
       BRUNO.mouthZ = Z(0, .03) * BRUNO.K - .012;
     },
-    finish(rig) {
+    *finishSteps(rig) {
       rig.tail.clear(); rig.ellipsoid(rig.tail, new THREE.MeshStandardMaterial({ color: 0x5f3f2a, roughness: 1 }), V(0, -.06, -.21), V(.06, .055, .05));
       hideKit(rig, ['gloves', 'shorts', 'boots', 'trim']); rig.bodyFurOff = true;
       const j = rig.joints, chest = new Parts(), B = (x, y, back) => seat(rig, x, y, false, .02, back);
@@ -355,21 +420,23 @@
       const wz = B(0, 1.47) + .012, cord = [V(-.105, 1.735, -.02), V(-.09, 1.69, B(.09, 1.69) + .006), V(-.03, 1.52, B(.03, 1.52) + .008), V(0, 1.475, wz), V(.03, 1.52, B(.03, 1.52) + .008), V(.09, 1.69, B(.09, 1.69) + .006), V(.105, 1.735, -.02)];
       chest.ribbon(cord.map(p => p.clone().sub(V(0, 1.36, 0))), .007, .007, '#b3261e', V(0, 0, 1), 30, 6);
       chest.cyl(V(0, 1.445 - 1.36, wz + .012), V(.019, .034, .019), '#c9ccd2', [0, 0, Math.PI / 2]); chest.box(V(.03, 1.452 - 1.36, wz + .012), V(.03, .018, .016), '#c9ccd2'); chest.sph(V(-.006, 1.445 - 1.36, wz + .027), V(.007, .007, .004), '#3b4350');
-      j.chest.add(chest.mesh('Bruno: towel and whistle'));
+      j.chest.add(chest.mesh('Bruno: towel and whistle')); yield;
       // cardigan buttons on the spine (belly) and the chest
       const but = new Parts(); for (const y of [1.08, 1.15, 1.22, 1.29]) { but.sph(V(.026, y - 1.13, B(.026, y) + .003), V(.015, .015, .007), '#d9c9a3'); but.sph(V(.026, y - 1.13, B(.026, y) + .009), V(.006, .006, .003), '#8a7a58'); } j.spine.add(but.mesh('Bruno: buttons'));
-      bareHands(rig, BRUNO.fur, '#3a2a22'); shoes(rig, { upper: '#4a3a30', toe: '#3c2f27', sole: '#c9c0ae', lace: '#d8d2c4' });
+      bareHands(rig, BRUNO.fur, '#3a2a22'); yield; shoes(rig, { upper: '#4a3a30', toe: '#3c2f27', sole: '#c9c0ae', lace: '#d8d2c4' });
+      yield;
       // fur: a ruff round the cheeks and under the jaw, tufts on the back of the head, shaggy grey brows
       const hd = q => [q.x / HS, (q.y - HEAD_Y) / HS, q.z / HS];
       j.head.add(tufts(rig, q => { const [hx, hy, hz] = hd(q), ax = Math.abs(hx); if (q.y < 1.79) return 0; return Math.max(smooth((ax - .17) / .05) * band(hy, -.08, .16, .04) * smooth((hz + .12) / .08), .9 * band(hy, -.11, -.02, .025) * smooth((hz + .1) / .1), .7 * smooth((-hz - .06) / .06) * band(hy, -.06, .24, .05)); },
         { count: 900, len: .075, width: .022, lift: .28, droop: .25, origin: HEAD0, seed: 311, name: 'Bruno: cheek and neck ruff', flow: q => V(q.x * 1.4, -1, q.z * .5 - .15).normalize() }));
+      yield;
       j.head.add(tufts(rig, q => { const [hx, hy, hz] = hd(q); return q.y > 1.8 ? bell(hy, .245, .016) * bell(Math.abs(hx), .09, .05) * smooth((hz - .12) / .05) : 0; }, { count: 110, len: .034, width: .011, lift: .4, droop: .05, origin: HEAD0, seed: 77, name: 'Bruno: brows', tone: lin('#d8d2c8'), flow: q => V(q.x * 2.4, .25, .4).normalize() }));
     }
   };
   /** Bruno's clothes are part of him: cardigan over a gym shirt, track pants. Returns the dressed streams. */
-  function brunoClothes(rig) {
+  function* brunoClothes(rig) {
     const card = lin(BRUNO.cardigan), rib = lin(BRUNO.rib), shirt = lin(BRUNO.shirt), pants = lin(BRUNO.pants), stripe = lin(BRUNO.stripe), tmp = new THREE.Color(), tmp2 = new THREE.Color();
-    return dress(rig.skin.geometry, v => {
+    return yield* dressSteps(rig.skin.geometry, v => {
       const ax = Math.abs(v.x);
       if (v.y > 1.775 || ax > .915) return null;
       if (v.y < 1.035 && v.arm < .5) { // track pants with a pale side stripe, elastic hem at the ankle
@@ -490,7 +557,7 @@
       const jaw = bell(y, -.068, .03) * smooth((z - .08) / .08); dz += .096 * jaw * bell(x, 0, .13); dx += s * .04 * jaw * smooth(ax / .04); dy -= .01 * jaw;
       return growField(out.set(dx * fade, dy * fade, dz * fade), x, y, z, BRICK.K, smooth((y + .10) / .13));
     },
-    sculpt(rig) { reshape(rig.skin.geometry, p => { bulk(p, BRICK.build); brickHeavyweight(p); }); normals(rig.skin.geometry, rig.skin.geometry.attributes.position.array, rig.skin.geometry.attributes.normal.array); rig.skin.geometry.attributes.normal.needsUpdate = true; },
+    *sculptSteps(rig) { reshape(rig.skin.geometry, p => { bulk(p, BRICK.build); brickHeavyweight(p); }); yield; normals(rig.skin.geometry, rig.skin.geometry.attributes.position.array, rig.skin.geometry.attributes.normal.array); rig.skin.geometry.attributes.normal.needsUpdate = true; },
     face(rig) {
       castMats(rig); emptyMane(rig);
       const head = rig.joints.head, P = new Parts(), Z = seatHead(rig, BRICK.K), patch = BRICK.patch;
@@ -518,10 +585,10 @@
       head.add(grow(P.mesh('Brick: ears, nose, teeth, scar'), BRICK.K));
       BRICK.mouthZ = Z(0, .03) * BRICK.K - .004;
     },
-    finish(rig) {
+    *finishSteps(rig) {
       rig.tail.clear(); rig.ellipsoid(rig.tail, new THREE.MeshStandardMaterial({ color: 0xe6dccb, roughness: 1 }), V(0, -.05, -.2), V(.04, .045, .04));
       // red trunks with a white side stripe and a white waistband, on the heavier hips
-      const g = rig.shorts.geometry; reshape(g, p => bulk(p, BRICK.build));
+      const g = rig.shorts.geometry; reshape(g, p => bulk(p, BRICK.build)); yield;
       const P = g.attributes.position, col = new Float32Array(P.count * 3), red = lin(BRICK.trunks), white = lin(BRICK.stripe), c = new THREE.Color();
       for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), side = smooth((Math.abs(x) - .2) / .02) * bell(z, -.005, .05), hem = 1 - smooth((y - .752) / .012); c.copy(red).lerp(white, clamp(Math.max(side, hem * .0))); col.set([c.r, c.g, c.b], i * 3); }
       g.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -648,13 +715,18 @@
     groom(rig); const st = state(rig), g = rig.skin.geometry; if (st.key === key || (name === 'kit' && st.outfit === 'kit')) return true;
     // back to the kit: streams and every visibility flag exactly as they were
     if (st.outfit !== 'kit') { OUTFITS[st.outfit]?.off?.(rig); use(g, st.base); for (const [o, v] of st.hidden) o.visible = v; st.hidden = []; for (const m of st.built[st.key].parts) m.visible = false; if (st.bag) st.bag.visible = false; st.outfit = 'kit'; st.key = 'kit'; }
-    if (name === 'kit') return true;
-    const def = OUTFITS[name]; if (!st.base) st.base = grab(g);
+    if (name === 'kit') { shelveLooks(st); return true; }
+    const def = OUTFITS[name]; if (!st.base || st.base.temp) st.base = grab(g);
     let b = st.built[key];
-    if (!b) { b = st.built[key] = { parts: [], streams: null }; if (def.cloth) { b.streams = dress(g, def.cloth(rig, tint), { relax: 26 }); use(g, b.streams); } if (def.parts) def.parts(rig, m => b.parts.push(m), tint); } // small parts are seated on the dressed surface
+    if (!b) { b = st.built[key] = { parts: [], streams: null }; if (def.cloth) { b.streams = st.early?.key === key ? st.early.streams : dress(g, def.cloth(rig, tint), { relax: 26 }); st.early = null; use(g, b.streams); } if (def.parts) def.parts(rig, m => b.parts.push(m), tint); } // small parts are seated on the dressed surface
     if (b.streams) use(g, b.streams);
     const kit = kitParts(rig); for (const k of def.hide || []) for (const o of kit[k] || []) { st.hidden.push([o, o.visible]); o.visible = false; }
-    for (const m of b.parts) m.visible = true; def.on?.(rig); st.outfit = name; st.key = key; return true;
+    for (const m of b.parts) m.visible = true; def.on?.(rig); st.outfit = name; st.key = key; restTopology(rig); shelveLooks(st); return true;
+  }
+  const OWN = SWAP.slice(0, 3); // the kit's muscle streams are shared by the species
+  function shelveLooks(st) {
+    const worn = st.outfit === 'kit' ? st.base : st.built[st.key].streams; if (!worn) return;
+    if (st.outfit !== 'kit') shelve(st.base, worn, OWN); for (const k in st.built) shelve(st.built[k].streams, worn);
   }
   const outfitOf = rig => rig?.storyCast?.outfit || 'kit';
 
@@ -686,29 +758,96 @@
   }
 
   /* ---------------------------------------------------------------- rigs */
-  const cache = {};
+  // A finished rig is 40-70 MB of numbers on the page's side. On a phone the ones nobody plays with are let go (trim), the
+  // longest unused first; the next film or bout that needs one builds it again under its own loading cover.
+  const CROWD = 5; // the largest cast of a film
+  const cache = {}, making = new Map(), used = {}, releasers = new Set(), emptied = new Set(); let turn = 0;
+  const TEXTURES = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'emissiveMap', 'alphaMap', 'aoMap'];
+  function idle(c) {
+    const e = window.app?.engine, a = e?.arena, v = a?.fightView; if (c.root.parent) return false;
+    return ![e?.coach, a?.castOpponent, a?.rabbit, a?.lion, ...Object.values(a?.padTrainers || {}), ...Object.values(v?.coaches || {})].includes(c) && !Object.values(a?.models || {}).includes(c.root);
+  }
+  /** Frees the graphics copies of everything under root, except the pictures the player's own Fighter wears too. */
+  function free(root) {
+    const kept = new Set(), maps = m => TEXTURES.map(k => m[k]).filter(t => t?.isTexture);
+    window.app?.engine?.coach?.root?.traverse(o => { for (const m of [].concat(o.material || [])) for (const t of maps(m)) kept.add(t); });
+    root?.traverse(o => { o.geometry?.dispose?.(); o.skeleton?.dispose?.(); for (const m of [].concat(o.material || [])) { for (const t of maps(m)) if (!kept.has(t)) t.dispose(); m.dispose?.(); } });
+  }
+  /** Lets one rig go: its graphics copies are freed and nothing here holds it. False while it is on a stage. */
+  function release(id) {
+    const c = cache[id]; if (!c || !idle(c)) return false;
+    delete cache[id]; delete used[id]; for (const f of releasers) try { f(c, id); } catch (x) { console.warn('cast release', x); }
+    free(c.root);
+    return true;
+  }
+  /** Phones: at most `keep` rigs nobody plays with stay in memory. want: ids a coming scene needs; they stay and are not counted. */
+  function trim(keep = 2, want = null) {
+    if (!window.GpuOnly?.small()) return 0; let n = 0; if (!keep) for (const f of emptied) f();
+    const free = Object.keys(cache).filter(id => !want?.has(id) && idle(cache[id])).sort((p, q) => used[p] - used[q]);
+    while (free.length > keep) if (release(free.shift())) n++;
+    return n;
+  }
+  /** The small painted parts (fur locks, chains, shoes, noses) are written three corners a triangle. Corners with the same place,
+   *  direction and colour, bit for bit, become one: the same picture from about a fifth of the numbers. */
+  function* joinParts(rig) {
+    const list = new Set(), held = new Set(); for (const s of ['L', 'R']) rig.joints['hand' + s].traverse(o => held.add(o)); // the films measure what a hand holds by every third corner (dream-pose.js)
+    rig.root.traverse(o => { const g = o.geometry; if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && o.userData.storyPart && !held.has(o) && g && !g.index && g.drawRange.count === Infinity && Object.keys(g.attributes).sort().join() === 'color,normal,position' && o.name !== 'Bruno: towel and whistle') list.add(g); }); // his whistle's cord is found by its place in the list (cast-market.js)
+    for (const g of list) {
+      const A = ['position', 'normal', 'color'].map(k => g.attributes[k]), n = A[0].count; if (n < 60 || A.some(a => a.isInterleavedBufferAttribute || a.itemSize !== 3 || a.count !== n || !(a.array instanceof Float32Array))) continue;
+      const [p, q, c] = A.map(a => bitsOf(a.array)); let bits = 8; while ((1 << bits) < n * 1.6) bits++;
+      const mask = (1 << bits) - 1, slot = new Int32Array(1 << bits), first = new Int32Array(n), index = new Uint32Array(n); let m = 0;
+      for (let i = 0, o = 0; i < n; i++, o += 3) {
+        let h = Math.imul(p[o], 0x9E3779B1) ^ Math.imul(p[o + 1], 0x85EBCA6B) ^ Math.imul(p[o + 2], 0xC2B2AE35) ^ Math.imul(q[o] ^ q[o + 1] << 1 ^ q[o + 2] << 2, 0x27D4EB2F), k = (h ^ h >>> 15) & mask;
+        for (; slot[k]; k = (k + 1) & mask) { const f = first[slot[k] - 1] * 3; if (p[f] === p[o] && p[f + 1] === p[o + 1] && p[f + 2] === p[o + 2] && q[f] === q[o] && q[f + 1] === q[o + 1] && q[f + 2] === q[o + 2] && c[f] === c[o] && c[f + 1] === c[o + 1] && c[f + 2] === c[o + 2]) break; }
+        if (!slot[k]) { first[m] = i; slot[k] = ++m; } index[i] = slot[k] - 1;
+      }
+      if (m > n * .8) continue;
+      for (const a of A) { const out = new Float32Array(m * 3), src = a.array; for (let i = 0; i < m; i++) { const f = first[i] * 3; out[i * 3] = src[f]; out[i * 3 + 1] = src[f + 1]; out[i * 3 + 2] = src[f + 2]; } a.array = out; a.count = m; }
+      g.setIndex(new THREE.BufferAttribute(m < 65536 ? new Uint16Array(index) : index, 1)); yield;
+    }
+  }
+  // making: characters under construction (prepare), finished on the spot when rig() needs one
+  function* rigSteps(id, data) {
+    const c = yield* window.LionCoach.grow(data, id === 'pip' ? { species: 'rabbit' } : { species: 'lion', cast: DEFS[id] }); c.root.name = 'Story character ' + id;
+    if (c.bodyFurOff && c.bodyFur) { c.bodyFur.visible = false; if (window.GpuOnly?.small()) { const g = c.bodyFur.geometry; for (const k in g.attributes) if (k !== 'position') g.setAttribute(k, new THREE.BufferAttribute(new g.attributes[k].array.constructor(0), g.attributes[k].itemSize)); g.userData = {}; } } // a coat this character never shows: 2.3 MB. The places stay: the trunks' waistband is fitted round them (game-accessories.js)
+    yield; yield* joinParts(c); restTopology(c); cache[id] = c; used[id] = ++turn;
+  }
+  const dataOf = engine => { const e = engine || window.app?.engine, data = e?.roster?.data || e?.arena?.data; return data && window.LionCoach ? data : null; };
   function rig(id, engine) {
-    const def = DEFS[id]; if (!def && id !== 'pip') return null;
-    if (cache[id]) return cache[id];
-    const e = engine || window.app?.engine, data = e?.roster?.data || e?.arena?.data; if (!data || !window.LionCoach) return null;
-    const c = new window.LionCoach(data, id === 'pip' ? { species: 'rabbit' } : { species: 'lion', cast: def }); c.root.name = 'Story character ' + id;
-    if (c.bodyFurOff && c.bodyFur) c.bodyFur.visible = false;
-    return (cache[id] = c);
+    if (!DEFS[id] && id !== 'pip') return null;
+    used[id] = ++turn; if (cache[id]) return cache[id];
+    const data = dataOf(engine); if (!data) return null;
+    const steps = making.get(id) || rigSteps(id, data); making.delete(id); drain(steps); return cache[id] || null;
+  }
+  /** Builds the characters a coming scene needs before the scene is built, a slice at a time (slices.js): the page goes on drawing.
+   *  o: { alive() -> false stops it, ms: work between two pauses (20; less while something is being played), street: a rig whose street clothes are needed too }. */
+  async function prepare(ids, engine, o = {}) {
+    const data = dataOf(engine), S = window.Slices, alive = o.alive || (() => true); if (!data || !S) return;
+    { const want = new Set(ids); trim(Math.max(0, Math.min(2, CROWD - want.size)), want); } // before the next ones are built, not after
+    for (const id of new Set(ids)) {
+      if (cache[id]) used[id] = ++turn; // wanted soon: the last to be let go
+      if (cache[id] || (!DEFS[id] && id !== 'pip') || !alive()) continue;
+      const steps = making.get(id) || rigSteps(id, data); making.set(id, steps);
+      try { await S.run(steps, { ms: o.ms, alive: () => alive() && making.get(id) === steps }); } finally { if (making.get(id) === steps) making.delete(id); }
+      await S.rest();
+    }
+    if (o.street && alive() && window.StoryCast.streetWear?.prewarmSteps) await S.run(window.StoryCast.streetWear.prewarmSteps(o.street), { alive });
   }
   /** The character becomes the sparring partner / fight Opponent until restore() is called. */
   function asOpponent(engine, id) {
     const c = rig(id, engine), arena = engine?.arena; if (!c || !arena) return () => {};
     const before = arena.castOpponent || null; arena.castOpponent = c;
-    return () => { if (arena.castOpponent === c) arena.castOpponent = before; if (arena.rabbit === c && !arena.castOpponent) { c.root.parent?.remove(c.root); arena.rabbit = null; delete arena.models.rabbit; } };
+    return () => { if (arena.castOpponent === c) arena.castOpponent = before; if (arena.rabbit === c && !arena.castOpponent) { c.root.parent?.remove(c.root); arena.rabbit = null; delete arena.models.rabbit; } trim(); };
   }
   /** Opens the mouth for speech (0..1). Uses the face acting parts the rig makes on its first update. */
   function talk(rig, amount) { const f = rig.faceActing; if (!f) return; const a = clamp(amount); f.inner.visible = a > .06; f.inner.scale.y = .001 + .016 * a; f.lip.position.y = -.016 * a; }
 
   window.StoryCast = {
     ids: Object.keys(DEFS), names: { bruno: { en: 'Bruno', he: 'ברונו', ru: 'Бруно' }, brick: { en: 'Brick', he: 'בריק', ru: 'Брик' } }, defs: DEFS,
-    rig, asOpponent, outfit, outfitOf, bag, duffel, talk, groom, groomAll, tufts,
+    rig, get light() { return !!window.GpuOnly?.small(); }, release, free, trim, onRelease: f => releasers.add(f), onEmpty: f => emptied.add(f), // onEmpty: trim(0), others let their spare rigs go too
+     asOpponent, outfit, outfitOf, bag, duffel, talk, groom, groomAll, tufts,
     get outfits() { return Object.keys(OUTFITS); },
     registerOutfit(name, def) { if (name && name !== 'kit' && def) OUTFITS[name] = def; },
-    Parts, seat, dress, bulk, kitParts, bareHands, untangle
+    prepare, made: id => !!cache[id], Parts, seat, dress, dressSteps, bulk, kitParts, bareHands, untangle, untangleSteps, weld, rings, shelve
   };
 })();

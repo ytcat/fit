@@ -16,15 +16,16 @@
   const KEEP = /handbag|held jacket|pouch|medal/i; // props other code hangs on Fang's hands: stay visible
   const file = { state: 'idle', promise: null, doc: null };
   function load() {
-    if (file.promise && file.state !== 'failed') return file.promise;
+    if (file.promise && file.state !== 'failed') { const w = file.pictures?.wake(); return w ? w.then(() => file.promise) : file.promise; }
     if (window.__fangModelOff || !T.GLTFLoader) return Promise.resolve(null);
     file.state = 'loading';
     file.promise = new Promise(res => { try { new T.GLTFLoader().load(URL_, res, undefined, () => res(null)); } catch (x) { res(null); } })
-      .then(doc => { let ok = false; doc?.scene?.traverse(o => { if (o.isSkinnedMesh) ok = true; }); file.state = ok ? 'ready' : 'failed'; file.doc = ok ? doc : null; if (ok) for (const r of waiting) build(r); waiting.clear(); return file.doc; });
+      .then(async doc => { let ok = false; file.pictures = await window.GpuOnly?.model(doc?.scene); doc?.scene?.traverse(o => { if (o.isSkinnedMesh) ok = true; }); file.state = ok ? 'ready' : 'failed'; file.doc = ok ? doc : null; if (ok) for (const r of waiting) build(r); waiting.clear(); return file.doc; });
     return file.promise;
   }
   const ready = (ms = 8000) => Promise.race([load(), new Promise(r => setTimeout(r, ms))]).then(() => file.state);
   const waiting = new Set();
+  window.StoryCast?.onRelease?.((rig, id) => { waiting.delete(rig); if (id === 'fang' && file.state === 'ready') { window.StoryCast.free(file.doc?.scene); file.doc = file.promise = file.pictures = null; file.state = 'idle'; } }); // the rig wore the loaded scene itself
 
   // ---- small maths in the rig root's own space (the root is mirrored in the ring: world quaternions are of no use there)
   const _m = new T.Matrix4(), _q = new T.Quaternion(), _s = V(1, 1, 1);

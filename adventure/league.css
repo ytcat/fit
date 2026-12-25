@@ -1,0 +1,143 @@
+/* Chapter 2, Junior League: the form card, the laugh cue and Nico's parcels. Values from design-tokens.css. */
+body dialog.league-form,body dialog.league-parcels{box-sizing:border-box;border:0;margin:auto;color:var(--gr-text);background:transparent;box-shadow:none;border-radius:0;overflow:auto;max-width:none;max-height:none}
+body dialog.league-form::backdrop,body dialog.league-parcels::backdrop{background:#10151f}
+body dialog.league-form[open]{display:grid;justify-items:center;align-content:center;gap:14px;width:100%;height:100%;padding:calc(12px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
+.league-form-paper{display:block;width:auto;height:auto;max-width:min(360px,100%);max-height:calc(100dvh - 176px);box-shadow:0 18px 46px rgb(0 0 0/.55);transform:rotate(-1.2deg)}
+.league-form.hit .league-form-paper{animation:league-hit .34s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes league-hit{0%{transform:rotate(-1.2deg) scale(1)}28%{transform:rotate(.6deg) scale(.965) translateY(5px)}100%{transform:rotate(-1.2deg) scale(1)}}
+.league-form-note{margin:0;max-width:34ch;text-align:center;font-size:1.02rem;line-height:1.4;font-weight:600;text-wrap:balance}
+.league-form-close{min-height:48px;min-width:180px}
+.league-form-open{align-self:flex-start}
+
+.league-laugh{display:inline-block;font-weight:900;letter-spacing:.01em;white-space:nowrap;text-shadow:0 2px 0 rgb(0 0 0/.55),0 0 14px rgb(0 0 0/.5)}
+.league-laugh-big{font-size:1.5rem;color:var(--gr-gold);animation:league-laugh .36s steps(4) infinite}
+.league-laugh-small{font-size:1.02rem;color:#dfe5ee;font-weight:700;opacity:.92}
+@keyframes league-laugh{0%,100%{transform:rotate(-3deg) scale(1)}50%{transform:rotate(3deg) scale(1.07)}}
+#stageContainer:has(> .adv-goal[data-layout=training]) .adv-calls .league-laugh-big{font-size:clamp(17px,5.4vw,24px);line-height:27px}
+#stageContainer:has(> .adv-goal[data-layout=training]) .adv-calls .league-laugh-small{font-size:clamp(14px,4vw,17px);line-height:27px}
+.league-laugh-stage{position:absolute;left:0;right:0;top:33%;z-index:32;display:grid;justify-items:center;gap:6px;pointer-events:none}
+.league-laugh-stage .league-laugh-big{font-size:clamp(1.9rem,9vw,2.6rem)}
+.league-laugh-stage .league-laugh-small{font-size:1.35rem}
+.league-laugh-do{padding:.24rem .8rem;border-radius:999px;border:2.5px solid #3b82f6;color:#e2eeff;background:rgb(16 24 40/.86);font-weight:800;font-size:.95rem}
+
+body dialog.league-parcels[open]{display:flex;flex-direction:column;gap:12px;width:min(100%,460px);height:100%;padding:calc(12px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));justify-content:center}
+.league-parcels-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.league-parcels-head h2{flex:1 1 auto;margin:0;font-size:1.35rem;line-height:1.2}
+.league-parcels-quit{flex:0 0 auto;width:auto;min-width:0;min-height:44px;padding:0 18px}
+.league-parcels-label{display:block;width:100%;height:auto;border-radius:6px;touch-action:none;cursor:none;box-shadow:0 14px 34px rgb(0 0 0/.5)}
+.league-parcels-label:focus-visible{outline:3px solid var(--gr-focus);outline-offset:3px}
+.league-parcels-how{margin:0;min-height:2.8em;font-size:1rem;line-height:1.4;color:#d6dce6}
+.league-parcels-how[data-state=bad]{color:var(--gr-danger)}
+.league-parcels-how[data-state=good]{color:var(--gr-success)}
+.league-parcels-ask{margin:0;font-size:1.08rem;line-height:1.3}
+.league-parcels-book{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.league-parcels-book.end{grid-template-columns:1fr}
+.league-parcels-row{width:100%;min-width:0;box-sizing:border-box;min-height:56px;border:1px solid var(--gr-border-strong);border-radius:8px;background:#f5eeda;color:#26303d;font:800 1.7rem/1 ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:.12em;font-variant-numeric:tabular-nums;cursor:pointer}
+.league-parcels-row:focus-visible{outline:3px solid var(--gr-focus);outline-offset:2px}
+.league-parcels-row.good{background:var(--gr-success);color:#06281a}
+.league-parcels-row.bad{background:var(--gr-surface-3);color:var(--gr-text-faint);text-decoration:line-through}
+.league-parcels-dots{display:flex;justify-content:center;gap:8px}
+.league-parcels-dots i{width:9px;height:9px;border-radius:50%;background:var(--gr-surface-4)}
+.league-parcels-dots i.now{background:var(--gr-text)}
+.league-parcels-dots i.done{background:var(--gr-gold)}
+.league-parcels-miss{margin:0;text-align:center;font-size:.95rem;font-weight:700;color:#d6dce6}.league-parcels-miss[data-over=true]{color:var(--gr-danger)}
+@media (max-height:640px){.league-parcels-how{min-height:0}.league-parcels-row{width:100%;min-width:0;box-sizing:border-box;min-height:46px;font-size:1.35rem}body dialog.league-parcels[open]{gap:8px}}
+@media (prefers-reduced-motion:reduce){.league-form.hit .league-form-paper,.league-laugh-big{animation:none}}
+
+/* the raccoon choice: two equal answers, each with what it brings */
+.league-choice .sf-beat-acts{display:flex;flex-wrap:nowrap;gap:10px;width:100%;align-items:stretch}
+.league-choice .sf-beat-acts button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex:1 1 0;width:auto;min-width:0;height:auto;min-height:92px;padding:10px 8px;font-size:1.02rem;line-height:1.2;white-space:normal}
+.league-choice .sf-beat-acts small{display:block;width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center;font-size:.82rem;font-weight:600;line-height:1.3;color:#d6dce6}
+/* Hebrew sentences on the cards keep their full stop at the right end although the layout stays left to right */
+.sf-beat-info,.sf-beat-line span,.sf-beat-title,.sf-beat-kicker{unicode-bidi:plaintext}
+
+/* what to do: two lines on the card before a step, one line of advice after it; the buttons a step needs pulse in its first seconds */
+.sf-beat-how{max-width:36ch;font-size:15px;font-weight:650;line-height:1.35;color:#fff;text-wrap:balance}
+.sf-gym-result .sf-beat-acts .sf-beat-main{min-height:54px;font-size:17px}
+@keyframes adv-hint{0%,100%{filter:none}50%{filter:brightness(1.55) drop-shadow(0 0 9px #f4c152)}}
+body[data-adv-hint~=up] #fighterPad [data-dir=up],body[data-adv-hint~=left] #fighterPad [data-dir=left],body[data-adv-hint~=right] #fighterPad [data-dir=right],body[data-adv-hint~=jab] #fighterPad [data-pad=jab],body[data-adv-hint~=cross] #fighterPad [data-pad=cross],body[data-adv-hint~=hook] #fighterPad [data-pad=hook],body[data-adv-hint~=uppercut] #fighterPad [data-pad=uppercut],body[data-adv-hint~=straight] #fighterPad [data-pad=straight]{animation:adv-hint .8s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){body[data-adv-hint] #fighterPad [data-dir],body[data-adv-hint] #fighterPad [data-pad]{animation:none}}
+.sf-gym-result .sf-beat-acts .sf-beat-out{flex:0 0 auto;min-height:44px;font-size:13px;font-weight:600;background:none;border:0;box-shadow:none;color:#d6dce6;text-decoration:underline;text-underline-offset:3px}
+#stageContainer > #advGoal[data-layout=training][data-play].adv-goal-no-quit{grid-template-columns:minmax(0,1fr) 112px}
+
+/* one labelled counter (Vix's round): it stands where the round clock and the hit numbers were, so nothing on screen looks like points; 3-2-1 before it */
+#stageContainer:has(> #advGoal[data-count]) #fightHud{display:none}
+#stageContainer > #advGoal[data-count]{padding:6px 14px!important;border-radius:999px;background:rgb(14 19 28/.82)!important;font-size:17px;font-weight:800;line-height:1.25;font-variant-numeric:tabular-nums}
+#stageContainer > #advGoal[data-count] .adv-goal-bar{display:none}
+.league-count{position:absolute;z-index:14;inset:26% 0 auto;text-align:center;font:900 clamp(96px,34vw,150px)/1 system-ui,sans-serif;color:#fff;text-shadow:0 4px 0 #8d6413,0 8px 26px rgb(0 0 0/.75);pointer-events:none}
+.league-count.beat{animation:league-count .9s ease-out both}
+@keyframes league-count{0%{transform:scale(1.5);opacity:0}18%{transform:none;opacity:1}80%{opacity:1}100%{opacity:.35}}
+#stageContainer:has(> .league-count) .bout-announcement{display:none}
+@media (prefers-reduced-motion:reduce){.league-count.beat{animation:none}}
+
+/* the two papers he looks at himself: the poster with two places to find, and Fang's slip alone */
+body dialog.league-look{box-sizing:border-box;border:0;margin:auto;color:var(--gr-text);background:transparent;box-shadow:none;border-radius:0;max-width:none;max-height:none;width:100%;height:100%;overflow:auto;padding:calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
+body dialog.league-look::backdrop{background:#10151f}
+body dialog.league-look[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.league-look-title{margin:0;font-size:1.25rem;font-weight:800;line-height:1.25;text-align:center}
+.league-poster-box{position:relative;flex:0 0 auto;width:min(100%,370px,calc((100dvh - 250px)*.8));aspect-ratio:4/5;box-shadow:0 18px 46px rgb(0 0 0/.55)}
+.league-poster-paper{display:block;width:100%;height:100%}
+body .league-poster-box button.league-poster-zone{position:absolute;box-sizing:border-box;min-width:48px;min-height:48px;margin:0;padding:0;border:3px solid transparent;border-radius:14px;background:none;box-shadow:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+body .league-poster-box button.league-poster-zone-0{left:2%;right:2%;top:61%;height:20%;width:auto}
+body .league-poster-box button.league-poster-zone-1{right:0;bottom:0;width:36%;height:19%}
+body .league-poster-box button.league-poster-zone.glow{animation:league-glow 1.4s ease-in-out infinite}
+body .league-poster-box button.league-poster-zone.found{border-color:#f4c152;animation:none;pointer-events:none}
+.league-poster-zone:focus-visible{outline:3px solid var(--gr-focus);outline-offset:2px}
+@keyframes league-glow{0%,100%{border-color:rgb(244 193 82/.35);box-shadow:0 0 8px rgb(244 193 82/.35)}50%{border-color:#f4c152;box-shadow:0 0 26px rgb(244 193 82/.95)}}
+.league-look-note{margin:0;min-height:3.9em;max-width:34ch;font-size:1.08rem;font-weight:650;line-height:1.35;text-align:center;color:#fff}
+.league-look-note.is-clue{color:#ffd68a}
+.league-look-note .cb-tag{display:block;margin-bottom:2px;font-size:.86rem;font-weight:700;color:#d6dce6}
+.league-look-acts{display:flex;justify-content:center;width:100%;min-height:54px}
+.league-look-on{width:auto;min-width:0;min-height:44px;padding:0 18px;font-size:14px}
+.league-look-on.ready{display:inline-flex;align-items:center;justify-content:center;gap:10px;width:min(100%,340px);min-height:54px;font-size:17px}
+.league-look-on[hidden]{display:none}
+.league-look-on img{width:30px;height:30px;object-fit:contain}
+.league-slip-paper{display:block;width:min(100%,360px);height:auto;transform:rotate(-2deg);box-shadow:0 18px 46px rgb(0 0 0/.6);cursor:pointer;transition:transform .4s ease-in,opacity .4s ease-in}
+.league-slip-paper.kept{transform:translateY(46vh) scale(.12);opacity:.2}
+@media (prefers-reduced-motion:reduce){body .league-poster-box button.league-poster-zone.glow{animation:none;border-color:#f4c152;box-shadow:0 0 22px rgb(244 193 82/.9)}.league-slip-paper{transition:none}}
+.sf-beat-how.sf-beat-aim{font-size:18px;font-weight:800;color:#ffd68a}
+
+/* A Chapter 2 story card is a page of its own: solid, read from the top, the buttons at the bottom. Who speaks, what to do, what is new, one gold button. */
+body dialog.sf-gym-result.sf-page{background:radial-gradient(120% 60% at 50% 0,#26304a 0,#151c2b 55%,#10151f 100%) #10151f;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+body dialog.sf-gym-result.sf-page::backdrop{background:#10151f}
+.sf-page .sf-beat{position:relative;inset:auto;box-sizing:border-box;width:100%;max-width:560px;min-height:100%;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));justify-content:flex-start;pointer-events:auto;text-shadow:none}
+.sf-page .sf-beat p{max-width:none}
+.sf-page .sf-beat-top{gap:0;padding:0;background:none}
+.sf-page .sf-beat-kicker{box-sizing:border-box;display:flex;align-items:center;min-height:44px;padding-inline-end:132px;font-size:13px;line-height:1.3}
+.sf-page .sf-beat-title{margin-top:12px;font-size:28px;line-height:1.15}
+.sf-page .sf-beat-line{gap:14px;margin-top:16px;font-size:17px;line-height:1.4}
+.sf-page .sf-beat-line strong{display:block;font-size:14px}
+.sf-page .sf-beat-line .adv-bust,.sf-page .sf-beat-line .adv-bust.sp-portrait{--sp:72px;width:72px;height:72px}
+.sf-page .cb-dock-card{position:absolute;top:calc(14px + env(safe-area-inset-top));right:calc(18px + env(safe-area-inset-right));margin:0;align-self:auto}
+.sf-page .cb-dock-card button.cb-btn{height:44px;min-height:44px;box-shadow:none}
+.sf-page .sf-beat-foot{flex:1 0 auto;display:flex;flex-direction:column;align-items:stretch;gap:8px;margin-top:18px;padding:16px 0 0;border-top:1px solid rgb(255 255 255/.14);background:none;text-align:left}
+.sf-page .sf-beat-info{font-size:16px;font-weight:600;line-height:1.4;text-align:left;text-wrap:pretty}
+.sf-page .sf-beat-how{max-width:none;font-size:16px;font-weight:550;color:#e8edf5}
+.sf-page .sf-beat-how.sf-beat-aim{font-size:20px;font-weight:800;color:#ffd68a}
+.sf-page .sf-beat-result{font-size:22px;font-weight:800}
+.sf-page .sf-beat-hook{font-weight:650;color:#fff}
+.sf-page .sf-beat .sf-beat-clue{width:100%;margin:6px 0 0;padding:10px 14px;font-size:16px}
+.sf-page .sf-beat-acts{position:sticky;bottom:0;z-index:2;box-sizing:border-box;max-width:none;margin:auto 0 calc(-14px - env(safe-area-inset-bottom));padding:22px 0 calc(14px + env(safe-area-inset-bottom));gap:8px 18px;background:linear-gradient(rgb(16 21 31/0),#10151f 20px)}
+.sf-page .sf-beat-acts .adv-go{min-height:44px;font-size:15px}
+.sf-page .sf-beat-acts .adv-go.sf-beat-main{min-height:56px;border:0;border-radius:12px;background:#ffc24a;color:#2b1a02;font-size:18px;font-weight:800}
+.sf-page .sf-beat-acts .adv-go.sf-beat-main:active{background:#e8a92e}
+.sf-page .sf-beat-acts .adv-go.adv-alt:not(.sf-beat-out){flex:1 1 40%}
+.sf-page .sf-beat-acts button.gr-skip{text-shadow:none;color:#c9d3e2!important;font-size:14px!important}
+.sf-page .league-choice .sf-beat-acts{position:static;flex-direction:column;gap:12px;background:none}
+.sf-page .league-choice .sf-beat-acts button{flex:none;width:100%;min-height:76px;border-radius:12px;font-size:18px}
+.sf-page .league-choice .sf-beat-acts small{font-size:15px}
+/* each line reads in its own direction; nothing changes sides (owner) */
+.sf-page .sf-beat [dir=auto]{text-align:left}
+.sf-page .sf-beat .sf-beat-line span:not(.adv-bust,.adv-bust *){flex:1 1 auto}
+/* a finger needs no focus frame: it only looked like a mistake */
+@media (hover:none) and (pointer:coarse){.sf-page :is(button,a):focus,.sf-page :is(button,a):focus-visible{outline:none!important}}
+@media (max-height:640px){.sf-page .sf-beat-title{margin-top:6px;font-size:24px}.sf-page .sf-beat-line{margin-top:10px;font-size:16px}.sf-page .sf-beat-line .adv-bust,.sf-page .sf-beat-line .adv-bust.sp-portrait{--sp:54px;width:54px;height:54px}.sf-page .sf-beat-foot{margin-top:12px;padding-top:12px;gap:6px}.sf-page .sf-beat-info,.sf-page .sf-beat-how{font-size:15px}}
+
+/* between two scenes: story-curtain.js */
+#storyCurtain{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#10151f;color:#c9d3e2;font:650 16px/1.3 system-ui,sans-serif;opacity:1;transition:opacity .25s}
+#storyCurtain.going{opacity:0;pointer-events:none}
+#storyCurtain p{margin:0;opacity:0;transition:opacity .3s}
+#storyCurtain[data-wait=true] p{opacity:1}
+/* a card that goes on by itself: the gold button fills up; a touch anywhere else on the page stops it */
+.sf-beat-acts .adv-go.sf-beat-main.sf-auto,.story-btn-main.sf-auto{position:relative;overflow:hidden;isolation:isolate}
+.sf-auto::before{content:'';position:absolute;inset:0;z-index:-1;background:rgb(255 255 255/.45);transform:scaleX(var(--auto,0));transform-origin:0 50%;transition:transform .12s linear}

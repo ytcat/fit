@@ -8,7 +8,10 @@
  * size (~70 % of the frame width, a long snout up to ~86 %) and sits a little above the middle; the frame then grows until the top
  * of the head (ears, crown, mane) is inside with space above (a rabbit's ear tips may leave it). Rourke is seen further round so
  * his long snout shows. Off-stage rigs stand in a neutral pose for the picture (arms
- * down, head straight); gloves are hidden. API: StoryPortraits.el(id, { name, mono, accent }) -> <span class="adv-bust sp-portrait">. */
+ * down, head straight); gloves are hidden. The story characters' pictures were taken once with this same code
+ * (tools/portraits/bake_portraits.cjs -> assets/adventure/portraits): showing a face no longer builds the whole character (tens
+ * of MB and seconds of blocked page on a phone). Only the player's own Fighter is still drawn here; a picture that cannot be
+ * read falls back to the live render. After a change to a character's look, bake again. API: StoryPortraits.el(id, { name, mono, accent }) -> <span class="adv-bust sp-portrait">. */
 (() => {
   const PX = 168; // image pixels: 56 css px at 3x (phones)
   const cache = new Map(), waiting = new Map(), debug = { renders: [], fails: [], frames: {}, parts: {} };
@@ -149,9 +152,14 @@
       if (posed) { try { window.DreamPose?.reset?.(rig); } catch { /* fine */ } rig.maneInitialized = false; }
     }
   }
+  const BAKED = 'assets/adventure/portraits/bruno.webp assets/adventure/portraits/brick.webp assets/adventure/portraits/fang.webp assets/adventure/portraits/hazel.webp assets/adventure/portraits/otto.webp assets/adventure/portraits/rourke.webp assets/adventure/portraits/pip.webp ' +
+    'assets/adventure/portraits/vix.webp assets/adventure/portraits/nico.webp assets/adventure/portraits/king.webp assets/adventure/portraits/hyena.webp assets/adventure/portraits/raccoon.webp assets/adventure/portraits/dash.webp', BAKED_V = '20261225P1', unread = new Set();
+  /** The address of a story character's finished picture, or null (the Fighter, someone new, or a picture that did not load). */
+  function baked(id) { const f = 'assets/adventure/portraits/' + castId(id) + '.webp'; return id !== 'fighter' && !unread.has(castId(id)) && BAKED.split(' ').includes(f) ? './' + f + '?v=' + BAKED_V : null; }
   // Renders a character once per session (deferred to the next frame), then fills every portrait element that waits for it.
   function request(id) {
-    const e = eng(), k = keyOf(id, e); if (cache.has(k) || waiting.has(k)) return;
+    const e = eng(), k = keyOf(id, e), file = baked(id); if (cache.has(k) || waiting.has(k)) return;
+    if (file) { cache.set(k, file); return; }
     waiting.set(k, new Set());
     const go = (tries = 0) => {
       const e2 = eng(); if (!e2?.renderer || !e2.coach?.anatomy) { if (tries < 60) setTimeout(() => go(tries + 1), 1000); else finish(null); return; }
@@ -160,6 +168,7 @@
       if (rig?.castHead && !rig.castHead.on && head?.state?.() === 'loading' && !go.waited) { go.waited = true; head.ready(6000).then(() => go(tries)); return; }
       const stale = !!rig?.castHead && !rig.castHead.on && head?.state?.() === 'loading';
       finish(rig ? render(rig, e2) : null);
+      if (!stale) window.StoryCast?.trim?.(1); // a phone keeps the picture, not the whole character
       // it arrived later: drawn again, and the portraits on screen take the new picture
       if (stale) head.load().then(() => { if (!rig.castHead.on || waiting.has(k)) return; cache.delete(k); for (const el of document.querySelectorAll('.sp-portrait')) if (el.dataset.who === id && el.isConnected) attach(el, id); });
     };
@@ -186,7 +195,7 @@
   function fill(el, id, url) {
     if (!el.isConnected && el.dataset.spFilled) return; el.dataset.spFilled = '1';
     const inner = el.querySelector('.sp-face'); inner.replaceChildren();
-    if (url) { const img = new Image(); img.src = url; img.alt = ''; img.decoding = 'async'; img.className = 'sp-img'; inner.append(img); el.dataset.kind = '3d'; }
+    if (url) { const img = new Image(); img.src = url; img.alt = ''; img.decoding = 'async'; img.className = 'sp-img'; if (url.startsWith('./')) img.onerror = () => { unread.add(castId(id)); if (cache.get(castId(id)) === url) cache.delete(castId(id)); inner.replaceChildren(); if (el.isConnected) attach(el, id); }; inner.append(img); el.dataset.kind = '3d'; }
     else if (has3d(id)) { inner.append(silhouette()); el.dataset.kind = 'silhouette'; }
     else { inner.append(monogram(el.dataset.name, el.dataset.mono)); el.dataset.kind = 'monogram'; }
   }
@@ -203,11 +212,11 @@
   }
   function attach(span, id) {
     const face = span.querySelector('.sp-face');
-    const k = keyOf(id, eng()), hit = cache.get(k);
+    const k = keyOf(id, eng()); if (!cache.has(k) && baked(id)) request(id); const hit = cache.get(k);
     if (hit) { fill(span, id, hit === 'fail' ? null : hit); return; }
     if (!face.firstChild) face.append(silhouette()); span.dataset.kind = 'pending';
     request(id); waiting.get(k)?.add(span);
   }
-  const api = { el, has3d, render, debug, cache, reset: () => { cache.clear(); debug.renders.length = debug.fails.length = 0; } };
+  const api = { el, has3d, render, baked, debug, cache, reset: () => { cache.clear(); debug.renders.length = debug.fails.length = 0; } };
   if (typeof window !== 'undefined') window.StoryPortraits = api;
 })();

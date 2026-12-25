@@ -144,7 +144,9 @@
    if(view.match.rounds>1&&typeof setTimeout==='function')this.prewarmTimer=setTimeout(()=>{
     this.prewarmTimer=null;
     if(this.disposed)return;
-    try{this.cornermen();}catch(x){console.warn('corner break',x);}
+    // a little between the frames of the first round (two characters in one go froze the bout for seconds)
+    const Cast=window.StoryCast;if(Cast?.prepare&&window.Slices)Cast.prepare(['bruno','brick'],view.engine,{ms:5,alive:()=>!this.disposed}).catch(x=>console.warn('corner break',x));
+    else try{this.cornermen();}catch(x){console.warn('corner break',x);}
    },0);
   }
   get ringless(){const v=this.view;return (!!v.gymFight&&!v.gymFight.ring)||!!v.ringless||v.ring?.visible===false;}
@@ -167,6 +169,7 @@
    if(this.menTried)return this.men;this.menTried=true;const Cast=window.StoryCast,Pose=window.DreamPose,v=this.view;if(!Cast||!Pose)return this.men;
    const used=new Set([...Object.values(v.coaches),v.referee?.root&&v.referee]);
    for(const [actor,id] of [['lion','bruno'],['rabbit','brick']]){
+    if(id==='brick'&&(Cast.light||v.arena?.castOpponent))continue; // Brick is no second for a story opponent, and on a phone one second is enough
     const rig=Cast.rig(id,v.engine);if(!rig||used.has(rig)||Object.values(v.coaches).includes(rig)||v.referee?.root===rig.root)continue;
     this.men[actor]={rig,id,saved:null};
    }
@@ -391,18 +394,21 @@
    const v=this.view,W=p=>v.cast.localToWorld(p.clone()),red=W(this.geo.lion.seat.clone().setY(.9)),blue=W(this.geo.rabbit.seat.clone().setY(.9)),mid=red.clone().add(blue).multiplyScalar(.5);
    const ref=v.referee?.root?.getWorldPosition(V()).setY(1.2),cam=camera.clone(),ray=new THREE.Raycaster(),dist=8.5,cy=3.4,base=free?.angle??0;
    const own=new Set();for(const root of [v.cast,v.ring])root?.traverse(o=>own.add(o));
+   // Only seats, posts and fittings can hide the corner. Bodies are left out: asking every triangle of every moving figure 38 times
+   // stopped the picture for seconds, and a figure drawn by a lighter body has no bones to ask.
+   const things=[];v.engine?.scene?.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh||own.has(o)||!o.geometry?.attributes?.position)return;for(let p=o;p;p=p.parent)if(p.visible===false)return;const g=o.geometry;if((g.index?g.index.count:g.attributes.position.count)*(o.isInstancedMesh?o.count:1)<9e4)things.push(o);});
    let best=null;
    for(let k=-9;k<=9;k++){const a=base+k*.33;cam.position.set(mid.x+Math.sin(a)*dist,cy,mid.z+Math.cos(a)*dist);cam.lookAt(mid.x,.8,mid.z);cam.updateMatrixWorld(true);cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
     const x=p=>p.clone().project(cam).x,rx=x(red),bx=x(blue);let score=Math.abs(wrap(a-base))*.4;
     if(Math.max(Math.abs(rx),Math.abs(bx))>.78)score+=10;if(Math.abs(rx-bx)<.45)score+=3;
     if(ref){const fx=x(ref);if(fx>Math.min(rx,bx)-.1&&fx<Math.max(rx,bx)+.1&&ref.distanceTo(cam.position)<mid.distanceTo(cam.position))score+=4;}
-    if(v.engine?.scene)for(const p of [red,blue]){const d=p.clone().sub(cam.position),len=d.length();ray.set(cam.position,d.normalize());ray.far=len-.4;if(ray.intersectObjects(v.engine.scene.children,true).some(h=>h.object.visible!==false&&!own.has(h.object)))score+=8;}
+    if(v.engine?.scene)for(const p of [red,blue]){const d=p.clone().sub(cam.position),len=d.length();ray.set(cam.position,d.normalize());ray.far=len-.4;if(ray.intersectObjects(things,false).length)score+=8;}
     if(!best||score<best.score)best={score,a};}
    return {lx:mid.x,ly:.8,lz:mid.z,angle:best.a,dist,cy};
   }
   dispose(){if(this.disposed)return;this.disposed=true;
    if(this.prewarmTimer!==null){clearTimeout(this.prewarmTimer);this.prewarmTimer=null;}
-   this.end();this.root.traverse(o=>{if(o.isMesh){o.geometry.dispose();for(const m of [].concat(o.material)){m.map?.dispose();m.dispose();}}});this.root.parent?.remove(this.root);}
+   this.end();this.root.traverse(o=>{if(o.isMesh){o.geometry.dispose();for(const m of [].concat(o.material)){m.map?.dispose();m.dispose();}}});this.root.parent?.remove(this.root);this.men={};} // the cornermen belong to the cast
  }
  window.FightCorner={create:view=>new CornerBreak(view),CornerBreak,TIMELINE:T,STATES,NOMINAL,nominal,stateAt,SEAT,CORNERS};
 })();

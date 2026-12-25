@@ -205,11 +205,12 @@ body.fight-over .burst-control,body.fight-over #manualControls,body.fight-over .
   left:50%;
   right:auto;
   width:min(490px,calc(100% - 90px));
-  height:66px;
+  height:80px;
+  margin-top:-14px; /* taller upwards: the bottom edge stays where it was, clear of the pad */
   display:grid;
   justify-items:center;
   align-content:center;
-  grid-template-rows:27px 5px 28px;
+  grid-template-rows:41px 5px 28px;
   gap:3px;
   transform:translateX(-50%);
 }
@@ -224,6 +225,13 @@ body.fight-over .burst-control,body.fight-over #manualControls,body.fight-over .
   font-size:clamp(9px,2.9vw,13px);
   line-height:1.15;
   padding:3px clamp(3px,1vw,8px);
+}
+/* the move to press now is the big one; the ones after it stay small, so five of them still fit a phone */
+#stageContainer:has(> .adv-goal[data-layout=training]) .adv-call-now{
+  font-size:clamp(21px,6.4vw,28px);
+  line-height:1.1;
+  padding:4px 12px;
+  transform:none;
 }
 #stageContainer:has(> .adv-goal[data-layout=training]) .adv-calls-bar{
   grid-column:1;
@@ -242,6 +250,11 @@ body.fight-over .burst-control,body.fight-over #manualControls,body.fight-over .
   font-size:24px;
   line-height:27px;
   align-self:center;
+}
+#stageContainer:has(> .adv-goal[data-layout=training]) .adv-calls-flash.why{
+  font-size:clamp(15px,4.6vw,20px);
+  line-height:20px;
+  text-align:center;
 }
 
 /* Story bouts: actual grid rows under the round clock. The goal, guide and

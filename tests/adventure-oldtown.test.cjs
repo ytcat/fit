@@ -17,7 +17,7 @@ for (const m of town) {
   if (D[m.id]) assert.ok(['training', 'help'].includes(m.type) || m.id === 'morning_sparring' || D[m.id].kind === 'scene', m.id + ' type'); // GOTR-0056: funny missions play as story-set scenes
   else assert.ok(m.type === 'funny' || m.id === 'first_stance', m.id + ' is not playable yet');
 }
-assert.deepEqual(Object.keys(D).sort(), ['advanced_training', 'bag_drill', 'bag_power', 'buy_heavy_bag', 'clean_gym', 'clean_hands', 'crowd_circle', 'curb_footwork', 'docks_fight', 'dream_apology', 'dream_arrival', 'dream_gym_talk', 'fair_back_gym', 'fair_kai', 'fight_prep', 'first_brick', 'grandma_groceries', 'heavy_bag_van', 'influencer_challenge', 'kids_skateboard', 'market_robber', 'morning_prep', 'morning_sparring', 'night_bag', 'night_shadow', 'one_two_mitts', 'roll_under_hook', 'rooftop_balloons', 'rooftop_callout', 'rope_rhythm', 'snoring_guard', 'teach_the_kid', 'whistle_chase']);
+assert.deepEqual(Object.keys(D).sort(), ['advanced_training', 'bag_drill', 'bag_power', 'buy_heavy_bag', 'clean_gym', 'clean_hands', 'crowd_circle', 'docks_fight', 'dream_apology', 'dream_arrival', 'dream_gym_talk', 'fair_back_gym', 'fair_kai', 'fang_form', 'fight_prep', 'first_brick', 'grandma_groceries', 'heavy_bag_van', 'influencer_challenge', 'kids_skateboard', 'laugh_drill', 'league_form', 'league_kit', 'market_robber', 'morning_prep', 'morning_sparring', 'nico_name', 'night_bag', 'night_shadow', 'one_two_mitts', 'roll_under_hook', 'rooftop_balloons', 'rooftop_callout', 'rope_rhythm', 'snoring_guard', 'teach_the_kid', 'whistle_chase']);
 
 const run = id => ({ id, value: 0 });
 const stars = r => A.starsFor(r.id, r.value);
@@ -82,19 +82,20 @@ for (const lang of ['en', 'he', 'ru']) {
   window.app.lang = lang;
   for (const m of [...town, ...street].filter(x => D[x.id])) {
     const text = OT.goalText(m.id, m.thresholds[2]);
-    assert.ok(text.includes(String(m.thresholds[2])), lang + ' ' + m.id + ' shows the goal number');
+    assert.ok(text.includes(String(m.id === 'rooftop_balloons' ? 12 - m.thresholds[2] : m.thresholds[2])), lang + ' ' + m.id + ' shows the goal number');
     if (lang !== 'en') assert.ok(!/[A-Za-z]/.test(G.strip(text)), lang + ' ' + m.id + ' has untranslated Latin text: ' + text);
   }
 }
 for (const lang of ['he', 'ru']) for (const [k, v] of Object.entries(OT.copy[lang])) if (typeof v === 'string') assert.ok(!/[A-Za-z]/.test(G.strip(v).replace(/\{\w+\}/g, '')), lang + ' ' + k + ': ' + v);
 for (const k of Object.keys(OT.copy.en)) for (const lang of ['he', 'ru']) assert.ok(k in OT.copy[lang], lang + ' is missing ' + k);
 // Chapter 2 (Market Row): measures and stars. Street mini-games without a signal stay "coming soon".
-for (const m of street) assert.ok(D[m.id] || ['rooftop_balloons', 'whistle_chase', 'grandma_groceries'].includes(m.id), m.id + ' is playable or one of the three street mini-games');
-assert.equal(OT.CH[2].venue, 'street'); assert.equal(OT.BOSS.king_hyena.chapter, 2); assert.equal(A.bosses.find(b => b.id === 'king_hyena').entry, 12);
+for (const m of street) assert.ok(D[m.id] || ['rooftop_balloons', 'whistle_chase', 'grandma_groceries', 'curb_footwork'].includes(m.id), m.id + ' is playable or one of the three street mini-games (curb_footwork: only in saves)');
+assert.equal(OT.CH[2].venue, 'street'); assert.equal(OT.BOSS.king_hyena.chapter, 2); assert.equal(A.bosses.find(b => b.id === 'king_hyena').entry, 5);
 {
   const me = { landed: 12, body: 6 }, opp = { landed: 1 };
-  assert.equal(D.clean_hands.measure(me, opp, true), 1); assert.equal(A.starsFor('clean_hands', 1), 2, 'won a round taking 1 hit = 2 stars (<=2)');
-  assert.equal(D.clean_hands.measure(me, opp, false), 99); assert.equal(A.starsFor('clean_hands', 99), 0, 'losing the round earns nothing');
+  assert.equal(D.clean_hands.measure(me, opp, true), 1); assert.equal(A.starsFor('clean_hands', 5), 2, 'a round taking 5 hits = 2 stars');
+  assert.equal(D.clean_hands.measure(me, opp, false), 1, 'the hits count also when the round is not won: that is what the card asks for');
+  assert.equal(D.clean_hands.measure({ landed: 0 }, { landed: 14 }, false, false), 10, 'still standing at the bell: the stamp, always'); assert.equal(D.clean_hands.measure(me, opp, false, true), 99, 'knocked out: again'); assert.equal(A.starsFor('clean_hands', 99), 0);
   assert.equal(A.starsFor('clean_hands', 0), 3);
   assert.equal(D.kids_skateboard.measure(me), 6); assert.equal(A.starsFor('kids_skateboard', 6), 2);
   assert.equal(D.rooftop_callout.measure(me), 12); assert.equal(A.starsFor('rooftop_callout', 5), 3);
@@ -102,7 +103,7 @@ assert.equal(OT.CH[2].venue, 'street'); assert.equal(OT.BOSS.king_hyena.chapter,
   assert.equal(D.crowd_circle.chain, 3); assert.equal(A.starsFor('crowd_circle', 3), 3);
 }
 // Tile labels: every mission has a short label in EN/HE/RU, at most 10 characters.
-for (const m of A.missions.filter(x => x.chapter <= 2)) for (const lang of ['en', 'he', 'ru']) { const t = OT.SHORT[m.id]?.[lang]; assert.ok(t && [...t].length <= 10, m.id + ' ' + lang + ' short label: ' + t); }
+for (const m of A.missions.filter(x => x.chapter <= 2 && x.id !== 'curb_footwork')) for (const lang of ['en', 'he', 'ru']) { const t = OT.SHORT[m.id]?.[lang]; assert.ok(t && [...t].length <= 10, m.id + ' ' + lang + ' short label: ' + t); }
 // GOTR-0069 story mode: every story step can start (a playable mission or a boss), boss steps match the chapter data,
 // and the chip row is gone: the sheet is a quest panel with BEFORE/AFTER beats exported for the flow.
 {
@@ -126,7 +127,7 @@ for (const m of A.missions.filter(x => x.chapter <= 2)) for (const lang of ['en'
   assert.equal(D.docks_fight.venue, 'docks'); assert.equal(D.market_robber.venue, 'street'); assert.equal(D.advanced_training.calls, 'counter');
   window.app.engine.player.enabled = true;
   // coach-called combos (owner 2026-11-22): the four trainings run CallCore drills; the heavy bag's power hits confirm a call's last punch
-  for (const [id, kind] of [['night_shadow', 'shadow'], ['night_bag', 'bag'], ['fight_prep', 'mitts'], ['advanced_training', 'counter']]) { assert.equal(D[id].calls, kind, id + ' is a called-combo drill'); assert.ok(D[id].duration <= 45, id + ' is short'); assert.ok(!D[id].frame, id + ' no longer counts raw presses'); }
+  for (const [id, kind] of [['night_shadow', 'shadow'], ['night_bag', 'bag'], ['fight_prep', 'mitts'], ['advanced_training', 'counter']]) { assert.equal(D[id].calls, kind, id + ' is a called-combo drill'); assert.ok(D[id].duration <= 50, id + ' is short'); assert.ok(!D[id].frame, id + ' no longer counts raw presses'); }
   {
     const { CallDrill } = require('../adventure/story/call-core.js');
     const caller = new CallDrill('bag'), nb = { caller };

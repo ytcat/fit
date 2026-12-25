@@ -181,7 +181,10 @@ function specialArt(invert,ready=true){
   /* Orders */
   const player=()=>e.player, fight=()=>e.targetMode==='fight'?e.arena?.fightView:null;
   const drillMove=()=>{const v=window.AdventureOldTown?.run?.caller?.view?.();return v?.seq?.[v.at];};
-  const upGuard=()=>!!fight()||e.targetMode==='rabbit'||drillMove()==='high_guard',lowGuard=()=>!!fight()||drillMove()==='body_guard';
+  const upSlips=()=>!!fight()&&!!window.AdventureOldTown?.run?.slipUp; // King Hyena is beaten with Slip: there the up arrow is Slip, not High guard
+  // The button the coach asks for now (not in the laugh drill: there the player has to read the laugh first).
+  const calledControl=()=>{const v=window.AdventureOldTown?.run?.caller?.view?.();if(!v||v.tell!=null||v.waiting)return null;const m=v.seq?.[v.at];return m==='slip'||m==='high_guard'?'up':m==='duck'||m==='body_guard'?'down':m||null;};
+  const upGuard=()=>!!fight()&&!upSlips()||e.targetMode==='rabbit'||drillMove()==='high_guard',lowGuard=()=>!!fight()||drillMove()==='body_guard';
   function busy(){
    const m=e.arena?.fightView?.match,p=player();
    if(m){const f=m.fighters?.[p.actor()],a=f?.action;return {left:a?Math.max(0,a.start+a.duration-m.time):0,queued:(m.playerQueue?.length||0)+(m.pendingPlayerCombo?1:0),attack:!!a?.attack,input:a?.input||a?.move};}
@@ -466,12 +469,12 @@ function specialArt(invert,ready=true){
    }
    text(arrows.up.cap,upGuard()?t.high:t.slip);text(arrows.down.cap,lowGuard()?t.low:t.roll);put(arrows.up.b,'aria-label',upGuard()?t.highFull:t.slipFull);put(arrows.down.b,'aria-label',lowGuard()?t.lowFull:t.rollFull);
    for(const dir of ['left','right']){const forward=stepFor(dir,facing)==='step_forward',a=arrows[dir];text(a.cap,bout?t[dir]:forward?t.forward:t.back);put(a.b,'aria-label',bout?t[dir]:forward?t.stepIn:t.stepOut);put(a.b,'data-step',bout?dir:forward?'in':'out');}
-   const nextHand=hands.hand(now),active=split&&['jab','cross'].includes(b.input)?b.input:familyOf(b.input),flash=lastFlash&&now<lastFlash.until?lastFlash:null;
+   const called=calledControl(),nextHand=hands.hand(now),active=split&&['jab','cross'].includes(b.input)?b.input:familyOf(b.input),flash=lastFlash&&now<lastFlash.until?lastFlash:null;
    for(const [id,{b:btn,label}] of Object.entries(buttons)){
-    off(btn,!can);put(btn,'data-active',String(active===id));if(id!=='guard'){const hand=id==='jab'?'lead':id==='cross'?'rear':nextHand;put(btn,'data-next',hand);put(btn,'aria-label',label.textContent+' — '+(hand==='lead'?t.lead:t.rear));put(btn,'title',id==='jab'||id==='cross'?label.textContent:t.hands);}
+    off(btn,!can);put(btn,'data-active',String(active===id));put(btn,'data-called',String(called===id));if(id!=='guard'){const hand=id==='jab'?'lead':id==='cross'?'rear':nextHand;put(btn,'data-next',hand);put(btn,'aria-label',label.textContent+' — '+(hand==='lead'?t.lead:t.rear));put(btn,'title',id==='jab'||id==='cross'?label.textContent:t.hands);}
     put(btn,'data-flash',flash&&flash.control===id?(flash.ok?'ok':'no'):'');
    }
-   for(const [dir,{b:btn}] of Object.entries(arrows)){const fam=dir==='up'||dir==='down'?dir:btn.dataset.step==='in'?'forward':'back';off(btn,!can);put(btn,'data-active',String(b.input==='high_guard'&&dir==='up'||b.input==='body_guard'&&dir==='down'||active===fam));}
+   for(const [dir,{b:btn}] of Object.entries(arrows)){const fam=dir==='up'||dir==='down'?dir:btn.dataset.step==='in'?'forward':'back';off(btn,!can);put(btn,'data-called',String(called===dir));put(btn,'data-active',String(b.input==='high_guard'&&dir==='up'||b.input==='body_guard'&&dir==='down'||active===fam));}
    put(dpad,'data-disabled',String(!can));
    {const m=finisherMatch(),st=m?.finisherState?.(p.actor()),readyNow=st?.status==='ready';if(readyNow&&finReadyAt==null)finReadyAt=now;if(!readyNow)finReadyAt=null;
     const fv=finisherView(st,{mode:e.targetMode,readyAt:finReadyAt,now,exclusive:m?.finisherLab===true});if(finisher.hidden===fv.show)finisher.hidden=!fv.show;
@@ -495,16 +498,16 @@ function specialArt(invert,ready=true){
    host.append(tip);
   }
   function say(textValue,kind,ms){if(document.querySelector('.gm-round:not([hidden])')&&kind==='tip')return false;placeGuardTip();text(tip,textValue);tip.dataset.kind=kind;tip.dir='auto';tip.hidden=false;tipUntil=performance.now()+ms;return true;}
-  function guardTip(force){const ctx=guardContext(e.targetMode),t=w(),words=GUARD_TIPS[app.lang]||GUARD_TIPS.en;if(!force&&seen(ctx)>=3)return;if(say(words[ctx].replace('{g}',upGuard()?'↑':t.guard).replace('{r}',t.roll),'tip',ctx==='fight'?5200:4800))count(ctx);}
+  function guardTip(force){if(upSlips())return;const ctx=guardContext(e.targetMode),t=w(),words=GUARD_TIPS[app.lang]||GUARD_TIPS.en;if(!force&&seen(ctx)>=3)return;if(say(words[ctx].replace('{g}',upGuard()?'↑':t.guard).replace('{r}',t.roll),'tip',ctx==='fight'?5200:4800))count(ctx);}
   const pressGuard=act;act=(control,source)=>{const ok=pressGuard(control,source);if((control==='guard'||control==='up'&&upGuard())&&source!=='hold')guardTip(false);return ok;};
   const previousImpact=e.onImpact;e.onImpact=hit=>{previousImpact?.(hit);try{
    const view=e.targetMode==='fight'?e.arena?.fightView:null,mine=view?.match?hit.receiver===view.match.playerActor&&hit.blocked:e.targetMode==='rabbit'&&hit.actor==='rabbit'&&['glove','arm'].includes(hit.kind);
    if(!mine||!shown)return;const words=GUARD_TIPS[app.lang]||GUARD_TIPS.en;if(tip.dataset.kind!=='tip'||performance.now()>tipUntil)say(view?words.blocked:words.blockedSpar,'blocked',900);
    const g=splitPunches(e.targetMode)?arrows[busy().input==='body_guard'?'down':'up'].b:buttons.guard.b;g.dataset.blocked='true';clearTimeout(g._blockedTimer);g._blockedTimer=setTimeout(()=>{g.dataset.blocked='';},380);
   }catch{/* feedback only */}};
-  let fightTipFor=null;
+  const fightTips=new WeakSet(); // matches greeted already (never what keeps a finished one in memory)
   setInterval(()=>{if(!tip.hidden&&(performance.now()>tipUntil||!shown))tip.hidden=true;
-   const m=e.targetMode==='fight'&&shown?e.arena?.fightView?.match:null;if(m&&m.phase==='round'&&fightTipFor!==m){fightTipFor=m;if(seen('fightIntro')<2){count('fightIntro');guardTip(true);}}},150);
+   const m=e.targetMode==='fight'&&shown?e.arena?.fightView?.match:null;if(m&&m.phase==='round'&&!fightTips.has(m)){fightTips.add(m);if(seen('fightIntro')<2){count('fightIntro');guardTip(true);}}},150);
   setInterval(()=>paint(),100);paint(true);
   window.fighterPad={paint,press:(c,s)=>act(c,s),pressFinisher:s=>pressFinisher(s),finisherButton:finisher,guardTip,placeGuardTip,chip,log,hands,slips,get facing(){return facing;},get shown(){return shown;},get frame(){return {...frame};},rules:api};
  }

@@ -58,12 +58,12 @@ assert.ok(trees.length>10&&pines.length>=2);
 assert.ok(new Set(trees.map(o=>o.parkTone)).size>=4);
 assert.ok(new Set(trees.map(o=>o.sy)).size>=3);
 assert.equal(b.solid.tris-baseline.triangles,1360,'four wood benches and four slatted bins, in one pre-existing draw call');
+const seatGeo=b.solid.geometry().attributes.position.array; // once: the batch gives its number lists up with the mesh
 for(const P of [27,61]){
  const x0=(P-6.6)*3,z0=-17,cell=.33,nx=120,nz=92, Y=cur.blockY*3;
  const H=C.heightRaster({x0,z0,cell,nx,nz}), x1=x0+nx*cell+1,z1=z0+nz*cell+1;
  H.triangle(x0-1,Y,z0-1,x1,Y,z0-1,x1,Y,z1);H.triangle(x0-1,Y,z0-1,x1,Y,z1,x0-1,Y,z1);
- const geo=b.solid.geometry().attributes.position.array;
- for(let i=0;i<geo.length;i+=9)H.triangle(...geo.slice(i,i+9).map(v=>v*3));
+ for(let i=0;i<seatGeo.length;i+=9)H.triangle(...seatGeo.slice(i,i+9).map(v=>v*3));
  const g=C.grid({x0,z0,cell,nx,nz,heights:H.heights,walk:C.walkGrid(H.heights,nx,nz,{step:.32,sea:.15,seeds:[0],erode:1})});
  for(const side of [-1,1])assert.equal(g.allowed(P*3,(-1+2.7*side)*3),false,'seat stands on solid ground, not inside paths');
  for(const side of [-1,1]){

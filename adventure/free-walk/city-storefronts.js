@@ -119,7 +119,7 @@
     let signal=null;
     function tvWall(f) {
       const {b,d,root,lx,span}=f, frames=canvas(512,256), ctx=frames.getContext('2d',{alpha:false});
-      const texture=own(new T.CanvasTexture(frames));texture.encoding=T.sRGBEncoding;texture.minFilter=T.LinearFilter;texture.magFilter=T.LinearFilter;texture.generateMipmaps=false;
+      const texture=own(new T.CanvasTexture(frames));texture.encoding=T.sRGBEncoding;texture.repaints=true;texture.minFilter=T.LinearFilter;texture.magFilter=T.LinearFilter;texture.generateMipmaps=false;
       const P=[], U=[], screenRows=[.77,1.28,1.79];
       for(let k=0;k<12;k++) {
         const j=k%4,i=Math.floor(k/4), x=lx+(j-1.5)*span/4, y=screenRows[i]+(j%2===0?.025:0), z=d-.38-(j%2)*.025, w=span/4*.87, h=w*.44;
@@ -247,7 +247,10 @@
     function update(p,camera,t=stamp()){
       if(signal){
         signal.root.getWorldPosition(near);const d=Math.hypot(p.x-near.x,p.z-near.z);
-        if(d<24 && t-lastScreen>(tier==='low'?.19:.115)){signal.draw(t);lastScreen=t;}
+        // The wall of screens is painted on a canvas and sent to the graphics chip as a picture: only while it is in front of
+        // the camera, and five times a second from across the street.
+        const ahead=!camera||near.applyMatrix4(camera.matrixWorldInverse).z<2;
+        if(ahead && d<24 && t-lastScreen>(tier==='low'||d>9?.19:.115)){signal.draw(t);lastScreen=t;}
       }
       if(actors.length && t-lastActor>.057){
         actors[0].getWorldPosition(near);const d=Math.hypot(p.x-near.x,p.z-near.z);

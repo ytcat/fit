@@ -17,7 +17,7 @@ for (const [kind, id] of Object.entries(ids)) {
   assert.ok(ok >= one - 2, `${kind}: an average player is near a medal (${ok})`);
   for (const mv of C.MOVES) assert.ok(spam(kind, mv) < one, `${kind}: spamming ${mv} must not earn a star (${spam(kind, mv)})`);
   for (const every of [6, 12, 30]) assert.ok(spam(kind, 'straight', every) < one, `${kind}: spamming Straight every ${every} ticks`);
-  assert.ok(C.DRILLS[kind].time <= 45, 'short');
+  assert.ok(C.DRILLS[kind].time <= 50, 'short');
   // variety: no single move is more than half of the moves called
   const d = new C.CallDrill(kind), seen = {}; let total = 0; while (!d.done) { const v = d.view(); if (v.seq && v.at === 0) { d.input(v.seq[0]); } if (v.waiting) d.power(); d.step(.01); }
   for (const st of C.DRILLS[kind].stages) for (const seq of st) for (const mv of seq) { seen[mv] = (seen[mv] || 0) + 1; total++; }
@@ -32,6 +32,10 @@ assert.ok(C.DRILLS.mitts.stages.flat().some(s => s.includes('slip')) && C.DRILLS
 { const d = new C.CallDrill('bag'); while (!d.view().seq) d.step(.01); for (const mv of d.view().seq) d.input(mv); assert.ok(d.view().waiting && d.value === 0, 'waits for the power hit'); d.power(); assert.strictEqual(d.value, 1); }
 { const d = new C.CallDrill('bag'); while (!d.view().seq) d.step(.01); for (const mv of d.view().seq) d.input(mv); for (let i = 0; i < 120; i++) d.step(.01); assert.strictEqual(d.value, 0, 'without a contact the finish does not count'); assert.strictEqual(d.flash?.why, 'no-contact'); }
 { const d = new C.CallDrill('mitts'); while (!d.view().seq) d.step(.01); for (let i = 0; i < 500 && d.view().seq; i++) d.step(.01); assert.strictEqual(d.misses, 1, 'too slow'); }
+// one tap more than the Fighter can hold (three moves) is kept, counted and thrown when there is room
+{ const b = new C.TapBuffer(), busy = { current: {}, queue: [1, 2] }, thrown = [], press = id => thrown.push(id); assert.equal(b.take('jab', { current: {}, queue: [1] }), false, 'only when the queue is really full'); assert.equal(b.take('step_left', busy), false); assert.equal(b.take('hook', busy), true); assert.equal(b.take('cross', busy), false, 'one tap');
+  b.flush(busy, press); assert.deepEqual(thrown, []); b.flush({ current: {}, queue: [1] }, press); b.flush({ current: {}, queue: [] }, press); assert.deepEqual(thrown, ['hook']); }
+{ const d = new C.CallDrill('mitts'); while (!d.view().seq) d.step(.01); const want = d.view().seq[0], bad = C.MOVES.find(m => m !== want); d.input(bad); assert.equal(d.view().flash.want, want, 'a wrong button names the right one'); for (let i = 0; i < 100; i++) d.step(.01); assert.ok(d.view().flash, 'long enough to read'); }
 // input mapping (boxing-input.js ids, fighter-pad.js buttons)
 assert.deepStrictEqual(['jab', 'cross', 'hook', 'rear_hook', 'uppercut', 'rear_uppercut', 'slip_left', 'slip_right', 'roll', 'guard', 'step_left'].map(C.moveOf), ['jab', 'cross', 'hook', 'hook', 'uppercut', 'uppercut', 'slip', 'slip', 'duck', null, null]);
 // wiring

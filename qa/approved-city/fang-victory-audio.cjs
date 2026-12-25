@@ -21,7 +21,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{ser
     document.querySelectorAll('dialog[open]').forEach(d=>d.close());
     // Seed only progress. Use the real arena event path and real decoded sample.
     for(const id of ['dream_arrival','dream_gym_talk','first_brick','clean_gym','night_shadow','night_bag','dream_apology']){
-      const action=id==='clean_gym'?{type:'adventure',adventure:'gym-delivery',pairs:12,play:1}:id.startsWith('night_')?
+      const action=id==='clean_gym'?{type:'adventure',adventure:'gym-delivery',pairs:6,play:1}:id.startsWith('night_')?
         {type:'adventure',adventure:'mission',missionId:id,measured:{combos:100}}:{type:'adventure',adventure:'story',step:id,...(id==='first_brick'?{outcome:'lost'}:{})};
       if(!(await g.store.actionAsync(action)).ok)throw Error('fixture: '+id);
     }

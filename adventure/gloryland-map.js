@@ -97,7 +97,7 @@ function M(x, y, z, sx = 1, sy = 1, sz = 1, ry = 0, rx = 0, rz = 0) {
 /** Collects triangle soup (positions, normals, colours, optional uv and tint) and turns it into one mesh. */
 class Batch {
   constructor(o = {}) { this.p = []; this.n = []; this.c = []; this.uv = o.uv ? [] : null; this.t = o.tint ? [] : null; }
-  get tris() { return this.p.length / 9; }
+  get tris() { return this.p.length / 9 + (this.done || 0); }
   /** Append a prepared non-indexed geometry transformed by matrix m. ao: darken toward local y0. */
   add(geo, m, color, o = {}) {
     const P = geo.attributes.position.array, N = geo.attributes.normal.array, U = geo.attributes.uv && geo.attributes.uv.array;
@@ -120,10 +120,10 @@ class Batch {
   tri(a, b, c, c0, c1, c2, uv) {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
-    this.p.push(...a, ...b, ...c); this.n.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+    this.p.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); this.n.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
     c1 = c1 || c0; c2 = c2 || c0;
     this.c.push(c0.r, c0.g, c0.b, c1.r, c1.g, c1.b, c2.r, c2.g, c2.b);
-    if (this.uv) this.uv.push(...(uv || [0, 0, 0, 0, 0, 0]));
+    if (this.uv) { if (uv) this.uv.push(uv[0], uv[1], uv[2], uv[3], uv[4], uv[5]); else this.uv.push(0, 0, 0, 0, 0, 0); }
     if (this.t) this.t.push(1, 1, 1, 1, 1, 1, 1, 1, 1);
   }
   /** Quad a-b-c-d counter-clockwise seen from the front. cb colours the a/b edge (bottom). */
@@ -140,16 +140,20 @@ class Batch {
     if (nx * dir[0] + ny * dir[1] + nz * dir[2] >= 0) this.quad(a, b, c, d, ct, cb, uv, tint);
     else this.quad(b, a, d, c, ct, cb, uv && [uv[2], uv[3], uv[0], uv[1], uv[6], uv[7], uv[4], uv[5]], tint);
   }
+  /** The mesh geometry, once per batch: the number lists are handed over and dropped (they cost twice the finished mesh and
+   * the map's scope kept every one of them, about 215 MB, for as long as the town stood). `tris` keeps its count. */
   geometry() {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
-    if (this.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    if (this.t) g.setAttribute('tint', new THREE.Float32BufferAttribute(this.t, 3));
+    const g = new THREE.BufferGeometry(), take = (name, key, size) => { g.setAttribute(name, new THREE.Float32BufferAttribute(this[key], size)); this[key] = []; };
+    this.done = this.tris;
+    g.userData.oneBuild = true; // made for this one scene, never shared with a cached model (free-walk-town.js handOver)
+    take('position', 'p', 3); take('normal', 'n', 3); take('color', 'c', 3);
+    if (this.uv) take('uv', 'uv', 2);
+    if (this.t) take('tint', 't', 3);
     g.computeBoundingSphere();
     return g;
   }
+  /** The meshes exist: the lists they were made from are not needed again (a whole town holds some 250 MB of them). */
+  free() { this.p = []; this.n = []; this.c = []; if (this.uv) this.uv = []; if (this.t) this.t = []; }
 }
 const P = {};
 function proto(geo, flat) { const g = geo.index ? geo.toNonIndexed() : geo; if (flat) g.computeVertexNormals(); return g; }
@@ -200,9 +204,24 @@ const FACADE = {
 };
 function paintFacades(night, aniso, scaleOf) { // scaleOf(style) -> texture scale (story sets paint the styles they use sharper); 0 skips a style
   const out = {};
-  const CELL = 128, N = 4, SZ = CELL * N, EC = 32;
   for (const style of Object.keys(FACADE)) {
     const k = scaleOf ? scaleOf(style) : 1; if (!k) continue;
+    const key = [style, k, !!night].join('|'); let e = facadeLive.get(key);
+    if (!e) {
+      const p = paintFacade(style, k), map = texture(p.cv, { aniso }), emissive = night ? texture(p.em, { aniso }) : null;
+      facadeLive.set(key, e = { map, emissive, users: 0 });
+      // the houses of a set and the town's houses share one painting; it goes with its last user
+      for (const t of [map, emissive]) if (t) { t.users = 0; t.dispose = () => { if (--t.users > 0) return; t.users = 0; if (facadeLive.get(key) === e) facadeLive.delete(key); THREE.Texture.prototype.dispose.call(t); }; }
+      if (window.GpuOnly?.small()) { window.GpuOnly.picture(map, () => paintFacade(style, k).cv); if (emissive) window.GpuOnly.picture(emissive, () => paintFacade(style, k).em); }
+    }
+    for (const t of [e.map, e.emissive]) if (t) { t.users++; t.anisotropy = Math.max(t.anisotropy, aniso); }
+    out[style] = { map: e.map, emissive: e.emissive };
+  }
+  return out;
+}
+const facadeLive = new Map(); // style | scale | lit -> { map, emissive } in use now
+function paintFacade(style, k) { // always the same picture for the same style and scale
+    const CELL = 128, N = 4, SZ = CELL * N, EC = 32;
     const cv = canvas(SZ * k, SZ * k), mk = canvas(SZ * k, SZ * k), em = canvas(EC * N, EC * N);
     const c = cv.getContext('2d'), m = mk.getContext('2d'), e = em.getContext('2d');
     c.scale(k, k); m.scale(k, k);
@@ -363,10 +382,8 @@ function paintFacades(night, aniso, scaleOf) { // scaleOf(style) -> texture scal
     // alpha := 255 for tinted walls, 128 for own-colour parts
     const id = c.getImageData(0, 0, SZ * k, SZ * k), md = m.getImageData(0, 0, SZ * k, SZ * k).data;
     for (let k = 0; k < id.data.length; k += 4) id.data[k + 3] = md[k] > 127 ? 255 : 128;
-    c.putImageData(id, 0, 0);
-    out[style] = { map: texture(cv, { aniso }), emissive: night ? texture(em, { aniso }) : null };
-  }
-  return out;
+    c.putImageData(id, 0, 0); mk.width = mk.height = 0;
+    return { cv, em };
 }
 function pick2(r, arr) { return arr[Math.floor(r() * arr.length) % arr.length]; }
 
@@ -641,7 +658,17 @@ function deferredChampionArt(THREE, material, entrance, scale, aniso) {
   };
 }
 
-function build(scene, opts = {}) {
+// Built in slices (slices.js): the town takes seconds on a phone, so the builder pauses between its pieces and the page can draw
+// its loading cover and answer. The dice and the curb height belong to this build: another map or story set made during a
+// pause (each seeds them for itself) does not change what comes next. build() is the same work in one go.
+const drain = steps => { for (;;) { const r = steps.next(); if (r.done) return r.value; } };
+function* pause() { const r = R, c = CURB, b = BLOCK_Y; yield; R = r; CURB = c; BLOCK_Y = b; }
+function build(scene, opts = {}) { return drain(buildSteps(scene, opts)); }
+function* buildSteps(scene, opts = {}) {
+  const made = []; let map = null; // given up half way: what exists already is released
+  try { return map = yield* mapSteps(scene, opts, made); } finally { if (!map) for (const x of made) x?.dispose?.(); }
+}
+function* mapSteps(scene, opts, disposables) {
   const TIME = GRADES[opts.time] ? opts.time : 'day', GR = GRADES[TIME], LOW = opts.quality === 'low';
   const NIGHT = TIME === 'night';
   R = mulberry(opts.seed || 20261111);
@@ -649,11 +676,10 @@ function build(scene, opts = {}) {
   initProtos();
   const aniso = opts.renderer ? Math.min(8, opts.renderer.capabilities.getMaxAnisotropy()) : 4;
   const group = new THREE.Group(); group.name = 'Gloryland map (' + (NIGHT ? 'night' : 'day') + ')';
-  const disposables = [];
   const curbTop=BLOCK_Y;
   const SCALE = opts.scale > 0 ? opts.scale : 1; // the free walk shows the same town in metres (3 m per map unit)
   const W = { disposables, scale: SCALE, walk: !!opts.walk, art: opts.walk ? opts.art : null,
-    NIGHT, group, debugGrid: !!opts.debugGrid,
+    NIGHT, group, debugGrid: !!opts.debugGrid, anySize: !!opts.renderer?.capabilities?.isWebGL2,
     solid: new Batch(), overhead: new Batch(), parkTrim: new Batch(), marketPaving: new Batch(), sidewalkRamps: new Batch(), sidewalkTrim: new Batch(), ground: new Batch(), marks: new Batch(), glowSolid: new Batch(), beams: new Batch(), upperGlass: new Map(), upperWindows: [],
     lang: ['he', 'ru'].includes(opts.lang) ? opts.lang : 'en', facade: {}, inst: {}, glow: { p: [], c: [], s: [], ph: [] }, pools: [], signs: [], places: [], blocks: [], roads: [], streets: [], cars: [],
     reserve: [], animated: [], paint: [], occ: [], beamList: [], ao: new Batch(), movers: [], low: LOW, time: TIME,
@@ -666,23 +692,32 @@ function build(scene, opts = {}) {
   W.harbor = opts.harbor?.(group, SCALE, LAND_Y);
   if (W.harbor) disposables.push(W.harbor);
   layoutWorld(W);
+  yield* pause();
   buildLand(W);
-  buildDistricts(W);
-  buildLandmarks(W);
+  yield* pause();
+  yield* districtSteps(W);
+  yield* landmarkSteps(W);
   buildVegetation(W);
+  yield* pause();
   civicPlanting(W);
+  yield* pause();
   buildTraffic(W);
+  yield* pause();
   W.sink = null;
 
   /* ---- materials and meshes */
   const groundTex = paintGround(W);
+  yield* pause();
   // free walk: windows lit at dusk too (opts.litWindows) and the facades painted sharper (opts.facadeScale, the films' scale)
   const LIT = NIGHT || !!opts.litWindows, FS = opts.facadeScale > 1 ? opts.facadeScale : 0;
-  const facadeTex = paintFacades(LIT, aniso, FS ? (s => s === 'shop' ? FS * 1.5 : FS) : undefined);
+  const facadeTex = {};
+  for (const style of Object.keys(FACADE)) { Object.assign(facadeTex, paintFacades(LIT, aniso, s => s !== style ? 0 : !FS ? 1 : s === 'shop' ? FS * 1.5 : FS)); yield* pause(); }
   const add = (mesh, cast = true, recv = true) => { mesh.castShadow = cast; mesh.receiveShadow = recv; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); group.add(mesh); disposables.push(mesh.geometry, mesh.material); if (W.cloudU && mesh.material.isMeshStandardMaterial && recv) withClouds(mesh.material, W.cloudU); return mesh; };
   const solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
   add(new THREE.Mesh(W.solid.geometry(), solidMat)).name = 'solid';
+  yield* pause();
   if (W.overhead.tris) add(new THREE.Mesh(W.overhead.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 }))).name = 'overhead'; // own material: add() decorates each material once // free walk: things people walk under (left out of the ground read from above)
+  yield* pause();
   if(W.fairTentRoof?.tris){
     const roof=add(new THREE.Mesh(W.fairTentRoof.geometry(),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82})));
     roof.name='Crimson Big Top cutaway roof';roof.userData.fwSolid=false;
@@ -694,6 +729,7 @@ function build(scene, opts = {}) {
     m.userData.locations=W.kaiLocations;disposables.push(mat.map);
   }
   let galleryArt = null;
+  yield* pause();
   if(W.championArt?.tris){
     const mat=new THREE.MeshBasicMaterial({color:0x281d23,side:THREE.DoubleSide,toneMapped:false});
     const art=add(new THREE.Mesh(W.championArt.geometry(),mat),false,false);
@@ -707,6 +743,7 @@ function build(scene, opts = {}) {
     })),false,true);
     trim.name='Park paving edging';trim.userData.fwSolid=false;
   }
+  yield* pause();
   if(W.fairPaving?.tris){
     const paving=add(new THREE.Mesh(W.fairPaving.geometry(),new THREE.MeshStandardMaterial({
       vertexColors:true,roughness:.95,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
@@ -719,20 +756,25 @@ function build(scene, opts = {}) {
     })),false,true);
     paving.name='Market limestone and terracotta paving';paving.userData.fwSolid=false;
   }
+  yield* pause();
   if (W.sidewalkRamps.tris) {
     const ramps=add(new THREE.Mesh(W.sidewalkRamps.geometry(),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94})),false,true);
     ramps.name='Sidewalk crossing ramps'; ramps.userData.fwSolid=true;
   }
+  yield* pause();
   if (W.sidewalkTrim.tris) {
     const trim=add(new THREE.Mesh(W.sidewalkTrim.geometry(),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,
       polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})),false,true);
     trim.name='Sidewalk joints and repair marks'; trim.userData.fwSolid=false;
   }
+  yield* pause();
   const gm = groundMaterial(groundTex, SCALE); disposables.push(groundTex);
   if (NIGHT) gm.color.setRGB(.62, .7, .95);
   add(new THREE.Mesh(W.ground.geometry(), gm), false, true).name = 'ground';
+  yield* pause();
   const marksMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   add(new THREE.Mesh(W.marks.geometry(), marksMat), false, true).name = 'road marks';
+  yield* pause();
   const facadeMats={};
   for (const s of Object.keys(FACADE)) {
     if (!W.facade[s].tris) continue;
@@ -740,10 +782,12 @@ function build(scene, opts = {}) {
     if (LIT && !NIGHT) mat.emissiveIntensity = 1.5; // dusk (the story sets' lit windows)
     disposables.push(facadeTex[s].map); if (facadeTex[s].emissive) disposables.push(facadeTex[s].emissive);
     facadeMats[s]=mat;
-    add(new THREE.Mesh(W.facade[s].geometry(), mat)).name = 'facade ' + s;
+    add(new THREE.Mesh(W.facade[s].geometry(), mat)).name = 'facade ' + s; yield* pause();
   }
+  yield* pause();
   if (W.glowSolid.tris) add(new THREE.Mesh(W.glowSolid.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })), false, false).name = 'lit';
   if (W.ao.tris) { const m = add(new THREE.Mesh(W.ao.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.MultiplyBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })), false, false); m.name = 'contact shadows'; m.renderOrder = 2; }
+  yield* pause();
   buildWater(W, add, disposables);
   if (W.walk) withCoastWash(solidMat, W.waterMat.userData.u);
   if (W.marina?.deck?.tris && typeof document.createElementNS === 'function') {
@@ -758,6 +802,7 @@ function build(scene, opts = {}) {
     deck.userData.fwSolid = false;
     disposables.push(wood);
   }
+  yield* pause();
   if (W.marina?.art.tris) {
     const m = add(new THREE.Mesh(marinaGeometry(W.marina.art), new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: .63
@@ -765,15 +810,22 @@ function build(scene, opts = {}) {
     m.name = 'East Quay marina boats'; m.userData.fwSolid = false;
     delete W.marina.art; // no second retained triangle soup after geometry upload
   }
-  buildInstances(W, add);
+  yield* instanceSteps(W, add);
+  yield* pause();
   buildSigns(W, add, disposables);
+  yield* pause();
   if (NIGHT) buildNightFx(W, add, disposables);
+  yield* pause();
   buildWheel(W, solidMat, disposables, opts.onArtReady);
-  const glaze=buildUpperGlazing(W,facadeMats);
+  yield* pause();
+  const glaze=yield* upperGlazing(W,facadeMats);
+  yield* pause();
   buildCarousel(W, disposables);
+  yield* pause();
   buildHarborArt(W);
   if (W.clouds && W.clouds.tris) add(new THREE.Mesh(W.clouds.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, emissive: new THREE.Color(.16, .17, .19) })), false, false).name = 'clouds';
 
+  yield* pause();
   /* ---- lights and atmosphere */
   const sunDir = new THREE.Vector3(...GR.dir).normalize();
   const hemi = new THREE.HemisphereLight(GR.sky, GR.gnd, GR.hemiI);
@@ -824,6 +876,7 @@ function build(scene, opts = {}) {
   const halo = W.walk ? null : buildHalo(W, disposables);
   const setCurrent = id => halo?.set(W.places.find(q => q.id === id) || null);
   setCurrent((W.places.find(q => q.state === 'current') || {}).id);
+  (function release(o, depth) { for (const v of o instanceof Map ? o.values() : Object.values(o)) if (v instanceof Batch) v.free(); else if (depth && v && (v.constructor === Object || v instanceof Map)) release(v, depth - 1); })(W, 2);
   return {
     time: TIME, quality: LOW ? 'low' : 'high', setCurrent,
     group, harbor: W.harbor, upperGlazing:glaze, places: W.places, route: (a, b) => streetRoute(W, a, b), sun, hemi, fogColor, night: NIGHT, focusShadows, update, stats,
@@ -1251,7 +1304,7 @@ function upperRoom(W,D,a){
   D.points.push({x:pos[0],z:pos[2]});
   W.upperWindows.push({...a, paneDepth:glass, roomDepth:dep});
 }
-function buildUpperGlazing(W,atlases){
+function* upperGlazing(W,atlases){
   if(!W.upperGlass.size)return null;
   const T=THREE, nearMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.84});
   const glass=new T.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:W.NIGHT?.19:.25,roughness:.18,
@@ -1260,11 +1313,14 @@ function buildUpperGlazing(W,atlases){
   const tiles=[];
   const mesh=(G,B,mat,name)=>{const m=new T.Mesh(B.geometry(),mat);m.name=name;G.add(m);W.disposables.push(m.geometry);return m;};
   for(const [id,D] of W.upperGlass){
+    yield* pause();
     const far=new T.Group(),close=new T.Group();
     far.name='Upper glass atlas '+id;close.name='Upper open rooms '+id;
     for(const [style,geo] of D.far)mesh(far,geo,atlases[style],'Painted '+style+' upper windows far only');
+    yield* pause();
     const interior=mesh(close,D.near,nearMat,'Upper room interiors');
     interior.receiveShadow=false;
+    yield* pause();
     const pane=mesh(close,D.pane,glass,'Actual upper glass panes');pane.renderOrder=2;
     if(D.lit.tris)mesh(close,D.lit,amber,'Upper room warm lamps');
     close.visible=false; W.group.add(far,close);
@@ -1434,7 +1490,8 @@ function grid(W, def) {
   return blocks;
 }
 
-function buildDistricts(W) {
+function buildDistricts(W) { drain(districtSteps(W)); }
+function* districtSteps(W) {
   /* Downtown: grid parallel to the bay quay */
   const dt = grid(W, {
     name: 'downtown', o: Q0, U: QU, Wv: QW, street: 4,
@@ -1490,6 +1547,7 @@ function buildDistricts(W) {
     }
     plate(W,b.walkPts||pts);
     fillBlock(W, b);
+    yield* pause();
   }
   // Market street plaza between the two rows
   const mf = W.marketFrame, mat = (u, w) => [mf.o[0] + mf.U[0] * u + mf.Wv[0] * w, mf.o[1] + mf.U[1] * u + mf.Wv[1] * w];
@@ -1943,10 +2001,8 @@ function mound(W, cx, cz, R0, H, opts = {}) {
 }
 
 /* ------------------------------------------------------------------ landmarks */
-function buildLandmarks(W) {
-  waterfront(W); homeGym(W); townSquare(W); marketRow(W); docks(W); downtownLandmarks(W);
-  harborDome(W); gloryHill(W); oldFort(W); pirateCove(W); techPier(W); fairground(W); hotelNeon(W); backdrop(W); roads(W);
-  places(W);
+function* landmarkSteps(W) {
+  for (const make of [waterfront, homeGym, townSquare, marketRow, docks, downtownLandmarks, harborDome, gloryHill, oldFort, pirateCove, techPier, fairgroundSteps, hotelNeon, backdrop, roads, places]) { const more = make(W); if (more?.next) yield* more; yield* pause(); }
 }
 
 /* ---- waterfront: downtown promenade, beach boulevard, promenade and beach life */
@@ -4505,7 +4561,8 @@ function fairBumperCars(W,bx,deck,bz){
 }
 
 /* ---- Midnight Fairground */
-function fairground(W) {
+function fairground(W) { drain(fairgroundSteps(W)); }
+function* fairgroundSteps(W) {
   const area = [[73, -33], [103, -33], [103, 3.2], [73, 3.2]];
   occupy(W, 'poly', area);
   W.paint.push((c, X, Y, S, path, line) => {
@@ -4516,14 +4573,17 @@ function fairground(W) {
   });
   const y = LAND_Y;
   if(W.walk)fairWalkPaving(W,y);
+  yield* pause();
   fairDistrictGround(W,y);
   fairLandscaping(W,y);
+  yield* pause();
   // Ferris wheel facing the camera, rotating
   ferrisWheel(W, 94, -13, y);
   // World metres are three times map units: 15.3 / 11.1 / 9.9 m canvas diameters,
   // with approximately 2.6 m side walls and 4–5 m peaks instead of 10–18 m roofs.
   fairCanvas(W,81.1,-7,2.55,.90,.91,y,'#603780','#fab24a',16);
   fairCanvas(W,76.5,-22.5,1.85,W.walk?1.27:.86,W.walk?1.02:.81,y,'#a93246','#f6dfc1',14,true);
+  yield* pause();
   if(W.fairTentEntrance){
     const a=W.fairTentEntrance,q=.91,r=a.radius*1.039;
     kaiOutdoor(W,'exhibit','crimson-tent',a.x+Math.cos(q)*r,y+.677,a.z+Math.sin(q)*r,.88,.66,Math.PI/2-q);
@@ -4537,8 +4597,11 @@ function fairground(W) {
     fairChampionGallery(W,a,y);
   }
   fairCanvas(W,89.5,-26,1.65,.84,.76,y,'#1b7778','#dceddb',12);
+  yield* pause();
   fairCarousel(W,84,-20,y);
+  yield* pause();
   fairHauntedHouse(W,y);
+  yield* pause();
   fairMaze(W,y);
   if (W.walk) {
     for (const g of FAIR_GATEWAYS) fairWalkMarquee(W,g.x,y,g.z,g.yaw,g.span,g.id==='main');
@@ -4548,6 +4611,7 @@ function fairground(W) {
     fairRestBay(W,87.61,y,-4.35,-Math.PI/2);
     fairRestBay(W,81.61,y,-24.1,-Math.PI/2);
   }
+  yield* pause();
   // stalls, string lights and the crowd
   const kioskCollision = new Batch();
   const entrance=FAIR_LANES[0], spur=FAIR_LANES[1];
@@ -4574,6 +4638,7 @@ function fairground(W) {
         (power?1.80:.95) * ksy, (power?.96:1.10) * ksz, yaw), C('#ffffff'));
     }
   }
+  yield* pause();
   // Only game-themed booths remain in the walking scene; no standalone sellers.
   const trades=fairTradesIn(W);
   trades.forEach(o=>fairTradeKiosk(W,y,o));
@@ -4642,6 +4707,7 @@ function fairground(W) {
     }
     for (const f of (W.walk?[.23,.5,.77]:[.29,.71])) pool(W, lerp(a[0], b[0], f), lerp(a[1], b[1], f), W.walk?1.90:1.9, pools[i%pools.length], W.walk?.32:.23, W.walk?y+.029:y+.01);
   });
+  yield* pause();
   const poleGeo = poles.geometry(), poleMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .68 });
   const poleMesh = new THREE.Mesh(poleGeo, poleMat);
   poleMesh.name = 'Midnight Fair festoon poles';
@@ -4655,6 +4721,7 @@ function fairground(W) {
   for (let k = 0; k < 60; k++) addInst(W,'people',{x:rnd(75,101),y,z:rnd(-31,1),s:1,color:pick(PAL.car),retiredFairPerson:true});
   // Keep the town RNG stable when replacing arbitrary ground spill positions.
   for (let k = 0; k < 6; k++) { rnd(76, 100); rnd(-30, 0); pick(['#b47bff', '#ff8a2a', '#ff5fb0']); }
+  yield* pause();
   // drop tower
   const tx = 100, tz = -10;
   W.solid.add(P.cyl12, M(tx, y, tz, .9, .5, .9), C('#3b2a52'));
@@ -4686,7 +4753,9 @@ function fairground(W) {
     }
     if(!W.walk)pool(W,bx,bz,4,'#b47bff',.5,y+.1);
   }
+  yield* pause();
   if(W.walk)fairBumperPavilion(W,bx,y,bz);
+  yield* pause();
   fairAttractionPlaques(W,y);
   W.fairOperatingHours={activities:'always', attendants:'always', publicPaths:'always', maze:'always'};
   W.fair = { x: 88, z: -14, top: 20 };
@@ -5692,10 +5761,10 @@ function marinaGeometry(B) {
   // Mesh is still one draw; a Uint16 index saves upload and resident memory.
   const g=new THREE.BufferGeometry(),seen=new Map(),p=[],n=[],c=[],index=[];
   for(let i=0;i<B.p.length;i+=3){
-    const v=[B.p[i],B.p[i+1],B.p[i+2]],k=[B.n[i],B.n[i+1],B.n[i+2]],t=[B.c[i],B.c[i+1],B.c[i+2]];
-    const key=[...v,...k,...t].map(x=>Math.round(x*1e6)).join('/');
+    const x=B.p[i],y=B.p[i+1],z=B.p[i+2],a=B.n[i],b=B.n[i+1],d=B.n[i+2],r=B.c[i],q=B.c[i+1],l=B.c[i+2],E=1e6,R=Math.round;
+    const key=R(x*E)+'/'+R(y*E)+'/'+R(z*E)+'/'+R(a*E)+'/'+R(b*E)+'/'+R(d*E)+'/'+R(r*E)+'/'+R(q*E)+'/'+R(l*E);
     let j=seen.get(key);
-    if(j===undefined){j=p.length/3;seen.set(key,j);p.push(...v);n.push(...k);c.push(...t);}
+    if(j===undefined){j=p.length/3;seen.set(key,j);p.push(x,y,z);n.push(a,b,d);c.push(r,q,l);}
     index.push(j);
   }
   g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
@@ -6061,7 +6130,8 @@ function routeSailboat(W, spec, radius) {
   for(let i=0;i<21;i++){const mid=(lo+hi)*.5;if(from(x,z,mid).clearance>=0)lo=mid;else hi=mid;}
   return from(x,z,lo);
 }
-function buildInstances(W, add) {
+function buildInstances(W, add) { drain(instanceSteps(W, add)); }
+function* instanceSteps(W, add) {
   const kinds = {
     trees: { geo: treeGeo, colors: PAL.leaf }, bushes: { geo: bushGeo, colors: PAL.leaf }, pines: { geo: pineGeo, colors: PAL.pine },
     palms: { geo: palmGeo, colors: ['#ffffff', '#f0f4e8', '#e8f0e0'] }, umbrellas: { geo: umbrellaGeo, shadow: false }, people: { geo: personGeo, shadow: false },
@@ -6078,6 +6148,7 @@ function buildInstances(W, add) {
       const tentClear=tent && Math.hypot(o.x-tent.x,o.z-tent.z)<tent.radius+.33;
       return tentClear||(k!=='palms'&&fairPaverField(o.x,o.z)>-.26);
     };
+    yield* pause();
     const list=seedList.filter(o=>!o.retiredFairPerson&&!o.retiredParkTree&&!retire(o));
     if(!list.length){for(const o of seedList){if(o.ry==null)rnd(0,TAU);if((o.retiredParkTree||retire(o))&&def.colors)pick(def.colors);}continue;}
     const geo = def.geo(W.walk), mat = def.basic ? new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ vertexColors: !def.map, roughness: k === 'cars' ? .45 : .85, map: def.map ? ribTexture() : null });
@@ -6330,7 +6401,7 @@ function buildSigns(W, add, disposables) {
   if (!W.signs.length) return;
   const AW = 2048; let x = 0, y = 0, rowH = 0;
   for (const s of [...W.signs].sort((a, b) => b.ch - a.ch)) { if (x + s.cw > AW) { x = 0; y += rowH + 4; rowH = 0; } s.ax = x; s.ay = y; x += s.cw + 4; rowH = Math.max(rowH, s.ch); }
-  const AH = Math.pow(2, Math.ceil(Math.log2(y + rowH + 6)));
+  const AH = W.anySize ? Math.ceil((y + rowH + 6) / 4) * 4 : Math.pow(2, Math.ceil(Math.log2(y + rowH + 6))); // only WebGL 1 needs a power of two (the sheet is half empty then)
   const cv = canvas(AW, AH), c = cv.getContext('2d');
   for (const s of W.signs) drawSign(c, s, W.NIGHT);
   const tex = texture(cv, { clamp: true, aniso: 8 }); disposables.push(tex);
@@ -6506,7 +6577,7 @@ function buildWheel(W, solidMat, disposables, onArtReady) {
     try { onArtReady?.(); } catch (_) { /* the owning view may already be closed */ }
   };
   set(0);
-  W.animated.push(t => { lastT = t; if (authored) authored.update(t); else set(t); });
+  W.animated.push((t, dt, camera) => { lastT = t; if (authored) authored.update(t, camera); else set(t); });
   disposables.push({ dispose() { alive = false; if (authored) { const owner = authored.group.parent; authored.dispose(); W.group.remove(owner); } } });
   // This also runs in the Adventure overhead map, which does not build with W.art.
   // On a slow connection, upgrade the live view when the GLB resolves past prepare().
@@ -6522,7 +6593,7 @@ function spokeLights(wh) {
   return b.geometry();
 }
 
-root.GlorylandMap = { GRADES, SIGN_TEXT, gradeForChapter: n => ({ 1: 'morning', 2: 'evening', 3: 'night', 4: 'night', 5: 'night' })[n] || 'day', build, LAND_Y, BLOCK_Y, PAL, marketRoadClear,
+root.GlorylandMap = { GRADES, SIGN_TEXT, gradeForChapter: n => ({ 1: 'morning', 2: 'evening', 3: 'night', 4: 'night', 5: 'night' })[n] || 'day', build, steps: buildSteps, LAND_Y, BLOCK_Y, PAL, marketRoadClear,
   // Building pieces for small street-scale story sets (adventure/story/story-sets.js). W = { solid: Batch, facade: { style: Batch({ uv, tint }) } }.
-  kit: { Batch, M, P, initProtos, groundLightFalloff, FACADE, paintFacades, facadeMaterial, building, awnings, frame, fairCanvas, fairChampionGallery, C, seed: s => { R = mulberry(s); } } };
+  kit: { pause, Batch, M, P, initProtos, groundLightFalloff, FACADE, paintFacades, facadeMaterial, building, awnings, frame, fairCanvas, fairChampionGallery, C, seed: s => { R = mulberry(s); } } };
 })(typeof window !== 'undefined' ? window : globalThis);

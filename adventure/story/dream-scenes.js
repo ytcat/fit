@@ -38,12 +38,14 @@
    * when the first second of the film runs below ~30 fps (a phone that cannot keep up). Kept per device. */
   const QKEY = 'gotr.film.quality', QUALITIES = ['auto', 'high', 'low'];
   // The light of each place (render-look.js). The Docks keep their own tuned night (docks-sets.js).
-  const LOOK_OF = { dream_street: 'day', dream_market: 'market', dream_shop: 'shop', dream_gym: 'gym', dream_gym_floor: 'gym', dream_gym_ring: 'gym' };
+  const LOOK_OF = { dream_street: 'day', dream_market: 'market', dream_shop: 'shop', dream_gym: 'gym', dream_gym_floor: 'gym', dream_gym_ring: 'gym', dream_hall: 'shop' };
   let quality = 'auto'; try { const q = localStorage.getItem(QKEY); if (QUALITIES.includes(q)) quality = q; } catch { /* private mode */ }
   // 'auto' found this device too slow in an earlier film of this visit: the next films of the same kind (street with sun shadows,
   // or indoor image lighting) start low instead of switching (and recompiling every material) one second into each film. Not kept
   // across visits: a busy moment does not stick for good.
-  const autoLow = { street: false, look: false };
+  const lite = !!window.StoryCast?.light, autoLow = { street: lite, look: lite }; // phones start with the light picture (GOTR-0140)
+  // the sharpness this device could hold in an earlier film (pixel ratio); Infinity: no need to give any up yet
+  let filmRatio = Infinity;
   const BOX = [['jab', .5], ['cross', .58], ['guard', .4], ['jab', .46], ['hook', .6], ['guard', .8]], BOX_T = BOX.reduce((n, x) => n + x[1], 0);
 
   function speaker(id) {
@@ -51,7 +53,7 @@
     return window.AdventureStory?.speakerName?.('fighter', lang(), W[lang()].you) ?? W[lang()].you;
   }
   const borrow = c => ({ c, parent: c.root.parent, pos: c.root.position.clone(), q: c.root.quaternion.clone(), scale: c.root.scale.clone(), visible: c.root.visible });
-  function giveBack(b) { const r = b.c.root; r.parent?.remove(r); if (b.parent) b.parent.add(r); r.position.copy(b.pos); r.quaternion.copy(b.q); r.scale.copy(b.scale); r.visible = b.visible; b.c.maneInitialized = false; }
+  function giveBack(b) { const r = b.c.root; r.parent?.remove(r); if (b.parent) b.parent.add(r); r.position.copy(b.pos); r.quaternion.copy(b.q); r.scale.copy(b.scale); b.c.sizeTo?.(1); r.visible = b.visible; b.c.maneInitialized = false; }
 
   // Paws (GOTR-0100 follow-up, phones): the bare-handed characters of a film are asked from the paw workers before its set is
   // built, so the shapes are ready (or nearly) when the cast appears. Kit (gloves) needs no paws; Brick and Mack wear gloves.
@@ -62,7 +64,7 @@
     for (const [k, a] of Object.entries(scene0.actors)) {
       const fit = scene0.outfit?.[k];
       if (a.rig === 'fighter') { if (fit && fit !== 'kit') who.push({ who: e?.coach?.species === 'rabbit' ? 'rabbit' : 'lion', wraps: fit === 'track_wraps' }); }
-      else if (BARE.includes(a.rig)) who.push(a.rig);
+      else if (BARE.includes(a.rig)) who.push(a.rig); else if (Cast()?.league?.ids.includes(a.rig) && !who.includes('wolf')) who.push('wolf'); // the Chapter 2 stand-ins share the wolf's paws
     }
     if (scene0.finaleStage === 'outro') who.push('bulldog', 'rabbit', { who: e?.coach?.species === 'rabbit' ? 'rabbit' : 'lion', wraps: true });
     try {
@@ -76,7 +78,7 @@
    *  Fighter at the gym next. */
   const headIds = (s, id) => { const H = window.StoryCast?.market?.heads || {}, out = new Set(Object.values(s?.actors || {}).map(a => a?.rig).filter(r => H[r])); if (id === 'dream_apology') for (const r of ['fang', 'hazel']) if (H[r]) out.add(r); if (id === 'dream_opening' && H.bruno) out.add('bruno'); return [...out]; };
   /** The authored models a film's set waits for (CityAssets names). */
-  const modelsFor = s => s.set === 'dream_street' ? null /* the opening list (CityAssets default) */ : s.set === 'dream_market' ? MARKET_MODELS : s.set === 'dream_shop' ? ['props', 'marketProps'] : /^dream_gym/.test(s.set || '') ? ['gymProps'] : s.set === 'dream_docks' ? ['dockProps'] : [];
+  const modelsFor = s => s.set === 'dream_street' ? null /* the opening list (CityAssets default) */ : /^dream_market/.test(s.set || '') ? MARKET_MODELS : s.set === 'dream_shop' ? ['props', 'marketProps'] : /^dream_gym/.test(s.set || '') ? ['gymProps'] : s.set === 'dream_docks' ? ['dockProps'] : [];
   /** Asks for what a coming film needs (the story panel calls this for the current step; prio 2 by default): the paws, and the
    *  models and Fang's head, downloaded and parsed while the panel is read instead of while the film waits or plays. */
   function prefetch(id, prio = 2) {
@@ -151,7 +153,7 @@
 d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.focus({ preventScroll: true });
     const run = { id, closed: false, t: 0, clock: 0, ack: -1, waiting: false, shot: 0, lineIndex: -1, phase: 'load', mapT: 0, bought: !!opts.owned, buying: false };
     current = run;
-    let life = null, proxies = [], castWas = [], shadowWas = null, hi = false, perf = { n: 0, dts: [] }, rlook = null, lookPerf = { n: 0, dts: [] }, sunDir = null;
+    let life = null, proxies = [], castWas = [], shadowWas = null, hi = false, perf = { n: 0, dts: [] }, rlook = null, lookPerf = { n: 0, dts: [] }, sharp = [], sunDir = null;
     let overnightStage = null;
     let finale = null, scenic = null, set = null, scene = null, camera = null, borrowed = [], rigs = {}, stageMove = null, oldFit = null, blobs = [], floorBag = null, map = null, mapScene = null, mapCam = null, lineKey = '', lineAt = 0, ended = false, props = null, gymBagBase = null;
     let ottoVisual = null, ottoWasDrawn = false, ratioWas = null;
@@ -219,14 +221,14 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
     for (const [k, a] of Object.entries(scene0.actors || {})) { const j = a.keys.find(q => q.act === 'jacketoff'); if (j) jacketAt[k] = j.t; }
     const finish = (result = {}) => {
       if (run.closed) return; run.closed = true; if (current === run) current = null;
-      try { cleanup(); } catch (x) { console.warn('dream', x); }
+      try { cleanup(); } catch (x) { console.warn('dream', x); } window.StoryCast?.trim?.();
       d.close?.(); d.remove(); window.removeEventListener('keydown', onKey);
       if(!result.devSilent)done({ id, skipped: false, ...(scene0.outcome ? { outcome: scene0.outcome } : {}), ...(scene0.buy ? { bought: run.bought } : {}), ...result });
     };
     run.finish = finish; window.AdventureOldTown?.mountDevSceneSkip(d,id,()=>!run.buying&&!run.graphicsLost&&!lostContext()&&!run.loadFailed);
     const filmSurfaceActors = new Map();
     function cleanup() {
-      if (e.fightIQDemo === run) e.fightIQDemo = null;
+      if (e.fightIQDemo === run || (run.hold && e.fightIQDemo === run.hold)) e.fightIQDemo = null;
       canvas.removeEventListener('webglcontextlost', onGraphicsLost);
       canvas.removeEventListener('webglcontextrestored', onGraphicsRestored);
       if(endTimer !== null){clearTimeout(endTimer);endTimer=null;}
@@ -297,7 +299,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
     });
     function prepareScene(){
       if(run.closed || loadingAssets) return;
-      loadingAssets = true;
+      loadingAssets = true; if (!e.fightIQDemo) e.fightIQDemo = run.hold = { frame() { } }; // the gym behind the loading cover is not drawn
       run.loadFailed = false; busy.hidden = false; syncGraphicsControls();
       // Street and market films keep generated scenery for assets that fail or miss the load deadline.
       const city = window.CityAssets;
@@ -314,10 +316,10 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       const nextWait = !city ? null : id === 'dream_apology' ? city.ready(undefined, MARKET_MODELS) : /^dream_gym/.test(scene0.set) ? city.ready(undefined, ['ringProps']) : null;
       // the authored heads (cast-market.js: Fang, Mrs. Hazel): waited for (at most 5 s) when they are in the film or in the next one
       const heads = headIds(scene0, id), headWait = heads.length ? Promise.all(heads.map(r => window.StoryCast.market.heads[r].ready(5000))).catch(() => null) : null;
-      const rourkeArt = id === "dream_docks" ? window.RourkeDocksVisual?.ready() : null;
+      const rourkeArt = id === "dream_docks" || /^ch2_/.test(id) && Object.values(scene0.actors || {}).some(a => a.rig === 'rourke') ? window.RourkeDocksVisual?.ready() : null;
       // Use only characters in the current Market film, never the next-film head preload.
       const actualRigs = new Set(Object.values(scene0.actors || {}).map(a => a.rig));
-      const surfaces = scene0.set !== 'dream_market' ? [] : [['hazel', window.HazelModel], ['fang', window.FangModel]].filter(([rig, api]) => api && actualRigs.has(rig));
+      const surfaces = scene0.set !== 'dream_market' && !/^ch2_/.test(id) ? [] : [['hazel', window.HazelModel], ['fang', window.FangModel]].filter(([rig, api]) => api && actualRigs.has(rig));
       const surfaceWait = Promise.all(surfaces.map(async ([, api]) => {
         try { await api.ready(8000); } catch (_) { /* stock cut remains available */ }
       })).then(async () => {
@@ -355,6 +357,8 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       });
     }
     const mountScene = async ([city, art, readySurfaces, surfaces]) => {
+      // The cast (and the Fighter's street clothes) are built before the scene, a slice at a time: the loading dots keep moving.
+      if (!run.closed) try { await Cast().prepare?.(Object.values(scene0.actors || {}).map(a => a.rig), e, { alive: () => !run.closed, street: scene0.outfit?.fighter === 'street' ? e.coach : null }); } catch (x) { console.warn('cast ahead', x); }
       if (!run.closed && (run.graphicsLost || lostContext())) {
         setGraphicsPaused(true);
         await new Promise(resolve => { waitOnGraphics = resolve; });
@@ -381,17 +385,23 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       const street = scene0.set === 'dream_street' && !!e.renderer.shadowMap; const kind = run.kind = street ? 'street' : 'look', wasLow = quality === 'auto' && autoLow[kind]; hi = street && quality !== 'low' && !wasLow; if (wasLow) run.quality = 'low (auto)';
       if (street) { const sm = e.renderer.shadowMap; shadowWas = { enabled: sm.enabled, type: sm.type, autoUpdate: sm.autoUpdate }; sm.enabled = hi; if (hi) sm.type = THREE.PCFSoftShadowMap; }
       const BB = window.BagBreak, force0 = BB?.force; if (scene0.gymBag && BB) BB.force = scene0.gymBag; // beat 5: the old bag lies on the floor
-      try { set = window.StorySets.build(scene0.set, scene, { renderer: e.renderer, shadows: !!e.renderer.shadowMap?.enabled, city, openingBus:id==='dream_opening', docksWrap:id==='dream_docks_after'&&scene0.outcome==='win', lang:lang() }); } finally { if (scene0.gymBag && BB) BB.force = force0; }
+      const S = window.Slices, breathe = async () => { await S?.rest(); return run.closed; }; // the dots move between the pieces of the scene
+      try {
+        const Sets = window.StorySets, setup = { renderer: e.renderer, shadows: !!e.renderer.shadowMap?.enabled, city, openingBus:id==='dream_opening', docksWrap:id==='dream_docks_after'&&scene0.outcome==='win', lang:lang() };
+        const made = S && Sets.steps ? await S.run(Sets.steps(scene0.set, scene, setup), { alive: () => !run.closed }) : Sets.build(scene0.set, scene, setup);
+        if (run.closed) { made?.dispose(); return; } set = made;
+      } finally { if (scene0.gymBag && BB) BB.force = force0; }
       if (street && hi && set.sun) { set.sun.shadow.mapSize.set(2048, 2048); set.sun.shadow.radius = 3; set.sun.shadow.camera.layers.enable(window.StreetLife?.SHADOW_LAYER ?? 1); }
       if (set.objects.city?.bus && C.withCity) scene0 = C.withCity(scene0);
       if (scene0.gymStrikes && set.objects.oldBag?.state === 'new') gymBagBase = set.objects.oldBag.sample;
       if (scene0.set === 'dream_gym') tuneInterior(scene0.evening); else if (set.objects.tune) set.objects.tune(scene, set); else if (scene.fog) { scene.fog.near = 34; scene.fog.far = 210; } // the towers
       set.objects.crowdCheer?.(scene0.outcome === 'win' ? 1.3 : scene0.outcome === 'loss' ? .12 : .45); // the Docks crew: a win roars, a loss goes quiet down the street stay readable through the haze
       overnightStage = window.OvernightSets?.mount(scene0, set);
+      if (await breathe()) return;
       for (const [key, a] of Object.entries(scene0.actors)) {
         if (a.rig === 'docks_stranger') { scenic = window.DocksSets?.stranger?.(scene, key); continue; }
         const c = a.rig === 'fighter' ? e.coach : Cast().rig(a.rig, e); if (!c) throw Error('rig ' + a.rig);
-        borrowed.push(borrow(c)); scene.add(c.root); c.root.visible = true; c.root.rotation.set(0, 0, 0); c.root.scale.set(-1, 1, 1); c.maneInitialized = false; rigs[key] = c; // always the mirrored root (GOTR-0074): a rig taken out of a bout has scale 1 inside the mirrored ring cast and would tear (GOTR-0085) Pose().reset(c);
+        borrowed.push(borrow(c)); scene.add(c.root); c.root.visible = true; c.root.rotation.set(0, 0, 0); { const k = c.castScale || 1; c.root.scale.set(-k, k, k); c.sizeTo?.(k); } c.maneInitialized = false; rigs[key] = c; // always the mirrored root (GOTR-0074): a rig taken out of a bout has scale 1 inside the mirrored ring cast and would tear (GOTR-0085) Pose().reset(c);
         const surface = readySurfaces.get(a.rig);
         if (surface && surface.state() === 'ready') {
           const update = c.update, props = ['castReach', 'castProp', 'filmMove'].map(key => [key, Object.hasOwn(c, key), c[key]]);
@@ -402,17 +412,18 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
         if (c.castFight) Cast().market?.wear(c, 'jacket'); // Fang starts in his jacket
       }
       if (art) {
-        try { rourkeVisual = window.RourkeDocksVisual.attach(art, rigs.hook, scene); }
+        try { rourkeVisual = window.RourkeDocksVisual.attach(art, rigs.hook || rigs.rourke, scene); }
         catch (x) { console.warn('Rourke art unavailable; keeping stock rig', x); }
         if (!rourkeVisual) window.RourkeDocksVisual.releaseUnused(art);
       }
       // Otto's alternate artwork is default only where the owner reviewed it.
-      if (rigs.otto && (id === 'dream_otto_shop' || id === 'dream_market_reward')) {
+      if (rigs.otto && (id === 'dream_otto_shop' || id === 'dream_market_reward' || /^ch2_/.test(id))) {
         try { ottoVisual = window.OttoCivilian?.attach(id, 'otto', rigs.otto); }
         catch (x) { console.warn('otto art unavailable; keeping stock rig', x); }
       }
-      if (scene0.finaleStage) finale = window.ChapterFinaleStage?.create({scene, rigs, kind:scene0.finaleStage});
+      if (scene0.finaleStage) finale = window.ChapterFinaleStage?.create({scene, rigs, set, def:scene0, kind:scene0.finaleStage});
       if (scene0.carry && window.MarketProps) props = window.MarketProps.create({ scene, set, rigs, carry: scene0.carry });
+      if (await breathe()) return;
       if (street && window.StreetLife) { // GOTR-0097: a living street; the characters cast their sun shadow through a light stand-in
         // (fuller than the body, so the body does not receive shadows while it is used: it would shade itself)
         const track = []; for (let tt = 0; tt <= scene0.duration; tt += .1) { const f = C.sample(scene0, tt).actors.fighter; if (f && f.act !== 'off') track.push([tt, f.x, f.z]); }
@@ -424,12 +435,13 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g2 = cv.getContext('2d'), gr = g2.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(18,13,9,.95)'); gr.addColorStop(.45, 'rgba(18,13,9,.6)'); gr.addColorStop(1, 'rgba(18,13,9,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 64, 64);
       const blobGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), blobMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, opacity: e.renderer.shadowMap?.enabled ? .34 : .6, toneMapped: false });
       for (const c of [...Object.values(rigs), ...(scenic ? [scenic] : []), ...(floorBag ? [{ root: floorBag, small: true }] : [])]) { const mesh = new THREE.Mesh(blobGeo, blobMat); mesh.renderOrder = 1; scene.add(mesh); blobs.push({ mesh, c }); }
+      if (await breathe()) return;
       const stage = e.stage || document.getElementById('stageContainer');
       if (stage) { const placeholder = document.createComment('dream stage'); stage.before(placeholder); stageMove = { stage, placeholder, pe: stage.style.pointerEvents }; stage.style.pointerEvents = 'none'; host.append(stage); stage.classList.add('game-preview-live', 'story-live'); }
       oldFit = e.fitCameraToModel; e.fitCameraToModel = () => {};
       // Big high-density screens (owner 2026-11-25, PC): a full-screen film draws at most FILM_PIXELS device pixels (1080p at 120 %);
       // 1080p and smaller screens at 100 % keep their full resolution. Restored when the film ends.
-      { const r0 = e.renderer.getPixelRatio(), cap = Math.max(1, Math.sqrt(FILM_PIXELS / Math.max(1, innerWidth * innerHeight))); if (r0 > cap + .01) { ratioWas = r0; e.renderer.setPixelRatio(cap); } }
+      { const r0 = e.renderer.getPixelRatio(), cap = Math.min(quality === 'auto' ? filmRatio : Infinity, Math.max(1, Math.sqrt(FILM_PIXELS / Math.max(1, innerWidth * innerHeight)))); if (r0 > cap + .01) { ratioWas = r0; e.renderer.setPixelRatio(cap); } }
       // Render realism (2026-11-22): image-based light for the place (render-look.js); 'low' keeps the plain lights
       const lookId = LOOK_OF[scene0.set] === 'gym' && scene0.evening ? 'gym_evening' : LOOK_OF[scene0.set];
       let fx = 0, fz = 0, fn = 0; try { for (const a of Object.values(C.sample(scene0, Math.min(2, scene0.duration)).actors || {})) if (a && a.act !== 'off' && Number.isFinite(a.x)) { fx += a.x; fz += a.z; fn++; } } catch { /* no actors */ }
@@ -440,6 +452,9 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       // warm-up from the first shot (see warmUp): the shoulder bag is built now too, not in the first frame that shows it
       if (scene0.bag && rigs.fighter) { Cast().bag(rigs.fighter, 'shoulder'); Cast().bag(rigs.fighter, 'off'); }
       try { const s0 = C.sample(scene0, 0); camera.position.fromArray(s0.camera.pos); camera.lookAt(look.fromArray(s0.camera.look)); camera.updateMatrixWorld(); set.focus?.(look.x, look.z); } catch { /* the default camera */ }
+      // the film's programs and pictures one at a time while the dots move, then everything drawn once
+      if (S && !run.closed) try { const on = { alive: () => !run.closed && !run.graphicsLost }; await S.rest(); await S.run(S.shaders(e.renderer, scene, camera), on); await S.run(S.textures(e.renderer, scene), on); } catch (x) { console.warn('film warm-up', x); }
+      if (run.closed) return;
       run.warm = Math.round(warmUp(e.renderer, scene, camera));
       run.frame = frame; e.fightIQDemo = run; busy.remove(); window.dispatchEvent(new Event('resize'));
       if (scene0.intro === 'map' && !opts.noMap && !reduced) startMap(); else run.phase = 'play';
@@ -522,6 +537,8 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       run.t = Math.min(id === 'dream_opening' ? C.advanceOpening(scene0,run.t,step) : run.t+step, limit);
       if (cut && run.t > scene0.duration - .6) fade.style.opacity = String(clamp((run.t - (scene0.duration - .6)) / .6)); // GOTR-0122: the film hands over to the town walk
       if (scene0.tap && run.t >= limit && limit < scene0.duration && !atBuy) run.waiting = true;
+      // Chapter 2: a line that was there long enough to be read goes on by itself; a tap only makes it faster (owner, Dec 25: nothing to press between film and game)
+      if (!run.waiting || !/^ch2_/.test(id)) run.waited = 0; else { run.waited = (run.waited || 0) + dt; const words = (scene0.lines[run.lineIndex]?.text[lang()] || scene0.lines[run.lineIndex]?.text.en || '').length; if (run.waited > .9 + words * .032) { run.waited = 0; advance(); } }
       buyBtn.hidden = !(atBuy && run.t >= limit && !run.closed); sub.style.paddingBottom = buyBtn.hidden ? '' : '52px'; // the line sits above the Buy button
       const s = C.sample(scene0, run.t);
       overnightStage?.frame(s.props.lighting?.[0] ?? 0, s.t);
@@ -615,6 +632,9 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
             const w = .022 * Math.sin(run.clock * .87) + .010 * Math.cos(run.clock * 1.37);
             state.shift = w; state.hipYaw = -w * .62; state.twist = w * .85;
           }
+          if (scene0.alive && !a.walking && state.shift == null) { // people who stand and talk keep shifting their weight a little, each in their own time
+            const u = run.clock * .8 + k.length * 1.9 + k.charCodeAt(0), w = .014 * Math.sin(u) + .006 * Math.cos(u * 1.6); state.shift = w; state.hipYaw = -w * .6; state.twist = w * .9;
+          }
           Pose().civil(c, state);
           if (k === 'otto' && ottoVisual) ottoState = state;
         }
@@ -640,7 +660,12 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       if (s.bag && rigs.fighter) { Cast().bag(rigs.fighter, s.bag.on === 'shoulder' && rigs.fighter.root.visible ? 'shoulder' : 'off'); if (floorBag) { floorBag.visible = s.bag.on === 'floor'; if (floorBag.visible) { floorBag.position.set(s.bag.at[0], .135, s.bag.at[1]); floorBag.rotation.y = s.bag.at[2] || 0; } } }
       // camera
       camera.position.fromArray(s.camera.pos); look.fromArray(s.camera.look);
-      lens(props?.clueCamera?.(camera.position,look)?41:s.camera.fov);
+      if (scene0.alive && !reduced) { // the picture never stands still while a line waits for the tap: a slow push toward the speaker
+        if (run.driftShot !== s.camera.shot) { run.driftShot = s.camera.shot; run.drift = 0; }
+        run.drift = clamp((run.drift || 0) + (run.waiting ? dt / 9 : -dt / 1.5)); const u = smooth(run.drift) * .07; camera.position.x += (look.x - camera.position.x) * u; camera.position.z += (look.z - camera.position.z) * u;
+      }
+      const inset = finale?.lens?.(run.t, camera.position, look); // a close look at a prop in somebody's hand (league-stage.js)
+      lens(inset || (props?.clueCamera?.(camera.position,look)?41:s.camera.fov));
       camera.lookAt(look);
       if (set.sun && (hi || rlook?.isHigh && set.sun.castShadow && e.renderer.shadowMap.enabled)) { // the sun's shadow box covers what this shot sees near the camera: between the lens and the subject (indoors too on a high look: same map, a box fitted to the shot instead of the whole set)
         const d = Math.hypot(look.x - camera.position.x, look.z - camera.position.z), k = Math.min(1, 9 / Math.max(1e-3, d)) * .55, r = Math.max(7, Math.min(18, d * .55 + 4)), sc = set.sun.shadow.camera;
@@ -653,6 +678,14 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       // arriving, a first-use texture) cannot switch a capable PC to low and recompile every material in the middle of a shot.
       if (quality === 'auto' && !hi && rlook?.isHigh && run.phase === 'play' && lookPerf.n < 60) { lookPerf.n++; if (lookPerf.n > 12) lookPerf.dts.push(Math.max(0, delta || 0)); if (lookPerf.n === 60 && slow(lookPerf.dts)) { rlook.high(false); run.quality = 'low (auto)'; autoLow[run.kind] = true; rewarm(); } }
       if (quality === 'auto' && hi && run.phase === 'play' && perf.n < 60) { perf.n++; if (perf.n > 12) perf.dts.push(Math.max(0, delta || 0)); if (perf.n === 60 && slow(perf.dts)) lowQuality(); }
+      // Still under ~38 fps: give up sharpness, a quarter step per second of play, never below 1.25; the next films start there.
+      if (quality === 'auto' && run.phase === 'play') {
+        sharp.push(Math.max(0, delta || 0));
+        if (sharp.length >= 60) {
+          const m = sharp.sort((x, y) => x - y)[30], r = e.renderer.getPixelRatio(); sharp.length = 0;
+          if (m > 1 / 38 && m < .5 && r > 1.26) { ratioWas = ratioWas || r; filmRatio = Math.max(1.25, r - .25); e.renderer.setPixelRatio(filmRatio); }
+        }
+      }
       o.city?.frame(s, camera); // GOTR-0089: model bus wheels and doors, distance detail
       o.openingBus?.update(run.t,camera); // same localized livery and cast on the fallback
       // Characters outside the shot are not drawn (2026-11-22: each story rig is 0.25-0.5 M triangles and every film drew all of them,
@@ -671,10 +704,10 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       // iPhone — swapping a skinned mesh's index after it was drawn is not reliable on every GPU. Bodies are never re-indexed now.)
       for (const b of blobs) { const r = b.c.root, small = b.c.small; b.mesh.visible = r.visible; b.mesh.position.set(r.position.x - .16, (small ? 0 : r.position.y) + .014, r.position.z - .2); b.mesh.rotation.y = .7; b.mesh.scale.set(small ? .95 : 1.75, 1, small ? .6 : 1.05); } // shadows lie on the ground the actor stands on (bus floor, road)
       if (e.renderer.shadowMap?.enabled) e.renderer.shadowMap.needsUpdate = true;
-      const hook = rigs.hook?.root;
+      const hook = (rigs.hook || rigs.rourke)?.root;
       const useSculpt = !!(rourkeVisual && hook?.visible);
       if (rourkeVisual) {
-        const speech = l?.who === 'hook' ? Math.min(3, .6 + (l.text[lang()] || l.text.en).length * .055) : 0;
+        const speech = l?.who === 'hook' || l?.who === 'rourke' ? Math.min(3, .6 + (l.text[lang()] || l.text.en).length * .055) : 0;
         try {
           rourkeVisual.update(useSculpt, speech > 0 ? Math.max(run.clock - lineAt, run.t - l.t) : -1, run.clock, speech);
           run.rourke = { mode: 'sculpted', time: rourkeVisual.poseTime, angle: rourkeVisual.mouth };

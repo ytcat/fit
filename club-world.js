@@ -42,6 +42,8 @@
   }
   /** Repaints every sign and poster in another language. */
   relabel(lang){for(const s of this.signs||[])s(lang);}
+  /** Phones: the signs of a room nobody sees (root: this.gym, this.arena, or none for both) leave the graphics chip; they are painted again when drawn. */
+  restSigns(root){for(const [r,t] of this.signMaps||[])if(!root||r===root)t.dispose();}
   box(root,name,size,at,material){const n=new THREE.Mesh(this.boxGeometry,material||this.materials.dark);n.name=name;n.scale.set(...size);n.position.set(...at);n.receiveShadow=true;root.add(n);return n;}
   rod(root,a,b,r,material){const d=b.clone().sub(a),n=new THREE.Mesh(this.cylinderGeometry,material||this.materials.steel);n.position.copy(a).add(b).multiplyScalar(.5);n.scale.set(r,d.length(),r);n.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());root.add(n);return n;}
   label(root,{name='Club signage',title:titleEn,subtitle:subtitleEn='',width=2,height=1,x=0,y=2,z=-3,color='#dfc291',background='#202b31',accent='#ba6b43',poster=false,resolution=1024}){
@@ -67,9 +69,13 @@
     if(subtitle){c.font=`500 ${subSize}px sans-serif`;c.fillText(subtitle,512,subY,900);}
    }
    c.textBaseline='alphabetic';};
-   let lang=window.app?.lang||'en';paint(lang);
+   let lang=window.app?.lang||'en';
    const t=new THREE.CanvasTexture(canvas);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;
-   (this.signs||(this.signs=[])).push(next=>{if(next===lang)return;lang=next;paint(next);t.needsUpdate=true;});
+   // Phones: painted when the sign is first drawn, and the canvas goes once it is uploaded (the signs held 43 MB of canvases, most of them never seen).
+   const full=[canvas.width,canvas.height],light=window.GpuOnly?.small();
+   if(light){canvas.width=canvas.height=0;window.GpuOnly.picture(t,()=>{[canvas.width,canvas.height]=full;c.scale(resolution/1024,resolution/1024);paint(lang);return canvas;},true);}else paint(lang);
+   if(light)(this.signMaps||(this.signMaps=[])).push([root,t]);
+   (this.signs||(this.signs=[])).push(next=>{if(next===lang)return;lang=next;if(canvas.width)paint(next);t.needsUpdate=true;});
    const plane=new THREE.Mesh(new THREE.PlaneGeometry(width,height),new THREE.MeshBasicMaterial({map:t,toneMapped:false}));plane.position.set(x,y,z);plane.name=name;root.add(plane);return plane;
   }
   batch(root){
@@ -241,7 +247,7 @@
     const view=camera.clone().applyAxisAngle(V(0,1,0),-yaw),mask=(view.z>=0?1:0)|(view.x>=0?2:0);
     if(this.wallMask!==mask){this.wallMask=mask;for(const n of this.wallNodes){const zone=n.userData.wallZone;n.visible=zone==='back'?view.z>=0:zone==='front'?view.z<=0:zone==='left'?view.x>=0:view.x<=0;}}
    }
-   if(this.mode===mode)return;this.mode=mode;const fight=mode==='fight';this.gym.visible=!fight;this.arena.visible=fight;
+   if(this.mode===mode)return;this.mode=mode;const fight=mode==='fight';this.gym.visible=!fight;this.arena.visible=fight;this.restSigns(fight?this.gym:this.arena);
    this.engine.scene.background.setHex(fight?0x111925:0x252b2d);
    this.engine.scene.fog.color.copy(this.engine.scene.background);this.engine.lastRenderStamp=null;
   }

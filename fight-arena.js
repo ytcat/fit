@@ -168,7 +168,7 @@
    window.BrickVisual?.detach(this);
    this.restoreFirstBrickCamera();
    this.corner?.dispose();
-   this.referee.modelOff=true;
+   this.referee.modelOff=true;this.referee.offLanguage?.();this.ring.userData.offLanguage?.(); // the language lists held every finished bout's referee and canvas print
    for(const coach of Object.values(this.coaches||{})){coach.root.scale.x=-1;if(coach.root.parent===this.cast)this.arena.group.add(coach.root);}this.cast?.parent?.remove(this.cast);
    const materials=new Set(),refereeSkeletons=new Set();for(const root of [this.referee.root,this.audience.root,this.ring]){
     root.traverse(node=>{if(!node.isMesh)return;if(root===this.referee.root&&node.isSkinnedMesh&&node.skeleton)refereeSkeletons.add(node.skeleton);node.geometry.dispose();for(const material of (Array.isArray(node.material)?node.material:[node.material])){if(root!==this.ring||![this.arena.dark,this.arena.leather,this.arena.accent].includes(material))materials.add(material);}});
@@ -177,6 +177,8 @@
    // Every prepared referee rig is consumed by exactly one bout. Its bone
    // textures belong to the rig, not the mesh materials disposed above.
    for(const skeleton of refereeSkeletons)skeleton.dispose();
+   // A bout's referee is used once: his unpacked pictures go with him (the camera's last bout and the language lists: above and setTarget).
+   const refereeScene=this.referee.model?.scene;refereeScene?.traverse?.(o=>{for(const m of [].concat(o.material||[]))for(const k of ['map','normalMap']){const t=m[k];if(t?.image){t.image.close?.();t.image=null;}}});
   }
   reaction(actor){
    const r=this.match.fighters[actor].reaction;if(!r)return null;const age=this.match.time-r.time;
@@ -624,13 +626,14 @@
     }
     if(f.down)this.downPose(coach,state);
    }
-   if(m.phase==='round'){this.stabilizeBends();this.clearOwnFaces();}
-   a.group.updateMatrixWorld(true);
-   if(m.phase==='round')this.separateTorso();
+   if(m.phase==='round')this.bonesOnly(()=>{this.stabilizeBends();this.clearOwnFaces();});
+   // Only the fighters moved since the arena was brought up to date above; a corner break also moves its own props.
+   if(corner)a.group.updateMatrixWorld(true);else this.bonesOnly(()=>{for(const coach of Object.values(this.coaches))coach.root.updateMatrixWorld(true);});
+   if(m.phase==='round')this.bonesOnly(()=>this.separateTorso());
    this.plantFeet();
    // GOTR-0098: the referee stands in the middle, the two fighters far enough apart for his arms and theirs
    this.placeReferee(ceremony,ease);
-   a.group.updateMatrixWorld(true);
+   if(corner)a.group.updateMatrixWorld(true);else this.bonesOnly(()=>this.cast.updateMatrixWorld(true));
    let grip=null,side=1;
    if(reveal&&m.result.winner){const winner=m.result.winner,coach=this.coaches[winner],hand=coach.joints[winner==='lion'?'handR':'handL'];grip=hand.getWorldPosition(V());side=winner==='lion'?-1:1;}
    if(reveal&&!m.result.winner)grip={'-1':this.coaches.lion.joints.handR.getWorldPosition(V()),'1':this.coaches.rabbit.joints.handL.getWorldPosition(V())};
@@ -837,7 +840,13 @@
    }
    for(const coach of Object.values(this.coaches))coach.syncSkin();
   }
+  // Both fighters solve on their skeletons (boxing-coach-v2.js bonesOnly); whoever ends a step brings every part up to date.
+  bonesOnly(work){const [a,b]=[this.coaches.lion,this.coaches.rabbit];return a.bonesOnly?a.bonesOnly(()=>b.bonesOnly(work)):work();}
   resolveTrades(){
+   this.bonesOnly(()=>this.solveTrades());
+   for(const coach of Object.values(this.coaches))coach.root.updateMatrixWorld(true);
+  }
+  solveTrades(){
    // Leave padding margin for the subsequent arm/own-face projections.
    // Body constraints are independent of the other fighter's moving guard.
    // Repeat the coupled solve, then finish on the solid torso/head constraint.
@@ -958,6 +967,8 @@
    return this.contacts;
   }
   update(time){
+   // A story opponent goes home while the last picture of the bout still stands: nothing left to move (this threw an error on every frame)
+   if(Object.values(this.coaches||{}).some(c=>!c.root?.parent))return this.arena.metrics;
    const target=Math.max(0,Math.floor((time+1e-8)*60)),contacts=[];
    if(target<this.tick)return this.arena.metrics;
    while(this.tick<target){contacts.push(...this.step());this.tick++;}
@@ -976,7 +987,7 @@
  }
  const setTarget=TrainingArena.prototype.setTarget,update=TrainingArena.prototype.update,fit=TrainingArena.prototype.fitCamera;
  TrainingArena.prototype.setTarget=function(mode){
-  this.fightView?.dispose();
+  this.fightView?.dispose();const director=this.engine.cameraDirector;if(director){director.stagedFight=director.stagedBreak=null;if(director.seenFight)director.seenFight=undefined;/* not null: the director still notices that the bout is gone */} // or the finished bout stays in memory with everyone in it
   if(mode!=='fight'){this.fightView=null;return setTarget.call(this,mode);}
   this.engine.technique='guard';setTarget.call(this,'rabbit');this.mode='fight';this.engine.targetMode='fight';this.engine.technique='fight';this.engine.animTime=0;this.engine.speed=1;this.engine.isPlaying=true;
   this.fightView=new FightArena(this,this.engine.fightOptions||{seed:Date.now()>>>0});this.fitCamera(this.engine.camera);this.fightView.update(0);

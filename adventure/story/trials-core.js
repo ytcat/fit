@@ -17,11 +17,12 @@
   const rng = seed => { let a = seed >>> 0; return () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a / 4294967296; }; };
   const PUNCH = ['straight', 'hook', 'uppercut'], isPunch = k => PUNCH.includes(k);
   class Trial {
-    constructor(rules, opts = {}) { this.r = rules; this.hard = !!opts.hard; this.k = this.hard ? 1.25 : 1; this.t = 0; this.score = 0; this.streak = 0; this.maxStreak = 0; this.done = false; this.flash = null; this.log = []; }
+    constructor(rules, opts = {}) { this.r = rules; this.salt = (opts.run || 0) * 7919; /* another order on every new try (0 = the first one) */ this.hard = !!opts.hard; this.easy = !this.hard && Math.max(0, opts.easy | 0); this.k = this.hard ? 1.25 : this.easy ? Math.max(.4, .8 ** this.easy) : 1; this.t = 0; this.score = 0; this.streak = 0; this.maxStreak = 0; this.done = false; this.flash = null; this.log = []; }
     get mult() { return Math.min(5, 1 + Math.floor(this.streak / 4)); }
     event(type, extra) { this.log.push({ t: +this.t.toFixed(2), type, ...extra }); }
     gain(base, type = 'hit') { const pts = base * this.mult; this.score += pts; this.streak++; this.maxStreak = Math.max(this.maxStreak, this.streak); this.flash = { type, pts, mult: this.mult, t: this.t }; this.event(type, { pts }); }
-    fail(type = 'miss') { this.streak = 0; this.flash = { type, pts: 0, t: this.t }; this.event(type); }
+    /** `more` tells the player why: { why: early | late | wrong ..., want: the button that was asked for }. */
+    fail(type = 'miss', more) { this.streak = 0; this.flash = { type, pts: 0, t: this.t, ...more }; this.event(type, more); }
     base() { return { t: this.t, score: this.score, streak: this.streak, mult: this.mult, flash: this.flash, done: this.done, hard: this.hard }; }
     finish(starsFor, value, finished = true) { return { missionId: this.r.missionId, metric: this.r.metric, value, score: this.score, streak: this.maxStreak, time: +this.t.toFixed(1), hard: this.hard, stars: !finished ? 0 : typeof starsFor === 'function' ? starsFor(this.r.missionId, value) : null, finished }; }
   }
@@ -196,7 +197,7 @@
       if (p.k !== sw.type) { this.miss('wrong'); return; }
       const d = Math.abs(c.t - sw.apex), perfect = d <= r.perfect; this.hits++; sw.verdict = 'hit'; sw.verdictAt = this.t; this.gain(perfect ? 150 : 100, perfect ? 'perfect' : 'hit');
     }
-    miss(type) { const sw = this.sw; sw.verdict = type; sw.verdictAt = this.t; this.mistakes++; this.fail(type); this.biteNext = true; }
+    miss(type) { const sw = this.sw; sw.verdict = type; sw.verdictAt = this.t; this.mistakes++; this.fail(type, type === 'wrong' ? { want: sw.type } : undefined); this.biteNext = true; }
     step(dt) {
       if (this.done || !(dt > 0)) return this; dt = Math.min(dt, .1); const t1 = this.t + dt, sw = this.sw, r = this.r;
       // events inside this step, in time order: the release, the glove on the leather, a punch that ran out, the bag on the chest
@@ -245,7 +246,7 @@
     constructor(rules = ECHO, opts) { super(rules, opts); this.R = rng(rules.seed + (this.hard ? 5 : 0)); this.round = 0; this.lives = rules.lives; this.ducked = 0; this.deal(.6); }
     deal(delay) { const n = this.r.lengths[this.round]; this.seq = Array.from({ length: n }, () => PUNCH[Math.floor(this.R() * 3)]); this.idx = 0; this.phase = 'rest'; this.until = this.t + delay; this.dodgeAt = -9; }
     get showStep() { return (this.r.show + this.r.gap) / this.k; }
-    wakeUp(why) { this.fail(why); this.phase = 'wake'; this.t0 = this.t; this.until = this.t + this.r.wake / this.k; this.dodgeAt = -9; }
+    wakeUp(why) { this.fail(why, why === 'wrong' ? { want: this.seq[this.idx] } : undefined); this.phase = 'wake'; this.t0 = this.t; this.until = this.t + this.r.wake / this.k; this.dodgeAt = -9; }
     key(k, down) {
       if (this.done || !down) return;
       if (this.phase === 'wake') { if (k === 'down') this.dodgeAt = this.t; return; }
@@ -277,58 +278,74 @@
   }
 
   /* ---------------------------------------------------------------- Rooftop barrage */
-  const BARRAGE = Object.freeze({ missionId: 'rooftop_balloons', metric: 'dodges', count: 20, flight: [1.5, .8], gap: .5, max: 12, dodge: .46, reflect: [.78, .98], keys: { head: 'left', low: 'down', wide: 'right' }, seed: 12 });
+  // A balloon asks for exactly one button, and that button lights `lead` seconds before the balloon lands: whoever presses when it lights, at once or
+  // up to 0.95 s later, is out of the way, because a dodge lasts `dodge` seconds. A gold balloon asks for the Straight (a bonus); its dodge
+  // works too. Slip is ↑ as in every drill and fight. A dodge can be corrected: another arrow replaces it after `again` seconds.
+  const BARRAGE = Object.freeze({ missionId: 'rooftop_balloons', metric: 'dodges', count: 16, flight: [1.7, 1.1], gap: .5, max: 12, lead: 1.0, dodge: 1.05, again: .2, swing: .35, keys: { head: 'up', low: 'down', wide: 'right' }, seed: 12 });
   class BarrageTrial extends Trial {
     constructor(rules = BARRAGE, opts) {
-      super(rules, opts); const R = rng(rules.seed + (this.hard ? 3 : 0)), kinds = ['head', 'low', 'wide'];
-      this.list = Array.from({ length: rules.count }, (_, i) => ({ kind: i < 3 ? kinds[i] : kinds[Math.floor(R() * 3)], marked: i > 1 && R() < .4, from: Math.floor(R() * 3) }));
-      this.i = 0; this.clean = 0; this.hits = 0; this.reflected = 0; this.dodge = null; this.launch(.8);
+      super(rules, opts); const R = rng(rules.seed + this.salt + (this.hard ? 3 : 0)), kinds = ['head', 'low', 'wide'];
+      this.list = Array.from({ length: rules.count }, (_, i) => ({ kind: i < 3 ? kinds[i] : kinds[Math.floor(R() * 3)], marked: i > 2 && R() < .35, from: Math.floor(R() * 3) }));
+      this.i = 0; this.clean = 0; this.hits = 0; this.reflected = 0; this.dodge = null; this.swingUntil = -9; this.launch(.8);
     }
-    launch(at) { const b = this.list[this.i]; this.b = { ...b, t0: at, land: at + lerp(this.r.flight[0], this.r.flight[1], this.i / (this.r.count - 1)) / this.k, state: 'fly' }; }
+    launch(at) { const b = this.list[this.i], land = at + lerp(this.r.flight[0], this.r.flight[1], this.i / (this.r.count - 1)) / this.k; this.b = { ...b, t0: at, land, lit: Math.max(at, land - this.r.lead / this.k), state: 'fly', want: b.marked ? 'straight' : this.r.keys[b.kind], why: null }; }
+    /** Is the button of this balloon lit now? */
+    get lit() { const b = this.b; return !!b && b.state === 'fly' && this.t >= b.lit; }
     key(k, down) {
-      const b = this.b; if (this.done || !down || !b || this.t < b.t0 || b.state !== 'fly' && b.state !== 'whiff') return;
-      if (k === 'straight' && b.state === 'fly') {
-        const u = (this.t - b.t0) / (b.land - b.t0);
-        if (b.marked && u >= this.r.reflect[0] && u <= this.r.reflect[1]) { this.reflected++; this.clean++; this.gain(300, 'reflect'); b.state = 'back'; b.until = this.t + .35; }
-        else { b.state = 'whiff'; this.flash = { type: 'early', pts: 0, t: this.t }; } // swung at air: this one will land
-      } else if (['left', 'down', 'right'].includes(k) && b.state === 'fly' && !(this.dodge && this.t < this.dodge.until)) this.dodge = { key: k, t0: this.t, until: this.t + this.r.dodge };
+      const b = this.b; if (this.done || !down || !b || this.t < b.t0 || b.state !== 'fly') return;
+      if (k === 'straight') {
+        if (this.t < this.swingUntil) return; this.swingUntil = this.t + this.r.swing; // one swing at a time: mashing misses the moment
+        if (b.marked && this.lit) { this.reflected++; this.clean++; this.gain(300, 'reflect'); b.state = 'back'; b.until = this.t + .35; return; }
+        b.why = b.marked ? 'early' : 'wrong'; this.flash = { type: b.why, pts: 0, t: this.t, want: b.why === 'wrong' ? b.want : null }; // swung at air; there is still time to dodge
+      } else if (Object.values(this.r.keys).includes(k)) {
+        const d = this.dodge, renew = d && this.lit && d.t0 < b.lit; /* a press on the lit button always counts, also after one that came too early */ if (d && !renew && this.t < d.until && (d.key === k || this.t < d.t0 + this.r.again)) return;
+        this.dodge = { key: k, t0: this.t, until: this.t + this.r.dodge / Math.min(1, this.k) }; b.why = k === this.r.keys[b.kind] ? 'early' : 'wrong'; // only told when the balloon still hits him
+      }
     }
     step(dt) {
       if (this.done || !(dt > 0)) return this; dt = Math.min(dt, .1); this.t += dt; const b = this.b;
       if (b.state === 'back') { if (this.t >= b.until) this.advance(); }
       else if (this.t >= b.land) {
-        const ok = b.state === 'fly' && this.dodge && this.dodge.key === this.r.keys[b.kind] && this.t < this.dodge.until && this.dodge.t0 >= b.t0;
-        if (ok) { this.clean++; this.gain(100, 'dodge'); } else { this.hits++; this.fail('splash'); }
+        const ok = this.dodge && this.dodge.key === this.r.keys[b.kind] && this.t < this.dodge.until && this.dodge.t0 >= b.t0;
+        if (ok) { this.clean++; this.gain(100, 'dodge'); } else { this.hits++; if (b.why === 'wrong') this.wrongs = (this.wrongs || 0) + 1; if (b.why === 'early') this.earlies = (this.earlies || 0) + 1; this.fail('splash', { why: b.why || 'late', want: b.want }); }
         this.advance();
       }
       return this;
     }
     advance() { this.i++; if (this.i >= this.r.count) { this.done = true; this.b = null; this.event('end'); } else this.launch(this.t + this.r.gap / this.k); }
     view() {
-      const b = this.b, dodging = this.dodge && this.t < this.dodge.until;
+      const b = this.b, dodging = this.dodge && this.t < this.dodge.until, lit = this.lit;
       const u = b ? clamp((this.t - b.t0) / (b.land - b.t0)) : 0, flying = b && this.t >= b.t0;
       return { ...this.base(), balloon: flying ? { kind: b.kind, marked: b.marked, from: b.from, k: u, state: b.state, back: b.state === 'back' ? clamp(1 - (b.until - this.t) / .35) : 0 } : null, i: this.i, total: this.r.count, clean: this.clean, hits: this.hits, reflected: this.reflected, progress: this.i / this.r.count,
-        dodge: dodging ? { key: this.dodge.key, k: clamp((this.t - this.dodge.t0) / this.r.dodge) } : null, canReflect: !!(flying && b.marked && b.state === 'fly' && u >= this.r.reflect[0] && u <= this.r.reflect[1]),
-        prompt: flying && b.state === 'fly' ? this.r.keys[b.kind] : null, bonus: !!(flying && b.marked && b.state === 'fly') };
+        dodge: dodging ? { key: this.dodge.key, k: clamp((this.t - this.dodge.t0) / this.r.dodge), age: this.t - this.dodge.t0, left: this.dodge.until - this.t } : null, canReflect: lit && b.marked,
+        prompt: lit ? b.want : null, wait: !!flying && b.state === 'fly' && !lit, bonus: !!(flying && b.marked && b.state === 'fly') };
     }
     /** Recorded value: 12 minus the balloons that landed (a flawless barrage is gold). */
-    result(starsFor) { return { ...this.finish(starsFor, Math.max(0, this.r.max - this.hits), this.i >= this.r.count), clean: this.clean, hits: this.hits, reflected: this.reflected }; }
+    result(starsFor) { return { ...this.finish(starsFor, Math.max(0, this.r.max - this.hits), this.i >= this.r.count), clean: this.clean, hits: this.hits, wrong: (this.wrongs || 0) * 2 > this.hits, early: (this.earlies || 0) * 2 > this.hits, reflected: this.reflected }; }
   }
 
   /* ---------------------------------------------------------------- Cut him off */
   // A 7 x 5 grid in the alley. Column 0 is a dead end, the raccoon escapes past column 6. He only steps to cells out of the
-  // Fighter's reach (not next to him, diagonals count), so staying level with him and stepping in takes his angles away.
-  const CUTOFF = Object.freeze({ missionId: 'whistle_chase', metric: 'secondsToFinish', cols: 7, rows: 5, catches: 5, beat: [.5, .44, .38, .34, .3], move: .15, escape: 5, timeout: 60, starts: [[3, 2], [4, 0], [3, 4], [4, 1], [4, 3]], seed: 5 });
+  // Fighter's reach (not next to him, diagonals count), so staying level with him and stepping in takes his angles away. Holding an
+  // arrow keeps walking (`hold`). value = seconds, but whoever catches him five times has passed: a slower run is recorded as `pass`
+  // seconds (the one-star mark of the public game), so every build old and new accepts the saved result.
+  const CUTOFF = Object.freeze({ missionId: 'whistle_chase', metric: 'secondsToFinish', cols: 7, rows: 5, catches: 5, beat: [.7, .64, .58, .54, .5], move: .15, hold: .24, pass: 40, escape: 5, timeout: 60, starts: [[3, 2], [4, 0], [3, 4], [4, 1], [4, 3]], seed: 5 });
   class CutoffTrial extends Trial {
-    constructor(rules = CUTOFF, opts) { super(rules, opts); this.R = rng(rules.seed); this.catches = 0; this.escapes = 0; this.place(); }
+    constructor(rules = CUTOFF, opts) { super(rules, opts); this.R = rng(rules.seed + this.salt); this.held = null; this.catches = 0; this.escapes = 0; this.place(); }
     place() { const [c, r] = this.r.starts[this.catches % this.r.starts.length]; this.rc = { c, r, fc: c, fr: r, t0: this.t }; this.f = { c: 6, r: 2, fc: 6, fr: 2, t0: this.t }; this.nextBeat = this.t + .9; this.ready = 0; }
     reach(c, r, f = this.f) { return Math.max(Math.abs(c - f.c), Math.abs(r - f.r)) <= 1; }
     key(k, down) {
-      if (this.done || !down || this.t < this.ready) return;
+      if (this.done) return; if (!down) { if (this.held === k) this.held = null; return; }
+      this.held = k; this.walk(k);
+    }
+    walk(k) {
+      if (this.t < this.ready) return;
       const d = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[k]; if (!d) return;
       const c = this.f.c + d[0], r = this.f.r + d[1]; if (c < 0 || c >= this.r.cols || r < 0 || r >= this.r.rows || (c === this.rc.c && r === this.rc.r)) return;
       this.f = { c, r, fc: this.f.c, fr: this.f.r, t0: this.t }; this.ready = this.t + this.r.move;
     }
+    /** The way to go now: level with him first, then at him. */
+    get way() { return this.f.r < this.rc.r ? 'down' : this.f.r > this.rc.r ? 'up' : this.f.c > this.rc.c ? 'left' : 'right'; }
     /** The raccoon's options: neighbouring cells (or the way out past the last column) that are out of the Fighter's reach. */
     options() {
       const { c, r } = this.rc, out = [];
@@ -337,6 +354,7 @@
     }
     step(dt) {
       if (this.done || !(dt > 0)) return this; dt = Math.min(dt, .1); this.t += dt;
+      if (this.held && this.t >= this.f.t0 + this.r.hold) this.walk(this.held);
       if (this.t >= this.nextBeat) {
         const o = this.options().sort((a, b) => b.score - a.score)[0];
         if (!o) { this.catches++; this.gain(300, 'catch'); if (this.catches >= this.r.catches) { this.done = true; this.event('end'); } else this.place(); }
@@ -348,44 +366,60 @@
     }
     view() {
       const mv = (p, d) => { const k = clamp((this.t - p.t0) / d); return { c: lerp(p.fc, p.c, k), r: lerp(p.fr, p.r, k), k, moving: k < 1 }; };
-      return { ...this.base(), f: mv(this.f, this.r.move), rc: mv(this.rc, .22), cell: { f: [this.f.c, this.f.r], rc: [this.rc.c, this.rc.r] }, catches: this.catches, need: this.r.catches, escapes: this.escapes, options: this.options().length, left: Math.max(0, this.r.timeout - this.t), progress: this.catches / this.r.catches, prompt: null };
+      return { ...this.base(), f: mv(this.f, this.r.move), rc: mv(this.rc, .22), cell: { f: [this.f.c, this.f.r], rc: [this.rc.c, this.rc.r] }, catches: this.catches, need: this.r.catches, escapes: this.escapes, options: this.options().length, left: Math.max(0, this.r.timeout - this.t), progress: this.catches / this.r.catches, prompt: null, hint: this.catches ? null : this.way };
     }
-    result(starsFor) { return { ...this.finish(starsFor, +this.t.toFixed(1), this.catches >= this.r.catches), catches: this.catches, escapes: this.escapes }; }
+    result(starsFor) { return { ...this.finish(starsFor, this.catches >= this.r.catches ? Math.min(this.r.pass, +this.t.toFixed(1)) : +this.t.toFixed(1), this.catches >= this.r.catches), catches: this.catches, escapes: this.escapes }; }
   }
 
   /* ---------------------------------------------------------------- The hustler's bet */
-  const BET = Object.freeze({ missionId: 'grandma_groceries', metric: 'dodges', opens: 14, feints: 14, open: [.62, .38], feint: .3, idle: [.55, 1.0], bites: 3, offerAt: 4, offer: 5, bonusOpen: .3, max: 12, seed: 41 });
+  // A punch thrown at an opening that has just closed (`late` seconds) is too late, not a bite: only a swing at a feint, or at nothing, is.
+  // Double or nothing: 1 to 3 feints, then one opening. Hit it: +2 hits and the score twice. Miss it or bite: half the hits and no score,
+  // but never below the pass that was already won (`offerAt`).
+  const BET = Object.freeze({ missionId: 'grandma_groceries', metric: 'dodges', opens: 14, feints: 14, open: [1.05, .7], feint: .3, idle: [.6, 1.0], late: .35, bites: 3, offerAt: 4, offer: 12, bonusOpen: .75, bonusFeints: [1, 3], bonusHits: 2, max: 12, run: 3, seed: 41 });
   class BetTrial extends Trial {
     constructor(rules = BET, opts) {
-      super(rules, opts); const R = this.R = rng(rules.seed + (this.hard ? 7 : 0)), ev = [...Array(rules.opens).fill('open'), ...Array(rules.feints).fill('feint')];
-      for (let i = ev.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [ev[i], ev[j]] = [ev[j], ev[i]]; }
-      if (ev[0] === 'open') { const j = ev.indexOf('feint'); [ev[0], ev[j]] = [ev[j], ev[0]]; } // he always opens with a feint
-      this.events = ev; this.i = 0; this.hits = 0; this.bites = 0; this.opened = 0; this.stage = 'main'; this.idle(.9);
+      super(rules, opts); const R = this.R = rng(rules.seed + this.salt + (this.hard ? 7 : 0)); let ev;
+      for (let n = 0; n < 60; n++) { // another order on every try, and never more than `run` of the same in a row
+        ev = [...Array(rules.opens).fill('open'), ...Array(rules.feints).fill('feint')];
+        for (let i = ev.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [ev[i], ev[j]] = [ev[j], ev[i]]; }
+        if (ev[0] === 'open') { const j = ev.indexOf('feint'); [ev[0], ev[j]] = [ev[j], ev[0]]; } // he always opens with a feint
+        if (!ev.some((e, i) => i >= rules.run && ev.slice(i - rules.run, i).every(x => x === e))) break;
+      }
+      this.events = ev; this.i = 0; this.hits = 0; this.bites = 0; this.opened = 0; this.feinted = 0; this.closed = -9; this.fooledAt = -9; this.stage = 'main'; this.idle(.9);
     }
     idle(d) { this.phase = 'idle'; this.until = this.t + d; }
     tell() {
       const kind = this.events[this.i], r = this.r; this.phase = kind; this.t0 = this.t; this.punished = false;
-      this.until = this.t + (kind === 'feint' ? r.feint : this.stage === 'bonus' ? r.bonusOpen : lerp(r.open[0], r.open[1], this.opened / (r.opens - 1))) / this.k; if (kind === 'open') this.opened++;
+      this.until = this.t + (kind === 'feint' ? r.feint : this.stage === 'bonus' ? r.bonusOpen : lerp(r.open[0], r.open[1], this.opened / (r.opens - 1))) / this.k; if (kind === 'open') this.opened++; else this.feinted++;
     }
     get value() { return Math.min(this.r.max, this.hits); }
     key(k, down) {
       if (this.done || !down) return;
-      if (this.phase === 'offer') { if (k === 'up') { this.stage = 'bonus'; this.events = ['feint', 'feint', 'feint', 'open']; this.i = 0; this.idle(.7); this.event('double'); } else if (k === 'down') { this.done = true; this.event('end'); } return; }
-      if (!isPunch(k)) return;
-      if (this.phase === 'open' && !this.punished) { this.punished = true; if (this.stage === 'bonus') { this.hits = Math.min(this.r.max, this.hits + 2); this.score *= 2; this.flash = { type: 'double', pts: this.score, t: this.t }; this.done = true; this.event('end'); } else { this.hits++; this.gain(150, 'hit'); } }
-      else if (this.phase !== 'open') { // bit on a feint, or swung at nothing
-        if (this.stage === 'bonus') { this.lose(); return; }
-        this.bites++; this.fail('bite'); if (this.bites >= this.r.bites) { this.done = true; this.event('end'); }
+      if (this.phase === 'offer') {
+        if (k === 'up') { const [a, b] = this.r.bonusFeints; this.stage = 'bonus'; this.events = [...Array(a + Math.floor(this.R() * (b - a + 1))).fill('feint'), 'open']; this.i = 0; this.closed = -9; this.idle(1.1); this.event('double'); }
+        else if (k === 'down') { this.done = true; this.event('end'); }
+        return;
       }
+      if (!isPunch(k)) return;
+      if (this.phase === 'open') {
+        if (this.punished) return; this.punished = true;
+        if (this.stage === 'bonus') { this.hits = Math.min(this.r.max, this.hits + this.r.bonusHits); this.score *= 2; this.flash = { type: 'double', pts: this.score, t: this.t }; this.done = true; this.event('end'); } else { this.hits++; this.gain(150, 'hit'); }
+        return;
+      }
+      if (this.phase === 'idle' && this.t - this.closed <= this.r.late) { this.closed = -9; this.fail('late'); return; } // he had just closed up
+      const why = this.phase === 'feint' || this.t - this.fooledAt < .6 ? 'feint' : 'closed'; // bit on a feint, or swung at nothing
+      if (this.stage === 'bonus') { this.lose(why); return; }
+      this.bites++; this.fail('bite', { why }); if (this.bites >= this.r.bites) { this.done = true; this.event('end'); }
     }
-    lose() { this.hits = Math.floor(this.hits / 2); this.score = 0; this.fail('bust'); this.done = true; this.event('end'); }
+    lose(why) { this.hits = Math.max(Math.min(this.hits, this.r.offerAt), Math.floor(this.hits / 2)); this.score = 0; this.fail('bust', { why }); this.done = true; this.event('end'); }
     step(dt) {
       if (this.done || !(dt > 0)) return this; dt = Math.min(dt, .1); this.t += dt;
       if (this.t < this.until) return this;
       if (this.phase === 'idle') this.tell();
       else if (this.phase === 'offer') { this.done = true; this.event('end'); }
       else {
-        if (this.stage === 'bonus' && this.phase === 'open' && !this.punished) { this.lose(); return this; }
+        if (this.stage === 'bonus' && this.phase === 'open' && !this.punished) { this.lose('late'); return this; }
+        if (this.phase === 'feint') this.fooledAt = this.t; else if (!this.punished) this.closed = this.t;
         this.i++;
         if (this.i < this.events.length) this.idle(lerp(this.r.idle[0], this.r.idle[1], this.R()) / this.k);
         else if (this.stage === 'main' && this.hits >= this.r.offerAt) { this.phase = 'offer'; this.until = this.t + this.r.offer; }
@@ -394,8 +428,11 @@
       return this;
     }
     view() {
-      const k = this.phase === 'idle' || this.phase === 'offer' ? 0 : clamp((this.t - this.t0) / (this.until - this.t0));
-      return { ...this.base(), phase: this.phase, stage: this.stage, k, hits: this.hits, bites: this.bites, maxBites: this.r.bites, left: this.events.length - this.i, progress: this.stage === 'bonus' ? 1 : this.i / this.events.length, punished: !!this.punished, prompt: this.phase === 'offer' ? 'offer' : null };
+      const k = this.phase === 'idle' || this.phase === 'offer' ? 0 : clamp((this.t - this.t0) / (this.until - this.t0)), r = this.r;
+      // the first feints and openings are named while they happen (`teach`), later the player reads him alone
+      const teach = this.stage === 'main' && !this.punished ? this.phase === 'feint' && this.feinted <= 2 ? 'feint' : this.phase === 'open' && this.opened <= 2 ? 'open' : null : null;
+      return { ...this.base(), phase: this.phase, stage: this.stage, k, teach, hits: this.hits, value: this.value, bites: this.bites, maxBites: r.bites, left: this.events.length - this.i, progress: this.stage === 'bonus' ? 1 : this.i / this.events.length, punished: !!this.punished, prompt: this.phase === 'offer' ? 'offer' : null,
+        stake: this.phase === 'offer' ? { win: Math.min(r.max, this.hits + r.bonusHits), lose: Math.max(Math.min(this.hits, r.offerAt), Math.floor(this.hits / 2)), left: this.until - this.t } : null };
     }
     result(starsFor) { return { ...this.finish(starsFor, this.value), hits: this.hits, bites: this.bites, doubled: this.stage === 'bonus' }; }
   }
@@ -405,31 +442,41 @@
   // of the swing with the punch Mack calls. One cycle = Mack's hit + the Fighter's answer. The tempo rises; after `doubleFrom`
   // cycles some calls are a double (the same punch twice, the second `doubleGap` after the first). A miss breaks the streak and
   // the bag swings on to Mack, who keeps the rhythm. value = landed (bag hits on the beat): adventure-progress.js bag_drill
-  // thresholds 15 / 25 / 35.
-  const DUO = Object.freeze({ missionId: 'bag_drill', metric: 'landed', time: 40, period: [1.55, .94], window: .24, perfect: .085, doubleFrom: 8, doubleEvery: 2, doubleGap: .34, doubleWindow: .17, contact: .1, seed: 53 }); // contact: s from the press to glove on leather (punch phase .14 -> .375 of .38 s)
+  // thresholds 15 / 25 / 35. The call shows and lights `cue` seconds before the top of the swing and every press from then on counts: one that
+  // comes before the bag is in reach is held and thrown when it arrives (view.punch), so "press when it lights" works at any reaction time.
+  const DUO = Object.freeze({ missionId: 'bag_drill', metric: 'landed', time: 46, period: [1.55, .94], cue: .48, window: .24, perfect: .085, doubleFrom: 8, doubleEvery: 2, doubleGap: .34, doubleWindow: .3, contact: .1, seed: 53 }); // contact: s from the press to glove on leather (punch phase .14 -> .375 of .38 s)
   class DuoTrial extends Trial {
-    constructor(rules = DUO, opts) { super(rules, opts); this.R = rng(rules.seed + (this.hard ? 7 : 0)); this.cycle = 0; this.landed = 0; this.misses = 0; this.perfects = 0; this.start(.9); }
+    constructor(rules = DUO, opts) { super(rules, opts); this.R = rng(rules.seed + this.salt + (this.hard ? 7 : 0)); this.punch = null; this.deck = []; this.cycle = 0; this.landed = 0; this.misses = 0; this.perfects = 0; this.start(.9); }
     period() { return lerp(this.r.period[0], this.r.period[1], clamp(this.t / this.r.time)) / this.k; }
     start(at) { // Mack hits at `at`; the bag reaches the Fighter half a period later
       const half = this.period() / 2, dbl = this.cycle >= this.r.doubleFrom && this.cycle % this.r.doubleEvery === 0;
-      const type = this.cycle < 3 ? PUNCH[this.cycle] : PUNCH[Math.floor(this.R() * 3)];
-      this.c = { type, mack: at, peak: at + half, back: at + half * 2, hits: 0, need: dbl ? 2 : 1, state: 'mack', second: dbl ? at + half + this.r.doubleGap / this.k : null };
+      if (!this.deck.length) { this.deck = [...PUNCH, ...PUNCH]; for (let i = 5; i > 0; i--) { const j = Math.floor(this.R() * (i + 1)); [this.deck[i], this.deck[j]] = [this.deck[j], this.deck[i]]; } } // every punch equally often: one button alone hardly ever passes
+      const type = this.cycle < 3 ? PUNCH[this.cycle] : this.deck.pop();
+      this.c = { type, mack: at, peak: at + half, back: at + half * 2, hits: 0, need: dbl ? 2 : 1, held: null, state: 'mack', second: dbl ? at + half + this.r.doubleGap / this.k : null };
     }
     get due() { const c = this.c; return c.hits === 0 ? c.peak : c.second; }
     get win() { return this.c.hits === 0 ? this.r.window : this.r.doubleWindow; }
+    /** When the call lights (the second of a double: at once). */
+    get lights() { const c = this.c; return c.hits ? c.mack : Math.max(c.mack, c.peak - this.r.cue / this.k); }
     key(k, down) {
       const c = this.c; if (this.done || !down || !c || !isPunch(k) || this.t < c.mack) return;
-      if (c.state === 'missed' || c.hits >= c.need) return; // the swing is lost or already answered: wait for Mack
-      const d = Math.abs(this.t - this.due);
+      if (c.state === 'missed' || c.hits >= c.need || c.held) return; // the swing is lost or already answered: wait for Mack
+      if (k === c.type && this.t >= this.lights && this.t < this.due - this.win) { c.held = k; return; }
+      this.strike(k);
+    }
+    strike(k) {
+      const c = this.c, d = Math.abs(this.t - this.due); this.punch = { k, at: this.t, n: (this.punch?.n || 0) + 1 };
       if (k === c.type && d <= this.win) {
         c.hits++; this.landed++; const perfect = d <= this.r.perfect; if (perfect) this.perfects++;
         this.gain(perfect ? 150 : 100, perfect ? 'perfect' : 'hit'); c.state = c.hits >= c.need ? 'answered' : 'toward';
+        if (c.hits < c.need) { c.second = Math.max(c.second, this.t + this.r.doubleGap / this.k); c.back = Math.max(c.back, c.second + this.r.doubleWindow + .02); } // the second one follows the first hit, however late that was
         if (c.hits >= c.need) { c.answered = this.t + this.r.contact; c.back = c.answered + this.period() / 2; } // the bag flies back to Mack once the glove lands
-      } else { c.state = 'missed'; this.misses++; this.fail(k !== c.type ? 'wrong' : this.t < this.due ? 'early' : 'late'); }
+      } else { c.state = 'missed'; this.misses++; this.fail(k !== c.type ? 'wrong' : this.t < this.due ? 'early' : 'late', k !== c.type ? { want: c.type } : undefined); }
     }
     step(dt) {
       if (this.done || !(dt > 0)) return this; dt = Math.min(dt, .1); this.t += dt; const c = this.c;
       if (c.state === 'mack' && this.t >= c.mack) c.state = 'toward';
+      if (c.held && this.t >= this.due - this.r.contact) { const k = c.held; c.held = null; this.strike(k); }
       if (c.state === 'toward' && this.t > this.due + this.win) { c.state = 'missed'; this.misses++; this.fail('late'); }
       if (this.t >= c.back) { // the bag is back on Mack's side: his next hit, or the end of the drill
         this.cycle++;
@@ -446,14 +493,17 @@
       if (c.state === 'answered') swing = this.t < c.answered ? -1 : -Math.cos(Math.PI * clamp((this.t - c.answered) / (c.back - c.answered))); // held at the top until the glove lands
       else if (this.t < c.peak) swing = Math.cos(Math.PI * clamp((this.t - c.mack) / (c.peak - c.mack)));
       else swing = c.state === 'missed' || c.hits < c.need ? -Math.cos(Math.PI * clamp((this.t - c.peak) / (c.back - c.peak))) : -1;
-      const open = (c.state === 'toward') && Math.abs(this.t - this.due) <= this.win;
-      return { ...v, phase: c.state, type: c.type, need: c.need, hits: c.hits, double: c.need > 1, swing, k: clamp((this.t - c.mack) / Math.max(.01, this.due - c.mack)), open,
+      const open = c.state === 'toward' && !c.held && this.t >= this.lights && this.t <= this.due + this.win, p = this.punch;
+      return { ...v, punch: p ? { k: p.k, n: p.n, age: this.t - p.at } : null, phase: c.state, type: c.type, need: c.need, hits: c.hits, double: c.need > 1, swing, k: clamp((this.t - c.mack) / Math.max(.01, this.due - c.mack)), open,
         landed: this.landed, misses: this.misses, perfects: this.perfects, cycle: this.cycle, left: Math.max(0, r.time - this.t), progress: clamp(this.t / r.time),
-        mackHit: this.t >= c.mack && this.t - c.mack < .3, mackAge: this.t - c.mack, mackPhase: this.t >= c.mack && this.t - c.mack < .3 ? .375 - clamp((this.t - c.mack - .05) / .25) * .235 : c.back - this.t < .1 && c.state !== 'toward' && c.state !== 'mack' ? .14 + (1 - clamp((c.back - this.t) / .1)) * .235 : null, prompt: c.state === 'toward' || c.state === 'mack' ? c.type : null };
+        mackHit: this.t >= c.mack && this.t - c.mack < .3, mackAge: this.t - c.mack, mackPhase: this.t >= c.mack && this.t - c.mack < .3 ? .375 - clamp((this.t - c.mack - .05) / .25) * .235 : c.back - this.t < .1 && c.state !== 'toward' && c.state !== 'mack' ? .14 + (1 - clamp((c.back - this.t) / .1)) * .235 : null, prompt: c.state === 'toward' && this.t >= this.lights ? c.type : null }; // the word comes with the light, so nobody reads it and presses too early
     }
     result(starsFor) { return { ...this.finish(starsFor, this.landed), landed: this.landed, misses: this.misses, perfects: this.perfects }; }
   }
 
-  const api = { PUNCH, rng, Trial, BAG, BagTrial, HANDS, OTHER, GUARD, PH, handAt, bagPhysics, ECHO, EchoTrial, BARRAGE, BarrageTrial, CUTOFF, CutoffTrial, BET, BetTrial, DUO, DuoTrial };
+  /** Moments a player answered (or missed) so far: a practice round is over after a few of them. */
+  const answered = g => g.log.filter(e => !['end', 'step', 'double', 'timeout'].includes(e.type)).length;
+
+  const api = { PUNCH, rng, answered, Trial, BAG, BagTrial, HANDS, OTHER, GUARD, PH, handAt, bagPhysics, ECHO, EchoTrial, BARRAGE, BarrageTrial, CUTOFF, CutoffTrial, BET, BetTrial, DUO, DuoTrial };
   if (typeof module !== 'undefined') module.exports = api; else window.StoryTrials = api;
 })();

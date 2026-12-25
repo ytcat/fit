@@ -67,5 +67,6 @@ const later=progressThrough('advanced_training');
 later.adventure.bosses.brick={wins:1,losses:0,free:false};
 assert.equal(C.storyMission(later,Adv,Flow).chapter,2);
 assert.ok(C.storyMission(later,Adv,Flow).step);
-assert.equal(C.storyMission(later,Adv,Flow).target,'market','new chapter resolves its own landmark');
+assert.equal(C.storyMission(later,Adv,Flow).target,'bruno','Chapter 2 opens at Bruno’s gym (the league poster)');
+later.adventure.league={done:['league_form']};assert.equal(C.storyMission(later,Adv,Flow).target,'market_stall','then its own landmark at the market');
 console.log('PASS real story progress gives Bruno, market, Otto, Docks and return, independently of route location');

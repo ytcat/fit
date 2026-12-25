@@ -593,7 +593,9 @@
   }
 
   /** Builds the story places into the walk scene. */
-  function build({ map, scene, renderer, time = 'morning', lang = 'en', tier = 'high' } = {}) {
+  const drain = steps => { for (;;) { const r = steps.next(); if (r.done) return r.value; } };
+  const build = o => drain(steps(o));
+  function* steps({ map, scene, renderer, time = 'morning', lang = 'en', tier = 'high' } = {}) { // the same with pauses (slices.js)
     const Sets = window.StorySets; if (!Sets || !window.GlorylandMap?.kit || !register()) return null;
     const city = window.CityAssets?.cached ? window.CityAssets.cached(modelNames(tier)) : {};
     if (tier === 'low') { city.oldtown = null; city.station = null; } // the light path: generated houses and stop (the films' fallback pieces)
@@ -603,7 +605,8 @@
     const tmp = new THREE.Scene();
     for (const [id, f] of Object.entries(F)) {
       let set;
-      try { set = Sets.build('walk_' + id, tmp, { renderer, shadows: true, city, fw }); } catch (x) { console.warn('walk set', id, x); continue; }
+      yield;
+      try { const o = { renderer, shadows: true, city, fw }; set = Sets.steps ? yield* Sets.steps('walk_' + id, tmp, o) : Sets.build('walk_' + id, tmp, o); yield; } catch (x) { console.warn('walk set', id, x); continue; }
       // the walk has its own light: the set's sun, sky light and ambient go
       for (const o of [...set.group.children]) if (o.isLight || o === set.sun?.target) set.group.remove(o);
       const g = set.group; g.position.set(f.x, f.y, f.z); g.rotation.set(0, f.ry, 0); g.updateMatrix(); g.matrixAutoUpdate = false; g.name = 'walk set ' + id;
@@ -612,6 +615,7 @@
       // window depth on the set's facades (the same as the town's)
       const styles = set.objects.fwStyles?.() || [], houses = g.children.find(o => o.name === 'houses (map pieces)');
       if (houses && renderer?.capabilities?.isWebGL2 !== false && tier !== 'low') houses.children.slice(1).forEach((m, i) => { if (styles[i] && m.material) window.FreeWalkLook?.relief(m.material, styles[i], S); });
+      yield;
       const fronts = (id === 'gym' || id === 'market') ? window.CityStorefronts?.build({ lang, tier, section: id }) : null;
       if (fronts) g.add(fronts.group);
       const service=set.objects.marketService, attendance=service&&!service.closed
@@ -634,6 +638,7 @@
     }
     for (const s of sets) for (const [x,z,r] of [...(s.set.objects.marketAnchors||[]),...(s.set.objects.marketTrunks||[]),...(s.set.objects.marketParasols||[]).map(({x,z})=>[x,z,.25])]) disc(s.id,x,z,r);
     disc('otto', -4.9, 1.6, .25); for (const s of [-1, 1]) disc('docks', s * 8.7, .9, .25); disc('basement', -3.2, .5, .2);
+    yield;
     const bookshop = window.FreeWalkBookshopDetail?.mount(map, scene, lang);
     const V = new THREE.Vector3();
     function update(p, camera) {
@@ -739,5 +744,5 @@
     return { update, dispose, stats };
   }
 
-  window.FreeWalkSets = { skip, frames, prepare, build, dressing, register, MODELS, modelNames, PUBLIC_ART, WORDS };
+  window.FreeWalkSets = { skip, frames, prepare, build, steps, dressing, register, MODELS, modelNames, PUBLIC_ART, WORDS };
 })();

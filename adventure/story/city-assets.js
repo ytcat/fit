@@ -89,14 +89,19 @@
   let makeLoader = () => new THREE.GLTFLoader();
 
   function load(name) {
-    const hit = cache.get(name); if (hit && hit.state !== 'failed') return hit.promise;
+    const hit = cache.get(name); if (hit && hit.state !== 'failed') { const w = wake(hit); return w ? w.then(() => hit.promise) : hit.promise; }
     const e = { state: 'loading', gltf: null, error: null };
     e.promise = new Promise((resolve, reject) => {
       let loader; try { loader = makeLoader(); } catch (x) { reject(x); return; }
       loader.load(FILES[name], g => resolve(g), undefined, x => reject(x || Error('load ' + name)));
-    }).then(g => { e.state = 'ready'; e.gltf = g; return g; }, x => { e.state = 'failed'; e.error = String(x?.message || (x?.type ? 'network ' + x.type : x)); console.warn('city asset', name, e.error); throw x; });
+    }).then(async g => { e.pictures = await window.GpuOnly?.model(g.scene, 4096); e.state = 'ready'; e.gltf = g; return g; }, x => { e.state = 'failed'; e.error = String(x?.message || (x?.type ? 'network ' + x.type : x)); console.warn('city asset', name, e.error); throw x; });
     e.promise.catch(() => {}); cache.set(name, e); return e.promise;
   }
+  // On a phone the decoded pictures of a cached model go once they are on the graphics chip (52 MB for the city's models); the
+  // packed files stay and are decoded again, before a scene is built, when the graphics copies were released in between.
+  const wake = e => e.pictures?.wake() || null;
+  /** The scene stands and everything it draws is on the graphics chip: pictures decoded for models it left out go too. */
+  function rest() { for (const e of cache.values()) e.pictures?.rest(); }
   const names = () => Object.keys(FILES);
   function preload(list = OPENING_MODELS) { return Promise.all(list.map(n => load(n).catch(() => null))).then(status); }
   const defaultLoader = makeLoader;
@@ -244,7 +249,7 @@
    * next build (sets built synchronously, e.g. arena-sets.js and gym-fight.js, never wait for a download). */
   function cached(list, fetch = true) {
     const out = {};
-    for (const n of list) { const e = cache.get(n); out[n] = e?.state === 'ready' ? e.gltf : null; if (!out[n] && fetch && FILES[n] && e?.state !== 'loading') try { load(n).catch(() => {}); } catch { } }
+    for (const n of list) { const e = cache.get(n); out[n] = e?.state === 'ready' ? e.gltf : null; if (out[n]) wake(e); if (!out[n] && fetch && FILES[n] && e?.state !== 'loading') try { load(n).catch(() => {}); } catch { } }
     return out;
   }
   function placeProp(parts, matrix, batches) {
@@ -462,7 +467,7 @@
   }
 
   window.CityAssets = {
-    FILES, LAYOUT, ARRIVAL_TREES, MARKET_TREES, WAIT_MS, TIRE_R, load, preload, ready, status, dress, dresses, wheelAngle, propKit, placeProp, cached, staticCar,
+    FILES, LAYOUT, ARRIVAL_TREES, MARKET_TREES, WAIT_MS, TIRE_R, load, preload, ready, status, rest, dress, dresses, wheelAngle, propKit, placeProp, cached, staticCar,
     get: n => cache.get(n)?.gltf || null,
     _setLoader(f) { makeLoader = f || defaultLoader; cache.clear(); } // tests
   };

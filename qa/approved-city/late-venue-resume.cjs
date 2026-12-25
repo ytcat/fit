@@ -14,7 +14,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await store.withWrite(()=>store.create('Disposable late venue QA'));
   for(const id of [...A.dreamSteps.slice(0,3),'clean_gym',...A.dreamSteps.slice(3,A.dreamSteps.indexOf(target))]){
    const m=A.missions.find(x=>x.id===id);
-   const req=id==='clean_gym'?{adventure:'gym-delivery',pairs:12,play:1}:m?{adventure:'mission',missionId:id,measured:{[m.metric]:m.thresholds[0]}}:{adventure:'story',step:id,...(id==='first_brick'?{outcome:'lost'}:['market_robber','docks_fight'].includes(id)?{outcome:'won'}:{})};
+   const req=id==='clean_gym'?{adventure:'gym-delivery',pairs:6,play:1}:m?{adventure:'mission',missionId:id,measured:{[m.metric]:m.thresholds[0]}}:{adventure:'story',step:id,...(id==='first_brick'?{outcome:'lost'}:['market_robber','docks_fight'].includes(id)?{outcome:'won'}:{})};
    const r=await store.actionAsync({type:'adventure',...req});assert.ok(r.ok,id+' '+r.error);
   }
   const id=store.current().id;
@@ -47,6 +47,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   await wait(name=>DreamScenes.playing===name||FreeWalk.playing,scene);
   assert.equal(await p.evaluate(()=>DreamScenes.playing),scene,'same-tab refresh restores the original prelude without Home/Map');
   await p.locator('dialog.dream-scene[open] .dream-skip').tap({timeout:60000});
+  if(target==='advanced_training')await p.locator('#sfBeat .sf-beat-main').tap({timeout:60000}); // the goal card before the drill
   await wait(id=>AdventureOldTown.run?.id===id&&(id==='docks_fight'?app.engine.arena?.fightView?.ringless?.id==='docks':app.engine.career?.active?.mode==='pads'),target);
   assert.deepEqual(await save(),before);
   assert.deepEqual(errors,[]);

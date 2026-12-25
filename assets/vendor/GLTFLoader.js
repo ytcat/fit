@@ -1805,7 +1805,7 @@
 					animations: dependencies[ 1 ],
 					cameras: dependencies[ 2 ],
 					asset: json.asset,
-					parser: parser,
+					parser: null, // Glory of the Ring: nothing here reads it, and it kept the whole raw file, the undecoded pictures and the JSON of every cached model
 					userData: {}
 				};
 				addUnknownExtensionsToUserData( extensions, result, json );
@@ -2276,6 +2276,7 @@
 			const URL = self.URL || self.webkitURL;
 			let sourceURI = source.uri;
 			let isObjectURL = false;
+			let sourceBlob = null; // Glory of the Ring: the packed picture (GpuOnly.bitmap, render-look.js)
 			let hasAlpha = true;
 			if ( source.mimeType === 'image/jpeg' ) hasAlpha = false;
 
@@ -2301,6 +2302,7 @@
 					const blob = new Blob( [ bufferView ], {
 						type: source.mimeType
 					} );
+					sourceBlob = blob;
 					sourceURI = URL.createObjectURL( blob );
 					return sourceURI;
 
@@ -2342,6 +2344,7 @@
 				}
 
 				texture.flipY = false;
+				texture.sourceBlob = sourceBlob;
 				if ( textureDef.name ) texture.name = textureDef.name; // When there is definitely no alpha channel in the texture, set THREE.RGBFormat to save space.
 
 				if ( ! hasAlpha ) texture.format = THREE.RGBFormat;

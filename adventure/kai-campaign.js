@@ -43,6 +43,7 @@
     const p=c.getContext('2d'),t=new T.CanvasTexture(c);
     p.scale(1,256/H);
     t.encoding=T.sRGBEncoding;t.anisotropy=4;
+    t.repaints=true; // the photographs are painted in when they arrive (GpuOnly)
     let dead=false;t.addEventListener('dispose',()=>{dead=true;});
     const fit=(s,y,size,color,weight)=>{p.font=weight+' '+size+'px system-ui,sans-serif';p.fillStyle=color;p.fillText(s,W/2,y,W-44);};
     const draw=image=>{
@@ -64,7 +65,7 @@
       }
       t.needsUpdate=true;
     };
-    draw(null);source()?.then(image=>{if(!dead&&image)draw(image);});
+    draw(null);source()?.then(image=>{if(!dead&&image)draw(image);t.repaints=false;if(!dead&&root.GpuOnly?.small())root.GpuOnly.picture(t,()=>{c.width=1024;c.height=512;p.scale(1,256/H);draw(image);return c;});});
     return new T.MeshBasicMaterial({map:t,color:dim?0xd4cbd0:0xffffff,toneMapped:false});
   }
   function mount(c,kind,x,y,z,w,h,ry=0,lang=c.opts.lang){

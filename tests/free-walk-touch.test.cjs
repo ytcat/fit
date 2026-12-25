@@ -272,6 +272,7 @@ for (const passesThroughCenter of [false,true]) {
   R.moveThrow=1.6;
   for(let i=0;i<30;i++)stepTouchSprint(R,1/60,true);
   assert.equal(R.autoRun,false,'venue locks also keep touch at walking pace');
+  assert.match(f,/stepTouchSprint\(R,dt,fixedAtFrameStart&&!R\.maze\?\.active\)/,'the maze is against the clock: its fixed camera does not lock the sprint');
   R.keys=new Set(['KeyW','ShiftLeft']);near(movementIntent(R).speed,7.104);
 }
 console.log('PASS progressive camera gain, zero coast after neutral, touch sprint timing/hysteresis, venue locks and Shift.');

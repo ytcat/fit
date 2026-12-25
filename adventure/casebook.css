@@ -1,0 +1,126 @@
+/* The clue book (adventure/casebook.js): its own dialog, and the same list on the paper of the city notebook. A solved clue is struck through AND
+ * carries a tick with a word, so it never depends on the line or on a colour alone. Colours from design-tokens.css; the paper colours match journal-book.css. */
+body dialog.case-book{box-sizing:border-box;border:0;margin:auto;padding:0;color:var(--gr-text);background:var(--gr-surface-1,#10151d);width:min(100%,520px);height:100%;max-width:none;max-height:none;border-radius:0;box-shadow:none;overflow:hidden}
+body dialog.case-book::backdrop{background:#10151f}
+body dialog.case-book[open]{display:flex;flex-direction:column}
+body dialog.case-book>:not(.cb-scroll){flex-shrink:0}
+.case-book.cb-list{--cb-ink:#2b2118;--cb-soft:#6a5138;--cb-line:#b89971;background:#efe4cb;color:var(--cb-ink)}
+.cb-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 16px 10px;border-bottom:2px solid var(--cb-line)}
+.cb-titles{display:grid;gap:2px}
+.cb-top h2{margin:0;font:800 1.5rem/1.15 'Noto Serif Hebrew',Georgia,serif;color:var(--cb-ink)}
+.cb-top small{font-size:.86rem;font-weight:650;color:var(--cb-soft)}
+.cb-close{min-height:44px;min-width:76px;padding:0 16px;border:1.5px solid var(--cb-soft);border-radius:8px;background:none;color:var(--cb-ink);font:700 1rem/1 system-ui;cursor:pointer}
+.cb-scroll{flex:1 1 auto;min-height:0;overflow:auto;padding:6px 16px calc(24px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+.cb-case{margin:12px 0 0;padding:10px 12px;background:rgb(255 255 255/.38);border-radius:6px}
+.cb-group{margin:18px 0 0}
+.cb-group-name{display:flex;align-items:center;gap:8px;margin:0 0 4px;font:800 1.12rem/1.2 'Noto Serif Hebrew',Georgia,serif;color:var(--cb-ink)}
+.cb-case .cb-group-name{font-size:.95rem;color:var(--cb-soft)}
+.cb-n{min-width:24px;padding:3px 7px;border-radius:999px;background:var(--cb-ink);color:#fff;text-align:center;font:750 .82rem/1.1 system-ui}
+.cb-solved .cb-n{background:#2f6b40}
+.cb-question{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin:0;font-weight:700;line-height:1.35}
+.cb-question .cb-t{flex:1 1 auto}
+.cb-rows{list-style:none;margin:0;padding:0}
+.cb-row{border-top:1px solid var(--cb-line);padding:2px 0 10px}
+.case-book button.cb-head{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;margin:0;padding:4px 0;border:0;background:none;color:inherit;text-align:left;font:800 1.05rem/1.25 system-ui,sans-serif;cursor:pointer}
+.cb-head .cb-t{flex:1 1 auto;min-width:0}
+.case-book .cb-head::after{content:'';flex:0 0 auto;width:8px;height:8px;margin:0 4px 4px 0;border:solid var(--cb-soft);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.case-book .cb-head[aria-expanded=true]::after{transform:rotate(225deg);margin-bottom:-4px}
+.cb-chip{flex:0 0 auto;display:inline-block;padding:4px 8px;border-radius:6px;font:750 .78rem/1.15 system-ui;color:#4a2f0a;background:#e5c98a;white-space:nowrap}
+.cb-chip-part{color:#22405c;background:#bfd3e2}
+.cb-chip-again,.cb-chip-new{color:#fff;background:#a03a26}
+.cb-chip-solved{color:#1f4a2b;background:#c3d9b9}
+.cb-is-solved .cb-head .cb-t,h3.cb-struck,.cb-question.cb-struck .cb-t{text-decoration:line-through;text-decoration-thickness:2px;opacity:.72}
+.cb-line{margin:0;font-size:1rem;line-height:1.4;color:var(--cb-ink);cursor:pointer}
+.cb-is-solved .cb-line{color:var(--cb-soft)}
+.cb-line strong{font-weight:750}
+.cb-more{margin:8px 0 2px;padding:8px 12px;background:rgb(255 255 255/.38);border-radius:6px;font-size:.98rem;line-height:1.42}
+.cb-more p{margin:0 0 6px}
+.cb-from{color:var(--cb-soft);font-size:.84rem}
+.cb-new{margin:0 -8px;padding-inline:8px;background:rgb(255 255 255/.45);border-radius:6px}
+.cb-empty{margin:0;padding:28px 0;font-size:1.05rem;line-height:1.45}
+.cb-board-open{width:100%;min-height:48px;margin:8px 0 0;border:0;border-radius:8px;background:#7a3b12;color:#fff;font:750 1rem/1.2 system-ui;cursor:pointer}
+.case-book button.cb-notebook{display:block;box-sizing:border-box;width:100%;min-height:48px;margin:22px 0 0;padding:8px 12px;border:1.5px solid var(--cb-soft);border-radius:8px;background:none;color:var(--cb-ink);text-align:left;font:700 1rem/1.25 system-ui;cursor:pointer}
+.case-book :is(button):focus-visible{outline:3px solid #1d63d8;outline-offset:2px}
+
+/* The Clues button. On a card it stands between the words and the buttons, so it can never lie on either; on the walk and the maps it stands at the right
+ * edge, under the tools on top and above the right thumb's ring. The news is a note over it, the first-time hint is beside it. */
+.cb-dock{display:flex;align-items:center;justify-content:flex-end;gap:12px;pointer-events:none;text-shadow:none;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+.cb-dock[hidden],.cb-dock [hidden]{display:none!important}
+.cb-dock-card{position:relative;z-index:1;align-self:flex-end;flex:none;margin:6px 10px}
+.cb-dock:is(.cb-dock-city,.cb-dock-map){position:absolute;z-index:6;top:43%;right:max(10px,env(safe-area-inset-right))}
+/* the maps keep their places and pins in the middle: there it stands in the free corner at the bottom, and the map's own row of tools makes room for it */
+body :is(.cb-dock-map,.free-walk[data-map=on]>.cb-dock-city){top:auto;bottom:max(14px,env(safe-area-inset-bottom))}
+.adv-stage:has(>.cb-dock:not([hidden])) .adv-tools{max-width:calc(100% - 156px)}
+.cb-dock button.cb-btn{box-sizing:border-box;position:relative;pointer-events:auto;display:flex;align-items:center;gap:7px;width:auto;min-width:96px;height:48px;min-height:48px;margin:0;padding:0 12px 0 6px;border:1.5px solid #e2ab4a;border-radius:12px;background:#2a180f;color:#ffe3ad;font:800 16px/1 system-ui,sans-serif;white-space:nowrap;box-shadow:0 3px 10px rgb(0 0 0/.55);cursor:pointer;touch-action:manipulation}
+.cb-btn img{flex:none;width:34px;height:34px;object-fit:contain;pointer-events:none}
+.cb-count{min-width:22px;box-sizing:border-box;padding:4px 6px;border-radius:999px;background:#e2ab4a;color:#2a180f;text-align:center;font:800 14px/1 system-ui;font-variant-numeric:tabular-nums}
+.cb-dot{position:absolute;top:-5px;right:-5px;width:14px;height:14px;box-sizing:border-box;border:2px solid #fff;border-radius:50%;background:#e8402f}
+.cb-hint{position:relative;box-sizing:border-box;max-width:min(232px,calc(100vw - 172px));margin:0;padding:8px 12px;border-radius:8px;background:#fff3d6;color:#2b1a02;font:700 14px/1.3 system-ui;box-shadow:0 3px 10px rgb(0 0 0/.45)}
+.cb-hint::after{content:'';position:absolute;right:-8px;top:50%;margin-top:-8px;border:solid transparent;border-width:8px 0 8px 9px;border-left-color:#fff3d6}
+.cb-dock button.cb-note{box-sizing:border-box;position:absolute;right:0;bottom:60px;pointer-events:auto;display:grid;gap:4px;width:max-content;min-width:210px;max-width:min(300px,calc(100vw - 20px));height:auto;min-height:52px;margin:0;padding:10px 14px;border:1.5px solid #e2ab4a;border-radius:12px;background:#fff3d6;color:#2b1a02;text-align:left;white-space:normal;font:750 16px/1.3 system-ui;box-shadow:0 6px 20px rgb(0 0 0/.6);cursor:pointer;touch-action:manipulation;animation:cb-note-in .22s ease-out}
+.cb-note strong{font-weight:800;overflow-wrap:break-word}
+.cb-note strong.cb-note-solved{color:#1f5a30}
+.cb-note small{font:650 14px/1.3 system-ui;color:#6a3d08;text-decoration:underline;text-underline-offset:3px}
+.cb-note::after{content:'';position:absolute;right:34px;bottom:-9px;border:solid transparent;border-width:9px 8px 0;border-top-color:#e2ab4a}
+.cb-dock[lang=he] :is(.cb-note strong,.cb-note small,.cb-hint){text-align:right}
+.cb-dock :is(.cb-btn,.cb-note):focus-visible{outline:3px solid var(--gr-focus,#86d1c4);outline-offset:2px}
+@keyframes cb-note-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.cb-dock button.cb-note{animation:none}}
+@media (max-height:500px){.cb-dock:is(.cb-dock-city,.cb-dock-map){top:44%}.cb-dock button.cb-note{right:calc(100% + 12px);bottom:auto;top:50%;transform:translateY(-50%);animation:none}.cb-note::after{display:none}}
+/* the walk's button stays usable over the city map */
+body .free-walk[data-map=on]>.cb-dock{visibility:visible;z-index:21}
+
+body dialog.case-book.cb-board[open]{gap:12px;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));overflow:auto;background:#5b3d26 linear-gradient(#6a482e,#4c321f);color:#fff}
+.cb-ask{display:grid;gap:4px}
+.cb-kicker{font-weight:750;font-size:.88rem;color:#ffdca0}
+.cb-ask h2{margin:0;font:800 1.42rem/1.18 system-ui}
+.cb-ask p{margin:0;font-size:1rem;line-height:1.4;color:#f6ead9}
+.cb-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cb-cards .cb-card:last-child:nth-child(odd){grid-column:1/-1;min-height:0}
+.case-book button.cb-card{box-sizing:border-box;width:auto;min-width:0;max-width:none;margin:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:4px;min-height:84px;opacity:1;padding:10px;border:0;border-radius:3px;background:#f3ead2;color:#2b2118;text-align:left;cursor:pointer;box-shadow:0 3px 8px rgb(0 0 0/.35)}
+.cb-card strong{font:800 .98rem/1.2 system-ui}
+.case-book button.cb-card{white-space:normal;height:auto;max-height:none}
+.cb-card :is(strong,span){width:100%;overflow-wrap:break-word}
+.cb-card span{font:600 .88rem/1.32 system-ui;color:#523f2b}
+.case-book button.cb-card.cb-on{outline:4px solid #ffc24a;background:#fff8e4}
+.cb-say{margin:0;min-height:2.8em;font-size:1rem;line-height:1.4;font-weight:600;color:#f6ead9}
+.cb-say.cb-wrong{color:#ffdca0}
+.cb-acts{display:grid;gap:8px;margin-top:auto}
+/* the cards scroll, the answer and the two buttons under them stay in sight */
+.cb-desk{display:block;padding:4px 4px 12px;margin:0 -4px}
+.cb-desk .cb-cards{margin-top:12px}
+body dialog.case-book.cb-board:not(.cb-won)[open]{gap:0;padding-bottom:calc(10px + env(safe-area-inset-bottom));overflow:hidden}
+body dialog.case-book.cb-board:not(.cb-won) .cb-acts{padding-top:10px;border-top:1px solid rgb(255 255 255/.16)}
+@media (max-height:700px){body dialog.case-book.cb-board[open]{padding-top:calc(10px + env(safe-area-inset-top))}.cb-ask h2{font-size:1.28rem}.cb-ask p{font-size:.95rem}.cb-cards{gap:8px}.case-book button.cb-card{min-height:66px;padding:8px 10px;gap:2px}.cb-card strong{font-size:.94rem}.cb-card span{font-size:.84rem}.cb-say{font-size:.95rem}.cb-acts{gap:4px}.cb-go{min-height:48px}}
+.cb-go{min-height:52px;border:0;border-radius:8px;background:#ffc24a;color:#2b1a02;font:800 1.05rem/1.2 system-ui;cursor:pointer}
+.cb-go:disabled{background:#8d7358;color:#e4d6c2;cursor:default}
+.cb-later{min-height:44px;border:0;background:none;color:#f6ead9;font:650 1rem/1.2 system-ui;cursor:pointer}
+body dialog.case-book.cb-won[open]{justify-content:center}
+.case-book .cb-two .cb-card{min-height:96px;cursor:default}
+.cb-result{display:grid;gap:10px;padding:16px;background:#f3ead2;color:#2b2118;border-radius:4px}
+.cb-result p{margin:0;font-size:1.06rem;line-height:1.45;font-weight:600}
+.cb-seal{justify-self:start;padding:5px 10px;border:2px solid #a03a26;border-radius:4px;color:#a03a26;font:800 .92rem/1.15 system-ui}
+.cb-result .cb-next{padding-top:10px;border-top:1px solid #b89971;font-weight:800}
+.cb-won .cb-acts{margin-top:4px}
+.case-book[lang=he] :is(.cb-t,.cb-line,.cb-more,.cb-notebook,.cb-empty,.cb-card strong,.cb-card span,.cb-ask,.cb-say,.cb-result p){text-align:right}
+.case-book[lang=he] button.cb-card{align-items:stretch}
+.case-book[lang=he] .cb-seal{justify-self:end}
+
+/* on a story result card */
+.sf-beat-clue{box-sizing:border-box;display:block;width:fit-content;max-width:100%;height:auto;min-height:44px;white-space:normal;margin:4px 0;padding:8px 12px;border:1.5px solid #e2ab4a;border-radius:8px;background:rgb(226 171 74/.14);color:#ffd68a;font-weight:750;text-align:left;cursor:pointer}
+.sf-beat-clue.is-solved{border-color:#6fbf86;background:rgb(111 191 134/.14);color:#b5e6c2}
+.sf-beat-clue:focus-visible{outline:3px solid var(--gr-focus);outline-offset:2px}
+.sf-beat-hook{color:#fff;font-weight:650}
+.sf-beat .sf-beat-clue{pointer-events:auto;font-size:15px} /* the card lets taps through to the scene; without this line the clue could not be tapped */
+.sf-beat-clue .cb-tap{display:block;margin-top:2px;font-size:.86rem;font-weight:600;color:#fff;text-decoration:underline;text-underline-offset:3px}
+
+/* on the paper of the city notebook */
+.free-walk .cm-panel .cb-group{--cb-ink:var(--paper-ink);--cb-soft:var(--fine-ink);--cb-line:#b8997199;margin-top:10px}
+.free-walk .cm-panel .cb-group-name{font-size:clamp(14px,4.2vw,18px);margin:0 0 2px}
+.free-walk .cm-panel .cb-question{font:650 clamp(12px,3.3vw,14px)/1.3 system-ui}
+.free-walk .cm-panel .cb-rows .cb-head{border:0;padding:4px 0;background:none;box-shadow:none;border-radius:0;margin:0;color:var(--paper-ink);font:750 clamp(13px,3.6vw,15px)/1.2 system-ui;white-space:normal;gap:6px}
+.free-walk .cm-panel .cb-chip{font-size:clamp(10px,2.7vw,12px);padding:3px 5px}
+.free-walk .cm-panel .cb-line{font-size:clamp(12px,3.3vw,14px)}
+.free-walk .cm-panel .cb-board-open{border:0;background:#7a3b12;color:#fff;border-radius:6px;box-shadow:none;font-size:14px}
+.free-walk .cm-panel[data-cm-opening] .cm-book-sections{opacity:0}
+.free-walk .cm-panel[lang=he] :is(.cb-t,.cb-line,.cb-group-name){text-align:right}

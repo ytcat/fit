@@ -18,8 +18,8 @@
  // Longest first, so that a phrase (Rolling Return) is removed before a word inside it (Roll).
  terms.sort((a,b)=>b.length-a.length);
  // Words painted into textures (signs, badges) repaint on a language change: onLanguage(fn) registers, relabel(lang) runs them
- // (club-interface.js calls it from app.setLanguage).
- const painters=[],onLanguage=fn=>{painters.push(fn);},relabel=lang=>{for(const fn of painters)fn(lang);};
+ // (club-interface.js calls it from app.setLanguage). onLanguage returns the way out: whoever goes away takes its fn back, or stays in memory.
+ const painters=[],onLanguage=fn=>{painters.push(fn);return ()=>{const i=painters.indexOf(fn);if(i>=0)painters.splice(i,1);};},relabel=lang=>{for(const fn of painters)fn(lang);};
  const api={game,terms,moves,combos,finishers,stations,isolate,term,strip,onLanguage,relabel};
  if(typeof module!=='undefined'){module.exports=api;return;}
  window.GotrGlossary=api;

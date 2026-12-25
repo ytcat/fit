@@ -244,7 +244,8 @@
 .free-walk .fw-exhibit:lang(he) .fw-exhibit-speaker{text-align:right}
 .fw-exhibit:lang(he) .fw-exhibit-speaker{display:block}
 
-.free-walk[data-fair-story=on] .fw-goal{white-space:normal;overflow:visible;line-height:1.28}
+.free-walk .fw-nav:has(.fw-goal){flex-wrap:wrap}
+.free-walk .fw-goal{white-space:normal;overflow:visible;line-height:1.28}
 .fw-fair-choice{position:absolute;inset:0;z-index:12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.75rem;padding:20px;background:#100c18b8;backdrop-filter:blur(3px)}
 .fw-fair-choice[hidden]{display:none}
 .fw-fair-choice p{margin:0 0 .33rem;color:#ffe6ad;font-weight:750;text-align:center;font-size:1.2rem}

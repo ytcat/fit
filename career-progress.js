@@ -50,11 +50,19 @@
   withWrite(change){
    if(!locks||this.writing)return change();
    const selected=this.data.active;
-   return locks.request(writeLock,()=>{
+   let held=false;
+   const run=()=>{
     this.refresh(selected);
     this.writing=true;
     try{return change();}finally{this.writing=false;}
-   });
+   };
+   // A framed page may be refused the lock service, and a page that iOS froze can keep a lock it never gives back. The change is
+   // short, synchronous and starts from the newest saved copy, so after a refusal or 4 s it is written without the lock.
+   const stop=typeof AbortController==='function'?new AbortController():null,timer=stop&&setTimeout(()=>stop.abort(),4000);
+   const locked=()=>{held=true;clearTimeout(timer);return run();};
+   const without=error=>{clearTimeout(timer);if(held)throw error;return run();};
+   try{return Promise.resolve(locks.request(writeLock,stop?{signal:stop.signal}:{},locked)).catch(without);}
+   catch(error){return Promise.resolve().then(()=>without(error));}
   }
   get atomic(){return !!locks;}
   refresh(selected=this.data.active){

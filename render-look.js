@@ -135,13 +135,21 @@
     cache.set(key, { rt, users: 1 }); return rt;
   }
   function release(key) { const hit = cache.get(key); if (!hit) return; if (--hit.users <= 0) { cache.delete(key); hit.rt.dispose(); } }
+  // The environment is drawn on the graphics chip, not uploaded: a lost context takes it, and three then reads black. The light moved
+  // into it would stay missing, so every look of that renderer draws its environment again when the context is back.
+  const watched = new WeakSet();
+  function watch(renderer) {
+    const canvas = renderer.domElement; if (watched.has(renderer) || !canvas?.addEventListener) return; watched.add(renderer);
+    canvas.addEventListener('webglcontextrestored', () => { cache.clear(); for (const h of [...handles.values()]) if (h.renderer === renderer) h.redraw(); });
+  }
 
   // ---- attach a look to a scene
   function attach(scene, renderer, opts = {}) {
     if (!scene || !renderer || !LOOKS[opts.look]) return null;
     handles.get(scene)?.dispose();
+    watch(renderer);
     const look = LOOKS[opts.look], share = opts.share ?? look.share, exposure = opts.exposure ?? look.exposure, group = new THREE.Group(); group.name = 'RenderLook'; scene.add(group);
-    const h = { scene, look: opts.look, isHigh: false, env: null, key: '', anti: new Map(), saved: new Map(), frame: 0, envWas: scene.environment, exposureWas: renderer.toneMappingExposure, pending: false };
+    const h = { scene, renderer, look: opts.look, isHigh: false, env: null, key: '', anti: new Map(), saved: new Map(), frame: 0, envWas: scene.environment, exposureWas: renderer.toneMappingExposure, pending: false };
     h.sunDir = look.sunDir ? V(...look.sunDir).normalize() : null;
     // practical lights of the place (high only): the lamps nearest the action, warm, no shadows
     const practicals = [];
@@ -176,6 +184,7 @@
       h.ambient = Math.PI * lum(spec.sky); // upward irradiance the environment's sky carries (the moved share)
       scene.environment = rt ? rt.texture : h.envWas; sync();
     }
+    h.redraw = () => { h.env = null; h.key = ''; refresh(); }; // its old target went with the context
     function materials() {
       scene.traverse(o => {
         if (!o.isMesh) return;
@@ -287,4 +296,90 @@
 
   function current(scene) { const h = handles.get(scene); return h ? { look: h.look, high: h.isHigh, env: !!h.env } : null; }
   window.RenderLook = Object.freeze({ LOOKS, attach, engine, current, family, _cache: cache });
+})();
+
+/* GpuOnly: a picture or a mesh that already sits in graphics memory does not need its second copy on the page's side. On a
+ * phone both copies count against the page, and Safari closes a page that grows too large.
+ *   GpuOnly.small()               a phone or tablet, or ?gfx=low: where scenes give the copies up
+ *   GpuOnly.mesh(geometry)        its number arrays go as each one is uploaded; counts and bounds stay (culling, stats). Only for
+ *                                 meshes nothing reads afterwards (no ray tests, no cutting) and whose scene is rebuilt after a
+ *                                 lost graphics context
+ *   GpuOnly.picture(texture, redraw)
+ *                                 its canvas / image / bitmap goes once uploaded. redraw() returns the picture again (a lost
+ *                                 context, a disposed texture used once more); it may return null now and call
+ *                                 GpuOnly.refill(texture, picture) later. Without redraw the scene must be rebuilt. One texture per picture.
+ *   GpuOnly.file(texture, url)    the same for a loaded picture file (it is read again when needed)
+ *   GpuOnly.bitmap(texture)       the same for a glTF picture (decoded again from its packed file; wake / gpuRest around scenes)
+ *                                 picture(texture, redraw, true): not drawn yet either; redraw() makes it when it is first needed
+ *                                 texture.repaints = true: somebody still paints on it, leave it
+ */
+(() => {
+  if (typeof THREE === 'undefined') return;
+  const small = () => { try { return /iPhone|iPad|iPod/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.platform || '') || !!(navigator.deviceMemory && navigator.deviceMemory < 4) || /[?&]gfx=low/.test(location.search); } catch { return false; } };
+  const empty = new Map(), nothing = a => { const C = a.constructor; if (!empty.has(C)) empty.set(C, new C(0)); return empty.get(C); };
+  function drop() { this.array = nothing(this.array); }
+  // directions and colours as whole numbers: 12 bytes a corner instead of 24 (a direction to half a degree, a colour to 1/65535)
+  function pack(g, name, C, top) {
+    const a = g.attributes[name], src = a?.array; if (!(src instanceof Float32Array) || a.itemSize !== 3 || a.isInterleavedBufferAttribute || a.isInstancedBufferAttribute) return;
+    const low = name === 'normal' ? -1.001 : 0, n = a.count, out = new C(n * 4);
+    for (let i = 0, k = 0, q = 0; i < n; i++, k += 3, q += 4) {
+      const x = src[k], y = src[k + 1], z = src[k + 2]; if (!(x >= low && y >= low && z >= low && x <= 1.001 && y <= 1.001 && z <= 1.001)) return; // brighter than white: stays as it is
+      out[q] = Math.round(Math.max(-1, Math.min(1, x)) * top); out[q + 1] = Math.round(Math.max(-1, Math.min(1, y)) * top); out[q + 2] = Math.round(Math.max(-1, Math.min(1, z)) * top); out[q + 3] = top;
+    }
+    // three numbers read out of every four: a fourth colour number would ask for its own set of shader programs
+    const data = new THREE.InterleavedBuffer(out, 4); data.onUpload(drop); g.setAttribute(name, new THREE.InterleavedBufferAttribute(data, 3, 0, true));
+  }
+  function mesh(g) {
+    if (!g?.attributes?.position || Object.keys(g.morphAttributes || {}).length) return g;
+    if (!g.boundingBox) g.computeBoundingBox();
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    pack(g, 'normal', Int8Array, 127); pack(g, 'color', Uint16Array, 65535); pack(g, 'tint', Uint16Array, 65535);
+    for (const a of [...Object.values(g.attributes), g.index]) if (a && !a.isInterleavedBufferAttribute && !a.isInstancedBufferAttribute && a.usage === THREE.StaticDrawUsage) a.onUpload(drop);
+    return g;
+  }
+  function free(p) { try { if (typeof p.close === 'function') p.close(); else if (p.nodeName === 'CANVAS') p.width = p.height = 0; } catch { /* already gone */ } }
+  function picture(t, redraw, later = false) {
+    if (!t || t.gpuOnly || t.repaints || t.isRenderTargetTexture) return t; t.gpuOnly = true;
+    let held = later ? undefined : t.image, w = held?.width || 0, h = held?.height || 0, asked = false;
+    // three reads `image` again only when it has to upload again; `complete: false` makes it wait instead of failing
+    t.gpuRest = () => { if (!held || typeof held.close !== 'function') return; free(held); held = undefined; asked = false; t.gpuGone = true; };
+    Object.defineProperty(t, 'image', { configurable: true, enumerable: true, set(p) { held = p; asked = false; if (p) { w = p.width || w; h = p.height || h; } },
+      get() { if (held || held === null) return held; const p = redraw && !asked ? redraw() : null; if (p) { held = p; return p; } asked = true; return { width: w, height: h, complete: false }; } });
+    const prior = t.onUpdate;
+    t.onUpdate = x => { if (prior) prior(x); const p = held; if (!p || p.complete === false) return; held = undefined; asked = false; free(p); };
+    return t;
+  }
+  const refill = (t, p) => { t.image = p; t.needsUpdate = true; };
+  /** A picture file: asked for again when the texture has to be uploaded again; see-through until it is back. */
+  const file = (t, url) => picture(t, () => {
+    const img = new Image(); img.onload = () => refill(t, img); img.src = url;
+    const c = document.createElement('canvas'); c.width = c.height = 1; return c;
+  });
+  /** A glTF texture decoded to a bitmap: the decoded pixels go after the upload, the packed file (texture.sourceBlob) stays.
+   * wake(texture) decodes it ahead of the next use when its graphics copy was disposed: a scene waits for that, not a frame. */
+  const PLAIN = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+  const bitmap = t => {
+    const blob = t.sourceBlob; if (!blob || typeof createImageBitmap !== 'function' || t.gpuOnly) return t;
+    let reading = null;
+    t.gpuRead = () => reading ||= createImageBitmap(blob, { ...PLAIN, ...t.sourceSize }).then(p => { reading = null; refill(t, p); }, () => { reading = null; });
+    t.addEventListener('dispose', () => { t.gpuGone = true; });
+    return picture(t, () => { t.gpuRead(); const c = document.createElement('canvas'); c.width = c.height = 1; return c; });
+  };
+  const wake = t => { if (!t.gpuGone || !t.gpuRead) return null; t.gpuGone = false; return t.gpuRead(); };
+  /** The pictures of a loaded glTF scene: one copy each (bitmap), and the surface maps of a figure (bumps, gloss: 2048 px, 21 MB
+   * each on the graphics chip) at 1024 px; its colours stay full size. await model(scene); later wake() before it is shown again
+   * and rest() once a scene stands. */
+  async function model(scene, fine = 1024) {
+    const all = new Map(); if (!small()) return null;
+    scene?.traverse(o => { for (const m of [].concat(o.material || [])) for (const [k, v] of Object.entries(m)) if (v?.isTexture && v.sourceBlob) all.set(v, (all.get(v) ?? true) && /^(normal|roughness|metalness|ao|bump)Map$/.test(k)); });
+    await Promise.all([...all].map(async ([t, surface]) => {
+      const p = t.image; if (!surface || !p?.close || Math.max(p.width, p.height) <= fine) return;
+      const k = fine / Math.max(p.width, p.height), size = { resizeWidth: Math.round(p.width * k), resizeHeight: Math.round(p.height * k), resizeQuality: 'high' };
+      try { const q = await createImageBitmap(t.sourceBlob, { ...PLAIN, ...size }); if (q.width >= p.width) { q.close(); return; } t.sourceSize = size; t.image = q; t.needsUpdate = true; p.close(); } catch { /* the full picture stays */ }
+    }));
+    for (const t of all.keys()) bitmap(t);
+    const list = [...all.keys()];
+    return { wake() { const w = list.map(wake).filter(Boolean); return w.length ? Promise.all(w) : null; }, rest() { for (const t of list) t.gpuRest?.(); } };
+  }
+  window.GpuOnly = Object.freeze({ small, mesh, picture, refill, file, bitmap, wake, model });
 })();

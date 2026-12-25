@@ -76,7 +76,7 @@
     arrived: L('You are here', 'הגעת', 'Вы на месте'),
     metres: L('{n} m', '{n} מ׳', '{n} м'),
     noRoute: L('No path from here', 'אין דרך מכאן', 'Отсюда не пройти'),
-    storyReturn: L('Back to the story mission', 'חזרה למשימת הסיפור', 'Вернуться к заданию'),
+    storyReturn: L('Continue the story', 'להמשיך בסיפור', 'Продолжить историю'),
     stick: L('Movement stick (arrow keys or WASD)', 'ג׳ויסטיק תנועה (חצים או WASD)', 'Стик движения (стрелки или WASD)'),
     runButton: L('Run', 'ריצה', 'Бег'),
     zoomIn: L('Zoom in', 'התקרבות', 'Приблизить'),
@@ -102,7 +102,19 @@
     goal_fair_kai: L('To continue the story, go to Kai Roo’s exhibition tent at the fair.', 'כדי להמשיך בסיפור, לך לאוהל התצוגה של קאי רו ביריד.', 'Чтобы продолжить историю, иди в выставочный шатёр Кая Ру на ярмарке.'),
     goal_fair_back_gym: L('Walk back to Bruno’s gym for the night.', 'חזור למכון של ברונו לישון.', 'Возвращайся в зал Бруно на ночлег.'),
     goal_advanced_training: L('Walk back to Bruno’s gym', 'חזרו לחדר הכושר של ברונו', 'Возвращайся в зал Бруно'),
-    goalPlace: L('Story: {place}', 'סיפור: {place}', 'История: {place}'),
+    goal_league_form: L('A new poster is up in Bruno’s gym. Go and see it', 'במכון של ברונו תלוי פוסטר חדש. לכו לראות אותו', 'В зале Бруно висит новая афиша. Сходи посмотри'),
+    goal_clean_hands: L('Take the form to Vix at the market', 'קחו את הטופס לוויקס בשוק', 'Отнеси бланк Викс на рынок'),
+    goal_league_kit: L('Walk to Otto’s for your own kit', 'לכו לחנות של אוטו לקנות ציוד משלכם', 'Иди в магазин Отто за своей формой'),
+    goal_kids_skateboard: L('Nico is late with your kit. Look for him at the market', 'ניקו מאחר עם הציוד שלכם. חפשו אותו בשוק', 'Нико опаздывает с твоей формой. Поищи его на рынке'),
+    goal_rooftop_balloons: L('Follow the parcel through the market', 'בעקבות החבילה דרך השוק', 'За посылкой через рынок'),
+    goal_whistle_chase: L('Find your gloves at the market', 'מצאו את הכפפות שלכם בשוק', 'Найди свои перчатки на рынке'),
+    goal_grandma_groceries: L('Mrs. Hazel needs you at her stall', 'גברת הייזל צריכה אתכם ליד הדוכן', 'Миссис Хейзел ждёт у прилавка'),
+    goal_crowd_circle: L('The crowd is gathering at the market', 'הקהל מתאסף בשוק', 'На рынке собирается толпа'),
+    goal_fang_form: L('Go home past Mrs. Hazel’s stall', 'לכו הביתה דרך הדוכן של גברת הייזל', 'Иди домой мимо прилавка миссис Хейзел'),
+    goal_laugh_drill: L('Walk back to Bruno’s gym. Vix has a plan', 'חזרו למכון של ברונו. לוויקס יש תוכנית', 'Возвращайся в зал Бруно. У Викс есть план'),
+    goal_king_hyena: L('Saturday. Walk to the City Sports Hall', 'שבת. לכו לאולם הספורט העירוני', 'Суббота. Иди в городской спортзал'),
+    goalPlace: L('The story goes on here: {place}', 'הסיפור ממשיך כאן: {place}', 'История продолжается здесь: {place}'),
+    goalClues: L('Two clues still belong together: open Clues', 'שני רמזים עדיין קשורים זה לזה: פתחו את הרמזים', 'Две улики ещё связаны: открой «Улики»'),
     goalDone: L('Chapter complete: walk anywhere', 'הפרק הושלם: אפשר ללכת לכל מקום', 'Глава пройдена: гуляйте где угодно'),
     lookStick: L('Camera stick: look left, right, up and down', 'ג׳ויסטיק מצלמה: מבט שמאלה, ימינה, למעלה ולמטה', 'Стик камеры: обзор влево, вправо, вверх и вниз'),
     lookDrag: L('↔ ↕ Drag to look', '↔ ↕ גררו להזזת המצלמה', '↔ ↕ Сдвиг для обзора'),
@@ -316,14 +328,17 @@
   }
   // Chapter 1 steps -> the place where they happen (the same table as the v1.92 roam). A waypoint only.
   const STORY_TARGETS = Object.freeze({ dream_gym_talk: 'bruno', first_brick: 'bruno', clean_gym: 'bruno', night_shadow: 'bruno', night_bag: 'bruno', dream_apology: 'bruno',
-    market_robber: 'market_stall', buy_heavy_bag: 'otto', bag_drill: 'bruno', fight_prep: 'bruno', docks_fight: 'docks_quay', advanced_training: 'bruno', fair_kai:'kai_tent', fair_back_gym:'bruno', morning_prep:'bruno', brick: 'bruno' });
+    market_robber: 'market_stall', buy_heavy_bag: 'otto', bag_drill: 'bruno', fight_prep: 'bruno', docks_fight: 'docks_quay', advanced_training: 'bruno', fair_kai:'kai_tent', fair_back_gym:'bruno', morning_prep:'bruno', brick: 'bruno',
+    // Chapter 2, Junior League
+    league_form: 'bruno', clean_hands: 'market_stall', league_kit: 'otto', kids_skateboard: 'market_stall', rooftop_balloons: 'market_stall', whistle_chase: 'market_stall',
+    grandma_groceries: 'market_stall', crowd_circle: 'market_stall', fang_form: 'market_stall', laugh_drill: 'bruno', king_hyena: 'downtown' });
   const storyTarget = step => Object.hasOwn(STORY_TARGETS, step) ? STORY_TARGETS[step] : null;
   // Main-story waypoint only. Input is the active Adventure save, never a player position or an existing route.
   function storyMission(g,A,flow){
     if(!g||!A||!flow)return {chapter:1,step:null,target:null,done:false};
     const i=A.chapters.findIndex(c=>!A.bossWon(g,c.boss)),done=i<0,chapter=done?A.chapters.length:i+1;
     const step=flow.state(g,chapter)?.current?.id||null;
-    const target=step?(chapter===1?storyTarget(step):flow.chapters[chapter]?.pin||null):null;
+    const target=step?storyTarget(step)||(chapter===1?null:flow.chapters[chapter]?.pin||null):null;
     return {chapter,step,target,done};
   }
   const ARRIVE = 4; // metres
@@ -340,7 +355,13 @@
     docks_fight: Object.freeze({ after: 'fight_prep', from: 'bruno', to: 'docks_quay' }),
     advanced_training: Object.freeze({ after: 'docks_fight', from: 'docks_quay', to: 'bruno' }),
     fair_kai: Object.freeze({ after: 'advanced_training', from: 'bruno', to: 'kai_tent' }),
-    fair_back_gym: Object.freeze({ after: 'fair_kai', from: 'kai_tent', to: 'bruno' })
+    fair_back_gym: Object.freeze({ after: 'fair_kai', from: 'kai_tent', to: 'bruno' }),
+    // Chapter 2: the form is taken to the market, the money to Otto, the new kit back to the row, the night to the gym, Saturday to the hall
+    clean_hands: Object.freeze({ after: 'league_form', from: 'bruno', to: 'market_stall' }),
+    league_kit: Object.freeze({ after: 'clean_hands', from: 'market_stall', to: 'otto' }),
+    kids_skateboard: Object.freeze({ after: 'league_kit', from: 'otto', to: 'market_stall' }),
+    laugh_drill: Object.freeze({ after: 'fang_form', from: 'market_stall', to: 'bruno' }),
+    king_hyena: Object.freeze({ after: 'laugh_drill', from: 'bruno', to: 'downtown' })
   });
   const walkFor = step => Object.hasOwn(STORY_WALKS, step) ? STORY_WALKS[step] : null;
   /** Is the walk to `step` still to be walked? record = the profile's walk record (parseWalk), attempted = the save already
@@ -350,11 +371,14 @@
     if (record && record.step === step) return record.phase === 'arrived' ? null : w;
     return attempted ? null : w;
   }
+  /** The save already holds a try of that step (Vix's test: also its first half in older builds, played at her stall). */
+  const walkTried = (g, step) => { const m = g?.adventure?.missions; return !!(m?.[step] || step === 'clean_hands' && m?.curb_footwork); };
   // The walk record (one per profile, localStorage): { step, phase: 'walk' | 'arrived', x?, z?, ry?, open?, t }
   const WALK_PREFIX = 'gotr.storywalk.v1.';
   const walkKey = id => WALK_PREFIX + (typeof id === 'string' && id ? id : 'guest');
   function parseWalk(raw) {
     let p = null; try { p = typeof raw === 'string' ? JSON.parse(raw) : null; } catch { return null; }
+    if (p?.step === 'curb_footwork') p.step = 'clean_hands'; // the walk to Vix, saved by a build that had her footwork test as a step of its own
     if (!p || typeof p !== 'object' || !walkFor(p.step) || (p.phase !== 'walk' && p.phase !== 'arrived')) return null;
     const out = { step: p.step, phase: p.phase, open: p.open === true, t: finite(p.t) ? p.t : 0 };
     if (finite(p.x) && finite(p.z)) { out.x = p.x; out.z = p.z; out.ry = finite(p.ry) ? p.ry : 0; }
@@ -363,7 +387,8 @@
   /** The light of the town while the story stands at `step` (owner 2026-11-25: no Day/Night buttons, the walk follows the
    *  story): the nights of the old bag and the Docks (and the walk back from them), fight night in the evening, else the
    *  chapter's own grade (GlorylandMap.gradeForChapter). */
-  const STEP_TIME = Object.freeze({ night_shadow: 'night', night_bag: 'night', docks_fight: 'night', advanced_training: 'night', fair_kai: 'evening', fair_back_gym:'night', morning_prep:'morning', brick: 'evening' });
+  const STEP_TIME = Object.freeze({ night_shadow: 'night', night_bag: 'night', docks_fight: 'night', advanced_training: 'night', fair_kai: 'evening', fair_back_gym:'night', morning_prep:'morning', brick: 'evening',
+    league_form: 'morning', clean_hands: 'morning', league_kit: 'day', kids_skateboard: 'day', rooftop_balloons: 'day', whistle_chase: 'day', grandma_groceries: 'day', crowd_circle: 'evening', fang_form: 'evening', laugh_drill: 'morning', king_hyena: 'evening' });
   const CHAPTER_TIME = Object.freeze({ 1: 'morning', 2: 'evening', 3: 'night', 4: 'night', 5: 'night' });
   const storyTime = (step, chapter) => (step && Object.hasOwn(STEP_TIME, step) ? STEP_TIME[step] : CHAPTER_TIME[chapter] || 'day');
   /** Where the arrival bus stops in the town: the middle of a street 40-70 m from Bruno's gym (nearest to 52 m), on the kerb
@@ -636,6 +661,6 @@
     return nearest<=.30?choice:null;
   }
   const api = { GALLERY_EXHIBITS, galleryAnchors, galleryExhibit, COPY, LANGS, text, langOf, voicePoint, walkGrid, blockDiscs, keepConnected, grid, velocity, SAVE_PREFIX, LEGACY_KEY, saveKey, serialize, restore, savedWaypoint, legacyPlace,
-    district, STORY_TARGETS, storyTarget, storyMission, ARRIVE, storyWalk, STORY_WALKS, walkFor, walkDue, WALK_PREFIX, walkKey, parseWalk, STEP_TIME, storyTime, busStop, TICKET_KEY, CAR, FLEET, trafficSize, bumperSpacing, laneOffset, roadFits, footprint, carStep, carHits, roadGraph, lanePose, nextEdge, junctionPath, junctionPose, junctionRoom, junctionInsideRoad, overlapsPoint, heightRaster, SPEED: 2.22 };
+    district, STORY_TARGETS, storyTarget, storyMission, ARRIVE, storyWalk, STORY_WALKS, walkFor, walkDue, walkTried, WALK_PREFIX, walkKey, parseWalk, STEP_TIME, storyTime, busStop, TICKET_KEY, CAR, FLEET, trafficSize, bumperSpacing, laneOffset, roadFits, footprint, carStep, carHits, roadGraph, lanePose, nextEdge, junctionPath, junctionPose, junctionRoom, junctionInsideRoad, overlapsPoint, heightRaster, SPEED: 2.22 };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.FreeWalkCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

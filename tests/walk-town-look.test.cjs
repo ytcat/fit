@@ -94,7 +94,7 @@ const HE = /[֐-׿]/, RU = /[Ѐ-ӿ]/;
   assert.match(t, /gl\.fenceSync\(gl\.SYNC_GPU_COMMANDS_COMPLETE, 0\)/); assert.match(t, /gl\.clientWaitSync\(f, 0, 0\)/, 'the fence is polled, never waited on');
   assert.match(t, /cam\.layers\.set\(WARM_LAYER\)/, 'a slice picks its objects by layer (every light stays: the programs are the walk\'s)');
   const fw = src('adventure/free-walk/free-walk.js');
-  assert.match(fw, /defer: true \}\);/); assert.match(fw, /await pending\.ready\?\.\(f => say\(\.4 \+ f \* \.54\), \(\) => current\(\) && !R\.lost && !contextLost\(e\.renderer\)\) !== false/);
+  assert.match(fw, /defer: true \};/); assert.match(fw, /await pending\.ready\?\.\(f => say\(\.4 \+ f \* \.54\), \(\) => current\(\) && !R\.lost && !contextLost\(e\.renderer\)\) !== false/);
   assert.match(fw, /frame\(0\);\s*if \(!interrupted\(epoch\)\) paintNotice\('loading', 1\);/, '100 percent requires a genuine first street draw in the same graphics epoch');
   assert.match(fw, /if \(!presented\) return false;\s*\}\s*hideNotice\(\); fade\.classList\.remove\('active'\); R\.busy = false/, 'a failed first presentation does not uncover the city or enable walking');
   assert.match(fw, /const current = \(\) => run === R && !R\.closed && profileId\(\) === R\.profile/, 'a stale session cannot keep warming its City');

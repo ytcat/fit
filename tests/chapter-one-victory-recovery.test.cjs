@@ -22,7 +22,7 @@ const { CareerStore } = require('../career-progress.js');
   };
   for (const step of [...A.dreamSteps.slice(0,3), 'clean_gym', ...A.dreamSteps.slice(3,-1)]) {
     const mission = A.missions.find(m => m.id === step);
-    if (step === 'clean_gym') await advance({ adventure:'gym-delivery', pairs:12, play:1 });
+    if (step === 'clean_gym') await advance({ adventure:'gym-delivery', pairs:6, play:1 });
     else if (mission) await advance({ adventure:'mission', missionId:step, measured:{[mission.metric]:mission.thresholds[0]} });
     else await advance({ adventure:'story', step, outcome:step === 'first_brick' ? 'lost' : 'won' });
   }
@@ -39,7 +39,7 @@ const { CareerStore } = require('../career-progress.js');
   assert.equal(resume(), false, 'a marker without a committed win must not fake a finale');
   assert.equal(holder.getItem(key), null);
   await advance({ adventure:'boss', bossId:'brick', won:true });
-  assert.equal(flow.state(store.game(),2).current.id, 'curb_footwork');
+  assert.equal(flow.state(store.game(),2).current.id, 'league_form');
   assert.equal(resume(), false, 'old save without a pending finale stays untouched');
   holder.setItem(key, '1');
   scenes.sceneIds = [];

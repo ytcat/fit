@@ -91,6 +91,7 @@
       entry.texture = new THREE.TextureLoader().load(URL, t => {
         if (active !== entry) { t.dispose(); t.image = null; return; }
         entry.ready = true;
+        if (window.GpuOnly?.small()) window.GpuOnly.file(t, URL); // 32 MB decoded; the uploaded copy is enough
         for (const listener of entry.listeners) listener();
         entry.listeners.clear();
       }, undefined, () => { entry.listeners.clear(); });

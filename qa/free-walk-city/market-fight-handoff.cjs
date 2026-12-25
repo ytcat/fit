@@ -14,7 +14,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   const person=await store.withWrite(()=>store.create('Disposable Market Handoff'));
   for(const step of ['dream_arrival','dream_gym_talk','first_brick','clean_gym','night_shadow','night_bag','dream_apology',...(bag?['market_robber','buy_heavy_bag']:[])]){
     const m=A.missions.find(v=>v.id===step);
-    const req=step==='clean_gym'?{adventure:'gym-delivery',pairs:12,play:1}:m?{adventure:'mission',missionId:step,measured:{[m.metric]:m.thresholds[0]}}:{adventure:'story',step,...(step==='first_brick'?{outcome:'lost'}:step==='market_robber'?{outcome:'won'}:{})};
+    const req=step==='clean_gym'?{adventure:'gym-delivery',pairs:6,play:1}:m?{adventure:'mission',missionId:step,measured:{[m.metric]:m.thresholds[0]}}:{adventure:'story',step,...(step==='first_brick'?{outcome:'lost'}:step==='market_robber'?{outcome:'won'}:{})};
     const r=await store.actionAsync({type:'adventure',...req});assert.ok(r.ok,step+': '+JSON.stringify(r));
   }
   mem.set('gotr.active.adventure',person.id);mem.set('gotr.adv.intro.'+person.id,'1');

@@ -32,7 +32,7 @@ dialog.story-scene,dialog.story-scene[open]{inset:0!important;width:100vw!import
 .story-hint:empty{display:none}
 /* mini-game HUD: small plain goal text, a big prompt with the pad direction, the game's own D-pad */
 .story-hud{position:absolute;top:max(8px,env(safe-area-inset-top));inset-inline:12px 52px;pointer-events:none;text-shadow:0 1px 2px #000,0 0 8px #000}
-.story-goal{margin:0;font-size:13px;font-weight:600;line-height:1.3;color:#fff}
+.story-goal{margin:0;font-size:15px;font-weight:700;line-height:1.3;color:#fff;text-align:left}
 .story-help{margin:3px 0 0;font-size:12px;line-height:1.3;color:rgb(255 255 255/.85)}
 .story-prompt{position:absolute;top:21%;inset-inline:0;display:flex;align-items:center;justify-content:center;gap:10px;direction:ltr;font-size:clamp(24px,6.4vw,40px);font-weight:800;letter-spacing:.01em;color:var(--gr-gold,#f4c152);text-shadow:0 2px 4px #000,0 0 16px #000;pointer-events:none}
 .story-prompt-arrow{display:none;width:1.25em;height:1.25em;border-radius:50%;background:currentColor;box-shadow:0 2px 10px rgb(0 0 0/.5)}
@@ -64,13 +64,15 @@ dialog.story-scene,dialog.story-scene[open]{inset:0!important;width:100vw!import
 .story-progress{margin-top:5px;width:min(220px,52vw);height:4px;border-radius:2px;background:rgb(255 255 255/.22);overflow:hidden}
 .story-progress i{display:block;height:100%;width:0;background:var(--gr-gold,#f4c152);transition:width .2s linear}
 .story-retry{inset-inline-end:50px;font-size:18px}
-.story-prompt{top:19%}
+.story-prompt{top:19%;font-size:clamp(32px,9vw,54px)}
 .story-prompt[data-kind=straight]{color:#ff5a66}.story-prompt[data-kind=hook]{color:#ff9a3c}.story-prompt[data-kind=uppercut]{color:#ffc94d}
 .story-prompt[data-kind=warn]{color:var(--gr-warning,#f5a524)}.story-prompt[data-kind=clock]{color:#fff;font-variant-numeric:tabular-nums}
+.story-note{position:absolute;top:calc(19% + clamp(48px,13vw,74px));inset-inline:18px;margin:0 auto;max-width:400px;text-align:center;font-size:16px;font-weight:650;line-height:1.35;color:#fff;text-shadow:0 1px 3px #000,0 0 12px #000;pointer-events:none}
+.story-note:empty{display:none}
 .story-prompt[data-kind=repeat]{color:#fff;letter-spacing:.2em}
 .story-prompt[data-now=true] .story-prompt-text{animation:story-now .16s ease-in-out infinite alternate}
 @keyframes story-now{from{transform:scale(1)}to{transform:scale(1.14)}}
-.story-ring{position:absolute;left:50%;top:50%;width:132px;height:46px;margin:0;border:2px solid currentColor;border-radius:40px;opacity:.55;pointer-events:none;transform:translate(-50%,-50%)}
+.story-ring{position:absolute;left:50%;top:50%;width:180px;height:62px;margin:0;border:2px solid currentColor;border-radius:40px;opacity:.55;pointer-events:none;transform:translate(-50%,-50%)}
 .story-prompt[data-now=true] .story-ring{opacity:1;box-shadow:0 0 18px currentColor}
 /* GOTR-0077: a ring in the scene where the glove will meet the leather; it closes as the moment comes and lights up while a press lands */
 .story-cue{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;color:#fff;z-index:1}
@@ -81,6 +83,8 @@ dialog.story-scene,dialog.story-scene[open]{inset:0!important;width:100vw!import
 .story-cue[data-now=true] i{border-width:5px;box-shadow:0 0 16px currentColor,0 0 0 1px rgb(0 0 0/.5)}
 .story-cue[data-now=true] b{width:18px;height:18px}
 .story-pop{position:absolute;top:31%;inset-inline:0;text-align:center;font-size:clamp(20px,5.4vw,30px);font-weight:800;pointer-events:none;text-shadow:0 2px 4px #000,0 0 12px #000;animation:story-popup .7s ease-out forwards}
+.story-pop[data-kind=bad]{inset-inline:14px;line-height:1.2;animation:story-why 1.5s ease-out forwards}
+@keyframes story-why{from{opacity:0;transform:scale(.9)}8%{opacity:1;transform:none}80%{opacity:1}to{opacity:0}}
 .story-pop[data-kind=good]{color:#fff}.story-pop[data-kind=gold]{color:var(--gr-gold,#f4c152)}.story-pop[data-kind=bad]{color:var(--gr-danger,#ff5d5d)}
 @keyframes story-popup{from{opacity:0;transform:translateY(14px) scale(.8)}20%{opacity:1;transform:none}to{opacity:0;transform:translateY(-34px)}}
 .story-scene.shake .story-host{animation:story-shake .22s linear}
@@ -90,12 +94,22 @@ dialog.story-scene,dialog.story-scene[open]{inset:0!important;width:100vw!import
 .story-tutorial::before{content:'';position:absolute;inset:-26px -40px;z-index:-1;background:radial-gradient(closest-side,rgb(0 0 0/.6),transparent)}
 .story-tutorial-title{display:block;font-size:clamp(24px,6.4vw,34px);font-weight:800;color:var(--gr-gold,#f4c152)}
 .story-tutorial p{margin:6px 0;font-size:15px;line-height:1.35;color:#fff}
-.story-tutorial-count{display:block;font-size:40px;font-weight:800;color:#fff}
+/* the card before a game: what passes stands out, gold is the extra; its two buttons are the only way on */
+.story-marks{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 14px}
+.story-marks strong{font-size:19px;font-weight:800;color:#fff}.story-marks span{font-size:15px;font-weight:700;color:var(--gr-gold,#f4c152);align-self:center}
+.story-tutorial p.story-tried{font-weight:800;color:var(--gr-info-text,#8fb8ff)}
+.story-tutorial-row,.story-ask-row{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin-top:8px}
+.story-tutorial .story-btn{pointer-events:auto;min-height:48px;font-size:17px}
+.story-ask{position:absolute;z-index:5;top:26%;inset-inline:18px;margin-inline:auto;max-width:360px;padding:18px 16px;border-radius:16px;border:1px solid var(--gr-border,#2b364a);background:rgb(12 17 26/.96);color:#fff;text-align:center;box-shadow:0 12px 40px rgb(0 0 0/.6)}
+.story-ask-title{display:block;font-size:22px;font-weight:800}.story-ask p{margin:6px 0 0;font-size:15px}
+.story-ask .story-btn{min-height:48px}
+.story-result-need{font-size:17px;font-weight:800;color:#fff}
 .story-pad .fp-arrow[data-idle=true]{opacity:.45}
 .story-pad .fp-arrow[data-ghost=true],.story-pad .fp-btn[data-ghost=true]{animation:story-pulse .22s ease-in-out infinite alternate;outline:2px dashed #fff;outline-offset:-4px}
 .story-pad .fp-btn[data-punch=hook]{box-shadow:inset 0 0 0 calc(2px*var(--u)) rgb(255 138 31/.8),inset 0 2px 1px rgb(255 255 255/.12),inset 0 -5px 10px rgb(0 0 0/.4),0 calc(6px*var(--u)) calc(16px*var(--u)) rgb(0 0 0/.5)}
 .story-pad .fp-btn[data-punch=uppercut]{box-shadow:inset 0 0 0 calc(2px*var(--u)) rgb(245 192 46/.8),inset 0 2px 1px rgb(255 255 255/.12),inset 0 -5px 10px rgb(0 0 0/.4),0 calc(6px*var(--u)) calc(16px*var(--u)) rgb(0 0 0/.5)}
-.story-pad .fp-btn[data-active=true]{animation:story-pulse .3s ease-in-out infinite alternate;transform:scale(1.08)}
+.story-pad .fp-btn[data-active=true]{animation:story-pulse .3s ease-in-out infinite alternate;transform:scale(1.08);filter:brightness(1.35);outline:3px solid #fff;outline-offset:1px}
+.story-pad .fp-arrow[data-active=true]{box-shadow:inset 0 0 0 3px #fff}.story-pad .fp-arrow[data-active=true] .fp-cap{color:#fff}
 .story-pad .fp-btn .fp-key{display:none}
 @media (hover:hover) and (pointer:fine){.story-pad .fp-btn .fp-key{display:block}}
 .story-result{top:17%}
@@ -106,7 +120,7 @@ dialog.story-scene,dialog.story-scene[open]{inset:0!important;width:100vw!import
 .story-result-unlock{font-weight:800;color:var(--gr-info-text,#8fb8ff)}
 .story-btn-hard{border-color:var(--gr-gold,#f4c152);color:var(--gr-gold,#f4c152)}
 .story-scene[data-hard=true] .story-score{color:#ff9a9f}
-@media (max-height:500px){.story-tutorial{top:14%}.story-result{top:8%}.story-result-score{font-size:36px}}
+@media (max-height:500px){.story-tutorial{top:5%}.story-ask{top:8%}.story-result{top:8%}.story-result-score{font-size:36px}}
 @media (prefers-reduced-motion:reduce){.story-pop{animation-duration:.01s}.story-scene.shake .story-host,.story-prompt[data-now=true] .story-prompt-text,.story-pad .fp-btn[data-active=true],.story-pad [data-ghost=true]{animation:none}}
 /* GOTR-0099: a character's one line inside a skill game's tutorial or result (portrait, name, words; no box) and a job's pay */
 .story-say{display:flex;align-items:center;justify-content:center;gap:9px;margin:10px auto 0!important;max-width:360px;font-size:14px;line-height:1.3;color:#fff;text-align:left}
@@ -117,7 +131,6 @@ dialog.story-scene,dialog.story-scene[open]{inset:0!important;width:100vw!import
 /* the mop game frames the Fighter in the middle of the picture: its tutorial and result read above his head */
 .story-scene[data-game=clean_gym] .story-tutorial,.story-scene[data-game=clean_gym] .story-result{top:max(60px,9%)}
 .story-scene[data-game=clean_gym] .story-tutorial p{margin:4px 0}
-.story-scene[data-game=clean_gym] .story-tutorial-count{font-size:30px}
 
 /* Direct floor work: hit testing is local to this shift; the existing stage stays untouched. */
 .story-mop-surface{position:absolute;inset:0;z-index:2;touch-action:none;cursor:grab;outline:none}

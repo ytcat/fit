@@ -63,9 +63,9 @@
   /** The Chapter 1 waypoint of the current step (the same rules as the v1.92 roam): a place, only when that step may be played now. */
   function storyNow() {
     try {
-      const g = game()?.store?.game?.(), flow = window.StoryFlow, step = flow?.state(g, 1)?.current, id = step?.id, target = Core().storyTarget(id), profile = profileId();
-      if (!profile || !target || !flow.playable(g, id) || window.AdventureProgress?.blockedByGymShift?.(g, id) || (step.boss && flow.gate(g, 1))) return null;
-      return { profile, step: id, target, boss: !!step.boss };
+      const g = game()?.store?.game?.(), flow = window.StoryFlow, chapter = Core().storyMission(g, window.AdventureProgress, flow).chapter > 1 && flow.chapterOpen(g, 2) ? 2 : 1, step = flow?.state(g, chapter)?.current, id = step?.id, target = Core().storyTarget(id), profile = profileId();
+      if (!profile || !target || !flow.playable(g, id) || window.AdventureProgress?.blockedByGymShift?.(g, id) || (step.boss && flow.gate(g, chapter) && !(chapter > 1 && window.GameDomain?.freeMode?.()))) return null;
+      return { profile, step: id, target, boss: !!step.boss && !Core().walkFor(id) }; // a boss with a walk (League night) starts at its door like any step
     } catch { return null; }
   }
   const storyDestination = () => storyPlan().target;
@@ -76,7 +76,7 @@
   function storyWalk() {
     try {
       const now = storyNow(); if (!now) return null;
-      const g = game()?.store?.game?.(), record = walkRead(), attempted = !!g?.adventure?.missions?.[now.step];
+      const g = game()?.store?.game?.(), record = walkRead(), attempted = Core().walkTried(g, now.step);
       const w = Core().walkDue(now.step, record, attempted);
       return w ? { step: now.step, ...w, record: record && record.step === now.step ? record : null } : null;
     } catch { return null; }
@@ -90,7 +90,7 @@
   const marketArrived=()=>storyArrived('market_robber');
   /** Will finishing the step before `step` lead into its walk? (the arrival film is cut short when it does) */
   function willWalk(step) {
-    try { const g = game()?.store?.game?.(); return available() && !!Core().walkDue(step, walkRead(), !!g?.adventure?.missions?.[step]); } catch { return false; }
+    try { const g = game()?.store?.game?.(); return available() && !!Core().walkDue(step, walkRead(), Core().walkTried(g, step)); } catch { return false; }
   }
   /** The walk to `step` is done (walked into the ring, or the device could not show the walk): never asked again for it. */
   function arrive(step, position) {
@@ -120,7 +120,8 @@
   }
   let ticketBox = null;
   const tickets = () => ticketBox || (ticketBox = Core().storyWalk(() => window.sessionStorage, () => Date.now(), () => Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join(''), storyNow));
-  const lowTier = () => (navigator.deviceMemory && navigator.deviceMemory < 4) || /[?&]gfx=low/.test(location.search);
+  // iPhones and iPads restart a page that takes too much memory and never say how much is left: they walk the light town (GOTR-0140)
+  const lowTier = () => window.GameLife?.low || (window.FreeWalkTown?.smallDevice?.() ?? ((navigator.deviceMemory && navigator.deviceMemory < 4) || /[?&]gfx=low/.test(location.search)));
   const touchDevice = () => { try { return navigator.maxTouchPoints > 0 || !!window.matchMedia?.('(any-pointer: coarse)').matches; } catch { return true; } };
   /** Something else holds the screen: a film, a fight, a timed round or a mission run. The walk never opens over it. */
   function busy() {
@@ -399,6 +400,9 @@
     const walk = !opts.fromGymFight && plan.walk && (!opts.walk || opts.walk === plan.walk.step) ? plan.walk : null;
     if (opts.walk && !walk) return false; // the story moved on: the caller goes on without a walk
     game()?.close?.();
+    // Phones: a bout that is over still stood behind everything (ring, referee, crowd, both fighters: 250 MB and more) until the
+    // next one. The town is the largest scene, so the ring goes first, the way the main menu does it.
+    if (window.GpuOnly?.small() && e.targetMode === 'fight' && e.arena?.fightView?.match?.result && (!window.AdventureOldTown?.run || window.AdventureOldTown.run.ended)) try { window.trainingControls?.chooseTarget?.('none'); } catch (x) { console.warn('free walk ring', x); }
     const cityQuality = opts.quality === 'low' || lowTier() ? 'low' : 'high';
     window.FreeWalkTown?.prepare?.(4000, null, cityQuality); // warm only the models this city tier can draw
     const R = run = { closed: false, opts, e, plan, walk, profile: id, time: plan.time, zoom: 1, zoomTarget: 1, yaw: YAW0, keys: new Set(), analog: [0, 0], poseT: 0, last: { save: 0, hud: -1, guide: -1 }, perf: { n: 0, sum: 0, max: 0, calls: 0, tris: 0 }, destination: walk ? walk.to : plan.target, story: walk ? walk.to : plan.target, arrived: false };
@@ -419,7 +423,9 @@
     exit.innerHTML=icon('<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5m6-11V20"/>');exit.append(mapWord);
     exit.type = 'button'; exit.setAttribute('aria-label', t('exitLabel')); exit.onclick = () => { if (!R.town || R.busy || R.lost) return; if (window.FreeWalkNav) openCityMap(); else close('map'); };
     // the objective: set by the game from the story (owner 2026-11-25: "The game should select for me")
-    const goalOf = () => (opts.fromGymFight && window.StoryFlow?.find(plan.step)?.title?.[lang()]) || (fairStory(R) ? t('goal_fair_kai') : walk ? t('goal_' + walk.step) : plan.target ? t('goalPlace', { place: targetName(plan.target) }) : plan.done ? t('goalDone') : ''), goalText = goalOf();
+    // Every step that has its own sentence shows it, also after a failed try or when its walk was already walked: never a bare step title.
+    const goalStep = () => fairStory(R) ? 'fair_kai' : walk ? walk.step : plan.target && Core().COPY['goal_' + plan.step] ? plan.step : null, looseClues = () => plan.chapter === 2 && !!window.CaseBook?.waiting?.(game()?.store?.game?.());
+    const goalOf = () => { const step = goalStep(); return step ? t('goal_' + step) + (looseClues() ? '. ' + t('goalClues') : '') : opts.fromGymFight && window.StoryFlow?.find(plan.step)?.title?.[lang()] || (plan.target ? t('goalPlace', { place: targetName(plan.target) }) : plan.done ? t('goalDone') : ''); }, goalText = goalOf();
     const nav = el('section', 'fw-nav'), goal = el('strong', 'fw-goal', goalText), status = el('div', 'fw-nav-status'), arrow = el('span', 'fw-arrow'), dist = el('strong', 'fw-dist', ''), help = el('span', 'fw-help', t(plan.target ? 'walkHelp' : 'help'));
     arrow.innerHTML='<svg viewBox="0 0 26 26" focusable="false" aria-hidden="true"><path d="M2 10h12V4l10 9-10 9v-6H2z"/></svg>';
     arrow.setAttribute('aria-hidden', 'true'); arrow.hidden = true; status.append(arrow, dist); nav.append(goal, status, help); nav.hidden = !goalText;
@@ -493,6 +499,7 @@
     const storyActionLabel = () => opts.summary?.label() || (opts.fromGymFight ? window.StoryFlow?.copy?.[lang()]?.cont : '') || t('storyReturn');
     const back = el('button', 'fw-story', storyActionLabel()); back.type = 'button'; back.hidden = true;
     back.onclick = () => {
+      if (!opts.summary && R.arrived && R.ticket && !R.ticket.mem && !fairStory(R) && launchTicket(R)) return; // came back standing inside the ring
       if (R.busy || R.lost || fairStory(R)) return;
       if (opts.summary) { close('quiet'); if (run !== R) opts.summary.open(); return; }
       if (opts.fromGymFight && R.arrived && R.ticket && launchTicket(R, 'at-gym')) return;
@@ -808,7 +815,16 @@
     R.camera = new THREE.PerspectiveCamera(FOV, 1, .1, 520);
     R.graphicsEpoch = 0;
     R.onLost = ev => { ev.preventDefault?.(); R.graphicsEpoch++; window.CityAmbience?.mixer.sync(null); blur(); save(); paintNotice('lost'); R.lost = true; };
-    R.onRestored = () => { if (R.closed || !R.lost) return; R.lost = false; if (R.resolveMapRecovery) { paintNotice(R.recoveryKind); mapRetry.focus({ preventScroll: true }); } else if (R.busy || R.mapLoading) paintNotice('loading'); else hideNotice(); e.lastPoseStamp = null; e.lastRenderStamp = null; window.dispatchEvent(new Event('resize')); };
+    // A phone's town keeps no page-side copy of what it uploaded (free-walk-town.js handOver): after a lost context it is built again.
+    const rebuildStreet = async () => {
+      if (R.rebuilding) return; R.rebuilding = R.needStreet = R.staleStreet = true;
+      let ok = false; try { ok = await buildTown(); } finally { R.rebuilding = false; }
+      if (R.closed || run !== R) return;
+      if (ok) { R.needStreet = false; return; }
+      if (R.lost || contextLost(e.renderer)) { R.lost = true; R.busy = false; paintNotice('lost'); return; } // onRestored tries again
+      close('map');
+    };
+    R.onRestored = () => { if (R.closed || !R.lost) return; R.lost = false; if ((R.needStreet || R.town?.gpuOnly && !R.busy && !R.mapLoading) && !R.rebuilding && !R.resolveMapRecovery) rebuildStreet(); else if (R.resolveMapRecovery) { paintNotice(R.recoveryKind); mapRetry.focus({ preventScroll: true }); } else if (R.busy || R.mapLoading) paintNotice('loading'); else hideNotice(); e.lastPoseStamp = null; e.lastRenderStamp = null; window.dispatchEvent(new Event('resize')); };
     e.renderer.domElement.addEventListener('webglcontextlost', R.onLost);
     e.renderer.domElement.addEventListener('webglcontextrestored', R.onRestored);
     window.dispatchEvent(new Event('resize'));
@@ -867,11 +883,11 @@
       }
       paintNotice('failed'); fade.classList.remove('active'); return false;
     }
-    async function buildTown() {
+    async function buildTown(again = false) {
       R.busy = true; fade.classList.add('active'); notice.hidden = false; paintNotice('loading'); clear();
       await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
       if (R.closed) return false;
-      const prev = R.town; R.mystery?.unbind(); leavePavilion(R); R.arcade?.dispose();R.arcade=null;R.town = null;
+      const prev = R.town; R.mystery?.unbind(); leavePavilion(R); R.arcade?.dispose();R.arcade=null;R.town = null; R.staleStreet = false;
       let pending = null;
       const discard = () => { const town = pending; pending = null; if (town) try { (town.destroy || town.dispose).call(town); } catch (error) { console.warn('walk startup cleanup', error); } };
       try {
@@ -884,10 +900,14 @@
           const quality = recovering ? 'low' : cityQuality;
           await window.FreeWalkTown.prepare?.(4000, f => say(f * .3), quality);
           if (!current()) return false;
+          await window.StoryCast?.prepare?.([], e, { alive: current, street: c }); // his street clothes, a slice at a time
+          if (!current()) return false;
           say(.3); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
           if (!current() || R.lost || contextLost(e.renderer)) return false;
           try {
-            pending = window.FreeWalkTown.build({ renderer: e.renderer, time: R.opts.look || R.time, quality, lang: lang(), defer: true });
+            const build = window.FreeWalkTown.build, town = { renderer: e.renderer, time: R.opts.look || R.time, quality, lang: lang(), defer: true };
+            pending = build.grow ? await build.grow(town, { alive: () => current() && !R.lost && !contextLost(e.renderer) }) : build(town);
+            if (!pending) return false;
             R.buildMs = Math.round(performance.now() - t0);
             say(.4);
             return await pending.ready?.(f => say(.4 + f * .54), () => current() && !R.lost && !contextLost(e.renderer)) !== false;
@@ -899,14 +919,16 @@
           }
         }, current);
         if (!ok) { discard(); return false; }
-        R.town = pending; pending = null;
+        R.town = pending; pending = null; R.posedStreetClearance = R.mazeSight = null;
       } catch (x) { discard(); console.warn('free walk', x); R.town = null; R.busy = false; return false; } // the map button still leaves cleanly
       const town = R.town;
       if (!town.targets.bus_stop) { const gym = town.targets.bruno, b = gym && town.roads && Core().busStop(town.roads, town.grid, gym); if (b) town.targets.bus_stop = b; }
-      const firstBuild=!R.s;
+      const firstBuild=!R.s, builtEpoch=R.graphicsEpoch;
       if (firstBuild) R.s = startState(town);
       if (!town.grid.allowed(R.s.x, R.s.z)) { const n = town.grid.nearest(R.s.x, R.s.z); if (n) { R.s.x = n.x; R.s.z = n.z; } }
-      R.maze = window.FairMaze?.mount({
+      if (R.maze && !R.maze.active && !R.maze.pending) { R.maze.dispose?.(); R.maze = null; }
+      if (R.mazeView?.light) town.scene.add(R.mazeView.light);
+      R.maze ||= window.FairMaze?.mount({
         host:d, store:game()?.store, layout:town.map.layout?.fairMaze, S:town.S, lang, position:()=>R.s,
         entryRing:town.scene.getObjectByName('Fair maze ticket ground ring'),
         accessible:p=>!R.busy&&!R.lost&&!R.cityMap&&!R.fairChoiceOpen&&!R.pavilionView&&(!R.walk||fairStory(R))&&!opts.arrivalReplay&&town.hasFairAttendant('fair-maze')&&town.grid.allowed(p.x,p.z),
@@ -948,7 +970,7 @@
         }
       });
       if(fairStory(R)&&!R.fairAccepted&&inExhibit(R,R.s.x,R.s.z)&&town.targets.kai_tent)Object.assign(R.s,town.targets.kai_tent);
-      if (R.maze?.contains(R.s)) Object.assign(R.s,R.maze.lobby);
+      if (!R.maze?.active && R.maze?.contains(R.s)) Object.assign(R.s,R.maze.lobby);
       town.scene.add(c.root, R.blob);
       c.root.visible = true; c.root.rotation.set(0, R.s.ry, 0); c.root.scale.set(-1, 1, 1); c.maneInitialized = false;
       try { window.StoryCast?.outfit?.(c, 'street'); } catch (x) { console.warn('free walk outfit', x); }
@@ -958,7 +980,7 @@
       // and ordinary lighting; only this borrowed walking garment stops sampling
       // the cached street shadow. Restore its original flag before films/arena.
       c.root.traverse(o => {
-        if (!o.userData.streetCloth || !o.visible) return;
+        if (!o.userData.streetCloth || !o.visible || R.borrow.clothReceivers?.some(([x]) => x === o)) return;
         (R.borrow.clothReceivers ||= []).push([o, o.receiveShadow]);
         o.receiveShadow = false;
       });
@@ -980,8 +1002,10 @@
         // GPU warm-up can finish just before mobile graphics is suspended.
         // If that happens during the first visible draw, repaint this same
         // street under the cover after restoration, not a stale/blank buffer.
+        let stale = false;
         const presented = await warmStreet(R, e.renderer, async () => {
           const epoch = R.graphicsEpoch;
+          if (town.gpuOnly && epoch !== builtEpoch) { stale = true; return true; }
           await paint();
           if (interrupted(epoch)) return false;
           try {
@@ -996,6 +1020,7 @@
           await paint();
           return !interrupted(epoch);
         }, current);
+        if (stale) return again ? false : buildTown(true);
         if (!presented) return false;
       }
       hideNotice(); fade.classList.remove('active'); R.busy = false; R.last.hud = -1; R.last.guide = -1; R.route = null;
@@ -1597,7 +1622,7 @@
         R.ticket = null;
       }
     }
-    R.back.hidden = fairStory(R) || !R.opts.summary && !(R.arrived && (!R.ticket || R.opts.fromGymFight) && !R.launched && R.story && R.destination === R.story);
+    R.back.hidden = fairStory(R) || !R.opts.summary && !(R.arrived && (!R.ticket || R.opts.fromGymFight || !R.ticket.mem && Core().storyMission(game()?.store?.game?.(),window.AdventureProgress,window.StoryFlow).chapter > 1) && !R.launched && R.story && R.destination === R.story);
     if (R.arrived) { R.dist.textContent = t('arrived'); R.arrow.hidden = true; return; }
     // The fair exhibition has a collidable fabric wall and only one entrance.
     // Near the tent, the old straight-line arrow can point straight through that wall.
@@ -1639,12 +1664,17 @@
         && !R.pavilionView && !R.opts.arrivalReplay && !window.StoryScenes?.playing;
       audio.mixer.sync(audible ? audio.bedFor(R.district, R.town.night) : null);
     }
-    if (!R || R.closed || !R.town || R.lost) return;
+    if (!R || R.closed || !R.town || R.lost || R.staleStreet) return;
     const e = R.e, town = R.town, dt = Math.min(Math.max(delta || 0, 0), .05), ms = performance.now();
     const cv = e.renderer.domElement, w = cv.clientWidth || cv.width, h = cv.clientHeight || cv.height;
     if (w && h && Math.abs(R.camera.aspect - w / h) > .002) { R.camera.aspect = w / h; R.camera.updateProjectionMatrix(); }
     if(R.cityMap||R.shopOpen||R.arcade?.active)return; // overlay open: freeze street inputs, traffic and the player's saved position
     if (!R.busy && dt > 0) step(dt, ms, true);
+    // The journal or a choice card holds the street still (step() returns at once): the picture on screen stays right, so it
+    // is drawn again only when the canvas changes size, and twice a second in case something finished loading.
+    const still = R.mysteryOpen || R.fairChoiceOpen ? cv.width + 'x' + cv.height : '';
+    if (still && still === R.stillSize && ms - R.stillAt < 500) return;
+    R.stillSize = still; R.stillAt = ms;
     const t0 = performance.now();
     e.renderer.render(town.scene, R.camera);
     const info = e.renderer.info.render, P = R.perf; P.calls = info.calls; P.tris = info.triangles;
@@ -1659,7 +1689,7 @@
       if (!fixedAtFrameStart) stepLookStick(R,dt);
       if (!fixedAtFrameStart) { if (K.has('KeyQ')) R.yaw += dt * 1.6; if (K.has('KeyE')) R.yaw -= dt * 1.6; }
       const manual = R.manualLook = !!(R.lookStick || R.manualOrbit || K.has('KeyQ') || K.has('KeyE'));
-      stepTouchSprint(R,dt,fixedAtFrameStart);
+      stepTouchSprint(R,dt,fixedAtFrameStart&&!R.maze?.active); // the maze is against the clock: a phone may run there, as Shift does on a keyboard
       const I = movementIntent(R), touchHeld = !!R.touchAim && !I.keys;
       let [vx, vz] = C.velocity(I.h, I.v, movementBasis(R, I, manual), I.speed);
       // A cardinal drag must not slide in a visibly different direction when a solid rejects one world component.
@@ -2091,7 +2121,7 @@
     if (R.ticket && !R.ticket.mem) tickets().cancel(R.ticket.nonce);
     paintEntry();
     if (how === 'quiet') return;
-    if ((how === 'at-gym' || (how === 'quest' && ['dream_gym_talk','market_robber','buy_heavy_bag','bag_drill','docks_fight','advanced_training','fair_kai','fair_back_gym'].includes(ticket?.step))) && ticket) {
+    if ((how === 'at-gym' || (how === 'quest' && ['dream_gym_talk','market_robber','buy_heavy_bag','bag_drill','docks_fight','advanced_training','fair_kai','fair_back_gym'].includes(ticket?.step)) || how === 'quest' && window.StoryFlow?.find?.(ticket?.step)?.chapter === 2) && ticket) {
       // Already at the physical venue; do not allocate a second map or let
       // its automatic story callbacks bypass the arriving player's prelude.
       if(window.AdventureOldTown?.startFromStreet?.(ticket))return;
@@ -2110,7 +2140,7 @@
     const R = run; if (!R) return null;
     const P = R.perf;
     return { s: R.s && { x: +R.s.x.toFixed(2), z: +R.s.z.toFixed(2), ry: +R.s.ry.toFixed(3), walking: !!R.s.walking }, busy: !!R.busy, district: R.district || null, zone: R.zone || '',
-      time: R.time, destination: R.destination, mapOpen:!!R.cityMap, shopOpen:!!R.shopOpen, arcadeOpen:!!R.arcade?.active, fairSkillEntries:R.arcade?.snapshot()??[], manual:R.userNav?{id:R.userNav.id,story:!!R.userNav.story,step:R.userNav.step||null,target:R.userNav.target,points:R.userNav.points.length}:null, story: R.story, walk: R.walk ? R.walk.step : null, goal: R.goal.textContent, carry: R.carry || null, ticket: R.ticket ? R.ticket.step : null, launched: R.launched || null, arrived: R.arrived, storyReturn: !R.back.hidden, distance: R.dist.textContent, yaw: R.camYaw ?? R.yaw, headingTarget:R.yaw, cameraPitchTarget:R.pitchTarget??PITCH, zoom: R.zoom, camDist: R.camD, camPitch: R.camP,
+      time: R.time, destination: R.destination, destinationAt: (p => p ? { x: +p.x.toFixed(2), z: +p.z.toFixed(2) } : null)(R.town?.targets?.[R.destination]), mapOpen:!!R.cityMap, shopOpen:!!R.shopOpen, arcadeOpen:!!R.arcade?.active, fairSkillEntries:R.arcade?.snapshot()??[], manual:R.userNav?{id:R.userNav.id,story:!!R.userNav.story,step:R.userNav.step||null,target:R.userNav.target,points:R.userNav.points.length}:null, story: R.story, walk: R.walk ? R.walk.step : null, goal: R.goal.textContent, carry: R.carry || null, ticket: R.ticket ? R.ticket.step : null, launched: R.launched || null, arrived: R.arrived, storyReturn: !R.back.hidden, distance: R.dist.textContent, yaw: R.camYaw ?? R.yaw, headingTarget:R.yaw, cameraPitchTarget:R.pitchTarget??PITCH, zoom: R.zoom, camDist: R.camD, camPitch: R.camP,
       perf: { frames: P.n, meanMs: P.n ? +(P.sum / P.n * 1000).toFixed(1) : null, maxMs: +(P.max * 1000).toFixed(1), calls: P.calls, triangles: P.tris, cpuMs: P.cpu && +P.cpu.toFixed(1), buildMs: R.buildMs },
       town: R.town?.snapshot() || null };
   }

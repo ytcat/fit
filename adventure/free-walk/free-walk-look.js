@@ -33,7 +33,8 @@
   // quality ladder (highest last): [pixel-ratio cap, shadow map size, shadow redrawn every n frames]. A step never changes a
   // shader (no program is rebuilt while walking: no hitch): the shadow pass and the image-based light are fixed per device
   // tier when the walk opens (the light path has neither), a step only trades pixels and shadow refreshes.
-  const LEVELS = [[1.25, 1024, 3], [1.5, 1024, 2], [1.75, 1024, 1], [2, 2048, 1]];
+  // The sun stands still and only walkers move in it: half the frame rate is enough for the shadow, and it is half the triangles.
+  const LEVELS = [[1.25, 1024, 4], [1.5, 1024, 3], [1.75, 1024, 2], [2, 2048, 2]];
   const SHADOW_R = 38; // metres round the player covered by the sun's shadow
   const WIN = { // the glass of each facade style in its 128 px cell (x0, y0 from the top-left, x1, y1) and its depth behind the wall (m)
     plaster: [44, 26, 84, 88, .3], brick: [42, 30, 86, 90, .3], apartment: [22, 30, 106, 86, .26], office: [5, 4, 123, 98, .14],
@@ -104,30 +105,33 @@
 
   /** Cuts each merged (non-indexed) mesh of `group` into square tiles of `size` metres, so the view and the shadow pass only
    * draw the tiles they see (the map is ~30 meshes over the whole town). Same names, materials and shadow flags. */
-  function tile(group, size = 96, skip = /^(ground|sea|clouds|overhead)$/) {
-    const S = group.scale.x || 1, cell = size / S, made = [];
+  function tile(...a) { const steps = tileSteps(...a); for (;;) { const r = steps.next(); if (r.done) return r.value; } }
+  function* tileSteps(group, size = 96, skip = /^(ground|sea|clouds)$/) { // the same with pauses (slices.js)
+    const S = group.scale.x || 1, made = [];
     for (const m of [...group.children]) {
       if (!m.isMesh || m.isInstancedMesh || skip.test(m.name)) continue;
       const g = m.geometry; if (g.index || !g.attributes.position) continue;
       const P = g.attributes.position.array, n = P.length / 9; if (n < 2000) continue;
+      const cell = (m.name === 'overhead' ? size / 2 : size) / S; // roofs, wires and awnings of the whole town in one dense mesh
       const buckets = new Map(), names = Object.keys(g.attributes);
       for (let t = 0; t < n; t++) {
         const x = (P[t * 9] + P[t * 9 + 3] + P[t * 9 + 6]) / 3, z = (P[t * 9 + 2] + P[t * 9 + 5] + P[t * 9 + 8]) / 3;
         const k = Math.floor(x / cell) + ':' + Math.floor(z / cell); let b = buckets.get(k); if (!b) buckets.set(k, b = []); b.push(t);
       }
-      if (buckets.size < 2) continue;
+      yield; if (buckets.size < 2) continue;
       for (const list of buckets.values()) {
         const ng = new THREE.BufferGeometry();
         for (const a of names) {
           const src = g.attributes[a], sz = src.itemSize, arr = new Float32Array(list.length * 3 * sz);
-          list.forEach((t, i) => arr.set(src.array.subarray(t * 3 * sz, (t + 1) * 3 * sz), i * 3 * sz));
+          const A = src.array, w = 3 * sz; let q = 0; for (const t of list) for (let i = t * w, e = i + w; i < e; i++) arr[q++] = A[i];
           ng.setAttribute(a, new THREE.BufferAttribute(arr, sz));
         }
-        ng.computeBoundingSphere();
+        ng.computeBoundingSphere(); ng.userData.oneBuild = true;
         const tm = new THREE.Mesh(ng, m.material); tm.name = m.name; tm.castShadow = m.castShadow; tm.receiveShadow = m.receiveShadow; tm.renderOrder = m.renderOrder;
         tm.matrixAutoUpdate = false; tm.matrix.copy(m.matrix); tm.userData.tileOf = m.name; group.add(tm); made.push(tm);
       }
       group.remove(m); g.dispose();
+      for (const a of names) g.deleteAttribute(a); // the map keeps the emptied mesh by name; its numbers now live in the tiles
     }
     return made;
   }
@@ -157,7 +161,7 @@
       tris += n - keepT.length;
       for (const a of Object.keys(g.attributes)) {
         const src = g.attributes[a], sz = src.itemSize, arr = new Float32Array(keepT.length * 3 * sz);
-        keepT.forEach((t, i) => arr.set(src.array.subarray(t * 3 * sz, (t + 1) * 3 * sz), i * 3 * sz));
+        const A = src.array, w = 3 * sz; let q = 0; for (const t of keepT) for (let i = t * w, e = i + w; i < e; i++) arr[q++] = A[i];
         g.setAttribute(a, new THREE.BufferAttribute(arr, sz));
       }
       g.computeBoundingSphere();
@@ -227,7 +231,7 @@
       const now = performance.now(), raw = last ? (now - last) / 1000 : 0; last = now;
       if (look.locked !== null || !(raw > 0) || raw > .5) return;
       look.samples.push(raw); look.clock += raw; look.dwell += raw;
-      if (look.samples.length < 45) return;
+      if (look.samples.length < 45 && !(look.samples.length >= 12 && look.dwell > 1.5 && raw > .05)) return; // a phone far behind is not left there for 45 slow frames
       const s = look.samples.sort((a, b) => a - b), p90 = s[Math.floor(s.length * .9)]; look.samples = [];
       if (p90 > .026 && look.level > 0 && look.dwell > 1.5) { set(look.level - (p90 > .06 ? 2 : 1)); look.fails++; look.hold = look.clock + Math.min(240, 20 * 2 ** look.fails); }
       else if (p90 < .0145 && look.level < top && look.dwell > 8 && look.clock > look.hold) set(look.level + 1);
@@ -246,5 +250,5 @@
     return look;
   }
 
-  window.FreeWalkLook = { attach, facades, relief, tile, clip, inside, LIGHTS, LEVELS, WIN, SHADOW_R };
+  window.FreeWalkLook = { attach, facades, relief, tile, tileSteps, clip, inside, LIGHTS, LEVELS, WIN, SHADOW_R };
 })();

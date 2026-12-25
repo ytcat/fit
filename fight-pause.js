@@ -20,6 +20,8 @@
       if (sign.hidden) sign.hidden = false;
     };
     requestAnimationFrame(tick);
+    // The phone switched to another app in the middle of a bout: it waits for the player's tap instead of going on without them.
+    document.addEventListener('visibilitychange', () => { const m = e.arena?.fightView?.match; if (document.hidden && e.targetMode === 'fight' && m && !m.result && e.isPlaying) { e.isPlaying = false; app.updatePlayBtnText?.(); } });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();
 })();

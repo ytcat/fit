@@ -21,6 +21,9 @@
  * Phones (follow-up): shapes are only built in background workers (two on 4+ cores, in priority order); the page never builds one
  * during play. Until a shape is ready a paw shows the nearest ready shape or a quick stand-in (the same anatomy in capsules and
  * ellipsoids, a few ms); a paw small on screen draws a low-detail version (~900 triangles, no claws) made in the same worker job.
+ * Baked shapes: tools/paws/build_paws.cjs runs this file once on a computer and stores every shape in assets/characters/paws/;
+ * the page downloads one small file per character (~330 KB) and unpacks a shape in ~1 ms. The workers (and, where a page may not
+ * start one, the page itself between frames) are only the way out when that file cannot be read.
  * Paws.debug counts worker builds, page builds (should stay empty in a browser) and geometry swaps. */
 (() => {
   const G = typeof self !== 'undefined' ? self : globalThis, T = G.THREE || null, WORKER = typeof WorkerGlobalScope !== 'undefined' && G instanceof WorkerGlobalScope;
@@ -507,9 +510,40 @@
    * (0.3-0.9 s per shape on a desktop, several seconds on a phone). Without Worker support (node tests) shapes are built right
    * here on demand, as before; if the worker fails to start in a browser, shapes are built here one at a time between frames. */
   const CACHE = new Map(), QUICK = new Map(), QUEUE = new Map(), PENDING = new Set(), FAILED = new Set(), keyOf = (species, shape, wraps) => species + '|' + shape + '|' + (wraps ? 'w' : 'b');
-  const SYNC = !SRC || typeof Worker === 'undefined', debug = { worker: 0, workerMs: 0, page: [], quick: 0, quickMs: 0, lod: 0, full: 0 }; // page: shapes built on the page [key, ms]; quick/lod/full: geometry swaps
+  // The baked shapes, one file per species with and without wraps (written out, so that page builds find them)
+  const PACK_FILES = ('assets/characters/paws/lion-bare.bin.gz assets/characters/paws/lion-wraps.bin.gz assets/characters/paws/bear-bare.bin.gz assets/characters/paws/bear-wraps.bin.gz ' +
+    'assets/characters/paws/rabbit-bare.bin.gz assets/characters/paws/rabbit-wraps.bin.gz assets/characters/paws/wolf-bare.bin.gz assets/characters/paws/wolf-wraps.bin.gz ' +
+    'assets/characters/paws/bulldog-bare.bin.gz assets/characters/paws/bulldog-wraps.bin.gz assets/characters/paws/otter-bare.bin.gz assets/characters/paws/otter-wraps.bin.gz ' +
+    'assets/characters/paws/doe-bare.bin.gz assets/characters/paws/doe-wraps.bin.gz assets/characters/paws/croc-bare.bin.gz assets/characters/paws/croc-wraps.bin.gz').split(' '), PACK_V = '20261225P1';
+  const PACKED = !!SRC && typeof location !== 'undefined' && typeof fetch === 'function' && typeof Response === 'function' && typeof DecompressionStream === 'function', PACKS = new Map();
+  const packKey = (species, wraps) => species + (wraps ? '-wraps' : '-bare');
+  const SYNC = !SRC || (typeof Worker === 'undefined' && !PACKED), debug = { baked: 0, worker: 0, workerMs: 0, page: [], quick: 0, quickMs: 0, lod: 0, full: 0 }; // page: shapes built on the page [key, ms]; quick/lod/full: geometry swaps
   const MAXW = Math.max(1, Math.min(2, ((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 2) - 2));
-  let workers = [], workerDead = SYNC, seq = 0, idleT = null;
+  let workers = [], workerDead = SYNC || typeof Worker === 'undefined', seq = 0, idleT = null;
+  /** The baked file of a species: { state: loading | ready | failed, wait: shapes asked for meanwhile }. */
+  function pack4(species, wraps) {
+    const key = packKey(species, wraps); let p = PACKS.get(key); if (p) return p;
+    p = { state: 'loading', wait: new Map(), buf: null, head: null }; PACKS.set(key, p);
+    fetch('./' + PACK_FILES.find(f => f.includes('/' + key + '.')) + '?v=' + PACK_V).then(r => { if (!r.ok) throw new Error('answered ' + r.status); return r.arrayBuffer(); })
+      .then(b => { const u = new Uint8Array(b); return u[0] === 0x1f && u[1] === 0x8b ? new Response(new Response(u).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; }) // a server may have unpacked it already
+      .then(b => {
+        const n = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)));
+        if (head.v !== 1 || head.species !== species || !!head.wraps !== !!wraps || ORDER.some(s => !head.shapes[s])) throw new Error('other version');
+        p.buf = b; p.start = 4 + n; p.head = head; p.state = 'ready'; p.wait.clear();
+      }).catch(x => { p.state = 'failed'; console.warn('paws: baked shapes of ' + key + ' not read, building them', x && x.message || x); for (const j of p.wait.values()) enqueue(j.species, j.shape, j.wraps, j.prio); p.wait.clear(); });
+    return p;
+  }
+  const readyPack = (species, wraps) => { const p = PACKED && PACKS.get(packKey(species, wraps)); return p && p.state === 'ready' ? p : null; };
+  /** One baked part as the flat arrays pack() makes (positions within 3 um, colours within 1/255 of the built ones). */
+  function unpack(p, shape, detail) {
+    const q = p.head.shapes[shape][detail], n = q.n, m = q.m, b = p.buf; let o = p.start + q.o;
+    const P = new Uint16Array(b, o, n * 3), N = new Int16Array(b, o += n * 6, n * 3), I = new Uint16Array(b, o += n * 6, m), step = n + (n & 1), B = new Uint8Array(b, o += m * 2, step * 6);
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), base = new Float32Array(n * 3), streak = new Float32Array(n * 3), coatW = new Float32Array(n), gloss = new Float32Array(n), idx = new Uint32Array(m);
+    for (let k = 0; k < 3; k++) { const lo = q.lo[k], s = (q.hi[k] - lo) / 65535; for (let i = 0, a = k * n, c = k * step; i < n; i++, a++, c++) { pos[i * 3 + k] = lo + P[a] * s; nor[i * 3 + k] = N[a] / 2047; const v = B[c] / 255; base[i * 3 + k] = v * v; streak[i * 3 + k] = B[step * 4 + i] / 170; } }
+    for (let i = 0; i < n; i++) { coatW[i] = B[step * 3 + i] / 255; gloss[i] = B[step * 5 + i] / 255; }
+    for (let i = 0, last = 0; i < m; i++) idx[i] = last = (last + I[i]) & 65535;
+    debug.baked++; return { pos, nor, base, coatW, streak, gloss, idx, nSkin: q.nSkin, claws: q.claws, stats: { ...q.stats, baked: true } };
+  }
   function spawn() {
     let w = null;
     try { w = new Worker(SRC); } catch (x) { return null; }
@@ -538,13 +572,20 @@
     }
   }
   const norm = (species, shape) => [LOOK[species] ? species : 'lion', SHAPES[shape] ? shape : 'fist'];
-  const isReady = (species, shape, wraps) => CACHE.has(keyOf(...norm(species, shape), wraps) + '|L');
+  const isReady = (species, shape, wraps) => { [species, shape] = norm(species, shape); return CACHE.has(keyOf(species, shape, wraps) + '|L') || !!readyPack(species, wraps); };
   /** Asks for a shape in the background (prio: 0 now .. 3 warm-up; a later ask with a lower number moves it up the queue).
    *  Returns true while it is on its way, false when it is ready, failed or there is no worker (node: built on demand). */
   function request(species, shape, wraps, prio = 2) {
     [species, shape] = norm(species, shape); const key = keyOf(species, shape, wraps);
     if (CACHE.has(key + '|L') || FAILED.has(key) || SYNC) return false;
-    if (PENDING.has(key)) return true;
+    if (PACKED) {
+      const p = pack4(species, wraps); if (p.state === 'ready') return false;
+      if (p.state === 'loading') { const j = p.wait.get(shape); if (j) j.prio = Math.min(j.prio, prio); else p.wait.set(shape, { species, shape, wraps: !!wraps, prio }); return true; }
+    }
+    return enqueue(species, shape, wraps, prio);
+  }
+  function enqueue(species, shape, wraps, prio) {
+    const key = keyOf(species, shape, wraps); if (PENDING.has(key)) return true;
     const j = QUEUE.get(key); if (j) j.prio = Math.min(j.prio, prio); else QUEUE.set(key, { key, species, shape, wraps: !!wraps, prio, seq: seq++ });
     pump(); return true;
   }
@@ -566,7 +607,8 @@
    *  never call this for a shape that is not ready). */
   function build(species, shape, side, o = {}) {
     [species, shape] = norm(species, shape); const wraps = !!o.wraps, key = keyOf(species, shape, wraps);
-    let L = CACHE.get(key + '|L'); if (!L) { const t0 = now(); L = buildLeft(species, shape, wraps); CACHE.set(key + '|L', L); if (!SYNC) debug.page.push([key, Math.round(now() - t0)]); }
+    let L = CACHE.get(key + '|L'); if (!L) { const p = readyPack(species, wraps); if (p) { L = unpack(p, shape, 'full'); L.lod = unpack(p, shape, 'lod'); return side === 'R' ? mirror(L) : L; } } // not kept: the geometry is
+    if (!L) { const t0 = now(); L = buildLeft(species, shape, wraps); CACHE.set(key + '|L', L); if (!SYNC) debug.page.push([key, Math.round(now() - t0)]); }
     if (side !== 'R') return L;
     let R = CACHE.get(key + '|R'); if (!R) { R = mirror(L); CACHE.set(key + '|R', R); } return R;
   }
@@ -584,7 +626,8 @@
     [species, shape] = norm(species, shape);
     const detail = o.detail === 'quick' || o.detail === 'lod' ? o.detail : 'full', key = species + '|' + shape + '|' + side + '|' + (o.wraps ? 'w' : 'b') + (detail === 'full' ? '' : '|' + detail), coatKey = key + '|' + coat.getHexString();
     let g = geoCache.get(coatKey); if (g) return g;
-    let d = detail === 'quick' ? quick(species, shape, side, o) : build(species, shape, side, o); if (detail === 'lod') d = d.lod || d;
+    const baked = detail !== 'quick' && !CACHE.has(keyOf(species, shape, o.wraps) + '|L') && readyPack(species, o.wraps);
+    let d = baked ? unpack(baked, shape, detail) : detail === 'quick' ? quick(species, shape, side, o) : build(species, shape, side, o); if (baked) { if (side === 'R') d = mirror(d); } else if (detail === 'lod') d = d.lod || d;
     let shared = geoCache.get(key);
     if (!shared) {
       const uv = new Float32Array(d.pos.length / 3 * 2); for (let i = 0; i < d.pos.length / 3; i++) { uv[i * 2] = (d.pos[i * 3] + d.pos[i * 3 + 2] * .8) * 2; uv[i * 2 + 1] = d.pos[i * 3 + 1] * 2; }
@@ -683,7 +726,7 @@
     for (const sh of ['relaxed', 'open', 'point', 'grip', 'fist']) request('bear', sh, false, 3);
   }, 2500));
 
-  const api = { attach, build, geometry, quick, warm, request, prefetch, isReady, shapeFor, speciesOf, coatOf, material, components, LOOK, SHAPES, GESTURE, BUDGET, LOD: { in: LOD_IN, out: LOD_OUT }, species: Object.keys(LOOK), shapes: ORDER.slice(), debug, _anatomy: anatomy, _field: fieldOf, _pending: () => PENDING.size + QUEUE.size, get worker() { return workers.length > 0; }, get sync() { return SYNC; } };
+  const api = { attach, build, geometry, quick, warm, request, prefetch, isReady, shapeFor, speciesOf, coatOf, material, components, LOOK, SHAPES, GESTURE, BUDGET, LOD: { in: LOD_IN, out: LOD_OUT }, species: Object.keys(LOOK), shapes: ORDER.slice(), debug, _anatomy: anatomy, _field: fieldOf, _pending: () => PENDING.size + QUEUE.size + [...PACKS.values()].filter(p => p.state === 'loading').length, get worker() { return workers.length > 0; }, get sync() { return SYNC; } };
   if (typeof window !== 'undefined') window.Paws = api;
   if (typeof module !== 'undefined') module.exports = api;
 })();

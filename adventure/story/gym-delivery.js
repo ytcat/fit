@@ -2,22 +2,22 @@
 (function (root) {
   'use strict';
   const copy = {
-    en: ['Bruno’s delivery', 'Open two cartons. Put matching gear on the shelf.', 'Carton', 'Match!', 'Not a pair.', 'All gear sorted.', 'Coins earned:', 'Continue', 'Leave', 'The result was not saved. Try again.', 'Save result', '3D could not start.'],
-    he: ['המשלוח של ברונו', 'פתחו שני קרטונים. שימו ציוד תואם על המדף.', 'קרטון', 'יש זוג!', 'זה לא זוג.', 'כל הציוד מסודר.', 'מטבעות שהרווחתם:', 'המשך', 'יציאה', 'התוצאה לא נשמרה. נסו שוב.', 'שמירת התוצאה', 'לא ניתן להפעיל את התצוגה התלת־ממדית.'],
-    ru: ['Доставка Бруно', 'Откройте две коробки. Сложите одинаковые вещи на полку.', 'Коробка', 'Пара!', 'Это разные вещи.', 'Всё снаряжение разложено.', 'Заработано монет:', 'Далее', 'Выйти', 'Результат не сохранён. Повторите.', 'Сохранить', 'Не удалось запустить трёхмерную сцену.']
+    en: ['Bruno’s delivery', 'Open two cartons. Put matching gear on the shelf.', 'Carton', 'Match!', 'Not a pair.', 'All gear sorted.', 'Coins earned:', 'Continue', 'Leave', 'The result was not saved. Try again.', 'Save result', '3D could not start.', 'Leave? You will start over.', 'Yes, leave'],
+    he: ['המשלוח של ברונו', 'פתחו שני קרטונים. שימו ציוד תואם על המדף.', 'קרטון', 'יש זוג!', 'זה לא זוג.', 'כל הציוד מסודר.', 'מטבעות שהרווחתם:', 'המשך', 'יציאה', 'התוצאה לא נשמרה. נסו שוב.', 'שמירת התוצאה', 'לא ניתן להפעיל את התצוגה התלת־ממדית.', 'לצאת? תתחילו מההתחלה.', 'כן, לצאת'],
+    ru: ['Доставка Бруно', 'Откройте две коробки. Сложите одинаковые вещи на полку.', 'Коробка', 'Пара!', 'Это разные вещи.', 'Всё снаряжение разложено.', 'Заработано монет:', 'Далее', 'Выйти', 'Результат не сохранён. Повторите.', 'Сохранить', 'Не удалось запустить трёхмерную сцену.', 'Выйти? Придётся начать заново.', 'Да, выйти']
   };
   let active = null;
   function open({ lang, onSave, onDone, devSkip, autoAdvance = false }) {
     if (active) return false;
     const T=root.THREE, words=copy[lang]||copy.en;
-    const [title,intro,cartonWord,matchWord,missWord,doneWord,wageWord,nextWord,leaveWord,saveError,saveWord,graphicsError]=words;
+    const [title,intro,cartonWord,matchWord,missWord,doneWord,wageWord,nextWord,leaveWord,saveError,saveWord,graphicsError,leaveAsk,leaveSure]=words;
     const el=(tag, cls, value='')=>{const n=document.createElement(tag);n.className=cls;n.textContent=value;return n;};
     const d=el('dialog','story-scene gym-delivery');d.dir='ltr';
     d.setAttribute('aria-label',title);
     const head=el('header','gym-delivery-head'), heading=el('h2','',title), leave=el('button','story-btn',leaveWord),
       instruction=el('p','gym-delivery-intro',intro), viewport=el('div','gym-delivery-viewport'),
       pads=el('div','gym-delivery-pads'), bottom=el('footer','gym-delivery-footer'),
-      count=el('span','gym-delivery-count','0 / '+(root.GymDeliveryCore?.COUNT||12)), status=el('span','gym-delivery-status'),
+      count=el('span','gym-delivery-count','0 / '+(root.GymDeliveryCore?.COUNT||6)), status=el('span','gym-delivery-status'),
       next=el('button','story-btn story-btn-main',nextWord);
     head.append(heading,leave);bottom.append(count,status,next);next.hidden=true;
     status.setAttribute('role','status');d.append(head,instruction,viewport,bottom);
@@ -212,7 +212,15 @@
       if(!silent)onDone?.(skip?{skipped:true}:{skipped:false,mission:{stars:saved.stars,pay:saved.pay},saved});
     }
     next.onclick=()=>saved?finish(false):save();
-    leave.onclick=()=>finish(!saved);d.oncancel=e=>{e.preventDefault();if(!advanceTimer)finish(!saved);};
+    // The shift is lost when he walks out: the first press asks, a second one within five seconds leaves.
+    let askedAt=-1e9, askTimer=0;
+    const askLeave=()=>{
+      if(saved){finish(false);return;}
+      const wait=performance.now()-askedAt;if(wait<350)return;if(wait<5000){finish(true);return;}
+      askedAt=performance.now();status.textContent=leaveAsk;leave.textContent=leaveSure;clearTimeout(askTimer);
+      askTimer=window.setTimeout(()=>{if(closed)return;leave.textContent=leaveWord;if(status.textContent===leaveAsk)status.textContent='';},5000);
+    };
+    leave.onclick=askLeave;d.oncancel=e=>{e.preventDefault();if(!advanceTimer)askLeave();};
     const skip=devSkip?.({allowed:()=>!busy&&!closed&&!saved,dispose:()=>finish(true,true)});if(skip){skip.classList.add('sf-dev-delivery');head.append(skip);}
     active=d;document.body.append(d);d.showModal();resize.observe(viewport);layout();return true;
   }

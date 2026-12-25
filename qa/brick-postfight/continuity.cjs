@@ -13,7 +13,7 @@ async function seed(rematch){
  for(const id of (rematch?[...A.dreamSteps.slice(0,-1)]:['dream_arrival'])){
   if(A.storyEvents.includes(id)){
    await action({adventure:'story',step:id,outcome:id==='first_brick'?'lost':'won'});
-   if(id==='first_brick')await action({adventure:'gym-delivery',pairs:12,play:1});
+   if(id==='first_brick')await action({adventure:'gym-delivery',pairs:6,play:1});
   }else{
    const m=A.missions.find(m=>m.id===id);
    await action({adventure:'mission',missionId:id,measured:{[m.metric]:m.thresholds[2]}});

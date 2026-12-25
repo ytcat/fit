@@ -365,6 +365,15 @@
       scene.append(art, profile);
       }
       scene.querySelector('.first-menu-adventure-back')?.remove();
+      scene.querySelector('.gotr-life-continue')?.remove();
+      if(page==='home'){ // one tap back to the place where the last session stopped
+        const origin=dialog;
+        window.GameLife?.menuButton?.(scene,async row=>{
+          const epoch=++entryEpoch, here=()=>dialog===origin&&view==='home'&&origin.open&&epoch===entryEpoch;
+          if(!await prepareEntry(origin,here,row)||!here())return false;
+          close();return true;
+        });
+      }
       const choices = make('nav', 'first-menu-choices');
       if(page==='adventure'){
         back.classList.add('first-menu-adventure-back');
@@ -427,6 +436,7 @@
     draw();
     document.body.append(dialog);
     dialog.showModal();
+    window.GameLife?.enter?.({ k: 'menu' }); // written at once: a page that dies in this very second must not throw him back into the game
     window.app?.audio?.releaseSceneSamples?.();
     syncMenuMotion();
     const art=dialog.querySelector('.first-menu-art');
@@ -448,7 +458,7 @@
       e.arena?.releaseInactiveDummy?.();
       e.isPlaying=false;e.lastRenderStamp=null;window.app.updatePlayBtnText?.();
       window.gotrBoot?.adventure?.(null);
-      show();
+      show();window.StoryCast?.trim?.(0); // phones: nobody of the story waits in memory behind the menu; the next film or bout builds them under its cover
     return true;
   }
   function options({walk=false,openDevMissions=null}={}) {
@@ -467,6 +477,9 @@
     });
     resume.dataset.option='resume';home.dataset.option='home';
     box.append(make('h2','',words.options),resume,home);
+    // The clue book is always one tap away from here, except while punches are thrown. Closing it comes back to this menu.
+    const match=e.targetMode==='fight'?e.arena?.fightView?.match:null, clueLabel=match&&!match.result?null:window.CaseBook?.label?.();
+    if(clueLabel){const book=menuRow(clueLabel,()=>window.CaseBook.open());book.dataset.option='clues';home.before(book);}
     if(walk&&typeof openDevMissions==='function'&&window.AdventureOldTown?.devMode?.()){
       const missions=menuRow(words.devMissions,()=>{if(leaving||!window.AdventureOldTown?.devMode?.())return;leaving=true;box.close();openDevMissions();});
       missions.dataset.option='dev-missions';box.append(missions);

@@ -70,8 +70,18 @@
   if(!referee){const ribs=[];for(let i=0;i<outline.length;i++){const [x,z]=outline[i],[x2,z2]=outline[(i+1)%outline.length];for(const t of [.25,.75]){const px=x+(x2-x)*t,pz=z+(z2-z)*t,len=Math.hypot(px,pz)||1;ribs.push([px+px/len*.0012,pz+pz/len*.0012]);}}
    const g=new THREE.BoxGeometry(.0035,.012,.0035),parts=ribs.map(([x,z])=>{const c=g.clone();c.translate(x,soleY(z)+.007,z);return c;});const pos=[],nor=[];for(const c of parts){const n=c.toNonIndexed();pos.push(...n.attributes.position.array);nor.push(...n.attributes.normal.array);}
    const tread=new THREE.BufferGeometry();tread.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));tread.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));mesh(foot,tread,rubber,'Sole tread ribs');}
+  for(const parent of [foot,...Object.values(styles),...Object.values(feet)])joinLines(parent);
   foot.userData.bootStyles={styles,feet};
   return ankle;
+ }
+ // Laces and stitches of one colour on the same part of the boot are one mesh: up to 22 draw calls less per boot, twice a frame.
+ function joinLines(parent){
+  const byMaterial=new Map();for(const n of parent.children)if(n.isMesh&&n.name==='Boot stitching and laces'){const list=byMaterial.get(n.material);if(list)list.push(n);else byMaterial.set(n.material,[n]);}
+  for(const list of byMaterial.values()){if(list.length<2)continue;
+   const g=new THREE.BufferGeometry(),index=[];let base=0;for(const n of list){for(const i of n.geometry.index.array)index.push(i+base);base+=n.geometry.attributes.position.count;}
+   for(const name of ['position','normal','uv']){const all=[];for(const n of list)all.push(...n.geometry.attributes[name].array);g.setAttribute(name,new THREE.Float32BufferAttribute(all,list[0].geometry.attributes[name].itemSize));}
+   g.setIndex(index);for(const n of list.slice(1))parent.remove(n);for(const n of list)n.geometry.dispose();list[0].geometry=g;
+  }
  }
  // Shop variants pick a construction; the save format (boots_<variant>) is unchanged.
  const designs={default:'classic',midnight:'mid',jade:'panel',sunrise:'classic'};

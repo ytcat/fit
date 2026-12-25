@@ -12,7 +12,7 @@ const {CareerStore}=require('../../career-progress.js'),A=require('../../adventu
   const data=new Map(), s=new CareerStore({getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)});
   await s.withWrite(()=>s.create('Disposable Fair homecoming'));
   for(const step of [...A.dreamSteps.slice(0,3),'clean_gym',...A.dreamSteps.slice(3,A.dreamSteps.indexOf('fair_back_gym'))]){
-   const m=A.missions.find(x=>x.id===step), req=step==='clean_gym'?{adventure:'gym-delivery',pairs:12,play:1}:m?{adventure:'mission',missionId:step,measured:{[m.metric]:m.thresholds[0]}}:{adventure:'story',step,...(step==='first_brick'?{outcome:'lost'}:['market_robber','docks_fight'].includes(step)?{outcome:'won'}:{})};
+   const m=A.missions.find(x=>x.id===step), req=step==='clean_gym'?{adventure:'gym-delivery',pairs:6,play:1}:m?{adventure:'mission',missionId:step,measured:{[m.metric]:m.thresholds[0]}}:{adventure:'story',step,...(step==='first_brick'?{outcome:'lost'}:['market_robber','docks_fight'].includes(step)?{outcome:'won'}:{})};
    const r=await s.actionAsync({type:'adventure',...req});assert.ok(r.ok,step+': '+r.error);
   }
   const id=s.current().id,x=158.93,z=-113.87,ry=Math.PI;

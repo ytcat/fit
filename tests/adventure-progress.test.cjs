@@ -10,16 +10,18 @@ const rec=(s,id,value)=>{const r=s.gameAction({type:'adventure',adventure:'missi
 const forged=(s,mutate)=>{const copy=JSON.parse(s.export());mutate(copy.data.profiles[0].game.adventure);return copy;};
 
 setChannel('live');
-// Data: 25 missions (16 in chapter 1: 9 older + 7 "The Dream" beats, GOTR-0078), 5 chapters, trilingual titles, boss entry levels.
-assert.equal(A.missions.length,25);assert.equal(A.chapters.length,5);
-assert.deepEqual(A.bosses.map(b=>b.entry),[5,12,20,30,40]);assert.deepEqual(A.bosses.map(b=>b.id),['brick','king_hyena','iron_bull','onyx','blaze']);
-assert.equal(A.missions.filter(m=>m.chapter===1).length,16);assert.equal(A.missions.filter(m=>m.chapter===2).length,9);
+// Data: 27 missions (16 in chapter 1: 9 older + 7 "The Dream" beats, GOTR-0078; 11 in chapter 2), 5 chapters, trilingual titles, boss entry levels.
+assert.equal(A.missions.length,27);assert.equal(A.chapters.length,5);
+assert.deepEqual(A.bosses.map(b=>b.entry),[5,5,20,30,40]);assert.deepEqual(A.bosses.map(b=>b.id),['brick','king_hyena','iron_bull','onyx','blaze']);
+assert.equal(A.missions.filter(m=>m.chapter===1).length,16);assert.equal(A.missions.filter(m=>m.chapter===2).length,11);
 for(const m of A.missions){assert.ok(['training','help','funny','event'].includes(m.type),m.id);assert.ok(m.titles.en&&m.titles.he&&m.titles.ru,m.id);assert.ok(A.metrics[m.metric],m.id);assert.equal(m.thresholds.length,3);assert.equal(!!m.stat,m.type==='training',m.id);
  const lower=A.metrics[m.metric].lower;assert.ok(m.thresholds.every((t,i)=>i===0||(lower?t<m.thresholds[i-1]:t>m.thresholds[i-1])),m.id+' thresholds ordered');}
 
 // Stars: thresholds, lower-is-better metrics, best result kept, replay.
 assert.equal(A.starsFor('one_two_mitts',7),0);assert.equal(A.starsFor('one_two_mitts',8),1);assert.equal(A.starsFor('one_two_mitts',14),2);assert.equal(A.starsFor('one_two_mitts',99),3);
-assert.equal(A.starsFor('clean_hands',5),0);assert.equal(A.starsFor('clean_hands',4),1);assert.equal(A.starsFor('clean_hands',0),3);
+assert.equal(A.starsFor('clean_hands',11),0);assert.equal(A.starsFor('clean_hands',10),1);assert.equal(A.starsFor('clean_hands',5),2);
+// Scales that were made easier: results saved under the old ones (clean_hands 4/2/0, whistle_chase 40, nico_name 9) still open.
+for(const [id,value,stars] of [['clean_hands',4,1],['clean_hands',3,1],['clean_hands',2,2],['clean_hands',0,3],['whistle_chase',40,1],['whistle_chase',31,1],['whistle_chase',30,2],['nico_name',9,1],['nico_name',6,1],['nico_name',5,2]]){const a=A.fresh();a.missions[id]={stars,value,plays:1};assert.doesNotThrow(()=>A.validate(a),id+' '+value);}assert.equal(A.starsFor('clean_hands',0),3);
 const s=new CareerStore(memory());s.create('Hero');let g=s.game();
 assert.equal(A.level(g),0);assert.equal(A.stars(g),0);assert.deepEqual(A.statPoints(g),{power:1,speed:1,stamina:1});
 let r=rec(s,'one_two_mitts',{cleanHits:10});assert.equal(r.stars,1);assert.equal(r.newStars,1);
@@ -48,13 +50,13 @@ let gd=d.game();assert.equal(A.stars(gd),30);
 assert.deepEqual(A.statPoints(gd),{power:3,speed:2,stamina:2});assert.equal(A.level(gd),14,'30 stars/3 + (3+2+2-3) = 14');
 // Boss gate / chance.
 setChannel('live');
-const bossCases=[['brick',5],['king_hyena',12],['iron_bull',20],['onyx',30],['blaze',40]];
+const bossCases=[['brick',5],['king_hyena',8],['iron_bull',20],['onyx',30],['blaze',40]];
 assert.equal(A.canChallenge(gd,'king_hyena'),true);assert.equal(A.canChallenge(gd,'iron_bull'),false);assert.equal(A.canChallenge(gd,'brick'),true);
 assert.equal(A.canChallenge(s.game(),'brick'),false,'level 3 < 5');
 let prev=-1;for(let lv=0;lv<=60;lv++){const c=A.chanceVs(lv,12);assert.ok(c>=prev,'chance monotonic at '+lv);assert.ok(c>=5&&c<=85);prev=c;}
 assert.equal(A.chanceVs(12,12),50);assert.equal(A.chanceVs(17,12),85);assert.equal(A.chanceVs(40,12),85,'edge capped at +5 levels');assert.ok(A.chanceVs(7,12)<50);
-assert.equal(A.chance(gd,'king_hyena'),A.chanceVs(14,12));assert.ok(A.chance(gd,'king_hyena')>A.chance(gd,'iron_bull'));
-assert.deepEqual(A.bossEdge(gd,'king_hyena'),{levels:2,reaction:1.06,damage:.94});assert.equal(A.bossEdge(gd,'iron_bull').levels,0);
+assert.equal(A.chance(gd,'king_hyena'),A.chanceVs(14,8));assert.ok(A.chance(gd,'king_hyena')>A.chance(gd,'iron_bull'));
+assert.deepEqual(A.bossEdge(gd,'king_hyena'),{levels:5,reaction:1.15,damage:.85});assert.equal(A.bossEdge(gd,'iron_bull').levels,0);
 // Boss records: live build needs the level and the earlier chapter; losing costs nothing.
 const live=new CareerStore(memory());live.create('Live');
 assert.equal(live.gameAction({type:'adventure',adventure:'boss',bossId:'brick',won:true}).ok,false);
@@ -108,6 +110,6 @@ setChannel('dev');
  assert.equal(new CareerStore(Object.assign(memory(),{})).locked,false);const copy=JSON.parse(f.export());const again=new CareerStore(memory());again.import(JSON.stringify(copy));assert.equal(again.game().adventure.bosses.blaze.wins,1);
  assert.equal(A.summary(f.game()).chapters.every(c=>c.open&&c.canChallenge),true);}
 setChannel('live');
-{const f=new CareerStore(memory());f.create('Live2');const sum=A.summary(f.game());assert.equal(sum.free,false);assert.deepEqual(sum.chapters.map(c=>c.open),[true,false,false,false,false]);assert.equal(sum.maxStars,75);}
+{const f=new CareerStore(memory());f.create('Live2');const sum=A.summary(f.game());assert.equal(sum.free,false);assert.deepEqual(sum.chapters.map(c=>c.open),[true,false,false,false,false]);assert.equal(sum.maxStars,81);}
 setChannel(undefined);
 console.log('adventure-progress tests passed');

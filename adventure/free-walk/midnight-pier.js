@@ -33,7 +33,18 @@
     }
     const inv = new T.Matrix4(), mat = new T.Matrix4(), mixer = new T.AnimationMixer(wheel);
     mixer.clipAction(bake.animations[0]).play();
-    const update = t => {
+    // On foot the wheel is usually out of sight (behind the player, or past the haze) and still cost ~40,000 triangles, 17
+    // instance uploads and 400 matrices a frame. Near it (its shadow may fall into view) it always turns.
+    const box = new T.Box3(), ball = new T.Sphere(), view = new T.Frustum(), screen = new T.Matrix4();
+    const seen = camera => {
+      if (!camera?.isPerspectiveCamera) return true;
+      if (box.isEmpty()) { group.updateWorldMatrix(true, true); box.setFromObject(wheel).getBoundingSphere(ball); ball.radius *= 1.1; }
+      const away = camera.position.distanceTo(ball.center) - ball.radius;
+      if (away < 60) return true; if (away > camera.far) return false;
+      return view.setFromProjectionMatrix(screen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsSphere(ball);
+    };
+    const update = (t, camera) => {
+      if (!(group.visible = seen(camera))) return;
       mixer.setTime(t);
       group.updateMatrixWorld(true); inv.copy(group.matrixWorld).invert();
       for (const { obj, parts } of rigs) {

@@ -12,7 +12,7 @@ function mk(tag,name,textContent){return {id:name,tag,textContent,children:[],da
 const stage=mk('div','stage');
 const app={engine:{stage,career:{get active(){return lastSession?{id:'bag'}:null;},finish(){lastSession=false;finishes++;}}}};
 const doc={getElementById:id=>stage.children.find(el=>el.id===id),body:{classList:{add(){}}}};
-const tick=vm.runInNewContext(ui+loop+'\ntickRun',{run,window:{app,CallCore},document:doc,mk,placeStrip(){},paintStrip(){score=run.value;},setTimeout:(fn,dt)=>timers.push({fn,dt}),L:(...xs)=>xs[0],T:x=>x,term:x=>x,CALL_WORD:{jab:'Jab',uppercut:'Uppercut'},lang:()=> 'en',fill:(x,p)=>x.replace(/\{(\w+)\}/g,(_,k)=>p[k])});
+const tick=vm.runInNewContext(ui+loop+'\ntickRun',{run,window:{app,CallCore},document:doc,mk,placeStrip(){},hintPad(){},paintStrip(){score=run.value;},setTimeout:(fn,dt)=>timers.push({fn,dt}),L:(...xs)=>xs[0],T:x=>x,term:x=>x,CALL_WORD:{jab:'Jab',uppercut:'Uppercut'},lang:()=> 'en',fill:(x,p)=>x.replace(/\{(\w+)\}/g,(_,k)=>p[k])});
 caller.value=25;caller.deck=[['uppercut'],['jab']];caller.step(.1);
 tick({},.02);
 assert.equal(caller.input('uppercut'),'hit');

@@ -81,6 +81,7 @@
       e.texture = browser ? new THREE.TextureLoader().load(url(who), t => {
         if (textures.get(who) !== entry) { t.dispose(); t.image = null; return; }
         entry.ready = true;
+        if (window.GpuOnly?.small()) window.GpuOnly.file(t, url(who)); // 6 MB a person decoded; the uploaded copy is enough
         for (const fn of entry.listeners) fn();
         entry.listeners.clear();
       }, undefined, () => entry.listeners.clear()) : new THREE.Texture();

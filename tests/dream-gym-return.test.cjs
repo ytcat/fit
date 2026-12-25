@@ -190,6 +190,7 @@ const server = http.createServer((req,res) => {
       const mode = step === 'bag_drill' ? 'bag_duo' : 'pads', game = mode === 'bag_duo';
       const assertHandoff = async (n,skipped) => {
         try {
+          if (!game) { const go = page.locator('#sfBeat .sf-beat-main'); await go.waitFor({ state: 'visible', timeout: 90000 }); assert.equal(await page.evaluate(() => window.__gymTraining.length), n - 1, 'the card waits for the player'); await go.tap(); }
           await page.waitForFunction(([n,game]) => window.__gymEnds.length >= n && window.__gymTraining.length >= n && !DreamScenes.playing && (game ? StoryScenes.playing === 'bag_duo' && !!document.querySelector('dialog.story-scene[data-game="bag_duo"][open]') : !!app.engine.career.active),[n,game],{timeout:90000});
         } catch (failure) {
           const state = await page.evaluate(() => ({scene:DreamScenes.playing,t:DreamScenes.debug?.t,ack:DreamScenes.debug?.ack,phase:DreamScenes.debug?.phase,ends:window.__gymEnds,training:window.__gymTraining,active:app.engine.career.active?.mode,mode:app.engine.targetMode}));

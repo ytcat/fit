@@ -22,7 +22,7 @@
      function recover(id){
       try{var raw=sessionStorage.getItem(H);sessionStorage.removeItem(H);if(!raw||!id||sessionStorage.getItem(A)!==id)return null;
        var nav=performance.getEntriesByType('navigation')[0],v=JSON.parse(raw),age=Date.now()-v.at;
-       return (document.wasDiscarded||nav&&/^(reload|back_forward)$/.test(nav.type))&&v.id===id&&age>=0&&age<600000&&/^(map|film|arrival|brick|brick-rematch|first-brick-start|market|market-entry|otto-entry|docks-entry|advanced-entry|bag-entry|bag|prep|fair|fair-home)$/.test(v.kind)?v.kind:null;
+       return (document.wasDiscarded||window.GameLife&&window.GameLife.returned||nav&&/^(reload|back_forward)$/.test(nav.type))&&v.id===id&&age>=0&&age<600000&&/^(map|film|arrival|brick|brick-rematch|first-brick-start|market|market-entry|otto-entry|docks-entry|advanced-entry|bag-entry|bag|prep|fair|fair-home)$/.test(v.kind)?v.kind:null;
       }catch(e){return null;}
      }
      function adventure(id){try{if(id===null){sessionStorage.removeItem(A);checkpoint(null);}else if(id)sessionStorage.setItem(A,id);return sessionStorage.getItem(A);}catch(e){return null;}}
@@ -41,6 +41,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; img-src 'self' blob: data:; media-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'" />
   <link rel="stylesheet" href="./loading-gloves.css?v=20261201CH1Film">
+  <script src="./game-life.js?v=20261225M3"></script>
   <script src="./loading-gloves.js?v=20261201CH1Film"></script>
   <meta name="theme-color" content="#090c11" />
   <title>Glory of the Ring — Boxing Gym</title>
@@ -52,69 +53,73 @@
   <script src="./workout-experience.js?v=1" defer></script>
   <script src="./practice-layout.js?v=20261130rd205" defer></script>
   <script src="./assets/vendor/three.min.js"></script>
-  <script src="./assets/vendor/GLTFLoader.js"></script>
-  <script src="./render-look.js?v=20261122rl1"></script>
+  <script src="./assets/vendor/GLTFLoader.js?v=20261225M3"></script>
+  <script src="./slices.js?v=20261225M3"></script>
+  <script src="./surface-pack.js?v=20261225M3"></script>
+  <script src="./geometry-speed.js?v=20261225M3"></script>
+  <script src="./render-look.js?v=20261225M3"></script>
 
   <script src="./boxing-routines.js?v=2026111105"></script>
   <script src="./boxing-input.js?v=2026112296"></script>
-  <script src="./avatar-anatomy.js?v=2026111114"></script>
-  <script src="./avatar-detail.js?v=20261125af1"></script>
-  <script src="./avatar-shoulder.js?v=2026110504"></script>
-  <script src="./boxing-footwear.js?v=20261129deliverywear"></script>
+  <script src="./avatar-anatomy.js?v=20261225M3"></script>
+  <script src="./avatar-detail.js?v=20261225M3"></script>
+  <script src="./avatar-shoulder.js?v=20261225M3"></script>
+  <script src="./boxing-footwear.js?v=20261225M3"></script>
   <script src="./padding-deformation.js?v=2026110703"></script>
+  <script src="./lean-draw.js?v=20261225M3"></script>
   <script src="./boxing-pose.js?v=2026110720"></script>
-  <script src="./boxing-coach-v2.js?v=20261214PATCH22243"></script>
+  <script src="./boxing-coach-v2.js?v=20261225M3"></script>
   <script src="./contact-response.js?v=2026110406"></script>
-  <script src="./gym-details.js?v=20261123lang"></script>
-  <script src="./training-arena.js?v=20261224DEV22255"></script>
+  <script src="./gym-details.js?v=20261225M3"></script>
+  <script src="./training-arena.js?v=20261225M3"></script>
   <script src="./boxing-fight.js?v=20261224DEV22255"></script>
-  <script src="./fight-referee.js?v=20261213PATCHREF1"></script>
-  <script src="./fight-arena.js?v=20261224DEV22255"></script>
-  <script src="./fight-corner.js?v=20261217DEV22246"></script>
+  <script src="./fight-referee.js?v=20261225M3"></script>
+  <script src="./fight-arena.js?v=20261225M3"></script>
+  <script src="./fight-corner.js?v=20261225M3"></script>
   <script src="./training-gear.js?v=2026110801"></script>
   <script src="./career-drills.js?v=20261210CONTROLREVIEW"></script>
   <script src="./game-world.js?v=2026111112"></script>
   <script src="./fight-iq.js?v=2026110801"></script>
-  <script src="./adventure/story/gym-delivery-core.js?v=20261129stockroom12"></script>
+  <script src="./adventure/story/gym-delivery-core.js?v=20261225M3"></script>
   <script src="./game-accessories.js?v=20261129stockroom12"></script>
   <script src="./game-venues.js?v=2026111401"></script>
   <script src="./dock-workers.js?v=20261207DOCKCREW"></script>
-  <script src="./dock-crew.js?v=20261211CH1INTEGRATED1"></script>
-  <script src="./town-crew.js?v=20261211CH1INTEGRATED1"></script>
+  <script src="./dock-crew.js?v=20261225M3"></script>
+  <script src="./town-crew.js?v=20261225M3"></script>
   <script src="./arena-sets.js?v=20261211DEV22237"></script>
   <script src="./ringless-venues.js?v=20261213ROURKEHANDOFF"></script>
   <script src="./game-tournament.js?v=2026111112"></script>
   <script src="./academy-lesson.js?v=2026111011"></script>
-  <script src="./adventure-progress.js?v=20261201CH1Film"></script>
+  <script src="./adventure-progress.js?v=20261225M3"></script>
   <script src="./adventure/fair-maze-domain.js?v=20261130TinDuck2140"></script>
   <script src="./adventure/fair-arcade-domain.js?v=20261130TinDuck2140"></script>
-  <script src="./game-domain.js?v=20261201CH1Film"></script>
-  <script src="./career-progress.js?v=20261201DevMissionTools3"></script>
-  <script src="./game-presentation.js?v=20261130rd205"></script>
+  <script src="./game-domain.js?v=20261225M3"></script>
+  <script src="./career-progress.js?v=20261225M3"></script>
+  <script src="./game-presentation.js?v=20261225M3"></script>
   <script src="./approved-fight-audio.js?v=20261206FANGAUDIO22232"></script>
   <script src="./fight-ui.js?v=20261222DEV22250" defer></script>
   <script src="./training-controls.js?v=20261224DEV22255" defer></script>
   <script src="./character-roster.js?v=2026110607"></script>
-  <script src="./glossary.js?v=20261123lang"></script>
+  <script src="./glossary.js?v=20261225M3"></script>
   <script src="./ring-camera.js?v=2026111013"></script>
   <script src="./camera-director.js?v=20261211DEV22237BOOK"></script>
   <script src="./occlusion-guard.js?v=2026111302"></script>
-  <script src="./club-world.js?v=20261123lang"></script>
+  <script src="./club-world.js?v=20261225M3"></script>
   <link rel="stylesheet" href="./club-interface.css?v=20261124lang" />
   <script src="./version.js?v=20261224DEV22255"></script>
   <script src="./club-interface.js?v=20261218DEV22248" defer></script>
   <link rel="stylesheet" href="./ringfighter-controls.css?v=2026111012" />
   <script src="./ringfighter-controls.js?v=20261213TRAINMANUAL1" defer></script>
   <script src="./burst-ui.js?v=20261224DEV22255" defer></script>
-  <script src="./fight-pause.js?v=20261123lang" defer></script>
+  <script src="./fight-pause.js?v=20261225M3" defer></script>
   <link rel="stylesheet" href="./career-interface.css?v=20261123lang">
-  <script src="./career-interface.js?v=20261224DEV22255" defer></script>
+  <script src="./career-interface.js?v=20261225M3" defer></script>
   <script src="./fight-presentation.js?v=20261201FairBrickRun1" defer></script>
   <link rel="stylesheet" href="./ringside-layout.css?v=20261123lang">
   <script src="./ringside-layout.js?v=20261123lang" defer></script>
   <link rel="stylesheet" href="./game-shell.css?v=20261123lang">
   <link rel="stylesheet" href="./adventure/adventure.css?v=20261203ATLAS2224B">
-  <link rel="stylesheet" href="./adventure/oldtown.css?v=20261224DEV22255">
+  <link rel="stylesheet" href="./adventure/oldtown.css?v=20261225M3">
   <link rel="stylesheet" href="./design-system.css?v=20261123lang">
   <link rel="stylesheet" href="./shop.css?v=20261130rd205">
   <link rel="stylesheet" href="./fight-hud.css?v=20261123lang">
@@ -128,15 +133,15 @@
   <link rel="stylesheet" href="./camera.css?v=2026111013">
   <link rel="stylesheet" href="./burst.css?v=20261210TACTILE5">
   <link rel="stylesheet" href="./player-first.css?v=20261123lang">
-  <link rel="stylesheet" href="./fighter-pad.css?v=20261215DEV22244">
+  <link rel="stylesheet" href="./fighter-pad.css?v=20261225M3">
   <link rel="stylesheet" href="./finisher-ui.css?v=20261224DEV22255">
   <link rel="stylesheet" href="./sunday-punch.css?v=2026112401">
   <link rel="stylesheet" href="./fighter-stats.css?v=2026111122">
   <script src="./academy-stage.js?v=20261130rd205" defer></script>
-  <script src="./fighter-pad.js?v=20261224DEV22255" defer></script>
+  <script src="./fighter-pad.js?v=20261225M3" defer></script>
   <link rel="stylesheet" href="./power-meter.css?v=2026111112">
   <script src="./power-meter.js?v=20261222DEV22250" defer></script>
-  <link rel="stylesheet" href="./stage-hud.css?v=20261224DEV22255">
+  <link rel="stylesheet" href="./stage-hud.css?v=20261225M3">
   <script src="./impact-fx.js?v=2026112210" defer></script>
   <script src="./super-punch-film.js?v=20261211CH1INTEGRATED1" defer></script>
   <script src="./finisher-ui.js?v=20261224DEV22255" defer></script>
@@ -145,64 +150,75 @@
   <script src="./game-resume-ui.js?v=2026111112" defer></script>
   <script src="./game-venues-ui.js?v=2026110905" defer></script>
   <script src="./fighter-stats.js?v=20261123lang" defer></script>
-  <script src="./adventure/portraits.js?v=20261125hz" defer></script>
-  <script src="./adventure/story.js?v=20261211INTRODRILL1" defer></script>
-  <link rel="stylesheet" href="./adventure/story/story.css?v=20261211INTRODRILL1">
-  <link rel="stylesheet" href="./adventure/free-walk/free-walk.css?v=20261211DEV22237BOOK">
+  <script src="./adventure/portraits.js?v=20261225M3" defer></script>
+  <script src="./adventure/story.js?v=20261225M3" defer></script>
+  <link rel="stylesheet" href="./adventure/story/story.css?v=20261225M3">
+  <link rel="stylesheet" href="./adventure/free-walk/free-walk.css?v=20261225M3">
   <link rel="stylesheet" href="./adventure/free-walk/fair-boxing-game.css?v=20261203FAIR2226">
   <link rel="stylesheet" href="./adventure/free-walk/fair-duck-game.css?v=20261203FAIR2220">
   <link rel="stylesheet" href="./adventure/free-walk/fair-striker-game.css?v=20261203FAIR2226">
   <link rel="stylesheet" href="./adventure/free-walk/fair-basket-game.css?v=20261203BUSBASKET2225">
   <link rel="stylesheet" href="./adventure/story/dream.css?v=20261210FILMREC6">
-  <script src="./adventure/story/call-core.js?v=20261224DEV22255" defer></script>
-  <script src="./adventure/story/trials-core.js?v=20261124m1" defer></script>
+  <link rel="stylesheet" href="./adventure/league.css?v=20261225M3">
+  <link rel="stylesheet" href="./adventure/casebook.css?v=20261225M3">
+  <link rel="stylesheet" href="./adventure/clue-journal.css?v=20261225M3">
+  <script src="./adventure/story/call-core.js?v=20261225M3" defer></script>
+  <script src="./adventure/story/trials-core.js?v=20261225M3" defer></script>
   <script src="./adventure/story/story-core.js?v=20261124m1" defer></script>
-  <script src="./adventure/story/story-sets.js?v=20261213FAIRWALL1" defer></script>
-  <script src="./adventure/story/story-scenes.js?v=20261211DEV22237BOOK" defer></script>
-  <script src="./adventure/story/dream-core.js?v=20261214QAMARKET1" defer></script>
+  <script src="./adventure/story/story-sets.js?v=20261225M3" defer></script>
+  <script src="./adventure/story/story-scenes.js?v=20261225M3" defer></script>
+  <script src="./adventure/story/dream-core.js?v=20261225M3" defer></script>
   <script src="./adventure/story/overnight-core.js?v=20261201ChapterOne" defer></script>
   <script src="./adventure/story/market-core.js?v=20261214QAMARKET1" defer></script>
-  <script src="./adventure/story/paws.js?v=20261122pp2" defer></script>
+  <script src="./adventure/story/paws.js?v=20261225M3" defer></script>
   <script src="./adventure/story/brick-athlete.js?v=20261202athlete1" defer></script>
-  <script src="./adventure/story/story-cast.js?v=20261201FairBrickRun1" defer></script>
-  <script src="./adventure/story/cast-market.js?v=20261215MARKETRECOVERY2" defer></script>
-  <script src="./adventure/story/cast-model.js?v=20261214QAMARKET1" defer></script>
+  <script src="./adventure/story/story-cast.js?v=20261225M3" defer></script>
+  <script src="./adventure/story/cast-market.js?v=20261225M3" defer></script>
+  <script src="./adventure/story/cast-model.js?v=20261225M3" defer></script>
   <script src="./adventure/story/hazel-model.js?v=20261214QAMARKET1" defer></script>
-  <script src="./adventure/story/fang-model.js?v=20261214QAMARKET1" defer></script>
-  <script src="./adventure/story/cast-docks.js?v=20261215MARKETRECOVERY2" defer></script>
-  <script src="./adventure/story/street-wear.js?v=20261212STREETDEMAND" defer></script>
-  <script src="./adventure/story/dream-pose.js?v=20261206CITYAUDIO22230" defer></script>
+  <script src="./adventure/story/fang-model.js?v=20261225M3" defer></script>
+  <script src="./adventure/story/cast-docks.js?v=20261225M3" defer></script>
+  <script src="./adventure/league-form.js?v=20261225M3" defer></script>
+  <script src="./adventure/casebook.js?v=20261225M3" defer></script>
+  <script src="./adventure/story-curtain.js?v=20261225M3" defer></script>
+  <script src="./adventure/clue-journal.js?v=20261225M3" defer></script>
+  <script src="./adventure/league.js?v=20261225M3" defer></script>
+  <script src="./adventure/story/cast-league.js?v=20261225M3" defer></script>
+  <script src="./adventure/story/street-wear.js?v=20261225M3" defer></script>
+  <script src="./adventure/story/dream-pose.js?v=20261225M3" defer></script>
   <script src="./adventure/story/bag-break-core.js?v=2026111318" defer></script>
   <script src="./adventure/story/gym-return-core.js?v=20261203STABILITY2223" defer></script>
   <script src="./adventure/story/docks-core.js?v=20261211CH1INTEGRATED1" defer></script>
+  <script src="./adventure/story/league-core.js?v=20261225M3" defer></script>
   <script src="./adventure/story/bag-break.js?v=20261211DEV22237BOOK" defer></script>
   <script src="./adventure/story/city-trees.js?v=20261130StreetPass212" defer></script>
   <script src="./adventure/story/opening-bus.js?v=20261205EASTQUAY22222" defer></script>
-  <script src="./adventure/story/city-assets.js?v=20261130rd205" defer></script>
-  <script src="./adventure/kai-campaign.js?v=20261201CH1Film" defer></script>
+  <script src="./adventure/story/city-assets.js?v=20261225M3" defer></script>
+  <script src="./adventure/kai-campaign.js?v=20261225M3" defer></script>
   <script src="./adventure/story/dream-sets.js?v=20261211CH1INTEGRATED1" defer></script>
   <script src="./adventure/story/market-sets.js?v=20261214QAMARKET1" defer></script>
   <script src="./adventure/story/docks-sets.js?v=20261211CH1INTEGRATED1" defer></script>
+  <script src="./adventure/story/league-stage.js?v=20261225M3" defer></script>
   <script src="./adventure/story/dog-walker.js?v=20261130rd205" defer></script>
   <script src="./adventure/story/street-life.js?v=20261211CH1INTEGRATED1" defer></script>
   <script src="./adventure/story/street-walk.js?v=20261125sw1" defer></script>
-  <script src="./adventure/story/otto-civilian.js?v=otto492e63-lang" defer></script>
+  <script src="./adventure/story/otto-civilian.js?v=20261225M3" defer></script>
   <script src="./adventure/story/overnight-sets.js?v=20261201ChapterOne" defer></script>
   <script src="./assets/vendor/meshopt-decoder.js?v=024" defer></script>
   <script src="./adventure/story/rourke-docks-visual.js?v=20261204R" defer></script>
-  <script src="./adventure/story/dream-scenes.js?v=20261215MARKETRECOVERY2" defer></script>
+  <script src="./adventure/story/dream-scenes.js?v=20261225M3" defer></script>
   <script src="./adventure/story/gym-fight.js?v=20261201CH1Film" defer></script>
   <script src="./adventure/story/mop-core.js?v=20261122night" defer></script>
-  <script src="./adventure/story/gym-delivery-art.js?v=20261129lockertrim" defer></script>
-  <script src="./adventure/story/gym-delivery.js?v=20261206FLOW22231" defer></script>
+  <script src="./adventure/story/gym-delivery-art.js?v=20261225M3" defer></script>
+  <script src="./adventure/story/gym-delivery.js?v=20261225M3" defer></script>
   <script src="./adventure/story/mop-game.js?v=20261206grip" defer></script>
-  <script src="./adventure/story-flow.js?v=20261212BRUNODELIVERY22240" defer></script>
-  <script src="./adventure/story/rourke-combat-visual.js?v=20261211CH1INTEGRATED1" defer></script>
-  <script src="./adventure/oldtown.js?v=20261224DEV22255" defer></script>
-  <script src="./adventure/free-walk/free-walk-core.js?v=20261211CH1INTEGRATED1" defer></script>
-  <script src="./adventure/free-walk/free-walk-look.js?v=20261202VISUAL2204" defer></script>
-  <script src="./adventure/free-walk/city-storefronts.js?v=20261211CH1INTEGRATED1" defer></script>
-  <script src="./adventure/free-walk/midnight-pier.js?v=20261127city1" defer></script>
+  <script src="./adventure/story-flow.js?v=20261225M3" defer></script>
+  <script src="./adventure/story/rourke-combat-visual.js?v=20261225M3" defer></script>
+  <script src="./adventure/oldtown.js?v=20261225M3" defer></script>
+  <script src="./adventure/free-walk/free-walk-core.js?v=20261225M3" defer></script>
+  <script src="./adventure/free-walk/free-walk-look.js?v=20261225M3" defer></script>
+  <script src="./adventure/free-walk/city-storefronts.js?v=20261225M3" defer></script>
+  <script src="./adventure/free-walk/midnight-pier.js?v=20261225M3" defer></script>
   <script src="./assets/street/city-review/container-liveries/container-liveries.js?v=20261127lod1" defer></script>
   <script src="./adventure/free-walk/container-detail.js?v=20261201HarborPolish1" defer></script>
   <script src="./adventure/free-walk/harbor-detail.js?v=20261127harbor1" defer></script>
@@ -210,29 +226,29 @@
   <script src="./adventure/free-walk/bookshop-detail.js?v=20261127iphone3" defer></script>
   <script src="./adventure/free-walk/venue-attendants.js?v=20261211CH1INTEGRATED1" defer></script>
   <script src="./adventure/free-walk/fair-families.js?v=20261211CH1INTEGRATED1" defer></script>
-  <script src="./adventure/free-walk/free-walk-sets.js?v=20261218DEV22248" defer></script>
+  <script src="./adventure/free-walk/free-walk-sets.js?v=20261225M3" defer></script>
   <script src="./adventure/free-walk/free-walk-bus.js?v=20261129bus1" defer></script>
-  <script src="./adventure/free-walk/street-bins.js?v=20261130StreetPass212" defer></script>
+  <script src="./adventure/free-walk/street-bins.js?v=20261225M3" defer></script>
   <script src="./adventure/free-walk/shore-angler.js?v=20261201ShoreAngler1" defer></script>
-  <script src="./adventure/free-walk/free-walk-town.js?v=20261218DEV22248" defer></script>
+  <script src="./adventure/free-walk/free-walk-town.js?v=20261225M3" defer></script>
   <script src="./adventure/free-walk/free-walk-nav.js?v=20261203DEVTOOLS2224" defer></script>
-  <script src="./adventure/free-walk/fair-maze.js?v=20261130cityArt209" defer></script>
+  <script src="./adventure/free-walk/fair-maze.js?v=20261225M3" defer></script>
   <script src="./adventure/free-walk/fair-boxing-game.js?v=20261203FAIR2226" defer></script>
   <script src="./adventure/free-walk/fair-basket-game.js?v=20261203BUSBASKET2225" defer></script>
   <script src="./adventure/free-walk/fair-striker-game.js?v=20261203FAIR2226" defer></script>
   <script src="./adventure/free-walk/fair-duck-game.js?v=20261218DEV22248" defer></script>
   <script src="./adventure/free-walk/fair-arcade-entry.js?v=20261203FAIR2226" defer></script>
   <script src="./adventure/free-walk/city-ambience.js?v=20261206CITYAUDIO22230" defer></script>
-  <script src="./adventure/free-walk/city-mystery.js?v=20261222DEV22250" defer></script>
-  <script src="./adventure/free-walk/free-walk.js?v=20261224DEV22255" defer></script>
-  <script src="./adventure/adventure-ui.js?v=20261224DEV22255" defer></script>
-  <link rel="prefetch" href="./adventure/gloryland-map.js?v=20261213FAIRWALL1">
+  <script src="./adventure/free-walk/city-mystery.js?v=20261225M3" defer></script>
+  <script src="./adventure/free-walk/free-walk.js?v=20261225M3" defer></script>
+  <script src="./adventure/adventure-ui.js?v=20261225M3" defer></script>
+  <link rel="prefetch" href="./adventure/gloryland-map.js?v=20261225M3">
   <link rel="stylesheet" href="./main-menu.css?v=20261222DEV22250">
   <link rel="prefetch" href="./assets/brand/first-menu-option-3.png?v=20261128menu1">
-  <script src="./main-menu.js?v=20261224DEV22255" defer></script>
+  <script src="./main-menu.js?v=20261225M3" defer></script>
   <link rel="stylesheet" href="./modes-menu.css?v=20261213FIGHTHUD2">
   <script src="./modes-menu.js?v=20261224DEV22255" defer></script>
-  <script src="./game-shell.js?v=20261215DEV22244" defer></script>
+  <script src="./game-shell.js?v=20261225M3" defer></script>
 
   <style>
     html, body {
@@ -255,7 +271,7 @@
       background: linear-gradient(to bottom, var(--gr-stage-top), var(--gr-stage-bottom));
     }
   </style>
-  <link rel="stylesheet" href="./journal-book.css?v=20261222DEV22250">
+  <link rel="stylesheet" href="./journal-book.css?v=20261225M3">
   <link rel="stylesheet" href="./skip-visual.css?v=20261211DEV22237BOOK">
 </head>
 <body class="text-slate-100 flex flex-col h-full w-full justify-between overflow-hidden">
@@ -590,8 +606,11 @@
           this.initControls();
           return;
         }
+        window.LeanDraw?.install(this.renderer);
         window.BoxingPadding?.enable();
         this.renderer.physicallyCorrectLights = true;
+        // Asking for every shader's error text makes the page wait for the graphics process, program by program.
+        if(this.renderer.debug)this.renderer.debug.checkShaderErrors=/[?&]shaders=check/.test(location.search);
         this.renderer.outputEncoding = THREE.sRGBEncoding;
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
         this.renderer.toneMappingExposure = 1.05;
@@ -701,10 +720,12 @@
             requiredControllers.add(controller);
             const deadline=setTimeout(()=>controller.abort(),45000);
             try{
-              const response=await fetch(url,{signal:controller.signal});
+              url=window.SurfacePack?.url(url)||url;
+              const packed=!!window.SurfacePack?.packed(url),response=await fetch(url,{signal:controller.signal});
               if(!response.ok)throw new Error(error);
               return {json:async()=>{
-                if(!response.body||typeof TransformStream!=='function')return response.json();
+                const open=r=>packed?SurfacePack.read(r):r.json();
+                if(!response.body||typeof TransformStream!=='function')return open(response);
                 let idleTimer;
                 const resetIdle=()=>{clearTimeout(idleTimer);idleTimer=setTimeout(()=>controller.abort(),45000);};
                 resetIdle();
@@ -712,7 +733,7 @@
                   const stream=response.body.pipeThrough(new TransformStream({
                     transform(chunk,streamController){if(chunk.byteLength)resetIdle();streamController.enqueue(chunk);}
                   }));
-                  return await new Response(stream).json();
+                  return await open(new Response(stream));
                 }finally{clearTimeout(idleTimer);}
               }};
             }finally{clearTimeout(deadline);}
@@ -743,7 +764,11 @@
           if(corrective?.version===2&&corrective.armHingeFrame==='posterior-z'&&corrective.species?.lion&&corrective.species?.rabbit)surface.shoulderCorrectives=corrective;
           if(!hasDemand())return false;
           window.EQUIPMENT_SURFACES=equipmentSurfaces;
-          this.coach=new LionCoach(surface,{species:CoachRoster.preferred()});
+          // A slice at a time: building the fighter held the page for seconds in one piece.
+          const species=CoachRoster.preferred();
+          const coach=window.Slices&&LionCoach.grow?await Slices.run(LionCoach.grow(surface,{species}),{alive:hasDemand}):new LionCoach(surface,{species});
+          if(!coach||!hasDemand())return false;
+          this.coach=coach;
           this.roster=new CoachRoster(this,surface);
           this.demoModel=this.coach.root;
           this.useDefaultCoach();
@@ -972,15 +997,18 @@
           if(!(delta>0))return;
           const elapsed=Math.min(delta,1);delta=Math.min(delta,.25);
           this.frameSamples.push(delta);this.qualityElapsed+=elapsed;this.qualityDwell+=elapsed;this.qualityClock=(this.qualityClock||0)+elapsed;
-          if(this.qualityElapsed<3)return;
+          // A device far behind (under ~20 fps) is helped after a second and a half, not three.
+          const behind=this.qualityElapsed>1.5&&this.qualityElapsed>this.frameSamples.length*.05;
+          if(this.qualityElapsed<3&&!behind)return;
           const samples=this.frameSamples.sort((a,b)=>a-b),p90=samples[Math.floor(samples.length*.9)],clock=this.qualityClock;
           this.frameSamples=[];this.qualityElapsed=0;
           // A raise is on trial for 30 s: it must not cost frame rate, even on a 90/120 Hz display.
           const trial=this.qualityRaisedAt>=0&&clock-this.qualityRaisedAt<30;
           if(this.qualityRaisedAt>=0&&!trial){this.qualityRaisedAt=-1;this.qualityFails=0;}
-          // Resolution is traded once ~60 fps is lost (24 ms); the shadow pass only below ~30 fps (32 ms).
-          const slow=p90>(lower(level)>0?.024:.032)||trial&&p90>.0125&&p90>this.qualityBaseline*1.3;
-          if(this.qualityDwell<(slow?3:12))return;
+          // Resolution is traded once ~60 fps is lost (24 ms); the shadow pass only below 30 fps. A phone in Low Power Mode shows a
+          // steady 33.3 ms: that is 30 fps, not below it, and must not cost the shadows.
+          const slow=p90>(lower(level)>0?.024:.035)||trial&&p90>.0125&&p90>this.qualityBaseline*1.3;
+          if(this.qualityDwell<(slow?1.5:12))return;
           if(slow){
             // Severe stalls go straight to the floor; otherwise one visible step, two when far behind.
             next=p90>=.1?0:lower(level);if(p90>=.05)next=lower(next);
@@ -1082,7 +1110,10 @@
         this.cameraDirector?.refitStage?.();
         // GOTR-0073: scenery between the camera and a figure is hidden for as long as it is in the way.
         this.occlusionGuard?.update();
-        this.impactFx?.beforeRender(delta);this.renderer.render(this.scene, this.camera);this.impactFx?.afterRender();
+        // Below the sharpest levels the shadows move at half the frame rate: that is half of everything the graphics chip is sent.
+        const shadows=this.renderer.shadowMap||{},keep=shadows.enabled&&shadows.autoUpdate&&this.isPlaying&&this.qualityLevel<5&&!!this.keyLight?.shadow.map&&(this.shadowKept=!this.shadowKept);
+        if(keep)shadows.autoUpdate=false;
+        try{this.impactFx?.beforeRender(delta);this.renderer.render(this.scene, this.camera);this.impactFx?.afterRender();}finally{if(keep)shadows.autoUpdate=true;}
       }
     }
 
