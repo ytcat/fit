@@ -93,7 +93,7 @@ const src = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
   assert.match(ot, /try \{ F\.arrive\?\.\(id\); \} catch \{[^}]*\}\s*before\(gameCtx\(\), id, \{ walked: true \}\);/, 'ordinary failed walks use the old direct transition');
   assert.match(ot, /if\(id==='fair_kai' \|\| id==='fair_back_gym'\)\{showFairWalkRetry\(F,id,profile\);return;\}/, 'failed chapter fair walks must return before the ordinary completion path');
   const retry=ot.slice(ot.indexOf('function showFairWalkRetry'),ot.indexOf('function startStoryWalk'));
-  assert.match(retry, /F\.open\(\{walk:id,quality:'low'\}\)/, 'retry only reopens the same story walk');
+  assert.match(retry, /F\.open\(\{walk:id,quality:'low',\.\.\.\(arrivalStart\?\{arrivalStart:true\}:\{\}\)\}\)/, 'retry only reopens the same story walk, retaining arrivalStart for the initial bus handoff');
   assert.doesNotMatch(retry, /F\.arrive|openMap\(|mark\(/, 'retry does not proceed or replace the walk with a map');
   assert.match(ot, /void coverWhile\(async\(\)=>\{\s*let ok=false;try\{ok=await F\.open\(\{walk:id\}\);\}catch\(x\)\{[^}]*\}\s*if\(!ok\)direct\(\);/, 'the story walk and direct fallback share an opaque cover');
   assert.match(ot, /if \(fresh && next && walkGate\(next\)\) return;/, 'films hand over to the walk');

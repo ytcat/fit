@@ -88,6 +88,7 @@
     let routing=!!navigation, startingWalk=false, previewRoute=null, selectedMission=null, previewError=false, userPinPreview=false;
     const stage = el('div', 'adv-stage'), status = el('p', 'adv-status', w.loading), pinsEl = el('div', 'adv-pins'), card = el('section', 'adv-card');
     card.hidden = true; card.setAttribute('aria-live', 'polite');
+    let cardObserver=null;
     const tools = el('div', 'adv-tools'), seg = el('div', 'adv-seg'), dayB = button(w.day, () => setTime('day'), 'adv-seg-b'), nightB = button(w.night, () => setTime('night'), 'adv-seg-b'), allB = button(w.all, () => { card.hidden = true; setRouting(!!window.FreeWalkNav); fly(home()); }, 'adv-chip');
     if(!navigation){seg.append(dayB, nightB);tools.append(seg,allB);}
     // GOTR-0118: free walk across the whole town, any time (resumes where the player last walked)
@@ -228,6 +229,7 @@
     function cleanup() {
       if(!alive)return;
       alive = false; cancelAnimationFrame(raf); window.removeEventListener('resize', resize); stage.__ro?.disconnect();
+      cardObserver?.disconnect();cardObserver=null;
       routeTimers.forEach(clearTimeout);routeTimers=[];clearRoute3d();
       destinationArt?.dispose();destinationArt=null;destinationArtReady=false;
       ptrs.clear();clearPinGraphics();disposeMap();
@@ -651,7 +653,12 @@
       card.append(acts); card.hidden = false;
       const fitPeek = () => { const t = card.querySelector('.sf-quest') || card.querySelector('.adv-tiles'); if (!card.classList.contains('open')) card.scrollTop = 0; if (alive) card.style.setProperty('--peek', t ? (t.offsetTop + t.offsetHeight + 4) + 'px' : 'none'); };
       requestAnimationFrame(fitPeek); setTimeout(fitPeek, 300); setTimeout(fitPeek, 1200); document.fonts?.ready?.then(fitPeek);
-      new MutationObserver(() => handle.setAttribute('aria-expanded', String(card.classList.contains('open')))).observe(card, { attributes: true, attributeFilter: ['class'] });
+      // The persistent card owns one observer, not each replaced handle.
+      // Always find the current handle so retired buttons are not retained.
+      if(!cardObserver){
+        cardObserver=new MutationObserver(()=>card.querySelector('.adv-handle')?.setAttribute('aria-expanded',String(card.classList.contains('open'))));
+        cardObserver.observe(card,{attributes:true,attributeFilter:['class']});
+      }
     }
     function setTime(t) {
       time = t; dayB.setAttribute('aria-pressed', String(t === 'day')); nightB.setAttribute('aria-pressed', String(t === 'night'));

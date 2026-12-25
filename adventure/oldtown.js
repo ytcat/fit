@@ -613,7 +613,25 @@
     }
     return startStoryWalk(id);
   }
-  function showFairWalkRetry(F, id, profile) {
+  // Only a real fresh bus arrival that attempted the city may claim the
+  // recovery route on Continue. Existing saves with an unfinished Bruno
+  // objective can also have no walk record, but must keep their saved street position.
+  const freshArrivalRetryProfiles=new Set();
+  const freshArrivalRetryKey=profile=>'gotr.adv.arrival-retry.'+profile;
+  function markFreshArrivalRetry(profile, pending){
+    if(!profile)return;
+    if(pending)freshArrivalRetryProfiles.add(profile);else freshArrivalRetryProfiles.delete(profile);
+    try{
+      if(pending)localStorage.setItem(freshArrivalRetryKey(profile),'1');
+      else localStorage.removeItem(freshArrivalRetryKey(profile));
+    }catch{}
+  }
+  function hasFreshArrivalRetry(profile){
+    if(!profile)return false;
+    if(freshArrivalRetryProfiles.has(profile))return true;
+    try{return localStorage.getItem(freshArrivalRetryKey(profile))==='1';}catch{return false;}
+  }
+  function showFairWalkRetry(F, id, profile, arrivalStart=false) {
     if (document.querySelector('dialog.sf-fair-walk-retry[open]')) return;
     const copy = T(L('The city could not open. Retry the walk or return to the main menu.',
       'לא הצלחנו לפתוח את העיר. אפשר לנסות שוב או לחזור לתפריט הראשי.',
@@ -626,7 +644,7 @@
     retry.type=menu.type='button';
     const close=()=>{dlg.close?.();dlg.remove();};
     menu.onclick=()=>{close();window.gotrBoot?.adventure?.(null);
-      if(rendererRetryWalk(id))void window.GameMainMenu?.returnToMainMenu?.();
+      if(arrivalStart||rendererRetryWalk(id))void window.GameMainMenu?.returnToMainMenu?.();
       else rg()?.home?.();
     };
     retry.onclick=async()=>{
@@ -636,9 +654,10 @@
         if(rendererRetryWalk(id)&&!F.available?.())await window.app?.engine?.ensureTrainingBoxer?.();
         if(rg()?.store.current()?.id===profile&&F.storyWalk()?.step===id){
           if(id==='docks_fight'&&needsWalkFilm(id)&&F.available?.()){close();walkGate(id);return;}
-          if(!rendererRetryWalk(id)||F.available?.())ok=!!await F.open({walk:id,quality:'low'});
+          if(!rendererRetryWalk(id)||F.available?.())ok=!!await F.open({walk:id,quality:'low',...(arrivalStart?{arrivalStart:true}:{})});
         }
       }catch(error){console.warn('retry story walk',error);}
+      if(ok&&arrivalStart)markFreshArrivalRetry(profile,false);
       if(ok || rg()?.store.current()?.id!==profile){close();return;}
       retry.disabled=menu.disabled=false;
     };
@@ -1111,24 +1130,42 @@
     if(fresh&&appleTouch)window.app?.engine?.renderer?.renderLists?.dispose?.();
     const profile = ctx.store.current()?.id, F = FWalk();
     const sameProfile = () => !!profile && ctx.store.current()?.id === profile;
+    let supported=false;
     const fallback = () => {
       if (!sameProfile() || window.StoryScenes?.playing || F?.playing) return;
-      if (fresh) { snaps.dream_gym_talk = { done: false, stars: 0, level: A().level(ctx.store.game()) }; playFilm(ctx, 'dream_gym_talk'); }
+      if(fresh&&supported&&F.storyWalk?.()?.step==='dream_gym_talk'){
+        markFreshArrivalRetry(profile,true);
+        window.gotrBoot?.checkpoint?.('arrival');
+        showFairWalkRetry(F,'dream_gym_talk',profile,true);
+        return;
+      }
+      if (fresh) { markFreshArrivalRetry(profile,false); snaps.dream_gym_talk = { done: false, stars: 0, level: A().level(ctx.store.game()) }; playFilm(ctx, 'dream_gym_talk'); }
       else afterBeat('dream_arrival', { ok:true,inGym:true });
     };
     for (let attempt = 0; attempt < 2; attempt++) {
       if (!sameProfile() || window.StoryScenes?.playing) return;
       if (F?.available?.()) {
+        supported=true;
+        if(fresh&&F.storyWalk?.()?.step==='dream_gym_talk')markFreshArrivalRetry(profile,true);
         const opts = fresh
           ? { arrivalStart: true, ...(F.storyWalk?.()?.step === 'dream_gym_talk' ? { walk: 'dream_gym_talk' } : {}) }
           : { arrivalReplay: true }; // replay cannot replace the saved quest or street position
         try {
-          if (await F.open(attempt || (fresh&&appleTouch) ? { ...opts, quality: 'low' } : opts)) return;
+          if (await F.open(attempt || (fresh&&appleTouch) ? { ...opts, quality: 'low' } : opts)) { if(fresh)markFreshArrivalRetry(profile,false); return; }
         } catch (error) { console.warn('arrival street', error); }
       }
       if (!attempt) await new Promise(resolve => setTimeout(resolve, 160));
     }
     fallback();
+  }
+  function resumeFreshArrival(){
+    const ctx=gameCtx(),F=FWalk(),walk=F?.storyWalk?.(),profile=ctx.store.current()?.id;
+    if(!hasFreshArrivalRetry(profile))return false;
+    if(!F?.available?.()||F.playing||window.StoryScenes?.playing)return false;
+    if(walk?.step!=='dream_gym_talk'||walk.record){markFreshArrivalRetry(profile,false);return false;}
+    window.gotrBoot?.checkpoint?.('arrival');
+    void coverWhile(()=>arrivalStreet(ctx,true));
+    return true;
   }
   function filmDone(ctx, id, res, fresh) {
     if (id === 'dream_arrival') return arrivalStreet(ctx, fresh);
@@ -1962,5 +1999,5 @@
     rest.push(sofar);
     return { tiles: [], rest, quest, goal: null, primary: null, recap: null };
   }
-  window.AdventureOldTown = { coverHandoff, resumeVictoryFilm, resumeMarketEntry, resumeOttoEntry, resumeNightGym, resumeLateVenue, resumeBagEntry, resumeFairHome, resumeMorningGym, resumeReadyRematch, resumeFirstBrickStart, resumePreWalkFilm(){const w=FWalk()?.storyWalk?.(); return !!(w && needsWalkFilm(w.step) && walkGate(w.step));}, devSkipAction, devSkip, devSkipButton, mountStreetMissionControl:devSkipButton, mountDevSceneSkip, devMode, recordStory, storyFightStart, storyFightDone, playFilm, shop, before, resumeFirstBrickGym, resumeGymAfterFilm, afterBeat, chapterSummary, launch, closeBeat, onOpen, openingPending, chapterIntro, titleCard, chapterTitle, mountChapterHeading, SHORT, CH, BOSS, toastLog, reward, render, start, startFromStreet, bossStart, goalText, leave, defs: DEFS, get run() { return run; }, copy, clearNext };
+  window.AdventureOldTown = { coverHandoff, resumeFreshArrival, resumeVictoryFilm, resumeMarketEntry, resumeOttoEntry, resumeNightGym, resumeLateVenue, resumeBagEntry, resumeFairHome, resumeMorningGym, resumeReadyRematch, resumeFirstBrickStart, resumePreWalkFilm(){const w=FWalk()?.storyWalk?.(); return !!(w && needsWalkFilm(w.step) && walkGate(w.step));}, devSkipAction, devSkip, devSkipButton, mountStreetMissionControl:devSkipButton, mountDevSceneSkip, devMode, recordStory, storyFightStart, storyFightDone, playFilm, shop, before, resumeFirstBrickGym, resumeGymAfterFilm, afterBeat, chapterSummary, launch, closeBeat, onOpen, openingPending, chapterIntro, titleCard, chapterTitle, mountChapterHeading, SHORT, CH, BOSS, toastLog, reward, render, start, startFromStreet, bossStart, goalText, leave, defs: DEFS, get run() { return run; }, copy, clearNext };
 })();
