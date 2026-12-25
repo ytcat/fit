@@ -16,9 +16,9 @@ const S = require('./fake-screen.cjs')(), wait = ms => new Promise(r => setTimeo
   // League night: two rounds, the win is saved at the bell, then the last round, then the films; it is asked for again only until it was seen
   assert.match(town, /king_hyena: \{ chapter: 2, rounds: 2,/); const k = town.indexOf('async function kingEnding'), g = town.indexOf("S.play('last_round'", k), f = town.indexOf("playOne('ch2_win')", k); assert.ok(k > 0 && g > k && f > g);
   assert.match(town, /won && res\.ok\) \{ lsSet\(kingLastKey\(\), '0'\); lsSet\(kingEndingKey\(\), '1'\); \}/);
-  // no 3D: the chase answers once, and the flat game opens in its place; leaving is only leaving
+  // no 3D: the chase counts with one star and the story goes on; leaving is only leaving
   let out = null; window.app.engine.renderer = null; SS.play('last_round', { onDone: r => { out = r; } }); await wait(20); assert.equal(out.skipped, true); assert.ok(out.error, 'the film follows');
-  assert.match(read('adventure/story/story-scenes.js'), /id !== 'port_chase' \? opts : \{ \.\.\.opts, onDone: r => r\?\.error && !r\.replaced \? void play\('cut_him_off', opts\)/);
+  assert.match(read('adventure/story/story-scenes.js'), /id !== 'port_chase' \? opts : \{ \.\.\.opts, onDone: r => r\?\.error && !r\.replaced \? void window\.StoryArcade\.excuse\(id\)/);
   assert.ok(/100STYLE by Ian Mason/.test(src) && /CC BY 4\.0/.test(src) && /mocap\.cs\.cmu\.edu/.test(src) && /creditsLabel/.test(read('main-menu.js')), 'the credit line can be read in the game');
   console.log('PASS the two 3D mini-games of Chapter 2'); process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

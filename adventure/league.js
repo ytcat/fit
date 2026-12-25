@@ -44,11 +44,11 @@
       stars: () => starRow('kids_skateboard', () => L('Body hits in 30 seconds: #', 'פגיעות בגוף ב־30 שניות: #', 'Попаданий в корпус за 30 секунд: #')),
       now: L('Press any punch button', 'לחצו על כל כפתור של מכה', 'Жми любую кнопку удара'), count: L('Body hits', 'פגיעות בגוף', 'В корпус'),
       bad: x => [L(`Your body hits: ${x.value}. You need ${n3('kids_skateboard')[0]}.`, `פגיעות בגוף: ${x.value}. צריך ${n3('kids_skateboard')[0]}.`, `Попаданий в корпус: ${x.value}. Нужно ${n3('kids_skateboard')[0]}.`), L('Keep pressing the punch buttons, one after the other. Use all four.', 'המשיכו ללחוץ על כפתורי המכות בזה אחר זה. השתמשו בכל הארבעה.', 'Жми кнопки ударов одну за другой. Используй все четыре.')] },
-    influencer_challenge: { keys: ['straight'],
-      how: L('Press Tap as fast as you can for 15 seconds.', 'לחצו על ״מכה״ הכי מהר שאפשר במשך 15 שניות.', 'Жми «Удар» как можно быстрее 15 секунд.'),
+    influencer_challenge: { keys: ['jab', 'cross', 'hook', 'uppercut'],
+      how: L('Hit the heavy bag for 20 seconds: Jab, Cross, Hook or Uppercut.', 'הכו בשק הכבד 20 שניות: Jab, Cross, Hook או Uppercut.', 'Бей по мешку 20 секунд: «Джеб», «Кросс», Hook или Uppercut.'),
       stars: () => starRow('influencer_challenge', () => L('Hits: #', 'פגיעות: #', 'Попаданий: #')),
-      now: L('Press Tap fast', 'לחצו מהר על ״מכה״', 'Быстро жми «Удар»'), count: L('Hits', 'פגיעות', 'Попадания'),
-      bad: x => [L(`Your hits: ${x.value}. You need ${n3('influencer_challenge')[0]}.`, `הפגיעות שלכם: ${x.value}. צריך ${n3('influencer_challenge')[0]}.`, `Твои попадания: ${x.value}. Нужно ${n3('influencer_challenge')[0]}.`), L('Double hits twice and Triple three times with one press.', '״כפול״ מכה פעמיים ו״שלישייה״ שלוש פעמים בלחיצה אחת.', '«Двойка» бьёт два раза, а «Тройка» три раза за одно нажатие.')] },
+      now: L('Punch the bag, one after the other', 'הכו בשק, מכה אחרי מכה', 'Бей по мешку, удар за ударом'), count: L('Hits', 'פגיעות', 'Попадания'),
+      bad: x => [L(`Your hits: ${x.value}. You need ${n3('influencer_challenge')[0]}.`, `הפגיעות שלכם: ${x.value}. צריך ${n3('influencer_challenge')[0]}.`, `Твои попадания: ${x.value}. Нужно ${n3('influencer_challenge')[0]}.`), L('Press the next punch as soon as the last one lands. Jab and Cross are the fastest.', 'לחצו על המכה הבאה ברגע שהקודמת פגעה. Jab ו־Cross הן המהירות ביותר.', 'Жми следующий удар, как только попал предыдущий. Быстрее всего «Джеб» и «Кросс».')] },
     crowd_circle: { keys: ['up', 'jab', 'cross'],
       how: L('Three fights, 15 seconds each. Whoever has more health at the bell wins. Hold High to block.', 'שלושה קרבות של 15 שניות. מי שנשארו לו יותר חיים בפעמון מנצח. כדי לחסום, החזיקו ״ראש״.', 'Три боя по 15 секунд. Побеждает тот, у кого к гонгу больше здоровья. Чтобы закрыться, держи «Голова».'),
       stars: () => starRow('crowd_circle', () => L('Wins: #. Lose once and it’s over.', 'ניצחונות: #. הפסד אחד, וזה נגמר.', 'Побед: #. Проиграешь раз, и всё.')),
@@ -70,16 +70,17 @@
       how: L('“HA HA HA!” means a punch is coming: press Slip, then Jab or Cross. “heh…” is a trick: wait.', '״חה חה חה!״ אומר שמכה בדרך: לחצו Slip, ואז Jab או Cross. ״חה…״ זו הטעיה: חכו.', '«ХА-ХА-ХА!» — сейчас ударит: жми Slip, потом «Джеб» или «Кросс». «хе…» — обман: жди.'),
       stars: () => L('Two rounds of 30 seconds. Finish them with more health than the King, and the last round is yours.', 'שני סיבובים של 30 שניות. סיימו אותם עם יותר חיים מהמלך, ותגיעו לסיבוב האחרון.', 'Два раунда по 30 секунд. Закончи их с большим здоровьем, чем Король, и выйдешь в последний раунд.'),
       bad: x => [L(`The King won. ${health(x).en}.`, `המלך ניצח. ${health(x).he}.`, `Король победил. ${health(x).ru}.`), x.slips ? L('Your Slip worked. After it press Cross at once, he can’t block then.', 'ה־Slip שלכם עבד. מיד אחריו לחצו Cross, כי אז הוא לא יכול לחסום.', 'Твой Slip сработал. Сразу после него жми «Кросс»: в этот миг он не закрыт.') : L('When he laughs “HA HA HA!”, press Slip (the top button) at once.', 'כשהוא צוחק ״חה חה חה!״, לחצו מיד Slip (הכפתור העליון).', 'Когда он смеётся «ХА-ХА-ХА!», сразу жми Slip (верхняя кнопка).')] },
-    // The parcels, the chase and the bet explain themselves on their own screen (PT below, story-scenes.js `words`): here is only what the result card says.
-    nico_name: {
-      done: x => L(`Six numbers found. Wrong taps: ${x.value}.`, `מצאתם שישה מספרים. טעויות: ${x.value}.`, `Все шесть номеров найдены. Ошибок: ${x.value}.`),
-      bad: x => [L(`Wrong taps: ${x.value}. The limit is ${n3('nico_name')[0]}.`, `טעויות: ${x.value}. מותר עד ${n3('nico_name')[0]}.`, `Ошибок: ${x.value}. Можно не больше ${n3('nico_name')[0]}.`), L('Hold the lamp over every digit first. The added lines glow gold. The right number is the one without them.', 'קודם העבירו את המנורה מעל כל ספרה. הקווים שנוספו זוהרים בזהב. המספר הנכון הוא בלעדיהם.', 'Сначала проведи лампой по каждой цифре. Дорисованные линии светятся золотом. Верный номер без них.')] },
+    // The chase explains itself on its own screen: here is only what the result card says.
+    nico_name: { done: () => L('One gold line on every label. Nico took them all where they said.', 'קו זהב אחד על כל תווית. ניקו הביא את כולן לאן שכתוב.', 'По одной золотой черте на каждой этикетке. Нико отвёз всё точно по адресу.') },
     whistle_chase: {
       done: x => x.hits == null ? null : x.downs ? L('You caught him, after a fall or two.', 'תפסתם אותו, אחרי נפילה או שתיים.', 'Ты его поймал, хоть и упал разок-другой.') : x.hits ? L(`You caught him. You ran into something ${times(x.hits).en}.`, `תפסתם אותו. נתקעתם במשהו ${times(x.hits).he}.`, `Ты его поймал. Врезался ${times(x.hits).ru}.`) : L('You caught him without running into anything.', 'תפסתם אותו בלי להיתקע בכלום.', 'Ты его поймал и ни во что не врезался.'),
-      bad: () => [L('He got away.', 'הוא ברח.', 'Он убежал.'), L('Swipe left or right to change lanes, up to jump, down to slide.', 'החליקו שמאלה או ימינה כדי לעבור מסלול, למעלה כדי לקפוץ, למטה כדי לגלוש.', 'Смахни влево или вправо, чтобы сменить дорожку, вверх — прыжок, вниз — подкат.')] },
-    grandma_groceries: {
-      done: x => L(`You hit him ${times(x.hits).en}.`, `פגעתם בו ${times(x.hits).he}.`, `Ты попал в него ${times(x.hits).ru}.`),
-      bad: x => [L(`You hit him ${times(x.hits).en}. You need 4.`, `פגעתם בו ${times(x.hits).he}. צריך 4.`, `Ты попал в него ${times(x.hits).ru}. Нужно 4.`), x.bites > 2 ? L('Three times you punched when he wasn’t open. Wait until his arm is up.', 'שלוש פעמים הכיתם כשהוא לא היה פתוח. חכו עד שהיד שלו למעלה.', 'Ты три раза ударил, когда он не открылся. Дождись, пока он поднимет лапу.') : L('When his arm goes up, press Straight at once.', 'כשהיד שלו עולה, לחצו מיד ״ישרה״.', 'Как только он поднял лапу, сразу жми «Прямой».')] }
+      bad: () => [L('He got away.', 'הוא ברח.', 'Он убежал.'), L('Move the joystick to a side to change lanes, up to jump, down to slide.', 'הזיזו את הג׳ויסטיק לצד כדי לעבור מסלול, למעלה כדי לקפוץ, למטה כדי לגלוש.', 'Веди джойстик вбок, чтобы сменить дорожку, вверх, чтобы прыгнуть, вниз, чтобы проехать.')] },
+    // The bet is a real round: the raccoon slips and runs, and every punch that lands counts.
+    grandma_groceries: { keys: ['jab', 'cross', 'hook', 'uppercut'],
+      how: L('One round. Walk up to him and press Jab, Cross, Hook or Uppercut.', 'סיבוב אחד. התקרבו אליו ולחצו Jab, Cross, Hook או Uppercut.', 'Один раунд. Подойди к нему и жми «Джеб», «Кросс», Hook или Uppercut.'),
+      stars: () => starRow('grandma_groceries', () => L('Punches that land in 30 seconds: #', 'מכות שפוגעות ב־30 שניות: #', 'Точных ударов за 30 секунд: #')),
+      now: L('Walk up to him and punch', 'התקרבו אליו ותכו', 'Подойди к нему и бей'), count: L('Hits', 'פגיעות', 'Попадания'),
+      bad: x => [L(`You hit him ${times(x.value).en}. You need ${n3('grandma_groceries')[0]}.`, `פגעתם בו ${times(x.value).he}. צריך ${n3('grandma_groceries')[0]}.`, `Ты попал в него ${times(x.value).ru}. Нужно ${n3('grandma_groceries')[0]}.`), L('He runs away. Press Right to stay close, and punch when he has just missed.', 'הוא בורח. לחצו ״ימינה״ כדי להישאר קרוב, ותכו מיד אחרי שהוא מחטיא.', 'Он убегает. Жми «Вправо», чтобы не отстать, и бей сразу после его промаха.')] }
   };
   const TRY = { again: L('Try again ▶', 'עוד ניסיון ◀', 'Ещё раз ▶'), easy: L('Easier try, 1 star at most ▶', 'ניסיון קל יותר, עד כוכב אחד ◀', 'Попроще, максимум 1 звезда ▶'), easyFight: L('Easier fight ▶', 'קרב קל יותר ◀', 'Бой полегче ▶'), easyOn: L('Easier', 'קל יותר', 'Попроще') };
   /** The lines on the card before a step (goal, what to press, what counts, what if not), or null. */
@@ -177,39 +178,7 @@
   // A digit is seven short strokes (like a stencil): a top, b/c right, d bottom, e/f left, g middle. Gold strokes were ADDED, so the true
   // digit is always the changed digit without the gold.
   const SEG = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abfgcd' };
-  const CHANGE = Object.keys(SEG).flatMap(a => Object.keys(SEG).filter(b => a !== b && [...SEG[a]].every(s => SEG[b].includes(s))).map(b => [a, b])); // true -> what it can be turned into
-  const goldOf = (a, b) => [...SEG[b]].filter(s => !SEG[a].includes(s));
-  class Parcels {
-    constructor(o = {}) {
-      let a = o.seed ?? 41; this.R = () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a / 4294967296; };
-      this.count = o.count || 6; this.mistakes = 0; this.at = 0; this.items = []; const used = new Set();
-      for (let k = 0; k < this.count; k++) this.items.push(this.make(k, used));
-    }
-    pick(list) { return list[Math.floor(this.R() * list.length)]; }
-    /** k-th parcel: 3 digits, one changed digit at first, then two, at last three. The book shows the true number between numbers that only fit if a gold stroke is taken for ink. */
-    make(k, used) {
-      const edits = k < 2 ? 1 : k < 5 ? 2 : 3;
-      for (let guard = 0; guard < 500; guard++) {
-        const digits = [0, 1, 2].map(() => String(Math.floor(this.R() * 10))), at = [0, 1, 2].sort(() => this.R() - .5).slice(0, edits), shown = digits.slice(); let ok = true;
-        for (const i of at) { const opts = CHANGE.filter(([x]) => x === digits[i]); if (!opts.length) { ok = false; break; } shown[i] = this.pick(opts)[1]; }
-        const real = digits.join(''), wrong = new Set([shown.join('')]); if (!ok || used.has(real) || real === shown.join('')) continue;
-        for (const i of at) { const one = shown.slice(); one[i] = digits[i]; if (one.join('') !== real) wrong.add(one.join('')); const near = CHANGE.filter(([, y]) => y === shown[i]).map(([x]) => x).filter(x => x !== digits[i]); if (near.length) { const d = digits.slice(); d[i] = this.pick(near); wrong.add(d.join('')); } }
-        const rows = [...wrong].filter(x => x !== real); while (rows.length < 3) { const d = digits.slice(), i = Math.floor(this.R() * 3); d[i] = String(Math.floor(this.R() * 10)); const x = d.join(''); if (x !== real && !rows.includes(x)) rows.push(x); }
-        used.add(real); const book = [real, ...rows.sort(() => this.R() - .5).slice(0, 3)].sort(() => this.R() - .5);
-        return { real, shown: shown.join(''), gold: digits.map((d, i) => goldOf(d, shown[i]).join('')), book };
-      }
-      throw Error('parcel');
-    }
-    get item() { return this.items[this.at] || null; }
-    get done() { return this.at >= this.count; }
-    answer(x) { if (this.done) return null; if (x !== this.item.real) { this.mistakes++; return false; } this.at++; return true; }
-  }
-  const PT = {
-    title: L('Nico’s parcels', 'החבילות של ניקו', 'Посылки Нико'),
-    how: L('Slide your finger over the label. The lamp shows what was added in gold. Tap the number without it.', 'העבירו אצבע על התווית. המנורה מראה מה נוסף בזהב. לחצו על המספר בלי התוספת.', 'Проведи пальцем по этикетке. Лампа покажет, что дорисовали золотом. Выбери номер без этого.'),
-    book: L('Which one is in Otto’s book?', 'איזה מספר כתוב בספר של אוטו?', 'Какой номер в книге Отто?'), no: L('Not that one. Look for the gold again.', 'לא זה. חפשו שוב את הזהב.', 'Не тот. Ищи золото ещё раз.'), yes: L('That’s the real number.', 'זה המספר האמיתי.', 'Это настоящий номер.'),
-    end: L('Six out of six. I never lost a parcel!', 'שש מתוך שש. אף פעם לא איבדתי חבילה!', 'Шесть из шести. Я не потерял ни одной посылки!'), gold: L('Somebody changed them all with the same gold ink.', 'מישהו שינה את כולן באותה דיו זהובה.', 'Все номера изменили одними и теми же золотыми чернилами.'), quit: L('Leave', 'לצאת', 'Выйти'), sure: L('Leave and start over?', 'לצאת ולהתחיל מחדש?', 'Выйти и начать заново?'), miss: L('Wrong taps: {n} · ★★★ up to {m}', 'טעויות: {n} · ★★★ עד {m}', 'Ошибок: {n} · ★★★ до {m}'), next: L('Continue ▶', 'להמשיך ◀', 'Продолжить ▶'), shop: L('OTTO’S CORNER', 'הפינה של אוטו', 'УГОЛОК ОТТО'), parcel: L('Parcel', 'חבילה', 'Посылка')
-  };
+  const PT = { shop: L('OTTO’S CORNER', 'הפינה של אוטו', 'УГОЛОК ОТТО'), parcel: L('Parcel', 'חבילה', 'Посылка') };
   const W = 600, H = 330, POS = { a: [[18, 10], [82, 10]], b: [[88, 16], [88, 74]], c: [[88, 86], [88, 144]], d: [[18, 150], [82, 150]], e: [[12, 86], [12, 144]], f: [[12, 16], [12, 74]], g: [[18, 80], [82, 80]] };
   const noise = (i, k) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
   /** The parcel's label under a lamp at (lx, ly): ink is ink everywhere; the gold strokes look like ink until the light finds them. */
@@ -228,32 +197,6 @@
     } });
     const g = c.createRadialGradient(lx, ly, 12, lx, ly, 330); g.addColorStop(0, 'rgba(255,226,150,.20)'); g.addColorStop(.26, 'rgba(255,214,130,.05)'); g.addColorStop(.42, 'rgba(12,14,24,.30)'); g.addColorStop(1, 'rgba(8,10,18,.58)'); if (glow < 1) { c.globalAlpha = 1 - glow; c.fillStyle = g; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
   }
-  function parcels(o = {}) {
-    document.getElementById('leagueParcels')?.remove(); const l = langOf(o.lang), P = new Parcels({ seed: o.seed ?? (Date.now() % 100000) + 1 }), d = mk('dialog', 'league-parcels'); d.id = 'leagueParcels'; d.dir = 'ltr'; d.lang = l; d.setAttribute('aria-label', T(PT.title, l));
-    const head = mk('header', 'league-parcels-head'), title = mk('h2', '', T(PT.title, l)), quit = mk('button', 'game-button adv-alt league-parcels-quit', T(PT.quit, l)); title.dir = 'auto'; quit.type = 'button'; head.append(title, quit);
-    const cv = mk('canvas', 'league-parcels-label'); cv.width = W * 2; cv.height = H * 2; cv.tabIndex = 0; cv.setAttribute('role', 'img');
-    const how = mk('p', 'league-parcels-how', T(PT.how, l)), ask = mk('h3', 'league-parcels-ask', T(PT.book, l)), book = mk('div', 'league-parcels-book'), dots = mk('div', 'league-parcels-dots'), miss = mk('p', 'league-parcels-miss'), allowed = root.AdventureProgress?.missions.find(m => m.id === 'nico_name')?.thresholds[2] ?? 2; miss.dir = 'auto'; how.dir = ask.dir = 'auto'; how.setAttribute('role', 'status'); d.append(head, cv, how, ask, book, dots, miss); document.body.append(d);
-    let x = 120, y = 250, busy = false, over = false; const draw = (reveal = 0) => { if (P.item) paintLabel(cv, P.item, { x, y, lang: l, n: P.at + 1, count: P.count, reveal }); };
-    const finish = res => { if (over) return; over = true; try { d.close(); } catch { /* not open */ } d.remove(); o.onDone?.(res); };
-    let sureUntil = 0; const askQuit = () => { const now = Date.now(); if (now < sureUntil - 3650) return; if (!P.at && !P.mistakes || now < sureUntil) { finish(null); return; } sureUntil = now + 4000; quit.textContent = T(PT.sure, l); setTimeout(() => { if (!over && Date.now() >= sureUntil) quit.textContent = T(PT.quit, l); }, 4050); }; // what was found would be lost: the first press asks
-    quit.onclick = askQuit; d.addEventListener('cancel', e => { e.preventDefault(); askQuit(); });
-    const lift = e => e.pointerType === 'touch' ? 58 : 0, move = e => { const b = cv.getBoundingClientRect(); if (!b.width) return; x = clamp((e.clientX - b.left) / b.width) * W; y = clamp((e.clientY - b.top - lift(e)) / b.height) * H; if (!busy) draw(); }; // the light falls above a finger, not under it
-    cv.addEventListener('pointerdown', e => { cv.setPointerCapture?.(e.pointerId); move(e); }); cv.addEventListener('pointermove', move);
-    cv.addEventListener('keydown', e => { const k = { ArrowLeft: [-34, 0], ArrowRight: [34, 0], ArrowUp: [0, -34], ArrowDown: [0, 34] }[e.key]; if (!k) return; e.preventDefault(); x = clamp(x + k[0], 0, W); y = clamp(y + k[1], 0, H); if (!busy) draw(); });
-    const paintDots = () => { miss.textContent = T(PT.miss, l).replace('{n}', P.mistakes).replace('{m}', allowed); miss.dataset.over = String(P.mistakes > allowed); dots.replaceChildren(...P.items.map((_, i) => mk('i', i < P.at ? 'done' : i === P.at ? 'now' : ''))); };
-    function deal() {
-      busy = false; paintDots(); cv.setAttribute('aria-label', P.item.shown); draw();
-      book.replaceChildren(...P.item.book.map(n => { const b = mk('button', 'league-parcels-row', n); b.type = 'button'; b.dir = 'ltr'; b.onclick = () => {
-        if (busy) return; const ok = P.answer(n);
-        if (!ok) { b.classList.add('bad'); b.disabled = true; how.textContent = T(PT.no, l); how.dataset.state = 'bad'; paintDots(); return; }
-        busy = true; b.classList.add('good'); how.textContent = T(PT.yes, l); how.dataset.state = 'good'; root.LeagueForm?.sound.stamp(); paintLabel(cv, P.items[P.at - 1], { x, y, lang: l, n: P.at, count: P.count, reveal: 1 }); paintDots();
-        setTimeout(() => { if (over) return; how.dataset.state = ''; how.textContent = T(PT.how, l); if (P.done) end(); else deal(); }, 950);
-      }; return b; }));
-    }
-    function end() { ask.textContent = T(PT.end, l); how.textContent = T(PT.gold, l); quit.hidden = true; const b = mk('button', 'game-button adv-go sf-beat-main', T(PT.next, l)); b.type = 'button'; b.onclick = () => finish({ mistakes: P.mistakes }); book.replaceChildren(b); book.classList.add('end'); paintDots(); b.focus({ preventScroll: true }); }
-    try { d.showModal(); } catch { d.setAttribute('open', ''); } deal(); return { rules: P, close: () => finish(null) };
-  }
-
-  const api = { PLAY, TRY, how, countIn, live, report, tally, cap, tries, CHOICE, SUMMARY, LAUGH, PHASES, KingPlan, Parcels, SEG, CHANGE, paintLaugh, kingTick, kingEnd, parcels, paintLabel, W, H };
+  const api = { PLAY, TRY, how, countIn, live, report, tally, cap, tries, CHOICE, SUMMARY, LAUGH, PHASES, KingPlan, SEG, paintLaugh, kingTick, kingEnd, paintLabel, W, H };
   if (typeof module !== 'undefined') module.exports = api; else root.League = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -89,7 +89,6 @@
     if (F()?.playing) return { k: 'city' }; const scene = S()?.playing; if (scene) { enterScene(scene); return null; }
     if (rec.place?.k === 'after' && !rec.place.film) { rec.place.film = true; save(); } // its film has ended: only the cards after it are left
     const r = O()?.run; if (r && !r.ended) return { k: 'run', step: r.id, was: rec.place?.k === 'run' && rec.place.step === r.id ? rec.place.was : done(r.id) };
-    if (shown('#leagueParcels')) return { k: 'step', step: 'nico_name' };
     const map = shown('dialog.adv-dialog[open]') || rg()?.modalTab === 'adventure', beat = shown('#sfBeat'); if (map) return { k: 'map' };
     if (beat && !beat.classList.contains('league-choice')) return { k: 'step', step: now2() };
     if (rg()?.activity && !O()?.run && window.gotrBoot?.mode?.() === 'train') return { k: 'free' };

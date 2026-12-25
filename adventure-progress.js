@@ -26,7 +26,7 @@
  ]);
  // M(id, chapter, place, type, stat (training only), metric, [1,2,3 star thresholds], titles EN/HE/RU)
  const M=(id,chapter,place,type,stat,metric,t,en,he,ru)=>({id,chapter,place,type,stat,metric,thresholds:t,titles:L(en,he,ru)});
- // A changed scale must keep saved results valid: only the first threshold got easier (whistle_chase 40 -> 60, nico_name 9 -> 18, rooftop_callout 3 -> 2), or the old scale is in LEGACY below (clean_hands).
+ // A changed scale must keep saved results valid: only the first threshold got easier (whistle_chase 40 -> 60, nico_name 9 -> 18, rooftop_callout 3 -> 2), or the old scale is in LEGACY below (clean_hands, influencer_challenge).
  const missions=freeze([
   M('first_stance',1,'home_gym','training','stamina','guards',[1,2,3],'First stance','עמידת פתיחה','Первая стойка'),
   M('one_two_mitts',1,'home_gym','training','speed','cleanHits',[8,14,20],'One-two on the mitts','ימין-שמאל על הכפות','Двойка на лапах'),
@@ -50,8 +50,8 @@
   M('rooftop_balloons',2,'street_fight','funny',null,'dodges',[6,9,12],'Rooftop water balloons','בלוני מים מהגג','Водяные шарики с крыши'),
   M('whistle_chase',2,'street_fight','funny',null,'secondsToFinish',[60,30,20],"The coach's whistle",'משרוקית המאמן','Свисток тренера'),
   M('kids_skateboard',2,'street_fight','help',null,'bodyHits',[3,6,9],"The kid's skateboard",'הסקייטבורד של הילד','Скейтборд мальчишки'),
-  M('grandma_groceries',2,'street_fight','help',null,'dodges',[4,8,12],"Grandma's groceries",'הקניות של סבתא','Продукты бабушки'),
-  M('influencer_challenge',2,'street_fight','funny',null,'landed',[20,30,40],'The show-off influencer','המשפיען המתנשא','Хвастливый блогер'),
+  M('grandma_groceries',2,'street_fight','help',null,'landed',[4,8,12],"Grandma's groceries",'הקניות של סבתא','Продукты бабушки'),
+  M('influencer_challenge',2,'street_fight','funny',null,'landed',[15,24,32],'The show-off influencer','המשפיען המתנשא','Хвастливый блогер'),
   M('clean_hands',2,'street_fight','training','stamina','hitsTaken',[10,5,2],'Clean hands','ידיים נקיות','Чистые руки'),
   M('crowd_circle',2,'street_fight','event',null,'wins',[1,2,3],'Crowd circle','מעגל הקהל','Круг зрителей'),
   M('rooftop_callout',2,'street_fight','event',null,'landed',[2,4,5],'Rooftop callout','אתגר על הגג','Вызов с крыши'),
@@ -121,7 +121,7 @@ const leagueCase=freeze(['stamp','friday']);
  // GOTR-0112 (v1.87): these trainings became coach-called combos (metric 'combos'). Saves from v1.86 and earlier keep the
  // result measured the old way (landed / powerMarks / dodges / combos), with these thresholds: such a record stays valid and
  // its stars are kept until a new play earns at least as many.
- const LEGACY=Object.freeze({night_shadow:[20,35,50],night_bag:[1,3,5],fight_prep:[4,7,10],advanced_training:[1,2,3],clean_hands:[4,2,0]});
+ const LEGACY=Object.freeze({night_shadow:[20,35,50],night_bag:[1,3,5],fight_prep:[4,7,10],advanced_training:[1,2,3],clean_hands:[4,2,0],influencer_challenge:[20,30,40]});
  const legacyStars=(missionId,value)=>LEGACY[missionId]&&bound(value)?LEGACY[missionId].reduce((n,t)=>n+((metrics[missionOf(missionId).metric].lower?value<=t:value>=t)?1:0),0):-1;
  const better=(m,a,b)=>metrics[m.metric].lower?a<b:a>b;
  const adv=g=>g?.adventure||null;

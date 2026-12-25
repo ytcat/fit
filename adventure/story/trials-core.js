@@ -377,7 +377,7 @@
   // A punch thrown at an opening that has just closed (`late` seconds) is too late, not a bite: only a swing at a feint, or at nothing, is.
   // Double or nothing: 1 to 3 feints, then one opening. Hit it: +2 hits and the score twice. Miss it or bite: half the hits and no score,
   // but never below the pass that was already won (`offerAt`).
-  const BET = Object.freeze({ missionId: 'grandma_groceries', metric: 'dodges', opens: 14, feints: 14, open: [1.05, .7], feint: .3, idle: [.6, 1.0], late: .35, bites: 3, offerAt: 4, offer: 12, bonusOpen: .75, bonusFeints: [1, 3], bonusHits: 2, max: 12, run: 3, seed: 41 });
+  const BET = Object.freeze({ missionId: 'grandma_groceries', metric: 'landed', opens: 14, feints: 14, open: [1.05, .7], feint: .3, idle: [.6, 1.0], late: .35, bites: 3, offerAt: 4, offer: 12, bonusOpen: .75, bonusFeints: [1, 3], bonusHits: 2, max: 12, run: 3, seed: 41 });
   class BetTrial extends Trial {
     constructor(rules = BET, opts) {
       super(rules, opts); const R = this.R = rng(rules.seed + this.salt + (this.hard ? 7 : 0)); let ev;

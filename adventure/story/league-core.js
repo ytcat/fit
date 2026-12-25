@@ -203,6 +203,25 @@
       ]
     }),
 
+    /* 7 · Side story, Nico's parcels: the labels under Otto's lamp. Somebody turned 351 into 357 with one stroke of gold ink. */
+    ch2_nico: talk({
+      set: 'dream_shop', place: 'shop', outfit: { fighter: 'street' }, side: null, box: [X - 2.6, X + 3.4, -2.55, 3.3], start: 1.5, finaleStage: 'league',
+      league: { label: [{ t: 0, at: 'hand', who: 'nico' }, { t: '@take+.6', at: 'hand', who: 'fighter' }], inset: [['@gold', '@gold+3.4', 'label']], reveal: ['@gold+.5', '@gold+1.9'] },
+      open: { pos: [X + 1.7, 1.8, 3.15], look: [X + 1.4, 1.3, -1.6], fov: 43, to: [X + 1.55, 1.75, 2.7] },
+      cast: { otto: { at: [X + 1.2, -2.2], face: 'nico', arms: { L: 'hips', R: 'hips' } }, nico: { at: [X + 2.05, -.75], face: 'otto' }, fighter: { at: [X + .75, -.35], from: [X + 3.4, 1.4], face: 'nico' } },
+      beats: [
+        { who: 'otto', to: 'nico', text: L('Six parcels, Nico. Six! What am I supposed to tell these people?', 'שש חבילות, ניקו. שש! מה אני אמור להגיד לאנשים?', 'Шесть посылок, Нико. Шесть! Что мне людям говорить?') },
+        { who: 'nico', to: 'otto', shot: { pos: [X + 1.5, 1.52, -1.72], look: [X + 2.08, 1.36, -.7], fov: 42 }, text: L('I didn’t lose them! I found their labels under the raccoon’s stall. Look!', 'לא איבדתי אותן! מצאתי את התוויות שלהן מתחת לדוכן של הדביבון. תראה!', 'Я их не терял! Их этикетки лежали под прилавком енота. Вот, смотри!') },
+        { who: 'fighter', to: 'nico', mark: 'take', do: { otto: { arms: {} }, fighter: { arms: { R: 'open' } } }, text: L('Can I see one under the lamp?', 'אפשר לראות אחת מתחת למנורה?', 'Можно посмотреть одну под лампой?') },
+        { who: 'fighter', to: 'otto', mark: 'gold', do: { fighter: { face: 'otto', arms: {} } }, text: L('There’s gold on it. Somebody added a line to the number.', 'יש פה זהב. מישהו הוסיף קו למספר.', 'Тут золото. Кто-то дорисовал к номеру черту.') },
+        { who: 'otto', to: 'fighter', gap: 1.6, do: { otto: { arms: { R: 'chin' } } }, text: L('My book says 351. The label says 357, so it went to the wrong door.', 'בספר שלי כתוב 351. על התווית כתוב 357, אז היא הגיעה לדלת הלא נכונה.', 'В моей книге 351. А на этикетке 357, вот она и попала не в ту дверь.') },
+        { who: 'fighter', to: 'otto', do: { otto: { arms: {} } }, text: L('So Nico took it exactly where the label said.', 'אז ניקו הביא אותה בדיוק לאן שכתוב על התווית.', 'Значит, Нико отвёз её точно туда, куда было написано.') },
+        { who: 'nico', to: 'otto', shot: { pos: [X + 1.5, 1.52, -1.72], look: [X + 2.08, 1.36, -.7], fov: 38 }, do: { nico: { arms: { L: 'fist' } } }, text: L('I told you! I didn’t lose any of them!', 'אמרתי לך! לא איבדתי אף אחת!', 'Я же говорил! Я ни одной не потерял!') },
+        { who: 'otto', to: 'fighter', do: { nico: { arms: {} }, otto: { arms: { L: 'open' } } }, text: L('All six have it. And they were all league kits, for six new boxers.', 'זה מופיע על כל השש. ובכולן היה ציוד לליגה, לשישה מתאגרפים חדשים.', 'И так на всех шести. А в них была форма лиги, для шести новых боксёров.') },
+        { who: 'otto', to: 'nico', do: { otto: { arms: { R: 'open' } } }, text: L('I’m sorry, Nico. I should have believed you.', 'סליחה, ניקו. הייתי צריך להאמין לך.', 'Прости, Нико. Надо было тебе поверить.') }
+      ]
+    }),
+
     /* 8 · The hustler's bet, and what to do with him after it. */
     ch2_bet: talk({
       ...ROW, outfit: { fighter: 'street' }, start: 1.9, finaleStage: 'league', league: {},
@@ -211,7 +230,7 @@
         { who: 'raccoon', to: 'hazel', text: L('Come on, play one more time! You almost had it!', 'נו, עוד פעם אחת! כמעט הצלחת!', 'Ну давайте ещё разок! У вас почти получилось!') },
         { who: 'hazel', to: 'fighter', do: { raccoon: { look: 'fighter' } }, text: L('I can’t. That was all the money I made this week.', 'אני לא יכולה. זה כל הכסף שהרווחתי השבוע.', 'Не могу. Это всё, что я заработала за неделю.') },
         { who: 'fighter', to: 'raccoon', text: L('Then I’ll play. If I win, she gets her money back.', 'אז אני אשחק. אם אני מנצח, היא מקבלת את הכסף בחזרה.', 'Тогда сыграю я. Если выиграю, ты вернёшь ей деньги.') },
-        { who: 'raccoon', to: 'fighter', do: { raccoon: { face: 'fighter', arms: { L: 'wave', R: 'open' } } }, text: L('You again? Fine. Hit me when I’m open, if you can. Don’t blink.', 'שוב אתה? טוב. תפגע בי כשאני פתוח, אם תצליח. ואל תמצמץ.', 'Опять ты? Ладно. Бей, когда раскроюсь, если сумеешь. И не зевай.') }
+        { who: 'raccoon', to: 'fighter', do: { raccoon: { face: 'fighter', arms: { L: 'wave', R: 'open' } } }, text: L('You again? Fine. One round. Hit me four times, and she gets it all back.', 'שוב אתה? טוב. סיבוב אחד. תפגע בי ארבע פעמים, והיא מקבלת הכול בחזרה.', 'Опять ты? Ладно. Один раунд. Попадёшь четыре раза, и она получит всё обратно.') }
       ]
     }),
     ch2_choice: talk({

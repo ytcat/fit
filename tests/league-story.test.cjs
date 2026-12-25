@@ -1,4 +1,4 @@
-// Chapter 2, "Junior League": story data, saves, the laugh drill, King Hyena's plan and Nico's parcels (pure rules, no DOM).
+// Chapter 2, "Junior League": story data, saves, the laugh drill, King Hyena's plan and the parcels' numbers (pure rules, no DOM).
 const assert = require('node:assert/strict');
 global.window = global; const store = new Map(); global.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
 const A = require('../adventure-progress.js'), F = require('../adventure/story-flow.js'), S = require('../adventure/story.js'), Core = require('../adventure/free-walk/free-walk-core.js');
@@ -38,11 +38,9 @@ for (const tip of [false, true]) for (let seed = 1; seed < 60; seed++) {
 }
 assert.deepEqual([1, .67, .66, .34, .33, 0].map(League.KingPlan.phaseOf), [0, 0, 1, 1, 2, 2]);
 
-// 5. Nico's parcels: the number without the gold strokes is in the book exactly once, among four different numbers.
-for (let seed = 1; seed < 400; seed++) { const p = new League.Parcels({ seed }); assert.equal(p.items.length, 6); for (const it of p.items) {
-  assert.equal(new Set(it.book).size, 4); assert.equal(it.book.filter(x => x === it.real).length, 1); assert.notEqual(it.real, it.shown);
-  [...it.shown].forEach((d, i) => assert.equal([...League.SEG[d]].filter(q => !it.gold[i].includes(q)).sort().join(''), [...League.SEG[it.real[i]]].sort().join(''), 'without the gold it reads the real digit')); } }
-{ const p = new League.Parcels({ seed: 5 }); assert.equal(p.answer(p.item.book.find(x => x !== p.item.real)), false); while (!p.done) p.answer(p.item.real); assert.equal(p.mistakes, 1); assert.equal(A.starsFor('nico_name', p.mistakes), 3); }
+// 5. Nico's parcels are a film: one gold stroke turns 351 into 357, and without it the digit reads 1. The bet is a real round, the show-off's record is on the heavy bag: every game has the controls of the fights.
+{ const src = require('fs').readFileSync(require('path').join(__dirname, '../adventure/oldtown.js'), 'utf8'); assert.deepEqual([...League.SEG[7]].filter(q => q !== 'a').sort(), [...League.SEG[1]].sort());
+  assert.match(src, /nico_name: \{ kind: 'told', scene: 'ch2_nico' \}/); assert.match(src, /grandma_groceries: \{ kind: 'fight'/); assert.match(src, /influencer_challenge: \{ kind: 'training', mode: 'heavy'/); }
 
 // 6. No text of the new parts is missing a language or uses a dash as punctuation.
 const walk = (o, at) => { if (!o || typeof o !== 'object') return; if ('en' in o && 'he' in o) { for (const l of langs) { assert.ok(o[l], at + ' ' + l); assert.ok(l === 'ru' || !/[—–]/.test(o[l]), at + ' ' + l + ' dash: ' + o[l]); } return; } for (const k of Object.keys(o)) walk(o[k], at + '.' + k); };
@@ -52,9 +50,9 @@ walk({ c: League.CHOICE, s: League.SUMMARY, l: League.LAUGH, p: League.PHASES, f
   global.AdventureProgress = globalThis.AdventureProgress = A; const played = ['clean_hands', 'kids_skateboard', 'whistle_chase', 'nico_name', 'influencer_challenge', 'grandma_groceries', 'crowd_circle', 'fang_form', 'laugh_drill', 'king_hyena'];
   assert.deepEqual(Object.keys(P).sort(), [...played].sort());
   const x = { value: 1, landed: 1, took: 12, body: 1, mine: 20, his: 60, hits: 9, bites: 3, catches: 2, slips: 0 };
-  const own = ['whistle_chase', 'nico_name', 'grandma_groceries']; // these explain themselves on their own screen, once
+  const own = ['whistle_chase', 'nico_name']; // these explain themselves on their own screen, once
   for (const id of played) for (const l of ['en', 'he', 'ru']) { const h = League.how(id, l); if (own.includes(id)) assert.equal(h, null, id + ' has one how-to card, its own'); else assert.equal(h.length, id === 'clean_hands' ? 4 : 2); for (const t of h || []) assert.ok(t && t.length <= 125 && !/undefined|NaN/.test(t), `${id} ${l}: ${t}`);
-    { const b = P[id].bad(x); assert.equal(b.length, 2, id + ': what happened and one thing to try'); for (const t of b) assert.ok(t[l] && !/undefined|NaN/.test(t[l]), id + ' ' + l); } }
+    if (id !== 'nico_name') /* a film cannot be lost */ { const b = P[id].bad(x); assert.equal(b.length, 2, id + ': what happened and one thing to try'); for (const t of b) assert.ok(t[l] && !/undefined|NaN/.test(t[l]), id + ' ' + l); } }
   for (const [id, words] of Object.entries({ clean_hands: ['שמאלה', 'ימינה', 'ראש', 'Влево', 'Вправо', 'Голова'] })) { const all = Object.values(P[id].how).join(' '); for (const t of words) { assert.ok(all.includes(t), id + ' names ' + t); assert.ok(pad.includes("'" + t + "'"), t + ' is on the pad'); } }
   for (const t of ['Slip', 'At him', 'אליו', 'К нему', 'צעד', 'Шаг', 'Нырок']) assert.ok(scenes.includes("'" + t + "'"), t + ' is on the pad of a skill game');
   // The King needs Slip and the body step needs body hits: both must exist on the phone's own pad.

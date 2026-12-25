@@ -476,8 +476,8 @@
     const ahead = { ch2_gloves: 'port_chase', ch2_hall: 'last_round' }[id]; if (ahead) setTimeout(() => window.StoryArcade?.preload(ahead), 4000);
     if (window.DreamScenes?.has(id)) return window.DreamScenes.play(id, opts); // Chapter 1 "The Dream" (GOTR-0078): dream-scenes.js
     if (window.BagBreak?.has(id)) return window.BagBreak.play(id, opts); // beat 4, the old bag breaks (GOTR-0087): bag-break.js
-    // The 3D mini-games of Chapter 2: adventure/minigames/host.js. Where 3D fails, the chase falls back to the flat one, so the story never stops there.
-    if (window.StoryArcade?.has(id)) return window.StoryArcade.play(id, id !== 'port_chase' ? opts : { ...opts, onDone: r => r?.error && !r.replaced ? void play('cut_him_off', opts) : opts.onDone?.(r) });
+    // The 3D mini-games of Chapter 2: adventure/minigames/host.js. Where 3D fails, the chase counts with one star and the story goes on.
+    if (window.StoryArcade?.has(id)) return window.StoryArcade.play(id, id !== 'port_chase' ? opts : { ...opts, onDone: r => r?.error && !r.replaced ? void window.StoryArcade.excuse(id).then(x => opts.onDone?.({ ...r, ...x })) : opts.onDone?.(r) });
     const C = Core(), e = window.app?.engine, done = typeof opts.onDone === 'function' ? opts.onDone : () => {};
     const game = games[id] || null, scene0 = C?.scenes[id];
     const direct = !!game?.direct;

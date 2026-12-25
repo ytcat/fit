@@ -10,7 +10,7 @@
 (() => {
   'use strict';
   const L = (en, he, ru) => ({ en, he, ru }), lang = () => ['en', 'he', 'ru'].includes(window.app?.lang) ? window.app.lang : 'en', say = o => o[lang()];
-  const W = { quit: L('Leave for now', 'לצאת בינתיים', 'Выйти пока'), skip: L('Skip', 'דילוג', 'Пропустить'), stay: L('Keep playing', 'ממשיכים לשחק', 'Играть дальше'), ask: L('Leave?', 'לצאת?', 'Выйти?'), again: L('Try again', 'עוד פעם', 'Ещё раз'), simple: L('Play a simpler version', 'לשחק בגרסה פשוטה', 'Играть в простую версию'), fail: L('It did not load.', 'הטעינה לא הצליחה.', 'Не загрузилось.') };
+  const W = { quit: L('Leave for now', 'לצאת בינתיים', 'Выйти пока'), skip: L('Skip', 'דילוג', 'Пропустить'), stay: L('Keep playing', 'ממשיכים לשחק', 'Играть дальше'), ask: L('Leave?', 'לצאת?', 'Выйти?'), again: L('Try again', 'עוד פעם', 'Ещё раз'), simple: L('Go on with the story', 'להמשיך בסיפור', 'Продолжить историю'), fail: L('It did not load.', 'הטעינה לא הצליחה.', 'Не загрузилось.') };
   const CODE = { body: './adventure/minigames/cast-body.js?v=20261225X5', puppet: './adventure/minigames/puppet.js?v=20261225X5' };
   const GAMES = {
     port_chase: {
@@ -84,6 +84,16 @@
     try { for (const u of [...def.code, ...Object.values(def.data), ...def.ahead, def.cover]) { const r = await fetch(u); await r.arrayBuffer(); } return true; } catch { return false; }
   }
 
+  /** Writes what the player reached into the save. */
+  async function record(id, v) {
+    const def = GAMES[id], A = window.AdventureProgress, m = A?.missions.find(x => x.id === def.mission), store = window.ringfighterGame?.store; if (!m) return {}; let saved = null;
+    const mission = { missionId: m.id, metric: m.metric, finished: true, stars: A.starsFor(m.id, v.value), ...v };
+    try { saved = await (store.actionAsync ?? store.gameAction).call(store, { type: 'adventure', adventure: 'mission', missionId: m.id, measured: { [m.metric]: v.value } }); if (saved?.ok) window.ringfighterGame.apply?.(); } catch (x) { saved = { ok: false, error: x.message }; }
+    window.dispatchEvent(new CustomEvent('adventure-mission-result', { detail: { missionId: m.id, value: v.value, result: saved, source: 'story-' + id } })); return { mission, saved };
+  }
+  /** This phone cannot show the game: the step counts with one star, and the story goes on. */
+  const excuse = id => GAMES[id]?.mission ? record(id, { value: window.AdventureProgress.missions.find(m => m.id === GAMES[id].mission).thresholds[0] }) : Promise.resolve({});
+
   function play(id, opts = {}) {
     const def = GAMES[id], e = window.app?.engine, done = typeof opts.onDone === 'function' ? opts.onDone : () => {};
     const no = error => { setTimeout(() => done({ id, skipped: true, error }), 0); return false; };
@@ -148,12 +158,7 @@
       if (now.G.state === 'won') { if (!ended) { ended = true; out.remove(); H?.stop(); hold.remove(); void keep(now.G.stats); } if (now.G.st > (def.after || AFTER)) finish(); }
     }
     /** The result goes into the save at the catch, not after the last picture. */
-    async function keep(stats) {
-      if (!def.score) return; const A = window.AdventureProgress, m = A?.missions.find(x => x.id === def.mission), store = window.ringfighterGame?.store; if (!m) return; const v = def.score(stats);
-      mission = { missionId: m.id, metric: m.metric, finished: true, stars: A.starsFor(m.id, v.value), ...v };
-      try { saved = await (store.actionAsync ?? store.gameAction).call(store, { type: 'adventure', adventure: 'mission', missionId: m.id, measured: { [m.metric]: v.value } }); if (saved?.ok) window.ringfighterGame.apply?.(); } catch (x) { saved = { ok: false, error: x.message }; }
-      window.dispatchEvent(new CustomEvent('adventure-mission-result', { detail: { missionId: m.id, value: v.value, result: saved, source: 'story-' + id } }));
-    }
+    const keep = async stats => { if (def.score) ({ mission, saved } = await record(id, def.score(stats))); };
     // ---- the pad or the stick plays; a tap on the picture only gets him up again, or goes on at the end
     const wake = () => { if (!now) return; const s = now.sound, c = window.app?.audio?.ctx; if (!s.shared && !s.c && c && c.state !== 'closed') s.shared = c; void s.unlock(); };
     const tap = () => { if (me.phase !== 'play' || asked) return; if (now.G.state === 'won' && now.G.st > (def.after ? 2.6 : 1.2)) return finish(); if (now.G.state === 'floor') now.G.tap(); };
@@ -178,5 +183,5 @@
     const d = el('dialog', 'arcade-credits'); d.lang = lang(); d.dir = 'ltr'; if (!styled) { styled = true; const s = document.createElement('style'); s.textContent = css; document.head.append(s); }
     d.append(el('h2', '', say(CREDITS.name)), ...CREDITS.lines.map(t => el('p', '', t[lang()] || t.en))); const b = el('button', '', say(CREDITS.close)); b.type = 'button'; b.onclick = () => d.close(); d.append(b); d.addEventListener('close', () => d.remove(), { once: true }); document.body.append(d); try { d.showModal(); } catch { d.setAttribute('open', ''); } return d;
   }
-  window.StoryArcade = Object.freeze({ play, preload, credits, get creditsLabel() { return say(CREDITS.name); }, has: id => id in GAMES, ids: Object.keys(GAMES), get playing() { return current?.id || null; }, get debug() { return current; }, stop(o = {}) { current?.finish({ skipped: true, ...(o.devSilent && window.GameDomain?.freeMode?.() ? { devSilent: true } : {}) }); }, stats: () => last });
+  window.StoryArcade = Object.freeze({ play, excuse, preload, credits, get creditsLabel() { return say(CREDITS.name); }, has: id => id in GAMES, ids: Object.keys(GAMES), get playing() { return current?.id || null; }, get debug() { return current; }, stop(o = {}) { current?.finish({ skipped: true, ...(o.devSilent && window.GameDomain?.freeMode?.() ? { devSilent: true } : {}) }); }, stats: () => last });
 })();

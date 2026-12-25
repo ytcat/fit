@@ -82,7 +82,7 @@ for (const lang of ['en', 'he', 'ru']) {
   window.app.lang = lang;
   for (const m of [...town, ...street].filter(x => D[x.id])) {
     const text = OT.goalText(m.id, m.thresholds[2]);
-    if (m.id !== 'whistle_chase') /* the port chase: its goal is the catch, its stars count what he runs into */ assert.ok(text.includes(String(m.thresholds[2])), lang + ' ' + m.id + ' shows the goal number');
+    if (!['whistle_chase', 'nico_name'].includes(m.id)) /* a film has no number; */ /* the port chase: its goal is the catch, its stars count what he runs into */ assert.ok(text.includes(String(m.thresholds[2])), lang + ' ' + m.id + ' shows the goal number');
     if (lang !== 'en') assert.ok(!/[A-Za-z]/.test(G.strip(text)), lang + ' ' + m.id + ' has untranslated Latin text: ' + text);
   }
 }
@@ -98,7 +98,7 @@ assert.equal(OT.CH[2].venue, 'street'); assert.equal(OT.BOSS.king_hyena.chapter,
   assert.equal(D.clean_hands.measure({ landed: 0 }, { landed: 14 }, false, false), 10, 'still standing at the bell: the stamp, always'); assert.equal(D.clean_hands.measure(me, opp, false, true), 99, 'knocked out: again'); assert.equal(A.starsFor('clean_hands', 99), 0);
   assert.equal(A.starsFor('clean_hands', 0), 3);
   assert.equal(D.kids_skateboard.measure(me), 6); assert.equal(A.starsFor('kids_skateboard', 6), 2);
-  const r = run('influencer_challenge'); for (let i = 0; i < 20; i++) { window.app.engine.targetMode = 'speed'; D.influencer_challenge.imp(r, { actor: 'lion', receiver: 'speedbag' }); } assert.equal(stars(r), 1);
+  const r = run('influencer_challenge'); for (let i = 0; i < 20; i++) { window.app.engine.targetMode = 'heavy'; D.influencer_challenge.imp(r, { actor: 'lion', receiver: 'heavy' }); } assert.equal(stars(r), 1);
   assert.equal(D.crowd_circle.chain, 3); assert.equal(A.starsFor('crowd_circle', 3), 3);
 }
 // Tile labels: every mission has a short label in EN/HE/RU, at most 10 characters.

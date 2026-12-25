@@ -39,13 +39,13 @@
       snoring_guard: L(`Sleep talker: repeat ${n} combos he mumbles`, `מדבר מתוך שינה: חזרו על ${n} רצפים שהוא ממלמל`, `Говорун во сне: повторите ${n} серий`), // GOTR-0061 skill trials
       heavy_bag_van: L(`Brick's bag: meet every swing with the punch he calls (up to ${n} misses)`, `השק של בריק: פגשו כל תנופה במכה שהוא קורא (עד ${n} החטאות)`, `Мешок Брика: встречайте каждый замах названным ударом (промахов: до ${n})`),
       whistle_chase: L('Catch the raccoon at the docks. ★★★ if you run into one thing at most', 'תפסו את הדביבון ברציפים. ★★★ אם נתקעתם בדבר אחד לכל היותר', 'Поймай енота в доках. ★★★, если врежешься не больше одного раза'),
-      grandma_groceries: L(`Hit him ${n} times when he’s open`, `פגעו בו ${n} פעמים כשהוא פתוח`, `Попаданий, когда он открыт: ${n}`),
+      grandma_groceries: L(`Hit him ${n} times in one round`, `פגעו בו ${n} פעמים בסיבוב אחד`, `Попаданий за один раунд: ${n}`),
       laugh_drill: L(`Loud laugh: ${slip}, then ${jab} or ${cross}. Quiet laugh: wait. ${n} right answers`, `צחוק חזק: ${slip}, ואז ${jab} או ${cross}. צחוק שקט: לחכות. ${n} תשובות נכונות`, `Громкий смех: ${slip}, потом ${jab} или ${cross}. Тихий: жди. Верных ответов: ${n}`),
-      nico_name: L(`Find the six real numbers. ★★★ for up to ${n} wrong taps`, `מצאו את ששת המספרים האמיתיים. ★★★ עד ${n} טעויות`, `Найди шесть настоящих номеров. ★★★, если ошибок не больше ${n}`),
+      nico_name: L('Find out what happened to the six parcels', 'גלו מה קרה לשש החבילות', 'Узнай, что случилось с шестью посылками'),
       clean_hands: L(`Stay on your feet for 30 seconds. ★★★ for ${n} hits taken or fewer`, `תישארו על הרגליים 30 שניות. ★★★ עד ${n} מכות שחטפתם`, `Продержись на ногах 30 секунд. ★★★, если пропущено не больше ${n}`),
       kids_skateboard: L(`${n} hits to the body`, `${n} פגיעות בגוף`, `Попаданий в корпус: ${n}`),
       crowd_circle: L(`Beat ${n} challengers in a row`, `נצחו ${n} יריבים ברצף`, `Победи соперников подряд: ${n}`),
-      influencer_challenge: L(`${n} speed-bag punches in 15 seconds`, `${n} מכות בשק המהירות ב-15 שניות`, `${n} ударов по скоростной груше за 15 секунд`),
+      influencer_challenge: L(`${n} punches on the heavy bag in 20 seconds`, `${n} מכות בשק הכבד ב־20 שניות`, `${n} ударов по мешку за 20 секунд`),
       morning_sparring: L(`Land ${n} punches in a 30-second round`, `פגעו ${n} פעמים בסיבוב של 30 שניות`, `Нанесите ${n} ударов за раунд в 30 секунд`)
     }[id];
     return t ? t[l] : '';
@@ -92,7 +92,9 @@
     // ---- older chapter-1 missions (GOTR-0069 list): still valid in saves, no longer story steps
     heavy_bag_van: { kind: 'scene', scene: 'carry_bag' },
     snoring_guard: { kind: 'scene', scene: 'snoring_guard' }, // GOTR-0056 / GOTR-0061 skill trials in the story sets (adventure/story/story-scenes.js)
-    whistle_chase: { kind: 'scene', scene: 'port_chase', after: 'ch2_stamp2' }, grandma_groceries: { kind: 'scene', scene: 'hustlers_bet', after: 'ch2_choice' },
+    whistle_chase: { kind: 'scene', scene: 'port_chase', after: 'ch2_stamp2' },
+    // The hustler's bet: one round against the quick little raccoon. Every punch that lands counts.
+    grandma_groceries: { kind: 'fight', rounds: 1, roundSeconds: 30, restSeconds: 0, cast: ['raccoon'], after: 'ch2_choice', opponent: L('Raccoon', 'דביבון', 'Енот'), foe: { power: .5, tempo: .95, skill: .05 }, live: me => me.landed, measure: me => me.landed },
     // first_stance (guard hold) stays "Coming soon": the sparring partner did not reliably throw at a guarding Fighter in testing, so no honest signal yet.
     one_two_mitts: { kind: 'training', mode: 'pads', duration: 60,
       imp: (r, h) => { if (playerOn() && h.actor === 'lion' && h.receiver === 'pads' && !h.blocked && (h.move === 'jab' || h.move === 'cross')) r.value++; } },
@@ -115,9 +117,9 @@
     fang_form: { kind: 'story_fight', venue: 'street', cast: 'fang', after: 'ch2_fang_after', rounds: 2, roundSeconds: 30, restSeconds: 8, opponent: L('Fang', 'פאנג', 'Фанг'), foe: { power: .65, tempo: .85, skill: -.12 } },
     // Vix's plan: Brick laughs like the King. A big laugh = Slip, then a Straight; a small one is bait (call-core.js 'laugh')
     laugh_drill: { kind: 'training', mode: 'pads', duration: 45, calls: 'laugh', venue: 'default' },
-    nico_name: { kind: 'puzzle' }, // adventure/league.js: six parcels whose numbers were changed with gold ink
-    influencer_challenge: { kind: 'training', mode: 'speed', duration: 15,
-      imp: (r, h) => { if (playerOn() && h.actor === 'lion' && h.receiver !== 'lion' && h.receiver !== 'platform' && window.app.engine.targetMode === 'speed') r.value++; } }
+    nico_name: { kind: 'told', scene: 'ch2_nico' }, // told as a film: six parcels whose numbers were changed with gold ink
+    influencer_challenge: { kind: 'training', mode: 'heavy', duration: 20,
+      imp: (r, h) => { if (playerOn() && h.actor === 'lion' && h.receiver !== 'lion' && h.receiver !== 'platform' && window.app.engine.targetMode === 'heavy') r.value++; } }
   };
   // Chapter data (GOTR-0058): venue, map pin, boss and the boss's look/strength. Chapter 2: Market Row, the Street arena, King Hyena.
   const CH = { 1: { venue: 'default', pin: 'oldtown', boss: 'brick' }, 2: { venue: 'street', pin: 'market', boss: 'king_hyena' } };
@@ -1409,7 +1411,7 @@
         void coverWhile(()=>sceneDone(id,res));
       }}) : false;
     }
-    if (d0?.kind === 'puzzle') { const profile = ctx.store.current()?.id, mine = () => !!profile && ctx.store.current()?.id === profile; return window.League?.parcels({ lang: lang(), onDone: async res => { if (!mine()) return; if (!res) return leagueAfter(id, { stars: 0, quit: true }, false); const out = await careerAction(ctx.store, { type: 'adventure', adventure: 'mission', missionId: id, measured: { mistakes: res.mistakes } }); if (!mine()) return; if (!out.ok) toast(W().err + out.error, 'bad'); else { stamp(); rg()?.apply?.(); } return leagueAfter(id, { stars: out.ok ? out.stars : 0, play: { value: res.mistakes } }, !snaps[id]?.done); } }); }
+    if (d0?.kind === 'told') { const profile = ctx.store.current()?.id, mine = () => !!profile && ctx.store.current()?.id === profile; void playOne(d0.scene).then(async res => { if (!res || !mine()) return; const out = await careerAction(ctx.store, { type: 'adventure', adventure: 'mission', missionId: id, measured: { mistakes: 0 } }); if (!mine()) return; if (!out.ok) toast(W().err + out.error, 'bad'); else { stamp(); rg()?.apply?.(); } return leagueAfter(id, { stars: out.ok ? out.stars : 0, play: { value: 0 } }, !snaps[id]?.done); }); return true; } // a mission without a game: the film is the whole step
     if (!begin(ctx, id, o)) return;
     const active=run, d = active.def, e = window.app.engine;
     try {
@@ -1600,7 +1602,7 @@ const el = beat({ kicker: fill(FW().chapter, { n: 2, c: T(SF().titles[2]) }), ch
       if (!s.boss && !s.event && best < 3) buttons.push([w.retry, () => before(ctx, id, PL ? { walked: true } : {}), !next]);
     } else if (failed) {
       const redo = easy => () => launch(ctx, id, { walked: true, chapterShown: true, easy }), level = PL.tries.level(id, who); buttons.push([T(PL.TRY.again), redo(0), true]);
-      if (level && DEFS[id]?.kind !== 'puzzle') buttons.push([T(s.boss || s.event ? PL.TRY.easyFight : PL.TRY.easy), redo(level)]);
+      if (level && DEFS[id]?.kind !== 'told') buttons.push([T(s.boss || s.event ? PL.TRY.easyFight : PL.TRY.easy), redo(level)]);
     } else buttons.push([w.again, () => before(ctx, id), true]);
     if(at.onward); // the next card has the way out
     else if(at.inGym&&s.chapter===2)buttons.push([T(window.League.SUMMARY.walk),()=>returnToStoryCity(ctx,()=>openMap(CH[2].pin)),'out']);
