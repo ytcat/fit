@@ -144,14 +144,16 @@
     cv.width = 720; cv.height = 900; poster(cv, l); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', T(TEXT.title, l)); note.setAttribute('aria-live', 'polite'); box.append(cv);
     const on = mk('button', 'game-button league-look-on', T(LOOK.on, l)); on.type = 'button'; on.hidden = true; on.onclick = () => end({ found: seen[1] }); acts.append(on);
     const zones = [0, 1].map(i => { const b = mk('button', 'league-poster-zone league-poster-zone-' + i); b.type = 'button'; b.setAttribute('aria-label', T(LOOK.zone[i], l)); b.onclick = () => find(i); box.append(b); return b; });
-    const count = () => { title.textContent = T(LOOK.title, l).replace('{n}', seen.filter(Boolean).length); }, left = () => seen.findIndex(x => !x), hint = () => { const i = seen[1] ? 0 : 1; if (!seen[i]) note.textContent = T(i ? LOOK.hint : LOOK.hintLine, l); }, glow = () => zones.forEach((b, i) => b.classList.toggle('glow', d.classList.contains('glowing') && !seen[i]));
+    const count = () => { title.textContent = T(LOOK.title, l).replace('{n}', seen.filter(Boolean).length); }, left = () => seen.findIndex(x => !x), hint = () => { const i = seen[1] ? 0 : 1; if (seen[i]) return; note.className = 'league-look-note'; note.textContent = T(i ? LOOK.hint : LOOK.hintLine, l); }, glow = () => zones.forEach((b, i) => b.classList.toggle('glow', d.classList.contains('glowing') && !seen[i]));
+    let readUntil = 0; // what he just found stays on the screen long enough to read; the next hint waits for it
     function find(i) {
-      if (seen[i]) return; seen[i] = true; zones[i].classList.add('found'); count(); glow(); sound.stamp(); note.className = 'league-look-note'; if (i) { note.replaceChildren(mk('small', 'cb-tag', T(LOOK.clue, l)), document.createTextNode(clueText('poster'))); note.classList.add('is-clue'); } else note.textContent = T(LOOK.line, l);
+      if (seen[i]) return; seen[i] = true; readUntil = Date.now() + 6000; zones[i].classList.add('found'); count(); glow(); sound.stamp(); note.className = 'league-look-note'; if (i) { note.replaceChildren(mk('small', 'cb-tag', T(LOOK.clue, l)), document.createTextNode(clueText('poster'))); note.classList.add('is-clue'); } else note.textContent = T(LOOK.line, l);
       if (left() < 0) { on.hidden = false; on.classList.add('ready'); on.focus({ preventScroll: true }); }
     }
     // a tap that lands on neither is answered too: the third one brings the hint at once
-    let misses = 0; cv.onclick = () => { if (++misses === 3) hint(); };
-    count(); d.append(title, box, note, acts); document.body.append(d); after(LOOK_AT.hint, () => { if (left() >= 0) hint(); }); after(LOOK_AT.glow, () => { d.classList.add('glowing'); glow(); }); after(LOOK_AT.on, () => { on.hidden = false; });
+    const nudge = () => { if (left() < 0) return; const wait = readUntil - Date.now(); if (wait > 0) after(wait, nudge); else hint(); };
+    let misses = 0; cv.onclick = () => { if (++misses === 3) nudge(); };
+    count(); d.append(title, box, note, acts); document.body.append(d); after(LOOK_AT.hint, nudge); after(LOOK_AT.glow, () => { d.classList.add('glowing'); glow(); }); after(LOOK_AT.on, () => { on.hidden = false; });
     try { d.showModal(); } catch { d.setAttribute('open', ''); } return { find, end, el: d };
   }
   /** Fang's slip, alone on the screen with its one sentence; a tap on it (or on the button) puts it into the clue book. */
