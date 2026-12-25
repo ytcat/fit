@@ -85,7 +85,17 @@ const {CareerStore}=require(path.join(ROOT,'career-progress.js')),A=require(path
    return t.result(AdventureProgress.starsFor);
   });
   assert.equal(result.finished,true);assert.equal(result.stars,3);assert.equal(result.value,12);console.log('REAL RULE-DRIVEN GOLD RESULT',JSON.stringify(result));
-  await wait(async()=>{const q=await navigator.locks.query();return qaRoof.records===1&&q.pending.some(k=>k.name==='ringfighter-career-v1:atomic')&&!!StoryScenes.debug?.result;});
+  // waitForFunction treats a Promise object as truthy before its boolean
+  // resolves. Poll the synchronous game state first, then separately verify
+  // the actual write queue via an awaited browser evaluation.
+  await wait(()=>qaRoof.records===1&&StoryScenes.debug?.result?.stars===3);
+  const lockDeadline=Date.now()+30000;
+  let lockPending=false;
+  do{
+   lockPending=await page.evaluate(async()=>{const q=await navigator.locks.query();return q.pending.some(k=>k.name==='ringfighter-career-v1:atomic');});
+   if(!lockPending)await page.waitForTimeout(100);
+  }while(!lockPending&&Date.now()<lockDeadline);
+  assert.equal(lockPending,true,'the genuine career write must be queued before the Restart touch');
   const pending=await read();console.log('GOLD RESULT WHILE REAL WRITE QUEUED',JSON.stringify(pending));
   assert.equal(pending.result,3);assert.equal(pending.done,true);assert.equal(pending.oldSim,true);assert.equal(pending.stored,null);assert.equal(pending.card,false);assert.equal(pending.coins,coins);
   assert.equal(pending.disabled,!baseline);
@@ -116,4 +126,5 @@ const {CareerStore}=require(path.join(ROOT,'career-progress.js')),A=require(path
   console.log(baseline?'REPRODUCED stale Rooftop result over freshly restarted live trial':'PASS completed Rooftop result owns Restart until real save settles; normal Restart still works');
  }finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e?.stack||e);process.exitCode=1;});
+
 
