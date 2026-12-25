@@ -510,7 +510,24 @@ function specialArt(invert,ready=true){
   setInterval(()=>{if(!tip.hidden&&(performance.now()>tipUntil||!shown))tip.hidden=true;
    const m=e.targetMode==='fight'&&shown?e.arena?.fightView?.match:null;if(m&&m.phase==='round'&&!fightTips.has(m)){fightTips.add(m);if(seen('fightIntro')<2){count('fightIntro');guardTip(true);}}},150);
   setInterval(()=>paint(),100);paint(true);
-  window.fighterPad={paint,press:(c,s)=>act(c,s),pressFinisher:s=>pressFinisher(s),finisherButton:finisher,guardTip,placeGuardTip,chip,log,hands,slips,get facing(){return facing;},get shown(){return shown;},get frame(){return {...frame};},rules:api};
+  // The same pad for a game that has no bout behind it (the last round against King Hyena, adventure/minigames/host.js): same buttons, same
+  // places, same words, no engine. press(control) = left | right | up | down | jab | cross | hook | uppercut; lit(...controls) lights the ones to use now.
+  function copy(press){
+   const n=make('div','fighter-pad'),t=w(),fresh=node=>{const h=make('div','');h.innerHTML=node.outerHTML.replace(/\bid="(\w+)"/g,'id="$1Copy"').replace(/url\(#(\w+)\)/g,'url(#$1Copy)');return h.firstElementChild;};
+   n.dir='ltr';n.dataset.split='true';n.setAttribute('role','group');n.setAttribute('aria-label',t.pad);
+   const l=fresh(left),r=fresh(right);r.querySelector('.fp-skills')?.remove();for(const x of r.querySelectorAll('[data-pad=straight],[data-pad=guard]'))x.remove();n.append(l,r);
+   const keys={},caps={up:t.slip,down:t.low,left:t.left,right:t.right,jab:t.jab,cross:t.cross,hook:t.hook,uppercut:t.uppercut};
+   for(const b of n.querySelectorAll('button')){
+    const c=b.dataset.dir||b.dataset.pad;keys[c]=b;b.hidden=false;b.disabled=false;b.title='';for(const a of ['data-active','data-pressed','data-flash','data-blocked','data-next','data-sp-cue'])b.removeAttribute(a);b.dataset.called='false';
+    b.querySelector('.fp-cap,.fp-label').textContent=caps[c];b.setAttribute('aria-label',caps[c]);let by=null;
+    b.addEventListener('pointerdown',ev=>{if(ev.button>0)return;ev.preventDefault();ev.stopPropagation();by=ev.pointerId;b.dataset.pressed='true';press(c);});
+    for(const type of ['pointerup','pointercancel','pointerleave'])b.addEventListener(type,ev=>{if(by!==null&&ev.pointerId!==by)return;by=null;b.dataset.pressed='false';});
+    b.addEventListener('click',ev=>{ev.stopPropagation();if(keyActivation(ev))press(c);});b.addEventListener('contextmenu',ev=>ev.preventDefault());
+   }
+   const fit=(W,H)=>{if(!W||!H)return;const portrait=W/H<.95,short=!portrait&&H<340,u=portrait?Math.max(.82,Math.min(1,W/390)):short?Math.max(.78,Math.min(.92,H/310)):Math.max(1,Math.min(1.35,Math.min(W/1000,H/465)));n.dataset.layout=portrait?'portrait':short?'short':'wide';n.style.setProperty('--u',u.toFixed(3));for(const b of Object.values(keys)){const x=b.querySelector('.fp-label');if(!x)continue;x.style.removeProperty('--fp-fit-label');const bw=b.getBoundingClientRect().width-8,lw=x.getBoundingClientRect().width;if(bw>0&&lw>bw)x.style.setProperty('--fp-fit-label',Math.max(6,parseFloat(getComputedStyle(x).fontSize)*bw/lw).toFixed(2)+'px');}};
+   return {el:n,keys,caps,fit,lit(...on){for(const [c,b] of Object.entries(keys))put(b,'data-called',String(on.includes(c)));}};
+  }
+  window.fighterPad={copy,paint,press:(c,s)=>act(c,s),pressFinisher:s=>pressFinisher(s),finisherButton:finisher,guardTip,placeGuardTip,chip,log,hands,slips,get facing(){return facing;},get shown(){return shown;},get frame(){return {...frame};},rules:api};
  }
  if(document.readyState==='loading'||!window.app)document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();

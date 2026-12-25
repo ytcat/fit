@@ -22,3 +22,6 @@ const S = require('./fake-screen.cjs')(), wait = ms => new Promise(r => setTimeo
   assert.ok(/100STYLE by Ian Mason/.test(src) && /CC BY 4\.0/.test(src) && /mocap\.cs\.cmu\.edu/.test(src) && /creditsLabel/.test(read('main-menu.js')), 'the credit line can be read in the game');
   console.log('PASS the two 3D mini-games of Chapter 2'); process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });
+// Only two ways to play (owner, 2026-12-25): the pad of the fights in the last round, the stick of the city in the chase; no game has a gesture of its own.
+{ const a = require('node:assert/strict'), f = require('fs'), host = f.readFileSync(require('path').join(__dirname, '../adventure/minigames/host.js'), 'utf8'), pad = f.readFileSync(require('path').join(__dirname, '../fighter-pad.js'), 'utf8');
+  a.match(host, /dodge\.js\?v=\w+'\], hold: fightPad/); a.match(host, /chase\.js\?v=\w+'\], hold: cityStick/); a.equal((host.match(/pads: true/g) || []).length, 2); a.match(pad, /window\.fighterPad=\{copy,/); a.match(host, /'fw-pad arcade-stick'/); }
