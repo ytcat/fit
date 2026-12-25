@@ -23,15 +23,10 @@ async function main(){
   await p.locator('.first-menu[open] [data-entry=adventure]').tap({timeout:60000});
   await p.locator('.first-menu [data-adventure-action=continue]').tap({timeout:60000});
   await p.waitForFunction(()=>FreeWalk.playing&&FreeWalk.snapshot()?.s&&!FreeWalk.snapshot().busy&&FreeWalk.snapshot().perf.frames>0,null,{timeout:180000});
-  // The independent arrival recovery now correctly presents the father's
-  // Journal when this saved arrival has no walk record. Dismiss it by its
-  // actual Continue button before interacting with city Options.
-  const father=p.locator('[data-cm-panel][data-cm-father]:not([hidden])');
-  if(await p.locator('dialog.free-walk[open][data-cm-journal-active=yes]').count()){
-    await father.locator('[data-cm-continue-walk=bruno]').tap({timeout:60000});
-    await father.waitFor({state:'hidden',timeout:60000});
-    console.log('ACTUAL FATHER JOURNAL CONTINUED');
-  }
+  // This is a normal saved arrival, not a failed fresh bus handoff.
+  // The journal icon's cmJournalActive marker merely means it is available.
+  // Neither baseline nor corrected candidate should auto-open a clue here.
+  assert.equal(await p.locator('[data-cm-panel][data-cm-father]:not([hidden])').count(),0);
   // Install instrumentation after real city has loaded, before opening story overview.
   await p.evaluate(()=>{
     const Native=window.MutationObserver;

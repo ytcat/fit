@@ -18,21 +18,33 @@ async function scenario(kind){
  const context=vm.createContext({window:w,document,localStorage:storage,navigator:{userAgent:'Chromium',maxTouchPoints:1},console,setTimeout,clearTimeout,requestAnimationFrame:f=>setTimeout(f,0),CustomEvent:class{}});
  vm.runInContext(fs.readFileSync(path.join(runtime,'adventure/oldtown.js'),'utf8'),context);
  const OT=w.AdventureOldTown,ctx={store};
+ const key='gotr.adv.arrival-retry.'+store.current().id;
+ if(kind==='legacy'){
+  assert.ok((await store.actionAsync({type:'adventure',adventure:'story',step:'dream_arrival'})).ok);
+  assert.equal(walk()?.step,'dream_gym_talk');assert.equal(walk()?.record,null);
+  assert.equal(storage.getItem(key),null);
+  if(mode!=='baseline')assert.equal(OT.resumeFreshArrival(),false,'ordinary Continue with no walk record may not replace the saved street position');
+  assert.equal(opens.length,0);assert.deepEqual(plays,[]);console.log(mode,'legacy Continue remains ordinary');return;
+ }
  await OT.launch(ctx,'dream_arrival');assert.deepEqual(plays,['dream_opening']);
  const before=store.wallet().coins; await finish();await delay(220);
  const snapshot={kind,plays:[...plays],opens:JSON.parse(JSON.stringify(opens)),arrival:A.dreamDone(store.game(),'dream_arrival'),gym:A.dreamDone(store.game(),'dream_gym_talk'),coins:store.wallet().coins,retry:!!panel(),walk:!!record};
  assert.equal(snapshot.arrival,true);assert.equal(snapshot.gym,false);assert.equal(snapshot.coins,before);
  console.log(mode,JSON.stringify(snapshot));
- if(kind==='unsupported'){assert.deepEqual(plays,['dream_opening','dream_gym_talk']);assert.equal(opens.length,0);return;}
- if(kind==='healthy'||kind==='once'){assert.deepEqual(plays,['dream_opening']);assert.ok(record);assert.equal(opens.length,kind==='healthy'?1:2);assert.equal(panel(),undefined);return;}
+ if(kind==='unsupported'){assert.deepEqual(plays,['dream_opening','dream_gym_talk']);assert.equal(opens.length,0);assert.equal(storage.getItem(key),null);return;}
+ if(kind==='healthy'||kind==='once'){assert.deepEqual(plays,['dream_opening']);assert.ok(record);assert.equal(opens.length,kind==='healthy'?1:2);assert.equal(panel(),undefined);assert.equal(storage.getItem(key),null);return;}
  assert.equal(opens.length,2);
  if(mode==='baseline'){assert.deepEqual(plays,['dream_opening','dream_gym_talk']);assert.equal(panel(),undefined);return;}
- assert.deepEqual(plays,['dream_opening']);assert.ok(panel());assert.equal(record,null);assert.equal(checkpoints.at(-1),'arrival');
- if(kind==='menu'){await panel().children[3].onclick();assert.equal(menus,1);assert.equal(panel(),undefined);assert.equal(OT.resumeFreshArrival(),true);await delay(220);assert.equal(OT.resumeFreshArrival(),false);}
+ assert.deepEqual(plays,['dream_opening']);assert.ok(panel());assert.equal(record,null);assert.equal(checkpoints.at(-1),'arrival');assert.equal(storage.getItem(key),'1');
+ if(kind==='menu'||kind==='reload'){
+  await panel().children[3].onclick();assert.equal(menus,1);assert.equal(panel(),undefined);
+  if(kind==='reload')vm.runInContext(fs.readFileSync(path.join(runtime,'adventure/oldtown.js'),'utf8'),context);
+  assert.equal(w.AdventureOldTown.resumeFreshArrival(),true);await delay(220);assert.equal(w.AdventureOldTown.resumeFreshArrival(),false);
+ }
  else await panel().children[2].onclick();
- assert.ok(record);assert.equal(panel(),undefined);assert.equal(opens.at(-1).arrivalStart,true);assert.equal(opens.at(-1).walk,'dream_gym_talk');
+ assert.ok(record);assert.equal(panel(),undefined);assert.equal(opens.at(-1).arrivalStart,true);assert.equal(opens.at(-1).walk,'dream_gym_talk');assert.equal(storage.getItem(key),null);
  assert.deepEqual(plays,['dream_opening']);assert.equal(A.dreamDone(store.game(),'dream_gym_talk'),false);assert.equal(store.wallet().coins,before);
  console.log(mode,'retry control',JSON.stringify({kind,opens:opens.length,last:opens.at(-1),walk:!!record,coins:store.wallet().coins}));
 }
-(async()=>{for(const kind of ['fault','healthy','once','unsupported','menu'])await scenario(kind);console.log('SOURCE PASS')})().catch(e=>{console.error(e);process.exitCode=1});
+(async()=>{for(const kind of ['legacy','fault','healthy','once','unsupported','menu','reload'])await scenario(kind);console.log('SOURCE PASS')})().catch(e=>{console.error(e);process.exitCode=1});
 
