@@ -30,6 +30,7 @@
     const owner = store().current();
     const input = nameField(words, owner.name);
     input.id = 'first-menu-profile-name';
+    input.dataset.profileId = owner.id;
     title.htmlFor = input.id;
     const status = make('p', 'first-menu-notice');
     status.setAttribute('role', 'status'); message(status);
@@ -293,6 +294,17 @@
     node.append(title, arrow);
     return node;
   }
+  function changeSettingsLanguage(code) {
+    // A language switch redraws Settings; keep the in-progress name edit
+    // only within the same selected player's form. Save stays explicit.
+    const input = dialog.querySelector('#first-menu-profile-name');
+    const owner = input?.dataset.profileId;
+    const draft = input?.value;
+    document.getElementById('lang' + code.toUpperCase()).click();
+    draw('settings', true);
+    const next = dialog.querySelector('#first-menu-profile-name');
+    if (owner && next?.dataset.profileId === owner) next.value = draft;
+  }
   function draw(page = 'home', focus = false) {
     clearChoice();
     if(view!==page)++entryEpoch;
@@ -311,10 +323,7 @@
       const language = make('h2', '', words.language);
       const choices = make('div', 'first-menu-languages');
       for (const [code, name] of Object.entries(languages)) {
-        const option = button(name, '', () => {
-          document.getElementById('lang' + code.toUpperCase()).click();
-          draw('settings', true);
-        });
+        const option = button(name, '', () => changeSettingsLanguage(code));
         option.lang = code;
         option.dir = 'auto';
         option.setAttribute('aria-pressed', String(code === lang));

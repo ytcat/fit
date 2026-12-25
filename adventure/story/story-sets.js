@@ -16,7 +16,7 @@
  *       balloon, balloon2 (gold), pigeon, crate, crate2, bar, bar2, basket } (hidden until a scene or trial uses them)
  * World: metres, y up, the street runs along x, the camera side is +z. Walking surfaces are at y = 0, the road at -0.15. */
 (() => {
-  const MAP_SRC = './adventure/gloryland-map.js?v=20261225X3';
+  const MAP_SRC = './adventure/gloryland-map.js?v=20261226X2';
   const MAP_WAIT_MS = 10000;
   let loader = null, failures = 0;
   const mapReady = () => !!window.GlorylandMap?.kit && typeof window.GlorylandMap?.build === 'function';

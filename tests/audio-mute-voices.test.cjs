@@ -1,0 +1,13 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
+const html=fs.readFileSync(path.resolve(process.argv[2]||'.','index.html'),'utf8'),src=html.slice(html.indexOf('    class AudioEngine'),html.indexOf('    /* MASTER APPLICATION CONTROLLER'));
+const stored=new Map();let cancelled=0,stopped=0,retired=0;
+const t={window:{speechSynthesis:{cancel(){cancelled++;}}},localStorage:{getItem:k=>stored.get(k)||null,setItem:(k,v)=>stored.set(k,v)}};
+vm.runInNewContext(src+';globalThis.Engine=AudioEngine;',t);
+const a=new t.Engine(),ctx={},sample={},approved={};a.ctx=ctx;a.unlocked=true;a.samples.set('bell',sample);a.samples.set('approved:referee-fight-en',approved);
+const voice={stop(){stopped++;}},fallback={stop(){stopped++;},disconnect(){retired++;}};
+a.voices.add(voice);a.trackFallbackVoice(fallback,[],()=>retired++);a.crowdGain={};
+a.setMuted(true);assert(a.muted);assert.equal(stored.get('shadowbox-sound-muted'),'1');assert.equal(stopped,2);assert.equal(retired,2);assert.equal(cancelled,1);assert.equal(a.voices.size,0);assert.equal(a.fallbackVoices.size,0);assert.equal(a.crowdGain,null);assert.equal(a.ctx,ctx);assert.equal(a.samples.get('bell'),sample);assert(a.unlocked);
+a.setMuted(false);assert.equal(stored.get('shadowbox-sound-muted'),'0');assert.equal(cancelled,1);assert(!a.muted);assert.equal(a.ctx,ctx);
+a.releaseSceneSamples();assert.equal(a.ctx,ctx);assert.equal(a.samples.has('bell'),false);assert.equal(a.samples.get('approved:referee-fight-en'),approved);
+console.log('PASS source mute retirement, speech cancellation, cached samples and context retention; scene release unchanged');

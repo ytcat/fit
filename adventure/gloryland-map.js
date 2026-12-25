@@ -6185,6 +6185,22 @@ function* instanceSteps(W, add) {
     (W.instMeshes = W.instMeshes || {})[mesh.name] = { mesh, list };
   }
 }
+// Road cars in the overhead diorama turn between opposing lanes inside the
+// existing endpoint span. A half ellipse connects the two straight tangents
+// without the old instantaneous cross-road jump; retain the same cycle time.
+function roadCarTurn(s, L, off) {
+  const r = Math.min(Math.abs(off), L * .49);
+  if (r <= 0) return null;
+  if (s >= L - r && s <= L + r) {
+    const a = (s - (L - r)) / (2 * r) * Math.PI;
+    return { along: L - r + r * Math.sin(a), side: off * Math.cos(a), forward: r * Math.cos(a), lateral: -off * Math.sin(a) };
+  }
+  if (s <= r || s >= 2 * L - r) {
+    const a = ((s <= r ? s + 2 * L : s) - (2 * L - r)) / (2 * r) * Math.PI;
+    return { along: r - r * Math.sin(a), side: -off * Math.cos(a), forward: -r * Math.cos(a), lateral: off * Math.sin(a) };
+  }
+  return null;
+}
 /** Life: cars, tram, walkers, boats and birds follow simple lane or orbit paths; one matrix write each per frame. */
 function buildMovers(W) {
   if (!W.movers.length) return;
@@ -6195,7 +6211,13 @@ function buildMovers(W) {
       if (m.type === 'lane') {
         const dx = m.b[0] - m.a[0], dz = m.b[1] - m.a[1], L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, nx = -uz, nz = ux;
         const s = (m.s0 + m.speed * t) % (2 * L);
-        if (s < L) { x = m.a[0] + ux * s + nx * m.off; z = m.a[1] + uz * s + nz * m.off; ry = Math.atan2(ux, uz); }
+        // Both body and matching night light instances use the same pose.
+        // Street walkers, trams and every walking-map route retain old motion.
+        const turn = !W.walk && (mesh.name === 'cars moving' || mesh.name === 'carlights moving') ? roadCarTurn(s, L, m.off) : null;
+        if (turn) {
+          x = m.a[0] + ux * turn.along + nx * turn.side; z = m.a[1] + uz * turn.along + nz * turn.side;
+          ry = Math.atan2(ux * turn.forward + nx * turn.lateral, uz * turn.forward + nz * turn.lateral);
+        } else if (s < L) { x = m.a[0] + ux * s + nx * m.off; z = m.a[1] + uz * s + nz * m.off; ry = Math.atan2(ux, uz); }
         else { const q = s - L; x = m.b[0] - ux * q - nx * m.off; z = m.b[1] - uz * q - nz * m.off; ry = Math.atan2(-ux, -uz); }
       } else {
         if(m.waterRoute===null){mesh.setMatrixAt(i,new THREE.Matrix4().makeScale(0,0,0));continue;}

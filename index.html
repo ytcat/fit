@@ -99,7 +99,7 @@
   <script src="./career-progress.js?v=20261225X3"></script>
   <script src="./game-presentation.js?v=20261225X3"></script>
   <script src="./approved-fight-audio.js?v=20261206FANGAUDIO22232"></script>
-  <script src="./fight-ui.js?v=20261225DEV22264" defer></script>
+  <script src="./fight-ui.js?v=20261226X2" defer></script>
   <script src="./training-controls.js?v=20261225DEV22260" defer></script>
   <script src="./character-roster.js?v=20261225DEV22264"></script>
   <script src="./glossary.js?v=20261225X3"></script>
@@ -108,7 +108,7 @@
   <script src="./occlusion-guard.js?v=2026111302"></script>
   <script src="./club-world.js?v=20261225X3"></script>
   <link rel="stylesheet" href="./club-interface.css?v=20261124lang" />
-  <script src="./version.js?v=20261225DEV22264"></script>
+  <script src="./version.js?v=20261225DEV22265"></script>
   <script src="./club-interface.js?v=20261225DEV22263" defer></script>
   <link rel="stylesheet" href="./ringfighter-controls.css?v=2026111012" />
   <script src="./ringfighter-controls.js?v=20261213TRAINMANUAL1" defer></script>
@@ -167,7 +167,7 @@
   <script src="./adventure/story/call-core.js?v=20261225X3" defer></script>
   <script src="./adventure/story/trials-core.js?v=20261226X1" defer></script>
   <script src="./adventure/story/story-core.js?v=20261124m1" defer></script>
-  <script src="./adventure/story/story-sets.js?v=20261225X3" defer></script>
+  <script src="./adventure/story/story-sets.js?v=20261226X2" defer></script>
   <script src="./adventure/story/story-scenes.js?v=20261226X1" defer></script>
   <script src="./adventure/minigames/host.js?v=20261226X1" defer></script>
   <script src="./adventure/story/dream-core.js?v=20261225X3" defer></script>
@@ -244,14 +244,14 @@
   <script src="./adventure/free-walk/fair-arcade-entry.js?v=20261203FAIR2226" defer></script>
   <script src="./adventure/free-walk/city-ambience.js?v=20261206CITYAUDIO22230" defer></script>
   <script src="./adventure/free-walk/city-mystery.js?v=20261225X3" defer></script>
-  <script src="./adventure/free-walk/free-walk.js?v=20261225X3" defer></script>
-  <script src="./adventure/adventure-ui.js?v=20261225X3" defer></script>
-  <link rel="prefetch" href="./adventure/gloryland-map.js?v=20261225X3">
+  <script src="./adventure/free-walk/free-walk.js?v=20261226X2" defer></script>
+  <script src="./adventure/adventure-ui.js?v=20261226X2" defer></script>
+  <link rel="prefetch" href="./adventure/gloryland-map.js?v=20261226X2">
   <link rel="stylesheet" href="./main-menu.css?v=20261222DEV22250">
   <link rel="prefetch" href="./assets/brand/first-menu-option-3.png?v=20261128menu1">
-  <script src="./main-menu.js?v=20261225X5" defer></script>
+  <script src="./main-menu.js?v=20261226X2" defer></script>
   <link rel="stylesheet" href="./modes-menu.css?v=20261213FIGHTHUD2">
-  <script src="./modes-menu.js?v=20261225DEV22259" defer></script>
+  <script src="./modes-menu.js?v=20261226X2" defer></script>
   <script src="./game-shell.js?v=20261225X3" defer></script>
 
   <style>
@@ -275,7 +275,7 @@
       background: linear-gradient(to bottom, var(--gr-stage-top), var(--gr-stage-bottom));
     }
   </style>
-  <link rel="stylesheet" href="./journal-book.css?v=20261225X3">
+  <link rel="stylesheet" href="./journal-book.css?v=20261226X2">
   <link rel="stylesheet" href="./skip-visual.css?v=20261211DEV22237BOOK">
 </head>
 <body class="text-slate-100 flex flex-col h-full w-full justify-between overflow-hidden">
@@ -1156,6 +1156,19 @@
       setMuted(on) {
         this.muted=!!on;
         try{localStorage.setItem('shadowbox-sound-muted',this.muted?'1':'0');}catch{/* live control works without storage */}
+        if(this.muted){
+          // Cold/offline fallbacks connect straight to the destination, not
+          // the sample output gain. Stop even queued voices, so a quick
+          // unmute never replays sounds from before the player's mute.
+          this.stopGameplayVoices();
+          try{window.speechSynthesis?.cancel?.();}catch{}
+        }
+      }
+      stopGameplayVoices() {
+        for(const source of this.voices){try{source.stop();}catch{}}
+        this.voices.clear();
+        for(const [source,retire] of this.fallbackVoices){retire();try{source.stop();}catch{}}
+        this.crowdGain=null;
       }
       trackFallbackVoice(source,nodes,afterDisconnect) {
         const retire=()=>{
@@ -1174,10 +1187,7 @@
         // Approved recordings have an independent loader and keep its existing lifecycle.
         for(const name of this.samples.keys()){if(!name.startsWith('approved:'))this.samples.delete(name);}
         abort?.abort();
-        for(const source of this.voices){try{source.stop();}catch{}}
-        this.voices.clear();
-        for(const [source,retire] of this.fallbackVoices){retire();try{source.stop();}catch{}}
-        this.crowdGain=null;this.lastPain.clear();
+        this.stopGameplayVoices();this.lastPain.clear();
       }
       prepareSamples(...names) {
         const ctx=this.ctx;if(this.muted||!ctx?.decodeAudioData||!window.fetch)return;
