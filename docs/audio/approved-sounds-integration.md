@@ -1,5 +1,8 @@
 # Approved game sounds — safe staged integration
 
+> Changed on 2026-12-25: the three referee recordings named below are removed because their licence was not clear. English and Russian now use
+> `referee-fight-en-v2` and `referee-fight-ru-v2` (CC0), Hebrew has no voice on purpose. See `assets/audio/ATTRIBUTION.md`. Do not bring the old files back.
+
 Status: **staging branch only; not a live deployment.** Integrate all approved recordings, not just the Russian referee.
 
 ## The six approved recordings

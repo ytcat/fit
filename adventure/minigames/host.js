@@ -177,7 +177,8 @@
   const CREDITS = { name: L('Credits', 'קרדיטים', 'Авторы'), close: L('Close', 'סגירה', 'Закрыть'), lines: [
     L('Running and jumping in the port chase: made from 100STYLE by Ian Mason, licence CC BY 4.0 (creativecommons.org/licenses/by/4.0), changed for this game.', 'הריצה והקפיצות במרדף בנמל: נוצרו מתוך 100STYLE של Ian Mason, רישיון CC BY 4.0 (creativecommons.org/licenses/by/4.0), עם שינויים למשחק הזה.', 'Бег и прыжки в погоне по порту: сделаны из 100STYLE, автор Ian Mason, лицензия CC BY 4.0 (creativecommons.org/licenses/by/4.0), изменено для этой игры.'),
     { en: 'Other body movement: CMU Graphics Lab Motion Capture Database. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.' },
-    L('Bodies of King Hyena, Dash and the raccoon: started from MakeHuman (CC0).', 'הגוף של מלך הצבועים, של דאש ושל הדביבון: התחיל מ־MakeHuman (CC0).', 'Тела Короля гиен, Дэша и енота: основа MakeHuman (CC0).')
+    L('Bodies of King Hyena and the raccoon: started from MakeHuman (CC0).', 'הגוף של מלך הצבועים ושל הדביבון: התחיל מ־MakeHuman (CC0).', 'Тела Короля гиен и енота: основа MakeHuman (CC0).'),
+    L('The referee’s voice: Nabu Casa voice datasets (CC0), changed for this game.', 'קול השופט באנגלית וברוסית: Nabu Casa voice datasets (CC0), עם שינויים למשחק הזה.', 'Голос рефери: Nabu Casa voice datasets (CC0), изменено для этой игры.')
   ] };
   function credits() {
     const d = el('dialog', 'arcade-credits'); d.lang = lang(); d.dir = 'ltr'; if (!styled) { styled = true; const s = document.createElement('style'); s.textContent = css; document.head.append(s); }

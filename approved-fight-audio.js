@@ -1,12 +1,11 @@
-/* Approved recordings for Glory of the Ring (referee "Fight!" EN/HE/RU). No gameplay changes. */
+/* Approved recordings for Glory of the Ring (referee "Fight!" in English and Russian). No gameplay changes. */
 (() => {
   'use strict';
   // Names are intentionally stable; unapproved sounds are never substituted.
   const paths = Object.freeze({
     // Ogg Opus first; the AAC copy of the same recording for browsers that cannot decode Opus (older iOS Safari)
-    'referee-fight-en': ['./assets/audio/approved/referee_en.opus', './assets/audio/approved/referee_en.m4a'],
-    'referee-fight-he': ['./assets/audio/approved/referee_he.opus', './assets/audio/approved/referee_he.m4a'],
-    'referee-fight-ru': ['./assets/audio/approved/referee-fight-ru.opus', './assets/audio/approved/referee-fight-ru.m4a'],
+    'referee-fight-en': ['./assets/audio/approved/referee-fight-en-v2.opus', './assets/audio/approved/referee-fight-en-v2.m4a'],
+    'referee-fight-ru': ['./assets/audio/approved/referee-fight-ru-v2.opus', './assets/audio/approved/referee-fight-ru-v2.m4a'],
     'fang-victory-crowd': ['./assets/audio/approved/fang-victory-crowd.opus', './assets/audio/approved/fang-victory-crowd.m4a']
     // Fang uses the approved Bansemer recording. Other bouts keep their previous audio.
   });
@@ -57,11 +56,13 @@
     return !!audio.playSample('approved:'+key,volume,1);
   }
   // Returns true only when an approved sample actually played.
+  // Hebrew has no voice on purpose (no freely licensed recording exists): the ring bell sounds
+  // (fight-ui.js) and fight-presentation.js writes the word on the picture. Nothing takes its place.
   function handle(event,app) {
     if(!event||!app||app.audio?.muted)return false;
     const audio=app.audio,lang=app.lang;
     if(event.type==='bell'&&event.kind==='start'){
-      const command=lang==='ru'?'referee-fight-ru':lang==='en'?'referee-fight-en':lang==='he'?'referee-fight-he':null;
+      const command=lang==='ru'?'referee-fight-ru':lang==='en'?'referee-fight-en':null;
       return command?play(audio,command,.72):false;
     }
     if(event.type==='bell'||event.type==='final-bell')return play(audio,'boxing-bell',.48);
