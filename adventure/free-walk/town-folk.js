@@ -8,7 +8,7 @@
 (() => {
   'use strict';
   const T = window.THREE; if (!T) return;
-  const BASE = document.currentScript ? document.currentScript.src.replace(/adventure\/free-walk\/[^/]*$/, '') : './', VER = '20261225';
+  const BASE = document.currentScript ? document.currentScript.src.replace(/adventure\/free-walk\/[^/]*$/, '') : './', VER = '20261225d';
   const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), E = (x = 0, y = 0, z = 0) => new T.Quaternion().setFromEuler(new T.Euler(x, y, z, 'YXZ')), TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, sm = x => { x = clamp(x); return x * x * (3 - 2 * x); };
   const STRIDE = 1.5;
   // body, coat tint, turn of the clothes' colour (0..1), how strong the clothes' colour is, size
@@ -64,19 +64,21 @@
 
   function geometry(look) {
     if (geos[look]) return geos[look]; const [id, tint, hue, sat] = LOOKS[look], j = set.j.folk[id], g0 = set.make(id), src = g0.geometry; g0.dispose(); const g = new T.BufferGeometry(); for (const k in src.attributes) g.setAttribute(k, src.attributes[k]); g.setIndex(src.index); g.morphAttributes = src.morphAttributes; g.morphTargetsRelative = true; g.boundingSphere = new T.Sphere(V(0, j.height * .5, 0), j.height * .8);
-    if (tint !== '#ffffff' || hue) { const names = j.rest.map(r => (id === 'runner' ? /^(Hand|Forearm|Fingers|Thumb|Index|Little|Tail|Ear)/ : /^(Hand|Fingers|Thumb|Index|Little|Tail|Ear)/).test(r[0])), J = src.attributes.skinIndex, K = src.attributes.skinWeight, own = i => names[J.getX(i)] && K.getX(i) > .4, C = src.attributes.color, a = new Float32Array(C.array), c = new T.Color(), H = {}, t = new T.Color(tint).convertSRGBToLinear();
-      for (let i = 0; i < C.count; i++) { if (i < j.nuv || own(i)) { a[i * 3] *= t.r; a[i * 3 + 1] *= t.g; a[i * 3 + 2] *= t.b; continue; } c.fromArray(a, i * 3).getHSL(H); const h = (H.h + hue) % 1, loud = h > .18 && h < .56 || h > .78 && h < .96; if (H.s > .22) c.setHSL(h, Math.min(H.s * sat, loud ? .38 : .60), H.l * (loud ? .80 : .94)).toArray(a, i * 3); } g.setAttribute('color', new T.BufferAttribute(a, 3)); }
+    if (tint !== '#ffffff' || hue) { const M = src.attributes.folkM, C = src.attributes.color, a = new Float32Array(C.array), c = new T.Color(), H = {}, t = new T.Color(tint).convertSRGBToLinear(), dark = (t.r + t.g + t.b) / 3; // by material: fur takes the coat colour, cloth turns its colour, shoes only go darker or lighter
+      for (let i = 0; i < C.count; i++) { const k = M.getX(i); if (k === 1 || k === 3 || k === 4) { a[i * 3] *= t.r; a[i * 3 + 1] *= t.g; a[i * 3 + 2] *= t.b; continue; } if (k === 2 || k === 11 || k === 12 || k === 13 || i < j.nuv) continue; c.fromArray(a, i * 3).getHSL(H);
+        if (k === 9 || k === 10 || k === 14 || k === 15) { if (k === 10) c.setHSL((H.h + .22) % 1, H.s * .40, H.l * .30); else if (H.l > .3) c.setHSL(H.s > .3 ? (H.h + hue) % 1 : H.h, H.s * .8, H.l * .8); else c.multiplyScalar(.65 + dark); c.toArray(a, i * 3); continue; }
+        const h = (H.h + hue) % 1, loud = h > .18 && h < .56 || h > .78 && h < .96; if (H.s > .22) c.setHSL(h, Math.min(H.s * sat, loud ? .38 : .60), H.l * (loud ? .80 : .94)).toArray(a, i * 3); } g.setAttribute('color', new T.BufferAttribute(a, 3)); }
     const b = atob(j.ix2 || ''), u = new Uint8Array(b.length); for (let i = 0; i < u.length; i++) u[i] = b.charCodeAt(i);
     let far = g; if (u.length) { far = new T.BufferGeometry(); for (const k in g.attributes) far.setAttribute(k, g.attributes[k]); far.setIndex(new T.BufferAttribute(new Uint16Array(u.buffer), 1)); far.morphAttributes = g.morphAttributes; far.morphTargetsRelative = true; far.boundingSphere = g.boundingSphere; }
     return geos[look] = { near: g, far };
   }
   function person(look = 0, { size = 1 } = {}) {
     if (!set) return null; look = ((look % LOOKS.length) + LOOKS.length) % LOOKS.length; const [id, , , , sz] = LOOKS[look], b = set.make(id), g = geometry(look), m = new T.Group(); b.mesh.geometry = g.near; b.mesh.frustumCulled = true; b.fill.value = .05;
-    m.name = 'town folk ' + id; m.add(b.group); b.group.scale.setScalar(size * sz); m.userData.townFolk = { b, id, look, g, kind: 'walk', from: null, mix: 1, turn: 0, want: 0, nod: 0, hold: {} }; for (const k of ['walk', 'stand']) track(id, k);
+    m.name = 'town folk ' + id; m.add(b.group); b.group.scale.setScalar(size * sz); m.userData.townFolk = { b, id, look, g, kind: 'walk', from: null, mix: 1, turn: 0, want: 0, nod: 0, hold: {} }; for (const k of ['walk', 'stand']) track(id, k); b.smile = .45;
     m.userData.dispose = () => b.dispose(); return m;
   }
   function pose(m, kind, ph, dt = 1 / 60) {
-    const f = m.userData.townFolk; if (!f) return; const { b, id } = f; if (kind !== f.kind) { f.from = f.kind; f.fph = f.ph || 0; f.kind = kind; f.mix = 0; const h = FIST[kind] || ['relaxed', 'relaxed']; b.hand = { L: h[0], R: h[1] }; b.smile = kind === 'wave' || kind === 'talk' ? .8 : .1; }
+    const f = m.userData.townFolk; if (!f) return; const { b, id } = f; if (kind !== f.kind) { f.from = f.kind; f.fph = f.ph || 0; f.kind = kind; f.mix = 0; const h = FIST[kind] || ['relaxed', 'relaxed']; b.hand = { L: h[0], R: h[1] }; b.smile = kind === 'wave' || kind === 'talk' ? .9 : .45; }
     f.ph = ph; f.mix = Math.min(1, f.mix + dt / .38); const tr = track(id, kind), at = kind === 'walk' ? ph : ph / KINDS[kind][1], fr = ((at % 1) + 1) % 1 * tr.n, old = f.mix < 1 && f.from ? track(id, f.from) : null, k = sm(f.mix), of = old ? (((f.from === 'walk' ? f.fph : f.fph / KINDS[f.from][1]) % 1) + 1) % 1 * old.n : 0;
     if ((kind === 'talk' || kind === 'sit') && !(b.talk > 0) && Math.random() < dt * .9) b.say(.7 + Math.random() * 1.6);
     f.turn += (f.want - f.turn) * (1 - Math.exp(-dt * 5));

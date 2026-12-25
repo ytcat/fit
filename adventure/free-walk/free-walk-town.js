@@ -833,60 +833,34 @@
       // a person from the pool made behind the loading cover (making one while walking - its body, skeleton and bone texture -
       // was a visible hitch): the pool is shuffled so the street does not repeat the same order
       if (!pool.length) return null; const m = pool.splice(Math.floor(R() * pool.length), 1)[0]; m.visible = true; m.userData.townVisible?.(true);
-      return { m, loop, d, v: (.95 + R() * .45) * (R() < .5 ? 1 : -1), ph: R(), wait: 0 };
+      const g = { m, key: loop, round: loop.len, s: d, v: .95 + R() * .45, dir: R() < .5 ? 1 : -1, ph: R(), at: s => { const q = loopAt(loop, s); return [q.x, q.z, Math.sin(q.ry), Math.cos(q.ry)]; }, p: [{ side: 0 }] }; return ways.join(g);
     }
     // people of town-folk.js: now and then one stops, looks round or at a window, and greets the lion when he comes close
     function folkPace(w, near, dt) {
       w.next = (w.next ?? 5 + R() * 12) - dt; if (w.next < 0 && !w.rest) { w.rest = 2.5 + R() * 4; w.next = 9 + R() * 16; w.act = 'stand'; }
       if (near && !w.met) { w.met = true; if (R() < .6) { w.rest = 2.4; w.act = 'wave'; w.hi = 0; } }
       if (w.rest) { w.rest = Math.max(0, w.rest - dt); if (!w.rest) w.act = null; }
-      w.pace = (w.pace ?? 1) + ((w.rest ? 0 : 1) - (w.pace ?? 1)) * Math.min(1, dt * 5); return w.pace < .02 ? 0 : w.pace;
     }
-    function folkStep(w, moved, near, p, dt) {
-      const d = Math.hypot(p.x - w.x, p.z - w.z); if (d > 14) w.met = false; w.hi = (w.hi || 0) + dt; w.gait = (w.gait || 0) + moved / TF.stride(w.m);
-      const e = scene.userData.eye, c = e ? Math.hypot(e.x - w.x, e.z - w.z) : 99; w.m.visible = !(c < 3.6 && c < Math.hypot(e.x - p.x, e.z - p.z) - 2); // nobody's head in front of the lens
-      TF.light(w.m, d > 11); TF.look(w.m, d < 6 ? p.x : null, p.z); TF.pose(w.m, w.pace > .25 ? 'walk' : w.act || 'stand', w.pace > .25 ? w.gait : w.hi, dt);
+    function folkStep(g, w, p, dt) {
+      const d = Math.hypot(p.x - w.x, p.z - w.z); if (d > 14) g.met = false; g.hi = (g.hi || 0) + dt; g.gait = (g.gait || 0) + w.step / TF.stride(g.m);
+      const e = scene.userData.eye, c = e ? Math.hypot(e.x - w.x, e.z - w.z) : 99; g.m.visible = !(c < 3.6 && c < Math.hypot(e.x - p.x, e.z - p.z) - 2); // nobody's head in front of the lens
+      TF.light(g.m, d > 11); TF.look(g.m, d < 6 ? p.x : null, p.z); TF.pose(g.m, w.walking ? 'walk' : g.act || 'stand', w.walking ? g.gait : g.hi, dt);
     }
+    // how they pass the player and each other: StreetDressing.crowd (street-dressing.js), shared with the people of the finished streets
+    const ways = window.StreetDressing?.crowd(scene, grid) || null; if (ways) ways.driven = true;
+    // the player does not walk into somebody who has no room left to give way (stepping back from him is always free)
+    const freeMove = grid.move; if (ways) grid.move = (s, vx, vz, dt, b, steer, within) => freeMove(s, vx, vz, dt, b, steer, (x, z) => (!within || within(x, z)) && !ways.solid(x, z));
     function updateWalkers(dt, p) {
-      for (let i = walkers.length - 1; i >= 0; i--) { const w = walkers[i]; if (Math.hypot(w.x - p.x, w.z - p.z) > 95) { w.m.visible = false; w.m.userData.townVisible?.(false); pool.push(w.m); walkers.splice(i, 1); } }
+      if (!ways) return; ways.frame(dt, p);
+      for (let i = walkers.length - 1; i >= 0; i--) { const g = walkers[i], w = g.p[0]; if (w.x !== undefined && Math.hypot(w.x - p.x, w.z - p.z) > 95) { g.m.visible = false; g.m.userData.townVisible?.(false); ways.leave(g); pool.push(g.m); walkers.splice(i, 1); } }
       if (walkers.length < (opts.quality === 'low' ? 6 : MAX_WALKERS) && pool.length) { const w = spawnWalker(p, walkers.length < 6 ? 8 : 26, 70); if (w) walkers.push(w); }
-      for (const w of walkers) {
-        // a walker meeting the player steps aside (to the side away from the player) and slows; nobody blocks anybody
-        const at0 = loopAt(w.loop, w.d), dir = Math.sign(w.v), fx = Math.sin(at0.ry) * dir, fz = Math.cos(at0.ry) * dir;
-        const px = p.x - at0.x, pz = p.z - at0.z, along = px * fx + pz * fz, across = px * fz - pz * fx, near = Math.hypot(px, pz) < 2.4 && along > -.6;
-        const want = near ? (across > 0 ? -.85 : .85) : 0;
-        const prior=w.side||0,side=prior+(want-prior)*Math.min(1,dt*4);
-        const v=w.v*(near?.55:1)*(TF?folkPace(w,near,dt):1), d=w.d+v*dt;
-        const q=loopAt(w.loop,d), qf=[Math.sin(q.ry)*dir,Math.cos(q.ry)*dir];
-        const from=[w.x??at0.x,w.z??at0.z];
-        let next=null,offset=0,advance=true;
-        for(const f of [side,side*.5,0]){
-          const a=[q.x+qf[1]*f,q.z-qf[0]*f];
-          if(clearEdge(from,a)){next=a;offset=f;break;}
-        }
-        if(!next){
-          // Recover toward the current safe centre before advancing past a corner.
-          const a=[at0.x,at0.z];
-          next=clearEdge(from,a)?a:from;advance=false;
-        }
-        let moved=Math.hypot(next[0]-from[0],next[1]-from[1]);
-        const maxStep=(Math.abs(v)+3.4)*dt;
-        if(moved>maxStep){ // no sudden lateral snap when a corner asks for an inward step
-          const a=maxStep/moved;
-          next=[from[0]+(next[0]-from[0])*a,from[1]+(next[1]-from[1])*a];
-          moved=maxStep;advance=false;
-        }
-        if(advance)w.d=d;
-        else offset=(next[0]-at0.x)*fz-(next[1]-at0.z)*fx;
-        w.ph+=moved/(SL?.WALK_STRIDE||1.42);w.side=offset;
-        w.x=next[0];w.z=next[1];
-        w.m.position.set(w.x,grid.height(w.x,w.z),w.z);
-        const ry=(advance?q:at0).ry+(w.v<0?Math.PI:0)+offset*.25*dir;
-        const turn=Math.atan2(Math.sin(ry-(w.ry??ry)),Math.cos(ry-(w.ry??ry)));
-        w.ry=(w.ry??ry)+turn*Math.min(1,dt*9);
-        w.m.rotation.y=w.ry;
-        if(w.m.userData.townFolk)folkStep(w,moved,near,p,dt);
-        else if(w.m.userData.townCrew)TC.walkPose(w.m,w.ph,moved>1e-6);else SL.walkPose(w.m,w.ph,moved>1e-6?1:0);
+      for (const g of walkers) {
+        const w = g.p[0], m = g.m, d = w.x === undefined ? 99 : Math.hypot(p.x - w.x, p.z - w.z);
+        if (TF) { folkPace(g, d < 3, dt); g.stop = !!g.rest; w.face = g.act === 'wave'; }
+        ways.walk(g, dt, p); m.position.set(w.x, grid.height(w.x, w.z), w.z); m.rotation.y = w.ry;
+        if (m.userData.townFolk) { folkStep(g, w, p, dt); continue; }
+        g.ph += w.step / (SL?.WALK_STRIDE || 1.42);
+        if (m.userData.townCrew) TC.walkPose(m, g.ph, w.walking); else SL.walkPose(m, g.ph, w.walking ? 1 : 0);
       }
     }
     /* ---- pigeons: small flocks pecking on open pavement near the player; they burst up and away when the player comes close
@@ -1025,6 +999,7 @@
       map.prepareGalleryArt?.(p, renderer);
       map.update(dt, camera, renderer);
       look?.update(dt, p, camera); places3d?.update(p, camera); dress?.update(p); fairStaff?.update(p,camera,time); fairFamilies?.update(dt,p);
+      if (tier !== 'low') window.TownCrew?.near?.(dt, p, camera, scene, { dark: hour === 'evening' || hour === 'night' }); // no picture people close to the camera
     }
     function snapshot() {
       return { cars: cars.map(c => ({ x: +(c.x ?? 0).toFixed(2), z: +(c.z ?? 0).toFixed(2), speed: +c.speed.toFixed(2), ry:+(c.ry ?? 0).toFixed(4), edge:c.e, dir:c.dir, arc:!!c.arc, waiting: !!c.waiting })), walkers: walkers.length, containerDetail: containerDetail?.snapshot() || [], harbor: map.harbor?.snapshot() || [],
@@ -1056,6 +1031,7 @@
       ms.resumed = Math.round(performance.now() - t0); if (!defer) ms.warm = warm(); ms.resumeTotal = Math.round(performance.now() - t0);
     }
     function dispose() {
+      window.TownCrew?.clear?.();
       for (const m of [...pool, ...walkers.map(w => w.m)]) { scene.remove(m); if (m.userData.townCrew || m.userData.townFolk) { m.userData.dispose(); continue; } m.geometry.dispose(); m.material.dispose(); m.skeleton?.dispose?.(); } walkers.length = 0; pool.length = 0;
       cityBus?.remove(scene);
       if (carMesh) { scene.remove(carMesh); carMesh.dispose?.(); }

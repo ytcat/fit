@@ -144,6 +144,99 @@ float sdThin, sdLeaf;
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(points.flatMap(p => [p.x, p.y, p.z])), 3)); g.computeBoundingSphere();
     const m = new T.ShaderMaterial({ uniforms: { d: U.dark }, transparent: true, depthWrite: false, blending: T.AdditiveBlending, vertexShader: 'uniform float d; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; gl_PointSize = min(90., 620. / -p.z) * d; }', fragmentShader: 'uniform float d; void main(){ float r = length(gl_PointCoord - .5) * 2.; if (r > 1.) discard; gl_FragColor = vec4(vec3(1., .62, .26) * (pow(1. - r, 2.4) * .55 + pow(1. - r, 10.) * .8) * d, 1.); }' });
     const o = new T.Points(g, m); o.name = 'street halos'; o.renderOrder = 6; return o; }
+  // ---- people who walk give each other, and above all the player, room
+  /** The walking people of one town, all makers together (street people, the town's walkers, the fair's families).
+   *   const C = StreetDressing.crowd(scene, grid)     one per scene;  C.frame(dt, player) once a frame (the town does it, C.driven)
+   *   C.join(g): g = { at(s) -> [x, z, tx, tz] point and direction of the path, s, dir 1|-1, v metres a second, all: length of a path with two ends (none: a round),
+   *              end(): called at an end (g.dir is turned already), stop: stands of its own will, p: [{ side, along? }] who walks side by side }
+   *   C.walk(g, dt, player) moves them all: w.x, w.z, w.ry, w.step (metres for the stride, less than 0 is backwards), w.sp (metres a second), w.walking, g.held (seconds the way is shut), g.pace
+   *   C.leave(g);  C.stand([x, z]...) -> a group of people who do not move;  C.solid(x, z): somebody with no room left stands there */
+  function crowd(scene, grid) {
+    if (scene.userData.crowd) return scene.userData.crowd;
+    const SEE = 14, NEAR = .97, ROOM = .74, P = { x: 1e9, z: 1e9, vx: 0, vz: 0, sp: 0 }, all = [], cl = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, turn = a => Math.atan2(Math.sin(a), Math.cos(a)), free = (x, z) => !!grid.allowed(x, z), DIRS = Array.from({ length: 16 }, (_, i) => [Math.sin(i / 16 * TAU), Math.cos(i / 16 * TAU)]), OFFS = [0, .4, -.4, .8, -.8, 1.2, -1.2, 1.5, -1.5, 1.8, -1.8], obs = [], KNOWN = new Map();
+    const join = g => { if (g.crowd) return g; g.crowd = true; g.off = g.wo = g.file = g.wf = g.held = 0; g.wp = 1; g.pace ??= g.stop ? 0 : 1; g.n = all.length % 3; for (const w of g.p) { w.g = g; w.vx = w.vz = w.sp = 0; if (!w.fixed) w.x = undefined; all.push(w); } return g; };
+    const leave = g => { g.crowd = false; for (const w of g.p) { const i = all.indexOf(w); if (i >= 0) all.splice(i, 1); } };
+    function frame(dt, p) { if (!(dt > 0)) return; const vx = (p.x - P.x) / dt, vz = (p.z - P.z) / dt, k = Math.hypot(vx, vz) < 14 ? 1 - Math.exp(-dt * 16) : 0; P.vx = k ? mix(P.vx, vx, k) : 0; P.vz = k ? mix(P.vz, vz, k) : 0; P.sp = Math.hypot(P.vx, P.vz); P.x = p.x; P.z = p.z; }
+    // once, when the player first comes near: a drawn path moves aside where furniture or somebody who sits or stands is in it (at each half metre the side step that costs least)
+    function settle(g) {
+      g.set = true; const at = g.at, len = g.all || g.round; if (!len) return; const use = o => { if (o) g.at = s => { const e = at(s), u = (g.all ? cl(s / len) : ((s / len) % 1 + 1) % 1) * n, i = Math.min(n - 1, Math.floor(u)), l = mix(o[i], o[i + 1], u - i); e[0] -= e[3] * l; e[1] += e[2] * l; return e; }; }, n = Math.ceil(len / .5); if (g.key && KNOWN.has(g.key)) return use(KNOWN.get(g.key)); if (g.key) KNOWN.set(g.key, null); const S = Array.from({ length: 13 }, (_, i) => (i - 6) * .25), F = all.filter(w => w.fixed && w.g !== g), cost = [], back = []; let shut = 0;
+      for (let i = 0; i <= n; i++) { const e = at(i / n * len), F1 = F.filter(w => Math.abs(w.x - e[0]) < 2.8 && Math.abs(w.z - e[1]) < 2.8), bad = l => { const x = e[0] - e[3] * l, z = e[1] + e[2] * l; return (free(x, z) ? 0 : 6) + (F1.some(w => Math.hypot(w.x - x, w.z - z) < .85) ? 5 : 0); }; cost[i] = []; back[i] = [];
+        for (const [j, o] of S.entries()) { let c = Math.abs(o) * .5 + bad(o - .22) + bad(o + .22); for (const w of g.p) if (w.side) c += bad(o + w.side) * .5; if (!j || S[j] === 0) shut += S[j] === 0 && c > 0 ? 1 : 0; let b = i ? 1e9 : g.all || j === 6 ? 0 : 99, k = j; if (i) for (let m = Math.max(0, j - 2); m <= Math.min(12, j + 2); m++) { const q = cost[i - 1][m] + Math.abs(m - j) * .25; if (q < b) { b = q; k = m; } } cost[i][j] = c + b; back[i][j] = k; } }
+      if (!shut) return; let j = g.all ? cost[n].indexOf(Math.min(...cost[n])) : 6; const o = []; for (let i = n; i >= 0; i--) { o[i] = S[j]; j = back[i][j]; } for (let k = 0; k < 2; k++) for (let i = 1; i < n; i++) if (Math.abs(o[i]) >= .01 || Math.abs(o[i - 1] + o[i + 1]) < .26) o[i] = (o[i - 1] + o[i] * 2 + o[i + 1]) / 4;
+      if (g.key) KNOWN.set(g.key, o); use(o);
+    }
+    // which side of the path is free for the next steps, and how fast to go there
+    function plan(g, c) {
+      const dx = c[2] * g.dir, dz = c[3] * g.dir, nx = -c[3], nz = c[2], v = g.stop ? 0 : g.v, pair = g.p.length > 1; obs.length = 0; let close = 9;
+      const left = g.all ? (g.dir > 0 ? g.all - g.s : g.s) : 99, road = []; for (let s = -1.05; s < 4.3 && s < left + .35; s += .35) road.push(g.at(g.s + Math.min(s, left) * g.dir));
+      const see = (o, r, me) => { if (me) close = Math.hypot(o.x - c[0], o.z - c[1]);
+        if (Math.hypot(o.vx, o.vz) < .3) { let b = 2.6, k = -1, e; for (let i = 0; i < road.length; i++) { const d = Math.hypot(o.x - road[i][0], o.z - road[i][1]); if (d < b) { b = d; k = i; } } if (k < 0) return; e = road[k]; const a = k * .35 - 1.05 + (k === road.length - 1 ? Math.max(0, (o.x - e[0]) * e[2] * g.dir + (o.z - e[1]) * e[3] * g.dir) : 0); if (a > left + r * .8) return; if (v || a < 1.2) obs.push({ a, t: v ? Math.max(0, a - 1.1) / v : 0, l: (e[0] - o.x) * e[3] + (o.z - e[1]) * e[2], r, me }); return; }
+        const x = o.x - c[0], z = o.z - c[1], a = x * dx + z * dz; if (Math.abs(a) > (me ? 11 : 6) || Math.abs(x * nx + z * nz) > 7) return; const va = o.vx * dx + o.vz * dz, q = v - va, t = Math.abs(a) < 1.15 ? 0 : a / q; if (!(t >= 0) || t > 4 || a > 4.3 && t > 1.7 || a < 0 && t > 1.7) return; if (a > left + 1.5 && t > 0 && va > -.3) return; obs.push({ a, t, l: x * nx + z * nz + (o.vx * nx + o.vz * nz) * t, r, me }); };
+      see(P, 1.12, true); for (const o of all) if (o.g !== g && o.x !== undefined) see(o, .84, false);
+      if (!obs.length) { g.wo = g.wf = 0; g.wp = 1; return; }
+      const slot = (w, o, f) => (w.side || 0) * (1 - f) + o; let best = 1e9;
+      for (let f = 0; f < (pair ? 2 : 1); f++) for (const o of OFFS) { let cost = Math.abs(o) * .5 + Math.abs(o - g.wo) * .7 + f * .7 + (o * g.dir < 0 ? .12 : 0);
+        for (const w of g.p) { const l = slot(w, o, f); for (const q of obs) { const gap = Math.abs(q.l - l); if (gap < q.r) cost += (q.r - gap + .15) * (q.me ? 26 : 13) / (.6 + q.t * .4); } if (o || f) for (const s of [0, .7, 1.5, 2.4]) { const e = g.at(g.s + s * g.dir); if (!free(e[0] - e[3] * l, e[1] + e[2] * l)) cost += 14; } }
+        if (cost < best) { best = cost; g.wo = o; g.wf = f; } }
+      let pace = 1; for (const q of obs) if (q.a > -.3) { let in1 = false; for (const w of g.p) if (Math.abs(q.l - slot(w, g.off, g.file)) < q.r * .86 && Math.abs(q.l - slot(w, g.wo, g.wf)) < q.r * .9 || Math.abs(q.l - slot(w, g.off, g.file)) < q.r * .8 && q.a < 1.9) in1 = true; if (in1) pace = Math.min(pace, cl((q.a - (q.me ? 1.45 : 1.05)) / 1.3)); }
+      g.wp = close < 2.4 ? Math.min(pace, .62) : pace;
+    }
+    // out of the player's way: the free direction that keeps the most room over the next second
+    function away(w, tx, tz, u) {
+      let b = -1e9, r = null; const T4 = [.1, .3, .55, .9], tl = Math.hypot(tx - w.x, tz - w.z) || 1;
+      for (const d of DIRS) { let near = 9, s = 0; for (const t of T4) near = Math.min(near, Math.hypot(w.x + d[0] * u * t - P.x - P.vx * t, w.z + d[1] * u * t - P.z - P.vz * t)); s = Math.min(near, 1.35) * 4 + ((tx - w.x) * d[0] + (tz - w.z) * d[1]) / tl * .25 + (w.fx === d ? .35 : 0);
+        for (const t of [.14, .45, .9]) if (!free(w.x + d[0] * t, w.z + d[1] * t)) s -= w.over > 0 ? (t < .5 ? .4 : 5) : t < .2 ? 5 : t < .5 ? 2.4 : .9; for (const o of all) if (o !== w && o.x !== undefined && Math.abs(o.x - w.x) < 1.6 && Math.abs(o.z - w.z) < 1.6 && Math.hypot(w.x + d[0] * .5 - o.x, w.z + d[1] * .5 - o.z) < ROOM) s -= 1.6;
+        if (s > b) { b = s; r = d; } }
+      return w.fx = r;
+    }
+    // pushed off behind something: the way back round it, over open ground, to the nearest place of his path
+    function trail(g, w) {
+      { let b = 1e9, k = g.s; for (let s = -24; s <= 24; s += .8) { const u = g.all ? cl(g.s + s, 0, g.all) : g.s + s, e = g.at(u), d = Math.hypot(e[0] - w.x, e[1] - w.z); if (d < b) { b = d; k = u; } } g.s = k; }
+      const q = .35, n = 40, N = n * 2 + 1, from = new Int32Array(N * N).fill(-1), at = k => [w.x + (k % N - n) * q, w.z + (Math.floor(k / N) - n) * q], goal = []; for (let s = -9; s <= 9; s += .45) { const e = g.at(g.all ? cl(g.s + s, 0, g.all) : g.s + s); if (free(e[0], e[1])) goal.push([e[0], e[1], g.s + s]); }
+      const st = [n * N + n]; from[st[0]] = st[0]; for (let i = 0; i < st.length; i++) { const k = st[i], [x, z] = at(k), e = goal.find(a => Math.abs(a[0] - x) < .3 && Math.abs(a[1] - z) < .3); if (e) { const r = []; for (let j = k; j !== st[0]; j = from[j]) r.push(at(j)); g.s = g.all ? cl(e[2], 0, g.all) : e[2]; return r.reverse(); }
+        const u = k % N, v = Math.floor(k / N); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = (v + b) * N + u + a; if (u + a < 0 || u + a >= N || v + b < 0 || v + b >= N || from[j] >= 0) continue; const [X, Z] = at(j); if (free(X, Z)) { from[j] = k; st.push(j); } } }
+      return null;
+    }
+    function body(g, w, tx, tz, c, dt, near) {
+      if (w.x === undefined) { w.x = tx; w.z = tz; w.ry = Math.atan2(c[2] * g.dir, c[3] * g.dir); w.step = 0; return 0; }
+      if (w.over > 0) w.over -= dt; let lag = Math.hypot(tx - w.x, tz - w.z); const k = 7; w.lost = lag > .9 && w.sp < .25 && (!near || Math.hypot(w.x - P.x, w.z - P.z) > 1.8) ? (w.lost || 0) + dt : Math.max(0, (w.lost || 0) - dt * .5);
+      if (!w.trail && w.lost > .8) { w.lost = -3; w.trail = trail(g, w); g.off = g.wo = 0; if (!w.trail) { w.over = 2; } } 
+      if (w.trail) { while (w.trail.length > 1 && Math.hypot(w.trail[0][0] - w.x, w.trail[0][1] - w.z) < .3 || w.trail.length > 2 && free((w.trail[1][0] + w.x) / 2, (w.trail[1][1] + w.z) / 2) && Math.hypot(w.trail[1][0] - w.x, w.trail[1][1] - w.z) < .8) w.trail.shift(); if (w.trail.length < 2 || w.lost > 1.5) { w.trail = null; w.lost = 0; } else { [tx, tz] = w.trail[0]; const l = Math.hypot(tx - w.x, tz - w.z) || 1, u = g.v / 7 / l; tx = w.x + (tx - w.x) * u; tz = w.z + (tz - w.z) * u; lag = 1.8; } }
+      let vx = (tx - w.x) * k, vz = (tz - w.z) * k, top = g.v * 1.55 + .35, flee = false; const D = Math.hypot(w.x - P.x, w.z - P.z);
+      if (near && D < 9) {
+        const td = Math.hypot(tx - P.x, tz - P.z); if (td < 1.12) { const e = td > .15 ? [(tx - P.x) / td, (tz - P.z) / td] : [(w.x - P.x) / (D || 1), (w.z - P.z) / (D || 1)]; vx = (P.x + e[0] * 1.14 - w.x) * k; vz = (P.z + e[1] * 1.14 - w.z) * k; }
+        const q0 = Math.hypot(vx, vz), m = q0 > top ? top / q0 : 1; let least = D; if (P.sp > .3) for (const t of [.15, .35, .6, .9]) least = Math.min(least, Math.hypot(w.x + vx * m * Math.min(t, .3) - P.x - P.vx * t, w.z + vz * m * Math.min(t, .3) - P.z - P.vz * t));
+        if (least < 1.06 && (P.sp > .3 || D < NEAR)) { const u = cl(1.2 + P.sp * .5, 1.3, 3.1), d = away(w, tx, tz, u); vx = d[0] * u; vz = d[1] * u; top = 3.2; flee = true; }
+      }
+      if (!flee) w.fx = null; const q = Math.hypot(vx, vz); if (q > top) { vx *= top / q; vz *= top / q; }
+      const s = 1 - Math.exp(-dt * (flee ? 22 : 12)); w.vx += (vx - w.vx) * s; w.vz += (vz - w.vz) * s; let x = w.x + w.vx * dt, z = w.z + w.vz * dt; const ox = w.x, oz = w.z;
+      if (near) { // nobody comes nearer than he may, whatever the plan was
+        const keep = (px, pz, r, out) => { const d0 = Math.hypot(ox - px, oz - pz), d1 = Math.hypot(x - px, z - pz), m = Math.min(r, d0 + out * dt); if (d1 < m && d1 > 1e-4) { x = px + (x - px) / d1 * m; z = pz + (z - pz) / d1 * m; } };
+        for (let i = 0; i < 2; i++) { for (const o of all) if (o.g !== g && o.x !== undefined && Math.abs(o.x - x) < ROOM && Math.abs(o.z - z) < ROOM) keep(o.x, o.z, ROOM, .5); if (D < 2) keep(P.x, P.z, NEAR, 1.2); }
+      }
+      const most = 3.3 * dt; let l = Math.hypot(x - ox, z - oz); if (l > most) { x = ox + (x - ox) * most / l; z = oz + (z - oz) * most / l; }
+      const f = w.fx, odd = w.over > 0 && (!f || free(ox + f[0] * .6, oz + f[1] * .6) || free(ox + f[0], oz + f[1])) || !free(ox, oz) || !flee && (!w.trail && Math.abs(g.off) < .15 && g.file < .1 && lag < .5), ok = (a, b) => (odd || free(a, b) || Math.hypot(a - c[0], b - c[1]) < .6 && !free(c[0], c[1])) && !(near && D < 2 && Math.hypot(a - P.x, b - P.z) < Math.min(NEAR, D) - 1e-4);
+      if (!ok(x, z)) { if (ok(x, oz) && Math.abs(x - ox) > 1e-4) z = oz; else if (ok(ox, z)) x = ox; else { x = ox; z = oz; } }
+      l = Math.hypot(x - ox, z - oz); w.x = x; w.z = z; if (dt > 0) { w.vx = (x - ox) / dt; w.vz = (z - oz) / dt; w.sp = mix(w.sp, l / dt, 1 - Math.exp(-dt * 9)); }
+      // he looks where he walks; a small step back is made backwards; stopped by the player he turns to him
+      w.walking = w.sp > (w.walking ? .16 : .26); { const u = 1 - Math.exp(-dt * 8); w.hx = mix(w.hx || 0, w.vx, u); w.hz = mix(w.hz || 0, w.vz, u); } const hs = Math.hypot(w.hx, w.hz), go = hs > .05 ? Math.atan2(w.hx, w.hz) : w.ry, ahead = Math.cos(go - w.ry); let want = w.ry;
+      if (w.walking) want = hs < .4 ? w.ry : ahead < -.25 && w.sp < 1.3 && D < 3 ? go + Math.PI : go; else if (near && D < 3.2 && (g.held > .25 || w.face)) want = Math.atan2(P.x - x, P.z - z); else if (w.rest !== undefined && g.stop) want = w.rest; else if (!g.stop) want = Math.atan2(c[2] * g.dir, c[3] * g.dir);
+      { const a = turn(want - w.ry), m = Math.abs(a) < .03 ? 0 : (w.sp > 1.6 ? 9 : 5.5) * dt; w.ry += cl(a * (1 - Math.exp(-dt * (w.sp > 1.6 ? 11 : 6))), -m, m); } w.step = l * (ahead < -.15 ? -1 : 1) * Math.max(.6, Math.abs(ahead)); w.stuck = flee && l < P.sp * dt * .25 && D < 1.4 ? (w.stuck || 0) + dt : Math.max(0, (w.stuck || 0) - dt * .3); if (w.stuck > 1.2 && !(w.over > 0) && w.stuck % 1 < .5) w.over = .9; // in a corner: over the edge of a bed or a kerb rather than into the player
+      return lag;
+    }
+    function walk(g, dt, p) {
+      if (dt > .1) dt = .1; let c = g.at(g.s); const near = Math.hypot(P.x - c[0], P.z - c[1]) < SEE || g.p.some(w => Math.abs(w.x - P.x) < 6 && Math.abs(w.z - P.z) < 6); if (near) { if (!g.set) { settle(g); c = g.at(g.s); } if (--g.n <= 0) { g.n = P.sp > 2.5 ? 2 : 3; plan(g, c); } } else { g.wo = g.wf = 0; g.wp = 1; g.held = 0; }
+      const go = g.stop ? 0 : g.wp * cl(1.7 - (g.lag || 0)); g.pace = mix(g.pace, go, 1 - Math.exp(-dt * 6)); if (near && !g.stop && go < .12) { g.held += dt; if (g.held > 4) { g.dir *= -1; g.held = 0; g.n = 0; g.lag = 0; } } else g.held = Math.max(0, g.held - dt * 2);
+      const side = (P.sp > 2.5 && near ? 2.6 : 1.5) * dt; g.off += cl(g.wo - g.off, -side, side); if (g.file < .02) g.fd = g.dir; g.file += cl(g.wf - g.file, -dt * 1.6, dt * 1.6);
+      g.s += g.v * g.pace * g.dir * dt; if (g.all && (g.s > g.all || g.s < 0)) { g.s = cl(g.s, 0, g.all); g.dir *= -1; g.end?.(); }
+      c = g.at(g.s); let lag = 0; for (const [i, w] of g.p.entries()) { const e = w.along ? g.at(g.s + w.along) : c, l = (w.side || 0) * (1 - g.file) + g.off, b = i ? -g.fd * .95 * i * cl(g.file * 1.6) : 0; lag = Math.max(lag, body(g, w, e[0] - e[3] * l + e[2] * b, e[1] + e[2] * l + e[3] * b, e, dt, near)); } g.lag = lag; return c;
+    }
+    const stand = pts => join({ p: pts.map(([x, z]) => ({ x, z, fixed: true })), stop: true, v: 0, dir: 1, s: 0 });
+    // only for a moment: he goes on to the side or turns back, and nobody shuts a way for good
+    const solid = (x, z) => { for (const w of all) if (!w.fixed && w.x !== undefined && Math.abs(w.x - x) < .9 && Math.abs(w.z - z) < .9 && !(w.stuck > 8)) { const d = Math.hypot(w.x - x, w.z - z); if (d < .88 && d < Math.hypot(w.x - P.x, w.z - P.z) - 1e-5) return true; } return false; }; // nearer is shut, away is always free
+    return scene.userData.crowd = { join, leave, walk, stand, frame, solid, people: all, player: P, driven: false };
+  }
+
   // ---- other places bring their own file: StreetDressing.add('docks', { make(K, L, y, F, town), people, movers, shops, parked, road: (x, z) => is it the road, surfaces: [[/mesh name/ or (o) => bool, 'glsl after color_fragment; sdT = seconds'], ...], reach, update(dt, player, group) })
   const ROAD = { bruno: (x, z) => z < -103.6 && z > -117.6 }, REACH = {}, SURFACES = [], EXTRA = {};
   function add(name, d) { STREETS[name] = d.make; PEOPLE[name] = d.people || []; MOVERS[name] = d.movers || []; SHOPS[name] = d.shops || []; PARKED[name] = d.parked || []; ROAD[name] = d.road; REACH[name] = d.reach; EXTRA[name] = d.update; for (let i = SURFACES.length - 1; i >= 0; i--) if (SURFACES[i].place === name) SURFACES.splice(i, 1); for (const a of d.surfaces || []) SURFACES.push(Object.assign(a, { place: name })); }
@@ -164,8 +257,8 @@ float sdThin, sdLeaf;
   }
   /** Every dressed place of the town. Only the near ones are drawn and moved. */
   function all(town, opt) {
-    let made = [], free = () => {}; const C = town.scene.userData.crossers = [], make = () => { made = []; for (const n of Object.keys(STREETS)) { try { const s = build(town, n, opt); if (s) made.push(s); } catch (x) { console.warn('street ' + n, x); } } free = solid(town, made); }; make();
-    return town.scene.userData.dressed = { get made() { return made; }, get folk() { return made.flatMap(s => s.folk); }, update(dt, p, camera) { C.length = 0; U.time.value += dt; for (const s of made) s.update(dt, p, camera); }, stats: () => ({ triangles: made.reduce((a, s) => a + s.stats().triangles, 0) }), dispose() { free(); for (const s of made) s.dispose(); made = []; town.scene.userData.crossers = town.scene.userData.dressed = null; }, get solid() { return free.count || 0; }, remake() { free(); for (const s of made) s.dispose(); make(); } };
+    let made = [], free = () => {}; const C = town.scene.userData.crossers = [], W = crowd(town.scene, town.grid), make = () => { made = []; for (const n of Object.keys(STREETS)) { try { const s = build(town, n, opt); if (s) made.push(s); } catch (x) { console.warn('street ' + n, x); } } free = solid(town, made); }; make();
+    return town.scene.userData.dressed = { get made() { return made; }, get folk() { return made.flatMap(s => s.folk); }, update(dt, p, camera) { C.length = 0; U.time.value += dt; if (!W.driven) W.frame(dt, p); for (const s of made) s.update(dt, p, camera); }, stats: () => ({ triangles: made.reduce((a, s) => a + s.stats().triangles, 0) }), dispose() { free(); for (const s of made) s.dispose(); made = []; town.scene.userData.crossers = town.scene.userData.dressed = null; }, get solid() { return free.count || 0; }, remake() { free(); for (const s of made) s.dispose(); make(); } };
   }
   function build(town, name, { time } = {}) {
     const make = STREETS[name]; if (!make) return null; const was = (town.scene.userData.streets ||= {}); was[name]?.dispose(); const h = (x, z) => Math.min(1.32, town.grid.height(x, z)), K = new Kit(11), L = new Kit(29), group = new T.Group(), mat = material(), own = [mat]; group.name = 'street ' + name; const F0 = new Kit(5), parts = [], size = new T.Box3(); make(K, L, h, F0, town);
@@ -177,16 +270,15 @@ float sdThin, sdLeaf;
     const PC = PARKED[name] || []; const others = (town.scene.userData.parkedCars || []).filter(c => c.street !== name); town.scene.userData.parkedCars = others.concat(PC.map(([x, z, ry, c]) => ({ street: name, x, z, ry, ux: Math.sin(ry), uz: Math.cos(ry), color: new T.Color(c).convertSRGBToLinear(), parked: true, speed: 0 })));
     town.scene.add(group); const F = window.TownFolk, folk = [];
     if (F?.ready) for (const [look, kind, x, z, ry, greet] of PEOPLE[name] || []) { const m = F.person(look); if (!m) continue; m.position.set(x, Math.min(1.32, h(x, z)), z); m.rotation.y = ry; group.add(m); if (U.dark.value) window.CityFinish?.lamplight(m.userData.townFolk.b.material); folk.push({ m, kind, ry, greet, t: x * 3.1 % 7, hello: 0, met: false }); F.pose(m, kind, x % 7, 1); }
-    const movers = [], crossers = town.scene.userData.crossers ||= [], onRoad = ROAD[name] || (() => false); if (F?.ready) for (const [looks, v, pts, rest] of MOVERS[name] || []) { const len = pts.slice(1).map((q, i) => Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1])), all = len.reduce((a, b) => a + b, 0), g = { v, pts, len, all, rest, s: all * ((pts[0][0] * 7.3) % 1), dir: movers.length % 2 ? 1 : -1, wait: 0, p: [] };
-      for (const [i, look] of looks.entries()) { const m = F.person(look); if (!m) continue; group.add(m); if (U.dark.value) window.CityFinish?.lamplight(m.userData.townFolk.b.material); g.p.push({ m, side: looks.length > 1 ? (i ? -.46 : .46) : 0, ph: i * .37 + g.s, x: 0, z: 0, late: 0 }); } if (g.p.length) movers.push(g); }
-    function along(g, s) { let i = 0; while (i < g.len.length - 1 && s > g.len[i]) s -= g.len[i++]; const k = Math.min(1, s / g.len[i]), a = g.pts[i], b = g.pts[i + 1]; return [mix(a[0], b[0], k), mix(a[1], b[1], k), (b[0] - a[0]) / g.len[i], (b[1] - a[1]) / g.len[i]]; }
+    const movers = [], ways = crowd(town.scene, town.grid), still = ways.stand(folk.map(f => [f.m.position.x, f.m.position.z])), crossers = town.scene.userData.crossers ||= [], onRoad = ROAD[name] || (() => false); if (F?.ready) for (const [looks, v, pts, rest] of MOVERS[name] || []) { const len = pts.slice(1).map((q, i) => Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1])), all = len.reduce((a, b) => a + b, 0), g = { v, all, at: s => along(pts, len, s), s: all * ((pts[0][0] * 7.3) % 1), dir: movers.length % 2 ? 1 : -1, wait: 0, end() { g.wait = rest * (.7 + .6 * Math.random()); }, p: [] }; g.s = Math.abs(g.s);
+      for (const [i, look] of looks.entries()) { const m = F.person(look); if (!m) continue; group.add(m); if (U.dark.value) window.CityFinish?.lamplight(m.userData.townFolk.b.material); g.p.push({ m, side: looks.length > 1 ? (i ? -.46 : .46) : 0, ph: i * .37 + g.s, late: 0 }); } if (g.p.length) movers.push(ways.join(g)); }
+    function along(pts, len, s) { let i = 0; while (i < len.length - 1 && s > len[i]) s -= len[i++]; const k = Math.max(0, Math.min(1, s / len[i])), a = pts[i], b = pts[i + 1]; return [mix(a[0], b[0], k), mix(a[1], b[1], k), (b[0] - a[0]) / len[i], (b[1] - a[1]) / len[i]]; }
     function move(g, dt, p, e) {
-      const at = along(g, g.s), near = Math.hypot(p.x - at[0] - at[2] * g.dir * .8, p.z - at[1] - at[3] * g.dir * .8) < 1.5, go = !near && !(g.wait > 0); g.wait -= dt; g.pace = mix(g.pace || 0, go ? 1 : 0, 1 - Math.exp(-dt * 6));
-      g.s += g.v * g.pace * g.dir * dt; if (g.s > g.all || g.s < 0) { g.s = Math.max(0, Math.min(g.all, g.s)); g.dir *= -1; g.wait = g.rest * (.7 + .6 * Math.random()); }
-      const c = along(g, g.s), dx = c[2] * g.dir, dz = c[3] * g.dir, resting = g.pace < .25; if (onRoad(c[0], c[1])) crossers.push({ x: c[0], z: c[1] });
-      for (const [i, w] of g.p.entries()) { const tx = c[0] - dz * w.side * g.dir, tz = c[1] + dx * w.side * g.dir, k = 1 - Math.exp(-dt * 7), ox = w.x, oz = w.z; if (!w.x) { w.x = tx; w.z = tz; } w.x += (tx - w.x) * k; w.z += (tz - w.z) * k; const d = Math.hypot(p.x - w.x, p.z - w.z), v = d < 75; w.m.visible = v; const step = ox ? Math.hypot(w.x - ox, w.z - oz) : 0; w.ph += step / F.stride(w.m); if (!v) continue;
-        w.late += dt; if (d > 24 && (w.tick = (w.tick || 0) + 1) % 2) continue; const t = w.late; w.late = 0; const want = resting && g.p.length > 1 ? Math.atan2(g.p[1 - i].x - w.x, g.p[1 - i].z - w.z) : near && resting ? Math.atan2(p.x - w.x, p.z - w.z) : Math.atan2(dx, dz), a = Math.atan2(Math.sin(want - w.m.rotation.y), Math.cos(want - w.m.rotation.y));
-        w.m.rotation.y += a * (1 - Math.exp(-t * 5)); w.m.position.set(w.x, Math.min(1.32, h(w.x, w.z)), w.z); const far = e ? Math.hypot(e.x - w.x, e.z - w.z) : d; F.light(w.m, far > 13); if (e && far < 3.6 && far < Math.hypot(e.x - p.x, e.z - p.z) - 2) w.m.visible = false; shadow(w.m, far < 20); w.t = (w.t || i * 1.7) + t; const kind = resting ? (g.p.length > 1 ? (i ? 'listen' : 'talk') : 'stand') : 'walk'; F.pose(w.m, kind, kind === 'walk' ? w.ph : w.t, t); }
+      g.wait -= dt; g.stop = g.wait > 0; if (g.stop && g.p.length > 1) for (const [i, w] of g.p.entries()) { const o = g.p[1 - i]; if (o.x !== undefined && w.x !== undefined) w.rest = Math.atan2(o.x - w.x, o.z - w.z); }
+      const c = ways.walk(g, dt, p); if (onRoad(c[0], c[1])) crossers.push({ x: c[0], z: c[1] });
+      for (const [i, w] of g.p.entries()) { const d = Math.hypot(p.x - w.x, p.z - w.z), v = d < 75; w.m.visible = v; w.ph += w.step / F.stride(w.m); if (!v) continue;
+        w.late += dt; if (d > 24 && (w.tick = (w.tick || 0) + 1) % 2) continue; const t = w.late; w.late = 0;
+        w.m.rotation.y = w.ry; w.m.position.set(w.x, Math.min(1.32, h(w.x, w.z)), w.z); const far = e ? Math.hypot(e.x - w.x, e.z - w.z) : d; F.light(w.m, far > 13); if (d < 9) F.look(w.m, d < 4.5 ? p.x : null, p.z); if (e && far < 3.6 && far < Math.hypot(e.x - p.x, e.z - p.z) - 2) w.m.visible = false; shadow(w.m, far < 20); w.t = (w.t || i * 1.7) + t; const kind = w.walking ? 'walk' : g.stop && g.p.length > 1 ? (i ? 'listen' : 'talk') : 'stand'; F.pose(w.m, kind, kind === 'walk' ? w.ph : w.t, t); }
     }
     const shadow = (m, on) => { const o = m.userData.townFolk.b.mesh; if (o.castShadow !== on) o.castShadow = on; };
     const mid = size.getCenter(new T.Vector3()); let look = 0;
@@ -202,7 +294,7 @@ float sdThin, sdLeaf;
         if (f.greet) { const want = d < 7 ? Math.atan2(p.x - f.m.position.x, p.z - f.m.position.z) : f.ry, a = Math.atan2(Math.sin(want - f.m.rotation.y), Math.cos(want - f.m.rotation.y)); f.m.rotation.y += a * Math.min(1, dt * 2.2) * (Math.abs(a) > .5 || d >= 7 ? 1 : .2); }
         F.pose(f.m, f.hello > 0 ? 'wave' : f.kind, f.hello > 0 ? 2.6 - f.hello : f.t, step); }
     }
-    return was[name] = { group, folk, parts, update, stats: () => ({ triangles: group.children.reduce((s, o) => s + (o.geometry?.index?.count || 0) / 3, 0) }), dispose() { if (!group.parent) return; town.scene.userData.parkedCars = (town.scene.userData.parkedCars || []).filter(c => c.street !== name); town.scene.remove(group); for (const f of folk) f.m.userData.dispose(); for (const g of movers) for (const w of g.p) w.m.userData.dispose(); for (const o of own) o.dispose(); } };
+    return was[name] = { group, folk, parts, update, stats: () => ({ triangles: group.children.reduce((s, o) => s + (o.geometry?.index?.count || 0) / 3, 0) }), dispose() { if (!group.parent) return; town.scene.userData.parkedCars = (town.scene.userData.parkedCars || []).filter(c => c.street !== name); town.scene.remove(group); ways.leave(still); for (const g of movers) ways.leave(g); for (const f of folk) f.m.userData.dispose(); for (const g of movers) for (const w of g.p) w.m.userData.dispose(); for (const o of own) o.dispose(); } };
   }
-  window.StreetDressing = { build, all, add, surface, surfaceId, bloom, shade, LEAVES, IVY, FLOW, KIND: { PLAIN, CLOTH, WOOD, METAL, LEAF, HANG, GLOW, LIT }, Kit, piece, STREETS, PEOPLE, material, U };
+  window.StreetDressing = { build, all, add, crowd, surface, surfaceId, bloom, shade, LEAVES, IVY, FLOW, KIND: { PLAIN, CLOTH, WOOD, METAL, LEAF, HANG, GLOW, LIT }, Kit, piece, STREETS, PEOPLE, material, U };
 })();

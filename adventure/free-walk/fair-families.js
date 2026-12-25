@@ -147,6 +147,14 @@
     g.setDrawRange(0,0);group.add(strings);
     const paw=new T.Vector3(),tail=new T.Vector3(),at=new T.Vector3(),drift=new T.Vector3();
     let phase=0,shown=0,maxAnchorError=0;
+    // they give the player and each other room like everybody in town (street-dressing.js: crowd)
+    let scene=parent;while(scene.parent)scene=scene.parent;
+    const ways=window.StreetDressing?.crowd?.(scene,grid)||null;
+    if(ways)for(const f of people){
+      const R=f.route;
+      ways.join(f.way={v:R.pace,s:f.d,dir:1,at:d=>{const q=sample(R,d);return [q.x,q.z,Math.sin(q.ry),Math.cos(q.ry)];},
+        p:f.actors.map(a=>({side:a.i===1?.33:a.i===2?-.23:-.34,along:a.i===1?.4:a.i===2?-1.03:0}))});
+    }
     function update(dt,player){
       if(!player||!Number.isFinite(dt))return;
       dt=Math.max(0,Math.min(.10,dt));phase+=dt; shown=0;let contactCount=0;
@@ -159,24 +167,27 @@
         // Group continues coherently while off camera; no bones or props run off-screen.
         f.speed+=(R.pace*(next&&distance<1.75?.38:1)-f.speed)*Math.min(1,dt*5);
         f.d=(f.d+f.speed*dt)%R.len;
+        if(ways&&next){ways.walk(f.way,dt,player);f.d=f.way.s;f.speed=R.pace*f.way.pace;}
+        else if(f.way&&!next){f.way.s=f.d;f.way.lag=0;for(const w of f.way.p)w.x=undefined;}
         if(!next)continue;
-        for(const a of f.actors){
+        for(const [n,a] of f.actors.entries()){
+          const w=f.way?.p[n];
           const i=a.i, p=sample(R,f.d+(i===1?.4:i===2?-1.03:0)), lead=i===1?-.33:i===2?.23:.34;
           const sx=p.x+Math.cos(p.ry)*lead,sz=p.z-Math.sin(p.ry)*lead;
-          const safe=R.clear(sx,sz);a.x=safe?sx:p.x;a.z=safe?sz:p.z;
+          const safe=R.clear(sx,sz);a.x=w?w.x:safe?sx:p.x;a.z=w?w.z:safe?sz:p.z;
           const diff=a.yaw===null?0:Math.atan2(Math.sin(p.ry-a.yaw),Math.cos(p.ry-a.yaw));
-          a.yaw=a.yaw===null?p.ry:a.yaw+diff*Math.min(1,dt*13);
+          a.yaw=w?w.ry:a.yaw===null?p.ry:a.yaw+diff*Math.min(1,dt*13);
           const y=grid.height(a.x,a.z);
           a.m.position.set(a.x,y,a.z);a.m.rotation.y=a.yaw;
           const shape=a.m.scale.y;
           contactSize.set(shape,1,shape);contactAt.set(a.x,y+.014,a.z);
           contactMatrix.compose(contactAt,contactTurn,contactSize);contacts.setMatrixAt(contactCount++,contactMatrix);
           // Continuous stride phase independent of oval wrap.
-          a.walk=(a.walk||i*.24)+f.speed*dt/(SL.WALK_STRIDE*shape);
-          if(a.card)TC.walkPose(a.m,a.walk,f.speed>.05);else SL.walkPose(a.m,a.walk,Math.min(1,f.speed/.8));
+          a.walk=(a.walk||i*.24)+(w?w.step:f.speed*dt)/(SL.WALK_STRIDE*shape);
+          if(a.card)TC.walkPose(a.m,a.walk,w?w.walking:f.speed>.05);else SL.walkPose(a.m,a.walk,Math.min(1,(w?w.sp:f.speed)/.8));
           if(i!==1)continue;
           if(a.card){ // the card child's right paw: beside the hip at the child's own height (the picture's hand, from every side)
-            const h=a.m.userData.townCrew.height;paw.set(a.x+Math.cos(a.yaw)*-.13*h,y+.43*h,a.z-Math.sin(a.yaw)*-.13*h);
+            const h=a.m.userData.townCrew.height;if(TC.hand?.(a.m,paw))paw.add(a.m.position);else paw.set(a.x+Math.cos(a.yaw)*-.13*h,y+.43*h,a.z-Math.sin(a.yaw)*-.13*h);
           }else{
           const {armR,foreR}=a.m.userData.bones;
           armR.rotation.x=-.33+.09*Math.sin(phase*2.1);
@@ -212,6 +223,7 @@
         routes:people.map(f=>({id:f.route.id,length:f.route.len,center:f.route.center,actors:f.actors.map(a=>({role:a.m.userData.fairFamily.role,species:a.m.userData.fairFamily.species,size:a.card?a.m.userData.townCrew.height/2.03:a.m.scale.y,x:a.x,z:a.z}))}))};
     }
     function dispose(){
+      if(ways)for(const f of people)ways.leave(f.way);
       group.parent?.remove(group);
       people.forEach(f=>f.actors.forEach(({m,card})=>{if(card)m.userData.dispose();else{m.geometry.dispose();m.skeleton?.dispose?.();}}));
       walkerMaterial?.dispose();balloonGeo.dispose();for(const mat of latex)mat.dispose();g.dispose();lineMat.dispose();contacts.dispose?.();contactGeo.dispose();contactMat.dispose();contactTex.dispose();
