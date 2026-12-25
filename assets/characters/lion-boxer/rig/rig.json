@@ -1,0 +1,235 @@
+{
+ "status": "Phase 1 body approved by the owner on 25 December 2026: the points of body, claws and tail stay as they are. Phase 2 head approved by the owner on 25 December 2026: its points stay as they are; new separate layers whiskers.glb and ear_hair.glb, fixed to the head; whiskers follow the smile slider, ear hair has none. All sliders start at 0. body_open.glb and claws_open.glb: same points in the same order, arms 45 degrees out; joints below for both poses.",
+ "units": "metres, y up, facing +z, his left +x, soles at y=0, skull top at y=2.000",
+ "from_fit_folder": {
+  "multiply_by": 0.948862,
+  "then_add": [
+   -0.00203,
+   -0.00456,
+   0
+  ]
+ },
+ "files": {
+  "body.glb": {
+   "node": "Lion_Body",
+   "points": 20857,
+   "triangles": 41648,
+   "bytes": 1434328,
+   "morph_targets": [
+    "fist",
+    "flat",
+    "tight"
+   ],
+   "height": [
+    0.0,
+    1.6256
+   ]
+  },
+  "claws.glb": {
+   "node": "Lion_Claws",
+   "points": 612,
+   "triangles": 1152,
+   "bytes": 123792,
+   "morph_targets": [
+    "fist",
+    "flat",
+    "tight"
+   ],
+   "height": [
+    0.0097,
+    1.5717
+   ]
+  },
+  "head.glb": {
+   "node": "Lion_Head",
+   "points": 5964,
+   "triangles": 11818,
+   "bytes": 534156,
+   "morph_targets": [
+    "jaw_open",
+    "blink_L",
+    "blink_R",
+    "smile",
+    "brow_up"
+   ],
+   "height": [
+    1.616,
+    2.0102
+   ]
+  },
+  "tail.glb": {
+   "node": "Lion_Tail",
+   "points": 2282,
+   "triangles": 4560,
+   "bytes": 322140,
+   "morph_targets": [],
+   "height": [
+    0.386,
+    1.0494
+   ]
+  },
+  "eyes.glb": {
+   "node": "Lion_Eyes",
+   "points": 900,
+   "triangles": 1792,
+   "bytes": 120352,
+   "morph_targets": [],
+   "height": [
+    1.8312,
+    1.8895
+   ]
+  },
+  "mouth.glb": {
+   "node": "Lion_Mouth",
+   "points": 1312,
+   "triangles": 2508,
+   "bytes": 214144,
+   "morph_targets": [
+    "jaw_open"
+   ],
+   "height": [
+    1.6576,
+    1.7141
+   ]
+  },
+  "whiskers.glb": {
+   "node": "Lion_Whiskers",
+   "points": 814,
+   "triangles": 1496,
+   "bytes": 49688,
+   "morph_targets": [
+    "jaw_open",
+    "smile"
+   ],
+   "height": [
+    1.6331,
+    1.7604
+   ]
+  },
+  "ear_hair.glb": {
+   "node": "Lion_EarHair",
+   "points": 2640,
+   "triangles": 4800,
+   "bytes": 117680,
+   "morph_targets": [],
+   "height": [
+    1.9096,
+    1.9914
+   ]
+  },
+  "body_open.glb": {
+   "node": "Lion_Body",
+   "points": 20857,
+   "triangles": 41648,
+   "bytes": 1449752,
+   "morph_targets": [
+    "fist",
+    "flat",
+    "tight"
+   ],
+   "height": [
+    0.0,
+    1.6256
+   ]
+  },
+  "claws_open.glb": {
+   "node": "Lion_Claws",
+   "points": 612,
+   "triangles": 1152,
+   "bytes": 123772,
+   "morph_targets": [
+    "fist",
+    "flat",
+    "tight"
+   ],
+   "height": [
+    0.0097,
+    1.1368
+   ]
+  }
+ },
+ "neck_ring": {
+  "points": 64,
+  "height": 1.6256,
+  "half_width": 0.1993,
+  "front_z": 0.1808,
+  "back_z": -0.1235
+ },
+ "joints": {
+  "guard": {
+   "shoulder_R": [
+    -0.3078,
+    1.5086,
+    -0.0324
+   ],
+   "elbow_R": [
+    -0.4015,
+    1.2548,
+    0.0756
+   ],
+   "wrist_R": [
+    -0.3276,
+    1.415,
+    0.2376
+   ],
+   "shoulder_L": [
+    0.3078,
+    1.5086,
+    -0.0324
+   ],
+   "elbow_L": [
+    0.4015,
+    1.2548,
+    0.0756
+   ],
+   "wrist_L": [
+    0.3276,
+    1.415,
+    0.2376
+   ]
+  },
+  "open": {
+   "shoulder_R": [
+    -0.3078,
+    1.5086,
+    -0.0324
+   ],
+   "elbow_R": [
+    -0.5138,
+    1.3046,
+    -0.0037
+   ],
+   "wrist_R": [
+    -0.6521,
+    1.1677,
+    0.1359
+   ],
+   "shoulder_L": [
+    0.3078,
+    1.5086,
+    -0.0324
+   ],
+   "elbow_L": [
+    0.5138,
+    1.3046,
+    -0.0037
+   ],
+   "wrist_L": [
+    0.6521,
+    1.1677,
+    0.1359
+   ]
+  },
+  "note": "metres, same axes as the files (x his left, y up, z front); R = his right side; open: upper arm 45 deg from straight down, elbow bend 30 deg"
+ },
+ "wrist_right": [
+  -0.3276,
+  1.415,
+  0.2376
+ ],
+ "ankle_right": [
+  -0.3006,
+  0.126,
+  0.009
+ ]
+}

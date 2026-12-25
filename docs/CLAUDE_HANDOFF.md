@@ -71,6 +71,7 @@ The full rules are in AGENTS.md:
 
 ## 6. Claude work log (newest first)
 
+- **2026-12-25, lion boxer 3D model:** the owner-approved body and head are saved as separate layers in `assets/characters/lion-boxer/` on branch `claude/jolly-fermi-xdnn8o` (not merged, not released, no game code). Mesh checks passed; not tested in the game. Status: assets only; mane, body hair, clothes and skeleton still to come. See [the checkpoint](checkpoints/lion-boxer-model.md).
 Claude adds one line per task: date, what was done, branch@SHA, the checks run, and the status.
 
 - **2026-11-28** — Handoff to ChatGPT.
