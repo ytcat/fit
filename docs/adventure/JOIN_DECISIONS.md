@@ -27,9 +27,10 @@ Dec 25, 2026. Branch `join/chapter2-on-main`. "Main" is 2.22.64 with the Chapter
 | `game-shell.js`, start of the page | The restart helper took a restored tab for a closed one and dropped main's way back to the bus arrival | The bus arrival goes first in that case. After three deaths in a row at one place the menu still comes |
 | `story-scenes.js`, the × button | Main locked only the restart. Leaving during the save gave the story a result that was not saved yet | × now waits for the save, then leaves |
 | `oldtown.js`, parcel puzzle and Chapter 2 mini-games | A result could go to another player if the player was changed meanwhile | Same owner check as in main |
+| `oldtown.js`, Night Shadow that cannot start | Main's new retry ran before Chapter 2's, and the card that came back had no Back button | The card says the start failed, so Back is there |
 | `adventure-ui.js`, `free-walk.js`, `story-sets.js` | They ask for the map file with their own version mark; it differed from the one in `index.html` | One mark, `20261225X1` |
 | `city-mystery.js`, note about a new clue | It used a different clock from main's repeated save | Same clock |
-| `scripts/build_offline_manifest.py` | The offline copy had main's version name although its contents changed | New name, `v22264-20261225X1` |
+| `scripts/build_offline_manifest.py`, `offline-worker.js` | The offline copy still has main's version name although its contents changed | Left as it is, because four files must change together at a release. **Give a new version number when this goes public**, or phones keep the old copy |
 
 ## One difference to know about
 After the film before Night Shadow, Chapter 2's branch shows one card that says what the coach will call; the drill starts on a tap. On main it starts at once. The card stays. Main's fix (a film that fails brings its card back, and a failed start can be tried again) works with it.

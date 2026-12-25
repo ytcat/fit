@@ -1087,7 +1087,7 @@
           if(ctx.store.current()?.id!==profile)return;
           const ready=await launch(ctx,id,{...o,stayAtVenue:true});
           if(ready===false&&ctx.store.current()?.id===profile)
-            before(ctx,id,{...o,walked:true,chapterShown:true,missingFilm:true});
+            before(ctx,id,{...o,walked:true,chapterShown:true,missingFilm:true,failed:true});
         });
         else if(id==='advanced_training')await coverWhile(async()=>{
           const ready=await launch(ctx,id,{...o,stayAtVenue:true});
