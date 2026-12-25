@@ -396,7 +396,7 @@ function exhibits(town,T,at){
    case 'stand':
     mesh(o,base,slate,0,.84,0).scale.set(.8,.42,.76);mesh(o,strip,paper,0,.863,.12).rotation.x=-Math.PI/2;plaque(o,'#184');break;
    case 'medal':{
-    const t=id==='medal'?mesh(o,dented,bronze,0,.985,0):mesh(o,medal,gold,0,.985,0);
+    const t=id==='medal'?mesh(o,dented,bronze,0,.985,0):mesh(o,medal,bronze,0,.985,0);
     if(id!=='medal')t.rotation.x=Math.PI/2;
     mesh(o,strip,red,0,1.101,0).rotation.z=.82;break;
    }
