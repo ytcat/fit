@@ -2346,6 +2346,7 @@
 
 				texture.flipY = false;
 				texture.sourceBlob = sourceBlob;
+				texture.sourceImage = source; // two textures of one picture can be told (GpuOnly.model)
 				if ( textureDef.name ) texture.name = textureDef.name; // When there is definitely no alpha channel in the texture, set THREE.RGBFormat to save space.
 
 				if ( ! hasAlpha ) texture.format = THREE.RGBFormat;

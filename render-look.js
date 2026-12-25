@@ -371,6 +371,8 @@
    * and rest() once a scene stands. */
   async function model(scene, fine = 1024) {
     const all = new Map(); if (!small()) return null;
+    const one = [], KEYS = ['sourceImage', 'encoding', 'wrapS', 'wrapT', 'minFilter', 'magFilter', 'format', 'flipY']; // one picture named by two materials (Hazel's skin and eyes): one copy, 21 MB less
+    scene?.traverse(o => { for (const m of [].concat(o.material || [])) for (const [k, v] of Object.entries(m)) { if (!v?.isTexture || !v.sourceBlob || !v.sourceImage) continue; const f = one.find(q => KEYS.every(n => q[n] === v[n])); if (!f) one.push(v); else if (f !== v) { m[k] = f; v.image?.close?.(); v.dispose(); } } });
     scene?.traverse(o => { for (const m of [].concat(o.material || [])) for (const [k, v] of Object.entries(m)) if (v?.isTexture && v.sourceBlob) all.set(v, (all.get(v) ?? true) && /^(normal|roughness|metalness|ao|bump)Map$/.test(k)); });
     await Promise.all([...all].map(async ([t, surface]) => {
       const p = t.image; if (!surface || !p?.close || Math.max(p.width, p.height) <= fine) return;

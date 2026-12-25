@@ -15,7 +15,7 @@
   const GAMES = {
     port_chase: {
       title: L('He’s running for the docks!', 'הוא בורח לרציפים!', 'Он бежит в доки!'), leave: W.quit, simple: true, mission: 'whistle_chase', cover: './assets/minigames/chase-cover.webp?v=20261225X5', ahead: ['./assets/models/cast/raccoon/rig.json?v=20261225X5', './assets/models/cast/raccoon/hi/street.glb?v=20261225X5'],
-      code: [CODE.body, CODE.puppet, './adventure/minigames/chase-sound.js?v=20261225X5', './adventure/minigames/port.js?v=20261225X5', './adventure/minigames/lionbody.js?v=20261225X5', './adventure/minigames/chase.js?v=20261225X5'],
+      code: [CODE.body, CODE.puppet, './adventure/minigames/chase-sound.js?v=20261225X5', './adventure/minigames/port.js?v=20261225X5', './adventure/minigames/lionbody.js?v=20261225X5', './adventure/minigames/chase.js?v=20261225X6'],
       data: { lion: './assets/minigames/chase-lion.json?v=20261225X5', moves: './assets/minigames/chase-moves.json?v=20261225X5', glove: './assets/minigames/chase-glove.json?v=20261225X5', sounds: './assets/minigames/sounds.json' },
       async open(x) {
         const Thief = x.own(await CastBody.load('raccoon', { dir: './assets/models/cast/', version: '20261225X5', level: x.level, outfit: 'street', renderer: x.renderer })); if (!Thief?.shown) throw Error('the raccoon did not load'); x.tell(.5); await x.breathe();
@@ -30,7 +30,7 @@
     },
     last_round: {
       title: L('Last round!', 'הסיבוב האחרון!', 'Последний раунд!'), up: L('He’s getting up. Last round!', 'הוא קם. הסיבוב האחרון!', 'Он встаёт. Последний раунд!'), leave: W.skip, cover: './assets/minigames/dodge-cover.webp?v=20261225X5', ahead: ['king', 'dash'].flatMap(k => [`./assets/models/cast/${k}/rig.json?v=20261225X5`, `./assets/models/cast/${k}/hi/league.glb?v=20261225X5`]).concat('./assets/minigames/dodge-crowd.webp?v=20261225X5'),
-      code: [CODE.body, CODE.puppet, './adventure/minigames/dodge-sound.js?v=20261225X5', './adventure/minigames/dodge.js?v=20261225X5'],
+      code: [CODE.body, CODE.puppet, './adventure/minigames/dodge-sound.js?v=20261225X5', './adventure/minigames/dodge.js?v=20261225X6'],
       data: { moves: './assets/minigames/dodge-moves.json?v=20261225X5', sounds: './assets/minigames/sounds.json' },
       async open(x) {
         const body = id => CastBody.load(id, { dir: './assets/models/cast/', version: '20261225X5', level: x.level, outfit: 'league', renderer: x.renderer });

@@ -129,7 +129,7 @@
       const TC = window.TownCrew?.complete ? window.TownCrew : null;
       if (TC) {
         const keep = [[-16.5, -3.9], [-11, -3.9], [5.5, -3.9], [11, -3.9], [16.5, -3.9], [-22, -3.9]].map(([x, z], i) => ({ who: i % 2 ? 'shopkeep' : 'seller', x, z, ry: 0, w: TC.vary('seller', i).wide }));
-        const shop = [[-14.5, -1.4], [-13.9, -1.2], [12.6, -1.3], [18.4, 1.9], [-19.5, 2.2], [20.6, -1.5]].map(([x, z], i) => ({ who: ['mom', 'kid', 'grandpa', 'dad', 'ewe', 'lanky'][i], x, z, ry: z < 0 ? Math.PI : Math.PI * .8, w: TC.vary('mom', i + 6).wide }));
+        const shop = [[-14.5, -1.4], [-13.9, -1.2], [12.6, -1.3], [18.4, 1.9], [-19.5, 2.2], [20.6, -1.5]].map(([x, z], i) => ({ who: (window.GpuOnly?.small?.() ? ['mom', 'kid', 'dad', 'mom', 'dad', 'kid'] : ['mom', 'kid', 'grandpa', 'dad', 'ewe', 'lanky'])[i] /* a phone: three pictures of 6 MB, not six */, x, z, ry: z < 0 ? Math.PI : Math.PI * .8, w: TC.vary('mom', i + 6).wide }));
         const crowd = TC.crowd([...keep, ...shop], { name: 'Market Row people (town crew)' }); c.group.add(crowd); c.disposables.push({ dispose: crowd.userData.dispose });
       } else {
       [[-16.5, -3.9], [-11, -3.9], [5.5, -3.9], [11, -3.9], [16.5, -3.9], [-22, -3.9]].forEach(([x, z], i) => person(x, z, i, .98)); // behind their counters
