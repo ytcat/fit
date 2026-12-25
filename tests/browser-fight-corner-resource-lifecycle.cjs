@@ -50,9 +50,22 @@ const server=http.createServer((req,res)=>{
      return{phase:m.phase,corner:v.corner.active,held:Object.values(v.corner.props).map(p=>!!p.held),cloth:Object.values(v.corner.props).map(p=>!!p.cloth)};
     });
     assert.deepEqual(rest,{phase:'rest',corner:true,held:[true,true],cloth:[true,true]});console.log('REAL REST PROPS',JSON.stringify(rest));
+    // This fixture tests the deliberate running Skip followed by disposal,
+    // not the separately tested paused Skip -> resume-only contract. Hold
+    // automatic model ticks during the trusted tap, then restore the real
+    // method for the exact next frame. Otherwise the renderer races the tap.
+    await p.evaluate(()=>{
+     const e=app.engine,m=e.arena.fightView.match;
+     if(m.phase!=='rest'||m.round!==1||m.phaseTime!==3)throw Error('unexpected corner before Skip');
+     window.qaCornerAdvance={match:m,advance:m.advance};
+     m.advance=()=>{};e.isPlaying=true;e.lastRenderStamp=null;
+    });
     await p.locator('.fight-skip-break:not([hidden])').tap({timeout:60000});
     const restart=await p.evaluate(()=>{
-     const v=app.engine.arena.fightView,m=v.match;const reached=m.phaseTime>=m.restSeconds;
+     const e=app.engine,v=e.arena.fightView,m=v.match,q=window.qaCornerAdvance;
+     if(q.match!==m||!e.isPlaying||m.phase!=='rest'||m.round!==1)throw Error('different running corner before real next frame');
+     const reached=m.phaseTime>=m.restSeconds;
+     m.advance=q.advance;delete window.qaCornerAdvance;e.isPlaying=false;
      // Same real model tick as the engine would perform on the next frame.
      m.advance(1/60);v.pose();fightUI.render(v);
      return{reached,phase:m.phase,round:m.round,corner:v.corner.active};
