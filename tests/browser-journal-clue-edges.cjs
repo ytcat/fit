@@ -5,7 +5,7 @@ const root=path.resolve(process.argv[2]||'.'),baseline=process.argv[3]==='baseli
 const key='gotr.mystery.v2.clue-edges-qa';
 (async()=>{
  const browser=await chromium.launch({...(process.env.GOTR_CHROMIUM_EXECUTABLE?{executablePath:process.env.GOTR_CHROMIUM_EXECUTABLE}:{}),args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']});
- let headerDefects=0,footerDefects=0;
+ let headerDefects=0,inkDefects=0,footerDefects=0;
  try{
  for(const viewport of [{width:568,height:320},{width:667,height:375},{width:852,height:393},{width:320,height:568},{width:393,height:852}])for(const locale of ['en','he','ru']){
   const context=await browser.newContext({viewport,deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
@@ -31,6 +31,15 @@ const key='gotr.mystery.v2.clue-edges-qa';
   const panel=page.locator('[data-cm-panel]');
   await page.locator('[data-cm-journal]').tap();
   assert.equal(await panel.getAttribute('data-cm-view'),'clue');assert.equal(await panel.locator('[data-cm-clue]').getAttribute('data-cm-clue'),'medal');
+  // Measure the released header/title before scrolling, so an overlapping
+  // title cannot be hidden by the sticky action strip in the measurement.
+  const initial=await page.evaluate(()=>{
+    const rect=s=>document.querySelector(s).getBoundingClientRect();
+    const head=rect('.cm-book-heading-line'),title=rect('.cm-book-page h3');
+    const r=document.createRange();r.selectNodeContents(document.querySelector('.cm-book-heading-line'));
+    const ink=r.getBoundingClientRect();
+    return {titleOverlap:+(head.bottom-title.top).toFixed(2),inkOverlap:+(ink.bottom-title.top).toFixed(2)};
+  });
   // Scroll an actual existing clue to expose its full action strip; the
   // following user-facing input is a trusted touchscreen tap, not JS click.
   await page.locator('.cm-book-page').evaluate(e=>e.scrollTop=e.scrollHeight);
@@ -46,19 +55,14 @@ const key='gotr.mystery.v2.clue-edges-qa';
    return {headerOverlap:+(head.bottom-paper.top).toFixed(2),footerOverlap:+(paper.bottom-foot.top).toFixed(2),controlOverlapW:+(right-left).toFixed(2),controlOverlapH:+(bottom-top).toFixed(2),x,y,hit:hit(x,y),indexX,indexY,indexHit:hit(indexX,indexY),nextX,nextY,nextHit:hit(nextX,nextY)};
   });
   if(baseline){
-    if(m.headerOverlap>.5)headerDefects++;
-    if(m.controlOverlapW>.5&&m.controlOverlapH>.5){
-      footerDefects++;
-      assert(['index','next'].includes(m.hit),JSON.stringify(m));
-      // One of two intended actions necessarily loses its touch target
-      // at this shared coordinate; verify which action actually fires.
-      await page.touchscreen.tap(m.x,m.y);
-      if(m.hit==='index')assert.equal(await panel.getAttribute('data-cm-view'),'index');
-      else assert.equal(await panel.locator('[data-cm-clue]').getAttribute('data-cm-clue'),'father_letter');
-      if(m.hit==='index')await panel.locator('[data-cm-goto=medal]').tap();else await panel.locator('[data-cm-page-turn=prev]').tap();
-    }
+    // The released defect proven by the first run is geometric: the printed
+    // header and paging strip intrude into the scrollable paper. The actual
+    // INDEX and NEXT buttons did not overlap, so do not claim that they did.
+    if(m.headerOverlap>.5 && initial.titleOverlap>.5)headerDefects++;
+    if(initial.inkOverlap>.5)inkDefects++;
+    if(m.footerOverlap>.5)footerDefects++;
   }else{
-   assert(m.headerOverlap<=-1,JSON.stringify({viewport,locale,m}));
+   assert(m.headerOverlap<=-1 && initial.titleOverlap<=-1,JSON.stringify({viewport,locale,m,initial}));
    assert(m.footerOverlap<=.25,JSON.stringify({viewport,locale,m}));
    assert(m.controlOverlapW<=0||m.controlOverlapH<=0,JSON.stringify(m));
    assert.equal(m.indexHit,'index',JSON.stringify(m));assert.equal(m.nextHit,'next',JSON.stringify(m));
@@ -75,10 +79,10 @@ const key='gotr.mystery.v2.clue-edges-qa';
   await panel.locator('[data-cm-close]').tap();assert(await panel.isHidden());
   assert.deepEqual(await page.evaluate(k=>({map:qaR.cityMap,x:qaR.s.x,z:qaR.s.z,open:qaR.mysteryOpen,save:JSON.parse(localStorage.getItem(k))}),key),{map:null,x:100,z:200,open:false,save:{found:['father_letter','medal'],pins:[],deduced:[],theory:'Original note'}});
   assert.deepEqual(errors,[]);
-  console.log(baseline?'BASELINE':'PASS',viewport.width+'x'+viewport.height,locale,JSON.stringify(m));
+  console.log(baseline?'BASELINE':'PASS',viewport.width+'x'+viewport.height,locale,JSON.stringify({...m,...initial}));
   await context.close();
  }
- if(baseline){assert(headerDefects>0,'Expected released header/paper collision');assert(footerDefects>0,'Expected released action/paging touch collision');console.log('REPRODUCED header='+headerDefects+' footer='+footerDefects);}
+ if(baseline){assert(headerDefects>0,'Expected released header/paper collision');assert(inkDefects>0,'Expected released header ink/title overlap');assert(footerDefects>0,'Expected released scrollable paper/paging strip geometric overlap');console.log('REPRODUCED header='+headerDefects+' ink='+inkDefects+' footer='+footerDefects);}
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
 
