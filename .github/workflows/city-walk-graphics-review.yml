@@ -50,7 +50,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - run: git fetch --no-tags --depth=1 origin 89169b6e1b7234afdf2e4dc079e450f8f60fcd53 3cbaa910e5e73ebf09cfb921136319f579c1bacf 20acfc58712a627dd26e1876f5ef356edced0fea
+      - run: git fetch --no-tags --depth=1 origin 89169b6e1b7234afdf2e4dc079e450f8f60fcd53 3cbaa910e5e73ebf09cfb921136319f579c1bacf 20acfc58712a627dd26e1876f5ef356edced0fea ba05ee0801423845efbbcb3bc43931ae3d0bc957
       - run: |
           tools="$RUNNER_TEMP/fit-playwright"
           npm install --prefix "$tools" --no-save playwright@1.56.1
