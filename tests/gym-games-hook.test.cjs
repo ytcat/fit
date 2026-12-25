@@ -6,7 +6,7 @@ ids.forEach((id, i) => { assert.match(host, new RegExp(`    ${id}: (game\\(|\\{ 
 const a = town.indexOf('window.GymGames?.has(id) && !o.flat'), b = town.indexOf('if (!begin(ctx, id)) return;'); assert.ok(a > 0 && a < b, 'the new game comes before the old step begins'); assert.match(town, /flat:true/, 'without 3D the old step plays');
 // the same words, keys and places as the buttons of a fight
 const fight = read('fighter-pad.js'); for (const w of ['Джеб', 'Кросс']) { assert.ok(pad.includes(w), w); assert.ok(fight.includes(w), w); } assert.ok(pad.includes(fight.match(/FIST_PATH='([^']+)'/)[1]), 'the same fist'); for (const [k, c] of [['KeyJ', 'jab'], ['KeyH', 'cross'], ['KeyK', 'hook'], ['KeyL', 'uppercut']]) assert.ok(pad.includes(`${k}: '${c}'`));
-const games = ['shadow', 'last-link', 'mitts', 'morning'].map(n => read(`adventure/gym-games/${n}.js`)); assert.ok(!/fp-dpad|fp-arrow|joystick["'`]/.test(pad + host), 'punch buttons and a swipe, no joystick'); assert.ok(!/dir\s*=\s*['"]rtl/.test(pad + host + games.join('')), 'nothing mirrored');
+const games = ['giant', 'last-link', 'mitts', 'morning'].map(n => read(`adventure/gym-games/${n}.js`)); assert.ok(!/fp-dpad|fp-arrow|joystick["'`]/.test(pad + host), 'punch buttons and a swipe, no joystick'); assert.ok(!/dir\s*=\s*['"]rtl/.test(pad + host + games.join('')), 'nothing mirrored');
 // several games live on one page: every global name belongs to one file
 const names = {}; [pad, ...games].forEach((t, i) => { for (const m of t.matchAll(/(?:window|root)\.([A-Z]\w+) = /g)) { assert.ok(names[m[1]] === undefined || names[m[1]] === i, m[1]); names[m[1]] = i; } });
 assert.match(host, /morning_prep: \{[^}]*swipe: true/, 'the run is played by swipes'); assert.match(town, /id==='morning_prep'&&before\(gameCtx\(\),'brick'/);
@@ -15,5 +15,5 @@ assert.match(pad, /put\(this\.el, 0, 0, W, H\)/); assert.match(pad, /FightPad\.l
 // the bag falls in the game itself: its old film counts as seen, then the morning comes
 assert.match(town, /id==='night_bag'\)mark\(DEFS\[id\]\.after\)/); assert.match(town, /night_bag:'dream_apology'\}\[id\]/);
 // played from start to end without a screen: the script of the game by itself
-const html = read('index.html'), v = html.match(/gym-games\.js(\?v=\w+)"/)[1], urls = JSON.parse(read('offline-manifest.json')).urls.filter(u => u.includes('/gym-games/')); assert.equal(urls.length, 31, String(urls.length)); for (const u of urls) assert.ok(u.endsWith(v), u); assert.ok(html.indexOf('gym-games.js') < html.indexOf('oldtown.js')); new vm.Script(host); new vm.Script(pad);
+const html = read('index.html'), v = html.match(/gym-games\.js(\?v=\w+)"/)[1], urls = JSON.parse(read('offline-manifest.json')).urls.filter(u => u.includes('/gym-games/')); assert.equal(urls.length, 32, String(urls.length)); for (const u of urls) assert.ok(u.endsWith(v), u); assert.ok(html.indexOf('gym-games.js') < html.indexOf('oldtown.js')); new vm.Script(host); new vm.Script(pad);
 console.log('PASS gym-games in Chapter 1');

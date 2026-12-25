@@ -4,7 +4,7 @@
 
 | Step | Game | File |
 |---|---|---|
-| night_shadow | The shadow: he boxes his own shadow, until it fights back | shadow.js |
+| night_shadow | The giant: he dreams that Brick is as tall as a house. One finger: swipe, tap, hold (no punch buttons) | giant.js, crowd.png; the lion comes from morning.json |
 | night_bag | The last link: an old heavy bag that fights back, on a chain that won't last | last-link.js |
 | fight_prep | Bruno's mitts: Bruno holds the mitts, then Brick takes them | mitts.js |
 | morning_prep | The morning run: behind Bruno's bicycle through the waking market | morning.js |

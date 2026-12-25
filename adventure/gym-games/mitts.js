@@ -69,17 +69,20 @@
       this._put('Spine', P.hq.clone().slerp(P.cq, .45).multiply(R.Spine)); this._put('Chest', P.cq.clone().multiply(R.Chest));
       this._put('Neck', P.cq.clone().slerp(P.nq, .5).multiply(R.Neck)); this._put('Head', P.nq.clone().multiply(R.Head));
       for (const S of SIDES) {
-        const sx = S === 'L' ? 1 : -1, A = P[S], aim = this.aim[S], sh0 = P.cq.clone().multiply(R['Shoulder.' + S]); let u = this._put('Shoulder.' + S, sh0), a = this._pos('UpperArm.' + S), H = a.clone().add(A.h.clone().applyQuaternion(P.cq)); if (aim?.w) H.lerp(aim.p, aim.w);
+        const sx = S === 'L' ? 1 : -1, A = P[S], aim = this.aim[S]; b['Shoulder.' + S].position.copy(this.B.rest['Shoulder.' + S].p); const sh0 = P.cq.clone().multiply(R['Shoulder.' + S]); let u = this._put('Shoulder.' + S, sh0), a = this._pos('UpperArm.' + S), H = a.clone().add(A.h.clone().applyQuaternion(P.cq)); if (aim?.w) H.lerp(aim.p, aim.w);
         // the collar bone goes a little with the arm: forward on a punch, up on a raised hand
         const d0 = a.clone().sub(u).normalize(), d1 = H.clone().sub(u).normalize(), rest = V(sx * .55, -.75, .35).applyQuaternion(P.cq).normalize(), t = Q().setFromUnitVectors(rest, d1), ang = 2 * Math.acos(clamp(Math.abs(t.w))); const kq = Q().slerp(t, clamp(.17 + .2 * (aim?.sh || 0), 0, (24 + 10 * (aim?.sh || 0)) * D / Math.max(ang, 1e-3))); this._set('Shoulder.' + S, kq.multiply(sh0)); a = this._pos('UpperArm.' + S);
         if (aim?.w) { const h2 = a.clone().add(A.h.clone().applyQuaternion(P.cq)).lerp(aim.p, aim.w); H = h2; }
         const hint = A.e.clone().applyQuaternion(P.cq); if (aim?.wpole) hint.normalize().lerp(aim.wpole.clone().normalize(), aim.w); else if (aim?.pole) hint.lerp(aim.pole.clone().applyQuaternion(P.cq), aim.w);
-        const K = this._two(a, H, this.arm[0], this.arm[1], hint, this.last[S]); this.last[S] = K.p; const du = K.M.clone().sub(a).normalize(), df = K.E.clone().sub(K.M).normalize(), hinge = V().crossVectors(df, du); if (hinge.lengthSq() < 1e-3) hinge.crossVectors(du, K.p).negate(); hinge.normalize();
+        const K = this._two(a, H, this.arm[0], this.arm[1], hint, this.last[S]); this.last[S] = K.p; let du = K.M.clone().sub(a).normalize(), df = K.E.clone().sub(K.M).normalize(), hinge = V().crossVectors(df, du);
+        if (aim?.bend !== undefined && aim.dir) { // a hard wrist: the forearm stands behind the glove, bent at most by aim.bend; elbow and shoulder go where they must (aim.full: and the glove gets all the way there)
+          const h0 = hinge.clone().normalize(), want = aim.dir.clone().normalize(), an = df.angleTo(want); K.E.lerp(H, aim.full || 0); if (an > aim.bend) { const q = Q().setFromUnitVectors(df, want); df.applyQuaternion(Q().slerp(q, 1 - aim.bend / an)); }
+          K.M.copy(K.E).addScaledVector(df, -this.arm[1]); du = K.M.clone().sub(a).normalize(); if (aim.line) du.lerp(df, aim.line).normalize(); const a2 = K.M.clone().addScaledVector(du, -this.arm[0]), sh = a2.clone().sub(a); a = a2; b['Shoulder.' + S].position.add(sh.clone().applyQuaternion(this.wq.Chest.clone().invert())); this.wp['Shoulder.' + S] = this._pos('Shoulder.' + S); (this.moved ||= {})[S] = sh; hinge.crossVectors(df, du).addScaledVector(h0, .3); } if (hinge.lengthSq() < 1e-3) hinge.crossVectors(du, K.p).negate(); hinge.normalize();
         this._put('UpperArm.' + S, frame(hinge, du).multiply(this.limb['UpperArm.' + S].i));
         const ext = clamp((K.E.distanceTo(a) / (this.arm[0] + this.arm[1]) - .62) / .33), roll = (aim?.roll ?? 1) * ext; // a punch turns the palm down at the end
         // palm: in the guard it looks inward and a little back at him; thumb up
         const thumb = V(-sx * .25, 1, -.35).applyQuaternion(P.cq).lerp(V(-sx * 1, .25, 0).applyQuaternion(P.cq), clamp(Math.max(roll, aim?.turn || 0))).normalize(); // the way from the little finger to the index finger
-        const hd = df.clone(); if (aim?.dir) hd.lerp(aim.dir.clone().normalize(), aim.dw * aim.w).normalize(); const hf = frame(thumb, hd), hw = aim?.q ? aim.q.clone() : hf.clone().multiply(this.limb['Hand.' + S].i), fw = frame(hinge, df).multiply(this.limb['Forearm.' + S].i);
+        const hd = df.clone(); if (aim?.dir) hd.lerp(aim.dir.clone().normalize(), aim.dw * aim.w).normalize(); const hf = frame(thumb, hd), hw = aim?.q ? aim.q.clone() : hf.clone().multiply(this.limb['Hand.' + S].i); if (this.kn && !aim?.q) hw.premultiply(Q().setFromUnitVectors(this.kn[S].clone().normalize().applyQuaternion(hw), hd)); /* wrist to knuckles is the line that counts */ const fw = frame(hinge, df).multiply(this.limb['Forearm.' + S].i);
         // half of the turn of the hand happens in the forearm
         const rel = fw.clone().invert().multiply(hw).multiply(B.rest['Hand.' + S].q.clone().invert()), tw = Q(); { const q = rel; const l = Math.hypot(q.w, q.y) || 1; tw.set(0, q.y / l, 0, q.w / l); if (tw.w < 0) tw.set(0, -tw.y, 0, -tw.w); }
         this._put('Forearm.' + S, fw.multiply(Q().slerp(tw, this.twist ?? .5))); this._put('Hand.' + S, hw);
@@ -140,6 +143,7 @@ class LionHelpers{
 }
 
 return { LionHelpers }; })();
+  const POST = [.16, .17];
   class BoxArms {
     constructor(j) {
       this.json = j; this.group = new T.Group(); this.group.name = 'own arms'; this.bone = {}; this.inv = {}; this.rest = {}; this.meshes = []; this.hand = {}; this.fill = { value: 0 }; this.lit = { value: .5 }; // lit: how much light the arms take; a hard lamp close by needs less
@@ -152,6 +156,8 @@ return { LionHelpers }; })();
       const pic = (s, srgb) => { const t = new T.Texture(); t.flipY = false; if (srgb) t.encoding = T.sRGBEncoding; t.anisotropy = 4; const im = new Image(); im.onload = () => { t.image = im; t.needsUpdate = true; }; im.src = 'data:image/webp;base64,' + s; this.trash.push(t); return t; }, map = pic(j.map, true), rel = pic(j.rel, false); this.arm = {};
       for (const s of 'RL') {
         const k = s === 'R' ? 1 : -1, g = new T.BufferGeometry(), b = new Float32Array(n * 3), q = new Float32Array(n * 3); for (let i = 0; i < n; i++) { b[i * 3] = k * (P[i * 3] * S + C[0]); b[i * 3 + 1] = P[i * 3 + 1] * S + C[1]; b[i * 3 + 2] = P[i * 3 + 2] * S + C[2]; q[i * 3] = k * N[i * 3] / 127; q[i * 3 + 1] = N[i * 3 + 1] / 127; q[i * 3 + 2] = N[i * 3 + 2] / 127; }
+        { // the forearm runs like a post into the glove: fuller above the wrist, slimmer below the elbow (seen from behind, the old waist looked like a bent wrist)
+          const F = M['Forearm.' + s], I = this.inv['Forearm.' + s], v = V(), up = (a, c, x) => { x = Math.min(1, Math.max(0, (x - a) / (c - a))); return x * x * (3 - 2 * x); }; for (let i = 0; i < nb; i++) { v.set(b[i * 3], b[i * 3 + 1], b[i * 3 + 2]).applyMatrix4(I); if (v.y < -.12 || v.y > .5 || Math.hypot(v.x, v.z) > .16) continue; const f = 1 + POST[0] * up(.16, .27, v.y) * (1 - .9 * up(.27, .34, v.y)) - POST[1] * up(-.12, .03, v.y) * (1 - up(.12, .22, v.y)); v.x *= f; v.z *= f; v.applyMatrix4(F); b[i * 3] = v.x; b[i * 3 + 1] = v.y; b[i * 3 + 2] = v.z; } }
         const pos = new T.BufferAttribute(b.slice(), 3).setUsage(T.DynamicDrawUsage), nor = new T.BufferAttribute(q.slice(), 3).setUsage(T.DynamicDrawUsage); g.setAttribute('position', pos); g.setAttribute('normal', nor); g.setAttribute('rest', new T.BufferAttribute(b, 3)); g.setAttribute('uv', uv); g.setAttribute('info', col); g.setAttribute('skinIndex', ji); g.setAttribute('skinWeight', jw); let I = ix; if (k < 0) { I = ix.slice(); for (let i = 0; i < I.length; i += 3) { const a = I[i]; I[i] = I[i + 1]; I[i + 1] = a; } } g.setIndex(new T.BufferAttribute(I, 1));
         const ax = j.axis.map(a => V(a[0] * k, a[1], a[2])), E = V().setFromMatrixPosition(M['Forearm.' + s]); const m = new T.MeshStandardMaterial({ map, normalMap: rel, roughness: 1, skinning: true }); const heat = s === 'R' ? this.heat : { value: 0 };
         m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { heat, own: this.fill, lit: this.lit, axU: { value: ax[0] }, axF: { value: ax[1] }, elb: { value: E }, hinv: { value: new T.Matrix4().makeScale(k, 1, 1).multiply(this.inv['Hand.' + s]) } });
@@ -357,9 +363,9 @@ return { LionHelpers }; })();
   // s: +1 his left hand, -1 his right hand
   const POSE = {
     ready: s => ({ c: V(s * .168, 1.245, .36), n: V(-s * .42, .10, 1), u: V(-s * .25, 1, .15), e: V(s * .8, -1, -.35) }),
-    flat: s => ({ c: V(s * .158, 1.435, .50), n: V(-s * .06, -.02, 1), u: V(-s * .08, 1, 0), e: V(s * .9, -.85, -.1) }),
+    flat: s => ({ c: V(s * .095, 1.445, .50), n: V(-s * .27, -.27, 1), u: V(-s * .08, 1, 0), e: V(s * .9, -.85, -.1) }),
     hook: s => ({ c: V(s * .105, 1.47, .46), n: V(-s * .87, -.02, .50), u: V(-s * .02, 1, .10), e: V(s * 1, -.75, -.1) }),
-    upper: s => ({ c: V(s * .055, 1.275, .54), n: V(0, -.70, .71), u: V(-s * .72, .42, .50), e: V(s * 1, .05, -.25) }),
+    upper: s => ({ c: V(s * .055, 1.275, .54), n: V(0, -.80, .60), u: V(-s * .72, .42, .56), e: V(s * 1, .05, -.25) }),
     hang: s => ({ c: V(s * .345, .82, .05), n: V(-s * .92, 0, -.38), u: V(-s * .05, -1, .10), e: V(s * .5, 0, -1) }),
     aside: s => ({ c: V(s * .33, 1.16, .20), n: V(-s * .75, .1, .6), u: V(s * .12, 1, .35), e: V(s * .7, -1, -.6) }),
     wide: s => ({ c: V(s * .52, 1.18, .24), n: V(-s * .35, .25, 1), u: V(s * .75, .55, .2), e: V(s * .6, -1, -.4) }),
@@ -494,7 +500,7 @@ float mn3( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2.
  *   const g = new MittsGame({ renderer, canvas2d, Bruno, Brick, Lion, time, sound, lang, onEnd });   each frame: g.frame(realSeconds); g.draw();   g.press('jab'); g.release('jab'); g.tap(); g.resize(w, h); g.dispose()
  *   Bruno, Brick  bodies from GymCast.load ; Lion: the player's own arms (a BoxArms, or any body that answers to the same names) ; GymRoom.load({ time: 'evening' }) must be done ; sound(name, x): see sound.js
  *   MittsGame.load({ renderer, cast, room, arms }) loads all of that ; MittsGame.make(o, breathe) builds in pieces
- * Played with the fight buttons (pad.js) only: g.press(control), g.release(control). How a mitt is held says which punch it wants: flat and high Jab (on the player's left) or Cross (right), turned in Hook, face down Uppercut. Left and Right get away from a swing on the other side, Duck goes under the wide one, High is the guard against the shove (it holds twice).
+ * Played with the fight buttons (pad.js) only: g.press(control), g.release(control). How a mitt is held says which punch it wants: flat and high Jab (the holder's left mitt, on the right of the picture) or Cross (his right mitt, on the left): same side to same side, the straight ones go across the middle, turned in Hook, face down Uppercut. Left and Right get away from a swing on the other side, Duck goes under the wide one, High is the guard against the shove (it holds twice).
  * state: 'intro' | 'run' | 'floor' | 'won' ; stats { hit, clean, close, downs, blocked, punches } */
 (() => {
   'use strict';
@@ -502,10 +508,12 @@ float mn3( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2.
   const TEXT = { en: { go: 'Tap to play', won: 'Save some for the fight', again: 'Play again' }, he: { go: 'הקישו כדי לשחק', won: 'תשאירו קצת לקרב', again: 'עוד פעם' }, ru: { go: 'Нажми, чтобы играть', won: 'Оставь силы на бой', again: 'Ещё раз' } };
   const PUNCH = { jab: 'L', cross: 'R', hook: 'L', uppercut: 'R' }, isP = c => c in PUNCH;
   /** Which of his hands holds the mitt for a punch, and how. */
-  const HOLD = { jab: ['R', 'flat'], cross: ['L', 'flat'], hook: ['L', 'hook'], uppercut: ['R', 'upper'] };
+  const HOLD = { jab: ['L', 'flat'], cross: ['R', 'flat'], hook: ['L', 'hook'], uppercut: ['R', 'upper'] };
   /** seconds from the button to the mitt; the way the elbow goes, how the shoulders turn */
-  const BLOW = { jab: { tc: .105, pole: [.75, -1, -.1], turn: -.42 }, cross: { tc: .125, pole: [.7, -1, -.1], turn: .62 }, hook: { tc: .150, pole: [1, .15, -.35], turn: -.62 }, uppercut: { tc: .150, pole: [.75, -1, -.3], turn: .45 } };
-  const EYE = V(0, 1.63, 1.74), LOOK = V(0, 1.41, .2), FOV = 60, /** his gloves at rest, seen from his eye: across, down (as shares of the depth), depth for an arm of size 1; how large the arms are at rest, in the guard, at the blow */ ARM = { x: .194, y: .402, z: 1.42, rest: .46, guard: .60, blow: .80, sh: [-.60, -.15], reach: .76 }, HUT = V(-.31, 1.80, -.505);
+  const BLOW = { jab: { tc: .105, pole: [.75, -1, -.1], turn: -.42, near: 1.07, low: .07, line: .95 }, cross: { tc: .125, pole: [.7, -1, -.1], turn: .62, near: 1.07, low: .07, line: .95 }, hook: { tc: .150, pole: [1, .15, -.35], turn: -.62, near: .80, look: -.05 }, uppercut: { tc: .150, pole: [.75, -1, -.3], turn: .45, near: .78 } };
+  const EYE = V(0, 1.63, 1.74), LOOK = V(0, 1.41, .2), FOV = 60, /** his gloves at rest, seen from his eye: across, down (as shares of the depth), depth for an arm of size 1; how large the arms are at rest, in the guard, at the blow */ ARM = { x: .194, y: .402, z: 1.42, rest: .46, guard: .60, blow: .80, sh: [-.60, -.15] }, HUT = V(-.31, 1.80, -.505);
+  /** how far his wrist may bend when he does not hit (radians); in a punch it is dead straight */ const STIFF = .21;
+  /** the other arm is still out there: this punch waits until it is most of the way home, so that no arm goes through the other */ const inWay = (o, c) => o.t + BLOW[c].tc < BLOW[o.k].tc + (o.big ? .16 : .065) + (o.big ? .5 : .30) * .85;
   const bez = (p, t) => { const q = 1 - t; return V().addScaledVector(p[0], q * q * q).addScaledVector(p[1], 3 * q * q * t).addScaledVector(p[2], 3 * q * t * t).addScaledVector(p[3], t * t * t); };
 
   class MittsGame {
@@ -522,7 +530,7 @@ float mn3( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2.
     arms() {
       const L = this.o.Lion, me = this.me_ = new MittsPuppet(L), R = me.root; R.rotation.y = Math.PI; R.position.set(0, 0, 0); R.visible = !window.__noarms; this.cam.add(R); const l = this.myL = new T.PointLight(0xffd9ae, .32, 1.7, 2); l.position.set(0, .35, .1); this.cam.add(l); if (L.lit) L.lit.value = .46; if (L.fill) L.fill.value = .04;
       // where his knuckles are, seen from the wrist (measured once on the closed glove)
-      this.kn = {}; me.aim.L = me.aim.R = null; me.pose.hip.copy(me.rp.Hips); for (const s of 'LR') me.pose['F' + s].p.copy(me.rp['Foot.' + s]); me.write(); L.after(null, null, 0); L.group.updateMatrixWorld(true); for (const s of 'LR') { const a = L.arm?.[s]; if (!a) { this.kn[s] = V(0, .26, 0); continue; } const m = a.o, n = m.geometry.attributes.position.count, v = V(), pts = []; m.skeleton.update(); const inv = L.bone['Hand.' + s].matrixWorld.clone().invert(); for (let i = L.nb; i < n; i += 3) { v.fromBufferAttribute(m.geometry.attributes.position, i); m.boneTransform(i, v); v.applyMatrix4(m.matrixWorld).multiplyScalar(1 / 255); pts.push(v.clone().applyMatrix4(inv)); } let top = -9; for (const p of pts) top = Math.max(top, p.y); const c = V(); let k = 0; for (const p of pts) if (p.y > top - .012) { c.add(p); k++; } c.multiplyScalar(1 / Math.max(1, k)); c.y = top; this.kn[s] = c; }
+      this.kn = {}; me.aim.L = me.aim.R = null; me.pose.hip.copy(me.rp.Hips); for (const s of 'LR') me.pose['F' + s].p.copy(me.rp['Foot.' + s]); me.write(); L.after(null, null, 0); L.group.updateMatrixWorld(true); for (const s of 'LR') { const a = L.arm?.[s]; if (!a) { this.kn[s] = V(0, .26, 0); continue; } const m = a.o, n = m.geometry.attributes.position.count, v = V(), pts = []; m.skeleton.update(); const inv = L.bone['Hand.' + s].matrixWorld.clone().invert(); for (let i = L.nb; i < n; i += 3) { v.fromBufferAttribute(m.geometry.attributes.position, i); m.boneTransform(i, v); v.applyMatrix4(m.matrixWorld).multiplyScalar(1 / 255); pts.push(v.clone().applyMatrix4(inv)); } let top = -9; for (const p of pts) top = Math.max(top, p.y); const c = V(); let k = 0; for (const p of pts) if (p.y > top - .012) { c.add(p); k++; } c.multiplyScalar(1 / Math.max(1, k)); c.y = top; this.kn[s] = c; } me.kn = this.kn;
     }
 
     reset() {
@@ -551,7 +559,7 @@ float mn3( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2.
     }
     release(c) { if (c === 'up') this.guard = 0; }
     /** One hand after the other; a press that comes too early waits for its turn. */
-    throws(c) { const s = PUNCH[c], f = this.fist[s], o = this.fist[s === 'L' ? 'R' : 'L']; if (f && f.t < .34 || o && o.t < .15) { this.next = c; return; } this.next = null; const w = this.want, on = w && w.punch && w.dir === c && !w.done; this.fist[s] = { t: 0, k: c, s, real: this.real, on: on ? this.foe.hand[HOLD[c][0]].mitt : null, hand: on ? this.foe.hand[HOLD[c][0]] : null, w, from: null, big: on && w.final ? 1.5 : 0 }; if (on) w.done = true; this.stats.punches++; this.snd('throwMe', s === 'L' ? -1 : 1); }
+    throws(c) { const s = PUNCH[c], f = this.fist[s], o = this.fist[s === 'L' ? 'R' : 'L']; if (f && f.t < .34 || o && inWay(o, c)) { this.next = c; return; } this.next = null; const w = this.want, on = w && w.punch && w.dir === c && !w.done; this.fist[s] = { t: 0, k: c, s, real: this.real, on: on ? this.foe.hand[HOLD[c][0]].mitt : null, hand: on ? this.foe.hand[HOLD[c][0]] : null, w, from: null, big: on && w.final ? 1.5 : 0 }; if (on) w.done = true; this.stats.punches++; this.snd('throwMe', s === 'L' ? -1 : 1); }
 
     // ---------------------------------------------------------------- helpers for the script
     *wait(s, real) { let t = 0; while (t < s) { t += real ? this.dt : this.g; yield; } }
@@ -652,8 +660,8 @@ float mn3( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2.
     }
     *fight(i) {
       const X = [
-        [['ask', 'cross', { win: 1.7, load: .40 }], ['fake', 'jab'], ['swing', { k: 'r', load: .42, win: 1.15 }], ['swing', { k: 'shove', load: .42, win: 1.2 }], ['row', ['jab', 'cross']]],
-        [['swing', { k: 'over', load: .46, win: 1.1, s: 'l' }], ['fake', 'hook'], ['swing', { k: 'shove', load: .36, win: 1.0 }], ['swing', { k: 'l', load: .36, win: .95 }], ['row', ['cross', 'hook', 'uppercut']]]][i];
+        [['ask', 'cross', { win: 1.7, load: .40 }], ['fake', 'jab'], ['swing', { k: 'l', load: .42, win: 1.15 }], ['swing', { k: 'shove', load: .42, win: 1.2 }], ['row', ['jab', 'cross']]],
+        [['swing', { k: 'over', load: .46, win: 1.1, s: 'l' }], ['fake', 'hook'], ['swing', { k: 'shove', load: .36, win: 1.0 }], ['swing', { k: 'r', load: .36, win: .95 }], ['row', ['cross', 'hook', 'uppercut']]]][i];
       for (const [f, a, o] of X) { if (f === 'row') yield* this.tries(a, { win: 1.55, icons: false }); else yield* this[f](a, o); if (this.state !== 'run') return; if (f !== 'swing') { this.ready(this.brick, 12); this.temper('anger', .9); yield* this.wait(f === 'row' ? .3 : .22); this.temper(); } }
     }
     /** A combination that broke off costs one more swing, then it goes on where it stopped. */
@@ -714,16 +722,16 @@ float mn3( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2.
     self(dt, g) {
       const m = this.me, to = m.to, tx = to === 'left' ? -.36 : to === 'right' ? .36 : 0, ty = to === 'down' ? -.50 : to ? -.06 : 0, w = to ? 17 : 8.5, z = to ? .8 : .95, n = Math.max(1, Math.ceil(dt * 240)), h = dt / n, K = this.kick; for (let i = 0; i < n; i++) { m.vx += h * (w * w * (tx - m.x) - 2 * z * w * m.vx); m.vy += h * (w * w * (ty - m.y) - 2 * z * w * m.vy); m.x += h * m.vx; m.y += h * m.vy; for (const q of ['p', 'y', 'r', 'x']) { K['v' + q] += h * (-170 * K[q] - 11 * K['v' + q]); K[q] += h * K['v' + q]; } }
       if (to && this.real - m.at > m.hold) m.to = null; const e = (a, b, k) => a + (b - a) * (1 - Math.exp(-dt * k)), R = this.real; this.down = e(this.down, this.state === 'floor' ? 1 : 0, 4.6); this.shake *= Math.exp(-dt * 7); this.gd = e(this.gd, this.guard && this.state === 'run' ? 1 : 0, 20); this.bump = Math.max(0, this.bump - dt * 4); this.armsDown = e(this.armsDown, this.armsTo, 6); this.zoom = e(this.zoom, this.zoomTo, 5); for (let i = 0; i < n; i++) { this.pv = (this.pv || 0) + h * (-60 * this.pushed - 13 * (this.pv || 0)); this.pushed += h * this.pv; }
-      if (this.next && this.state === 'run') { const c = this.next, s = PUNCH[c], f = this.fist[s], o = this.fist[s === 'L' ? 'R' : 'L']; if (!(f && f.t < .34 || o && o.t < .15)) { this.next = null; this.throws(c); } }
-      const me = this.me_, B = this.o.Lion, D = this.down, sh = this.shake * .016, br = Math.sin(R * 1.9) * .005, W = this.view; const root = me.root, reach = ARM.reach;
+      if (this.next && this.state === 'run') { const c = this.next, s = PUNCH[c], f = this.fist[s], o = this.fist[s === 'L' ? 'R' : 'L']; if (!(f && f.t < .34 || o && inWay(o, c))) { this.next = null; this.throws(c); } }
+      const me = this.me_, B = this.o.Lion, D = this.down, sh = this.shake * .016, br = Math.sin(R * 1.9) * .005, W = this.view; const root = me.root;
       // the fists: how far on their way, where they are going
       const fg = dt * (.30 + .70 * this.scale) * (this.stop > 0 ? .06 : 1), lunge = V(), go = { L: 0, R: 0 }, T_ = {}; for (const s of 'LR') {
         const f = this.fist[s]; if (!f) continue; f.t += fg; const b = BLOW[f.k], hold = f.big ? .16 : .065, back = f.big ? .5 : .30; if (f.t > b.tc + hold + back) { this.fist[s] = null; continue; } go[s] = f.t < b.tc ? Math.pow(f.t / b.tc, 1.75) : 1 - ss(b.tc + hold, b.tc + hold + back, f.t); f.go = go[s];
         if (f.on && !(f.on.on == null && f.did)) { const M = f.on.root; M.updateMatrixWorld(true); f.q = M.quaternion.clone(); f.nrm = V(0, 0, 1).applyQuaternion(f.q); f.p = V(0, 0, MittKit.face(0, 0) - MittKit.DENT * Math.min(1, f.on.dent)).applyQuaternion(f.q).add(M.position); } // the leather gives, the glove goes along
         else if (!f.on && !f.p) { const u = { jab: [-.12, -.12, -.98], cross: [.12, -.12, -.98], hook: [.10, -.10, -.86], uppercut: [.03, -.02, -.80] }[f.k], q = this.cam.getWorldQuaternion(Q()); f.p = V(...u).applyQuaternion(q).add(this.cam.getWorldPosition(V())); f.nrm = ({ hook: V(-.9, 0, .4), uppercut: V(0, -.9, .4) }[f.k] || V(0, 0, 1)).applyQuaternion(q); }
-        const d = f.nrm.clone().negate(), wr = f.p.clone().addScaledVector(d, -this.kn[s].y * ARM.blow); f.d = d; f.wr = wr; const S = V((s === 'L' ? -1 : 1) * .26, -.12, .02).applyAxisAngle(Y, -(b.turn) * .55).add(this.eye0 || EYE), v = wr.clone().sub(S), far = v.length() - reach * (f.k === 'hook' ? .80 : f.k === 'uppercut' ? .84 : 1); if (far > 0) { const a = V(v.x, 0, v.z).normalize().multiplyScalar(Math.min(.62, far * 1.12) * Math.min(1, go[s] * 1.0)); if (a.length() > lunge.length()) lunge.copy(a); }
+        const d = f.nrm.clone().negate(), wr = f.p.clone().addScaledVector(d, -this.kn[s].length() * ARM.blow); f.d = d; f.wr = wr; { /* his head comes along just so far that the whole forearm stays in front of it */ const e0 = this.eye0 || EYE, a = V((f.p.x - e0.x) * .35 + (s === 'L' ? 1 : -1) * (b.side || 0), -(b.low || 0), -clamp(e0.z - f.p.z - b.near, 0, .62)).multiplyScalar(go[s]); if (a.length() > lunge.length()) lunge.copy(a); }
       }
-      const E0 = this.eye0 = V(EYE.x + m.x, EYE.y + m.y, EYE.z), eye = E0.clone().add(lunge); eye.x += K.x * .05 + Math.sin(R * .8) * .008 + Math.sin(R * 71) * sh; eye.y += br + Math.sin(R * 83) * sh - D * .92; eye.z += D * .12 + this.pushed - this.zoom + Math.max(0, -m.y - .08) * .42; const look = LOOK.clone().add(V(m.x * -.12 + (this.lookX || 0), m.y * .10 + D * .42 + lunge.length() * .10 - .26 * ((this.fist.R && this.fist.R.k === 'uppercut') ? go.R : 0), 0));
+      const E0 = this.eye0 = V(EYE.x + m.x, EYE.y + m.y, EYE.z), eye = E0.clone().add(lunge); eye.x += K.x * .05 + Math.sin(R * .8) * .008 + Math.sin(R * 71) * sh; eye.y += br + Math.sin(R * 83) * sh - D * .92; eye.z += D * .12 + this.pushed - this.zoom + Math.max(0, -m.y - .08) * .42; const look = LOOK.clone().add(V((this.fist.L?.k === 'hook' ? go.L * (BLOW.hook.look || 0) : 0) + m.x * -.12 + (this.lookX || 0), m.y * .10 + D * .42 + lunge.length() * .10 - .26 * ((this.fist.R && this.fist.R.k === 'uppercut') ? go.R : 0), 0));
       if (W.to) { W.k = e(W.k, 1, W.w); W.e.lerp(W.to.e, W.on ? 1 - Math.exp(-dt * W.w) : 1); W.l.lerp(W.to.l, W.on ? 1 - Math.exp(-dt * W.w) : 1); W.f = W.on ? e(W.f, W.to.f, W.w) : W.to.f; W.on = true; } else { W.k = e(W.k, 0, W.w); if (W.k < .02) { W.on = false; W.k = 0; } } if (W.k > 0) { const k = ss(0, 1, W.k); eye.lerp(W.e, k); look.lerp(W.l, k); }
       this.rig.position.copy(eye); const M4 = new T.Matrix4().lookAt(eye, look, Y); this.rig.quaternion.setFromRotationMatrix(M4); this.cam.rotation.set(K.p * .09 + (this.nodMe || 0), K.y * .08, K.r * .06 - m.x * .34 + D * .22, 'YXZ'); const fov = mixf(FOV, W.f, ss(0, 1, W.k)) - 3 * clamp((1 - this.scale) * 1.1) * (1 - W.k); if (Math.abs(this.cam.fov - fov) > .01) { this.cam.fov = fov; this.cam.updateProjectionMatrix(); } this.rig.updateMatrixWorld(true);
       // his arms
@@ -734,9 +742,9 @@ float mn3( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2.
         const x = s === 'L' ? 1 : -1, f = this.fist[s], sw = Math.sin(this.t * 2.6 + (s === 'L' ? 0 : 1.1)), zz = ARM.z * A, p = V(x * ARM.x * zz, 1.72 - ARM.y * zz, .1 + zz).add(V(-m.vx * .006, sw * .006 - Math.abs(m.x) * .04, .006 * sw)); const o = go[s === 'L' ? 'R' : 'L']; p.y -= .02 * o; p.x += x * .03 * o; const dir = V(-x * .22, .84, .54).normalize(), pole = V(x * .8, -1, -.25), G = V(x * .098, 1.72 - .185, .1 + .60 - .05 * this.bump); p.lerp(G, gd); dir.lerp(V(x * .04, .97, .24), gd).normalize(); pole.lerp(V(x * .55, -1, .15), gd); p.y -= .50 * AD; p.z -= .08 * AD; let roll = 0, tn = 1 - .55 * gd;
         if (f) { const b = BLOW[f.k], k = go[s], wr = f.wr.clone().applyMatrix4(inv), d = f.d.clone().applyQuaternion(iq), a = p.clone(); let q; if (f.k === 'hook') q = bez([a, a.clone().add(V(.20, .06, -.03)), wr.clone().addScaledVector(d, -.20).add(V(.05, 0, -.10)), wr], k); else if (f.k === 'uppercut') q = bez([a, a.clone().add(V(-.03, -.22, -.04)), wr.clone().addScaledVector(d, -.20).add(V(0, -.02, -.05)), wr], k); else q = bez([a, a.clone().lerp(wr, .25).add(V(x * .03, -.02, 0)), wr.clone().addScaledVector(d, -.16), wr], k); p.copy(q); dir.lerp(d, ss(0, .75, k)).normalize(); pole.lerp(V(b.pole[0] * x, b.pole[1], b.pole[2]), ss(0, .8, k)); roll = f.k === 'uppercut' ? 0 : k; tn = f.k === 'uppercut' ? tn * (1 - ss(0, .6, k)) : tn; }
         // the knuckles are a little beside the line of the hand
-        me.aim[s] = { p: put(p), turn: tn, w: 1, pole: pole.applyQuaternion(P.cq.clone().invert()), roll, dir, dw: 1, sh: .5 * go[s] }; const tg = B.tight; if (tg) tg[s] += (clamp(.24 + .85 * go[s] + .5 * gd) - tg[s]) * (1 - Math.exp(-dt * 26));
+        me.aim[s] = { p: put(p), turn: tn, w: 1, pole: pole.applyQuaternion(P.cq.clone().invert()), roll, dir, dw: 1, sh: .5 * go[s], bend: STIFF * (1 - ss(0, .18, go[s])), full: ss(.1, .6, go[s]), line: f ? (BLOW[f.k].line || 0) * ss(0, .7, go[s]) : 0 }; const tg = B.tight; if (tg) tg[s] += (clamp(.24 + .35 * go[s] + .5 * gd) - tg[s]) * (1 - Math.exp(-dt * 26));
       }
-      me.write(P); for (const s of 'LR') { const f = this.fist[s]; if (!f || go[s] < .4) continue; const w = this.kn[s], off = V(w.x, 0, w.z).applyQuaternion(me.wq['Hand.' + s]); me.aim[s].p.addScaledVector(off, -ss(.4, .95, go[s])); } me.write(P); B.after(null, null, this.real); root.updateMatrixWorld(true);
+      me.write(P); B.after(null, null, this.real); root.updateMatrixWorld(true);
       for (const s of 'LR') { const f = this.fist[s]; if (f && !f.did && f.t >= BLOW[f.k].tc) { f.did = true; if (f.on) this.lands(f); else this.whiffs(f); } }
       this.lookX = e(this.lookX || 0, this.lookTo || 0, 9);
     }
