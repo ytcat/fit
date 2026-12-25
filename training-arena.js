@@ -54,7 +54,26 @@
     const a=i*Math.PI/2;this.rod(swing,V(0,-.06,0),V(Math.cos(a)*.16,-.36,Math.sin(a)*.16),.009,this.accent);
    }
    for(const y of [-.68,-1.10])this.mesh(swing,new THREE.TorusGeometry(.236,.004,6,64),this.accent,V(0,y,0)).rotation.x=Math.PI/2;
-   window.GymDetails?.heavy(root);return root;
+   window.GymDetails?.heavy(root);
+   // The stand, hanging bag and stitched seam own their geometry. The
+   // leather/dark/accent materials and coach's bump map belong to the arena
+   // and must survive retiring the station.
+   const geometries=new Set(),shared=new Set([this.dark,this.leather,this.heavyLeather,this.accent]);
+   root.traverse(node=>{if(node.isMesh&&node.geometry)geometries.add(node.geometry);});
+   const seam=root.getObjectByName('Fine stitched seams'),seamMaterial=seam?.material;
+   root.userData.releaseArenaHeavy=()=>{
+    for(const g of geometries)g.dispose();
+    if(seamMaterial&&!shared.has(seamMaterial))seamMaterial.dispose();
+   };
+   return root;
+  }
+  releaseInactiveHeavy(){
+   const heavy=this.models.heavy;
+   if(this.mode==='heavy'||!heavy||heavy.parent||!heavy.userData.releaseArenaHeavy)return false;
+   delete this.models.heavy;
+   heavy.userData.releaseArenaHeavy();
+   delete heavy.userData.releaseArenaHeavy;
+   return true;
   }
   dummy(){
    const root=new THREE.Group();root.name='Freestanding anatomical training dummy';

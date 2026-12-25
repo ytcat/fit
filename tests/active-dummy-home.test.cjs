@@ -67,10 +67,10 @@ const snap=()=>({target:e.targetMode,arenaMode:arena.mode,cached:!!arena.models.
  await returnHome();assert.equal(arena.models.dummy,undefined);assert.equal(built,3);
  // Explicit reselection (the ordinary Training entry's returnToGym action) restores the chosen target again.
  arena.setTarget(e.targetMode);assert.equal(arena.mode,'dummy');assert.equal(built,4);assert.equal(e.coach,switched);
- // An already inactive dummy is released as before; the selected heavy bag is not demounted.
+ // An already inactive dummy is released as before; the roster-owned sparring partner is not demounted.
  const third=arena.models.dummy,thirdD=countDummy(third);
- e.targetMode='heavy';arena.setTarget('heavy');const heavy=arena.models.heavy;ringfighterGame.activity=true;
- await returnHome();assert.equal(e.targetMode,'heavy');assert.equal(arena.mode,'heavy');assert.equal(arena.models.heavy,heavy);assert.equal(heavy.parent,arena.group);assert.equal(arena.models.dummy,undefined);assert.deepEqual(thirdD,{g:1,m:1,t:1});assert.equal(sharedDisposed,0);assert.equal(templateDisposed,0);
+ e.targetMode='rabbit';arena.setTarget('rabbit');const partner=arena.models.rabbit;ringfighterGame.activity=true;
+ await returnHome();assert.equal(e.targetMode,'rabbit');assert.equal(arena.mode,'rabbit');assert.equal(arena.models.rabbit,partner);assert.equal(partner.parent,arena.group);assert.equal(arena.models.dummy,undefined);assert.deepEqual(thirdD,{g:1,m:1,t:1});assert.equal(sharedDisposed,0);assert.equal(templateDisposed,0);
  console.log('PASS active dummy resources dispose on Home, no hidden reconstruction, resume creates fresh same station/species, profile switch stays parked, shared assets preserved, other active stations unaffected');
 })().catch(e=>{console.error(e);process.exitCode=1});
 
