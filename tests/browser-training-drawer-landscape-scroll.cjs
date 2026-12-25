@@ -24,7 +24,8 @@ const server=http.createServer((req,res)=>{
   await page.evaluate(()=>{app.engine.renderer.render=()=>{};app.engine.renderer.compile=()=>{};});
   const tap=s=>page.locator(s).tap({timeout:120000}),drawer='#trainingDrawer[open]',home='.first-menu[open][data-menu-page=home]';
   const waitFor=fn=>page.waitForFunction(fn,null,{timeout:120000});
-  const waitClosed=()=>waitFor(()=>!document.querySelector('#trainingDrawer[open]'));
+  let closeExpected=0;
+  const waitClosed=()=>page.waitForFunction(n=>!document.querySelector('#trainingDrawer[open]')&&window.__gotrTrainingDrawerCloseCount===n,++closeExpected,{timeout:120000});
   const snap=()=>page.evaluate(()=>{
    const e=app.engine,box=x=>{const r=x.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom};};
    const d=document.querySelector('#trainingDrawer[open]'),panel=d?.querySelector('#menu-practice'),btn=d?.querySelector('[data-equipment=rabbit]');
@@ -39,6 +40,9 @@ const server=http.createServer((req,res)=>{
   await tap('.gm-tool-station');await tap(drawer+' [data-menu-tab=practice]');
   await page.setViewportSize({width:568,height:320});
   await waitFor(()=>document.querySelector('#trainingDrawer[open] #menu-practice')?.clientHeight>0);
+  // Observe the native close event, not just the synchronously cleared open
+  // attribute. Production playback restoration runs in its close listener.
+  await page.evaluate(()=>{window.__gotrTrainingDrawerCloseCount=0;document.querySelector('#trainingDrawer').addEventListener('close',()=>{window.__gotrTrainingDrawerCloseCount++;});});
   const before=await snap();console.log('COMPACT RABBIT DRAWER BEFORE',JSON.stringify(before));
   assert.equal(before.active,start.active);assert.equal(before.playing,false);assert.equal(before.mode,'rabbit');
   assert(before.panel.extent>before.panel.height+2,'native baseline must expose actual vertical overflow');
