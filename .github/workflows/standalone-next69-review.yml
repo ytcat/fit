@@ -1,0 +1,85 @@
+name: Standalone stagger, timing, result audio and compact controls review
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - fight-arena.js
+      - career-interface.js
+      - main-menu.js
+      - fight-ui.js
+      - modes-menu.js
+      - shop.css
+      - index.html
+      - tests/browser-fight-stagger-travel.cjs
+      - tests/browser-speed-bag-rest-score.cjs
+      - tests/speed-bag-rest-award-source.cjs
+      - tests/browser-menu-rename-owner.cjs
+      - tests/audio-rematch-source-native.cjs
+      - tests/browser-fight-rematch-audio.cjs
+      - tests/browser-training-round-band.cjs
+      - tests/browser-shop-category-rail.cjs
+      - .github/workflows/standalone-next69-review.yml
+permissions:
+  contents: read
+jobs:
+  repair:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [stagger, speed, rename, audio, round-band, shop-rail]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: bcb7d012e249e0a5c0f950f3c6ee09dee4d4dfa1
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install pinned browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/repair-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/repair-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/repair-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Run exact released baseline and staged repair
+        run: |
+          cd candidate
+          case "${{ matrix.lane }}" in
+            stagger)
+              node tests/fight-stagger-travel-source.cjs ../baseline ../baseline/fight-arena.js baseline
+              node tests/fight-stagger-travel-source.cjs . ./fight-arena.js candidate
+              node tests/browser-fight-stagger-travel.cjs ../baseline baseline
+              node tests/browser-fight-stagger-travel.cjs . candidate ;;
+            speed)
+              node tests/speed-bag-rest-score-source.cjs ../baseline ../baseline/career-interface.js baseline
+              node tests/speed-bag-rest-score-source.cjs . ./career-interface.js candidate
+              node tests/speed-bag-rest-award-source.cjs ../baseline ../baseline/career-interface.js baseline
+              node tests/speed-bag-rest-award-source.cjs . ./career-interface.js candidate
+              node tests/browser-speed-bag-rest-score.cjs ../baseline baseline
+              node tests/browser-speed-bag-rest-score.cjs . candidate ;;
+            rename)
+              node tests/menu-rename-owner-source.cjs ../baseline ../baseline/main-menu.js baseline
+              node tests/menu-rename-owner-source.cjs . ./main-menu.js candidate
+              node tests/browser-menu-rename-owner.cjs ../baseline baseline
+              node tests/browser-menu-rename-owner.cjs . candidate ;;
+            audio)
+              node tests/audio-rematch-source-native.cjs ../baseline . --native
+              node tests/browser-fight-rematch-audio.cjs ../baseline baseline
+              node tests/browser-fight-rematch-audio.cjs . candidate ;;
+            round-band)
+              node tests/training-round-band-source.cjs ../baseline baseline
+              node tests/training-round-band-source.cjs . candidate
+              node tests/browser-training-round-band.cjs ../baseline baseline
+              node tests/browser-training-round-band.cjs . candidate ;;
+            shop-rail)
+              node tests/browser-shop-category-rail.cjs ../baseline baseline
+              node tests/browser-shop-category-rail.cjs . candidate ;;
+          esac

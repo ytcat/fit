@@ -173,9 +173,13 @@
       const a = line.querySelector('.gm-round-again'); a.textContent = t.again; a.hidden = !again; }
     // Top inline-start corner of the stage, beside the edge tools and below the drill cue / power meter when they share the column.
     const sr = st.getBoundingClientRect(), M = 8, busy = [...root.querySelectorAll('.gm-fab,.gm-tool')].filter(n => n.offsetParent).map(n => n.getBoundingClientRect());
-    const edgeX = busy.length ? Math.min(...busy.map(r => r.left)) : sr.right;
-    const width = Math.max(150, Math.min(300, edgeX - M - sr.left - M)), x0 = sr.left + M;
+    const edgeX = busy.length ? Math.min(...busy.map(r => r.left)) : sr.right, x0 = sr.left + M;
+    const free = edgeX - M - x0, stacked = free < 150;
+    // On narrow phones the controls can leave less than 150 px. Give the
+    // round its own short row below them instead of painting under the icons.
+    const width = Math.min(300, Math.max(1, stacked ? sr.width - M * 2 : free));
     let top = sr.top + M;
+    if (stacked) for (const r of busy) { if (r.width && r.left < x0 + width && r.right > x0) top = Math.max(top, r.bottom + 6); }
     for (const n of document.querySelectorAll('.career-drill-cue,#powerGauge')) { if (n.hidden || !n.offsetParent) continue; const r = n.getBoundingClientRect(); if (r.width && r.left < x0 + width && r.right > x0 && r.top < sr.top + sr.height * .3) top = Math.max(top, r.bottom + 6); }
     line.style.width = Math.round(width) + 'px'; line.style.top = Math.round(top - sr.top) + 'px'; line.style.left = M + 'px'; line.style.right = '';
   }

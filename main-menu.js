@@ -36,15 +36,21 @@
     status.setAttribute('role', 'status'); message(status);
     const save = button(words.save, 'first-menu-compact', () => {});
     save.type = 'submit';
+    let editRevision=0, submitRevision=0;
     form.addEventListener('submit', async event => {
       event.preventDefault();
+      // An origin-wide career write can wait while the player types again or
+      // returns Home. A completed save must not replace a newer, unsaved edit
+      // or leave the Home profile badge showing the pre-save name.
+      const draft=input.value, edit=editRevision, request=++submitRevision;
+      const current=()=>form.isConnected&&store().current()?.id===owner.id&&edit===editRevision&&request===submitRevision;
       try {
-        const profile = await career().editPlayerName(input.value, owner.id);
-        input.value = profile.name;
-        message(status, words.saved);
-      } catch (err) { message(status, errorCopy(words, err)); }
+        const profile = await career().editPlayerName(draft, owner.id);
+        refreshProfile();
+        if(current()){input.value = profile.name;message(status, words.saved);}
+      } catch (err) { if(current())message(status, errorCopy(words, err)); }
     });
-    input.addEventListener('input', () => message(status));
+    input.addEventListener('input', () => {++editRevision;message(status);});
     row.append(input, save);
     form.append(title, row, status);
     return form;

@@ -84,11 +84,16 @@
       return;
     }
     const mount=()=>{
+     const previousView=e.arena?.fightView,retiringStandalone=!!previousView&&!!e.fightOptions?.standaloneFight&&!previousView.storyFight&&!previousView.gymFight;
      window.AdventureOldTown?.clearNext?.(); // Adventure's action bar never belongs to a standalone fight.
      e.fightOptions={preset,standaloneFight:true,seed:Math.floor(Math.random()*4294967296)};
      if(e.player&&!e.player.enabled)e.player.setEnabled(true);
      e.animTime=0;e.targetMode='fight';e.technique='fight';e.speed=1;e.isPlaying=true;
      window.trainingControls.chooseTarget('fight');
+     // The old result bell/crowd may still be ringing when New fight opens
+     // another ring. Stop those voices only when the old standalone view has
+     // actually been replaced; browsing/cancelling the chooser keeps them.
+     if(retiringStandalone&&e.arena?.fightView!==previousView)app.audio?.stopGameplayVoices?.();
     };
     // The cold Home chooser can fail after fighter readiness but while the
     // live ring is being mounted. Roll back that uncommitted navigation;

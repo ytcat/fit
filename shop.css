@@ -173,3 +173,16 @@
 .store-otto-caption strong{color:#e5ba80;font-size:.88em}
 .game-store .store-otto-skip{min-height:44px;min-width:44px;padding:4px 8px;font-size:12px}
 .game-store[data-outlet="otto"] .store-preview{position:relative}
+
+/* On short landscape phones, six category controls can exceed the shelf's
+   available row. Keep the rail inside its own grid cell and scroll it when
+   necessary, instead of painting tabs across the selected item and footer. */
+@media(max-height:600px) and (min-width:600px){
+  .game-dialog.game-store:not([data-outlet]) .store-categories{
+    overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+    touch-action:pan-y;scrollbar-width:thin;
+  }
+  .game-dialog.game-store:not([data-outlet]) .store-category{
+    flex:1 0 auto;overflow-wrap:anywhere;
+  }
+}
