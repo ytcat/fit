@@ -296,6 +296,7 @@ const UI={
  resume:L('Case closed','החקירה הושלמה','Дело закрыто'),recorded:L('Observation recorded','התצפית נשמרה','Наблюдение записано'),ack:L('Record evidence and close case','לשמור את הראיה ולסגור את התיק','Записать улику и закрыть дело'),
  storage:L('The clue could not be saved on this device.','לא ניתן לשמור את הרמז במכשיר הזה.','Сохранить улику на этом устройстве не удалось.'),
  notesStorage:L('Your notes could not be saved on this device. Try again before leaving the city.','לא ניתן לשמור את ההערות במכשיר הזה. כדאי לנסות שוב לפני שעוזבים את העיר.','Не удалось сохранить заметки на этом устройстве. Повторите попытку, прежде чем покинуть город.'),
+ bookmarkStorage:L('The bookmark could not be saved. Try again.','לא ניתן לשמור את הסימון. כדאי לנסות שוב.','Не удалось сохранить закладку. Повторите попытку.'),
  retrySave:L('Try again','לנסות שוב','Повторить')
 };
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
@@ -605,7 +606,7 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
    setTimeout(()=>{leaf.remove();delete page.dataset.cmTurn;},820);
   }
  }
- function showJournal(highlight,{view='clue',focus='',announce=!!highlight,turn=''}={}){
+ function showJournal(highlight,{view='clue',focus='',announce=!!highlight,turn='',pinFailed=false}={}){
   panel.removeAttribute('data-cm-opening');
   const book=notebookPages(visibleJournal(),view,highlight||selectedClue);
   selectedClue=book.id;
@@ -692,12 +693,17 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
    if(closedIds.has(id))page.append(node('p','cm-closed',tr(UI.resume)));
    if(r.next&&r.lead)page.append(node('p','cm-book-lead',tr(r.lead)));
    const pin=button(tr(state.pins.includes(id)?UI.unpin:UI.pin),()=>{
-    save({type:'pin',id,on:!state.pins.includes(id)});showJournal(id,{focus:'pin',announce:false});
+    const saved=save({type:'pin',id,on:!state.pins.includes(id)});
+    showJournal(id,{focus:'pin',announce:false,pinFailed:!saved});
    },'pin',id);
    pin.classList.add('cm-book-pin');pin.setAttribute('aria-pressed',String(state.pins.includes(id)));
    const indexButton=button(tr(UI.clueNotes),()=>showJournal(null,{view:'index',focus:'index'}),'tab','index');
    indexButton.classList.add('cm-book-tab');
    actions.append(pin,indexButton);
+   if(pinFailed){
+    const warning=node('p','cm-book-text',tr(UI.bookmarkStorage));warning.id='cm-bookmark-save-error';warning.setAttribute('role','alert');
+    pin.setAttribute('aria-describedby',warning.id);page.append(warning);
+   }
    page.append(actions);
   }else page.append(node('p','cm-book-text',tr(UI.empty)));
   panel.append(page);
@@ -707,6 +713,7 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
   const pageDirection=focus==='page-prev'?'prev':focus==='page-next'?'next':'';
   const target=pageDirection?(panel.querySelector(`[data-cm-page-turn="${pageDirection}"]:not(:disabled)`)||page.querySelector('h3')):focus==='page'?page.querySelector('h3'):focus==='pin'?page.querySelector('[data-cm-pin]'):focus?controls.querySelector(`[data-cm-tab="${focus}"]`):null;
   (target||panel).focus({preventScroll:true});
+  if(pinFailed)page.scrollTop=page.scrollHeight;
  }
  function turnPage(turn,focus=''){
   if(panel.hidden||panel.hasAttribute('data-cm-opening')||panel.dataset.cmView!=='clue')return false;
