@@ -65,7 +65,7 @@
       vec4 t0 = texture2D(map, vUv0), t1 = texture2D(map, vUv1), t = n < vBlend ? t1 : t0;
       if (t.a < 0.5) discard;
       vec3 c = sRGBToLinear(t).rgb; c *= mix(1., .60, smoothstep(.30, .90, dot(c, vec3(.3, .6, .1)))); // white cloth keeps its folds, a card takes no shade
-      gl_FragColor = vec4(c * tint, 1.0);
+      gl_FragColor = vec4(c * tint * .82, 1.0);
       #include <tonemapping_fragment>
       #include <encodings_fragment>
       #include <fog_fragment>
