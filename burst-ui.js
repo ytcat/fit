@@ -46,25 +46,37 @@
   function hideTip(){tip.hidden=true;tipAt=null;}
   // Beside the button on its own row, stopping short of the Side lock / pause buttons, so it never covers the status line.
   function placeTip(){
-   const sr=stage.getBoundingClientRect(),br=button.getBoundingClientRect();let right=sr.right-8;
-   for(const n of [document.getElementById('camLock'),document.getElementById('playBtn')]){if(!n||n.offsetParent===null)continue;const r=n.getBoundingClientRect();if(r.width&&r.bottom>br.top-4&&r.top<br.bottom+4&&r.left>br.right)right=Math.min(right,r.left-8);}
-   tip.style.left=Math.round(br.right-sr.left+8)+'px';tip.style.bottom=Math.round(sr.bottom-br.bottom)+'px';tip.style.maxWidth=Math.max(120,Math.round(right-br.right-8))+'px';tip.style.minHeight=Math.round(br.height)+'px';
+   const sr=stage.getBoundingClientRect(),br=button.getBoundingClientRect();let right=sr.right-8,upperRight=right;
+   for(const n of [document.getElementById('camLock'),document.getElementById('playBtn')]){if(!n||n.offsetParent===null)continue;const r=n.getBoundingClientRect();if(r.width&&r.left>br.right){upperRight=Math.min(upperRight,r.left-8);if(r.bottom>br.top-4&&r.top<br.bottom+4)right=Math.min(right,r.left-8);}}
+   const available=Math.round(right-br.right-8);
+   // On a short narrow Watch screen the lock and pause share this row.
+   // If the row cannot hold the tip, put it above Burst, clear of both tools.
+   if(available<120&&!document.body.classList.contains('fighter-pad-on')){
+    tip.style.left=Math.round(br.left-sr.left)+'px';tip.style.bottom=Math.round(sr.bottom-br.top+8)+'px';
+    tip.style.maxWidth=Math.max(0,Math.min(220,Math.floor(upperRight-br.left)))+'px';
+   }else{
+    tip.style.left=Math.round(br.right-sr.left+8)+'px';tip.style.bottom=Math.round(sr.bottom-br.bottom)+'px';tip.style.maxWidth=Math.max(120,available)+'px';
+   }
+   tip.style.minHeight=Math.round(br.height)+'px';
   }
   function showTip(time,state){const key=state?.total===6?TIP_KEY+'-six':TIP_KEY;if(tipShown.has(key))return;tipShown.add(key);try{if(window.localStorage.getItem(key)==='1')return;window.localStorage.setItem(key,'1');}catch{/* Private mode: once in this session. */}tip.textContent=details(state).tip;tip.hidden=false;tipAt=time;placeTip();}
   function paint(){
    const m=match(),state=m&&!suspended()?m.burstState?.(actor()):null,v=view(state,{paused:!e.isPlaying,watch:!e.player?.enabled});
    if(tipAt!=null&&(!v||v.reason!=='ready'&&v.reason!=='paused'||m.time-tipAt>6))hideTip();
    if(tipAt!=null)tip.hidden=v.reason!=='ready';// kept through a pause, shown again on resume
-   const key=v?[v.reason,Math.round(v.fill*50),app.lang,v.icon,state.total,!!e.player?.enabled].join('|'):'hidden';if(key===last)return v;last=key;
+   // Keep the active Burst display, but allow a paused manual bout to receive
+   // the first resume-only tap even while the current sequence is in flight.
+   const canResume=!!(v&&!e.isPlaying&&e.player?.enabled&&(v.reason==='paused'||v.reason==='active'));
+   const key=v?[v.reason,Math.round(v.fill*50),app.lang,v.icon,state.total,!!e.player?.enabled,canResume].join('|'):'hidden';if(key===last)return v;last=key;
    button.hidden=!v;document.body.classList.toggle('burst-visible',!!v);if(!v){hideTip();return v;}
-   const words=w(),copy=details(state);button.dataset.state=v.reason;const canResume=v.reason==='paused'&&!!e.player?.enabled;button.disabled=!v.enabled&&!canResume;button.style.setProperty('--burst-fill',v.fill.toFixed(3));
-   meter.innerHTML=ICONS[v.icon];caption.textContent=words[v.caption];
-   button.setAttribute('aria-label',(v.enabled?words.ready:words.burst+' · '+words[v.caption]+(v.reason==='charging'?' '+Math.round(v.fill*100)+'%':''))+'. '+copy.label);button.title=copy.label;
+   const words=w(),copy=details(state),captionKey=canResume?'paused':v.caption;button.dataset.state=v.reason;button.disabled=!v.enabled&&!canResume;button.style.setProperty('--burst-fill',v.fill.toFixed(3));
+   meter.innerHTML=ICONS[v.icon];caption.textContent=words[captionKey];
+   button.setAttribute('aria-label',(v.enabled?words.ready:words.burst+' · '+words[captionKey]+(v.reason==='charging'?' '+Math.round(v.fill*100)+'%':''))+'. '+copy.label);button.title=copy.label;
    if(v.reason==='ready')showTip(m.time,state);if(!tip.hidden)placeTip();
    return v;
   }
   function press(){
-   if(!e.isPlaying&&e.player?.resumeFight?.())return true; // a paused fight resumes on the Burst button too
+   if(!e.isPlaying&&e.player?.resumeFight?.()){paint();return true;} // first tap resumes, and immediately refreshes disabled state
    const m=match();if(!m||suspended()||!e.isPlaying)return false;const ok=m.requestBurst?.(actor());hideTip();
    if(ok){e.lastRenderStamp=null;e.onInputState?.();}paint();return ok;
   }

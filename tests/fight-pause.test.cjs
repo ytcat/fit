@@ -5,7 +5,7 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const input = read('boxing-input.js'), burst = read('burst-ui.js'), pause = read('fight-pause.js'), gym = read('adventure/story/gym-fight.js'), html = read('index.html');
 assert.match(input, /resumeFight\(\)\{const e=this\.engine;if\(e\.isPlaying\|\|window\.ringfighterGame\?\.isModalOpen\|\|!this\.enabled\|\|!e\.arena\?\.fightView\?\.match\|\|e\.arena\.fightView\.match\.result\)return false;e\.isPlaying=true;/);
 assert.match(input, /press\(id\)\{\n   if\(this\.resumeFight\(\)\)return true;/, 'every fight button resumes a paused bout before anything else');
-assert.match(burst, /if\(!e\.isPlaying&&e\.player\?\.resumeFight\?\.\(\)\)return true;/);
+assert.match(burst, /if\(!e\.isPlaying&&e\.player\?\.resumeFight\?\.\(\)\)\{paint\(\);return true;\}/, 'a paused Burst repaints immediately and returns before any Burst request');
 assert.match(pause, /W = \{ en: \['Paused', 'Tap to continue'\], he: \['מושהה', 'הקישו כדי להמשיך'\], ru: \['Пауза', 'Нажмите, чтобы продолжить'\] \}/);
 assert.match(pause, /!e\.isPlaying && !window\.ringfighterGame\?\.isModalOpen/, 'not shown while a menu pauses the game on purpose');
 assert.match(read('fight-hud.css'), /\.fight-paused\[hidden\]\{display:none!important\}/);

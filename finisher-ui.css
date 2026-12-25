@@ -57,3 +57,8 @@
 @keyframes sp-challenge-reward{0%{scale:1}46%{scale:1.085}100%{scale:1}}
 @media (prefers-reduced-motion:reduce){#stageContainer .sp-challenge:is([data-status=ready],[data-status=success]) .sp-challenge-steps{animation:none}}
 @media (max-height:480px) and (orientation:landscape){#stageContainer .sp-challenge-steps{--cue-size:43px}}
+/* A translated move name needs its full intrinsic width. In the compact
+   landscape sequence a 43px cue formerly clipped longer labels (e.g. Uppercut
+   / Апперкот). The existing gaps leave room; the labels remain centred and
+   touch-transparent, and the sequence icons keep their original geometry. */
+#stageContainer .sp-challenge-move{max-width:none;overflow:visible;text-align:center}
