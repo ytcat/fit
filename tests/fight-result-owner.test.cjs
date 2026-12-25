@@ -31,6 +31,8 @@ function verifyFightResult(source,baseline,assert,run){
  assert.equal(details.isConnected,true);assert.equal(panel.hidden,false);
  const readCards=()=>all(byClass(panel,'fight-card-grid'),n=>n.tagName==='strong').map(x=>x.textContent);
  assert.deepEqual(readCards(),['•• – ••','•• – ••','•• – ••']);
+ // Details remains available before the player commits to Home.
+ if(!baseline){details.onclick();assert.equal(all(body,n=>n.tagName==='dialog'&&n.open).length,1);}
  home.onclick();assert.equal(home.disabled,true);assert.equal(homes,1);
  snapshot={...snapshot,cardsShown:1};win.fightUI.render(view);
  assert.deepEqual(readCards(),['20 – 18','•• – ••','•• – ••']);
@@ -39,7 +41,7 @@ function verifyFightResult(source,baseline,assert,run){
  snapshot={...snapshot,cardsShown:3,phase:'ceremony'};win.fightUI.render(view);
  assert.equal(byClass(panel,'fight-result-title').textContent,'Lion won · unanimous decision');
  assert.deepEqual(readCards(),Array(3).fill('20 – 18'));
- if(!baseline){assert.deepEqual(byClass(panel,'fight-result-actions').children,[details,newFight,home]);details.onclick();assert.equal(all(body,n=>n.tagName==='dialog'&&n.open).length,1);}
+ if(!baseline){assert.deepEqual(byClass(panel,'fight-result-actions').children,[details,newFight,home]);assert.equal(details.disabled,true);assert.equal(newFight.disabled,true);}
  // A new result owner must still rebuild, not reuse stale action closures.
  win.fightUI.hide();snapshot={...snapshot,phase:'scoring',cardsShown:0};const view2={match:m};
  win.fightUI.render(view2);const next=byClass(panel,'fight-result-actions').children;

@@ -219,6 +219,9 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
     for (const [k, a] of Object.entries(scene0.actors || {})) { const j = a.keys.find(q => q.act === 'jacketoff'); if (j) jacketAt[k] = j.t; }
     const finish = (result = {}) => {
       if (run.closed) return; run.closed = true; if (current === run) current = null;
+      // Arm a fresh bus handoff before retiring the film's GPU resources.
+      // This is a recovery token, not a completed story-save transaction.
+      if(recovery&&!result.replaced&&!result.devSilent&&!result.error)window.gotrBoot?.checkpoint?.('arrival');
       try { cleanup(); } catch (x) { console.warn('dream', x); }
       d.close?.(); d.remove(); window.removeEventListener('keydown', onKey);
       if(!result.devSilent)done({ id, skipped: false, ...(scene0.outcome ? { outcome: scene0.outcome } : {}), ...(scene0.buy ? { bought: run.bought } : {}), ...result });

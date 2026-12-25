@@ -679,7 +679,7 @@ function build(scene, opts = {}) {
   // free walk: windows lit at dusk too (opts.litWindows) and the facades painted sharper (opts.facadeScale, the films' scale)
   const LIT = NIGHT || !!opts.litWindows, FS = opts.facadeScale > 1 ? opts.facadeScale : 0;
   const facadeTex = paintFacades(LIT, aniso, FS ? (s => s === 'shop' ? FS * 1.5 : FS) : undefined);
-  const add = (mesh, cast = true, recv = true) => { mesh.castShadow = cast; mesh.receiveShadow = recv; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); group.add(mesh); disposables.push(mesh.geometry, mesh.material); if (W.cloudU && mesh.material.isMeshStandardMaterial && recv) withClouds(mesh.material, W.cloudU); return mesh; };
+  const add = (mesh, cast = true, recv = true) => { mesh.castShadow = cast; mesh.receiveShadow = recv; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); group.add(mesh); disposables.push(mesh.geometry, mesh.material); if(mesh.isInstancedMesh)disposables.push(mesh); if (W.cloudU && mesh.material.isMeshStandardMaterial && recv) withClouds(mesh.material, W.cloudU); return mesh; };
   const solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
   add(new THREE.Mesh(W.solid.geometry(), solidMat)).name = 'solid';
   if (W.overhead.tris) add(new THREE.Mesh(W.overhead.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 }))).name = 'overhead'; // own material: add() decorates each material once // free walk: things people walk under (left out of the ground read from above)
@@ -4447,7 +4447,7 @@ function fairBumperCars(W,bx,deck,bz){
     const o=new THREE.InstancedMesh(g,mat,count);
     o.name=name;o.userData.fwSolid=false;o.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     o.frustumCulled=false; // explicit attraction-distance gate below, rather than a stale origin-based box
-    W.group.add(o);W.disposables.push(g,mat);return o;
+    W.group.add(o);W.disposables.push(g,mat,o);return o;
   };
   const a=instance(skin,'Midnight Fair bumper car colored shells',.36,.12), b=instance(kit,'Midnight Fair bumper car trim and power shoes',.71,.08);
   colors.forEach((v,i)=>a.setColorAt(i,C(v)));
@@ -6471,7 +6471,7 @@ function buildWheel(W, solidMat, disposables, onArtReady) {
   const pivot = new THREE.Group(); pivot.position.set(wh.x, wh.y, wh.z); pivot.rotation.y = wh.ry; W.group.add(pivot);
   const rim = new THREE.Mesh(wh.geo.geometry(), solidMat); rim.castShadow = true; rim.receiveShadow = true; rim.name = 'ferris wheel'; pivot.add(rim); disposables.push(rim.geometry);
   const gm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6 }), gg = gondolaGeo();
-  const gond = new THREE.InstancedMesh(gg, gm, wh.N); gond.castShadow = true; gond.name = 'gondolas'; pivot.add(gond); disposables.push(gg, gm);
+  const gond = new THREE.InstancedMesh(gg, gm, wh.N); gond.castShadow = true; gond.name = 'gondolas'; pivot.add(gond); disposables.push(gg, gm, gond);
   const cols = ['#e8473b', '#f2c14e', '#2fa59a', '#6b3fa0'];
   for (let k = 0; k < wh.N; k++) gond.setColorAt(k, C(cols[k % 4]));
   let rimGlow = null;

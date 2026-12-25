@@ -22,7 +22,9 @@
      function recover(id){
       try{var raw=sessionStorage.getItem(H);sessionStorage.removeItem(H);if(!raw||!id||sessionStorage.getItem(A)!==id)return null;
        var nav=performance.getEntriesByType('navigation')[0],v=JSON.parse(raw),age=Date.now()-v.at;
-       return (document.wasDiscarded||nav&&/^(reload|back_forward)$/.test(nav.type))&&v.id===id&&age>=0&&age<600000&&/^(map|film|arrival|brick|brick-rematch|first-brick-start|market|market-entry|otto-entry|docks-entry|advanced-entry|bag-entry|bag|prep|fair|fair-home)$/.test(v.kind)?v.kind:null;
+       // An interrupted tab can be restored as a new navigation (rather than reload).
+       // Only the in-flight, profile-scoped bus arrival may use that classification.
+       return (v.kind==='arrival'||document.wasDiscarded||nav&&/^(reload|back_forward)$/.test(nav.type))&&v.id===id&&age>=0&&age<600000&&/^(map|film|arrival|brick|brick-rematch|first-brick-start|market|market-entry|otto-entry|docks-entry|advanced-entry|bag-entry|bag|prep|fair|fair-home)$/.test(v.kind)?v.kind:null;
       }catch(e){return null;}
      }
      function adventure(id){try{if(id===null){sessionStorage.removeItem(A);checkpoint(null);}else if(id)sessionStorage.setItem(A,id);return sessionStorage.getItem(A);}catch(e){return null;}}
@@ -92,16 +94,16 @@
   <script src="./career-progress.js?v=20261201DevMissionTools3"></script>
   <script src="./game-presentation.js?v=20261130rd205"></script>
   <script src="./approved-fight-audio.js?v=20261206FANGAUDIO22232"></script>
-  <script src="./fight-ui.js?v=20261225DEV22263" defer></script>
+  <script src="./fight-ui.js?v=20261225DEV22264" defer></script>
   <script src="./training-controls.js?v=20261225DEV22260" defer></script>
-  <script src="./character-roster.js?v=20261225DEV22262"></script>
+  <script src="./character-roster.js?v=20261225DEV22264"></script>
   <script src="./glossary.js?v=20261123lang"></script>
   <script src="./ring-camera.js?v=2026111013"></script>
   <script src="./camera-director.js?v=20261211DEV22237BOOK"></script>
   <script src="./occlusion-guard.js?v=2026111302"></script>
   <script src="./club-world.js?v=20261123lang"></script>
   <link rel="stylesheet" href="./club-interface.css?v=20261124lang" />
-  <script src="./version.js?v=20261225DEV22263"></script>
+  <script src="./version.js?v=20261225DEV22264"></script>
   <script src="./club-interface.js?v=20261225DEV22263" defer></script>
   <link rel="stylesheet" href="./ringfighter-controls.css?v=2026111012" />
   <script src="./ringfighter-controls.js?v=20261213TRAINMANUAL1" defer></script>
@@ -157,7 +159,7 @@
   <script src="./adventure/story/call-core.js?v=20261224DEV22255" defer></script>
   <script src="./adventure/story/trials-core.js?v=20261124m1" defer></script>
   <script src="./adventure/story/story-core.js?v=20261124m1" defer></script>
-  <script src="./adventure/story/story-sets.js?v=20261213FAIRWALL1" defer></script>
+  <script src="./adventure/story/story-sets.js?v=20261225DEV22264" defer></script>
   <script src="./adventure/story/story-scenes.js?v=20261225DEV22260" defer></script>
   <script src="./adventure/story/dream-core.js?v=20261214QAMARKET1" defer></script>
   <script src="./adventure/story/overnight-core.js?v=20261201ChapterOne" defer></script>
@@ -190,7 +192,7 @@
   <script src="./adventure/story/overnight-sets.js?v=20261201ChapterOne" defer></script>
   <script src="./assets/vendor/meshopt-decoder.js?v=024" defer></script>
   <script src="./adventure/story/rourke-docks-visual.js?v=20261204R" defer></script>
-  <script src="./adventure/story/dream-scenes.js?v=20261215MARKETRECOVERY2" defer></script>
+  <script src="./adventure/story/dream-scenes.js?v=20261225DEV22264BUS" defer></script>
   <script src="./adventure/story/gym-fight.js?v=20261201CH1Film" defer></script>
   <script src="./adventure/story/mop-core.js?v=20261122night" defer></script>
   <script src="./adventure/story/gym-delivery-art.js?v=20261129lockertrim" defer></script>
@@ -198,7 +200,7 @@
   <script src="./adventure/story/mop-game.js?v=20261206grip" defer></script>
   <script src="./adventure/story-flow.js?v=20261212BRUNODELIVERY22240" defer></script>
   <script src="./adventure/story/rourke-combat-visual.js?v=20261211CH1INTEGRATED1" defer></script>
-  <script src="./adventure/oldtown.js?v=20261225DEV22263" defer></script>
+  <script src="./adventure/oldtown.js?v=20261225DEV22264" defer></script>
   <script src="./adventure/free-walk/free-walk-core.js?v=20261211CH1INTEGRATED1" defer></script>
   <script src="./adventure/free-walk/free-walk-look.js?v=20261202VISUAL2204" defer></script>
   <script src="./adventure/free-walk/city-storefronts.js?v=20261211CH1INTEGRATED1" defer></script>
@@ -223,16 +225,16 @@
   <script src="./adventure/free-walk/fair-duck-game.js?v=20261218DEV22248" defer></script>
   <script src="./adventure/free-walk/fair-arcade-entry.js?v=20261203FAIR2226" defer></script>
   <script src="./adventure/free-walk/city-ambience.js?v=20261206CITYAUDIO22230" defer></script>
-  <script src="./adventure/free-walk/city-mystery.js?v=20261225DEV22263" defer></script>
-  <script src="./adventure/free-walk/free-walk.js?v=20261225DEV22263" defer></script>
-  <script src="./adventure/adventure-ui.js?v=20261225DEV22261" defer></script>
-  <link rel="prefetch" href="./adventure/gloryland-map.js?v=20261213FAIRWALL1">
+  <script src="./adventure/free-walk/city-mystery.js?v=20261225DEV22264" defer></script>
+  <script src="./adventure/free-walk/free-walk.js?v=20261225DEV22264" defer></script>
+  <script src="./adventure/adventure-ui.js?v=20261225DEV22264" defer></script>
+  <link rel="prefetch" href="./adventure/gloryland-map.js?v=20261225DEV22264">
   <link rel="stylesheet" href="./main-menu.css?v=20261222DEV22250">
   <link rel="prefetch" href="./assets/brand/first-menu-option-3.png?v=20261128menu1">
-  <script src="./main-menu.js?v=20261225DEV22262" defer></script>
+  <script src="./main-menu.js?v=20261225DEV22264" defer></script>
   <link rel="stylesheet" href="./modes-menu.css?v=20261213FIGHTHUD2">
   <script src="./modes-menu.js?v=20261225DEV22259" defer></script>
-  <script src="./game-shell.js?v=20261225DEV22261" defer></script>
+  <script src="./game-shell.js?v=20261225DEV22264BUS" defer></script>
 
   <style>
     html, body {
