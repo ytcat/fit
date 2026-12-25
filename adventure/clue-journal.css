@@ -82,6 +82,7 @@ body .sf-beat .cj-found button.sf-beat-clue{width:auto;min-width:0;min-height:0;
 .cj-tile .cj-cross{inset:8px 12px auto;width:104px;height:100px}
 .cj-found>:nth-child(even) .cj-tile{transform:rotate(2deg)}
 .cj-found:has(>:nth-child(3)) .cj-tile{width:102px;height:116px;padding:5px 6px 0}
+.cj-found:has(>:nth-child(3)) .cj-tile-more .cj-new{font-size:17px;line-height:1.36}
 .cj-found:has(>:nth-child(3)) .cj-pic{width:90px;height:84px}
 .cj-found:has(>:nth-child(3)) .cj-cross{width:86px;height:78px}
 .cj-tile.cj-fly{position:fixed;z-index:30;margin:0;pointer-events:none;animation:none}
