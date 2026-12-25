@@ -6,7 +6,9 @@ const src=fs.readFileSync(runtime+'/adventure/oldtown.js','utf8');
 const abort=src.slice(src.indexOf('  function abort()'),src.indexOf('  async function finishRun()'));
 const fd=src.slice(src.indexOf('  function fightDone(view)'),src.indexOf('  // Starts (or restarts'));
 const bd=src.slice(src.indexOf('  async function bossDone(view)'),src.indexOf('  // ---- development build only'));
-const code=abort+fd+bd;
+// The bout is settled and saved at the bell (byHealth, bank, saveBoss): the real functions, not stand-ins.
+const bh=src.slice(src.indexOf('  function byHealth(r, view)'),src.indexOf('  function fightDone(view)')),sb=src.slice(src.indexOf('  async function saveBoss(r, won)'),src.indexOf('  // Wins in a row survive a restart'));
+const code=abort+(baseline?'':bh+(fd.includes('async function saveBoss')?'':sb))+fd+bd;
 async function scenario(completed){
  const data=new Map(),store=new CareerStore({getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)});store.create('Disposable Hyena QA');
  const action=a=>{const r=store.gameAction(a);assert.ok(r.ok,JSON.stringify(a)+':'+r.error);};
@@ -20,7 +22,7 @@ async function scenario(completed){
  run={id:'king_hyena',profileId:store.current().id,def:{kind:'boss'},ctx:{store},view,rematch:false,ui:{root},ended:false};
  const scope={run,A:()=>A,window:{app:{engine:{career:{finish(){events.push('finish-career');}},arena:{fightView:view}}},StoryScenes:{play(id){events.push(id);}},gotrBoot:{checkpoint(){}}},
  restoreCast(){},backToTown(){events.push('map');scope.run=null;},currentBout:r=>scope.run===r,careerAction:async(st,a)=>{events.push('save');return st.actionAsync(a);},toast(){},stamp(){},pendingAfter:false,
- BOSS:{king_hyena:{chapter:2}},BOSS_SCENE:{king_hyena:[null,'hyena_outro']},pinOf:()=> 'market',W:()=>({}),lsSet(){},setTimeout(fn,ms){sched.push({fn,ms});}};
+ bossVerdict:()=>'',chapterOfId:()=>2,kingEndingKey:()=>'k',BOSS:{king_hyena:{chapter:2}},BOSS_SCENE:{king_hyena:[null,'hyena_outro']},pinOf:()=> 'market',W:()=>({}),lsSet(){},setTimeout(fn,ms){sched.push({fn,ms});}};
  vm.createContext(scope);vm.runInContext(code,scope);
  if(completed)scope.fightDone(view);
  const visibleAtResult=xVisible;scope.abort(); // exact X handler (guard also covers pre-removal pointer)

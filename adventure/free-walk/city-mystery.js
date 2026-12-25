@@ -830,8 +830,8 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
   brand.hidden=!showable;journal.hidden=!showable||docked;journal.disabled=!showable||docked;
   journalWord.textContent=tr(UI.clues);
   if(fresh&&showable&&!docked&&!mode){
-   if(!freshAt){freshAt=performance.now();journalNote.textContent=(root.CaseBook?tr(root.CaseBook.UI.gained):'{t}').replace('{t}',tr((caseOf(fresh)||rows[fresh]).title));journalNote.hidden=false;}
-   else if(performance.now()-freshAt>5000)fresh=null;
+   if(!freshAt){freshAt=Date.now();journalNote.textContent=(root.CaseBook?tr(root.CaseBook.UI.gained):'{t}').replace('{t}',tr((caseOf(fresh)||rows[fresh]).title));journalNote.hidden=false;}
+   else if(Date.now()-freshAt>5000)fresh=null;
   }
   if(!fresh||!showable||docked||mode)journalNote.hidden=true;
   if(showable&&animatable())coverArt();
