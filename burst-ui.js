@@ -46,9 +46,18 @@
   function hideTip(){tip.hidden=true;tipAt=null;}
   // Beside the button on its own row, stopping short of the Side lock / pause buttons, so it never covers the status line.
   function placeTip(){
-   const sr=stage.getBoundingClientRect(),br=button.getBoundingClientRect();let right=sr.right-8;
-   for(const n of [document.getElementById('camLock'),document.getElementById('playBtn')]){if(!n||n.offsetParent===null)continue;const r=n.getBoundingClientRect();if(r.width&&r.bottom>br.top-4&&r.top<br.bottom+4&&r.left>br.right)right=Math.min(right,r.left-8);}
-   tip.style.left=Math.round(br.right-sr.left+8)+'px';tip.style.bottom=Math.round(sr.bottom-br.bottom)+'px';tip.style.maxWidth=Math.max(120,Math.round(right-br.right-8))+'px';tip.style.minHeight=Math.round(br.height)+'px';
+   const sr=stage.getBoundingClientRect(),br=button.getBoundingClientRect();let right=sr.right-8,upperRight=right;
+   for(const n of [document.getElementById('camLock'),document.getElementById('playBtn')]){if(!n||n.offsetParent===null)continue;const r=n.getBoundingClientRect();if(r.width&&r.left>br.right){upperRight=Math.min(upperRight,r.left-8);if(r.bottom>br.top-4&&r.top<br.bottom+4)right=Math.min(right,r.left-8);}}
+   const available=Math.round(right-br.right-8);
+   // On a short narrow Watch screen the lock and pause share this row.
+   // If the row cannot hold the tip, put it above Burst, clear of both tools.
+   if(available<120&&!document.body.classList.contains('fighter-pad-on')){
+    tip.style.left=Math.round(br.left-sr.left)+'px';tip.style.bottom=Math.round(sr.bottom-br.top+8)+'px';
+    tip.style.maxWidth=Math.max(0,Math.min(220,Math.floor(upperRight-br.left)))+'px';
+   }else{
+    tip.style.left=Math.round(br.right-sr.left+8)+'px';tip.style.bottom=Math.round(sr.bottom-br.bottom)+'px';tip.style.maxWidth=Math.max(120,available)+'px';
+   }
+   tip.style.minHeight=Math.round(br.height)+'px';
   }
   function showTip(time,state){const key=state?.total===6?TIP_KEY+'-six':TIP_KEY;if(tipShown.has(key))return;tipShown.add(key);try{if(window.localStorage.getItem(key)==='1')return;window.localStorage.setItem(key,'1');}catch{/* Private mode: once in this session. */}tip.textContent=details(state).tip;tip.hidden=false;tipAt=time;placeTip();}
   function paint(){

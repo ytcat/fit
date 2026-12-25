@@ -7,12 +7,11 @@ on:
       - index.html
       - burst-ui.js
       - ringside-layout.css
-      - main-menu.css
       - finisher-ui.css
       - camera-director.js
       - tests/browser-burst-active-pause.cjs
-      - tests/browser-training-drawer-scroll.cjs
-      - tests/browser-settings-save-picker-containment.cjs
+      - tests/browser-training-drawer-landscape-scroll.cjs
+      - tests/browser-burst-watch-tip.cjs
       - tests/browser-finisher-cue-labels.cjs
       - tests/browser-camera-venue-transition.cjs
       - .github/workflows/standalone-next67-review.yml
@@ -25,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [burst, training, settings, finisher, camera]
+        lane: [burst, training, watchtip, finisher, camera]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -50,15 +49,15 @@ jobs:
           cd candidate
           case "${{ matrix.lane }}" in
             burst)
-              node tests/burst-active-pause.test.cjs ../baseline .
+              node tests/burst-active-pause-source.cjs ../baseline .
               node tests/browser-burst-active-pause.cjs ../baseline . ;;
             training)
-              node tests/training-drawer-scroll-source.test.cjs ../baseline .
-              node tests/browser-training-drawer-scroll.cjs ../baseline baseline
-              node tests/browser-training-drawer-scroll.cjs . candidate ;;
-            settings)
-              node tests/browser-settings-save-picker-containment.cjs ../baseline baseline
-              node tests/browser-settings-save-picker-containment.cjs . candidate ;;
+              node tests/training-drawer-scroll-source.cjs ../baseline .
+              node tests/browser-training-drawer-landscape-scroll.cjs ../baseline baseline
+              node tests/browser-training-drawer-landscape-scroll.cjs . candidate ;;
+            watchtip)
+              node tests/browser-burst-watch-tip.cjs ../baseline baseline
+              node tests/browser-burst-watch-tip.cjs . candidate ;;
             finisher)
               node tests/browser-finisher-cue-labels.cjs ../baseline baseline
               node tests/browser-finisher-cue-labels.cjs . candidate ;;

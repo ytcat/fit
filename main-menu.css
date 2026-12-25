@@ -477,16 +477,3 @@ body dialog.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) 
   height: auto;
 }
 
-
-/* Keep long legal player names inside the Settings save picker. The nested
-   grids must not use a native select's intrinsic option width as their minimum. */
-.first-menu[data-menu-page="settings"] .first-menu-saves,
-.first-menu[data-menu-page="settings"] .first-menu-save-label {
-  grid-template-columns: minmax(0, 1fr);
-  min-width: 0;
-}
-.first-menu[data-menu-page="settings"] .first-menu-save-label .first-menu-name-input {
-  min-width: 0;
-  max-width: 100%;
-  text-overflow: ellipsis;
-}
