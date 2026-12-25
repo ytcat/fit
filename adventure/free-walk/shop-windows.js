@@ -59,7 +59,7 @@
     const t = sheet = new T.CanvasTexture(cv); t.encoding = T.sRGBEncoding; t.anisotropy = aniso; t.name = 'shop windows'; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.addEventListener('dispose', () => { if (sheet === t) sheet = null; }); return t; }
 
   /** The sheet stands in for the flat picture: a cell of the wall (128 x 128 units, about 7 x 3.9 m) is a plaster band, a wooden front and the room behind the glass. */
-  const GLSL = `vec4 swTile(float th, float side, vec2 p, vec2 dx, vec2 dy) { p = clamp(p, vec2(.004, .012), vec2(.996, .988)); return mapTexelToLinear(textureGrad(map, vec2((side + p.x) * .5, 1. - (th + 1. - p.y) / 8.), dx * vec2(.5, .125), dy * vec2(.5, .125))); }
+  const GLSL = `vec4 swTile(float th, float side, vec2 p, vec2 dx, vec2 dy) { p = clamp(p, vec2(.004, .012), vec2(.996, .988)); return mapTexelToLinear(texture2DGradEXT(map, vec2((side + p.x) * .5, 1. - (th + 1. - p.y) / 8.), dx * vec2(.5, .125), dy * vec2(.5, .125))); }
 vec3 swGlow; float swGlass; uniform float swLit;
 vec4 swCell() { swGlow = vec3(0.); swGlass = 0.; vec2 g = vUv * 4., id = floor(g), c = fract(g); c = vec2(c.x, 1. - c.y) * 128.; float aa = max(fwidth(vUv.x), fwidth(vUv.y)) * 4. * 128.; vec3 n = normalize(vCfN), tx = normalize(vec3(n.z, 0., -n.x) + vec3(1e-4, 0., 0.));
  float door = mod(id.x, 2.), along = dot(vCfP, tx); vec2 cw = floor(vec2((along - (c.x / 128. - .5) * 7.) / 5. + .5, dot(vCfP, n) / 9.)); float th = floor(8. * fract(sin(dot(cw, vec2(12.99, 78.23))) * 437.58)); th = th > 4.5 && th < 5.5 ? 0. : th; // the gym is only where the gym is

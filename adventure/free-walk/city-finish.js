@@ -9,8 +9,8 @@
   'use strict';
   const T = window.THREE; if (!T) return;
   const TIMES = { // fill: light of the sky and of the street; sun; sky: top, middle, horizon, glow; clouds: light side, shaded side
-    morning: { fill: [0xb4c8f0, 0xe8ae7a, 1.55], sun: [0xffc27e, 3.5], sky: ['#3a78bd', '#9cc4e4', '#ffdcab', '#ffae58'], cloud: ['#fff1dc', '#b9b9d0'], fog: [0xf0cfa6, 58, 285], glow: 1, shop: .62 },
-    day: { fill: [0xc4d8f6, 0xe0c49c, 1.8], sun: [0xfff0d2, 3.0], sky: ['#2f74c4', '#93c1ea', '#e8eee9', '#fff0cf'], cloud: ['#ffffff', '#b5c2d6'], fog: [0xdbe6ea, 50, 270], glow: .6, shop: .55 },
+    morning: { fill: [0xb4c8f0, 0xf0b47e, 2.15], sun: [0xffc27e, 3.5], sky: ['#3a78bd', '#9cc4e4', '#ffdcab', '#ffae58'], cloud: ['#fff1dc', '#b9b9d0'], fog: [0xf0cfa6, 58, 285], glow: 1, shop: .62 },
+    day: { fill: [0xc8daf6, 0xf4cf9e, 2.6], sun: [0xfff0d2, 3.0], sky: ['#2f74c4', '#93c1ea', '#e8eee9', '#fff0cf'], cloud: ['#ffffff', '#b5c2d6'], fog: [0xdbe6ea, 50, 270], glow: .6, shop: .55 },
     evening: { fill: [0x7f8cf0, 0xc07a58, 1.08], sun: [0xff9a55, 1.9], sky: ['#1f2a66', '#8a5692', '#ff9c5c', '#ffb35e'], cloud: ['#ffb27a', '#5b4a86'], fog: [0xc98264, 44, 235], glow: 1, lamps: .62, shop: 1.2 },
     night: { fill: [0x6f8fe0, 0x4a3348, 1.05], sun: [0x9db6ff, 1.0], sky: ['#040717', '#142350', '#6a5674', '#8fa8e8'], cloud: ['#3a4a7c', '#111a3a'], fog: [0x1a2650, 48, 240], glow: .35, stars: 1, lamps: .6, shop: 1.15 } };
   const NOISE = `
@@ -41,10 +41,14 @@ vec3 cfBump; float cfRough;`;
    float tar = abs(q.y + 111.2 + .9 * sin(q.x * .11) + .16 * cfV(q * .8)) ; c *= 1. - .62 * (1. - smoothstep(.02, .06, tar)) * step(.32, cfV(q * .13 + 8.)); }
   { float turn = q.x + 3.1 * sin(q.x * .06 + 1.), lane1 = q.y + 109.6 + .55 * sin(q.x * .09), lane2 = q.y + 115.3 + .45 * sin(q.x * .11 + 2.), g1 = min(abs(abs(lane1) - .78), abs(abs(lane2) - .78)); // where tyres pass the stone is polished and dark with rubber; now and then somebody braked
    float rubber = (1. - smoothstep(.10, .26, g1 + (cfV(q * 4.) - .5) * .08)), brake = smoothstep(.70, .76, cfV(vec2(q.x * .085, floor(q.y * .2) * 9.))); c *= 1. - rubber * (.16 + .42 * brake); }
+  { float mk = step(70., q.x) * step(q.x, 200.) * step(-80.5, q.y) * step(q.y, -57.); c = mix(c, vec3(.30, .245, .185) * (.72 + .5 * cfV(q * 9.)), mk * .85); }
   float wet = smoothstep(.665, .735, cfV(q * vec2(.13, .21) + 4.) * .8 + cfV(q * .9) * .2); c *= mix(1., .46, wet);
   diffuseColor.rgb = mix(c0, c, road); cfRough = mix(-.10, -.62, wet * st) * road; cfBump += vec3(-f.y * .42, 0., -f.x * .42) * smoothstep(.12, .30, d + .10) * (1. - fade) * (1. - wet * .8) * road + vec3(cfV(q * 11.) - .5, 0., cfV(q * 11. + 40.) - .5) * .16 * (1. - fade) * road * (1. - wet);
  }
  float pave = (1. - road) * (1. - green) * up * (1. - smoothstep(.10, .16, max(c0.b - c0.r, 0.)));
+ { float sand = smoothstep(.13, .24, c0.r - c0.b) * pave * step(210., q.x); if (sand > .01) { float n1 = cfV(q * .23), n2 = cfV(q * 1.1 + 5.), way = 1. - smoothstep(.05, .16, abs(cfV(q * .085 + 3.) - .5)); vec3 s1 = c0 * mix(.74, 1.12, n1 * .6 + n2 * .4) * mix(vec3(1.), vec3(.80, .74, .66), way * (.6 + .4 * n2));
+  vec2 pb = floor(q * 6.); float ph = cfH(pb), pd = length(fract(q * 6.) - .5 - (vec2(cfH(pb + 3.), cfH(pb + 7.)) - .5) * .6); s1 = mix(s1, mix(vec3(.30, .26, .21), vec3(.80, .74, .62), cfH(pb + 11.)), step(.86, ph) * smoothstep(.20, .13, pd) * (1. - smoothstep(9., 22., far)) * .8);
+  float tg = smoothstep(.665, .72, cfV(q * .42 + 17.) * .62 + cfV(q * 2.9) * .26 + cfV(q * 9.) * .12); s1 = mix(s1, vec3(.13, .17, .05) * (.7 + .8 * cfV(q * 31.)), tg * .75); c0 = mix(c0, s1, sand); cfBump += vec3(cfV(q * 6.) - .5, 0., cfV(q * 6. + 9.) - .5) * .5 * sand * (1. - smoothstep(6., 20., far)); } }
  if (pave > .01) { float g = cfV(q * 1.3) * .5 + cfV(q * 5.7) * .3 + cfV(q * 23.) * .2; diffuseColor.rgb = mix(diffuseColor.rgb, c0 * (.74 + .50 * g) * mix(vec3(1.), vec3(1.05, .97, .86), cfV(q * .4)), pave); cfBump += vec3(cfV(q * 17.) - .5, 0., cfV(q * 17. + 5.) - .5) * .14 * pave * (1. - smoothstep(8., 24., far)); }
  if (green > .01) { float fade = smoothstep(10., 34., far); float b = cfV(q * vec2(34., 9.)) * .5 + cfV(q * vec2(11., 41.) + 7.) * .5, m = cfV(q * .7) * .6 + cfV(q * .19 + 3.) * .4; vec3 c = mix(vec3(.052, .098, .022), vec3(.19, .235, .062), mix(b, .5, fade * .8)) * (.62 + .8 * m); c = mix(c, vec3(.24, .21, .075), smoothstep(.62, .86, cfV(q * .33 + 40.)) * .45);
   float dz = cfH(floor(q * 5.)); vec2 df = fract(q * 5.) - .5; c = mix(c, vec3(.86, .82, .70), step(.965, dz) * smoothstep(.16, .08, length(df)) * (1. - fade)); diffuseColor.rgb = mix(diffuseColor.rgb, c, green); cfBump += vec3(b - .5, 0., cfV(q * vec2(29., 13.) + 3.) - .5) * .55 * green * (1. - fade); }
@@ -82,7 +86,7 @@ vec3 cfBump; float cfRough;`;
  vec3 p = vCfP; float a = cfV(p.xy * 5.1 + p.z * 3.7) * .5 + cfV(p.zy * 5.7 + p.x * 4.1 + 9.) * .5, b = cfV(p.xz * 13. + p.y * 9.) * .5 + cfV(p.zy * 15. + p.x * 11. + 5.) * .5, l = a * .55 + b * .45; l = mix(l, .5 + (a - .5) * .7, fade);
  vec3 c = mix(vec3(.030, .062, .016), vec3(.215, .285, .070), smoothstep(.24, .80, l)) * (.72 + .5 * smoothstep(-.7, .8, n.y)); c *= mix(vec3(1.), c0 / max(dot(c0, vec3(.333)), .02) * .8, .35); diffuseColor.rgb = mix(c0 * (.8 + .4 * b), c, g);
  cfBump = (vec3(cfV(p.zy * 9.) , cfV(p.xz * 9. + 4.), cfV(p.xy * 9. + 8.)) - .5) * 1.5 * g * (1. - fade * .6); if (g > .5 && far < 60.) { float rim = abs(dot(n, normalize(cameraPosition - vCfP))); if (rim < .42 && b * .75 + a * .25 > .30 + rim * 1.1) discard; } }`;
-  const kinds = o => o.name === 'overhead' ? GABLE : /^(road marks|Verified sidewalk crossing paint)$/.test(o.name) ? MARKS : o.name === 'facade shop' ? SHOP : /^(trees|pines|palms|bushes|street tree leaves|Midnight Fair living hedges|Folded_leaf_canopy.*|Foliage.*)$/.test(o.name) ? FOLIAGE : o.parent?.name === 'houses (map pieces)' ? BRICK : /^ground$/.test(o.name) ? GROUND : /^(Sidewalk|Market limestone|Fair continuous|Park paving)/.test(o.name) ? GROUND : /^(facade brick|street$|OldTown_.*fired_brick)/.test(o.name) ? BRICK : /^(solid|facade )/.test(o.name) ? WALL : /^OldTown_.*(plaster|brick|limestone|terracotta)/i.test(o.name) ? WALL : null;
+  const kinds = o => window.StreetDressing?.surface?.(o) || (o.name === 'overhead' ? GABLE : /^(road marks|Verified sidewalk crossing paint)$/.test(o.name) ? MARKS : o.name === 'facade shop' ? SHOP : /^(trees|pines|palms|bushes|street tree leaves|Midnight Fair living hedges|Folded_leaf_canopy.*|Foliage.*)$/.test(o.name) ? FOLIAGE : o.parent?.name === 'houses (map pieces)' ? BRICK : /^ground$/.test(o.name) ? GROUND : /^(Sidewalk|Market limestone|Fair continuous|Park paving)/.test(o.name) ? GROUND : /^(facade brick|street$|OldTown_.*fired_brick)/.test(o.name) ? BRICK : /^(solid|facade )/.test(o.name) ? WALL : /^OldTown_.*(plaster|brick|limestone|terracotta)/i.test(o.name) ? WALL : null);
 
   function sky(L, dir) {
     const lin = c => new T.Color(c).convertSRGBToLinear(), u = { sun: { value: dir.clone() }, time: { value: 0 }, glow: { value: L.glow }, stars: { value: L.stars || 0 } }; ['a', 'b', 'c', 'g'].forEach((k, i) => u[k] = { value: lin(L.sky[i]) }); u.c1 = { value: lin(L.cloud[0]) }; u.c2 = { value: lin(L.cloud[1]) };
@@ -120,6 +124,23 @@ vec3 cfLamps(vec3 p, vec3 n) { vec3 s = vec3(0.); if (cfN < .01) return s; for (
     m.customProgramCacheKey = () => key + '|lamps'; m.needsUpdate = true;
     return () => { delete m.userData.cfLamps; m.onBeforeCompile = f; if (own) m.customProgramCacheKey = k; else delete m.customProgramCacheKey; m.needsUpdate = true; };
   }
+  // ---- cutaway: what stands between the camera and the player (a stall roof, a parasol, a lamp post) is thinned out, his shadow and its own stay
+  const CU = { cfEye: { value: new T.Vector3(0, -99, 0) } }, CUT = [[/^(overhead|scalloped_|Stall_structure|Authored mid stall|Market stall|Sphere|Crimson Big Top)/, 2.3], [/^(street|street detail|lamps|props|solid)/, .75]];
+  function cutaway(m, wide = 2.3) {
+    if (!m?.isMeshStandardMaterial || m.userData.cfCut) return () => {}; m.userData.cfCut = true; const f = m.onBeforeCompile, own = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey'), k = m.customProgramCacheKey, key = k.call(m);
+    m.onBeforeCompile = (sh, r) => { f?.call(m, sh, r); sh.uniforms.cfEye = CU.cfEye;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCutP;').replace('#include <project_vertex>', `#include <project_vertex>
+{ vec4 xw = vec4(transformed, 1.);
+#ifdef USE_INSTANCING
+ xw = instanceMatrix * xw;
+#endif
+ vCutP = (modelMatrix * xw).xyz; }`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCutP; uniform vec3 cfEye;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+ if (cfEye.y > -50. && vCutP.y > cfEye.y - 1.06) { vec3 ca = cfEye - cameraPosition; float cl = length(ca); ca /= cl; vec3 cp = vCutP - cameraPosition; float ct = dot(cp, ca), cr = length(cp - ca * ct), cut = smoothstep(.7, 1.6, cl - ct + min(0., (vCutP.y - cfEye.y + .75) * 6.)) * (1. - smoothstep(${(wide * .8).toFixed(2)}, ${(wide * 1.25).toFixed(2)}, cr));
+  if (cl < 14. && cut * 1.02 > fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715))))) discard; }`); };
+    m.customProgramCacheKey = () => key + '|cut' + wide; m.needsUpdate = true;
+    return () => { delete m.userData.cfCut; m.onBeforeCompile = f; if (own) m.customProgramCacheKey = k; else delete m.customProgramCacheKey; m.needsUpdate = true; };
+  }
   function lampKeeper(scene, strength) { // scene.userData.cityLamps: [x, y, z, power, colour] of things that shine
     const list = [], m4 = new T.Matrix4(), v = new T.Vector3(), c = new T.Color(); scene.updateMatrixWorld(true);
     scene.traverse(o => { if (o.isInstancedMesh && o.name === 'lamps') for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m4); v.setFromMatrixPosition(m4).applyMatrix4(o.matrixWorld); list.push([v.x, v.y + 3.9, v.z, 9, 0xffb45e]); } });
@@ -146,11 +167,12 @@ vec3 cfLamps(vec3 p, vec3 n) { vec3 s = vec3(0.); if (cfN < .01) return s; for (
     const panes = new Set(); scene.traverse(o => { if (o.isMesh && /thin_window_glass$/.test(o.name)) for (const m of [].concat(o.material)) if (!panes.has(m) && m.color) { panes.add(m); const c = m.color.getHex(); back.push(() => m.color.setHex(c)); m.color.setHex(0x1a2530); keep(m, 'opacity', Math.max(m.opacity, .84)); keep(m, 'roughness', .08); } }); // panes that hide the bare brick behind them
     scene.traverse(o => { if (!o.isMesh || o.userData.cfSkip) return; let src = kinds(o); if (!src) { if (o.name === 'clouds' && L) keep(o, 'visible', false); return; }
       for (const m of [].concat(o.material)) { if (!m || mats.has(m) || !m.isMeshStandardMaterial) continue; mats.add(m); const f = m.onBeforeCompile, hadKey = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey'), k = m.customProgramCacheKey, key = k.call(m), front = /gl-facade/.test(key), room = front && window.ShopWindows && (src === SHOP || /fw-relief\|shop\|/.test(key)); if (room) src = SHOP; else if (src === SHOP) src = WALL; else if (front && src === BRICK) src = FBRICK;
-        if (room) { keep(m, 'map', window.ShopWindows.texture()); if (m.emissive) { const c = m.emissive.getHex(); back.push(() => m.emissive.setHex(c)); m.emissive.setHex(0); } }
-        m.onBeforeCompile = (sh, r) => { f?.call(m, sh, r); sh.vertexShader = VERT(sh.vertexShader); sh.fragmentShader = TAIL(sh.fragmentShader.replace('#include <common>', '#include <common>' + NOISE).replace('#include <color_fragment>', '#include <color_fragment>\n' + src));
+        if (room) { keep(m, 'map', window.ShopWindows.texture()); keep(m, 'extensions', { ...(m.extensions || {}), derivatives: true, shaderTextureLOD: true }); if (m.emissive) { const c = m.emissive.getHex(); back.push(() => m.emissive.setHex(c)); m.emissive.setHex(0); } }
+        const own = window.StreetDressing?.surfaceId?.(src) || '';
+        m.onBeforeCompile = (sh, r) => { f?.call(m, sh, r); if (own) sh.uniforms.sdT = window.StreetDressing.U.time; sh.vertexShader = VERT(sh.vertexShader); sh.fragmentShader = TAIL(sh.fragmentShader.replace('#include <common>', '#include <common>' + (own ? '\nuniform float sdT;' : '') + NOISE).replace('#include <color_fragment>', '#include <color_fragment>\n' + src));
           if (front && !room) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ncfPane = 1. - smoothstep(.10, .24, dot(texelColor.rgb, vec3(.333)));').replace('vec3 cfBump;', 'float cfPane; vec3 cfBump;').replace('#include <lights_physical_fragment>', 'if (dot(totalEmissiveRadiance, vec3(1.)) > .05) { vec2 cw = vec2(dot(vCfP, normalize(vec3(vCfN.z, 0., -vCfN.x) + vec3(1e-4, 0., 0.))), vCfP.y); float fold = .5 + .5 * sin(cw.x * 26. + 2. * sin(cw.y * 1.3)), cur = smoothstep(.35, .75, cfV(vec2(cw.x * 1.15, floor(cw.y / 2.9) * 7.))); totalEmissiveRadiance *= vec3(1., .80, .50) * mix(.10, 1., cfPane) * mix(.55 + .45 * fract(cw.y / 2.85 + .1), .42 + .34 * fold, cur) * 1.35; }\n#include <lights_physical_fragment>');
           if (room) { sh.uniforms.swLit = shopLit; sh.fragmentShader = sh.fragmentShader.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\n' + window.ShopWindows.GLSL).replace(/vec4 texelColor = mapTexelToLinear\( texture2D\( map, (\w+) \) \);/, (_, uv) => (uv === 'fwUv' ? 'fwGlass = 0.; fwReveal = 0.; fwShade = 1.; ' : '') + 'vec4 texelColor = swCell();').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += swGlow * swGlass;'); } };
-        m.customProgramCacheKey = () => (window.__cfSalt || 'cf') + '|' + (src === GROUND ? 'g' : src === BRICK ? 'b' : src === FOLIAGE ? 'f' : src === FBRICK ? 'fb' : src === GABLE ? 'g2' : src === MARKS ? 'm' : room ? 's' : 'w') + '|' + key; m.needsUpdate = true;
+        m.customProgramCacheKey = () => (window.__cfSalt || 'cf') + '|' + (src === GROUND ? 'g' : src === BRICK ? 'b' : src === FOLIAGE ? 'f' : src === FBRICK ? 'fb' : src === GABLE ? 'g2' : src === MARKS ? 'm' : room ? 's' : own || 'w') + '|' + key; m.needsUpdate = true;
         back.push(() => { m.onBeforeCompile = f; if (hadKey) m.customProgramCacheKey = k; else delete m.customProgramCacheKey; m.needsUpdate = true; }); } });
     if (L) {
       fill = new T.HemisphereLight(L.fill[0], L.fill[1], L.fill[2]); fill.name = 'city fill'; scene.add(fill);
@@ -161,9 +183,10 @@ vec3 cfLamps(vec3 p, vec3 n) { vec3 s = vec3(0.); if (cfN < .01) return s; for (
       dome = sky(L, dir); scene.add(dome); scene.traverse(o => { for (const m of [].concat(o.material || [])) m.needsUpdate = true; });
     }
     let lamps = null; if (L?.lamps) { for (const m of mats) back.push(lamplight(m)); scene.traverse(o => { if (o.name === 'detailed moving traffic') o.traverse(x => { if (x.material) back.push(lamplight(x.material)); }); }); lamps = lampKeeper(scene, L.lamps); back.push(() => lamps.dispose()); }
+    scene.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || o.userData.cfSkip) return; const c = CUT.find(a => a[0].test(o.name)); if (c) for (const m of [].concat(o.material)) back.push(cutaway(m, c[1])); }); back.push(() => CU.cfEye.value.set(0, -99, 0));
     let less = null; try { less = thrift(scene); back.push(() => less.dispose()); } catch (x) { console.warn('city thrift', x); }
     let t = 0;
-    return scene.userData.cityFinish = { fill, dome, materials: mats, update(dt, camera) { less?.update(camera?.position); lamps?.update(camera?.position); t += dt; if (dome) dome.material.uniforms.time.value = t; }, dispose() { if (scene.userData.cityFinish === this) scene.userData.cityFinish = null; for (const f of back.splice(0).reverse()) f(); if (fill) scene.remove(fill); if (dome?.parent) { scene.remove(dome); dome.geometry.dispose(); dome.material.dispose(); } } };
+    return scene.userData.cityFinish = { fill, dome, materials: mats, update(dt, camera, p) { if (p) CU.cfEye.value.set(p.x, (p.y ?? 1.35) + 1.15, p.z); less?.update(camera?.position); lamps?.update(camera?.position); t += dt; if (dome) dome.material.uniforms.time.value = t; }, dispose() { if (scene.userData.cityFinish === this) scene.userData.cityFinish = null; for (const f of back.splice(0).reverse()) f(); if (fill) scene.remove(fill); if (dome?.parent) { scene.remove(dome); dome.geometry.dispose(); dome.material.dispose(); } } };
   }
-  window.CityFinish = { apply, lamplight, LU, TIMES };
+  window.CityFinish = { apply, lamplight, cutaway, LU, TIMES };
 })();

@@ -1012,14 +1012,14 @@
     }
     // surfaces, sky and light of the whole town, and the lived-in things of the finished streets (city-finish.js, street-dressing.js)
     let finish = null, street = null;
-    if (tier !== 'low') { try { finish = window.CityFinish?.apply({ scene, grid }, { time: hour }) || null; street = TF ? window.StreetDressing?.build({ scene, grid }, 'bruno', { time: hour }) || null : null; } catch (x) { console.warn('city finish', x); } }
+    if (tier !== 'low') { try { finish = window.CityFinish?.apply({ scene, grid }, { time: hour }) || null; street = TF ? window.StreetDressing?.all({ scene, grid, targets }, { time: hour }) || null : null; } catch (x) { console.warn('city finish', x); } }
     if (!opts.defer) ms.warm = warm();
     mark('total');
     function update(dt, p, camera) {
       time += dt;
       if(!manualCars)updateCars(dt,p); updateWalkers(dt, p); updateBirds(dt, p);
       shoreAngler?.update(p,time);
-      near0.x = p.x; near0.z = p.z; finish?.update(dt, camera); street?.update(dt, p, camera);
+      near0.x = p.x; near0.z = p.z; finish?.update(dt, camera, p); street?.update(dt, p, camera);
       containerDetail?.update(p);
       map.harbor?.update(p);
       map.prepareGalleryArt?.(p, renderer);

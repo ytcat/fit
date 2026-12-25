@@ -26,8 +26,8 @@ urls+=['./assets/brand/first-menu-option-3.png?v=20261212plainhome1']
 # First frame of the approved Home clip, even when video is unavailable offline.
 urls+=['./assets/brand/menu-lion-owner-poster.jpg','./assets/brand/menu-lion-owner-fallback.webp']
 # The Docks crew atlas (dock-crew.js): same URL as the page requests.
-urls+=['./assets/dock-crew/crew.webp?v=20261209FLOW']
-urls+=['./'+str(p.relative_to(root))+('?v=20261209TOWN' if p.name.startswith('crowd-') else '?v=20261225CITY') for p in sorted((root/'assets/town-crew').glob('*.webp'))]
+urls+=['./assets/dock-crew/crew.webp?v=20261225CITY']
+urls+=['./'+str(p.relative_to(root))+('?v=20261225CITY' if p.name.startswith('crowd-') else '?v=20261225CITY') for p in sorted((root/'assets/town-crew').glob('*.webp'))]
 # The people of the walk town as bodies (town-folk.js): same URL as the page requests.
 urls+=['./assets/town-folk/folk.json?v=20261225']
 # The approved Blender notebook remains available during offline play.

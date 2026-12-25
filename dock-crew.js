@@ -1,6 +1,6 @@
 /* Dock crew: the realistic dock workers round the bare-knuckle fight in the Dockside Hangar (arena-sets.js 'docks').
  * Owner 2026-12-08: "create them in blender ... cook until all figures look as much realistic as possible (but fit game concept
- * and colors)". Each worker is a sculpted, textured Blender model (fur on the head, glossy eyes, modelled hard hat), rendered
+ * and colors)". Since 2026-12-25 the workers and the town crowd are pictures of the town's own free bodies (tools/town-crew/draw_crowd.js; caps and hard hats), drawn
  * from 5 directions (front, 45, 90, 135 deg, back; the other side's three are drawn mirrored) in each of six poses into one
  * picture atlas (assets/dock-crew/crew.webp, the worker's feet on the bottom edge of each cell). In the set every worker is one upright card (2 triangles) that turns about its
  * own vertical axis to face the camera and shows the cells drawn from the two directions nearest the camera, dithered into
@@ -128,14 +128,14 @@
 
   return Object.freeze({ plan, material: make, needsFallback: () => browser && !active?.ready, names: NAMES, rows: NAMES.length, frames: FRAMES, dirs: DIRS, poses: POSES, grid: GRID, aspect: ASPECT, height: HEIGHT, url: URL });
 }
-  const api = makeCrew(['bear', 'bull', 'boar', 'walrus', 'hippo', 'rhino', 'bulldog', 'wolf'], BASE + 'assets/dock-crew/crew.webp?v=20261209FLOW');
+  const api = makeCrew(['bear', 'bull', 'boar', 'walrus', 'hippo', 'rhino', 'bulldog', 'wolf'], BASE + 'assets/dock-crew/crew.webp?v=20261225CITY');
   // The town crowd (owner 2026-12-09: the town people "to the arena crowds ... too"): the grown-up town people of town-crew.js in
   // the same six poses, in two atlases of 8 (assets/town-crew/crowd-a.webp, crowd-b.webp); each spot gets one person from either
   // half (seeded; or sp.half 0 / 1 when the caller pins one, as arena-sets.js does per sector). Off (null) until both pictures ship, like TownCrew.complete; arena-sets.js keeps its modelled crowd meanwhile.
   const TOWN = [['suit', 'officecat', 'mom', 'teen', 'skater', 'cleaner', 'builder', 'hyena'], ['shopkeep', 'seller', 'dad', 'lanky', 'boxer', 'grandpa', 'badger', 'ewe']];
   const TOWN_H = { suit: 1.78, officecat: 1.7, mom: 1.72, teen: 1.74, skater: 1.72, cleaner: 1.86, builder: 1.8, hyena: 1.8, shopkeep: 1.72, seller: 1.84, dad: 1.76, lanky: 1.94, boxer: 1.84, grandpa: 1.68, badger: 1.52, ewe: 1.66 };
   const TOWN_READY = true; // assets/town-crew/crowd-a.webp and crowd-b.webp (tools/town-crew/pack_crowd.sh)
-  const halves = TOWN.map((names, i) => makeCrew(names, BASE + 'assets/town-crew/crowd-' + 'ab'[i] + '.webp?v=20261209TOWN', names.map(n => TOWN_H[n])));
+  const halves = TOWN.map((names, i) => makeCrew(names, BASE + 'assets/town-crew/crowd-' + 'ab'[i] + '.webp?v=20261225CITY', names.map(n => TOWN_H[n])));
   let town; town = Object.freeze({
     halves, names: TOWN.flat(), heights: TOWN_H,
     plan: sp => { const half = sp.half === 0 || sp.half === 1 ? sp.half : (sp.seed || 1) % 2, pl = halves[half].plan({ seed: Math.floor((sp.seed || 1) / 2) || 1 }); return { ...pl, half }; },
