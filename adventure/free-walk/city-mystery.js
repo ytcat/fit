@@ -304,7 +304,7 @@ function readState(raw){
  let v;try{v=JSON.parse(raw);}catch{/* invalid save */}
  const keys=s=>Array.isArray(s)?Array.from(new Set(s.filter(x=>typeof x==='string'&&own(rows,x)))):[];
  const found=keys(v?.found);
- return {found,pins:keys(v?.pins).filter(x=>found.includes(x)),deduced:keys(v?.deduced).filter(x=>x==='trophy_end'&&!found.includes(x)&&rows[x].requires.every(k=>found.includes(k))),theory:typeof v?.theory==='string'?v.theory.slice(0,2000):''};
+ return {found,pins:(Array.isArray(v?.pins)?Array.from(new Set(v.pins.filter(x=>typeof x==='string'&&/^[\w-]{1,40}$/.test(x)))):[]).filter(x=>own(rows,x)?found.includes(x):!!root.CaseBook?.CLUES?.some(c=>c.id===x))/* a story clue is not a row of the street trail, its bookmark still stays */,deduced:keys(v?.deduced).filter(x=>x==='trophy_end'&&!found.includes(x)&&rows[x].requires.every(k=>found.includes(k))),theory:typeof v?.theory==='string'?v.theory.slice(0,2000):''};
 }
 function ready(id, found, complete, visitedOtto=false){
  const r=rows[id];
