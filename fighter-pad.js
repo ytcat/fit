@@ -204,6 +204,7 @@ function specialArt(invert,ready=true){
     const ok=!!(p.resumeFight()||p.canAct()&&view.setScreenWalk(control==='left'?-1:1,source!=='pad'&&source!=='key-hold'));
     log.push({control,id:'walk_'+control,ok,source,t:Math.round(now)});if(log.length>200)log.shift();return ok;
    }
+   if(view&&p.resumeFight()){paint(true);return true;}
    const order=resolve(control,now);if(!order?.id)return false;
    const ok=!!p.press(order.id);
    if(ok){if(order.hand)hands.commit(order.hand,now);if(order.slip)slips.commit(order.id,now);app.updatePlayBtnText?.();window.clubInterface?.paint?.();}

@@ -1,0 +1,78 @@
+name: Station and city ownership QA
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - main-menu.js
+      - character-roster.js
+      - boxing-input.js
+      - adventure/oldtown.js
+      - game-shell.js
+      - fighter-pad.js
+      - adventure/adventure-ui.js
+      - tests/browser-active-rope-home.cjs
+      - tests/browser-speed-triple-reject.cjs
+      - tests/browser-arrival-retry.cjs
+      - tests/browser-paused-ordinary-pad-hand.cjs
+      - tests/browser-map-card-observer.cjs
+      - .github/workflows/station-city-ownership-qa.yml
+permissions:
+  contents: read
+jobs:
+  ownership:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [rope, speed, arrival, hand, map]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+      - uses: actions/checkout@v6
+        with:
+          # Exact verified public .60 merge, before these five repairs.
+          ref: cc4435057db8e6d2b5720ec5d6715f1ee415ff95
+          path: baseline
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install pinned browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ownership-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/ownership-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/ownership-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Reproduce and verify
+        run: |
+          case "${{ matrix.lane }}" in
+            rope)
+              node candidate/tests/active-rope-home.test.cjs baseline baseline
+              node candidate/tests/active-rope-home.test.cjs candidate candidate
+              node candidate/tests/browser-active-rope-home.cjs baseline baseline
+              node candidate/tests/browser-active-rope-home.cjs candidate candidate ;;
+            speed)
+              node candidate/tests/speed-rejected-triple-combo.test.cjs
+              node candidate/tests/browser-speed-triple-reject.cjs baseline baseline
+              node candidate/tests/browser-speed-triple-reject.cjs candidate candidate ;;
+            arrival)
+              node candidate/tests/arrival-retry-source.test.cjs baseline baseline baseline
+              node candidate/tests/arrival-retry-source.test.cjs baseline candidate candidate
+              node candidate/tests/story-walk.test.cjs
+              node candidate/tests/browser-arrival-retry.cjs baseline baseline
+              node candidate/tests/browser-arrival-retry.cjs candidate candidate retry
+              node candidate/tests/browser-arrival-retry.cjs candidate candidate menu ;;
+            hand)
+              node candidate/tests/paused-ordinary-pad-hand.test.cjs
+              for move in hook uppercut; do
+                node candidate/tests/browser-paused-ordinary-pad-hand.cjs baseline baseline "$move"
+                node candidate/tests/browser-paused-ordinary-pad-hand.cjs candidate candidate "$move"
+              done ;;
+            map)
+              node candidate/tests/map-card-observer.test.cjs baseline baseline
+              node candidate/tests/map-card-observer.test.cjs candidate candidate
+              node candidate/tests/browser-map-card-observer.cjs baseline baseline
+              node candidate/tests/browser-map-card-observer.cjs candidate candidate ;;
+          esac

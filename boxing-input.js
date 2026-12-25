@@ -57,9 +57,9 @@
    if(match){match.setPlayer(this.actor());accepted=match.requestPlayerMove(command);}
    else {
     if(this.context!==this.key())this.reset();
-    if(this.combo){this.combo=null;this.queue=[];if(this.current)delete this.current.combo;}
-    const count=definition.count||1,capacity=3-(this.current?1:0)-this.queue.length;
+    const count=definition.count||1,capacity=3-(this.current?1:0)-(this.combo?0:this.queue.length);
     if(count>capacity)return false;
+    if(this.combo){this.combo=null;this.queue=[];if(this.current)delete this.current.combo;}
     for(let i=0;i<count;i++)this.queue.push({...command,duration:count>1?.27:command.duration});
     this.frame(this.now());accepted=true;
    }

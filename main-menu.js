@@ -239,9 +239,11 @@
     if (game.modalTab || game.activity) return;
     if (window.gotrBoot?.mode() === 'train') {
       const e=window.app?.engine;
-      // Home releases owned dummy and speed stations but keeps the choice.
+      // Home parks scene-owned training resources but keeps the selection.
       // Escape/Resume restores the chosen station, like the Training button.
-      if(['dummy','speed'].includes(e?.targetMode)&&e.arena?.mode==='none'&&!e.arena.models?.[e.targetMode])e.arena.setTarget(e.targetMode);
+      const mode=e?.targetMode,arena=e?.arena;
+      const parked=arena?.mode==='none'&&(['dummy','speed'].includes(mode)?!arena.models?.[mode]:mode==='rope'&&!arena.careerDrill);
+      if(parked)arena.setTarget(mode);
       game.activity = true;
     }
     else game.home();
@@ -452,9 +454,11 @@
       try {await e.career.finish?.();} catch { /* persisted work remains intact */ }
       game.close?.();game.activity=false;window.GameModes?.clearRound?.();
       if(e.targetMode==='fight')window.trainingControls?.chooseTarget?.('none');
-      // Park an active dummy or speed station before releasing resources.
-      // Keep the logical selection for the existing last-station return.
-      if(['dummy','speed'].includes(e.arena?.mode))e.arena.setTarget('none');
+      // Park active scene-owned training resources. A retired rope drill
+      // cannot keep its old boost clock or attached hand gear on Home.
+      const mountedMode=e.arena?.mode;
+      if(mountedMode==='rope'){e.ropeTrick=null;e.pendingRopeTrick=null;}
+      if(['dummy','speed','rope'].includes(mountedMode))e.arena.setTarget('none');
       e.arena?.releaseInactiveDummy?.();
       e.arena?.releaseInactiveSpeed?.();
       e.isPlaying=false;e.lastRenderStamp=null;window.app.updatePlayBtnText?.();
