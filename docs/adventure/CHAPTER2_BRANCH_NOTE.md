@@ -9,7 +9,7 @@ Written Dec 25, 2026. Branch `review/chapter2-on-2264`. For reading and comparin
 | --- | --- |
 | Chapter 2 story, films, mini-games, King Hyena | `adventure/league*.{js,css}`, `adventure/story/league-*.js`, `cast-league.js`, `story-flow.js`, `story.js`, chapter 2 parts of `oldtown.js`, `story-scenes.js`, `dream-scenes.js`, `trials-core.js` |
 | Clue journal | `adventure/clue-journal.{js,css}`, `casebook.{js,css}`, `assets/adventure/journal/clues/`, `assets/fonts/` (OFL) |
-| Better places: market at dusk, Sports Hall | `adventure/story/league-places.js` |
+| Better places: market by day and at dusk, Sports Hall as a fight-night arena | `adventure/story/league-places.js`. Light beams: `BEAMS` at the top of the file ('auto', 'on', 'off'); on one device `LeaguePlaces.beams('off')`; 'auto' puts them out below 28 pictures a second |
 | No gap between a film and the game | `adventure/story-curtain.js`, used by chapter 2 only |
 | Speed and memory | `slices.js`, `lean-draw.js`, `surface-pack.js`, `geometry-speed.js`, `game-life.js`, `render-look.js`, `StoryCast.trim()` in `story-cast.js`, `assets/characters/paws/`, packed skins in `assets/models/*.gz` |
 
