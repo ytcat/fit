@@ -154,7 +154,21 @@
   // that keeps the intro orbit inside interior walls. Without them the orbit rises above the slab or passes
   // behind partitions and the screen goes black. Rechecked once a second.
   // GOTR-0129: a ringless set also declares its camera floor (cameraStage, see stageFit); the node is kept to read its placement.
-  limits(){const now=typeof performance!=='undefined'?performance.now():Date.now();if(!(now-this.limitsAt<1000)){this.limitsAt=now;let top=0,radius=0,stage=null;this.engine.scene?.traverse?.(n=>{const u=n.userData;if(!u||n.visible===false)return;if(u.cameraCeiling>0&&(!top||u.cameraCeiling<top))top=u.cameraCeiling;if(u.cameraRadius>0&&(!radius||u.cameraRadius<radius))radius=u.cameraRadius;if(u.cameraStage&&!stage&&this.shown(n))stage=n;});this.limitsNow={top,radius,stage};}return this.limitsNow||{top:0,radius:0,stage:null};}
+  limits(){
+   const e=this.engine,arena=e.world?.arena;
+   // The hall can still be visible when the engine switches to a gym station:
+   // world.update runs after the director. The old set must not frame training.
+   if(e.arena?.mode!=='fight'){this.limitsAt=-Infinity;return {top:0,radius:0,stage:null};}
+   const now=typeof performance!=='undefined'?performance.now():Date.now(),set=arena?.children.find(n=>n.userData.arenaSet);
+   if(this.limitsArena!==arena||this.limitsArenaVisible!==arena?.visible||this.limitsSet!==set){
+    this.limitsArena=arena;this.limitsArenaVisible=arena?.visible;this.limitsSet=set;this.limitsAt=-Infinity;
+   }
+   if(!(now-this.limitsAt<1000)){
+    this.limitsAt=now;let top=0,radius=0,stage=null;
+    e.scene?.traverse?.(n=>{const u=n.userData;if(!u||!this.shown(n))return;if(u.cameraCeiling>0&&(!top||u.cameraCeiling<top))top=u.cameraCeiling;if(u.cameraRadius>0&&(!radius||u.cameraRadius<radius))radius=u.cameraRadius;if(u.cameraStage&&!stage)stage=n;});
+    this.limitsNow={top,radius,stage};
+   }return this.limitsNow||{top:0,radius:0,stage:null};
+  }
   shown(n){for(let q=n;q;q=q.parent)if(q.visible===false)return false;return true;}
   ceiling(){return this.limits().top;}
   // The lens the framing is computed with: the camera's own, not the one widened for a ringless set.
@@ -177,6 +191,9 @@
   }
   // The result lineup can rotate the stage after update(). Refit the same pose in the new space before rendering.
   refitStage(){
+   // ClubWorld may have exposed the new fight set after update(). Its first
+   // drawn frame needs the same stage-aware camera as all subsequent frames.
+   if(!this.suspended&&this.engine.arena?.mode==='fight'&&this.staged()&&this.stageNode!==this.limits().stage){this.update(0);return;}
    const stage=this.stageNode;
    if(!this.stagePose||!stage?.parent||this.suspended)return;
    stage.updateWorldMatrix(true,false);
@@ -186,7 +203,7 @@
   staged(){const l=this.limits();return !!(l.stage&&this.engine.arena?.mode!=='none'&&this.engine.viewControls?.offset);}
   freeStage(){
    const v=this.engine.viewControls,c=this.engine.camera;
-   if(!this.staged()){if(this.freeStaged||this.lensBase){this.freeStaged=false;this.lens(1);v.apply();return this.moved('free');}return false;}
+   if(!this.staged()){this.stagePose=null;this.stageNode=null;if(this.freeStaged||this.lensBase){this.freeStaged=false;this.lens(1);v.apply();return this.moved('free');}return false;}
    this.freeStaged=true;const p=this.freePose();this.place(p);
    return this.moved(['stage',p.lx,p.ly,p.lz,p.angle,p.dist,p.cy,c.zoom,c.fov].map(n=>typeof n==='number'?n.toFixed(5):n).join());
   }
@@ -203,6 +220,9 @@
    this.paint();dt=Math.min(Math.max(dt||0,0),.05);if(this.suspended){if(this.mode==='intro')this.skipIntro();this.stagePose=null;this.stageNode=null;this.lens(1);return false;}
    const fight=e.arena&&e.arena.mode==='fight'?e.arena.fightView:null;
    if(fight!==this.seenFight){
+    // Station entry already fitted its camera, potentially using a widened arena lens.
+    // Restore the original lens and refit once, before the station is painted.
+    if(!fight&&this.seenFight&&this.lensBase){this.lens(1);if(e.arena?.mode&&e.arena.mode!=='none')e.arena.fitCamera?.(c);}
     this.seenFight=fight;this.limitsAt=-Infinity; // a new bout may stand in a new set: read its camera limits now
     if(this.mode==='intro'&&!fight)this.skipIntro();
     if(fight&&fight.match&&fight.match.phase==='intro'&&!(fight.match.time>.05)&&!this.reducedMotion())this.startIntro();

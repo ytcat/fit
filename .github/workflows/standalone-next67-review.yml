@@ -1,0 +1,71 @@
+name: Standalone controls, camera and layout review
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - index.html
+      - burst-ui.js
+      - ringside-layout.css
+      - main-menu.css
+      - finisher-ui.css
+      - camera-director.js
+      - tests/browser-burst-active-pause.cjs
+      - tests/browser-training-drawer-scroll.cjs
+      - tests/browser-settings-save-picker-containment.cjs
+      - tests/browser-finisher-cue-labels.cjs
+      - tests/browser-camera-venue-transition.cjs
+      - .github/workflows/standalone-next67-review.yml
+permissions:
+  contents: read
+jobs:
+  repair:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [burst, training, settings, finisher, camera]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 442dcc4a93ac0470560d5454694d9fe08d83e916
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install pinned browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/repair-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/repair-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/repair-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Run exact released baseline and staged repair
+        run: |
+          cd candidate
+          case "${{ matrix.lane }}" in
+            burst)
+              node tests/burst-active-pause.test.cjs ../baseline .
+              node tests/browser-burst-active-pause.cjs ../baseline . ;;
+            training)
+              node tests/training-drawer-scroll-source.test.cjs ../baseline .
+              node tests/browser-training-drawer-scroll.cjs ../baseline baseline
+              node tests/browser-training-drawer-scroll.cjs . candidate ;;
+            settings)
+              node tests/browser-settings-save-picker-containment.cjs ../baseline baseline
+              node tests/browser-settings-save-picker-containment.cjs . candidate ;;
+            finisher)
+              node tests/browser-finisher-cue-labels.cjs ../baseline baseline
+              node tests/browser-finisher-cue-labels.cjs . candidate ;;
+            camera)
+              node tests/camera-director.test.cjs
+              node tests/camera-front.test.cjs
+              node tests/ringless-camera.test.cjs
+              GOTR_CAMERA_BASELINE=1 GOTR_ROOT=../baseline node tests/browser-camera-venue-transition.cjs
+              GOTR_ROOT=. node tests/browser-camera-venue-transition.cjs ;;
+          esac
