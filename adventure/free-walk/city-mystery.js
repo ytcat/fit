@@ -294,7 +294,10 @@ const UI={
  theoryHint:L('Write down what you suspect. Only facts you’ve checked belong on clue pages.','כאן אפשר לרשום השערות. בדפי הרמזים מופיעות רק עובדות שבדקתם.','Запиши свои догадки. На страницах улик остаются только проверенные факты.'),
  evidence:L('Compare the evidence','השוואת הראיות','Сверить улики'),wrong:L('That conclusion is not supported. Try again.','הראיות לא תומכות במסקנה. אפשר לנסות שוב.','Улики не подтверждают вывод. Попробуйте ещё раз.'),
  resume:L('Case closed','החקירה הושלמה','Дело закрыто'),recorded:L('Observation recorded','התצפית נשמרה','Наблюдение записано'),ack:L('Record evidence and close case','לשמור את הראיה ולסגור את התיק','Записать улику и закрыть дело'),
- storage:L('The clue could not be saved on this device.','לא ניתן לשמור את הרמז במכשיר הזה.','Сохранить улику на этом устройстве не удалось.')
+ storage:L('The clue could not be saved on this device.','לא ניתן לשמור את הרמז במכשיר הזה.','Сохранить улику на этом устройстве не удалось.'),
+ notesStorage:L('Your notes could not be saved on this device. Try again before leaving the city.','לא ניתן לשמור את ההערות במכשיר הזה. כדאי לנסות שוב לפני שעוזבים את העיר.','Не удалось сохранить заметки на этом устройстве. Повторите попытку, прежде чем покинуть город.'),
+ bookmarkStorage:L('The bookmark could not be saved. Try again.','לא ניתן לשמור את הסימון. כדאי לנסות שוב.','Не удалось сохранить закладку. Повторите попытку.'),
+ retrySave:L('Try again','לנסות שוב','Повторить')
 };
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 function readState(raw){
@@ -309,11 +312,22 @@ function ready(id, found, complete, visitedOtto=false){
 }
 // A saved Market win guarantees the bag was recovered. The returning city
 // records the observation even after Skip or reload; it never opens the book.
+// The saved arrival step is independent of the journal write. If that write
+// failed after the opening, ordinary Continue restores the first clue quietly,
+// in chronological order, without replaying the letter or changing the route.
+function arrivalStoryClue(state,complete){
+ return !state.found.includes('father_letter')&&complete('dream_arrival')?{...state,found:['father_letter',...state.found]}:state;
+}
 function marketStoryClue(state,complete){
  return ready('medal',state.found,complete)?{...state,found:[...state.found,'medal']}:state;
 }
 function mergeState(state,persisted,edit){
  const found=[...new Set([...persisted.found,...state.found])];
+ // A missing first letter recovered from the story must not become the
+ // newest page and displace another clue the player already collected.
+ if(!persisted.found.includes('father_letter')&&state.found[0]==='father_letter'&&found[0]!=='father_letter'){
+  found.splice(found.indexOf('father_letter'),1);found.unshift('father_letter');
+ }
  const deduced=[...new Set([...persisted.deduced,...state.deduced])].filter(id=>!found.includes(id));
  let pins=persisted.pins,theory=persisted.theory;
  if(edit?.type==='pin')pins=edit.on?[...new Set([...pins,edit.id])]:pins.filter(id=>id!==edit.id);
@@ -416,7 +430,7 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
   visitedOtto=true;
   try{root.localStorage.setItem(visitKey,'1');}catch{/* keep current visit available even without storage */}
  };
- let mode='',markerSet=null,locations={},pinnedTown=null,selectedClue=null,tracking=null,opening=null,openingSerial=0,preparedCover=null,coverRetryAt=0;
+ let mode='',markerSet=null,locations={},pinnedTown=null,selectedClue=null,tracking=null,opening=null,openingSerial=0,preparedCover=null,coverRetryAt=0,unsavedTheory=null,pendingStorySave=false,storyRetryAt=0;
  const animatable=()=>!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const journalArt=(kind)=>'./assets/adventure/journal/notebook-'+kind+'-'+(['he','ru'].includes(lang())?lang():'en')+'.webp?v=22237book3';
  const tr=v=>typeof v==='string'?v:v?.[lang()]||v?.en||'';
@@ -428,8 +442,8 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
  }catch{/* keep the mounted journal when storage is unavailable */}};
  const save=edit=>{try{
   const fresh=readState(root.localStorage.getItem(key)),merged=mergeState(state,fresh,edit);
-  root.localStorage.setItem(key,JSON.stringify(merged));state=merged;return true;
- }catch{return false;}};
+  root.localStorage.setItem(key,JSON.stringify(merged));state=merged;pendingStorySave=false;return true;
+ }catch{if(pendingStorySave)storyRetryAt=Date.now()+5000;return false;}};
  const allowed=()=>!R.closed&&!R.busy&&!R.lost&&!R.cityMap&&!R.shopOpen&&!R.arcade?.active&&!R.arcade?.busy&&!R.maze?.active&&!R.maze?.pending&&!R.fairChoiceOpen&&!R.pavilionView&&!R.opts.arrivalReplay&&!R.launched;
  const panel=node('section','cm-panel');panel.dataset.cmPanel='';panel.dir='ltr';panel.tabIndex=-1;panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','cm-heading');
  const journal=button('',()=>openJournal(),'journal');journal.classList.add('cm-journal');journal.setAttribute('aria-label',tr(UI.journal));journal.dir='ltr';journal.hidden=true;
@@ -522,7 +536,7 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
  function openArrivalLetter(){
   if(!R.opts.arrivalStart||!R.town||!allowed()||mode||root.DreamScenes?.playing)return false;
   refresh();if(state.found.includes('father_letter'))return false;
-  state.found.push('father_letter');save();
+  state.found.push('father_letter');pendingStorySave=true;save();
   tick();hintHinge();openJournal('father_letter');return true;
  }
  function openJournal(highlight){
@@ -614,7 +628,7 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
    setTimeout(()=>{leaf.remove();delete page.dataset.cmTurn;},820);
   }
  }
- function showJournal(highlight,{view='clue',focus='',announce=!!highlight,turn=''}={}){
+ function showJournal(highlight,{view='clue',focus='',announce=!!highlight,turn='',pinFailed=false}={}){
   panel.removeAttribute('data-cm-opening');
   const book=notebookPages(visibleJournal(),view,highlight||selectedClue);
   selectedClue=book.id;if(book.view==='clue')root.CaseBook?.seen?.(book.id);
@@ -656,10 +670,25 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
   const page=node('article','cm-book-page');
   if(book.view==='theory'){
    const label=node('label','cm-theory');label.append(node('span','cm-theory-label',tr(UI.theory)));
-   const field=node('textarea');field.rows=4;field.maxLength=2000;field.value=state.theory;
-   field.setAttribute('aria-describedby','cm-theory-hint');
+   const field=node('textarea');field.rows=4;field.maxLength=2000;field.value=unsavedTheory??state.theory;
    const hint=node('p','cm-book-text',tr(UI.theoryHint));hint.id='cm-theory-hint';
-   field.oninput=()=>{save({type:'theory',text:field.value});};label.append(field);page.append(hint,label);
+   const warning=node('p','cm-book-text');warning.id='cm-theory-save-error';warning.setAttribute('role','alert');
+   const retry=button(tr(UI.retrySave),saveTheory,'theory-retry');
+   function paintSaveFailure(){
+    const failed=unsavedTheory!==null;
+    warning.hidden=!failed;warning.textContent=failed?tr(UI.notesStorage):'';
+    retry.hidden=retry.disabled=!failed;
+    field.setAttribute('aria-describedby',failed?'cm-theory-hint cm-theory-save-error':'cm-theory-hint');
+   }
+   function saveTheory(){
+    unsavedTheory=field.value;
+    if(save({type:'theory',text:unsavedTheory})){
+     unsavedTheory=null;
+     if(document.activeElement===retry)panel.focus({preventScroll:true});
+    }
+    paintSaveFailure();
+   }
+   field.oninput=saveTheory;paintSaveFailure();label.append(field);page.append(hint,label,warning,retry);
   } else if(book.view==='index'){
    const cases=root.CaseBook,g=cases?.game?.();
    if(cases&&g&&book.ids.length)cases.list(page,{g,found:cityFound(),lang:lang(),onPick:c=>showJournal(c.id,{focus:'page',announce:false}),onBoard:w=>{close();cases.board(w,{onDone:()=>openJournal()});}});
@@ -690,12 +719,17 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
    if(closedIds.has(id)&&!mine)page.append(node('p','cm-closed',tr(UI.resume)));
    if(r.next&&r.lead)page.append(node('p','cm-book-lead',tr(r.lead)));
    const pin=button(tr(state.pins.includes(id)?UI.unpin:UI.pin),()=>{
-    save({type:'pin',id,on:!state.pins.includes(id)});showJournal(id,{focus:'pin',announce:false});
+    const saved=save({type:'pin',id,on:!state.pins.includes(id)});
+    showJournal(id,{focus:'pin',announce:false,pinFailed:!saved});
    },'pin',id);
    pin.classList.add('cm-book-pin');pin.setAttribute('aria-pressed',String(state.pins.includes(id)));
    const indexButton=button(tr(UI.clueNotes),()=>showJournal(null,{view:'index',focus:'index'}),'tab','index');
    indexButton.classList.add('cm-book-tab');
    actions.append(pin,indexButton);
+   if(pinFailed){
+    const warning=node('p','cm-book-text',tr(UI.bookmarkStorage));warning.id='cm-bookmark-save-error';warning.setAttribute('role','alert');
+    pin.setAttribute('aria-describedby',warning.id);page.append(warning);
+   }
    page.append(actions);
   }else page.append(node('p','cm-book-text',tr(UI.empty)));
   panel.append(page);
@@ -705,6 +739,7 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
   const pageDirection=focus==='page-prev'?'prev':focus==='page-next'?'next':'';
   const target=pageDirection?(panel.querySelector(`[data-cm-page-turn="${pageDirection}"]:not(:disabled)`)||page.querySelector('h3')):focus==='page'?page.querySelector('h3'):focus==='pin'?page.querySelector('[data-cm-pin]'):focus?controls.querySelector(`[data-cm-tab="${focus}"]`):null;
   (target||panel).focus({preventScroll:true});
+  if(pinFailed)page.scrollTop=page.scrollHeight;
  }
  function turnPage(turn,focus=''){
   if(panel.hidden||panel.hasAttribute('data-cm-opening')||panel.dataset.cmView!=='clue')return false;
@@ -770,13 +805,23 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
   if(town===pinnedTown)return;
   unbind();pinnedTown=town;
   if(!R.opts.arrivalReplay){
-   const next=marketStoryClue(state,complete);
-   if(next!==state){fresh=next.found.find(id=>!state.found.includes(id))||null;freshAt=0;state=next;save();}
+   // Fresh arrival still owns the one-time automatic opening below the
+   // first fully presented street frame. Ordinary/resumed city entry restores
+   // only the saved evidence, never opens the journal automatically.
+   const next=marketStoryClue(R.opts.arrivalStart?state:arrivalStoryClue(state,complete),complete);
+   if(next!==state){
+    // Only the bag clue announces itself beside the book; a letter restored after a failed write comes back quietly.
+    fresh=next.found.find(id=>id!=='father_letter'&&!state.found.includes(id))||null;freshAt=0;
+    state=next;pendingStorySave=true;save();
+   }
   }
   locations=placeEvidence(town);if(Three)markerSet=exhibits(town,Three,locations);tick();
  }
  function tick(){
   const showable=allowed();
+  // A transient storage failure must not leave story evidence visible only
+  // in RAM. Retry at a bounded interval, only while the same city is usable.
+  if(showable&&pendingStorySave&&Date.now()>=storyRetryAt)save();
   journal.setAttribute('aria-label',tr(UI.journal));journal.title=tr(UI.journal);
   const iconURL=journalArt('icon'),count=String(caseClues().length||visibleJournal().found.reduce((n,id)=>n+Number(!retiredTrail.has(id)),0));if(journalIcon.getAttribute('src')!==iconURL)journalIcon.src=iconURL;if(journalCount.textContent!==count)journalCount.textContent=count;
   const docked=!!root.CaseBook?.active?.(root.CaseBook.game());clueDock?.paint();
@@ -803,5 +848,5 @@ function storedFound(profile,complete){
  const found=readState(root.localStorage.getItem('gotr.mystery.v2.'+profile)).found;
  return ottoAccess(complete,root.localStorage.getItem('gotr.mystery.otto-visited.v1.'+profile)==='1')?found:found.filter(id=>!trophyTrail.has(id));
 }
-const api={mount,storedFound,rows,gates,ready,readState,placeEvidence,mergeState,notebookPages,marketStoryClue};root.CityMystery=api;if(typeof module==='object'&&module.exports)module.exports=api;
+const api={mount,storedFound,rows,gates,ready,readState,placeEvidence,mergeState,notebookPages,arrivalStoryClue,marketStoryClue};root.CityMystery=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

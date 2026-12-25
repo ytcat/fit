@@ -63,9 +63,10 @@
     let timer;
     const settleReferee=refereeReady&&!window.RhinoReferee.MODEL.prepared
       ?Promise.race([refereeReady,new Promise(resolve=>{timer=setTimeout(resolve,3500);})]):Promise.resolve();
-    try{await Promise.allSettled([settleReferee,fightersReady]);}finally{clearTimeout(timer);}
+    let fighterResult;
+    try{[,fighterResult]=await Promise.allSettled([settleReferee,fightersReady]);}finally{clearTimeout(timer);}
     if(!d.open||!d.isConnected)return;
-    if(!e.coach||!e.arena){
+    if(!e.coach||!e.arena||e.trainingBoxerReady===false||fighterResult.status==='rejected'||fighterResult.value===false){
       starting=false;
       delete d.dataset.fightPreparing;
       preparation.textContent=({en:'The fighter did not load. Choose a bout to retry.',he:'המתאגרף לא נטען. בחרו קרב לניסיון נוסף.',ru:'Боксёр не загрузился. Выберите бой, чтобы повторить.'})[app.lang]||'The fighter did not load. Choose a bout to retry.';
@@ -115,7 +116,8 @@
    he:{outside:'מחוץ לטווח',straight:'טווח ג׳אב וקרוס',inside:'טווח קרוב',headWarning:'מכה לראש',bodyWarning:'מכה לגוף',opening:'חלון לתגובה'},
    ru:{outside:'Вне дистанции',straight:'Дистанция джеба и кросса',inside:'Ближняя дистанция',headWarning:'Удар в голову',bodyWarning:'Удар по корпусу',opening:'Момент для атаки'}
   };
-  let last='';
+  let last='',resultOwner=null,resultLayout='',resultTitle=null,resultTotals=[],resultButtons=[],pendingHomeOwner=null;
+  const syncResultActions=()=>{const locked=!!resultOwner&&pendingHomeOwner===resultOwner;for(const button of resultButtons)button.disabled=locked;};
   function render(view){
    const m=view.match,s=m.snapshot(),key=[labels(view).lion,labels(view).rabbit,app.lang,s.phase,s.round,Math.ceil(s.remaining),Math.ceil(s.restRemaining),s.count,s.cardsShown,s.totals.lion.landed,s.totals.rabbit.landed,s.health?.lion,s.health?.rabbit,!!view.storyFight,story(view),!!s.finisher?.hold,view.distanceRead?.mode,view.pressureCue?.()].join('|');if(last===key)return;last=key;
    health.hidden=false;health.setAttribute('aria-label',labels(view).lion+' VS '+labels(view).rabbit);
@@ -133,21 +135,35 @@
     const mode=view.pressureCue?.()||view.distanceRead.mode,tag=make('span','fight-hud-range',(distanceCopy[app.lang]||distanceCopy.en)[mode]);
     tag.dataset.range=mode;tag.dir='auto';hud.append(tag);
    }
-   const before=panel.hidden;panel.hidden=!s.result||!!s.finisher?.hold;/* GOTR-0088: the result waits for the Sunday Punch knockout to play out */document.body?.classList?.toggle?.('fight-over',!!s.result);if(before!==panel.hidden)window.dispatchEvent?.(new Event('resize'));if(!s.result)return;panel.replaceChildren();
+   const before=panel.hidden;panel.hidden=!s.result||!!s.finisher?.hold;/* GOTR-0088: the result waits for the Sunday Punch knockout to play out */document.body?.classList?.toggle?.('fight-over',!!s.result);if(before!==panel.hidden)window.dispatchEvent?.(new Event('resize'));if(!s.result){resultOwner=null;return;}
    const title=s.phase==='ceremony'?(s.result.winner?labels(view)[s.result.winner]+' '+w().winner+' · '+w()[s.result.decision]:w().draw):w().waiting;
-   // GOTR-0075: the judges' cards only when the bout goes to the cards (points decision or draw); a KO/TKO/stoppage shows the
-   // winner line alone. The cards are three score cards at one side of the scene and the buttons sit in the bottom band (stage-hud.css).
-   const onCards=s.result.stoppage==='points';panel.dataset.cards=String(onCards);panel.append(make('strong','fight-result-title',title));
-   if(onCards){const cards=make('div','fight-card-grid');cards.setAttribute('aria-label',w().judges);for(const [i,card] of s.result.cards.entries()){const cell=make('div','fight-card');cell.append(make('span','',w().judge+' '+(i+1)),make('strong','',i<s.cardsShown?card.totals.join(' – '):'•• – ••'));cards.append(cell);}panel.append(cards);}
-   if(s.result.method==='TKO')panel.append(make('p','fight-note',w().stoppage));
-   const actions=make('div','fight-result-actions'),details=make('button','workout-tool',w().details),again=make('button','workout-tool',w().new);details.onclick=()=>detail(view);again.onclick=configure;if(story(view))actions.append(details);else{actions.append(details,again);
-    if(e.fightOptions?.standaloneFight&&!view.storyFight&&window.GameMainMenu?.returnToMainMenu){
-     const home=make('button','workout-tool',({en:'Main menu',he:'תפריט ראשי',ru:'Главное меню'})[app.lang]||'Main menu');
-     home.type='button';home.onclick=()=>{if(home.disabled)return;home.disabled=true;void window.GameMainMenu.returnToMainMenu();};actions.append(home);
-    }
-   }panel.append(actions); // a story fight goes on with the story's own Next button; New fight only in free fights
+   // Card reveals and the ceremony must not replace a result button under a
+   // player's finger. Build once for this bout and locale, then update text.
+   const onCards=s.result.stoppage==='points',showHome=!story(view)&&e.fightOptions?.standaloneFight&&!view.storyFight&&!!window.GameMainMenu?.returnToMainMenu;
+   const layoutKey=[app.lang,labels(view).lion,labels(view).rabbit,story(view),showHome,onCards,s.result.method].join('|');
+   if(resultOwner!==view||resultLayout!==layoutKey){
+    resultOwner=view;resultLayout=layoutKey;resultTotals=[];resultButtons=[];panel.replaceChildren();
+    panel.dataset.cards=String(onCards);resultTitle=make('strong','fight-result-title',title);panel.append(resultTitle);
+    if(onCards){const cards=make('div','fight-card-grid');cards.setAttribute('aria-label',w().judges);for(const [i,card] of s.result.cards.entries()){const cell=make('div','fight-card'),total=make('strong','','');cell.append(make('span','',w().judge+' '+(i+1)),total);cards.append(cell);resultTotals.push(total);}panel.append(cards);}
+    if(s.result.method==='TKO')panel.append(make('p','fight-note',w().stoppage));
+    const actions=make('div','fight-result-actions'),details=make('button','workout-tool',w().details),again=make('button','workout-tool',w().new);details.onclick=()=>{if(pendingHomeOwner!==view)detail(view);};again.onclick=()=>{if(pendingHomeOwner!==view)configure();};if(story(view))actions.append(details);else{actions.append(details,again);
+     if(showHome){
+      const home=make('button','workout-tool',({en:'Main menu',he:'תפריט ראשי',ru:'Главное меню'})[app.lang]||'Main menu');
+      home.type='button';home.onclick=async()=>{
+       if(home.disabled||pendingHomeOwner===view)return;
+       // Home waits for the current career write. Do not let a second result
+       // action open a chooser or scorecard during that committed navigation.
+       pendingHomeOwner=view;syncResultActions();
+       try{await window.GameMainMenu.returnToMainMenu();}catch(_){/* failed navigation remains retryable */}
+       finally{if(pendingHomeOwner===view){pendingHomeOwner=null;syncResultActions();}}
+      };actions.append(home);
+     }
+    }panel.append(actions);resultButtons=[...actions.children];syncResultActions(); // a story fight goes on with the story's own Next button; New fight only in free fights
+   }
+   if(resultTitle.textContent!==title)resultTitle.textContent=title;
+   for(const [i,total] of resultTotals.entries()){const value=i<s.cardsShown?s.result.cards[i].totals.join(' – '):'•• – ••';if(total.textContent!==value)total.textContent=value;}
   }
-  function hide(){hud.hidden=panel.hidden=health.hidden=banner.hidden=skip.hidden=true;document.body?.classList?.toggle?.('fight-over',false);last='';for(const actor in corners)corners[actor].last=null;}
+  function hide(){hud.hidden=panel.hidden=health.hidden=banner.hidden=skip.hidden=true;document.body?.classList?.toggle?.('fight-over',false);last='';resultOwner=null;for(const actor in corners)corners[actor].last=null;}
   // Approved recordings play only when their exact file has loaded; otherwise the existing sounds play unchanged.
   const approvedAudio=window.ApprovedFightAudio;
   const loadApproved=()=>{try{approvedAudio?.preload(app.audio);}catch(_){}};

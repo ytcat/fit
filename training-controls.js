@@ -66,6 +66,7 @@
    if(previous!==mode){e.career?.finish();window.GameModes?.clearRound?.();}
    if(leavingRope)e.resumeManualAfterRope=false;
    e.targetMode=mode;
+   if(mode==='rope'){e.ropeTrick=null;e.pendingRopeTrick=null;}
    if(['rope','pads'].includes(mode)){e.animTime=0;e.isPlaying=true;e.technique='guard';}
    // The rope station starts in assisted cadence by default, not a new
    // permanent Watch preference for boxing. Re-selecting rope keeps the

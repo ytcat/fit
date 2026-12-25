@@ -165,10 +165,11 @@
    this.corner=window.FightCorner?.create(this);this.pose();
   }
   dispose(){
+   window.GymDetails?.releaseRing?.(this.ring);
    window.BrickVisual?.detach(this);
    this.restoreFirstBrickCamera();
    this.corner?.dispose();
-   this.referee.modelOff=true;this.referee.offLanguage?.();this.ring.userData.offLanguage?.(); // the language lists held every finished bout's referee and canvas print
+   this.referee.modelOff=true;this.referee.offLanguage?.(); // the language list held every finished bout's referee (the canvas print: releaseRing above)
    for(const coach of Object.values(this.coaches||{})){coach.root.scale.x=-1;if(coach.root.parent===this.cast)this.arena.group.add(coach.root);}this.cast?.parent?.remove(this.cast);
    const materials=new Set(),refereeSkeletons=new Set();for(const root of [this.referee.root,this.audience.root,this.ring]){
     root.traverse(node=>{if(!node.isMesh)return;if(root===this.referee.root&&node.isSkinnedMesh&&node.skeleton)refereeSkeletons.add(node.skeleton);node.geometry.dispose();for(const material of (Array.isArray(node.material)?node.material:[node.material])){if(root!==this.ring||![this.arena.dark,this.arena.leather,this.arena.accent].includes(material))materials.add(material);}});

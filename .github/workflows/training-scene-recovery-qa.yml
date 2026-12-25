@@ -1,0 +1,79 @@
+name: Training and scene recovery QA
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - fighter-pad.js
+      - adventure/oldtown.js
+      - training-arena.js
+      - main-menu.js
+      - character-roster.js
+      - adventure/story/story-scenes.js
+      - training-controls.js
+      - ringside-layout.js
+      - tests/browser-paused-superpunch.cjs
+      - tests/browser-bag-duo.cjs
+      - tests/browser-active-speed-home.cjs
+      - tests/browser-minigame-restart-result.cjs
+      - tests/browser-rope-boost-clock-reset.cjs
+      - .github/workflows/training-scene-recovery-qa.yml
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [pause, bag, speed, rooftop, rope]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+      - uses: actions/checkout@v6
+        with:
+          # Exact verified public .59 merge.
+          ref: d7be2032cac292fc482db5f7d558429db36e6469
+          path: baseline
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install pinned browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/recovery-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/recovery-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/recovery-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Reproduce and verify each fix
+        run: |
+          case "${{ matrix.lane }}" in
+            pause)
+              node candidate/tests/paused-superpunch.test.cjs
+              node candidate/tests/browser-paused-superpunch.cjs baseline baseline
+              node candidate/tests/browser-paused-superpunch.cjs candidate candidate ;;
+            bag)
+              node candidate/tests/bag-duo-source.test.cjs baseline baseline baseline
+              node candidate/tests/bag-duo-source.test.cjs baseline candidate candidate
+              GOTR_FAIR_INPUT_ONLY=1 node candidate/tests/browser-bag-duo.cjs baseline baseline
+              GOTR_FAIR_INPUT_ONLY=1 node candidate/tests/browser-bag-duo.cjs candidate candidate
+              GOTR_FAIR_INPUT_ONLY=1 node candidate/tests/browser-bag-duo.cjs candidate candidate healthy ;;
+            speed)
+              node candidate/tests/active-speed-home.test.cjs baseline baseline
+              node candidate/tests/active-speed-home.test.cjs candidate candidate
+              node candidate/tests/browser-active-speed-home.cjs baseline baseline
+              node candidate/tests/browser-active-speed-home.cjs candidate candidate ;;
+            rooftop)
+              node candidate/tests/minigame-restart-result.test.cjs baseline baseline baseline
+              node candidate/tests/minigame-restart-result.test.cjs baseline candidate candidate
+              GOTR_FAIR_INPUT_ONLY=1 node candidate/tests/browser-minigame-restart-result.cjs baseline baseline
+              GOTR_FAIR_INPUT_ONLY=1 node candidate/tests/browser-minigame-restart-result.cjs candidate candidate
+              GOTR_FAIR_INPUT_ONLY=1 node candidate/tests/browser-minigame-restart-result.cjs candidate candidate fail ;;
+            rope)
+              node candidate/tests/rope-boost-clock-reset.test.cjs candidate
+              node candidate/tests/browser-rope-boost-clock-reset.cjs baseline baseline exercise
+              for scenario in exercise reselect return; do
+                node candidate/tests/browser-rope-boost-clock-reset.cjs candidate candidate "$scenario"
+              done ;;
+          esac

@@ -11,9 +11,9 @@
   // GOTR-0071: plain-text line on the stage for the timed round (no box): what started, the seconds left, how to stop, the result.
   // Jab, Cross, Hook, Uppercut, Guard, Combo and Burst stay in Latin script in every language.
   const RC = {
-    en: { round: '{n}-second round', left: '{s} s left', mitts: 'Land as many clean punches on the mitts as you can. Use the punch buttons.', play: 'Land as many clean punches as you can. Use the punch buttons.', auto: 'Auto: your Fighter boxes by itself. Tap Play to throw the punches yourself.', rope: 'Keep skipping until the bell.', stop: 'Tap the timer again to stop.', over: 'Round over', stopped: 'Round stopped', hits: '{n} clean hits', jumps: '{n} jumps', again: 'Again' },
-    he: { round: 'סיבוב של {n} שניות', left: 'נותרו {s} שנ׳', mitts: 'הנחיתו כמה שיותר אגרופים נקיים על כפפות המאמן. השתמשו בכפתורי האגרופים.', play: 'הנחיתו כמה שיותר אגרופים נקיים. השתמשו בכפתורי האגרופים.', auto: 'אוטומטי: המתאגרף מתאגרף בעצמו. הקישו „לשחק” כדי להכות בעצמכם.', rope: 'המשיכו לקפוץ עד הפעמון.', stop: 'הקישו שוב על השעון כדי לעצור.', over: 'הסיבוב הסתיים', stopped: 'הסיבוב נעצר', hits: '{n} פגיעות נקיות', jumps: '{n} קפיצות', again: 'שוב' },
-    ru: { round: 'Раунд {n} секунд', left: 'осталось {s} с', mitts: 'Нанесите как можно больше точных ударов по лапам. Используйте кнопки ударов.', play: 'Нанесите как можно больше точных ударов. Используйте кнопки ударов.', auto: 'Авто: боец боксирует сам. Нажмите «Играть», чтобы бить самому.', rope: 'Прыгайте до гонга.', stop: 'Нажмите на таймер ещё раз, чтобы остановить.', over: 'Раунд окончен', stopped: 'Раунд остановлен', hits: 'точных ударов: {n}', jumps: 'прыжков: {n}', again: 'Ещё раз' }
+    en: { round: '{n}-second round', left: '{s} s left', mitts: 'Land as many clean punches on the mitts as you can. Use the punch buttons.', play: 'Land as many clean punches as you can. Use the punch buttons.', shadow: 'Throw punches in the air. Use the punch buttons.', throws: '{n} punches thrown', auto: 'Auto: your Fighter boxes by itself. Tap Play to throw the punches yourself.', rope: 'Keep skipping until the bell.', stop: 'Tap the timer again to stop.', over: 'Round over', stopped: 'Round stopped', hits: '{n} clean hits', jumps: '{n} jumps', again: 'Again' },
+    he: { round: 'סיבוב של {n} שניות', left: 'נותרו {s} שנ׳', mitts: 'הנחיתו כמה שיותר אגרופים נקיים על כפפות המאמן. השתמשו בכפתורי האגרופים.', play: 'הנחיתו כמה שיותר אגרופים נקיים. השתמשו בכפתורי האגרופים.', shadow: 'הכו באוויר. השתמשו בכפתורי האגרופים.', throws: '{n} אגרופים באוויר', auto: 'אוטומטי: המתאגרף מתאגרף בעצמו. הקישו „לשחק” כדי להכות בעצמכם.', rope: 'המשיכו לקפוץ עד הפעמון.', stop: 'הקישו שוב על השעון כדי לעצור.', over: 'הסיבוב הסתיים', stopped: 'הסיבוב נעצר', hits: '{n} פגיעות נקיות', jumps: '{n} קפיצות', again: 'שוב' },
+    ru: { round: 'Раунд {n} секунд', left: 'осталось {s} с', mitts: 'Нанесите как можно больше точных ударов по лапам. Используйте кнопки ударов.', play: 'Нанесите как можно больше точных ударов. Используйте кнопки ударов.', shadow: 'Наносите удары в воздух. Используйте кнопки ударов.', throws: 'ударов в воздух: {n}', auto: 'Авто: боец боксирует сам. Нажмите «Играть», чтобы бить самому.', rope: 'Прыгайте до гонга.', stop: 'Нажмите на таймер ещё раз, чтобы остановить.', over: 'Раунд окончен', stopped: 'Раунд остановлен', hits: 'точных ударов: {n}', jumps: 'прыжков: {n}', again: 'Ещё раз' }
   };
   const fill = (t, v) => t.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
   const P = {
@@ -68,7 +68,7 @@
   }
   // Owner (GOTR-0063 follow-up): no tab row and no station toolbar over the stage. The button sits at the stage's inline-end edge,
   // below any top HUD line it would cross (fight health bars, mission strip, power meter); on the home map it sits under the header.
-  const TOP_HUD = '#fightHealth,#advGoal,#powerGauge,.academy-hud,.stage-hud-line'
+  const TOP_HUD = '#fightHealth,#advGoal,#powerGauge,.academy-hud,.stage-hud-line,.sp-challenge[data-presentation="challenge"]'
   function place() {
     if (!root) return;
     const head = document.querySelector('header')?.getBoundingClientRect(); // left-to-right in every language (owner, 2026-11-23)
@@ -159,10 +159,10 @@
     let title, left = '', sub, hint = '', again = false;
     if (round.phase === 'run') {
       title = fill(t.round, { n: active.duration }); left = fill(t.left, { s: Math.max(0, Math.ceil(active.duration - active.seconds)) });
-      sub = mode === 'rope' ? t.rope : e.player?.enabled ? (mode === 'pads' ? t.mitts : t.play) : t.auto; hint = t.stop;
+      sub = mode === 'rope' ? t.rope : e.player?.enabled ? (mode === 'pads' ? t.mitts : mode === 'none' ? t.shadow : t.play) : t.auto; hint = t.stop;
     } else {
       title = round.reason === 'stop' ? t.stopped : t.over; again = true;
-      sub = (round.mode === 'rope' ? fill(t.jumps, { n: round.jumps || 0 }) : fill(t.hits, { n: round.hits || 0 })) + (round.recap ? ' · ' + round.recap : '');
+      sub = (round.mode === 'rope' ? fill(t.jumps, { n: round.jumps || 0 }) : round.mode === 'none' ? fill(t.throws, { n: round.attempts || 0 }) : fill(t.hits, { n: round.hits || 0 })) + (round.recap ? ' · ' + round.recap : '');
     }
     const key = [lang(), title, left, sub, hint, again].join('|');
     if (key !== lineKey) { lineKey = key; line.dataset.phase = round.phase;

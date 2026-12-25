@@ -40,7 +40,7 @@
   const station=window.GameResumeUI?.attach({e,store,app,el,button,startTraining});
   function notify(message){const n=el('p','game-notice',message);n.setAttribute('role','status');modal?.querySelector('.game-notice')?.remove();(modal||document.querySelector('.club-studio')).append(n);}
   function apply(){const g=game();if(!g)return;window.GameWorldArt?.apply(e,g,app.lang);window.GameVenues?.apply(e,g.venue||'default',app.lang);GamePresentation.applyGameEquipment(e,g,GameDomain.catalog);e.lastRenderStamp=null;}
-  async function change(a,{silent=false}={}){const result=await (store.actionAsync?.(a)??store.gameAction(a));if(!result.ok){if(!silent)notify(result.error);return false;}apply();paint(true);return true;}
+  async function change(a,{silent=false,notifyIf=null}={}){const result=await (store.actionAsync?.(a)??store.gameAction(a));if(!result.ok){if(!silent&&(!notifyIf||notifyIf()))notify(result.error);return false;}apply();paint(true);return true;}
   function close(){if(!modal)return;const d=modal;modal=null;page=e.targetMode==='fight'?'fight':'train';d.iqCleanup?.();d.adventureCleanup?.();preview?.close();preview=null;d.close();d.remove();e.isPlaying=pausedBefore;e.lastRenderStamp=null;apply();}
   function section(title){const s=el('section','game-section');s.append(el('h3','',title));return s;}
   // Combo preview in the Shop: the live preview fighter throws the real combo at play speed, using the same move
@@ -127,7 +127,7 @@
      }
    }});
    if(options.resumePosition&&!options.story&&!chapter1Return&&!first){
-     if(window.AdventureOldTown?.resumeVictoryFilm?.() || window.AdventureOldTown?.resumeFirstBrickStart?.() || window.AdventureOldTown?.resumeNightGym?.() || window.AdventureOldTown?.resumeMarketEntry?.() || window.AdventureOldTown?.resumeOttoEntry?.() || window.AdventureOldTown?.resumeLateVenue?.() || window.AdventureOldTown?.resumeBagEntry?.() || window.AdventureOldTown?.resumeFairHome?.() || window.AdventureOldTown?.resumeMorningGym?.() || window.AdventureOldTown?.resumeReadyRematch?.() || resumePaidBag(F))return;
+     if(window.AdventureOldTown?.resumeFreshArrival?.() || window.AdventureOldTown?.resumeVictoryFilm?.() || window.AdventureOldTown?.resumeFirstBrickStart?.() || window.AdventureOldTown?.resumeNightGym?.() || window.AdventureOldTown?.resumeMarketEntry?.() || window.AdventureOldTown?.resumeOttoEntry?.() || window.AdventureOldTown?.resumeLateVenue?.() || window.AdventureOldTown?.resumeBagEntry?.() || window.AdventureOldTown?.resumeFairHome?.() || window.AdventureOldTown?.resumeMorningGym?.() || window.AdventureOldTown?.resumeReadyRematch?.() || resumePaidBag(F))return;
    }
    if(options.story||chapter1Return||first||!F?.available()||F.busy()&&!F.playing){renderStory();return;}
    if(window.AdventureOldTown?.resumePreWalkFilm?.())return;
@@ -209,7 +209,16 @@
   // History rows and the reward card in the player's language (GOTR-0046); station names that are glossary terms stay English.
   function rowWords(){const m=({en:{xp:'XP',sec:'s',modes:{none:'Shadowboxing',heavy:'Heavy bag',dummy:'Body dummy',speed:'Speed bag',rope:'Jump rope',pads:'Coach mitts',rabbit:'Sparring',fight:'Fight'},results:{win:'Win',loss:'Loss',draw:'Draw',play:'Play',coach:'Auto',watch:'Auto bout',architect:'Play'}},he:{xp:'נק׳ ניסיון',sec:' שנ׳',modes:{none:'Shadowboxing',heavy:'שק כבד',dummy:'בובת גוף',speed:'שק מהירות',rope:'קפיצה בחבל',pads:'אימון כפפות',rabbit:'Sparring',fight:'קרב'},results:{win:'ניצחון',loss:'הפסד',draw:'תיקו',play:'משחק',coach:'אוטומטי',watch:'קרב אוטומטי',architect:'משחק'}},ru:{xp:'опыта',sec:' с',modes:{none:'Shadowboxing',heavy:'Мешок',dummy:'Манекен',speed:'Груша',rope:'Скакалка',pads:'Лапы тренера',rabbit:'Sparring',fight:'Бой'},results:{win:'Победа',loss:'Поражение',draw:'Ничья',play:'Игра',coach:'Авто',watch:'Авто-бой',architect:'Игра'}}});return m[app.lang]||m.en;}
   // GOTR-0029: Combo loadouts — loadout slots on top, then one clean card per combo with a single state and clear actions.
-  function combos(){const g=game(),lang=app.lang||'en',sc=shopCopy[lang]||shopCopy.en,L=({en:{title:'Combo loadouts',fight:'Fight',training:'Training',empty:'Empty',locked:'Locked',earn:'Earn it',learn:'Learn in Academy',full:'Slots full',busy:'Finish the fight to change your fight combos.',hint:'Tap Fight or Training to equip.'},he:{title:'שילובי מהלכים',fight:'קרב',training:'אימון',empty:'ריק',locked:'נעול',earn:'כך משיגים',learn:'ללמוד באקדמיה',full:'אין מקום',busy:'סיימו את הקרב כדי לשנות שילובי קרב.',hint:'הקישו קרב או אימון כדי להפעיל.'},ru:{title:'Наборы комбинаций',fight:'Бой',training:'Тренировка',empty:'Пусто',locked:'Закрыто',earn:'Как получить',learn:'Изучить в академии',full:'Мест нет',busy:'Завершите бой, чтобы изменить боевой набор.',hint:'Нажмите «Бой» или «Тренировка», чтобы надеть.'}})[lang]||null,T=L||{title:'Combo loadouts',fight:'Fight',training:'Training',empty:'Empty',locked:'Locked',earn:'Earn it',learn:'Learn in Academy',full:'Slots full',busy:'Finish the fight to change your fight combos.',hint:'Tap Fight or Training to equip.'};
+  function combos(){
+   const owner=modal,ownerId=current()?.id;
+   const ownsLab=()=>modal===owner&&owner.open&&owner.isConnected&&current()?.id===ownerId;
+   const changeLab=async action=>{
+    if(!ownsLab())return false;
+    const ok=await change(action,{notifyIf:ownsLab});
+    if(ok&&ownsLab())open('lab');
+    return ok;
+   };
+   const g=game(),lang=app.lang||'en',sc=shopCopy[lang]||shopCopy.en,L=({en:{title:'Combo loadouts',fight:'Fight',training:'Training',empty:'Empty',locked:'Locked',earn:'Earn it',learn:'Learn in Academy',full:'Slots full',busy:'Finish the fight to change your fight combos.',hint:'Tap Fight or Training to equip.'},he:{title:'שילובי מהלכים',fight:'קרב',training:'אימון',empty:'ריק',locked:'נעול',earn:'כך משיגים',learn:'ללמוד באקדמיה',full:'אין מקום',busy:'סיימו את הקרב כדי לשנות שילובי קרב.',hint:'הקישו קרב או אימון כדי להפעיל.'},ru:{title:'Наборы комбинаций',fight:'Бой',training:'Тренировка',empty:'Пусто',locked:'Закрыто',earn:'Как получить',learn:'Изучить в академии',full:'Мест нет',busy:'Завершите бой, чтобы изменить боевой набор.',hint:'Нажмите «Бой» или «Тренировка», чтобы надеть.'}})[lang]||null,T=L||{title:'Combo loadouts',fight:'Fight',training:'Training',empty:'Empty',locked:'Locked',earn:'Earn it',learn:'Learn in Academy',full:'Slots full',busy:'Finish the fight to change your fight combos.',hint:'Tap Fight or Training to equip.'};
    modal.classList.add('game-loadouts');modal.firstChild.querySelector('h2').textContent=T.title;const coins=store.wallet().coins,fightLocked=e.targetMode==='fight'&&!e.arena?.fightView?.match?.result;
    const wrap=el('div','loadouts'),top=el('section','loadouts-top'),bal=el('strong','loadouts-balance',coins+' ◈');bal.dir='ltr';top.append(bal);
    // GOTR-0033: development build — every combo can be taken free; the launch price stays on the card.
@@ -221,11 +230,11 @@
     const head=el('div','loadout-card-head');const pill=el('span','loadout-pill',owned?(inFight||inTraining?sc.equipped:sc.owned):free?(combo.price?combo.price+' ◈':Shop.unlock(combo,lang)):'🔒 '+T.locked);if(free&&!owned)pill.dataset.free='true';head.append(el('h3','',t(combo.id,combo.name)),pill);card.append(head);
     const seq=el('div','loadout-seq');combo.sequence.forEach((m,i)=>{if(i)seq.append(el('span','loadout-arrow','→'));seq.append(el('span','loadout-move',moveName(m)));});card.append(seq);
     const actions=el('div','loadout-actions');
-    if(owned){for(const [mode,max,on] of [['fight',3,inFight],['training',5,inTraining]]){const full=!on&&g.combos[mode].length>=max,b=button((on?'✓ ':'+ ')+T[mode],async()=>{if(await change({type:'combo',comboId:combo.id,mode,enabled:!on,species:e.coach.species}))open('lab');},'game-button loadout-toggle');b.setAttribute('aria-pressed',String(on));b.disabled=full||(mode==='fight'&&fightLocked);if(full)b.title=T.full;actions.append(b);}
+    if(owned){for(const [mode,max,on] of [['fight',3,inFight],['training',5,inTraining]]){const full=!on&&g.combos[mode].length>=max,b=button((on?'✓ ':'+ ')+T[mode],async()=>{await changeLab({type:'combo',comboId:combo.id,mode,enabled:!on,species:e.coach.species});},'game-button loadout-toggle');b.setAttribute('aria-pressed',String(on));b.disabled=full||(mode==='fight'&&fightLocked);if(full)b.title=T.full;actions.append(b);}
      const tryButton=button(w().try,()=>{close();trainingControls.chooseTarget('none');e.player.setEnabled(true);if(e.player.pressCombo(combo.controllerId))e.isPlaying=true;},'game-button loadout-quiet');tryButton.disabled=!inTraining;actions.append(tryButton);}
     else{const done=Math.min(g.activity[combo.key],combo.target),earn=el('div','loadout-earn'),bar=el('div','loadout-progress'),fill=el('span');fill.style.width=(100*done/combo.target)+'%';bar.append(fill);earn.append(el('span','loadout-earn-text',t(combo.key,combo.requirement)),bar,el('span','loadout-earn-count',done+'/'+combo.target));card.append(earn);
-     if(free){const get=button(sc.free,async()=>{get.disabled=true;if(await change({type:'combo-buy',comboId:combo.id}))open('lab');else get.disabled=false;},'game-button combo-buy');actions.append(get);}
-     else if(combo.price){const buy=button(w().buy+' · '+combo.price+' ◈',()=>{const row=el('div','combo-confirm'),cancel=button(sc.cancel,()=>row.replaceWith(buy),'game-button loadout-quiet'),pay=button(sc.pay.replace('{price}',combo.price),async()=>{pay.disabled=cancel.disabled=true;if(await change({type:'combo-buy',comboId:combo.id}))open('lab');else row.replaceWith(buy);},'game-button combo-buy');row.append(el('span','loadout-after',sc.after.replace('{after}',store.wallet().coins-combo.price)),cancel,pay);buy.replaceWith(row);},'game-button combo-buy');if(coins<combo.price){buy.disabled=true;buy.title=sc.need.replace('{n}',combo.price-coins);}actions.append(buy);}
+     if(free){const get=button(sc.free,async()=>{get.disabled=true;if(!await changeLab({type:'combo-buy',comboId:combo.id}))get.disabled=false;},'game-button combo-buy');actions.append(get);}
+     else if(combo.price){const buy=button(w().buy+' · '+combo.price+' ◈',()=>{const row=el('div','combo-confirm'),cancel=button(sc.cancel,()=>row.replaceWith(buy),'game-button loadout-quiet'),pay=button(sc.pay.replace('{price}',combo.price),async()=>{pay.disabled=cancel.disabled=true;if(!await changeLab({type:'combo-buy',comboId:combo.id}))row.replaceWith(buy);},'game-button combo-buy');row.append(el('span','loadout-after',sc.after.replace('{after}',store.wallet().coins-combo.price)),cancel,pay);buy.replaceWith(row);},'game-button combo-buy');if(coins<combo.price){buy.disabled=true;buy.title=sc.need.replace('{n}',combo.price-coins);}actions.append(buy);}
      actions.append(button(T.learn,()=>open('learn'),'game-button loadout-quiet'));}
     card.append(actions);grid.append(card);}
    wrap.append(grid);modal.append(wrap);}
@@ -236,13 +245,23 @@
   // cinema handoff may resume the same tab and same player once, with no writes
   // to story progression or wallet and without recreating the expensive map.
   // game-life.js: the page may have died in the middle of play (iOS ends pages without a word); then the player goes back there.
-  const life=window.GameLife?.start?.(), saved=window.gotrBoot?.recover?.(current()?.id), repair=life&&(!life.auto||window.StoryFlow?.chapterOpen?.(game(),2))?null:saved;
+  // An unfinished bus arrival is the exception to "closed politely -> menu": a tab the phone restores as a new page looks closed, too.
+  const life=window.GameLife?.start?.(), saved=window.gotrBoot?.recover?.(current()?.id), arriving=saved==='arrival'&&life?.cause==='closed'&&!window.gotrOwnReturn;
+  const repair=life&&(!life.auto&&!arriving||window.StoryFlow?.chapterOpen?.(game(),2))?null:saved;
   if(repair){
    const pid=current().id, F=window.FreeWalk, bus=repair==='arrival'&&window.AdventureProgress?.dreamDone(game(),'dream_arrival');
    const runRepair=async()=>{
+    if(current()?.id!==pid)return false;
+    // A second interruption while preparing the first street (or replaying
+    // an unsaved opening) must remain recoverable until the city is ready.
+    if(repair==='arrival')window.gotrBoot?.checkpoint?.('arrival');
     if(e.ensureTrainingBoxer&&!await e.ensureTrainingBoxer())return false;
     if(current()?.id!==pid)return false;
     try{
+     if(repair==='arrival'&&!bus){
+      if(!window.AdventureOldTown?.openingPending?.({store}))return false;
+      home({freshAdventure:true});return true;
+     }
      if(window.AdventureOldTown?.resumeVictoryFilm?.())return true;
      if((repair==='first-brick-start'||repair==='film')&&window.AdventureOldTown?.resumeFirstBrickStart?.())return true;
      if(repair==='first-brick-start'&&window.AdventureOldTown?.resumeFirstBrickGym?.())return true;

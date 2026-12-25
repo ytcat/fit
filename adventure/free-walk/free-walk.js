@@ -23,7 +23,7 @@
  * World: metres, x east, z south, y up. */
 (() => {
   'use strict';
-  const MAP_SRC = './adventure/gloryland-map.js?v=20261213FAIRWALL1';
+  const MAP_SRC = './adventure/gloryland-map.js?v=20261225X1';
   const Core = () => window.FreeWalkCore;
   const STORY_IDS = ['bruno', 'market_stall', 'otto', 'docks_quay', 'kai_tent'];
   const PLACE_IDS = ['oldtown', 'market', 'docks', 'downtown', 'neon', 'dome', 'hill', 'tech', 'fair', 'cove', 'fort'];
@@ -244,7 +244,7 @@
     }
     function down(ev, surface) {
       // The gameplay regions are siblings of HUD buttons, but also guard future embedded controls.
-      if (!R.town || R.busy || R.closed || (ev.button !== undefined && ev.button !== 0)
+      if (!R.town || R.busy || R.closed || (R.maze?.pending&&!R.maze?.active) || (ev.button !== undefined && ev.button !== 0)
           || ev.target?.closest?.('button,a,input,select,textarea,[role="button"],[data-fw-no-drag]')) return;
       if (surface === lookPad) {
         if (lockedView(R) || look || orbit) return;
@@ -757,7 +757,8 @@
     if (!opts.arrivalReplay && live && !live.boss && live.target === R.destination) { R.ticket = tickets().arm(live.target) || (walk || opts.fromGymFight ? { ...live, nonce: null, mem: true } : null); R.prevD = null; }
     // input
     const down = ev => {
-      if(R.mysteryOpen||R.cityMap||R.shopOpen||R.arcade?.active||R.fairChoiceOpen)return;
+      // The nested Options modal owns keyboard input while it is open.
+      if(R.mysteryOpen||R.cityMap||R.shopOpen||R.arcade?.active||R.fairChoiceOpen||(R.maze?.pending&&!R.maze?.active)||R.d?.querySelector?.('dialog.game-player-options[open]'))return;
       if (R.closed) return;
       const k = ev.code;
       if(k==='KeyF'&&atOtto()){ev.preventDefault();if(!ev.repeat)enterOtto();return;}
@@ -931,6 +932,13 @@
       R.maze ||= window.FairMaze?.mount({
         host:d, store:game()?.store, layout:town.map.layout?.fairMaze, S:town.S, lang, position:()=>R.s,
         entryRing:town.scene.getObjectByName('Fair maze ticket ground ring'),
+        // Once the player confirms payment, keep the entry in place until
+        // the lock and save settle; do not accept gestures behind the receipt.
+        freezeEntry(on) {
+          for(const part of [host,viewTools,nav,routeHelp,pad,keysHint,lookPad,shop,back])part.inert=on;
+          if(on){R.keys.clear();release(null,true);setRun(false);R.s.walking=false;R.camVX=R.camVZ=0;}
+          R.mystery?.tick();
+        },
         accessible:p=>!R.busy&&!R.lost&&!R.cityMap&&!R.fairChoiceOpen&&!R.pavilionView&&(!R.walk||fairStory(R))&&!opts.arrivalReplay&&town.hasFairAttendant('fair-maze')&&town.grid.allowed(p.x,p.z),
         relocate(p, ry) {
           if (!town.grid.allowed(p.x,p.z)) return false;
@@ -1683,7 +1691,8 @@
   /** One step of the walk (input, movement, traffic, people, the Fighter's pose, the camera, the HUD). QA calls it without a render. */
   function step(dt, ms, pose) {
     const R = run, C = Core(), town = R.town;
-    if(R.mysteryOpen||R.cityMap||R.shopOpen||R.arcade?.active||R.fairChoiceOpen)return;
+    // Freeze walking and quest arrivals behind the real Options dialog.
+    if(R.mysteryOpen||R.cityMap||R.shopOpen||R.arcade?.active||R.fairChoiceOpen||(R.maze?.pending&&!R.maze?.active)||R.d?.querySelector?.('dialog.game-player-options[open]'))return;
     {
       const K = R.keys, fixedAtFrameStart=!!lockedView(R);
       if (!fixedAtFrameStart) stepLookStick(R,dt);
@@ -2110,8 +2119,11 @@
         if (R.borrow.parent) R.borrow.parent.add(c.root);
         c.root.position.copy(R.borrow.pos); c.root.quaternion.copy(R.borrow.q); c.root.scale.copy(R.borrow.scale); c.root.visible = R.borrow.visible; c.maneInitialized = false;
       }
-      if (R.ringMesh) { R.ringMesh.geometry.dispose(); R.ringMesh.material.dispose(); }
-      if (R.blob) { R.blob.geometry.dispose(); R.blob.material.map.dispose(); R.blob.material.dispose(); }
+      // The high-tier town can keep its scene for a later walk. Remove the
+      // run-owned marker and contact shadow before parking that scene, not
+      // just their GPU resources (which Three could upload again on resume).
+      if (R.ringMesh) { R.ringMesh.parent?.remove(R.ringMesh); R.ringMesh.geometry.dispose(); R.ringMesh.material.dispose(); R.ringMesh = null; }
+      if (R.blob) { R.blob.parent?.remove(R.blob); R.blob.geometry.dispose(); R.blob.material.map.dispose(); R.blob.material.dispose(); R.blob = null; }
       R.arcade?.dispose();R.town?.dispose();
       if (R.stageMove) { const m = R.stageMove; m.ph.replaceWith(m.stage); m.stage.classList.remove('game-preview-live', 'story-live'); m.stage.style.pointerEvents = m.pe; }
       if (R.oldFit) e.fitCameraToModel = R.oldFit;

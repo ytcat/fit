@@ -1,0 +1,76 @@
+name: Interaction ownership and feedback QA
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - adventure/free-walk/city-mystery.js
+      - club-interface.js
+      - adventure/oldtown.js
+      - career-interface.js
+      - modes-menu.js
+      - game-shell.js
+      - tests/browser-journal-notes.cjs
+      - tests/finisher-key-owner.test.cjs
+      - tests/browser-finisher-key-owner.cjs
+      - tests/otto-counter.test.cjs
+      - tests/browser-otto-counter.cjs
+      - tests/shadow-feedback.test.cjs
+      - tests/browser-shadow-feedback.cjs
+      - tests/browser-lab-owner.cjs
+      - .github/workflows/ownership-feedback-qa.yml
+permissions:
+  contents: read
+jobs:
+  interaction:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 24
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [journal, key, otto, shadow, lab]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+      - uses: actions/checkout@v6
+        with:
+          # Exact proven pre-fix source, not moving main.
+          ref: b7c06bd3bcfd8ddc86180eafec22bea3569a9ff9
+          path: baseline
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install pinned browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ownership-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/ownership-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/ownership-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Verify exact regression and current fix
+        run: |
+          case "${{ matrix.lane }}" in
+            journal)
+              node candidate/tests/browser-journal-notes.cjs baseline baseline
+              node candidate/tests/browser-journal-notes.cjs candidate candidate
+              node candidate/tests/chapter-one-mystery.test.cjs ;;
+            key)
+              BASE="$PWD/candidate" node candidate/tests/finisher-key-owner.test.cjs
+              node candidate/tests/browser-finisher-key-owner.cjs baseline baseline
+              node candidate/tests/browser-finisher-key-owner.cjs candidate candidate ;;
+            otto)
+              node candidate/tests/otto-counter.test.cjs baseline baseline baseline
+              node candidate/tests/otto-counter.test.cjs candidate candidate candidate
+              GOTR_FAIR_INPUT_ONLY=1 node candidate/tests/browser-otto-counter.cjs baseline baseline
+              GOTR_FAIR_INPUT_ONLY=1 node candidate/tests/browser-otto-counter.cjs candidate candidate
+              GOTR_FAIR_INPUT_ONLY=1 GOTR_PRICED=1 node candidate/tests/browser-otto-counter.cjs candidate candidate fail ;;
+            shadow)
+              BASE="$PWD/candidate" node candidate/tests/shadow-feedback.test.cjs
+              node candidate/tests/browser-shadow-feedback.cjs baseline baseline none
+              node candidate/tests/browser-shadow-feedback.cjs candidate candidate none
+              node candidate/tests/browser-shadow-feedback.cjs candidate candidate heavy ;;
+            lab)
+              node candidate/tests/browser-lab-owner.cjs baseline baseline
+              node candidate/tests/browser-lab-owner.cjs candidate candidate ;;
+          esac
+

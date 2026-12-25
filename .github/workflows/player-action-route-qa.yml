@@ -1,0 +1,71 @@
+name: Player action and route ownership QA
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - fight-ui.js
+      - club-interface.js
+      - adventure/oldtown.js
+      - adventure/free-walk/free-walk.js
+      - adventure/free-walk/city-mystery.js
+      - tests/browser-fight-result-owner.cjs
+      - tests/browser-training-station-reselect.cjs
+      - tests/browser-gym-film-failure.cjs
+      - tests/browser-city-park-walk-meshes.cjs
+      - tests/browser-journal-bookmark-save.cjs
+      - .github/workflows/player-action-route-qa.yml
+permissions:
+  contents: read
+jobs:
+  ownership:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [fight, training, story, city, journal]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 4c6b3af91f7f5d724dad88cff793bd8270b7d444
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install pinned browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/action-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/action-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/action-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Actual baseline and repair
+        run: |
+          case "${{ matrix.lane }}" in
+            fight)
+              node candidate/tests/fight-result-owner.test.cjs baseline baseline
+              node candidate/tests/fight-result-owner.test.cjs candidate candidate
+              node candidate/tests/browser-fight-result-owner.cjs baseline baseline
+              node candidate/tests/browser-fight-result-owner.cjs candidate candidate ;;
+            training)
+              node candidate/tests/browser-training-station-reselect.cjs baseline baseline
+              node candidate/tests/browser-training-station-reselect.cjs candidate candidate ;;
+            story)
+              node candidate/tests/gym-film-failure.test.cjs baseline baseline
+              node candidate/tests/gym-film-failure.test.cjs candidate candidate
+              GOTR_GYM_FILM_SOFTWARE=1 node candidate/tests/browser-gym-film-failure.cjs baseline baseline
+              GOTR_GYM_FILM_SOFTWARE=1 node candidate/tests/browser-gym-film-failure.cjs candidate candidate ;;
+            city)
+              node candidate/tests/city-park-walk-meshes.test.cjs
+              GOTRFIX="$PWD/baseline" node candidate/tests/browser-city-park-walk-meshes.cjs baseline
+              GOTRFIX="$PWD/candidate" node candidate/tests/browser-city-park-walk-meshes.cjs candidate ;;
+            journal)
+              node --test candidate/tests/journal-bookmark-save.test.cjs candidate/tests/father-letter-recovery.test.cjs
+              node candidate/tests/browser-journal-bookmark-save.cjs baseline baseline
+              node candidate/tests/browser-journal-bookmark-save.cjs candidate candidate ;;
+          esac

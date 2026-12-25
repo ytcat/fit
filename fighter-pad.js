@@ -207,6 +207,7 @@ function specialArt(invert,ready=true){
     const ok=!!(p.resumeFight()||p.canAct()&&view.setScreenWalk(control==='left'?-1:1,source!=='pad'&&source!=='key-hold'));
     log.push({control,id:'walk_'+control,ok,source,t:Math.round(now)});if(log.length>200)log.shift();return ok;
    }
+   if(view&&p.resumeFight()){paint(true);return true;}
    const order=resolve(control,now);if(!order?.id)return false;
    const ok=!!p.press(order.id);
    if(ok){if(order.hand)hands.commit(order.hand,now);if(order.slip)slips.commit(order.id,now);app.updatePlayBtnText?.();window.clubInterface?.paint?.();}
@@ -217,7 +218,7 @@ function specialArt(invert,ready=true){
 
   // GOTR-0088: one press orders the Finisher (it spends the whole Burst).
   function finisherMatch(){return e.targetMode==='fight'&&e.arena?.mode==='fight'?e.arena.fightView?.match:null;}
-  function pressFinisher(source='pad'){const m=finisherMatch(),p=player();if(!m||!p?.enabled||!shown||!e.isPlaying)return false;const ok=!!m.requestFinisher?.(p.actor());log.push({control:'finisher',id:'finisher',ok,source,t:Math.round(performance.now())});if(ok){e.lastRenderStamp=null;e.onInputState?.();}paint(true);return ok;}
+  function pressFinisher(source='pad'){const m=finisherMatch(),p=player();if(!m||!p?.enabled||!shown)return false;if(p.resumeFight?.())return true;if(!e.isPlaying)return false;const ok=!!m.requestFinisher?.(p.actor());log.push({control:'finisher',id:'finisher',ok,source,t:Math.round(performance.now())});if(ok){e.lastRenderStamp=null;e.onInputState?.();}paint(true);return ok;}
   // Pointer-down already issues the order. A touch can also generate a
   // detail=0 click (e.g. after pointer capture). Keep Enter/Space activation
   // but never send a second punch or step from that pointer's follow-up.

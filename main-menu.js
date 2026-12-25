@@ -27,7 +27,8 @@
     const form = make('form', 'first-menu-profile first-menu-settings-profile');
     const title = make('label', '', words.player);
     const row = make('div', 'first-menu-profile-row');
-    const input = nameField(words, store().current().name);
+    const owner = store().current();
+    const input = nameField(words, owner.name);
     input.id = 'first-menu-profile-name';
     title.htmlFor = input.id;
     const status = make('p', 'first-menu-notice');
@@ -37,7 +38,7 @@
     form.addEventListener('submit', async event => {
       event.preventDefault();
       try {
-        const profile = await career().editPlayerName(input.value);
+        const profile = await career().editPlayerName(input.value, owner.id);
         input.value = profile.name;
         message(status, words.saved);
       } catch (err) { message(status, errorCopy(words, err)); }
@@ -236,7 +237,15 @@
     close();
     const game = window.ringfighterGame;
     if (game.modalTab || game.activity) return;
-    if (window.gotrBoot?.mode() === 'train') game.activity = true;
+    if (window.gotrBoot?.mode() === 'train') {
+      const e=window.app?.engine;
+      // Home parks scene-owned training resources but keeps the selection.
+      // Escape/Resume restores the chosen station, like the Training button.
+      const mode=e?.targetMode,arena=e?.arena;
+      const parked=arena?.mode==='none'&&(['heavy','dummy','speed'].includes(mode)?!arena.models?.[mode]:['rope','pads'].includes(mode)&&!arena.careerDrill);
+      if(parked)arena.setTarget(mode);
+      game.activity = true;
+    }
     else game.home();
   }
   async function enter(mode, optionsForMode) {
@@ -313,7 +322,7 @@
       }
       const audio = window.app.audio;
       const sound = button(words.sound, 'first-menu-sound', () => {
-        audio.muted = !audio.muted;
+        audio.setMuted(!audio.muted);
         if (audio.output) audio.output.gain.setTargetAtTime(audio.muted ? 0 : .82, audio.ctx.currentTime, .01);
         if (audio.muted && audio.crowdGain) audio.crowdGain.gain.setTargetAtTime(0, audio.ctx.currentTime, .01);
         if (!audio.muted) audio.init(true);
@@ -455,7 +464,14 @@
       try {await e.career.finish?.();} catch { /* persisted work remains intact */ }
       game.close?.();game.activity=false;window.GameModes?.clearRound?.();
       if(e.targetMode==='fight')window.trainingControls?.chooseTarget?.('none');
+      // Park active scene-owned training resources. A retired rope drill
+      // cannot keep its old boost clock or attached hand gear on Home.
+      const mountedMode=e.arena?.mode;
+      if(mountedMode==='rope'){e.ropeTrick=null;e.pendingRopeTrick=null;}
+      if(['heavy','dummy','speed','rope','pads'].includes(mountedMode))e.arena.setTarget('none');
+      e.arena?.releaseInactiveHeavy?.();
       e.arena?.releaseInactiveDummy?.();
+      e.arena?.releaseInactiveSpeed?.();
       e.isPlaying=false;e.lastRenderStamp=null;window.app.updatePlayBtnText?.();
       window.gotrBoot?.adventure?.(null);
       show();window.StoryCast?.trim?.(0); // phones: nobody of the story waits in memory behind the menu; the next film or bout builds them under its cover

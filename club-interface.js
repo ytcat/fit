@@ -30,7 +30,7 @@
   const equipmentSection=el('section','club-equipment-section'),equipmentHeading=el('h3','club-section-label'),equipmentGrid=el('div','club-equipment-grid'),equipmentButtons={};equipmentSection.append(equipmentHeading,equipmentGrid);sidebar.append(equipmentSection);
   let lastPractice='none';
   for(const mode of ['none','heavy','dummy','speed','rope','pads','rabbit']){
-   const button=el('button','club-equipment');button.type='button';button.dataset.equipment=mode;const name=el('span');button.innerHTML=icon(mode);button.append(name);button.onclick=()=>{lastPractice=mode;window.trainingControls.chooseTarget(mode);paint();};equipmentButtons[mode]={button,name};equipmentGrid.append(button);
+   const button=el('button','club-equipment');button.type='button';button.dataset.equipment=mode;const name=el('span');button.innerHTML=icon(mode);button.append(name);button.onclick=()=>{lastPractice=mode;if(!(e.career?.active&&e.targetMode===mode&&e.arena?.mode===mode))window.trainingControls.chooseTarget(mode);paint();};equipmentButtons[mode]={button,name};equipmentGrid.append(button);
   }
   const session=el('section','club-session'),sessionHeading=el('h3','club-section-label');session.append(sessionHeading,byId('trainingBar'));sidebar.append(session);
   const tip=el('div','club-tip'),tipLabel=byId('biomechanicsLabel'),notes=byId('exerciseNotes');tip.append(tipLabel,notes);sidebar.append(tip);
@@ -90,7 +90,7 @@
    if(event.altKey||event.ctrlKey||event.metaKey||event.repeat||document.querySelector('dialog[open]')||/INPUT|TEXTAREA|SELECT|BUTTON/.test(event.target.tagName)||event.target.isContentEditable)return;
    if(event.code==='Space'){event.preventDefault();app.toggle();paint();}
    else if(event.key.toLowerCase()==='g')legacyGym();
-   else if(event.key.toLowerCase()==='f')fightNav.click();
+   else if(event.key.toLowerCase()==='f'){ if(!event.defaultPrevented&&(e.targetMode!=='fight'||e.arena?.fightView?.match?.result))fightNav.click(); }
    else if(!e.player?.enabled&&!['fight','speed'].includes(e.targetMode)){const move={'1':'jab','2':'cross','3':'hook','4':'rear_hook','5':'uppercut','6':'rear_uppercut'}[event.key];if(move)rail.querySelector('[data-technique="'+move+'"]')?.click();}
   });
   // Persist only preferences. A refresh never resumes a stale fight or hidden timer.

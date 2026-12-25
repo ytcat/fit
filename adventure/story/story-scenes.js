@@ -632,13 +632,14 @@
     /* ---- skill trial: 3 s tutorial, fixed-step rules, hit-stop, the game's own frame, HUD with the fighter pad */
     /** A new round forgets the last press and hit; what belongs to the set (props, lamps, the bag's rest position) stays. */
     function clearMemo() { for (const k of ['act', 'cueKey', 'cuePos', 'dentFor', 'dent']) delete memo[k]; }
-    function restart(nextHard = hard) { directInput?.clear(); hard = nextHard; ui.result?.remove(); ui.result = null; run.result = null; run.saved = null; sim = game.make(Trials(), { hard, easy, run: nextTry(id) }); clearMemo(); acts = 0; run.intro = 0; run.practice = false; closeAsk(); run.freeze = 0; run.flashT = -1; ui.promptKey = null; ui.d.dataset.hard = String(hard); }
+    function restart(nextHard = hard) { if(run.savingResult)return; directInput?.clear(); hard = nextHard; ui.result?.remove(); ui.result = null; run.result = null; run.saved = null; sim = game.make(Trials(), { hard, easy, run: nextTry(id) }); clearMemo(); acts = 0; run.intro = 0; run.practice = false; closeAsk(); run.freeze = 0; run.flashT = -1; ui.promptKey = null; ui.d.dataset.hard = String(hard); }
     /** The card is closed by its own buttons only: "Let's go" starts the game, "Try it first" a short round that is not recorded. */
     function startRound(practice) { if (!sim) { run.wanted = practice ? 'try' : 'go'; return; } /* pressed while the scene still loads: starts as soon as it is there */ run.practice = practice; run.practiceEnd = null; run.intro = 0; run.freeze = 0; run.flashT = -1; clearMemo(); if (practice || run.practised) sim = game.make(Trials(), { hard, easy, run: practice ? 99 : opts.run ?? tries[id] }); document.activeElement?.blur?.(); }
     function endPractice() { run.practice = false; run.practised = true; run.intro = 1; releaseKeys(); ui.triedNote.hidden = false; ui.tryBtn.textContent = w().tryAgain; ui.goBtn.focus({ preventScroll: true }); }
     function releaseKeys() { for (const [k, b] of Object.entries(ui.keys || {})) if (b.dataset.pressed === 'true') { b.dataset.pressed = 'false'; sim?.key(k, false); } if (ui.dpad) delete ui.dpad.dataset.dir; }
     /** × and Escape: the game holds still and asks. After the result × is the same as Continue, so a finished run is never thrown away. */
     function askLeave() {
+      if (run.savingResult) { run.leaving = true; return; } // the result is being written: it leaves by itself when that is done
       if (run.result) { if (run.result.failed) finish({ skipped: true, quit: true }); else finish({ skipped: false, mission: run.result, saved: run.saved, best: run.best }); return; }
       if (run.asking) { closeAsk(); return; }
       if (!sim) { finish({ skipped: true, quit: true }); return; }
@@ -704,7 +705,7 @@
       finishShift.disabled=true; finishShift.onclick=()=>sim?.finish();
       hud.append(title,goal,bar); footer.append(help,keyboard,finishShift);
       const intro=game.say?.('intro'); if (intro) footer.append(said(intro));
-      ui.d.append(surface,hud,footer,again,quit); Object.assign(ui,{ surface,goal,bar,barFill,footer,finishShift,keys:{},dpad:{ dataset:{} } });
+      ui.d.append(surface,hud,footer,again,quit); Object.assign(ui,{ surface,goal,bar,barFill,footer,finishShift,retry:again,keys:{},dpad:{ dataset:{} } });
     }
     function buildGameUi() {
       if (direct) { buildDirectUi(); return; }
@@ -732,7 +733,7 @@
       }
       hud.append(goal, score, bar);
       const cue = el('div', 'story-cue'); cue.hidden = true; cue.append(el('i'), el('b')); cue.setAttribute('aria-hidden', 'true');
-      note.dir = 'auto'; note.setAttribute('role', 'status'); ui.d.append(cue, hud, prompt, note, help, pad, again, quit); ui.d.dataset.hard = String(hard); goal.dir = 'auto'; Object.assign(ui, { goBtn, tryBtn, triedNote, goal, score, prompt, note, ring, pIcon, pText, help, pad, dpad, arrows, keys, hud, barFill, cue });
+      note.dir = 'auto'; note.setAttribute('role', 'status'); ui.d.append(cue, hud, prompt, note, help, pad, again, quit); ui.d.dataset.hard = String(hard); goal.dir = 'auto'; Object.assign(ui, { goBtn, tryBtn, triedNote, goal, score, prompt, note, ring, pIcon, pText, help, pad, dpad, arrows, keys, hud, barFill, cue,retry:again });
     }
     function paintHud(v) {
       const h = game.hud(v, gw, L), intro = run.intro > 0; if (run.practice) h.goal = w().trying;
@@ -758,6 +759,7 @@
     async function endGame() {
       directInput?.clear();
       const A = window.AdventureProgress, res = sim.result(A?.starsFor), PL = window.League?.PLAY?.[res.missionId] && window.League, who = window.ringfighterGame?.store?.current?.()?.id; if (easy && !hard && PL && res.finished) { res.value = PL.cap(res.missionId, res.value); res.stars = A.starsFor(res.missionId, res.value); } run.result = res; run.overAt = run.t;
+      run.savingResult=true;ui.retry.disabled=true;ui.d.setAttribute('aria-busy','true');
       for (const k of Object.keys(ui.keys)) ui.keys[k].dataset.pressed = 'false'; delete ui.dpad.dataset.dir;
       let saved = null;
       if (res.finished) {
@@ -770,7 +772,9 @@
       }
       // GOTR-0099: a job pays a small wage for every finished shift with a star (game-domain.js 'job' action)
       if (game.job && res.finished && res.stars > 0 && saved?.ok !== false) { const rg = window.ringfighterGame; try { const store=rg?.store;const j = await (store?.actionAsync??store?.gameAction)?.call(store,{ type: 'job', jobId: game.job, stars: res.stars }); if (j?.ok) { res.pay = j.coins ?? j.result?.coins ?? 0; rg.apply?.(); } } catch (x) { console.warn('story', x); } }
+      run.savingResult=false;
       if(run.closed)return;
+      ui.retry.disabled=false;ui.d.removeAttribute('aria-busy');
       run.saved = saved; const pb = run.best = saveBest(id, res);
       const box = el('div', 'story-result'), medal = el('p', 'story-medal', res.stars ? `${stars(res.stars)}  ${w().medal[res.stars]}` : w().none), sc = el('p', 'story-result-score', String(res.score)), detail = el('p', 'story-result-detail', direct ? game.detail(res, gw) : `${game.detail(res, gw)} · ${w().streak} ${res.streak}`);
       medal.dataset.medal = String(res.stars || 0);
@@ -783,14 +787,14 @@
       if (PL && !res.stars) { // Chapter 2: what happened, one thing to try, and the same game again; leaving is the small button
         PL.tries.fail(res.missionId, who); res.failed = true; const level = PL.tries.level(res.missionId, who), t = o => o[lang()] || o.en; again.textContent = t(PL.TRY.again); again.classList.add('story-btn-main'); next.classList.remove('story-btn-main'); next.textContent = w().quit; next.onclick = () => finish({ skipped: true, quit: true });
         box.append(medal, el('p', 'story-result-detail', told.what), el('p', 'story-result-detail story-result-tip', told.tip), again); if (level) { const b = el('button', 'story-btn', t(PL.TRY.easy)); b.type = 'button'; b.onclick = () => { easy = level; restart(false); }; box.append(b); }
-        box.append(next); ui.d.append(box); ui.result = box; again.focus({ preventScroll: true }); return;
+        box.append(next); ui.d.append(box); ui.result = box; again.focus({ preventScroll: true }); if (run.leaving) askLeave(); return;
       }
       PL?.tries.clear(res.missionId, who);
       if (told) detail.textContent = told.what; box.append(medal, ...(left ? [left] : []), sc, bestLine, detail); if (pb.unlocked && !direct) box.append(el('p', 'story-result-unlock', w().hardNew));
       if (res.pay) box.append(el('p', 'story-result-pay', (gw.pay || '+{n}').replace('{n}', res.pay)));
       const end = game.say?.('end', res); if (end) box.append(said(end)); // the Coach's one-line reaction
       box.append(again); if (pb.gold && !hard && !direct) { const hb = el('button', 'story-btn story-btn-hard', w().hardGo); hb.type = 'button'; hb.onclick = () => restart(true); box.append(hb); }
-      box.append(next); ui.d.append(box); ui.result = box; next.focus({ preventScroll: true });
+      box.append(next); ui.d.append(box); ui.result = box; next.focus({ preventScroll: true }); if (run.leaving) askLeave();
     }
     return true;
   }

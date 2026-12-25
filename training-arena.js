@@ -54,7 +54,26 @@
     const a=i*Math.PI/2;this.rod(swing,V(0,-.06,0),V(Math.cos(a)*.16,-.36,Math.sin(a)*.16),.009,this.accent);
    }
    for(const y of [-.68,-1.10])this.mesh(swing,new THREE.TorusGeometry(.236,.004,6,64),this.accent,V(0,y,0)).rotation.x=Math.PI/2;
-   window.GymDetails?.heavy(root);return root;
+   window.GymDetails?.heavy(root);
+   // The stand, hanging bag and stitched seam own their geometry. The
+   // leather/dark/accent materials and coach's bump map belong to the arena
+   // and must survive retiring the station.
+   const geometries=new Set(),shared=new Set([this.dark,this.leather,this.heavyLeather,this.accent]);
+   root.traverse(node=>{if(node.isMesh&&node.geometry)geometries.add(node.geometry);});
+   const seam=root.getObjectByName('Fine stitched seams'),seamMaterial=seam?.material;
+   root.userData.releaseArenaHeavy=()=>{
+    for(const g of geometries)g.dispose();
+    if(seamMaterial&&!shared.has(seamMaterial))seamMaterial.dispose();
+   };
+   return root;
+  }
+  releaseInactiveHeavy(){
+   const heavy=this.models.heavy;
+   if(this.mode==='heavy'||!heavy||heavy.parent||!heavy.userData.releaseArenaHeavy)return false;
+   delete this.models.heavy;
+   heavy.userData.releaseArenaHeavy();
+   delete heavy.userData.releaseArenaHeavy;
+   return true;
   }
   dummy(){
    const root=new THREE.Group();root.name='Freestanding anatomical training dummy';
@@ -159,7 +178,30 @@
    this.mesh(root,new THREE.SphereGeometry(.027,16,12),this.accent,V(0,2.205,0));
    const swing=new THREE.Group();swing.position.y=2.20;root.add(swing);root.userData.swing=swing;
    const bag=this.mesh(swing,CoachSurface([[[0,-.17,0],[.115,.14,.115]],[[0,-.055,0],[.047,.085,.047]]],[-.15,-.34,-.15],[.15,.04,.15],.013),this.leather);bag.name='Pear-shaped speed bag';root.userData.soft=bag;
-   this.rod(swing,V(0,0,0),V(0,-.03,0),.011,this.accent);window.GymDetails?.speed(root);return root;
+   this.rod(swing,V(0,0,0),V(0,-.03,0),.011,this.accent);window.GymDetails?.speed(root);
+   // All meshes in this station are its own geometry. Only the platform,
+   // bolts and stitched panels own their materials; the arena shares the
+   // dark/accent/leather finishes with other targets (and the coach map).
+   const shared=new Set([this.dark,this.leather,this.heavyLeather,this.accent]),geometries=new Set(),materials=new Set(),textures=new Set();
+   root.traverse(node=>{
+    if(!node.isMesh)return;
+    geometries.add(node.geometry);
+    for(const m of Array.isArray(node.material)?node.material:[node.material])if(m&&!shared.has(m)){materials.add(m);if(m.map)textures.add(m.map);}
+   });
+   root.userData.releaseArenaSpeed=()=>{
+    for(const g of geometries)g.dispose();
+    for(const m of materials)m.dispose();
+    for(const t of textures)t.dispose();
+   };
+   return root;
+  }
+  releaseInactiveSpeed(){
+   const speed=this.models.speed;
+   if(this.mode==='speed'||!speed||speed.parent||!speed.userData.releaseArenaSpeed)return false;
+   delete this.models.speed;
+   speed.userData.releaseArenaSpeed();
+   delete speed.userData.releaseArenaSpeed;
+   return true;
   }
   /** Phones, before the town is built: the sparring partner of the last bout and the trainer with the pads leave memory (15 MB of
    *  numbers each, as much on the graphics chip). The next bout or pad drill builds one again. */
