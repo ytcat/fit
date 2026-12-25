@@ -214,7 +214,7 @@ function specialArt(invert,ready=true){
 
   // GOTR-0088: one press orders the Finisher (it spends the whole Burst).
   function finisherMatch(){return e.targetMode==='fight'&&e.arena?.mode==='fight'?e.arena.fightView?.match:null;}
-  function pressFinisher(source='pad'){const m=finisherMatch(),p=player();if(!m||!p?.enabled||!shown||!e.isPlaying)return false;const ok=!!m.requestFinisher?.(p.actor());log.push({control:'finisher',id:'finisher',ok,source,t:Math.round(performance.now())});if(ok){e.lastRenderStamp=null;e.onInputState?.();}paint(true);return ok;}
+  function pressFinisher(source='pad'){const m=finisherMatch(),p=player();if(!m||!p?.enabled||!shown)return false;if(p.resumeFight?.())return true;if(!e.isPlaying)return false;const ok=!!m.requestFinisher?.(p.actor());log.push({control:'finisher',id:'finisher',ok,source,t:Math.round(performance.now())});if(ok){e.lastRenderStamp=null;e.onInputState?.();}paint(true);return ok;}
   // Pointer-down already issues the order. A touch can also generate a
   // detail=0 click (e.g. after pointer capture). Keep Enter/Space activation
   // but never send a second punch or step from that pointer's follow-up.

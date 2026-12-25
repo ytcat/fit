@@ -159,7 +159,30 @@
    this.mesh(root,new THREE.SphereGeometry(.027,16,12),this.accent,V(0,2.205,0));
    const swing=new THREE.Group();swing.position.y=2.20;root.add(swing);root.userData.swing=swing;
    const bag=this.mesh(swing,CoachSurface([[[0,-.17,0],[.115,.14,.115]],[[0,-.055,0],[.047,.085,.047]]],[-.15,-.34,-.15],[.15,.04,.15],.013),this.leather);bag.name='Pear-shaped speed bag';root.userData.soft=bag;
-   this.rod(swing,V(0,0,0),V(0,-.03,0),.011,this.accent);window.GymDetails?.speed(root);return root;
+   this.rod(swing,V(0,0,0),V(0,-.03,0),.011,this.accent);window.GymDetails?.speed(root);
+   // All meshes in this station are its own geometry. Only the platform,
+   // bolts and stitched panels own their materials; the arena shares the
+   // dark/accent/leather finishes with other targets (and the coach map).
+   const shared=new Set([this.dark,this.leather,this.heavyLeather,this.accent]),geometries=new Set(),materials=new Set(),textures=new Set();
+   root.traverse(node=>{
+    if(!node.isMesh)return;
+    geometries.add(node.geometry);
+    for(const m of Array.isArray(node.material)?node.material:[node.material])if(m&&!shared.has(m)){materials.add(m);if(m.map)textures.add(m.map);}
+   });
+   root.userData.releaseArenaSpeed=()=>{
+    for(const g of geometries)g.dispose();
+    for(const m of materials)m.dispose();
+    for(const t of textures)t.dispose();
+   };
+   return root;
+  }
+  releaseInactiveSpeed(){
+   const speed=this.models.speed;
+   if(this.mode==='speed'||!speed||speed.parent||!speed.userData.releaseArenaSpeed)return false;
+   delete this.models.speed;
+   speed.userData.releaseArenaSpeed();
+   delete speed.userData.releaseArenaSpeed;
+   return true;
   }
   setTarget(mode){
    if(!['none','heavy','dummy','speed','rabbit'].includes(mode))mode='none';

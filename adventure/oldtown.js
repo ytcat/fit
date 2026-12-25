@@ -1216,7 +1216,18 @@
       } });
       return;
     }
-    if (d0 && d0.kind === 'scene') { return S ? S.play(d0.scene, { onDone: res => { if(!res?.replaced&&!(id==='bag_drill'&&res?.error)) void coverWhile(()=>sceneDone(id,res)); } }) : false; }
+    if (d0 && d0.kind === 'scene') {
+      const profile=ctx.store.current()?.id;
+      return S ? S.play(d0.scene,{onDone:res=>{
+        if(res?.replaced)return;
+        if(id==='bag_drill'&&res?.error){
+          if(profile&&ctx.store.current()?.id===profile&&!S.playing&&!document.querySelector('dialog.sf-gym-result[data-gym-prompt="bag_drill"][open]'))
+            before(ctx,id,{walked:true,chapterShown:true,missingFilm:true});
+          return;
+        }
+        void coverWhile(()=>sceneDone(id,res));
+      }}) : false;
+    }
     if (!begin(ctx, id)) return;
     const active=run, d = active.def, e = window.app.engine;
     try {
