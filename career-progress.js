@@ -161,7 +161,21 @@
     return {xp,gains,before,after:this.ratings(species,player),quality:Math.round(quality*100),accuracy:Math.round(accuracy*100),rank:this.rank(species,player).name,...rewards};
    });}catch(e){if(this.error&&e.message===this.error)this.lastAwardError=e.message;return null;}
   }
-  export(){return pack(this.data);}
+  export(){
+   // Export the latest committed document, even when another tab has saved
+   // since this one last wrote. Do not refresh/switch the active live career
+   // merely to download a backup, and retain the local recovery snapshot if
+   // storage is unavailable or contains unreadable data.
+   try{
+    const raw=this.storage?.getItem(this.key);
+    if(raw&&raw!==this.persisted){
+     const latest=unpack(raw);this.migrate(latest);
+     if(latest.profiles.some(p=>p.id===this.data.active))latest.active=this.data.active;
+     return pack(latest);
+    }
+   }catch{}
+   return pack(this.data);
+  }
   import(raw){
    if(typeof raw!=='string'||raw.length>8e6)throw Error('Backup is too large.');const incoming=unpack(raw);
    if(this.data.profiles.length+incoming.profiles.length>30)throw Error('Import would exceed 30 players.');
