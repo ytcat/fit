@@ -21,13 +21,14 @@
     const e = view.engine, arena = view.arena, Cast = window.StoryCast, Pose = window.DreamPose, Sets = window.StorySets, ring = mode === 'ring';
     if (!Cast || !Pose || !Sets || view.gymFight) return false;
     const bruno = Cast.rig('bruno', e); if (!bruno) return false;
+    const boxes = arena.castOpponent === bruno; // the practice round (coach-round.js): he is the opponent, so nobody referees
     const rhino = view.referee, st = { set: null, gone: false, last: null, hidden: [], ring, crowd: null };
     view.gymFight = st;
     rhino.root.visible = false;
-    bruno.root.parent?.remove(bruno.root); bruno.root.scale.set(1, 1, 1); bruno.root.visible = true; view.cast.add(bruno.root); Pose.reset(bruno);
+    if (!boxes) { bruno.root.parent?.remove(bruno.root); bruno.root.scale.set(1, 1, 1); bruno.root.visible = true; view.cast.add(bruno.root); Pose.reset(bruno);
     // his referee spot from the first frame (fight-arena.js pose() puts the referee at 1.13, -.83 once the round is posed); the intro
     // ran before that with Bruno at the centre of the mat, inside both fighters (owner, 2026-11-22)
-    bruno.root.position.set(1.13, 0, -.83); bruno.root.rotation.set(0, -.55, 0); bruno.root.updateMatrixWorld(true); Pose.civil(bruno, { t: 0, dt: 0, dist: 0, arms: { L: 'hips', R: 'hips' } }); // scale 1 inside the mirrored cast, like the fighters
+    bruno.root.position.set(1.13, 0, -.83); bruno.root.rotation.set(0, -.55, 0); bruno.root.updateMatrixWorld(true); Pose.civil(bruno, { t: 0, dt: 0, dist: 0, arms: { L: 'hips', R: 'hips' } }); } // scale 1 inside the mirrored cast, like the fighters
     const hide = () => { if (view.ring && !ring) view.ring.visible = false; if (view.audience?.root) view.audience.root.visible = false; if (e.world?.arena) e.world.arena.visible = false; }; // the club arena's stands and seats too
     // The club hall must stay hidden from the first frame (the bout's intro, a 360° fly-around, runs before the referee's first update,
     // and the world re-shows its arena every frame): while the gym fight lasts the hall and the stand crowd report themselves hidden.
@@ -38,7 +39,7 @@
       const cam = V(), mid = V(); for (const s of st.crowd.sectors) pin(s.group, () => { if (st.gone || !e.camera) return true; view.cast.getWorldPosition(mid); cam.copy(e.camera.position).sub(mid).setY(0); const d = cam.length() || 1; return (s.x * cam.x + s.z * cam.z) / d < .12; }); }
     hide();
     const p = V();
-    view.referee = {
+    view.referee = boxes ? { root: new THREE.Group(), update() { hide(); } } : {
       root: bruno.root, isBruno: true,
       update(time, grip, side, o = {}) {
         hide();

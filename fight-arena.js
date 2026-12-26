@@ -292,6 +292,7 @@
        }
       }else if(gap>1.92){axis=to.divideScalar(gap);stride=Math.min(.34,gap-1.75);}
       else if(gap<1.53&&gap>.01){axis=to.divideScalar(-gap);stride=Math.min(.24,1.70-gap);}
+      else if(this.foeStep){const move=this.foeStep(to);if(move){axis=move.axis;stride=move.stride;}} // the practice round (coach-round.js)
       else if(steps[you]||this.screenWalk){
        const track=positions[you].clone().add(trail).sub(p);
        if(track.length()>.16){stride=Math.min(.31,track.length()-.07);axis=track.normalize();}
@@ -615,6 +616,7 @@
     }
     // GOTR-0098: lined up for the result both stand square to the camera (no bladed stance), so the raised arm goes straight up.
     if(ceremony){options.stance=1-ease;options.presentation={mode:!reveal?'waiting':!m.result.winner?'winner':m.result.winner===actor?'winner':'loser',side:actor==='lion'?'R':'L',raise:!m.result.winner||m.result.winner===actor?raise:0};}
+    this.tunePose?.(actor,options,spec);
     if(corner){metrics[actor]=this.corner.pose(actor,options,m.time);continue;}
     const time=ceremony?m.time:spec.phase*1.22;(this.poseOptions||(this.poseOptions={}))[actor]=options;
     metrics[actor]=coach.update(time,ceremony?(ease<1?'step':'guard'):spec.move,'one_two',options);

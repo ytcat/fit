@@ -701,12 +701,29 @@
     const before = arena.castOpponent || null; arena.castOpponent = c;
     return () => { if (arena.castOpponent === c) arena.castOpponent = before; if (arena.rabbit === c && !arena.castOpponent) { c.root.parent?.remove(c.root); arena.rabbit = null; delete arena.models.rabbit; } };
   }
+  /** What a character wears on the hands for a while: 'mitts' (focus mitts), 'gloves' (his own old boxing gloves), null = as he always is.
+   *  A new body can bring its own: rig.wearHands(kind). */
+  function hands(rig, kind) {
+    if (!rig) return false; if (typeof rig.wearHands === 'function') return rig.wearHands(kind);
+    const st = state(rig), h = st.hands; if (h) { for (const m of h.mitts) window.TrainingGear.dispose(m); for (const [o, v] of h.seen) o.visible = v; for (const [m, c] of h.tint) m.color.copy(c); for (const [g, a] of h.dye) g.setAttribute('color', a); st.hands = null; }
+    if (!kind) return true;
+    const now = st.hands = { mitts: [], seen: [], tint: [], dye: [] }, put = (o, v) => { now.seen.push([o, o.visible]); o.visible = v; };
+    for (const s of ['L', 'R']) {
+      for (const o of [...rig.joints['hand' + s].children]) if (!o.isBone) put(o, kind === 'gloves' && !o.userData.storyPart && !o.userData.paw);
+      if (kind === 'mitts' && window.TrainingGear) { const m = window.TrainingGear.mitt(rig, s); m.position.y += .055; m.scale.multiplyScalar(.86); now.mitts.push(m); } // drawn back on the hand: its rim ends where a fist would
+    }
+    if (kind === 'gloves') for (const s of ['L', 'R']) rig.gloveMeshes[s]?.traverse?.(o => { // worn brown leather; the same shader as every glove, so nothing is compiled in the round
+      const g = o.geometry, a = g?.attributes.color; if (a) { now.dye.push([g, a]); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(a.count * a.itemSize).fill(1), a.itemSize)); }
+      for (const m of [o.material].flat()) if (m?.color && !now.tint.some(t => t[0] === m)) { now.tint.push([m, m.color.clone()]); m.color.copy(lin('#7a4a2b')); }
+    });
+    return true;
+  }
   /** Opens the mouth for speech (0..1). Uses the face acting parts the rig makes on its first update. */
   function talk(rig, amount) { const f = rig.faceActing; if (!f) return; const a = clamp(amount); f.inner.visible = a > .06; f.inner.scale.y = .001 + .016 * a; f.lip.position.y = -.016 * a; }
 
   window.StoryCast = {
     ids: Object.keys(DEFS), names: { bruno: { en: 'Bruno', he: 'ברונו', ru: 'Бруно' }, brick: { en: 'Brick', he: 'בריק', ru: 'Брик' } }, defs: DEFS,
-    rig, asOpponent, outfit, outfitOf, bag, duffel, talk, groom, groomAll, tufts,
+    rig, asOpponent, hands, outfit, outfitOf, bag, duffel, talk, groom, groomAll, tufts,
     get outfits() { return Object.keys(OUTFITS); },
     registerOutfit(name, def) { if (name && name !== 'kit' && def) OUTFITS[name] = def; },
     Parts, seat, dress, bulk, kitParts, bareHands, untangle

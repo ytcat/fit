@@ -167,8 +167,9 @@
    skip.hidden=!(s.phase==='rest'&&m.restSeconds>0&&!s.result);skip.textContent=({en:'Skip',he:'דילוג',ru:'Пропустить'}[app.lang])||'Skip';skip.setAttribute('aria-label',w().skipBreak);skip.title=w().skipBreak;
    hud.hidden=!status;hud.dataset.phase=s.phase;hud.replaceChildren(make('span','fight-hud-phase',status));if(time)hud.append(make('span','fight-hud-sr',' · '),make('span','fight-hud-clock',time));
    if(round)for(const actor of ['lion','rabbit']){const score=make('span','fight-hud-score');score.dataset.corner=actor==='lion'?'red':'blue';score.append(make('span','fight-hud-sr',' · '+labels(view)[actor]+' '),make('span','fight-hud-num',String(s.totals[actor].landed)));hud.append(score);}
-   if(round&&view.distanceMarker?.visible&&view.distanceRead){
-    const mode=view.pressureCue?.()||view.distanceRead.mode,tag=make('span','fight-hud-range',(distanceCopy[app.lang]||distanceCopy.en)[mode]);
+   const lesson=!!view.coachRound,sign=lesson?view.pressureCue():'';
+   if(round&&(lesson?sign:view.distanceMarker?.visible&&view.distanceRead)){
+    const mode=lesson?sign:view.pressureCue?.()||view.distanceRead.mode,tag=make('span','fight-hud-range',(distanceCopy[app.lang]||distanceCopy.en)[mode]);
     tag.dataset.range=mode;tag.dir='auto';hud.append(tag);
    }
    const before=panel.hidden;panel.hidden=!s.result||!!s.finisher?.hold;/* GOTR-0088: the result waits for the Sunday Punch knockout to play out */document.body?.classList?.toggle?.('fight-over',!!s.result);if(before!==panel.hidden)window.dispatchEvent?.(new Event('resize'));if(!s.result){resultOwner=null;return;}

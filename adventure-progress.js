@@ -43,7 +43,7 @@
   M('night_bag',1,'home_gym','training','power','combos',[10,18,26],'The old heavy bag','השק הכבד הישן','Старый тяжёлый мешок'),
   M('bag_drill',1,'home_gym','training','stamina','landed',[15,25,35],'Two-sided bag drill','תרגיל שק משני הצדדים','Мешок с двух сторон'),
   M('fight_prep',1,'home_gym','training','speed','combos',[10,18,26],'Fight preparation','הכנה לקרב','Подготовка к бою'),
-  M('advanced_training',1,'home_gym','training','power','combos',[8,14,20],'Advanced training','אימון מתקדם','Продвинутая тренировка'),
+  M('advanced_training',1,'home_gym','training','power','combos',[8,14,20],'A round with Bruno','סיבוב עם ברונו','Раунд с Бруно'),
   M('morning_prep',1,'home_gym','training','speed','combos',[6,11,17],'Morning warm-up','חימום בוקר','Утренняя разминка'),
   M('curb_footwork',2,'street_fight','training','speed','marks',[5,8,12],'Curb footwork','עבודת רגליים על המדרכה','Работа ног у бордюра'),
   M('rooftop_balloons',2,'street_fight','funny',null,'dodges',[6,9,12],'Rooftop water balloons','בלוני מים מהגג','Водяные шарики с крыши'),

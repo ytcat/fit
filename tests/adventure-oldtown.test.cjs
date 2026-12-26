@@ -82,7 +82,7 @@ for (const lang of ['en', 'he', 'ru']) {
   window.app.lang = lang;
   for (const m of [...town, ...street].filter(x => D[x.id])) {
     const text = OT.goalText(m.id, m.thresholds[2]);
-    if (m.id !== 'clean_gym') assert.ok(text.includes(String(m.thresholds[2])), lang + ' ' + m.id + ' shows the goal number');
+    if (m.id !== 'advanced_training' && m.id !== 'clean_gym') /* the round with Bruno says what to do, not how often */ assert.ok(text.includes(String(m.thresholds[2])), lang + ' ' + m.id + ' shows the goal number');
     if (lang !== 'en') assert.ok(!/[A-Za-z]/.test(G.strip(text)), lang + ' ' + m.id + ' has untranslated Latin text: ' + text);
   }
 }
@@ -117,16 +117,16 @@ for (const m of A.missions.filter(x => x.chapter <= 2)) for (const lang of ['en'
 {
   const SF = require('../adventure/story-flow.js');
   const kinds = Object.fromEntries(SF.all(1).map(s => [s.id, s.boss ? 'boss' : D[s.id].kind]));
-  assert.deepEqual(kinds, { dream_arrival: 'film', dream_gym_talk: 'film', first_brick: 'story_fight', clean_gym: 'scene', night_shadow: 'training', night_bag: 'training', dream_apology: 'film', market_robber: 'story_fight', buy_heavy_bag: 'buy', bag_drill: 'scene', fight_prep: 'training', docks_fight: 'story_fight', advanced_training: 'training', fair_kai: 'film', fair_back_gym: 'film', morning_prep: 'training', brick: 'boss' });
+  assert.deepEqual(kinds, { dream_arrival: 'film', dream_gym_talk: 'film', first_brick: 'story_fight', clean_gym: 'scene', night_shadow: 'training', night_bag: 'training', dream_apology: 'film', market_robber: 'story_fight', buy_heavy_bag: 'buy', bag_drill: 'scene', fight_prep: 'training', docks_fight: 'story_fight', advanced_training: 'coach_round', fair_kai: 'film', fair_back_gym: 'film', morning_prep: 'training', brick: 'boss' });
   assert.equal(D.dream_arrival.scene, 'dream_opening'); assert.equal(D.dream_gym_talk.scene, 'dream_gym_talk'); assert.equal(D.first_brick.after, 'dream_after_brick');
   assert.equal(D.first_brick.any, true, 'a loss vs Brick advances'); assert.ok(!D.market_robber.any && !D.docks_fight.any, 'the street fights must be won');
   // Brick on day one: clearly stronger than any regular partner (power/tempo 0.85-1.15 before the multiplier) and than the rematch boss.
   assert.ok(D.first_brick.foe.power >= 1.35 && D.first_brick.foe.tempo >= 1.15 && D.first_brick.foe.skill >= .1);
   assert.ok(D.first_brick.foe.power > OT.BOSS.brick.power && D.first_brick.foe.tempo > OT.BOSS.brick.tempo);
-  assert.equal(D.docks_fight.venue, 'docks'); assert.equal(D.market_robber.venue, 'street'); assert.equal(D.advanced_training.calls, 'counter');
+  assert.equal(D.docks_fight.venue, 'docks'); assert.equal(D.market_robber.venue, 'street'); assert.equal(D.advanced_training.cast, 'bruno'); assert.equal(D.advanced_training.place, 'gym');
   window.app.engine.player.enabled = true;
-  // coach-called combos (owner 2026-11-22): the four trainings run CallCore drills; the heavy bag's power hits confirm a call's last punch
-  for (const [id, kind] of [['night_shadow', 'shadow'], ['night_bag', 'bag'], ['fight_prep', 'mitts'], ['advanced_training', 'counter']]) { assert.equal(D[id].calls, kind, id + ' is a called-combo drill'); assert.ok(D[id].duration <= 45, id + ' is short'); assert.ok(!D[id].frame, id + ' no longer counts raw presses'); }
+  // coach-called combos (owner 2026-11-22): the trainings run CallCore drills (the practice round with Bruno is coach-round.js); the heavy bag's power hits confirm a call's last punch
+  for (const [id, kind] of [['night_shadow', 'shadow'], ['night_bag', 'bag'], ['fight_prep', 'mitts']]) { assert.equal(D[id].calls, kind, id + ' is a called-combo drill'); assert.ok(D[id].duration <= 45, id + ' is short'); assert.ok(!D[id].frame, id + ' no longer counts raw presses'); }
   {
     const { CallDrill } = require('../adventure/story/call-core.js');
     const caller = new CallDrill('bag'), nb = { caller };

@@ -31,7 +31,7 @@
       bag_drill: L(`${n} hits on the new bag in 40 seconds`, `${n} פגיעות בשק החדש ב-40 שניות`, `${n} ударов по новому мешку за 40 секунд`),
       fight_prep: L(`Mitts: ${n} called combos with ${slip} and Duck`, `כפות: ${n} צירופים שנקראו עם ${slip} והתכופפות`, `Лапы: ${n} названных серий со ${slip} и нырком`),
       morning_prep: window.GymGames?.has('morning_prep') ? L('Run with Bruno through the market', 'רוצים עם ברונו דרך השוק', 'Пробежка с Бруно через рынок') : L(`Morning warm-up: ${n} called combinations`, `חימום בוקר: ${n} צירופים לפי הקריאה`, `Разминка: ${n} серий по команде`),
-      advanced_training: L(`Defend, then counter: ${n} called combos`, `הגנה ואז מכת נגד: ${n} צירופים שנקראו`, `Защита и контратака: ${n} названных серий`),
+      advanced_training: L(`${slip} his punch, then hit back`, `התחמקו מהמכה שלו, ואז החזירו`, `Уклонись от удара и ответь`),
       first_stance: L(`Block ${n} partner punches with your ${guard}`, `חסמו ${n} מכות של בן הזוג עם ${guard}`, `Отбейте ${n} ударов партнёра, держа ${guard}`),
       one_two_mitts: L(`${n} clean ${jab}-${cross} hits on the mitts`, `${n} פגיעות נקיות של ${jab}-${cross} בכפות`, `${n} чистых попаданий ${jab}-${cross} по лапам`),
       bag_power: L(`Reach the power mark ${n} times`, `הגיעו לסימן העוצמה ${n} פעמים`, `Достигните отметки силы ${n} раз`),
@@ -78,7 +78,8 @@
     bag_drill: { kind: 'scene', scene: 'bag_duo' }, // GOTR-0106: the two-sided drill with Mack is a skill game (story-scenes.js bag_duo, trials-core.js DuoTrial)
     fight_prep: { kind: 'training', mode: 'pads', duration: 45, calls: 'mitts' },
     docks_fight: { kind: 'story_fight', venue: 'docks', cast: 'rourke', after: 'dream_docks_after', rounds: 2, roundSeconds: 30, restSeconds: 8, opponent: L('Rourke', 'רורק', 'Рурк'), foe: { power: 1.12, tempo: 1.06, skill: .05 } },
-    advanced_training: { kind: 'training', mode: 'pads', duration: 40, calls: 'counter' },
+    // The practice round with Bruno (adventure/story/coach-round.js): the fight engine, its own rules, stars like a training
+    advanced_training: { kind: 'coach_round', place: 'gym', cast: 'bruno', opponent: L('Bruno', 'ברונו', 'Бруно') },
     fair_kai: { kind: 'film', scene: 'dream_fair_departure' },
     fair_back_gym: { kind: 'film', scene: 'dream_morning_rematch' },
     morning_prep: { kind: 'training', mode: 'pads', duration: 45, calls: 'mitts' },
@@ -1034,7 +1035,7 @@
           if(ready===false && (marketPrelude||bagPrelude||rematchPrelude||d?.kind==='story_fight')) before(ctx,id,{...o,resumeBag:false,walked:true,missingFilm:true});
           else if(ready===false&&id==='night_shadow')before(ctx,id,{...o,walked:true,missingFilm:true});
           else if(ready===false&&id==='advanced_training')before(ctx,id,{...o,walked:true,chapterShown:true,missingFilm:true});
-          else if(d?.kind==='story_fight'||d?.kind==='training'||s.boss) await arenaPaint();
+          else if(['story_fight','training','coach_round'].includes(d?.kind)||s.boss) await arenaPaint();
         });
       }});
     };
@@ -1056,7 +1057,7 @@
     const again = d?.after && SF().doneOf(g, s) && S && (S.sceneIds || []).includes(d.after) ? [[T(L('Watch the scene ▶', 'לצפות בסצנה ◀', 'Смотреть сцену ▶')), () => { rg()?.close?.(); S.play(d.after, { onDone: () => openMap(CH[chapterOfId(id)]?.pin) }); }]] : [];
     // Gym briefings can appear over a still-mounted arena. Their dialog,
     // not the previous arena's pads, owns the input until the briefing closes.
-    const gymPrompt = (['first_brick','clean_gym','bag_drill'].includes(id)||rematchPrelude||(s.chapter===1&&d?.kind==='training')) && !FWalk()?.playing &&
+    const gymPrompt = (['first_brick','clean_gym','bag_drill'].includes(id)||rematchPrelude||(s.chapter===1&&['training','coach_round'].includes(d?.kind))) && !FWalk()?.playing &&
       beatHost() === window.app?.engine?.stage ? id : null;
     const docksPrompt = id==='docks_fight'&&!FWalk()?.playing;
     const marketPrompt = marketPrelude && !sc && !FWalk()?.playing;
@@ -1249,6 +1250,7 @@
     if (d0?.kind === 'talk') { before(ctx, id, o); return; }
     if (d0?.kind === 'buy') { shop(ctx, id); return; }
     if (d0?.kind === 'story_fight') return storyFightStart(ctx, id);
+    if (d0?.kind === 'coach_round') return coachRoundStart(ctx, id);
     if (id === 'clean_gym') return sweepGym(ctx, o);
     // The rebuilt mini-games of Chapter 1 (adventure/gym-games/): same step, same measure, same stars and rewards; without 3D the old step plays.
     if (window.GymGames?.has(id) && !o.flat) { void gymGame(ctx, id, o); return true; }
@@ -1392,7 +1394,17 @@
       if(!currentBout(active))return;
       pendingAfter = false;
       const firstPass = at?.stars > 0 && !snaps[id]?.done;
-      if(firstPass && (id==='fight_prep'||id==='advanced_training') && walkOn()) return;
+      if(active.def.kind==='coach_round'){
+        void coverWhile(async()=>{
+          restoreCast(active);rg()?.close?.();
+          if(firstPass&&walkOn())return;
+          cleanup();run=null;
+          if(firstPass)return returnToStoryCity(active.ctx,()=>afterBeat(id,{...at,inGym:true}));
+          afterBeat(id,{...at,inGym:true});
+        });
+        return;
+      }
+      if(firstPass && id==='fight_prep' && walkOn()) return;
       if(firstPass && id==='morning_prep' && before(gameCtx(),'brick',{walked:true})) return;
       if(firstPass&&id==='night_shadow'&&continueNightGym(id,'night_bag'))return;
       if(firstPass&&id==='night_bag'&&continueNightGym(id,'dream_apology'))return;
@@ -1405,7 +1417,7 @@
       }
       openMap(CH[chapterOfId(id)]?.pin, () => afterBeat(id, at));
     };
-    pendingAfter = true; setTimeout(() => { if(!currentBout(active))return; if (first) { rg()?.close?.(); mark(film); S.play(film, { onDone: res=>{if(!res?.replaced)void coverWhile(go);} }); } else go(); }, first ? 700 : 1600);
+    pendingAfter = true; setTimeout(() => { if(!currentBout(active))return; if (first) { rg()?.close?.(); mark(film); S.play(film, { onDone: res=>{if(!res?.replaced)void coverWhile(go);} }); } else go(); }, first ? 700 : active.def.kind==='coach_round' ? 900 : 1600);
   }
   // AFTER beat: the Coach reacts to the result (fail / 1-2 stars / 3 stars), the step's own line, the stars, level-up, what opened, and Next.
   function afterBeat(id, at = {}) {
@@ -1422,7 +1434,7 @@
         at.coins ? { text: fill(w.paid, { n: at.coins }), cls: 'sf-beat-up' } : null, at.bought ? { text: fill(w.bought, { t: T(window.GameDomain?.gear?.find(x => x.id === DEFS[id].item)?.names) || T(s.title) }), cls: 'sf-beat-up' } : null].filter(Boolean);
     } else {
       lines = [{ who: coach, text: T(SF().react[coach][SF().react3(got)]) }];
-      const own = got > 0 ? said(id, 'outro', fb)[0] : s.boss ? said(id, 'lost')[0] : null; if (own && own.who !== coach) lines.push(own); else if (own) lines[0] = { who: own.who, text: `${lines[0].text} ${own.text}` };
+      const round = DEFS[id]?.kind === 'coach_round', own = got > 0 ? said(id, 'outro', fb)[0] : s.boss || round ? said(id, 'lost')[0] : null; if (round && !got && own) lines = [own]; else if (own && own.who !== coach) lines.push(own); else if (own) lines[0] = { who: own.who, text: `${lines[0].text} ${own.text}` };
       info = [{ text: s.boss ? (got ? w.resultBoss : w.resultLost) : got ? starsText(best) + (best > snap.stars ? '  ' + fill(w.newStars, { n: best - snap.stars }) : '') : w.noStar, cls: 'sf-beat-result' }];
       if (at.coins) info.push({ text: fill(w.wage || w.paid, { n: at.coins }), cls: 'sf-beat-up' }); // a job's wage (GOTR-0099)
     }
@@ -1434,7 +1446,7 @@
     if (got > 0 || (done && !s.boss && !s.event)) {
       if (next) buttons.push([fill(w.next, { t: stepLabel(next) }), () => { const n2 = SF().find(next); if (n2.chapter !== s.chapter) { selectPin?.(SF().chapters[n2.chapter].pin); setTimeout(() => before(ctx, next), 400); } else if(at.inGym&&next==='clean_gym')launch(ctx,next,{walked:true}); else before(ctx, next,at.inGym?{walked:true}:{}); }, true]);
       if (!s.boss && !s.event && best < 3) buttons.push([w.retry, () => before(ctx, id), !next]);
-    } else buttons.push([w.again, () => before(ctx, id), true]);
+    } else buttons.push([w.again, () => DEFS[id]?.kind === 'coach_round' ? void coverWhile(async () => { if (await launch(ctx, id, { walked: true, chapterShown: true }) === false) before(ctx, id, { walked: true, chapterShown: true, missingFilm: true }); }) : before(ctx, id), true]); // his round starts again at once
     if(at.inGym)buttons.push([window.GameMainMenu.optionLabel(),()=>window.GameMainMenu.options(),false,true]);
     else buttons.push([w.back, () => {}]);
     return beat({ kicker: `${fill(w.chapter, { n: s.chapter, c: T(SF().titles[s.chapter]) })} — ${s.side ? w.side : stepLabel(id)}`, lines, info, buttons, inGym:at.inGym, gymPrompt:at.inGym&&['bag_drill','fight_prep','brick'].includes(id)?id:null, firstBrickResult: id === 'first_brick' });
@@ -1730,7 +1742,7 @@
     window.fightUI?.placeAnnouncement?.();
     window.GameModes?.place();
   }
-  function goalStrip(s) {
+  function goalStrip(s, line) {
     const stage = window.app?.engine?.stage || document.body;
     const health = stage.querySelector('#fightHealth');
     const goal = mk('div', 'adv-goal'); goal.id = 'advGoal'; goal.dir = 'ltr'; goal.setAttribute('role', 'status');
@@ -1742,9 +1754,10 @@
     const active=run,dev=devSkipButton(s.id,{allowed:()=>run===active&&!active?.ended&&!active?.fightDone});if(dev){dev.classList.add('sf-dev-live');goal.append(dev);}
     let current = '';
     function refresh() {
-      if (current === lang()) return;
-      current = lang(); goal.lang = current;
-      txt.textContent = `${T(s.title)} · ${goalLine(s).split(': ').slice(1).join(': ')}`;
+      const w = line?.(), key = lang() + (w === undefined ? '' : '|' + (w ? T(w) : ''));
+      if (current === key) return;
+      current = key; goal.lang = lang();
+      txt.textContent = w === undefined ? `${T(s.title)} · ${goalLine(s).split(': ').slice(1).join(': ')}` : w ? T(w) : '';
     }
     refresh();
     // The fight UI creates its health stack before a bout. Keep the normal
@@ -1806,6 +1819,40 @@
     if (entry && d.opponent) entry.opponentName = T(d.opponent);
     if (foe && d.foe) { foe.power *= d.foe.power; foe.tempo *= d.foe.tempo; foe.skill = Math.min(.95, foe.skill + d.foe.skill); } // skill below the cap: a skilled player can still win
     run.ui = goalStrip(s);
+    return true;
+  }
+  // The practice round with Bruno: started like a story fight on the gym floor, counted like a training (combos 8 / 14 / 20).
+  async function coachRoundStart(ctx, id) {
+    const e = window.app.engine, d = DEFS[id], s = SF().find(id), mission = A().missions.find(m => m.id === id);
+    if (!window.CoachRound || !window.StoryCast) { toast(W().noStart, 'bad'); return false; }
+    cleanup(); closeBeat();
+    const r = run = { id, def: d, ctx, profileId: ctx.store.current()?.id, ended: false, mission, value: 0, target: mission.thresholds[2] };
+    hook();
+    try {
+      const ready = await ctx.change({ type: 'venue', venueId: CH[1].venue });
+      if (!currentBout(r)) return;
+      if (!ready) { run = null; return false; }
+    } catch (x) { console.warn('adventure venue', x); if (currentBout(r)) { run = null; return false; } return; }
+    const previousView = e.arena?.fightView;
+    let view = null;
+    try {
+      castBrick(r, d.cast);
+      // Whoever ends it (the last line, Leave, the menu, the test skip): the fight view goes first, then Bruno is the coach again.
+      const back = r.restore; r.restore = () => {
+        try { if (e.arena?.fightView && e.arena.fightView === r.view) window.trainingControls?.chooseTarget?.('none'); } catch (x) { console.warn('adventure', x); }
+        back?.();
+      };
+      ctx.startFight({ preset: 'quick', rounds: 1, roundSeconds: window.CoachRound.TIME.length, restSeconds: 0, place: d.place });
+      view = e.arena?.fightView; if (view === previousView) view = null;
+      if (view && currentBout(r)) {
+        r.view = view; view.storyFight = true; if (view.careerEntry) view.careerEntry.opponentName = T(d.opponent);
+        r.line = null; r.ui = goalStrip(s, () => r.line);
+        r.round = window.CoachRound.attach(view, { hud: r.ui.root.querySelector('.story-fight-guide'), onLine: w => { r.line = w; r.ui?.refresh?.(); },
+          onEnd: rules => { if (currentBout(r) && !r.ended) { r.value = rules.measured; finishRun().catch(x => console.warn('adventure', x)); } } });
+      }
+    } catch (x) { console.warn('adventure', x); view = null; }
+    if (!currentBout(r)) return;
+    if (!view) { removeRunHud(r); restoreCast(r); run = null; toast(W().noStart, 'bad'); return false; }
     return true;
   }
   async function storyFightDone(view) {
@@ -1972,7 +2019,7 @@
   const SHORT = {
     clean_gym: L('Sweep up', 'לטאטא', 'Подмести'), night_shadow: L('The giant', 'הענק', 'Великан'), night_bag: L('Old bag', 'השק הישן', 'Мешок'), bag_drill: L('Bag drill', 'שק כפול', 'Вдвоём'),
     fair_kai: L('Fair', 'יריד', 'Ярмарка'), fair_back_gym: L('Back to the gym','חזרה למכון','Назад в зал'), morning_prep: L('Warm-up','חימום','Разминка'),
-    fight_prep: L('Prep', 'הכנה', 'Подготовка'), advanced_training: L('Advanced', 'מתקדם', 'Мастерство'),
+    fight_prep: L('Prep', 'הכנה', 'Подготовка'), advanced_training: L('With Bruno', 'עם ברונו', 'С Бруно'),
     first_stance: L('Stance', 'עמידה', 'Стойка'), one_two_mitts: L('One-two', 'ימין-שמאל', 'Двойка'), bag_power: L('Power', 'כוח', 'Сила'), roll_under_hook: L('Roll', 'Roll', 'Roll'), rope_rhythm: L('Rope', 'חבל', 'Скакалка'),
     heavy_bag_van: L('New bag', 'שק חדש', 'Мешок'), teach_the_kid: L('Teach kid', 'ללמד', 'Малыш'), morning_sparring: L('Sparring', 'ספארינג', 'Спарринг'), snoring_guard: L('Guard', 'שומר', 'Сторож'),
     curb_footwork: L('Footwork', 'רגליים', 'Шаги'), rooftop_balloons: L('Balloons', 'בלונים', 'Шарики'), whistle_chase: L('Whistle', 'משרוקית', 'Свисток'), kids_skateboard: L('Skateboard', 'סקייט', 'Скейт'), grandma_groceries: L('Grandma', 'סבתא', 'Бабушка'),
