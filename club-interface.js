@@ -60,7 +60,8 @@
   function paint(){
    const t=w(),mode=e.targetMode||'none',fight=mode==='fight',species=e.coach?.species||CoachRoster.preferred();if(window.APP_VERSION)byId('appSubtitle').title=({he:'גרסה ',ru:'Версия '}[app.lang]||'Version ')+APP_VERSION.number+' · '+APP_VERSION.date;
    if(previousMode!==undefined&&previousMode!==mode)selectedCamera(mode==='none'&&!e.viewControls?.yaw?'camFront':'');
-   if(!fight)lastPractice=mode;
+   // Retiring a Fight for Home temporarily selects none; it is not a new training choice.
+   if(!fight&&(mode!=='none'||window.ringfighterGame?.activity!==false))lastPractice=mode;
    body.dataset.scene=fight?'arena':'gym';body.dataset.training=mode;body.dataset.character=species;
    byId('appSubtitle').textContent=t.club;byId('appTitle').textContent='Glory of the Ring';{const status=byId('modelStatusText'),ready={en:'ready to train',he:'מוכן לאימון',ru:'готов к тренировке'};if(status&&e.coach&&/ · (ready to train|מוכן לאימון|готов к тренировке)$/.test(status.textContent))status.textContent=t[species]+' · '+(ready[app.lang]||ready.en);}
    gymNav.innerHTML=icon('gym')+'<span>'+t.gym+'</span>';fightNav.innerHTML=icon('fight')+'<span>'+t.fight+'</span>';gymNav.setAttribute('aria-pressed',String(!fight));fightNav.setAttribute('aria-pressed',String(fight));

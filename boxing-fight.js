@@ -89,6 +89,9 @@
    const actor=this.playerActor,f=this.fighters[actor];
    if(!f||this.phase!=='round'||this.result||f.down||this.time<(f.dazedUntil||0)||f.burst.order||f.burst.run||f.finisher.order||f.action?.finisher||!moves.concat(['guard','slip','roll','step']).includes(command.move))return false;
    if(this.finisherChallenge?.actor===actor&&moves.includes(command.move))return this.acceptFinisherInput(actor,command.move.replace(/^rear_/,''));
+   // A refused tap must not erase a separately accepted buffered combo.
+   // Existing active-combo replacement and legacy fights keep their own rules.
+   if(this.standaloneFinishers&&!this.playerCombo&&f.action&&this.playerQueue.length>=2)return false;
    this.pendingPlayerCombo=null;if(this.playerCombo){this.playerCombo=null;this.playerQueue=[];}
    if(!f.action||command.move==='guard'&&f.action.move==='guard'&&!this.playerQueue.length){this.startPlayerMove(command);return true;}
    if(this.playerQueue.length>=2)return false;this.playerQueue.push({...command});return true;

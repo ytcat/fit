@@ -135,7 +135,13 @@
   select(key){if(!this.data.profiles.some(p=>p.id===key))return false;try{return this.transaction(()=>{this.data.active=key;return true;});}catch{return false;}}
   guest(species){const p=this.data.profiles.find(p=>p.guest);if(p){if(!this.select(p.id))throw Error(this.error);if(species)this.setSpecies(species);return this.current();}let name='Guest',n=1;while(this.data.profiles.some(p=>p.name===name))name='Guest '+(++n);return this.create(name,true,species);}
   species(profile=this.current()){if(!profile)return null;if(fighters.includes(profile.species))return profile.species;const b=profile.boxers||{},lion=b.lion||{},rabbit=b.rabbit||{},ls=lion.sessions||0,rs=rabbit.sessions||0;return rs>ls||rs===ls&&(rabbit.xp||0)>(lion.xp||0)?'rabbit':'lion';}
-  setSpecies(species,profile=this.current()){if(!fighters.includes(species)||!profile)return false;if(profile.species===species)return true;try{return this.transaction(()=>{this.data.profiles.find(p=>p.id===profile.id).species=species;return true;});}catch{return false;}}
+  setSpecies(species,profile=this.current()){
+   // A queued choice can hold a profile from before the atomic refresh.
+   // Compare the latest saved record, not that stale UI reference.
+   const saved=this.data.profiles.find(p=>p.id===profile?.id);
+   if(!fighters.includes(species)||!saved)return false;if(saved.species===species)return true;
+   try{return this.transaction(()=>{this.data.profiles.find(p=>p.id===saved.id).species=species;return true;});}catch{return false;}
+  }
   ratings(species,profile=this.current()){const b=profile?.boxers[species]||blank();return Object.fromEntries(attrs.map(k=>[k,Math.min(99,20+Math.floor(79*Math.sqrt(b.points[k]/(b.points[k]+900))))]));}
   rank(species,profile=this.current()){const xp=profile?.boxers[species]?.xp||0,index=ranks.reduce((best,r,i)=>xp>=r[0]?i:best,0);return {name:ranks[index][1],xp,floor:ranks[index][0],next:ranks[index+1]?.[0]||null};}
   award(event){

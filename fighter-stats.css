@@ -14,3 +14,18 @@
 
 /* Owner: the Level window was cut on phones — keep it inside the screen */
 @media (max-width:520px){.fs-panel{position:fixed;top:calc(env(safe-area-inset-top,0px) + 58px);inset-inline:12px;width:auto;max-width:none}}
+
+/* The compact header's tools ribbon clips overflow through 800px, including
+   the landscape layouts outside the original 520px portrait rule. Escape
+   that clipping just as on phones; keep the panel beside its header tools. */
+@media (min-width:521px) and (max-width:800px){
+ .fs-panel{position:fixed;top:calc(env(safe-area-inset-top,0px) + 58px);inset-inline-start:auto;inset-inline-end:max(12px,env(safe-area-inset-right,0px));width:min(286px,calc(100vw - 24px));max-width:none}
+}
+@media (max-width:800px){
+ /* The header is a z-index:30 stacking context and the stage modes ribbon is
+    z-index:40. An open stats panel belongs above those tools; only lift its
+    header while this existing dropdown is expanded, then restore normal order. */
+ .club-app .club-header:has(#fighterStatsChip[aria-expanded="true"]){z-index:41}
+
+ .fs-panel{box-sizing:border-box;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 58px - max(12px,env(safe-area-inset-bottom,0px)));overflow-y:auto;overscroll-behavior:contain}
+}
