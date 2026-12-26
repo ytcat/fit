@@ -176,12 +176,22 @@
       h.ambient = Math.PI * lum(spec.sky); // upward irradiance the environment's sky carries (the moved share)
       scene.environment = rt ? rt.texture : h.envWas; sync();
     }
+    // A long-lived hall look must not strongly retain materials from a
+    // station/ring that has already released its own WebGL resources.
+    function forgetMaterial(m) {
+      const s = h.saved.get(m); if (!s) return;
+      m.removeEventListener('dispose', s.retire); h.saved.delete(m);
+      if (m.envMap !== s.envMap) { m.envMap = s.envMap; m.needsUpdate = true; }
+      m.envMapIntensity = s.i;
+    }
     function materials() {
       scene.traverse(o => {
         if (!o.isMesh) return;
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
           if (!m || !m.isMeshStandardMaterial || h.saved.has(m)) continue;
-          h.saved.set(m, { envMap: m.envMap, i: m.envMapIntensity });
+          const retire = () => forgetMaterial(m);
+          h.saved.set(m, { envMap: m.envMap, i: m.envMapIntensity, retire });
+          m.addEventListener('dispose', retire);
           if (!(h.isHigh && h.env)) continue;
           let k = family(m) * (m.userData.renderLookScale ?? 1);
           // A material that brought its own small sky (the city models, city-assets.js: a bright gradient, mean upward radiance
@@ -191,7 +201,7 @@
         }
       });
     }
-    function unMaterials() { for (const [m, s] of h.saved) { if (m.envMap !== s.envMap) { m.envMap = s.envMap; m.needsUpdate = true; } m.envMapIntensity = s.i; } h.saved.clear(); }
+    function unMaterials() { for (const m of h.saved.keys()) forgetMaterial(m); }
     // A caller that owns the frame (the engine) calls h.tick() itself; otherwise the scene's hook does (films).
     const before = scene.onBeforeRender, own = Object.prototype.hasOwnProperty.call(scene, 'onBeforeRender');
     h.tick = () => {
