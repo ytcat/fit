@@ -249,7 +249,7 @@ async function seed(rematch){
     fs.writeFileSync(path.join(out,'legacy.json'),JSON.stringify(old,null,2));log(kase,'baseline legacy Adventure-home',old);await p.close();continue;
    }
    if(!rematch){
-    await wait(()=>!!document.querySelector('dialog[open].gym-delivery'));
+    await wait(()=>StoryScenes.playing==='dream_clean_gym');
     const state=await p.evaluate(()=>{
      const g=ringfighterGame.store.game();
      return {title:!!document.querySelector('.first-menu[open]'),street:FreeWalk.playing,map:ringfighterGame.modalTab,
@@ -259,12 +259,14 @@ async function seed(rematch){
     assert.deepEqual(state,{title:false,street:false,map:null,next:'clean_gym',first:'lost',dones:1,wage:0,profile:pre.profile});
     if(mode!=='logic')await p.screenshot({path:path.join(out,kase+'-gym-next.png')});
     assert.equal(await p.locator('.sf-gym-result').count(),0);
-    await wait(()=>!!document.querySelector('dialog[open].gym-delivery'));
+    await wait(()=>StoryScenes.playing==='dream_clean_gym');
     assert.equal(await p.evaluate(()=>ringfighterGame.store.game().adventure.missions.clean_gym??null),null);
     if(cleanHud){
-     const wallet=await p.evaluate(()=>ringfighterGame.store.wallet().coins);
-     await devSkip('clean_gym');
+     // The cleaning is a film with its wage. After it the old drills are checked: they still stand in when a mini-game cannot load.
+     await p.evaluate(()=>{GymGames.off=true;});
+     await p.locator('dialog.dream-scene .dream-skip').tap();
      await wait(()=>StoryScenes.playing==='dream_night_training');
+     const wallet=await p.evaluate(()=>ringfighterGame.store.wallet().coins);
      await p.locator('dialog.dream-scene .dream-skip').tap();
      await wait(()=>AdventureOldTown.run?.id==='night_shadow'&&!!app.engine.career.active);
      await devSkip('night_shadow');
@@ -288,7 +290,7 @@ async function seed(rematch){
      await wait(n=>window.fighterPad.log.slice(n).some(r=>r.control==='jab'&&r.id==='jab'&&r.ok),oldLog,8000);
      if(mode!=='logic')await p.screenshot({path:path.join(out,'old-bag-practice.png')});
     }
-    assert.deepEqual(errors,[]);results.push({kase,...state});log(kase,'stayed in gym; next opened real delivery');await p.close();continue;
+    assert.deepEqual(errors,[]);results.push({kase,...state});log(kase,'stayed in gym; next opened the cleaning film');await p.close();continue;
    }
    if(rematch&&!won){
     const result=p.locator('dialog.sf-gym-clean-hud[data-gym-prompt=brick][open]');
@@ -353,7 +355,7 @@ async function seed(rematch){
     await wait(()=>!!document.querySelector('#sfBeat .sf-beat-main'));
     assert.equal(await p.locator('.game-home[open],.first-menu[open]').count(),0);
     await p.locator('#sfBeat .sf-beat-main').tap();
-    await wait(()=>!!document.querySelector('dialog[open] .gd-board')||!!document.querySelector('dialog[open].gym-delivery'));
+    await wait(()=>StoryScenes.playing==='dream_clean_gym');
     assert.equal(await p.evaluate(()=>ringfighterGame.store.game().adventure.missions.clean_gym??null),null);
    }
    else await p.locator('.sf-quest').waitFor();

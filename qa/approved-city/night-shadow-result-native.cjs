@@ -24,6 +24,8 @@ const {CareerStore}=require('../../career-progress.js'),Adventure=require('../..
   const wait=(fn,arg=null)=>p.waitForFunction(fn,arg,{timeout:120000,polling:150});
   await wait(()=>window.ringfighterGame?.store.current()&&window.app?.engine?.renderer&&window.AdventureOldTown);
   assert.equal(await p.evaluate(()=>Boolean(app.engine.coach)),false,'Home must not load a boxer before Continue');
+  // The old drills still stand in when a mini-game of the first night cannot load: this check plays that way.
+  await p.evaluate(()=>{GymGames.off=true;});
   await p.evaluate(()=>{
    app.engine.renderer.render=()=>{};app.engine.renderer.compile=()=>{};
    window.resultsQA={map:0,events:[]};

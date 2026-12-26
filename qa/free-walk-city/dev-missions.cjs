@@ -37,9 +37,9 @@ try{
  await panel.getByRole('button',{name:'Test on a separate save'}).tap();
  await p.waitForFunction(()=>ringfighterGame.store.current()?.qaSource);
  await p.getByRole("button",{name:/Let.s go/}).tap();
- await p.waitForFunction(()=>document.querySelector('dialog.gym-delivery[open], .gym-delivery[open], .gd-shift[open]')||!!window.GymDelivery?.playing,null,{timeout:90000});
+ await p.waitForFunction(()=>StoryScenes.playing==='dream_clean_gym',null,{timeout:90000});
  assert.equal(await p.evaluate(()=>JSON.stringify(ringfighterGame.store.data.profiles.find(v=>v.id===ringfighterGame.store.current().qaSource))),original);
- await p.locator('dialog.gym-delivery').getByRole('button',{name:'Leave',exact:true}).tap();
+ await p.evaluate(()=>{StoryScenes.stop();for(const d of document.querySelectorAll('dialog[open]'))d.close();});
  // Return using the real control after a new Adventure view if a scene closed the old one.
  await p.evaluate(()=>{ringfighterGame.open('adventure',{onReady:h=>h.select('oldtown')});});
  panel=p.locator('.sf-dev-tools');await panel.waitFor({state:'attached'});
@@ -57,6 +57,8 @@ try{
  await panel.locator('select').selectOption('clean_gym');await panel.getByRole('button',{name:'Mark complete',exact:true}).tap();await panel.getByRole('button',{name:'Confirm completion',exact:true}).tap();
  await p.waitForFunction(()=>AdventureProgress.dreamDone(ringfighterGame.store.game(),'clean_gym'));
  assert.equal(await p.evaluate(()=>ringfighterGame.store.wallet().coins),0);
+ // The old drill still stands in when the first night's mini-game cannot load: this check plays that way.
+ await p.evaluate(()=>{GymGames.off=true;});
  await panel.locator('select').selectOption('night_shadow');await panel.getByRole('button',{name:'Play selected mission'}).tap();
  // The first play opens the night-training film directly. On a repeat play,
  // the real prelude instead offers the normal start control. Do not tap DEV

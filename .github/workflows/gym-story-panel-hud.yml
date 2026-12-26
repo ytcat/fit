@@ -7,8 +7,8 @@ on:
       - 'adventure/oldtown.js'
       - 'adventure/oldtown.css'
       - 'adventure/story-flow.js'
-      - 'qa/gym-delivery/phone.cjs'
-      - 'qa/gym-delivery/stockroom-to-bruno.cjs'
+      - 'qa/gym-sweep/phone.cjs'
+      - 'adventure/story/gym-sweep.js'
       - 'qa/brick-postfight/continuity.cjs'
       - '.github/workflows/gym-story-panel-hud.yml'
 permissions:
@@ -34,8 +34,8 @@ jobs:
       - name: Play the first gym flow with native touches and verify Old Bag starts
         run: |
           GOTR_BRICK_RENDER=software node qa/brick-postfight/continuity.cjs "$RUNNER_TEMP/gym-hud" first-hud
-      - name: Finish the stockroom and both night drills on the same save
-        run: GOTR_GYM_NIGHT_FROM_CARTONS=1 node qa/gym-delivery/phone.cjs
+      - name: Sweep the gym and reach the first night on a fresh save
+        run: node qa/gym-sweep/phone.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

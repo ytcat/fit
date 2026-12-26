@@ -50,17 +50,21 @@ const root=path.resolve(__dirname,'../..'),types={html:'text/html',js:'text/java
   const shot=async name=>{const dir=process.env.GOTR_SKIP_EVIDENCE;if(!dir)return;fs.mkdirSync(dir,{recursive:true});await p.screenshot({path:path.join(dir,name+'.jpg'),type:'jpeg',quality:85,timeout:20000}).catch(()=>{});};
   const skip=(id,within)=>p.locator(within+' [data-dev-skip-mission="'+id+'"]');
   const prompt=p.locator('dialog.sf-dev-skip-dialog[open]');
-  await prefix('clean_gym');await openCurrent('clean_gym');console.error('Stockroom prelude');
-  await p.locator('#sfBeat').getByRole('button',{name:/Let.s go/}).tap();
-  const devBox=skip('clean_gym','dialog.gym-delivery[open]');
-  await devBox.waitFor({state:'visible'});console.error('Actual carton board');await shot('cartons');
-  await devBox.tap();await shot('confirm');await prompt.getByRole('button',{name:'Cancel',exact:true}).tap();
-  assert.ok(await devBox.isVisible());
-  assert.equal(await p.evaluate(()=>AdventureProgress.dreamDone(ringfighterGame.store.game(),'clean_gym')),false);
-  await devBox.tap();await prompt.getByRole('button',{name:'Confirm completion',exact:true}).tap();
-  await p.waitForFunction(()=>AdventureProgress.dreamDone(ringfighterGame.store.game(),'clean_gym')&&!document.querySelector('dialog.gym-delivery[open]'));
-  const afterBoxes=await p.evaluate(()=>({now:StoryFlow.state(ringfighterGame.store.game(),1).current?.id,coins:ringfighterGame.store.wallet().coins,stars:ringfighterGame.store.game().adventure.missions.clean_gym?.stars}));
-  assert.deepEqual(afterBoxes,{now:'night_shadow',coins:0,stars:1});
+  // The cleaning is a film now, so the cancel path is checked on the old bag drill (it stands in when its mini-game cannot load).
+  await p.evaluate(()=>{GymGames.off=true;});
+  await prefix('night_bag');await openCurrent('night_bag');console.error('Old bag prelude');
+  await p.waitForFunction(()=>document.querySelector('#sfBeat .sf-beat-main,dialog[data-gym-prompt=night_bag] .sf-beat-main')||AdventureOldTown.run?.id==='night_bag',null,{timeout:90000});
+  if(!await p.evaluate(()=>AdventureOldTown.run?.id==='night_bag'))await p.locator('.sf-beat-main:visible').first().tap();
+  await p.waitForFunction(()=>AdventureOldTown.run?.id==='night_bag'&&!!app.engine.career.active,null,{timeout:90000});
+  const devBag=skip('night_bag','#advGoal');
+  await devBag.waitFor({state:'visible'});console.error('Actual old bag drill');await shot('old-bag');
+  await devBag.tap();await shot('confirm');await prompt.getByRole('button',{name:'Cancel',exact:true}).tap();
+  assert.ok(await devBag.isVisible());
+  assert.equal(await p.evaluate(()=>AdventureProgress.dreamDone(ringfighterGame.store.game(),'night_bag')),false);
+  await devBag.tap();await prompt.getByRole('button',{name:'Confirm completion',exact:true}).tap();
+  await p.waitForFunction(()=>AdventureProgress.dreamDone(ringfighterGame.store.game(),'night_bag')&&!app.engine.career.active);
+  const afterBag=await p.evaluate(()=>({now:StoryFlow.state(ringfighterGame.store.game(),1).current?.id,coins:ringfighterGame.store.wallet().coins,stars:ringfighterGame.store.game().adventure.missions.night_bag?.stars}));
+  assert.deepEqual(afterBag,{now:'dream_apology',coins:0,stars:1});
   await prefix('advanced_training');await openCurrent('advanced_training');console.error('Advanced prelude');
   await p.waitForFunction(()=>!!StoryScenes.playing||document.querySelector('#sfBeat')||AdventureOldTown.run?.id==='advanced_training',null,{timeout:90000});
   // The ordinary cinematic Skip is distinct; use it just to enter the real drill.
@@ -78,6 +82,6 @@ const root=path.resolve(__dirname,'../..'),types={html:'text/html',js:'text/java
   assert.equal(await prod.p.evaluate(()=>AdventureOldTown.devSkipButton('dream_arrival')),null);
   assert.equal(await prod.p.evaluate(async()=>{const d=ringfighterGame.store;return (await d.actionAsync({type:'adventure-dev-complete',id:'dream_arrival',profile:d.current().id,confirmed:true})).ok;}),false);
   assert.deepEqual(errors,[]);assert.deepEqual(prod.errors,[]);
-  console.log('PASS native phone-sized contextual DEV Skip: actual cartons and advanced exercise, cancel, same save, no cash/history, next objectives, production denied');
+  console.log('PASS native phone-sized contextual DEV Skip: old bag drill and advanced exercise, cancel, same save, no cash/history, next objectives, production denied');
  }finally{await b.close();s.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
