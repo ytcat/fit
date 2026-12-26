@@ -25,7 +25,7 @@
     const cleanHandsPass = id === 'clean_hands' ? A().missions.find(m => m.id === id).thresholds[0] : null;
     const t = {
       // GOTR-0078 "The Dream"
-      clean_gym: L(`Clean at least ${n}% of the gym floor`, `נקו לפחות ${n}% מרצפת האולם`, `Очистите хотя бы ${n}% пола зала`),
+      clean_gym: L('Sweep the gym floor for Bruno', 'טאטאו את רצפת האולם בשביל ברונו', 'Подметите пол зала для Бруно'),
       night_shadow: L(`${shadow}: match ${n} single punches`, `${shadow}: בצעו ${n} מכות בודדות לפי הסימן`, `${shadow}: выполните ${n} одиночных ударов по команде`),
       night_bag: L(`Land ${n} clean single punches on the bag`, `פגעו בשק ${n} פעמים, מכה אחת בכל פעם`, `Нанесите ${n} чистых одиночных ударов по мешку`),
       bag_drill: L(`${n} hits on the new bag in 40 seconds`, `${n} פגיעות בשק החדש ב-40 שניות`, `${n} ударов по новому мешку за 40 секунд`),
@@ -68,7 +68,7 @@
     first_brick: { kind: 'story_fight', place: 'gym', brick: true, any: true, after: 'dream_after_brick', rounds: 1, roundSeconds: 60, restSeconds: 0, opponent: L('Brick', 'בריק', 'Брик'),
       // First spar only: a playable round that leads into a story-authored stoppage.
       foe: { power: 1.4, tempo: 1.18, skill: .1 } },
-    clean_gym: { kind: 'scene', scene: 'clean_gym' }, // GOTR-0099 side job A: delivery in Bruno's Gym; legacy scene remains available
+    clean_gym: { kind: 'scene', scene: 'dream_clean_gym' }, // the first evening: a film (adventure/story/gym-sweep.js), its end or Skip finishes the step
     // Coach-called combos (owner 2026-11-22, adventure/story/call-core.js): the player's real presses must follow the call in order and in time
     night_shadow: { kind: 'training', mode: 'none', duration: 40, calls: 'shadow' },
     night_bag: { kind: 'training', mode: 'heavy', duration: 45, calls: 'bag', after: 'dream_bag_break', imp: (r, h) => { const p = window.PowerMeter?.power(h, 'heavy'); if (playerOn()) r.caller?.bagContact(h, p); } },
@@ -900,7 +900,7 @@
   function resumeFirstBrickGym() {
     const ctx=gameCtx(),g=ctx?.store.game(),outcome=g&&SF()?.firstBrick(g);
     if(!outcome)return false;
-    if(SF().nextAfter(g,'first_brick')==='clean_gym'&&window.GymDelivery){
+    if(SF().nextAfter(g,'first_brick')==='clean_gym'){
       void coverWhile(()=>launch(ctx,'clean_gym',{walked:true}));
       return true;
     }
@@ -910,7 +910,7 @@
     const ctx=gameCtx(),g=ctx?.store.game(),flow=SF();
     if(!g||!flow?.firstBrick(g)||run||FWalk()?.playing||window.StoryScenes?.playing)return false;
     const step=flow.state(g,1)?.current?.id;
-    if(step==='clean_gym'&&window.GymDelivery)return resumeFirstBrickGym();
+    if(step==='clean_gym')return resumeFirstBrickGym();
     const previous={night_shadow:'clean_gym',night_bag:'night_shadow',dream_apology:'night_bag'}[step];
     return !!previous&&!!continueNightGym(previous,step);
   }
@@ -953,6 +953,7 @@
     const d = DEFS[id];
     if (d?.kind === 'film') { launch(ctx, id, o); return true; }
     if (d?.kind === 'buy') { shop(ctx, id); return true; }
+    if (id === 'clean_gym' && !o.missingFilm && !o.lead) { launch(ctx, id, o); return true; } // the picture at once, no text first
     if(id==='docks_fight')void window.RourkeCombatVisual?.prepare();
     const S=window.StoryScenes, marketPrelude=id==='market_robber'&&!SF().doneOf(g,s),
       bagPrelude=id==='bag_drill'&&!SF().doneOf(g,s),
@@ -1248,20 +1249,7 @@
     if (d0?.kind === 'talk') { before(ctx, id, o); return; }
     if (d0?.kind === 'buy') { shop(ctx, id); return; }
     if (d0?.kind === 'story_fight') return storyFightStart(ctx, id);
-    if (id === 'clean_gym' && window.GymDelivery) {
-      const play = (g?.adventure?.missions?.clean_gym?.plays || 0) + 1;
-      const profile=ctx.store.current()?.id;
-      const autoAdvance=!!profile&&SF().state(g,1)?.current?.id===id&&!snaps[id]?.done;
-      window.GymDelivery.open({ lang: lang(), autoAdvance, devSkip:options=>devSkipButton(id,{ctx,...options}), async onSave(pairs) {
-        const saved = await careerAction(ctx.store,{type:'adventure', adventure:'gym-delivery', pairs, play});
-        if (saved.ok) rg()?.apply?.();
-        return saved;
-      }, onDone: res => {
-        if(!res?.replaced&&ctx.store.current()?.id===profile)
-          void coverWhile(()=>sceneDone(id,res,{autoAdvance}));
-      } });
-      return;
-    }
+    if (id === 'clean_gym') return sweepGym(ctx, o);
     // The rebuilt mini-games of Chapter 1 (adventure/gym-games/): same step, same measure, same stars and rewards; without 3D the old step plays.
     if (window.GymGames?.has(id) && !o.flat) { void gymGame(ctx, id, o); return true; }
     if (d0 && d0.kind === 'scene') {
@@ -1292,6 +1280,37 @@
       if(ui?.txt)ui.txt.textContent=x.message;
       setTimeout(()=>{if(currentBout(active)&&active.ended)backToTown();},1800);
     }
+  }
+  // The first evening in the gym: the film, then its one save (full pay, three stars), also after Skip. A step that is already
+  // done only shows the film again: nothing is written and nothing is paid. A failed save keeps him in the gym with "again".
+  function sweepGym(ctx, o = {}) {
+    const id='clean_gym', S=window.StoryScenes, scene=DEFS[id].scene, profile=ctx.store.current()?.id, g=ctx.store.game(), fresh=!SF().doneOf(g,SF().find(id));
+    const here=()=>!!profile&&rg()?.store?.current()?.id===profile;
+    if(!here())return false;
+    const autoAdvance=fresh&&SF().state(g,1)?.current?.id===id;
+    const save=async()=>{
+      if(!here())return;
+      if(!fresh)return afterBeat(id,{stars:starsOf(ctx.store.game(),id),inGym:true});
+      const play=(ctx.store.game()?.adventure?.missions?.[id]?.plays||0)+1;
+      const saved=await careerAction(ctx.store,{type:'adventure',adventure:'gym-delivery',pairs:window.GymDeliveryCore.COUNT,play});
+      if(!here())return;
+      if(!saved.ok){toast(W().err+saved.error,'bad');return sweepRetry(ctx,save);}
+      rg()?.apply?.();stamp();
+      return sceneDone(id,{mission:{stars:saved.stars,pay:saved.pay},saved},{autoAdvance});
+    };
+    const done=res=>{
+      if(res?.replaced||!here())return;
+      // No picture (3D could not start): first his line with a button, then the film once more, and at the latest then the step goes on.
+      if(res?.error&&!o.missingFilm){before(ctx,id,{...o,walked:true,chapterShown:true,missingFilm:true});return;}
+      void coverWhile(save);
+    };
+    if(!S){done({error:'no film player'});return false;}
+    return S.play(scene,{outcome:SF().firstBrick(g)||undefined,onDone:done});
+  }
+  function sweepRetry(ctx, save) {
+    const s=SF().find('clean_gym'), g=ctx.store.game();
+    return beat({ kicker: kickerOf(g,s), title: T(s.title), lines: [], info: [{ text: T(L('Your progress was not saved.','ההתקדמות לא נשמרה.','Прогресс не сохранён.')), cls: 'sf-beat-result' }],
+      buttons: [[T(L('Save again','לשמור שוב','Сохранить ещё раз')), () => void coverWhile(save), true]], mission: 'clean_gym', inGym: true, gymPrompt: 'clean_gym' });
   }
   async function gymGame(ctx, id, o) {
     const profile=ctx.store.current()?.id, e=window.app?.engine, r=await window.GymGames.play(id,{lang:lang(),renderer:e?.renderer,engine:e,sound:ctx.store.current()?.settings?.sound!==false});
@@ -1349,7 +1368,7 @@
     }
     if(id==='clean_gym'){
       // A cancelled/legacy shift never leaves Bruno's gym or races its retry
-      // against an opening city renderer. Only the completed stockroom path
+      // against an opening city renderer. Only the first finished shift
       // above continues automatically.
       return afterBeat(id,{stars:got||0,coins:res?.mission?.pay||0,inGym:true});
     }
@@ -1536,9 +1555,9 @@
     stamp();rg()?.apply?.();return true;
   }
   const DEV_COPY={
-    en:{title:'Development mission tools',back:'Back to the street',hint:'Test missions out of order, or mark them complete. These actions use the selected save.',pick:'Choose a mission',play:'Play selected mission',done:'Mark complete',cancel:'Cancel',confirm:'Confirm completion',ask:'Mark {t} complete in {p}? This can unlock later steps. No coins are awarded.',saved:'Marked complete.',error:'The selected save changed or this mission could not be updated.',pendingGym:'Finish or mark the stockroom shift complete first.',needBrick:'Finish or mark the first Brick bout complete first.',missing:'This mission has no playable implementation.',scratch:'Test on a separate save',scratchName:'Development test save',scratchOn:'You are using a separate test save.',original:'Return to original save.'},
-    he:{title:'כלי בדיקת משימות לפיתוח',back:'חזרה לרחוב',hint:'אפשר לבדוק משימות מחוץ לסדר או לסמן אותן כהושלמו. הפעולות משפיעות על השמירה הנבחרת.',pick:'בחירת משימה',play:'לשחק במשימה שנבחרה',done:'לסמן כהושלמה',cancel:'ביטול',confirm:'לאשר השלמה',ask:'לסמן את {t} כהושלמה בשמירה של {p}? הפעולה עשויה לפתוח שלבים. לא יתווספו מטבעות.',saved:'המשימה סומנה כהושלמה.',error:'השמירה הנבחרת השתנתה או שלא ניתן היה לעדכן את המשימה.',pendingGym:'קודם סיימו את משמרת המחסן או סמנו אותה כהושלמה.',needBrick:'קודם סיימו את הקרב הראשון מול בריק או סמנו אותו כהושלם.',missing:'המשימה עדיין לא זמינה למשחק.',scratch:'לבדוק בשמירת בדיקה נפרדת',scratchName:'שמירת בדיקה לפיתוח',scratchOn:'אתם בשמירת בדיקה נפרדת.',original:'לחזור לשמירה המקורית'},
-    ru:{title:'Инструменты проверки заданий',back:'Вернуться на улицу',hint:'Проверяйте задания вне очереди или отмечайте их пройденными. Действия относятся к выбранному сохранению.',pick:'Выберите задание',play:'Играть в выбранное задание',done:'Отметить пройденным',cancel:'Отмена',confirm:'Подтвердить прохождение',ask:'Отметить «{t}» пройденным в сохранении {p}? Это может открыть следующие этапы. Монеты не начисляются.',saved:'Задание отмечено пройденным.',error:'Выбранное сохранение изменилось или задание не удалось обновить.',pendingGym:'Сначала завершите или отметьте пройденной смену на складе.',needBrick:'Сначала завершите или отметьте пройденным первый бой с Бриком.',missing:'Это задание пока недоступно для игры.',scratch:'Проверить в отдельном сохранении',scratchName:'Тестовое сохранение',scratchOn:'Вы в отдельном тестовом сохранении.',original:'Вернуться к исходному сохранению'}
+    en:{title:'Development mission tools',back:'Back to the street',hint:'Test missions out of order, or mark them complete. These actions use the selected save.',pick:'Choose a mission',play:'Play selected mission',done:'Mark complete',cancel:'Cancel',confirm:'Confirm completion',ask:'Mark {t} complete in {p}? This can unlock later steps. No coins are awarded.',saved:'Marked complete.',error:'The selected save changed or this mission could not be updated.',pendingGym:'Sweep the gym or mark it complete first.',needBrick:'Finish or mark the first Brick bout complete first.',missing:'This mission has no playable implementation.',scratch:'Test on a separate save',scratchName:'Development test save',scratchOn:'You are using a separate test save.',original:'Return to original save.'},
+    he:{title:'כלי בדיקת משימות לפיתוח',back:'חזרה לרחוב',hint:'אפשר לבדוק משימות מחוץ לסדר או לסמן אותן כהושלמו. הפעולות משפיעות על השמירה הנבחרת.',pick:'בחירת משימה',play:'לשחק במשימה שנבחרה',done:'לסמן כהושלמה',cancel:'ביטול',confirm:'לאשר השלמה',ask:'לסמן את {t} כהושלמה בשמירה של {p}? הפעולה עשויה לפתוח שלבים. לא יתווספו מטבעות.',saved:'המשימה סומנה כהושלמה.',error:'השמירה הנבחרת השתנתה או שלא ניתן היה לעדכן את המשימה.',pendingGym:'קודם טאטאו את האולם או סמנו שהמשימה הושלמה.',needBrick:'קודם סיימו את הקרב הראשון מול בריק או סמנו אותו כהושלם.',missing:'המשימה עדיין לא זמינה למשחק.',scratch:'לבדוק בשמירת בדיקה נפרדת',scratchName:'שמירת בדיקה לפיתוח',scratchOn:'אתם בשמירת בדיקה נפרדת.',original:'לחזור לשמירה המקורית'},
+    ru:{title:'Инструменты проверки заданий',back:'Вернуться на улицу',hint:'Проверяйте задания вне очереди или отмечайте их пройденными. Действия относятся к выбранному сохранению.',pick:'Выберите задание',play:'Играть в выбранное задание',done:'Отметить пройденным',cancel:'Отмена',confirm:'Подтвердить прохождение',ask:'Отметить «{t}» пройденным в сохранении {p}? Это может открыть следующие этапы. Монеты не начисляются.',saved:'Задание отмечено пройденным.',error:'Выбранное сохранение изменилось или задание не удалось обновить.',pendingGym:'Сначала подметите зал или отметьте это задание пройденным.',needBrick:'Сначала завершите или отметьте пройденным первый бой с Бриком.',missing:'Это задание пока недоступно для игры.',scratch:'Проверить в отдельном сохранении',scratchName:'Тестовое сохранение',scratchOn:'Вы в отдельном тестовом сохранении.',original:'Вернуться к исходному сохранению'}
   };
   // The DEV UI uses the same gated transaction as the mission-tools panel.
   // The active scene is retired only after the selected profile saves the skip;
@@ -1816,7 +1835,7 @@
       if(!currentBout(r))return;
       if (firstBrick) {
         const g=ctx.store.game();
-        if (at.ok && !film?.error && film?.id==='dream_after_brick' && window.GymDelivery &&
+        if (at.ok && !film?.error && film?.id==='dream_after_brick' &&
             SF().nextAfter(g,'first_brick')==='clean_gym') {
           cleanup(); run=null; pendingAfter=false;
           return launch(ctx,'clean_gym',{walked:true});
@@ -1951,7 +1970,7 @@
   const stamp = () => { lsSet('gotr.adv.last', String(Date.now())); };
   // Short tile labels (at most 10 characters); the full title is in the detail. Boxing terms stay English.
   const SHORT = {
-    clean_gym: L('Delivery', 'משלוח', 'Доставка'), night_shadow: L('The giant', 'הענק', 'Великан'), night_bag: L('Old bag', 'השק הישן', 'Мешок'), bag_drill: L('Bag drill', 'שק כפול', 'Вдвоём'),
+    clean_gym: L('Sweep up', 'לטאטא', 'Подмести'), night_shadow: L('The giant', 'הענק', 'Великан'), night_bag: L('Old bag', 'השק הישן', 'Мешок'), bag_drill: L('Bag drill', 'שק כפול', 'Вдвоём'),
     fair_kai: L('Fair', 'יריד', 'Ярмарка'), fair_back_gym: L('Back to the gym','חזרה למכון','Назад в зал'), morning_prep: L('Warm-up','חימום','Разминка'),
     fight_prep: L('Prep', 'הכנה', 'Подготовка'), advanced_training: L('Advanced', 'מתקדם', 'Мастерство'),
     first_stance: L('Stance', 'עמידה', 'Стойка'), one_two_mitts: L('One-two', 'ימין-שמאל', 'Двойка'), bag_power: L('Power', 'כוח', 'Сила'), roll_under_hook: L('Roll', 'Roll', 'Roll'), rope_rhythm: L('Rope', 'חבל', 'Скакалка'),

@@ -152,7 +152,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
     const run = { id, closed: false, t: 0, clock: 0, ack: -1, waiting: false, shot: 0, lineIndex: -1, phase: 'load', mapT: 0, bought: !!opts.owned, buying: false };
     current = run;
     let life = null, proxies = [], castWas = [], shadowWas = null, hi = false, perf = { n: 0, dts: [] }, rlook = null, lookPerf = { n: 0, dts: [] }, sunDir = null;
-    let overnightStage = null;
+    let overnightStage = null, sweep = null;
     let finale = null, scenic = null, set = null, scene = null, camera = null, borrowed = [], rigs = {}, stageMove = null, oldFit = null, blobs = [], floorBag = null, map = null, mapScene = null, mapCam = null, lineKey = '', lineAt = 0, ended = false, props = null, gymBagBase = null;
     let ottoVisual = null, ottoWasDrawn = false, ratioWas = null;
     let rourkeVisual = null;
@@ -254,6 +254,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       try { map?.dispose(); } catch { /* already gone */ } map = null; mapScene = null;
       try { rlook?.dispose(); } catch (x) { console.warn('render look', x); } rlook = null;
       overnightStage?.dispose(); overnightStage = null;
+      sweep?.dispose(); sweep = null;
       set?.dispose(); set = null;
       if (ratioWas) { e.renderer.setPixelRatio(ratioWas); ratioWas = null; }
       if (stageMove) { stageMove.placeholder.replaceWith(stageMove.stage); stageMove.stage.classList.remove('game-preview-live', 'story-live'); stageMove.stage.style.pointerEvents = stageMove.pe; stageMove = null; window.dispatchEvent(new Event('resize')); }
@@ -391,6 +392,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       if (scene0.set === 'dream_gym') tuneInterior(scene0.evening); else if (set.objects.tune) set.objects.tune(scene, set); else if (scene.fog) { scene.fog.near = 34; scene.fog.far = 210; } // the towers
       set.objects.crowdCheer?.(scene0.outcome === 'win' ? 1.3 : scene0.outcome === 'loss' ? .12 : .45); // the Docks crew: a win roars, a loss goes quiet down the street stay readable through the haze
       overnightStage = window.OvernightSets?.mount(scene0, set);
+      sweep = window.GymSweep?.mount(scene0, set); // the broom, the stairs and the lamps of the first evening (gym-sweep.js)
       for (const [key, a] of Object.entries(scene0.actors)) {
         if (a.rig === 'docks_stranger') { scenic = window.DocksSets?.stranger?.(scene, key); continue; }
         const c = a.rig === 'fighter' ? e.coach : Cast().rig(a.rig, e); if (!c) throw Error('rig ' + a.rig);
@@ -543,7 +545,7 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
       let ottoState = null;
       finale?.before?.(run.t);
       for (const [k, a] of Object.entries(s.actors)) {
-        const c = rigs[k]; if (!c) continue; c.root.visible = a.act !== 'off'; if (!c.root.visible) continue;
+        const c = rigs[k]; if (!c) continue; sweep?.place(k, a, run.t); c.root.visible = a.act !== 'off'; if (!c.root.visible) continue;
         if (filmSurfaceActors.has(c)) {
           c.castReach = null; c.castProp = shown(scene0.actors[k]?.keys, run.t);
           c.filmMove = typeof a.act === 'string' && a.act.startsWith('move:') ? { name: a.act.slice(5), t: a.actT, at: moveAt(scene0.moveAt?.[a.act], a.actT, k) } : a.act === 'jacketoff' && k === 'fang' ? window.MarketCore?.jacketMove?.(a.actT) || null : null; // recorded movements (fang-model.js)
@@ -618,12 +620,15 @@ d.tabIndex = -1; try { d.showModal(); } catch { d.setAttribute('open', ''); } d.
             const w = .022 * Math.sin(run.clock * .87) + .010 * Math.cos(run.clock * 1.37);
             state.shift = w; state.hipYaw = -w * .62; state.twist = w * .85;
           }
+          sweep?.state(k, c, state, run.t);
           Pose().civil(c, state);
+          sweep?.after(k, c, run.t, dt);
           if (k === 'otto' && ottoVisual) ottoState = state;
         }
       }
       // props, bag
       props?.frame(run.t, dt);
+      sweep?.frame(run.t);
       finale?.frame?.(run.t,dt);
       const o = set.objects;
       if (gymBagBase) {

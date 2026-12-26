@@ -301,7 +301,7 @@
       city: CITY_OPENING
     },
 
-    // Leaves the busy delivery shift behind; the same gym is now empty and lit for night. A few tired punches, he closes his eyes, and the giant's dream begins.
+    // After the sweeping (gym-sweep.js) the same gym is empty and lit for night. A few tired punches, he closes his eyes, and the giant's dream begins.
     dream_night_training: {
       set:'dream_gym', place:'gym', duration:7.8, chapter:1, evening:true, plant:true,
       outfit:{fighter:'kit'},
@@ -453,7 +453,7 @@
         { t: 12.2, who: 'bruno', hold: true, text: L("Then here's the deal. No pay.", 'אז הנה העסקה. בלי משכורת.', 'Тогда уговор такой. Без зарплаты.') },
         { t: 16.2, who: 'bruno', hold: true, text: L('There’s a bed in the back. I need a hand at the gym. If you stay, I’ll train you.', 'יש מיטה מאחורה. אני צריך יד במכון. אם אתה נשאר, אני מאמן אותך.', 'В подсобке есть койка. Нужна помощь по залу. Останешься — буду тебя тренировать.') },
         { t: 20.2, who: 'fighter', hold: true, text: L('Deal! When do we start?', 'סגרנו! מתי מתחילים?', 'Договорились! Когда начинаем?') },
-        { t: 22.4, who: 'bruno', hold: true, text: L("You just did. First job: the delivery boxes.", 'כבר התחלת. דבר ראשון, הקרטונים של המשלוח.', 'Уже начали. Первое дело — коробки с поставкой.') }
+        { t: 22.4, who: 'bruno', hold: true, text: L('You just did. First job: the floor.', 'כבר התחלת. דבר ראשון, הרצפה.', 'Уже начали. Первое дело — пол.') }
       ] : [
         { t: 4.2, who: 'bruno', hold: true, text: L('You lost, but I saw a spark in there.', 'הפסדת, אבל ראיתי בך ניצוץ.', 'Ты проиграл, но я увидел в тебе искру.') },
         { t: 8.2, who: 'fighter', hold: true, text: L('Does that mean you’ll train me?', 'אז תסכים לאמן אותי?', 'Значит, будете меня тренировать?') },
@@ -461,7 +461,7 @@
         { t: 16.2, who: 'fighter', hold: true, text: L('I only got here today. I still need to find a place to stay.', 'רק הגעתי היום. אני עוד צריך למצוא איפה לישון.', 'Я только сегодня приехал. Мне ещё надо найти, где остановиться.') },
         { t: 20.2, who: 'bruno', hold: true, text: L('You look like someone in that old photo. Never mind. There’s a bed. Help me here and you can stay here.', 'אתה מזכיר לי מישהו מהתצלום הישן. לא משנה. יש מיטה מאחורה. תעזור במכון ותוכל להישאר.', 'Ты напоминаешь мне кого-то со старого фото. Неважно. Есть койка. Помогай по залу и оставайся.') },
         { t: 22.4, who: 'fighter', hold: true, text: L('Deal. What do you need me to do first?', 'סגור. במה מתחילים?', 'Договорились. С чего начнём?') },
-        { t: 24.6, who: 'bruno', hold: true, text: L('Start with the delivery boxes.', 'תתחיל מהקרטונים של המשלוח.', 'Начни с коробок с поставкой.') }
+        { t: 24.6, who: 'bruno', hold: true, text: L('Start with the floor.', 'תתחיל מהרצפה.', 'Начни с пола.') }
       ]
     };
   }

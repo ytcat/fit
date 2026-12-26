@@ -113,17 +113,15 @@ function shift(g, goal = 101, rinseAt = .55, gap = .25) {
   const forged = JSON.stringify(raw).replace('"coins":15,"xp":0,"rule":"job-pay-v1"', '"coins":500,"xp":0,"rule":"job-pay-v1"'); assert.notEqual(forged, JSON.stringify(raw));
   const d2 = mem(); for (const [k, v] of disk.values) d2.setItem(k, k === key ? forged : v); assert.notEqual(new CareerStore(d2).wallet().coins, 500, 'a forged wage does not load');
 }
-// ---- after Brick, current carton delivery and legacy mop cover the same stage without changing old saves
+// ---- after Brick comes the sweeping film (tests/gym-sweep.test.cjs); this mop game stays as an old scene outside the story
 {
-  const ot = fs.readFileSync('adventure/oldtown.js', 'utf8'); assert.match(ot, /clean_gym: \{ kind: 'scene', scene: 'clean_gym' \}/);
+  const ot = fs.readFileSync('adventure/oldtown.js', 'utf8'); assert.match(ot, /clean_gym: \{ kind: 'scene', scene: 'dream_clean_gym' \}/);
   const s = SF.find('clean_gym'); assert.equal(s.side, undefined); assert.equal(SF.unlocks('first_brick').next, 'clean_gym'); assert.equal(s.stand, undefined, 'no stand-in any more');
   for (const k of ['job', 'job_0', 'job_1', 'job_2', 'job_3']) { const l = ST.lines.clean_gym[k][0]; assert.equal(l.who, 'fighter', k + ': alone at night'); for (const lang of ['en', 'he', 'ru']) assert.ok(l.text[lang] && l.text[lang].length < 80, k + ' ' + lang); }
   assert.equal(ST.lines.clean_gym.intro[0].who, 'bruno');
-  assert.match(ST.lines.clean_gym.intro[0].text.en, /matching gear in those cartons/);
-  assert.match(ST.lines.clean_gym.outro[0].text.en, /on the shelf/);
-  assert.match(ot, /id === 'clean_gym' && window\.GymDelivery/);
-  assert.match(ot, /window\.GymDelivery\.open/);
-  assert.match(ot, /S\.play\(d0\.scene/, 'the old 3D scene remains as a fallback');
+  assert.match(ST.lines.clean_gym.intro[0].text.en, /Bed’s free\. The floor isn’t\./);
+  assert.match(ST.lines.clean_gym.outro[0].text.en, /leave that bag alone/);
+  assert.doesNotMatch(ot, /window\.GymDelivery\b/, 'the carton game is out of the story');
   const g = { adventure: A.fresh() }; A.recordMission(g, 'clean_gym', { marks: 25 }, true); assert.equal(SF.doneOf(g, s), true, 'one star finishes the required shift');
   const html = fs.readFileSync('index.html', 'utf8'); assert.ok(html.indexOf('adventure/story/mop-core.js') > html.indexOf('adventure/story/trials-core.js') && html.indexOf('adventure/story/mop-game.js') > html.indexOf('adventure/story/story-scenes.js'), 'load order');
   const man = fs.readFileSync('offline-manifest.json', 'utf8'); assert.ok(man.includes('mop-core.js') && man.includes('mop-game.js'), 'offline manifest');
@@ -177,10 +175,6 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
     await p.waitForFunction(() => window.app?.engine?.coach?.anatomy, null, {timeout:120000});
     await p.evaluate(() => {
       StoryScenes?.stop(); ringfighterGame.close();
-      if (!window.GymDelivery?.open) throw Error('The normal carton delivery module did not load');
-      // Only this legacy browser case models a missing delivery module. The normal
-      // story path and full carton/wage flow are covered by qa/gym-delivery/phone.cjs.
-      window.GymDelivery = undefined;
     });
     const begin = async (afterBrick = false) => {
       const gate = await p.evaluate(async afterBrick => {
@@ -200,15 +194,14 @@ const server = http.createServer((q, r) => { let f = path.normalize(path.join(RO
           AdventureOldTown.afterBeat('first_brick', { ok: true, won: false });
           return { selected, forced, devSkip };
         }
-        AdventureOldTown.start(cx, 'clean_gym');
+        StoryScenes.play('clean_gym'); // the old mop scene is no longer a story step: opened directly
       }, afterBrick);
       const next = p.locator('#sfBeat .sf-beat-main');
       if (afterBrick) {
         assert.deepEqual(gate, { selected: 'clean_gym', forced: false, devSkip: false });
-        assert.match(await p.locator('#sfBeat').innerText(), /Sort the gym delivery/i);
-        await next.tap();
+        assert.match(await p.locator('#sfBeat').innerText(), /Sweep up|Sweep the gym/i);
+        await p.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); document.getElementById('sfBeat')?.remove(); StoryScenes.play('clean_gym'); });
       }
-      if (await next.count()) await next.tap();
       await wait(() => StoryScenes.debug?.sim && StoryScenes.debug.projectFloor && app.engine.fightIQDemo === StoryScenes.debug && StoryScenes.stats()?.calls);
     };
     const state = () => p.evaluate(() => ({ marks: StoryScenes.debug?.sim?.marks, progress: document.querySelector('.story-mop-bar')?.getAttribute('aria-valuenow'), coins: GameDomain.wallet(ringfighterGame.store.game()).coins, wages: ringfighterGame.store.game().ledger.filter(t => t.rule === 'job-pay-v1').length }));

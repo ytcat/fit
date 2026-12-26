@@ -22,7 +22,7 @@ assert.equal(C.variant('dream_after_brick').outcome, 'loss', 'the loss is the de
   const expected=[
     ['bruno',/lost.*spark/i], ['fighter',/train me/i], ['bruno',/give it a few days/i],
     ['fighter',/got here today.*place to stay/i], ['bruno',/bed.*help me.*stay here/i],
-    ['fighter',/deal/i], ['bruno',/delivery boxes/i]
+    ['fighter',/deal/i], ['bruno',/floor/i]
   ];
   assert.equal(loss.length,expected.length);
   loss.forEach((l,i)=>{

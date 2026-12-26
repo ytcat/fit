@@ -146,7 +146,7 @@
   if(a.type==='adventure-dev-complete'){
    if(!freeMode()||!adventureRules||!p||a.profile!==p.id||a.confirmed!==true)fail('Development completion is unavailable.');
    const id=a.id,m=adventureRules.missions.find(x=>x.id===id),b=adventureRules.bosses.find(x=>x.id===id);
-   if(adventureRules.blockedByGymShift(g,id))fail('Finish the stockroom shift first.');
+   if(adventureRules.blockedByGymShift(g,id))fail('Sweep the gym first.');
    if(id==='clean_gym'&&!adventureRules.dreamDone(g,'first_brick'))fail('Complete the first bout first.');
    if(adventureRules.dreamDone(g,id)||adventureRules.bossWon(g,id))return {id,already:true};
    if(b)return {id,...adventureRules.recordBoss(g,id,true,true)};
@@ -158,11 +158,12 @@
    }
    fail('Unknown development mission.');
   }
+  // The first evening's work in Bruno's gym (step clean_gym, film dream_clean_gym). The action keeps the name and proof of its first form, so saves and queued actions stay valid.
   if(a.type==='adventure'&&a.adventure==='gym-delivery'){
    if(!adventureRules?.dreamDone?.(g,'first_brick'))fail('Complete the first bout first.');
-   if(a.pairs!==delivery.COUNT||!Number.isInteger(a.play)||a.play<1||a.play>1e6)fail('Finish matching all delivery pairs first.');
+   if(a.pairs!==delivery.COUNT||!Number.isInteger(a.play)||a.play<1||a.play>1e6)fail('Finish sweeping the gym first.');
    const previous=g.adventure?.missions?.clean_gym?.plays||0;
-   if(a.play!==previous+1)fail('This delivery result was already recorded or is no longer current.');
+   if(a.play!==previous+1)fail('This shift was already recorded or is no longer current.');
    const result=adventureRules.recordMission(g,'clean_gym',{marks:100},freeMode());
    const wage=action(g,{type:'job',jobId:'clean_gym',stars:result.stars},p);
    return {...result,pay:wage.coins,transactionId:wage.transactionId};
