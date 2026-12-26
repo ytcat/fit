@@ -368,7 +368,7 @@
     const R = run; if (!R?.town || !R.rig) return false;
     if (!body) { dropLion(R); return true; }
     if (!window.LionGait) return false;
-    const gait = await window.LionGait.create({ lion: body, T: THREE, ground: (x, z) => R.town.grid.height(x, z), onStep: side => R.footstep?.(side) });
+    const gait = await window.LionGait.create({ lion: body, T: THREE, ground: (x, z) => R.town.grid.height(x, z), free: (x, z) => R.town.grid.allowed(x, z) && !R.town.blocked(x, z), onStep: side => R.footstep?.(side) });
     if (run !== R || R.closed) { gait.dispose(); return false; }
     dropLion(R); R.lionHidden = []; R.rig.root.traverse(o => { if (o.isMesh && o.visible) { o.visible = false; R.lionHidden.push(o); } });
     R.gait = gait; R.touchPace = R.pace = null; gait.reset(R.s.x, R.s.z, R.turn, R.groundY); R.town.scene.add(body.root); return true;

@@ -20,8 +20,8 @@ Branch `review/chapter1-city`, from main 2.22.67. Not released; the version numb
 Pictures at phone size, the walk and city tests and the performance rig. Not checked on a real iPhone.
 
 ## The new lion's walk
-- `adventure/free-walk/lion-gait.js`: drives a `LionBody` in the city: stand, start, walk, brisk walk, run, stop, turns, turning on the spot. Standing feet are fixed in the world. All speeds of the new lion are in `LionGait.SPEED` (walk 1.55 m/s, run 3.6 m/s, before 3.40 and 7.10).
+- `adventure/free-walk/lion-gait.js`: a thin adapter. The lion's own driver `lion.stride` (package 1.6 or newer) decides start, walk, run, turn, stop and feet; the city gives the joystick's wish and says where he really got to. The adapter adds: walls and cars (he slows down before them, goes along them or stands), the height of the stone under each foot, doors, and giving him to a talk clip and back. No second smoothing. Speeds are in `LionGait.SPEED` (walk 1.35 m/s, run 4.0 m/s; the old lion 3.40 and 7.10).
 - `FreeWalk.wearLion(body)` puts him in the old lion's place until the walk closes; without that call nothing changes, the old lion keeps his numbers.
-- Slower ways with him: a hedge maze route of 92 m takes 60 s walking (limit 90 s), the docks are 1:45 min from the gym at a run. To be decided before he goes in: a faster run clip, or the maze limit.
+- Slower ways with him: a hedge maze route of 92 m takes about 68 s walking (limit 90 s); the docks are about 1:35 min from the gym at a run. To be decided before he goes in.
 - The carried bag still hangs on the old rig.
 - Test: `tests/lion-gait.test.cjs`; `GOTR_LION_PACKAGE=<folder>` runs it on a lion package.
