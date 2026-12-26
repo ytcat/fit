@@ -311,6 +311,7 @@
     const K = R.keys, lr = (K.has('ArrowRight') || K.has('KeyD') ? 1 : 0) - (K.has('ArrowLeft') || K.has('KeyA') ? 1 : 0), ud = (K.has('ArrowUp') || K.has('KeyW') ? 1 : 0) - (K.has('ArrowDown') || K.has('KeyS') ? 1 : 0);
     const keys = !!(lr || ud), h = keys ? lr : R.analog[0], v = keys ? ud : R.analog[1];
     const brisk = (!keys&&R.autoRun) || R.runOn || K.has('ShiftLeft') || K.has('ShiftRight');
+    if (R.gait) return { h, v, keys, speed: brisk ? window.LionGait.SPEED.run : window.LionGait.SPEED.walk }; // the new lion: speeds of his own clips
     return { h, v, keys, speed: Core().SPEED * (brisk ? 3.2 : 1.53) };
   }
 
@@ -347,6 +348,34 @@
     s.v += Math.max(-(active?26:54) * dt, Math.min(14 * dt, want - s.v));
     if (s.v <= 1e-4) { if (!active) R.touchPace = null; return [0, 0]; }
     return [s.x * s.v, s.z * s.v];
+  }
+
+  // The new lion turns and changes speed like a body with weight. The held stick
+  // decides whether a wall may be skimmed, exactly as fingerPace does it.
+  function gaitPace(R, I, vx, vz, touchHeld, dt) {
+    const v = R.gait.pace(dt, { x: vx, z: vz }), touch = !I.keys && (touchHeld || R.touchPace);
+    R.pace = null;
+    if (!touch || (!touchHeld && !v.x && !v.z)) R.touchPace = null;
+    else {
+      const s = R.touchPace || (R.touchPace = { v: 0, x: 0, z: 0, steer: '' }); s.v = Math.hypot(v.x, v.z);
+      s.x = Math.sin(R.gait.heading); s.z = Math.cos(R.gait.heading);
+      if (touchHeld) s.steer = I.h === 0 ? 'straight' : I.v === 0 ? 'lateral' : 'edge';
+    }
+    return [v.x, v.z];
+  }
+  /** The new lion (LionBody) walks in place of the old one until the walk closes, or until wearLion(null). */
+  async function wearLion(body) {
+    const R = run; if (!R?.town || !R.rig) return false;
+    if (!body) { dropLion(R); return true; }
+    if (!window.LionGait) return false;
+    const gait = await window.LionGait.create({ lion: body, T: THREE, ground: (x, z) => R.town.grid.height(x, z), onStep: side => R.footstep?.(side) });
+    if (run !== R || R.closed) { gait.dispose(); return false; }
+    dropLion(R); R.lionHidden = []; R.rig.root.traverse(o => { if (o.isMesh && o.visible) { o.visible = false; R.lionHidden.push(o); } });
+    R.gait = gait; R.touchPace = R.pace = null; gait.reset(R.s.x, R.s.z, R.turn, R.groundY); R.town.scene.add(body.root); return true;
+  }
+  function dropLion(R) {
+    if (!R.gait) return; const g = R.gait; R.gait = null; g.dispose(); g.lion.root.parent?.remove(g.lion.root);
+    for (const o of R.lionHidden || []) o.visible = true; R.lionHidden = null;
   }
 
   const contextLost = renderer => renderer?.getContext?.()?.isContextLost?.() === true;
@@ -1436,7 +1465,7 @@
     R.camD = easy || R.camD === undefined ? limit : Math.min(limit, eased);
     const D = R.camD;
     if (streetWalk && !easy && !R.manualLook && !R.manualOrbit && !R.manualPitch &&
-        R.motion?.weight > .01 && R.town.gymCameraShell?.near(x,z,D+1)) {
+        (R.gait ? R.gait.moving : R.motion?.weight) > .01 && R.town.gymCameraShell?.near(x,z,D+1)) {
       // The original height probe tracks the camera body, not the current
       // walking pose. Near Bruno, check the opaque shop geometry against
       // the posed upper body before accepting the automatic follow angle.
@@ -1446,7 +1475,7 @@
         gym?.traverseVisible(o=>{if(o.isMesh&&o.geometry?.attributes.position&&!o.material.transparent&&!o.isInstancedMesh)meshes.push(o);});
         q=R.posedStreetClearance={meshes,head:new THREE.Vector3(),chest:new THREE.Vector3(),dir:new THREE.Vector3(),eye:new THREE.Vector3(),ray:new THREE.Raycaster(),hits:[]};
       }
-      const head=R.rig.joints.head, chest=R.rig.joints.chest;
+      const head=R.gait?R.gait.lion.bone.Head:R.rig.joints.head, chest=R.gait?R.gait.lion.bone.Chest:R.rig.joints.chest;
       if (q.meshes.length && head && chest) {
         head.getWorldPosition(q.head);chest.getWorldPosition(q.chest);
         const screenBlocked=p=>{
@@ -1676,7 +1705,9 @@
       // A cardinal drag must not slide in a visibly different direction when a solid rejects one world component.
       // Diagonal gestures and desktop input can still follow an edge.
       let steer = '';
-      if (!I.keys && (touchHeld || R.touchPace)) {
+      if (R.gait) {
+        [vx, vz] = gaitPace(R, I, vx, vz, touchHeld, dt); if (R.touchPace) steer = R.touchPace.steer;
+      } else if (!I.keys && (touchHeld || R.touchPace)) {
         R.pace = null;
         [vx, vz] = fingerPace(R, vx, vz, touchHeld, dt, Math.min(1, Math.hypot(I.h, I.v)), !manual);
         if (touchHeld && R.touchPace) R.touchPace.steer = I.h === 0 ? 'straight' : I.v === 0 ? 'lateral' : 'edge';
@@ -1715,10 +1746,11 @@
       const floor = town.grid.height(R.s.x, R.s.z), u = 1 - Math.exp(-dt * 12);
       R.groundY += (floor - R.groundY) * u;
       R.turn += Math.atan2(Math.sin(R.s.ry - R.turn), Math.cos(R.s.ry - R.turn)) * (1 - Math.exp(-dt * 10));
+      if (R.gait) { R.gait.place(dt, { x: R.s.x, y: R.groundY, z: R.s.z, jump: R.s.ry }); R.s.ry = R.turn = R.gait.heading; }
       const c = R.rig; c.root.position.set(R.s.x, R.groundY, R.s.z); c.root.rotation.set(0, R.turn, 0);
       // The camera and controls keep their existing turn response. At a
       // sprint the body must follow the curved travel path before touchdown.
-      if (R.motion) {
+      if (R.motion && !R.gait) {
         const m = R.motion;
         const speed = Math.hypot(R.camVX,R.camVZ);
         const follow = Math.min(1,Math.max(0,(speed-2)/2));
@@ -1731,7 +1763,8 @@
       R.walkAmt = (R.walkAmt || 0) + ((R.s.walking ? 1 : 0) - (R.walkAmt || 0)) * (1 - Math.exp(-dt * 8));
       // The street duffel is supported by its skinned crossbody strap; both arms use the normal gait.
       // Otto's heavy bag still uses its explicit grip target and cinematics retain authored hand poses.
-      if (pose) paintWalkerPose(R, dt);
+      if (pose && R.gait) { R.gait.lion.update(dt); R.props?.frame(100, dt); }
+      else if (pose) paintWalkerPose(R, dt);
       R.blob.position.set(R.s.x, R.groundY + .03, R.s.z);
       if (R.ringMesh) { const k = .5 + .5 * Math.sin(R.poseT * 4); R.ringMesh.material.opacity = .55 + .4 * k; R.ringMesh.scale.setScalar(1 + .08 * k); }
       place(false, dt);
@@ -2082,6 +2115,7 @@
       clearTimeout(R.routeHelpTimer);R.cityMap?.close();R.cityMap=null;
       R.unlisten?.(); e.renderer.domElement.removeEventListener('webglcontextlost', R.onLost);
       e.renderer.domElement.removeEventListener('webglcontextrestored', R.onRestored);
+      if (R.gait) dropLion(R);
       dropCarry(R);
       if (c) {
         for (const [cloth, receive] of R.borrow?.clothReceivers || []) cloth.receiveShadow = receive;
@@ -2169,5 +2203,5 @@
   }
   const boot = () => { mountEntry(); fromHash(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();
-  window.FreeWalk = { open, close, storyDestination, storyNow, storyWalk, storyArrived, lateVenueAtSavedPosition, marketArrived, storyPlan, willWalk, arrive, available, busy, tickets, snapshot, qa: { walk: qaWalk, set yaw(v) { if (run) { run.yaw = v; run.camYaw = v; } }, view() { if (!run?.town) return null; const g = run.town.grid, s = run.s, y = g.height(s.x, s.z); let best = 0, bd = -1; for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; let d = 0; while (d < 80 && g.top(s.x - Math.sin(a) * (d + 1), s.z - Math.cos(a) * (d + 1)) < y + 2.5) d++; if (d > bd) { bd = d; best = a; } } run.yaw = run.camYaw = best; return { yaw: best, open: bd }; }, teleport(x, z) { if (run?.town?.grid.allowed(x, z)) { run.s.x = x; run.s.z = z; return true; } return false; }, get town() { return run?.town || null; }, get mysteryAnchors() { return run?.mystery?.anchors || {}; }, get camera() { return run?.camera || null; } }, get playing() { return !!run; }, STORY_IDS, PLACE_IDS, MAP_SRC };
+  window.FreeWalk = { open, close, wearLion, get gait() { return run?.gait || null; }, storyDestination, storyNow, storyWalk, storyArrived, lateVenueAtSavedPosition, marketArrived, storyPlan, willWalk, arrive, available, busy, tickets, snapshot, qa: { walk: qaWalk, set yaw(v) { if (run) { run.yaw = v; run.camYaw = v; } }, view() { if (!run?.town) return null; const g = run.town.grid, s = run.s, y = g.height(s.x, s.z); let best = 0, bd = -1; for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; let d = 0; while (d < 80 && g.top(s.x - Math.sin(a) * (d + 1), s.z - Math.cos(a) * (d + 1)) < y + 2.5) d++; if (d > bd) { bd = d; best = a; } } run.yaw = run.camYaw = best; return { yaw: best, open: bd }; }, teleport(x, z) { if (run?.town?.grid.allowed(x, z)) { run.s.x = x; run.s.z = z; return true; } return false; }, get town() { return run?.town || null; }, get mysteryAnchors() { return run?.mystery?.anchors || {}; }, get camera() { return run?.camera || null; } }, get playing() { return !!run; }, STORY_IDS, PLACE_IDS, MAP_SRC };
 })();
