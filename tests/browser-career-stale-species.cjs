@@ -32,8 +32,18 @@ const server=http.createServer((req,res)=>{
   };
   const local=await context.newPage(),remote=await context.newPage();await open(local);await open(remote);
   const lock='ringfighter-career-v1:atomic';
+  // The real Home/training bootstrap generates the daily digest and sets
+  // lastTickUTCday. Its normal write must settle BEFORE the selection race.
+  const readCareer=key=>local.evaluate(k=>JSON.parse(localStorage.getItem(k)).data,key);
+  await local.waitForFunction(({id,key})=>Number.isInteger(JSON.parse(localStorage.getItem(key)).data.profiles.find(p=>p.id===id)?.game.world.lastTickUTCday),{id:owner.id,key:seed.key},{timeout:60000});
   await remote.evaluate(key=>{window.heldCareer=false;void navigator.locks.request(key,()=>new Promise(resolve=>{window.releaseCareer=resolve;window.heldCareer=true;}));},lock);
   await remote.waitForFunction(()=>heldCareer===true);
+  const before=await readCareer(seed.key),beforeOwner=before.profiles.find(p=>p.id===owner.id);
+  assert.equal(before.active,owner.id);assert.equal(beforeOwner.species,'lion');
+  assert.deepEqual(beforeOwner.boxers,seed.current().boxers);
+  assert.deepEqual(beforeOwner.game.ledger,seed.game().ledger);
+  assert.deepEqual(beforeOwner.game.world.progress,seed.game().world.progress);
+  assert.deepEqual(before.profiles.find(p=>p.id===other.id),seed.data.profiles.find(p=>p.id===other.id));
   await remote.locator('dialog.career-returning[open] [data-fighter=rabbit]').tap({timeout:60000});
   await remote.waitForFunction(()=>app.engine.coach.species==='rabbit',null,{timeout:120000});
   await remote.waitForFunction(async key=>(await navigator.locks.query()).pending.filter(x=>x.name===key).length>=2,lock,{timeout:60000});
@@ -47,9 +57,12 @@ const server=http.createServer((req,res)=>{
   await remote.evaluate(()=>releaseCareer());
   await local.evaluate(key=>navigator.locks.request(key,()=>{}),lock);
   const expected=mode==='baseline'?'rabbit':'lion';
-  const result=await local.evaluate(({id,otherId,key})=>{const raw=JSON.parse(localStorage.getItem(key)).data;const current=raw.profiles.find(p=>p.id===id);return {coach:app.engine.coach.species,species:current.species,active:raw.active,game:current.game,other:raw.profiles.find(p=>p.id===otherId)};},{id:owner.id,otherId:other.id,key:seed.key});
+  const after=await readCareer(seed.key),result={coach:await local.evaluate(()=>app.engine.coach.species),species:after.profiles.find(p=>p.id===owner.id).species,active:after.active};
   console.log('NATIVE QUEUED FIGHTER',JSON.stringify({mode,visible:result.coach,persisted:result.species,active:result.active}));
-  assert.equal(result.coach,'lion');assert.equal(result.species,expected);assert.equal(result.active,owner.id);assert.deepEqual(result.game,seed.game());assert.deepEqual(result.other,seed.data.profiles.find(p=>p.id===other.id));
+  assert.equal(result.coach,'lion');assert.equal(result.species,expected);assert.equal(result.active,owner.id);
+  // Assert the ENTIRE persisted document is invariant through the queue except the winner's species.
+  const expectedDoc=structuredClone(before);expectedDoc.profiles.find(p=>p.id===owner.id).species=expected;
+  assert.deepEqual(after,expectedDoc);
   // Reopen an actual game page to verify the saved selection, rather than the
   // in-memory rig that may still look correct even when persistence failed.
   await local.reload({timeout:120000});await local.locator('.first-menu[open]').waitFor({timeout:120000});

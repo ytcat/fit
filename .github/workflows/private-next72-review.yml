@@ -8,14 +8,14 @@ on:
       - tests/fight-pending-combo-rejection-source.cjs
       - tests/browser-fight-pending-combo-rejection.cjs
       - career-progress.js
-      - game-venues-ui.js
+      - club-interface.js
+      - fighter-stats.css
+      - tests/browser-fighter-stats-compact.cjs
+      - tests/last-station-home-fight-source.cjs
+      - tests/browser-last-station-home-fight.cjs
       - training-arena.js
-      - main-menu.css
       - ringside-layout.css
       - tests/browser-training-station-labels.cjs
-      - tests/browser-settings-save-picker-width.cjs
-      - tests/venue-gallery-commit-source.cjs
-      - tests/browser-venue-gallery-commit.cjs
       - tests/career-stale-species-source.cjs
       - tests/browser-career-stale-species.cjs
       - tests/solo-control-clock-source.cjs
@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [fight, venue, career, solo, stations, settings]
+        lane: [fight, retention, career, solo, stations, stats]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -59,11 +59,11 @@ jobs:
               node tests/fight-pending-combo-rejection-source.cjs . candidate
               node tests/browser-fight-pending-combo-rejection.cjs ../baseline baseline
               node tests/browser-fight-pending-combo-rejection.cjs . candidate ;;
-            venue)
-              node tests/venue-gallery-commit-source.cjs ../baseline baseline
-              node tests/venue-gallery-commit-source.cjs . candidate
-              node tests/browser-venue-gallery-commit.cjs ../baseline baseline
-              node tests/browser-venue-gallery-commit.cjs . candidate ;;
+            retention)
+              node tests/last-station-home-fight-source.cjs ../baseline baseline
+              node tests/last-station-home-fight-source.cjs . candidate
+              node tests/browser-last-station-home-fight.cjs ../baseline baseline
+              node tests/browser-last-station-home-fight.cjs . candidate ;;
             career)
               node tests/career-stale-species-source.cjs ../baseline baseline
               node tests/career-stale-species-source.cjs . candidate
@@ -79,7 +79,7 @@ jobs:
             stations)
               node tests/browser-training-station-labels.cjs ../baseline baseline
               node tests/browser-training-station-labels.cjs . candidate ;;
-            settings)
-              node tests/browser-settings-save-picker-width.cjs ../baseline baseline
-              node tests/browser-settings-save-picker-width.cjs . candidate ;;
+            stats)
+              node tests/browser-fighter-stats-compact.cjs ../baseline baseline
+              node tests/browser-fighter-stats-compact.cjs . candidate ;;
           esac

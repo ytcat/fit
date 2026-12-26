@@ -477,20 +477,3 @@ body dialog.first-menu:is([data-menu-page="home"],[data-menu-page="adventure"]) 
   height: auto;
 }
 
-/* Keep the saved-career picker inside its Settings card even when a legal
-   player name and duplicate-save suffix make the select's intrinsic width
-   wider than a phone. The native list retains every full option label. */
-.first-menu[data-menu-page="settings"] .first-menu-saves,
-.first-menu[data-menu-page="settings"] .first-menu-save-label {
-  grid-template-columns: minmax(0, 1fr);
-}
-.first-menu[data-menu-page="settings"] .first-menu-save-label > select {
-  min-width: 0;
-  max-width: 100%;
-}
-.first-menu[data-menu-page="settings"] .first-menu-saves > .first-menu-compact {
-  min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
