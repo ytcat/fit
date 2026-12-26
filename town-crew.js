@@ -184,7 +184,7 @@
       const rec = b.rec; if (!rec) continue; if (!place(rec, scene)) { giveBack(rec); continue; }
       const m = b.m, f = m.userData.townFolk, s = rec.h * rec.size / f.b.height, d = Math.hypot(rec.wx - ex, rec.wz - ez), step = Math.hypot(rec.wx - b.x, rec.wz - b.z);
       m.position.set(rec.wx, rec.wy, rec.wz); m.rotation.y = rec.yaw; f.b.group.scale.set(s * rec.w, s, s * rec.w); b.x = rec.wx; b.z = rec.wz;
-      m.visible = !(d < 3.6 && d < back - 2); // nobody's head in front of the lens
+      m.visible = !!f.cast || !(d < 3.6 && d < back - 2); // nobody's head in front of the lens
       if (step < 2) { b.gait += step / TF.stride(m); if (dt > 0) b.v += (step / dt - b.v) * Math.min(1, dt * 8); } b.walks = b.v > (b.walks ? .1 : .2); rec.t += dt; b.late += dt;
       f.b.mesh.castShadow = d < 9; TF.light(m, d > 11); const to = Math.hypot(p.x - rec.wx, p.z - rec.wz); TF.look(m, to < 6 ? p.x : null, p.z);
       if (d > 9 && !b.walks && b.late < 1 && b.n++ % 2) continue; // standing further off: every other frame
@@ -192,7 +192,7 @@
     }
   };
   const hand = (g, out) => {
-    for (const b of bodies) if (b.rec?.root === g && g.userData.townCrew) { const m = b.m, f = m.userData.townFolk; f.b.hand.R = 'fist'; m.updateMatrixWorld(true); return out.setFromMatrixPosition(f.b.bone['Fingers1.R'].matrixWorld).sub(m.position); }
+    for (const b of bodies) if (b.rec?.root === g && g.userData.townCrew) return window.TownFolk.hand(b.m, out);
     return null;
   };
   let quad = null, blob = null, blobMat = null;

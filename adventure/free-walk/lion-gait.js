@@ -6,7 +6,7 @@
  *   gait.place(dt, { x, y, z });                // where the city really let him go, then lion.update(dt)
  *   gait.reset(x, z, heading); gait.stop(); gait.release('talk', .3); gait.resume(); gait.dispose();
  *
- * Added here and nowhere else: a wall or a car holds him back, the paving is not flat, doors, giving him away for a talk.
+ * Added here and nowhere else: a wall or a car holds him back, doors, giving him away for a talk.
  * Speed and heading are his driver's: nothing is smoothed a second time. */
 (function (G) {
   'use strict';
@@ -17,32 +17,29 @@
   const SIDES = ['L', 'R'], DEG = 180 / Math.PI;
 
   async function create(o) {
-    const { lion, T } = o, st = lion.stride; if (!st) throw Error('this lion has no stride: package 1.6 or newer');
+    const { lion, T } = o, st = lion.stride; if (!st) throw Error('this lion has no stride: package 1.7 or newer');
     for (const n of ['stand', 'walk']) { const c = lion.clipName(n); if (c) await lion.kit.clip(c); }
     const P = Object.assign({}, SPEED, o.speed), ground = (a, b) => o.ground ? o.ground(a, b) : y; st.o.walk = P.walk; st.o.run = P.run;
     const g = { lion, stride: st, stats: { steps: 0, pushed: 0 } }, proto = Object.getPrototypeOf(st), wall = { x: 0, z: 0, left: 0 };
-    let x = 0, y = 0, z = 0, on = false, first = true, take = null, taken = 0, want = 0;
-    Object.defineProperties(g, { heading: { get: () => st.S ? st.S.h : 0 }, speed: { get: () => st.S ? st.speed : 0 }, moving: { get: () => on && st.moving ? 1 : 0 } });
+    let x = 0, y = 0, z = 0, on = false, leaving = false, first = true, take = null, taken = 0, want = 0;
+    Object.defineProperties(g, { settling: { get: () => leaving }, heading: { get: () => st.S ? st.S.h : 0 }, speed: { get: () => st.S ? st.speed : 0 }, moving: { get: () => on && st.moving ? 1 : 0 } });
 
-    /* ---- uneven paving: his driver knows one flat floor; every foot gets the height of the stone under it */
-    const rise = f => { if (!f.sw) { f.floor = f.ground = ground(f.x, f.z); return f.floor - y; }
-      const from = f.ground === undefined ? y : f.ground, to = ground(f.g.x, f.g.z), v = f.v || 0; f.floor = from + (to - from) * (to > from ? soft(0, .45, v) : soft(.45, .95, v)); return f.floor - y; };
-    const lifted = { L: 0, R: 0 };
-    function ankle(ax, az, h, pit, out) { proto._ankle.call(st, ax, az, h, pit, out); for (const s of SIDES) { const f = st.F[s]; if (f.x === ax && f.z === az || f.sw && f.g.x === ax && f.g.z === az) { out.y += lifted[s]; break; } } return out; }
-    function pose(dt) {
-      for (const s of SIDES) { lifted[s] = rise(st.F[s]); st.F[s].y += lifted[s]; }
-      st._ankle = ankle; try { proto._pose.call(st, dt); } finally { delete st._ankle; for (const s of SIDES) st.F[s].y -= lifted[s]; }
-      if (take) { taken += dt; const u = soft(0, .3, taken); if (u >= 1) take = null; else for (const [b, q, p] of take) { b.quaternion.slerp(q, 1 - u); b.position.lerp(p, 1 - u); } }
+    /* ---- kerbs, setts and slopes are his driver's own work: he only asks for the height of a place */
+    st.ground = o.ground ? (a, b) => ground(a, b) : null;
+    function pose(dt) { // back from somebody else's clip: the driver's pose comes in softly
+      proto._pose.call(st, dt);
+      if (take) { taken += dt; const u = soft(0, .3, taken); if (u >= 1) { take = null; delete st._pose; } else for (const [b, q, p] of take) { b.quaternion.slerp(q, 1 - u); b.position.lerp(p, 1 - u); } }
     }
 
-    const seat = () => { lion.root.position.set(x, y, z); lion.root.rotation.set(0, st.S.h, 0); };
+    const seat = () => { lion.root.position.x = x; lion.root.position.z = z; if (!st.ground) lion.root.position.y = y; lion.root.rotation.set(0, st.S.h, 0); };
     /** at once at another place: a door, the map, a load */
-    g.reset = (nx, nz, heading, ny) => { x = nx; z = nz; y = ny === undefined ? (o.ground ? o.ground(nx, nz) : lion.root.position.y) : ny; wall.left = 0; st._pose = pose; st.begin(x, z, heading * DEG); for (const s of SIDES) st.F[s].ground = undefined; on = true; first = false; seat(); return g; };
+    g.reset = (nx, nz, heading, ny) => { x = nx; z = nz; y = ny === undefined ? (o.ground ? o.ground(nx, nz) : lion.root.position.y) : ny; wall.left = 0; leaving = false; st.begin(x, z, heading * DEG); on = true; first = false; seat(); return g; };
     g.stop = () => { if (on) g.reset(x, z, st.S.h, y); };
 
     /** the wish goes in, his driver moves him: the way of this picture as a speed, for the city to check */
     g.pace = (dt, w) => {
       if (!on || first || !(dt > 0)) return { x: 0, z: 0 };
+      if (leaving) w = null; // his last steps to where the clip wants his feet
       let wx = w ? w.x : 0, wz = w ? w.z : 0; want = Math.hypot(wx, wz);
       const run = want > P.walk * 1.02, top = run ? P.run : P.walk;
       if (wall.left > 0) { wall.left -= dt; const into = wx * wall.x + wz * wall.z; if (into > 0) { wx -= wall.x * into; wz -= wall.z * into; } } // he does not walk on the spot against a wall
@@ -59,7 +56,7 @@
       const ox = S.x, oz = S.z, was = { L: st.F.L.sw, R: st.F.R.sw };
       st.go(dt, wx / top, wz / top, run);
       for (const s of SIDES) if (was[s] && !st.F[s].sw) { g.stats.steps++; if (o.onStep && st.speed > .2) o.onStep(s); }
-      return { x: (S.x - ox) / dt, z: (S.z - oz) / dt };
+      const v = { x: (S.x - ox) / dt, z: (S.z - oz) / dt }; if (leaving && !st.on) on = leaving = false; return v;
     };
     /** where the city really put him */
     g.place = (dt, p) => {
@@ -75,9 +72,9 @@
     };
 
     /** somebody else moves him (a talk, a wave): his clip begins, the driver rests */
-    g.release = (clip = 'stand', fade = .3) => { if (!on) return null; on = false; take = null; st.end(clip || 'stand', fade); return clip; };
-    g.resume = () => { if (on) return g; const old = lion.kit.names.filter(n => lion.bone[n]).map(n => [lion.bone[n], lion.bone[n].quaternion.clone(), lion.bone[n].position.clone()]); g.reset(x, z, lion.root.rotation.y, y); take = old; taken = 0; return g; };
-    g.dispose = () => { if (on) { on = false; st.end('stand', 0); } delete st._pose; };
+    g.release = (clip = 'stand', fade = .3) => { if (!on) return null; take = null; delete st._pose; leaving = true; st.into(clip || 'stand', fade); return clip; }; // go on calling pace and place: he stops, puts his feet where the clip has them, then the clip has him
+    g.resume = () => { if (on && !leaving) return g; const old = lion.kit.names.filter(n => lion.bone[n]).map(n => [lion.bone[n], lion.bone[n].quaternion.clone(), lion.bone[n].position.clone()]); st._pose = pose; g.reset(x, z, lion.root.rotation.y, y); take = old; taken = 0; return g; };
+    g.dispose = () => { if (on) { on = leaving = false; st.end('stand', 0); } delete st._pose; st.ground = null; };
 
     /** what a check wants to know: every sole point in the world, whether the foot stands */
     const at = n => new T.Vector3().setFromMatrixPosition(lion.kit.rest[n]), sole = {};
@@ -85,7 +82,7 @@
     g.report = () => {
       const S = st.S, v = st.speed, run = soft(1.75, 2.5, v), out = { state: !st.step ? 'stand' : st._goes() ? 'go' : 'settle', speed: v, wanted: want, heading: S.h, turn: S.wh, phase: st.ph, rate: st.T_ ? 1 / st.T_ : 0, run, drop: st.drop, lean: st.lean || 0, look: st.lead || 0, feet: {} };
       lion.root.updateMatrixWorld(true);
-      for (const s of SIDES) { const f = st.F[s], r = out.feet[s] = { on: !f.sw, over: !!f.over, ankle: [f.ax, f.y + y, f.az] }; for (const k in sole[s]) r[k] = lion.bone[sole[s][k][0] + s].localToWorld(sole[s][k][1].clone()).toArray(); }
+      for (const s of SIDES) { const f = st.F[s], r = out.feet[s] = { on: !f.sw, over: !!f.over, ankle: [f.ax, lion.root.position.y + f.y + (st.ground ? st._up(f) : 0), f.az] }; for (const k in sole[s]) r[k] = lion.bone[sole[s][k][0] + s].localToWorld(sole[s][k][1].clone()).toArray(); }
       return out;
     };
     return g;

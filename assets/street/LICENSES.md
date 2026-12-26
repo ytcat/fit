@@ -31,6 +31,7 @@ Hazel's fruit stall and textures are original project artwork. The editable sour
 ## Walk town finish: `assets/town-folk/`, `assets/vehicles/town/`, `assets/town-crew/` (2026-12-25)
 
 - **People** (`assets/town-folk/folk.json`, the 20 cards and two crowd sheets in `assets/town-crew/`, and `assets/dock-crew/crew.webp`): bodies from MakeHuman's CC0 base mesh, with heads, fur, clothes and movement made for this project. The cards are pictures of these same bodies, drawn by `tools/town-crew/draw_cards.js` and `draw_crowd.js`. They replace all the earlier generated pictures of town people and dock workers.
+- **Street people near the camera** (`assets/characters/street-people/`): body nets mixed from MakeHuman shapes (CC0), heads, coats, clothes, faces and pictures by this project's own scripts; `moves.json` holds the workshop lion's own hand-written moves. No picture, model or recorded motion from outside. Brought in by `tools/street-people/`.
 - **Cars** (`hatchback-light.glb`, `hatchback-far.glb`): this project's own Blender hatchback with fewer triangles. No real maker's badge or design.
 - **Ground, walls, sky, shop windows, trees, cafe and street furniture** (`adventure/free-walk/city-finish.js`, `shop-windows.js`, `street-dressing.js`): drawn or shaped by code in this repository. No photo, texture or model was downloaded.
 - Build-time tools, not shipped: meshoptimizer (MIT) and glTF Transform (MIT).

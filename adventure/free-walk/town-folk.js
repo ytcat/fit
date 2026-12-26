@@ -3,6 +3,8 @@
  *   const m = TownFolk.person(look, { size })               a Group; look: a number, picks body, coat colour and clothes (TownFolk.LOOKS)
  *   TownFolk.pose(m, state, phase, dt)                      state: walk stand talk listen wave read lean ; phase: strides for walk (metres walked / TownFolk.STRIDE), seconds for the rest
  *   TownFolk.look(m, x, z | null)                           turns the head to a place in the world, as far as a neck goes
+ *   TownFolk.near(dt, p, camera, { ground, dark })          every frame: the few nearest people get their finished bodies (street-people.js)
+ *   TownFolk.hand(m, out)                                   his right hand, from where he stands
  *   TownFolk.light(m, far)                                  the light triangle list, for people further away
  * Movements are worked out once per body (Puppet) and kept as turns of the bones, so a person costs next to nothing per frame. Metres, y up, faces +z. */
 (() => {
@@ -16,7 +18,7 @@
     ['paper', '#c9a27c', .52, .9, 1.02], ['runner', '#b98a5e', .55, .8, .97], ['flower', '#a9866a', .42, .85, 1.03], ['kid', '#d8b48c', .34, 1, 1.04], ['porter', '#8f8a88', .92, .7, .97], ['old', '#a89a8c', .60, .7, 1], ['runner', '#8d8f98', .12, .85, 1.02]];
   // how a body carries itself: stoop, arm swing, step, bounce, how far the feet stand apart, sway
   const WAY = { kid: [0, 1.15, .80, 1.5, .8, .8], baker: [.02, .8, .9, .8, 1.15, 1.3], porter: [.05, .9, 1, .8, 1.1, 1.2], flower: [0, .8, .95, 1, .7, 1.3], paper: [.03, 1, 1.05, 1, .9, .9], old: [.17, .55, .70, .6, 1.05, 1], runner: [-.02, 1.1, 1.08, 1.2, .75, 1] };
-  let set = null, waiting = null; const tracks = {}, geos = {};
+  let set = null, waiting = null, count = 0; const people = new Set(); const tracks = {}, geos = {};
 
   // ---- movements, as poses of Puppet
   function walkPose(p, G, ph, w) {
@@ -72,13 +74,15 @@
     let far = g; if (u.length) { far = new T.BufferGeometry(); for (const k in g.attributes) far.setAttribute(k, g.attributes[k]); far.setIndex(new T.BufferAttribute(new Uint16Array(u.buffer), 1)); far.morphAttributes = g.morphAttributes; far.morphTargetsRelative = true; far.boundingSphere = g.boundingSphere; }
     return geos[look] = { near: g, far };
   }
+  /** Coming and going of the old body as fine grain; the finished body fills the other grains. */
+  function grain(b) { const m = b.material, u = b.fade = { value: 0 }, f = m.onBeforeCompile, key = m.customProgramCacheKey.call(m); m.onBeforeCompile = (sh, r) => { f?.call(m, sh, r); sh.uniforms.tfFade = u; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float tfFade;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (tfFade > .001 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) < tfFade) discard;'); }; m.customProgramCacheKey = () => key + '|grain'; }
   function person(look = 0, { size = 1 } = {}) {
-    if (!set) return null; look = ((look % LOOKS.length) + LOOKS.length) % LOOKS.length; const [id, , , , sz] = LOOKS[look], b = set.make(id), g = geometry(look), m = new T.Group(); b.mesh.geometry = g.near; b.mesh.frustumCulled = true; b.fill.value = .05;
-    m.name = 'town folk ' + id; m.add(b.group); b.group.scale.setScalar(size * sz); m.userData.townFolk = { b, id, look, g, kind: 'walk', from: null, mix: 1, turn: 0, want: 0, nod: 0, hold: {} }; for (const k of ['walk', 'stand']) track(id, k); b.smile = .45;
-    m.userData.dispose = () => b.dispose(); return m;
+    if (!set) return null; look = ((look % LOOKS.length) + LOOKS.length) % LOOKS.length; const [id, , , , sz] = LOOKS[look], b = set.make(id), g = geometry(look), m = new T.Group(); b.mesh.geometry = g.near; b.mesh.frustumCulled = true; b.fill.value = .05; grain(b);
+    m.name = 'town folk ' + id; m.add(b.group); b.group.scale.setScalar(size * sz); m.userData.townFolk = { b, no: count++, id, look, g, kind: 'walk', from: null, mix: 1, turn: 0, want: 0, nod: 0, hold: {} }; for (const k of ['walk', 'stand']) track(id, k); b.smile = .45;
+    people.add(m); m.userData.dispose = () => { people.delete(m); m.userData.townFolk.cast?.give(); b.dispose(); }; return m;
   }
   function pose(m, kind, ph, dt = 1 / 60) {
-    const f = m.userData.townFolk; if (!f) return; const { b, id } = f; if (kind !== f.kind) { f.from = f.kind; f.fph = f.ph || 0; f.kind = kind; f.mix = 0; const h = FIST[kind] || ['relaxed', 'relaxed']; b.hand = { L: h[0], R: h[1] }; b.smile = kind === 'wave' || kind === 'talk' ? .9 : .45; }
+    const f = m.userData.townFolk; if (!f) return; const { b, id } = f; if (f.cast) { f.cast.drive(kind, ph, dt, f); if (f.cast.fade >= 1) { f.kind = kind; f.ph = ph; f.mix = 1; return; } } if (kind !== f.kind) { f.from = f.kind; f.fph = f.ph || 0; f.kind = kind; f.mix = 0; const h = FIST[kind] || ['relaxed', 'relaxed']; b.hand = { L: h[0], R: h[1] }; b.smile = kind === 'wave' || kind === 'talk' ? .9 : .45; }
     f.ph = ph; f.mix = Math.min(1, f.mix + dt / .38); const tr = track(id, kind), at = kind === 'walk' ? ph : ph / KINDS[kind][1], fr = ((at % 1) + 1) % 1 * tr.n, old = f.mix < 1 && f.from ? track(id, f.from) : null, k = sm(f.mix), of = old ? (((f.from === 'walk' ? f.fph : f.fph / KINDS[f.from][1]) % 1) + 1) % 1 * old.n : 0;
     if ((kind === 'talk' || kind === 'sit') && !(b.talk > 0) && Math.random() < dt * .9) b.say(.7 + Math.random() * 1.6);
     f.turn += (f.want - f.turn) * (1 - Math.exp(-dt * 5));
@@ -89,8 +93,10 @@
   }
   function look(m, x, z) { const f = m.userData.townFolk; if (!f) return; if (x === null || x === undefined) { f.want = 0; return; } const a = Math.atan2(x - m.position.x, z - m.position.z) - m.rotation.y, d = Math.atan2(Math.sin(a), Math.cos(a)); f.want = Math.abs(d) < 1.9 ? clamp(d, -1.15, 1.15) : 0; }
   /** Metres one full stride (two steps) of this person covers. */
-  function stride(m) { const f = m.userData.townFolk; return f ? STRIDE * WAY[f.id][2] * f.b.group.scale.x : STRIDE; }
+  function stride(m) { const f = m.userData.townFolk; return f?.cast?.now ? f.cast.metres : f ? STRIDE * WAY[f.id][2] * f.b.group.scale.x : STRIDE; }
   function light(m, far) { const f = m.userData.townFolk; if (f) f.b.mesh.geometry = far ? f.g.far : f.g.near; }
+  const near = (dt, p, camera, o) => { if (set) window.StreetPeople?.near(people, dt, p, camera, o); };
+  function hand(m, out) { const f = m.userData.townFolk; if (f.cast?.now) return f.cast.hand(out); f.b.hand.R = 'fist'; m.updateMatrixWorld(true); return out.setFromMatrixPosition(f.b.bone['Fingers1.R'].matrixWorld).sub(m.position); }
   function load({ renderer } = {}) { if (set) return Promise.resolve(true); if (!window.Folk || !window.Puppet) return Promise.resolve(false); return waiting ||= window.Folk.load({ renderer, url: BASE + 'assets/town-folk/folk.json?v=' + VER }).then(s => { set = s; return true; }, e => { console.warn('town folk', e); waiting = null; return false; }); }
-  window.TownFolk = { load, person, pose, look, light, stride, LOOKS, STRIDE, get ready() { return !!set; }, drop() { set?.dispose(); set = null; waiting = null; for (const o of [tracks, geos]) for (const k in o) delete o[k]; } };
+  window.TownFolk = { load, person, pose, look, light, stride, near, hand, people, LOOKS, STRIDE, get ready() { return !!set; }, drop() { window.StreetPeople?.drop(); set?.dispose(); set = null; waiting = null; for (const o of [tracks, geos]) for (const k in o) delete o[k]; } };
 })();

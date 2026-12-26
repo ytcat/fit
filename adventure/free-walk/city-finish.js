@@ -214,5 +214,11 @@ vec3 cfLamps(vec3 p, vec3 n) { vec3 s = vec3(0.); if (cfN < .01) return s; for (
     let t = 0;
     return scene.userData.cityFinish = { fill, dome, materials: mats, update(dt, camera, p) { if (p) CU.cfEye.value.set(p.x, (p.y ?? 1.35) + 1.15, p.z); slope(); less?.update(camera?.position); lamps?.update(camera?.position); t += dt; if (dome) dome.material.uniforms.time.value = t; }, dispose() { if (scene.userData.cityFinish === this) scene.userData.cityFinish = null; for (const f of back.splice(0).reverse()) f(); if (fill) scene.remove(fill); if (dome?.parent) { scene.remove(dome); dome.geometry.dispose(); dome.material.dispose(); } } };
   }
-  window.CityFinish = { apply, bodyLight, lamplight, cutaway, LU, TIMES };
+  /** Normals in one byte and colours in two in place of four each: the same picture, a third of the memory. Before the first drawing. */
+  function pack(g) {
+    const A = g?.attributes, n = A?.normal, c = A?.color, F = a => a && !a.isInterleavedBufferAttribute && a.array instanceof Float32Array && a.itemSize === 3; if (!F(n)) return g;
+    const N = new Int8Array(n.array.length); for (let i = 0; i < N.length; i++) N[i] = Math.round(Math.max(-1, Math.min(1, n.array[i])) * 127); g.setAttribute('normal', new T.BufferAttribute(N, 3, true));
+    if (F(c) && c.array.every(v => v >= 0 && v <= 1)) { const C = new Uint16Array(c.array.length); for (let i = 0; i < C.length; i++) C[i] = Math.round(c.array[i] * 65535); g.setAttribute('color', new T.BufferAttribute(C, 3, true)); } return g;
+  }
+  window.CityFinish = { apply, pack, bodyLight, lamplight, cutaway, LU, TIMES };
 })();

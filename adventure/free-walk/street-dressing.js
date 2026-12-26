@@ -32,7 +32,7 @@
       for (const c of cells.values()) { const F = c.leaf, pairs = []; for (let i = 0; i < F.length; i += 2) pairs.push(i); for (let i = pairs.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [pairs[i], pairs[j]] = [pairs[j], pairs[i]]; } const list = c.hard.concat(pairs.flatMap(i => i + 1 < F.length ? [F[i], F[i + 1]] : [F[i]])), ix = [], b = new T.Box3(), v = V(); for (const i of list) for (let j = 0; j < 3; j++) { const n = I[i + j]; ix.push(n); b.expandByPoint(v.set(P[n * 3], P[n * 3 + 1], P[n * 3 + 2])); }
         const h = new T.BufferGeometry(); for (const k in g.attributes) h.setAttribute(k, g.attributes[k]); h.setIndex(P.length / 3 > 65535 ? new T.BufferAttribute(new Uint32Array(ix), 1) : new T.BufferAttribute(new Uint16Array(ix), 1)); h.boundingSphere = b.getBoundingSphere(new T.Sphere()); h.boundingBox = b; const o = new T.Mesh(h, mat); o.name = name; o.castShadow = cast; o.receiveShadow = true; o.userData.part = { hard: c.hard.length * 3, leaf: F.length * 3 }; out.push(o); }
       return { list: out, box: g.boundingBox }; }
-    mesh(mat, name, cast = true) { const g = new T.BufferGeometry(), f = (n, a, s) => g.setAttribute(n, new T.BufferAttribute(new Float32Array(a), s)); f('position', this.p, 3); f('normal', this.n, 3); f('color', this.c, 3); f('kind', this.k, 1); f('twig', this.l, 2); g.setIndex(this.ix); g.computeBoundingSphere(); const o = new T.Mesh(g, mat); o.name = name; o.castShadow = cast; o.receiveShadow = true; return o; }
+    mesh(mat, name, cast = true) { const g = new T.BufferGeometry(), f = (n, a, s) => g.setAttribute(n, new T.BufferAttribute(new Float32Array(a), s)); f('position', this.p, 3); f('normal', this.n, 3); f('color', this.c, 3); f('kind', this.k, 1); f('twig', this.l, 2); window.CityFinish?.pack(g); g.setIndex(this.ix); g.computeBoundingSphere(); const o = new T.Mesh(g, mat); o.name = name; o.castShadow = cast; o.receiveShadow = true; return o; }
   }
   const tmp = new T.Color(); const hex = () => { tmp.r = Math.min(1, tmp.r); tmp.g = Math.min(1, tmp.g); tmp.b = Math.min(1, tmp.b); return tmp.getHex(); };
   function shade(cols, R, s) { tmp.set(cols[Math.floor(R() * cols.length)]); tmp.multiplyScalar(s * mix(.9, 1.1, R())); return hex(); }
@@ -131,14 +131,14 @@ float sdThin, sdLeaf;
   const SHOPS = { bruno: [[134, 2.7, -101.6, 10, 0xffbe72], [139, 2.7, -101.6, 9, 0xffbe72], [146, 2.7, -101.5, 13, 0xffc98a], [155, 3.0, -102.0, 6, 0xffc27a], [159, 3.4, -119.8, 9, 0xffb25e], [149, 3.2, -119.5, 6, 0xb8d4ff]] };
   // who is where: look, what he does, x, z, turn, height above ground, greets the lion
   const PEOPLE = {
-    bruno: [[6, 'stand', 144.0, -102.15, Math.PI, 1], [0, 'lean', 132.2, -101.6, Math.PI * .95, 1], [3, 'sit', 132.58, -103.0, Math.PI / 2, 0], [8, 'sip', 134.02, -103.0, -Math.PI / 2, 0], [12, 'sip', 136.48, -103.05, Math.PI / 2, 0], [9, 'sit', 137.92, -103.05, -Math.PI / 2, 0],
-      [1, 'talk', 157.2, -102.3, 1.45, 0], [7, 'listen', 158.5, -102.2, -1.5, 0], [4, 'read', 148.2, -118.9, 1.4, 0], [10, 'sip', 139.88, -102.95, Math.PI / 2, 0], [13, 'sit', 141.32, -102.95, -Math.PI / 2, 0], [5, 'stand', 161.4, -119.2, .3, 1], [2, 'talk', 122.3, -102.6, 1.5, 0], [10, 'listen', 123.7, -102.5, -1.6, 0], [11, 'wave', 129.2, -103.9, -2.2, 1], [13, 'stand', 170.6, -119.4, .9, 1], [4, 'stand', 147.7, -103.3, -.25, 0], [8, 'listen', 149.9, -119.2, 1.5, 0], [3, 'talk', 151.1, -119.15, -1.6, 0], [12, 'lean', 154.7, -120.05, 0, 1], [5, 'read', 117.6, -104.3, 2.4, 1], [1, 'stand', 113.2, -104.6, 2.9, 1], [9, 'talk', 138.9, -118.6, 1.2, 0], [6, 'listen', 140.2, -118.2, -1.9, 0]]
+    bruno: [[6, 'stand', 144.0, -102.15, Math.PI, 1], [3, 'sit', 132.58, -103.0, Math.PI / 2, 0], [8, 'sip', 134.02, -103.0, -Math.PI / 2, 0], [9, 'sit', 137.92, -103.05, -Math.PI / 2, 0],
+      [1, 'talk', 157.2, -102.3, 1.45, 0], [7, 'listen', 158.5, -102.2, -1.5, 0], [4, 'read', 148.2, -118.9, 1.4, 0], [13, 'sit', 141.32, -102.95, -Math.PI / 2, 0], [5, 'stand', 161.4, -119.2, .3, 1], [2, 'talk', 122.3, -102.6, 1.5, 0], [10, 'listen', 123.7, -102.5, -1.6, 0], [13, 'stand', 170.6, -119.4, .9, 1], [8, 'listen', 149.9, -119.2, 1.5, 0], [3, 'talk', 151.1, -119.15, -1.6, 0], [12, 'lean', 154.7, -120.05, 0, 1], [5, 'read', 117.6, -104.3, 2.4, 1], [1, 'stand', 113.2, -104.6, 2.9, 1], [9, 'talk', 138.9, -118.6, 1.2, 0], [6, 'listen', 140.2, -118.2, -1.9, 0]]
   };
 
   // who goes where: looks (two walk side by side), metres a second, the way there and back, seconds of rest at each end
   const MOVERS = { bruno: [
     [[2, 9], 1.2, [[151.0, -118.1], [151.3, -103.2], [155.6, -102.3]], 3], [[10], 1.35, [[153.0, -102.6], [152.6, -104], [152.4, -118.0], [157.5, -118.5]], 4], [[1, 5], 1.0, [[123.5, -105.9], [137, -106.6], [148.6, -105.4]], 5], [[12, 8], 1.15, [[167.5, -118.8], [146.6, -118.7]], 4],
-    [[13], 1.1, [[113, -108.6], [125, -112.4], [137.2, -118.0]], 3], [[7], 2.3, [[166.5, -107.4], [140, -107.9], [118, -107.2]], 1], [[3, 0], .85, [[137.4, -117.4], [121.5, -116.4]], 6], [[4], 1.3, [[146.3, -104.4], [145.2, -117.9]], 4], [[11, 6], 1.1, [[128.5, -106.4], [133.6, -112.8], [138.6, -117.6]], 4]] };
+    [[13], 1.1, [[113, -108.6], [125, -112.4], [137.2, -118.0]], 3], [[3, 0], .85, [[137.4, -117.4], [121.5, -116.4]], 6], [[11, 6], 1.1, [[128.5, -106.4], [133.6, -112.8], [138.6, -117.6]], 4]] };
   const PARKED = { bruno: [[158.8, -104.75, 1.57, '#7f9a8c'], [169.3, -104.8, 1.60, '#c9b08a'], [174.6, -104.85, 1.55, '#8c3f34'], [171.2, -116.9, -1.57, '#3f5a73'], [104.6, -106.6, 1.40, '#b9b3a4']] };
   function halos(points) { // soft light round the bulbs, one mesh
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(points.flatMap(p => [p.x, p.y, p.z])), 3)); g.computeBoundingSphere();
@@ -276,9 +276,9 @@ float sdThin, sdLeaf;
     function move(g, dt, p, e) {
       g.wait -= dt; g.stop = g.wait > 0; if (g.stop && g.p.length > 1) for (const [i, w] of g.p.entries()) { const o = g.p[1 - i]; if (o.x !== undefined && w.x !== undefined) w.rest = Math.atan2(o.x - w.x, o.z - w.z); }
       const c = ways.walk(g, dt, p); if (onRoad(c[0], c[1])) crossers.push({ x: c[0], z: c[1] });
-      for (const [i, w] of g.p.entries()) { const d = Math.hypot(p.x - w.x, p.z - w.z), v = d < 75; w.m.visible = v; w.ph += w.step / F.stride(w.m); if (!v) continue;
+      for (const [i, w] of g.p.entries()) { const d = Math.hypot(p.x - w.x, p.z - w.z), v = d < 46; w.m.visible = v; w.ph += w.step / F.stride(w.m); if (!v) continue;
         w.late += dt; if (d > 24 && (w.tick = (w.tick || 0) + 1) % 2) continue; const t = w.late; w.late = 0;
-        w.m.rotation.y = w.ry; w.m.position.set(w.x, Math.min(1.32, h(w.x, w.z)), w.z); const far = e ? Math.hypot(e.x - w.x, e.z - w.z) : d; F.light(w.m, far > 13); if (d < 9) F.look(w.m, d < 4.5 ? p.x : null, p.z); if (e && far < 3.6 && far < Math.hypot(e.x - p.x, e.z - p.z) - 2) w.m.visible = false; shadow(w.m, far < 20); w.t = (w.t || i * 1.7) + t; const kind = w.walking ? 'walk' : g.stop && g.p.length > 1 ? (i ? 'listen' : 'talk') : 'stand'; F.pose(w.m, kind, kind === 'walk' ? w.ph : w.t, t); }
+        w.m.rotation.y = w.ry; w.m.position.set(w.x, Math.min(1.32, h(w.x, w.z)), w.z); const far = e ? Math.hypot(e.x - w.x, e.z - w.z) : d; F.light(w.m, far > 13); if (d < 9) F.look(w.m, d < 4.5 ? p.x : null, p.z); if (e && !w.m.userData.townFolk.cast && far < 3.6 && far < Math.hypot(e.x - p.x, e.z - p.z) - 2) w.m.visible = false; shadow(w.m, far < 15); w.t = (w.t || i * 1.7) + t; const kind = w.walking ? 'walk' : g.stop && g.p.length > 1 ? (i ? 'listen' : 'talk') : 'stand'; F.pose(w.m, kind, kind === 'walk' ? w.ph : w.t, t); }
     }
     const shadow = (m, on) => { const o = m.userData.townFolk.b.mesh; if (o.castShadow !== on) o.castShadow = on; };
     const mid = size.getCenter(new T.Vector3()); let look = 0;
@@ -286,8 +286,8 @@ float sdThin, sdLeaf;
     function update(dt, p, camera) {
       group.visible = Math.hypot(p.x - mid.x, p.z - mid.z) < (REACH[name] || 135); if (!group.visible) return;
       const e = camera?.position; town.scene.userData.eye = e; thin(e); EXTRA[name]?.(dt, p, group); for (const g of movers) move(g, dt, p, e);
-      for (const f of folk) { const d = Math.hypot(p.x - f.m.position.x, p.z - f.m.position.z), v = d < 60; f.m.visible = v; if (!v) { f.met = false; continue; } f.t += dt; shadow(f.m, d < 26); f.late = (f.late || 0) + dt; if (d > 24 && (f.tick = (f.tick || 0) + 1) % 2) continue; const step = f.late; f.late = 0;
-        { const b = e ? Math.hypot(e.x - f.m.position.x, e.z - f.m.position.z) : 9; if (b < 3.4 && d > 1 && b < Math.hypot(e.x - p.x, e.z - p.z) - 1.6) f.m.visible = false; }
+      for (const f of folk) { const d = Math.hypot(p.x - f.m.position.x, p.z - f.m.position.z), v = d < 46; f.m.visible = v; if (!v) { f.met = false; continue; } f.t += dt; shadow(f.m, d < 14); f.late = (f.late || 0) + dt; if (d > 24 && (f.tick = (f.tick || 0) + 1) % 2) continue; const step = f.late; f.late = 0;
+        { const b = e ? Math.hypot(e.x - f.m.position.x, e.z - f.m.position.z) : 9; if (!f.m.userData.townFolk.cast && b < 3.4 && d > 1 && b < Math.hypot(e.x - p.x, e.z - p.z) - 1.6) f.m.visible = false; }
         F.light(f.m, e ? Math.hypot(e.x - f.m.position.x, e.z - f.m.position.z) > 13 : d > 9);
         if (d < 6.5 && !f.met && f.greet) { f.met = true; f.hello = 2.6; } if (d > 16) f.met = false; if (f.hello > 0) f.hello -= dt;
         if (d < 7 && !/read|sip/.test(f.kind)) F.look(f.m, p.x, p.z); else F.look(f.m, null);

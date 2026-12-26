@@ -375,7 +375,7 @@
     if (!window.LionGait) return false;
     const gait = await window.LionGait.create({ lion: body, T: THREE, ground: (x, z) => R.town.grid.height(x, z), free: (x, z) => R.town.grid.allowed(x, z) && !R.town.blocked(x, z), onStep: side => R.footstep?.(side) });
     if (run !== R || R.closed) { gait.dispose(); return false; }
-    dropLion(R); R.lionHidden = []; R.rig.root.traverse(o => { if (o.isMesh && o.visible) { o.visible = false; R.lionHidden.push(o); } });
+    dropLion(R); R.lionHidden = []; R.rig.root.traverse(o => { if (o.isMesh && o.visible) { o.visible = false; R.lionHidden.push(o); o.geometry.dispose(); for (const m of [].concat(o.material)) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) m[k]?.dispose(); } }); // the old one keeps his pictures in memory, not on the graphics chip: they go up again if he comes back
     R.gait = gait; R.touchPace = R.pace = null; gait.reset(R.s.x, R.s.z, R.turn, R.groundY); R.town.scene.add(body.root); R.bodyLight = window.CityFinish?.bodyLight?.(body.root); return true;
   }
   function dropLion(R) {

@@ -808,7 +808,7 @@
     // from a different place in the list each visit, each a little taller or shorter, broader or narrower: TownCrew.vary)
     const TF = tier !== 'low' && window.TownFolk?.ready ? window.TownFolk : null;
     const TC = !TF && tier !== 'low' && window.TownCrew?.complete ? window.TownCrew : null, TOWN = TC ? TC.cast.filter(w => w !== 'shopkeep' && w !== 'seller') : [];
-    if (TF) { const o = Math.floor(Math.random() * 14); for (let k = 0; k < 11; k++) { const m = TF.person((o + k * 3) % 14); if (!m) break; if (hour === 'evening' || hour === 'night') window.CityFinish?.lamplight(m.userData.townFolk.b.material); m.visible = false; scene.add(m); pool.push(m); } } // real bodies (town-folk.js)
+    if (TF) { const o = Math.floor(Math.random() * 14); for (let k = 0; k < 7; k++) { const m = TF.person((o + k * 3) % 14); if (!m) break; if (hour === 'evening' || hour === 'night') window.CityFinish?.lamplight(m.userData.townFolk.b.material); m.visible = false; scene.add(m); pool.push(m); } } // real bodies (town-folk.js)
     else if (TC) { const o = Math.floor(Math.random() * TOWN.length); for (let k = 0; k < Math.min(MAX_WALKERS, TOWN.length); k++) { const who = TOWN[(o + k) % TOWN.length], m = TC.person(who, {...TC.vary(who,k),lazy:true}); m.visible = false; scene.add(m); pool.push(m); } }
     else if (SL?.walker) for (let k = 0; k < MAX_WALKERS; k++) {
       const look = looks[k % Math.max(1, looks.length)] || {};
@@ -843,7 +843,7 @@
     }
     function folkStep(g, w, p, dt) {
       const d = Math.hypot(p.x - w.x, p.z - w.z); if (d > 14) g.met = false; g.hi = (g.hi || 0) + dt; g.gait = (g.gait || 0) + w.step / TF.stride(g.m);
-      const e = scene.userData.eye, c = e ? Math.hypot(e.x - w.x, e.z - w.z) : 99; g.m.visible = !(c < 3.6 && c < Math.hypot(e.x - p.x, e.z - p.z) - 2); // nobody's head in front of the lens
+      const e = scene.userData.eye, c = e ? Math.hypot(e.x - w.x, e.z - w.z) : 99; g.m.visible = !!g.m.userData.townFolk.cast || !(c < 3.6 && c < Math.hypot(e.x - p.x, e.z - p.z) - 2); // nobody's head in front of the lens
       TF.light(g.m, d > 11); TF.look(g.m, d < 6 ? p.x : null, p.z); TF.pose(g.m, w.walking ? 'walk' : g.act || 'stand', w.walking ? g.gait : g.hi, dt);
     }
     // how they pass the player and each other: StreetDressing.crowd (street-dressing.js), shared with the people of the finished streets
@@ -986,6 +986,7 @@
     }
     // surfaces, sky and light of the whole town, and the lived-in things of the finished streets (city-finish.js, street-dressing.js)
     let finish = null, street = null;
+    if (window.CityFinish?.pack) scene.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && /^(Upper room interiors|Park paving edging|Fair continuous pedestrian pavers|Market limestone and terracotta paving)$/.test(o.name)) window.CityFinish.pack(o.geometry); });
     if (tier !== 'low') { try { finish = window.CityFinish?.apply({ scene, grid }, { time: hour }) || null; street = TF ? window.StreetDressing?.all({ scene, grid, targets }, { time: hour }) || null : null; } catch (x) { console.warn('city finish', x); } }
     if (!opts.defer) ms.warm = warm();
     mark('total');
@@ -1000,6 +1001,7 @@
       map.update(dt, camera, renderer);
       look?.update(dt, p, camera); places3d?.update(p, camera); dress?.update(p); fairStaff?.update(p,camera,time); fairFamilies?.update(dt,p);
       if (tier !== 'low') window.TownCrew?.near?.(dt, p, camera, scene, { dark: hour === 'evening' || hour === 'night' }); // no picture people close to the camera
+      TF?.near?.(dt, p, camera, { dark: hour === 'evening' || hour === 'night', ground: (x, z) => grid.height(x, z) }); // and the nearest of them all get their finished bodies
     }
     function snapshot() {
       return { cars: cars.map(c => ({ x: +(c.x ?? 0).toFixed(2), z: +(c.z ?? 0).toFixed(2), speed: +c.speed.toFixed(2), ry:+(c.ry ?? 0).toFixed(4), edge:c.e, dir:c.dir, arc:!!c.arc, waiting: !!c.waiting })), walkers: walkers.length, containerDetail: containerDetail?.snapshot() || [], harbor: map.harbor?.snapshot() || [],
@@ -1009,7 +1011,7 @@
      * built town kept in memory for a few minutes); opening with the same time of day, language and tier resumes it. */
     let parkedAt = 0;
     function park() {
-      parkedAt = performance.now();
+      parkedAt = performance.now(); globalThis.StreetPeople?.drop();
       for(const {m} of walkers)m.userData.townVisible?.(false);
       keep.streetBins?.park();
       shoreAngler?.dispose();shoreAngler=keep.shoreAngler=null;
@@ -1031,7 +1033,7 @@
       ms.resumed = Math.round(performance.now() - t0); if (!defer) ms.warm = warm(); ms.resumeTotal = Math.round(performance.now() - t0);
     }
     function dispose() {
-      window.TownCrew?.clear?.();
+      window.TownCrew?.clear?.(); window.StreetPeople?.drop();
       for (const m of [...pool, ...walkers.map(w => w.m)]) { scene.remove(m); if (m.userData.townCrew || m.userData.townFolk) { m.userData.dispose(); continue; } m.geometry.dispose(); m.material.dispose(); m.skeleton?.dispose?.(); } walkers.length = 0; pool.length = 0;
       cityBus?.remove(scene);
       if (carMesh) { scene.remove(carMesh); carMesh.dispose?.(); }

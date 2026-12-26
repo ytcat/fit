@@ -30,6 +30,8 @@ urls+=['./assets/dock-crew/crew.webp?v=20261225CITY']
 urls+=['./'+str(p.relative_to(root))+('?v=20261225CITY' if p.name.startswith('crowd-') else '?v=20261225CITY') for p in sorted((root/'assets/town-crew').glob('*.webp'))]
 # The people of the walk town as bodies (town-folk.js): same URL as the page requests.
 urls+=['./assets/town-folk/folk.json?v=20261225d']
+# Their finished bodies near the camera (street-people.js): same URLs as the page requests.
+urls+=['./'+str(p.relative_to(root))+'?v=20261226a' for p in sorted((root/'assets/characters/street-people').rglob('*')) if p.suffix in ('.glb','.json')]
 # The approved Blender notebook remains available during offline play.
 urls+=['./'+str(p.relative_to(root))+('?v=22238father1' if p.name.startswith('father-letter-') else '?v=22237book3' if p.name.startswith(('notebook-cover-', 'notebook-hinge-', 'notebook-icon-')) else '?v=22237book2') for p in sorted((root/'assets/adventure/journal').glob('*.webp'))]
 urls=list(dict.fromkeys(urls))
