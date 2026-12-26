@@ -1,0 +1,87 @@
+name: Standalone QTE, profile, drill reset and compact overlay review
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - fight-arena.js
+      - main-menu.js
+      - career-interface.js
+      - training-arena.js
+      - index.html
+      - journal-book.css
+      - adventure/free-walk/city-mystery.js
+      - shop.css
+      - tests/fight-qte-walk-source.cjs
+      - tests/browser-fight-qte-walk.cjs
+      - tests/career-external-profile-source.cjs
+      - tests/browser-career-external-profile.cjs
+      - tests/speed-drill-clock-reset-source.cjs
+      - tests/browser-speed-drill-clock-reset.cjs
+      - tests/audio-interrupted-bell-source.cjs
+      - tests/browser-fight-interrupted-bell.cjs
+      - tests/browser-journal-case-scroll.cjs
+      - tests/browser-shop-combo-preview.cjs
+      - .github/workflows/standalone-next71-review.yml
+permissions:
+  contents: read
+jobs:
+  repair:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [fight, profile, speed, audio, journal, shop]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: f0cefe96d14a9239c5fe5e0e29cdb39b732942bf
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install pinned browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/repair-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/repair-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/repair-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Run exact released baseline and staged repair
+        run: |
+          cd candidate
+          case "${{ matrix.lane }}" in
+            fight)
+              node tests/fight-qte-walk-source.cjs ../baseline baseline
+              node tests/fight-qte-walk-source.cjs . candidate
+              node tests/browser-fight-qte-walk.cjs ../baseline baseline
+              node tests/browser-fight-qte-walk.cjs . candidate ;;
+            profile)
+              node tests/career-external-profile-source.cjs ../baseline ../baseline baseline
+              node tests/career-external-profile-source.cjs . . candidate
+              node tests/browser-career-external-profile.cjs ../baseline baseline
+              node tests/browser-career-external-profile.cjs . candidate ;;
+            speed)
+              node tests/speed-drill-clock-reset-source.cjs ../baseline baseline
+              node tests/speed-drill-clock-reset-source.cjs . candidate
+              node tests/browser-speed-drill-clock-reset.cjs ../baseline baseline
+              node tests/browser-speed-drill-clock-reset.cjs ../baseline baseline landed
+              node tests/browser-speed-drill-clock-reset.cjs . candidate
+              node tests/browser-speed-drill-clock-reset.cjs . candidate landed ;;
+            audio)
+              node tests/audio-interrupted-bell-source.cjs ../baseline baseline
+              node tests/audio-interrupted-bell-source.cjs . candidate
+              node tests/browser-fight-interrupted-bell.cjs ../baseline baseline
+              node tests/browser-fight-interrupted-bell.cjs . candidate ;;
+            journal)
+              node tests/browser-journal-case-scroll.cjs ../baseline baseline
+              node tests/browser-journal-case-scroll.cjs . candidate ;;
+            shop)
+              node tests/browser-shop-combo-preview.cjs ../baseline baseline
+              node tests/browser-shop-combo-preview.cjs . candidate ;;
+          esac

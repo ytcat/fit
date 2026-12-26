@@ -215,7 +215,7 @@
   setScreenWalk(sign, tap=false){
    // Independent of the punch queue: a thumb release cannot leave steps queued.
    const m=this.match,f=m?.fighters?.[m.playerActor];
-   const locked=this.fastLab&&(f?.action?.attack||f?.burst?.run||(m?.time??0)<(f?.dazedUntil||0));
+   const locked=this.fastLab&&(f?.action?.attack||f?.burst?.run||(m?.time??0)<(f?.dazedUntil||0)||m?.finisherChallenge?.standalone);
    if(!sign){this.screenWalk=0;if(locked)this.screenStep=0;return true;}
    if(!f||m.phase!=='round'||m.result||f.down)return false;
    const direction=Math.sign(sign);
@@ -346,7 +346,13 @@
   ringTravel(){
    const m=this.match,dt=this.travelLast==null?0:clamp(m.time-this.travelLast,0,.05);this.travelLast=m.time;
    if(m.phase==='round'&&m.playerActor&&!m.finisherChallenge)return this.manualRingTravel(dt);
-   if(m.phase==='round'&&m.finisherChallenge&&this.controlTravel)return this.frozenRingTravel();
+   if(m.phase==='round'&&m.finisherChallenge&&this.controlTravel){
+    // A Super Punch challenge freezes ring travel. Discard one-shot steps
+    // during that freeze, including a tap issued before its first frame.
+    // A direction still held may continue naturally after the challenge.
+    if(this.fastLab&&m.finisherChallenge.standalone)this.screenStep=0;
+    return this.frozenRingTravel();
+   }
    m.manualGap=null;
    if(m.phase!=='round'){this.cancelScreenWalk();this.controlTravel=null;}
    else if(this.controlTravel){this.controlTravel=null;this.footPlants={};}

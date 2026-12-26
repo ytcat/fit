@@ -31,6 +31,7 @@
     const input = nameField(words, owner.name);
     input.id = 'first-menu-profile-name';
     input.dataset.profileId = owner.id;
+    input.dataset.savedName = owner.name;
     title.htmlFor = input.id;
     const status = make('p', 'first-menu-notice');
     status.setAttribute('role', 'status'); message(status);
@@ -47,6 +48,7 @@
       try {
         const profile = await career().editPlayerName(draft, owner.id);
         refreshProfile();
+        if(form.isConnected&&store().current()?.id===owner.id)input.dataset.savedName=profile.name;
         if(current()){input.value = profile.name;message(status, words.saved);}
       } catch (err) { if(current())message(status, errorCopy(words, err)); }
     });
@@ -91,15 +93,18 @@
     return svg;
   }
 
+  function savedOptions(select, words, lang, selected=store().current()?.id) {
+    const profiles=store().data.profiles;
+    const rows=profiles.map((p,i)=>({id:p.id,label:window.CareerProgress.displayName(p,lang)+(profiles.filter(q=>q.name===p.name).length>1?' · '+words.slot.replace('{n}',i+1):'')}));
+    if(rows.length===select.options.length&&rows.every((r,i)=>select.options[i].value===r.id&&select.options[i].textContent===r.label))return;
+    const target=profiles.some(p=>p.id===selected)?selected:store().current()?.id;
+    select.replaceChildren(...rows.map(r=>{const option=make('option','',r.label);option.value=r.id;option.selected=r.id===target;return option;}));
+    select.value=target;
+  }
   function savedAdventures(words, lang) {
-    const profiles=store().data.profiles, box=make('section','first-menu-profile first-menu-saves');
+    const box=make('section','first-menu-profile first-menu-saves');
     const label=make('label','first-menu-save-label',words.saves), select=make('select','first-menu-name-input');
-    select.setAttribute('aria-label',words.saves);
-    profiles.forEach((p,i)=>{
-      const suffix=profiles.filter(q=>q.name===p.name).length>1 ? ' · '+words.slot.replace('{n}',i+1) : '';
-      const option=make('option','',window.CareerProgress.displayName(p,lang)+suffix);
-      option.value=p.id;option.selected=p.id===store().current().id;select.append(option);
-    });
+    select.setAttribute('aria-label',words.saves);savedOptions(select,words,lang);
     const status=make('p','first-menu-notice');status.setAttribute('role','status');message(status);
     const use=button(words.restore,'first-menu-compact',async()=>{
       use.disabled=true;
@@ -513,5 +518,24 @@
     const name=dialog?.querySelector('.first-menu-player-name');
     if(name){name.textContent=window.CareerProgress.displayName(store().current(),window.app.lang);name.title=name.textContent;}
   }
-  window.GameMainMenu = { show, options, returnToMainMenu, refreshProfile, optionLabel:()=> (labels[window.app?.lang]||labels.en).options };
+  // Other tabs commit asynchronously. Keep the read-only Home badge and the
+  // open Settings list consistent with the refreshed store without throwing
+  // away an unsaved name or a not-yet-applied save selection.
+  function syncExternalProfile(){
+    if(!dialog?.open)return;
+    refreshProfile();
+    if(view!=='settings')return;
+    const profile=store().current(),input=dialog.querySelector('#first-menu-profile-name');
+    if((input?.dataset.profileId||null)!==(profile?.id||null)){draw('settings',true);return;}
+    if(!profile)return;
+    if(input.dataset.savedName!==profile.name){
+      const wasPristine=input.value===input.dataset.savedName;
+      input.dataset.savedName=profile.name;
+      if(wasPristine){input.value=profile.name;const status=input.closest('form')?.querySelector('.first-menu-notice');if(status)message(status);}
+    }
+    const lang=labels[window.app.lang]?window.app.lang:'en',words=labels[lang],box=dialog.querySelector('.first-menu-saves');
+    if(store().data.profiles.length>1){if(box){const select=box.querySelector('select');savedOptions(select,words,lang,select.value);}else dialog.querySelector('.first-menu-settings').append(savedAdventures(words,lang));}
+    else box?.remove();
+  }
+  window.GameMainMenu = { show, options, returnToMainMenu, refreshProfile, syncExternalProfile, optionLabel:()=> (labels[window.app?.lang]||labels.en).options };
 })();

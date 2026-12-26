@@ -206,6 +206,7 @@
   setTarget(mode){
    if(!['none','heavy','dummy','speed','rabbit'].includes(mode))mode='none';
    const e=this.engine;this.mode=mode;e.player?.reset();
+   if(mode==='speed')e.career?.restartSpeedClock?.();
    if(mode==='rabbit'){
     const species=e.coach.species==='rabbit'?'lion':'rabbit';
     // GOTR-0078: a story character (StoryCast.asOpponent) takes the partner slot while it is set.

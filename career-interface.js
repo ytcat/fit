@@ -136,6 +136,10 @@
    return {...(eventId?{eventId}:{}),...(rivalId?{rivalId}:{})};
   }
   function startSession(options={}){if(active){finish('stop');return;}if(!store.current()){window.GameMainMenu?.show();return;}const mode=e.targetMode||'none';if(mode==='fight'||!e.coach)return;trackControls();active={id:CareerProgress.id(),profileId:store.current().id,species:e.coach.species,mode,control:e.player?.enabled?'play':'coach',seconds:0,hits:0,attempts:0,defences:0,jumps:0,pendingSwings:{},speedAttemptKey:null,speedManualAttemptKey:null,duration:Number.isFinite(options.duration)?Math.max(10,Math.min(60,options.duration)):15,evidence:{...opportunityEvidence(mode),playerName:identity(store.current().name)||'Player'},chainStep:0,chainDeadline:0};latestTrainingSession=active.id;recap='';e.isPlaying=true;e.speed=1;lastSave=0;/* owner 2026-11-13: no bell in training — the bell belongs to fights */round({phase:'start',sessionId:active.id,profileId:active.profileId,mode,duration:active.duration,control:active.control});paint(true);return active;}
+  // A new speed-bag drill resets its authored clock and contact solver.
+  // Keep the round totals, but retire keys and unfinished strokes from
+  // the discarded clock so its first beat can be counted independently.
+  function restartSpeedClock(){if(active?.mode!=='speed')return;active.speedAttemptKey=null;active.speedManualAttemptKey=null;delete active.pendingSwings.speedbag;}
   function onFrame(frame,dt){const custom=['rope','pads'].includes(e.targetMode);cue.hidden=!custom;if(custom){const w=t(),rope=frame.rope&&w.ropeNames[frame.rope.exercise];cue.textContent=rope?rope+' · '+w.ropeTail:frame.cue||'';}
    if(!active||!(dt>0))return;if(active.mode!==(e.targetMode||'none')||active.species!==e.coach.species){finish();return;}
    if(!e.player?.enabled)active.control='coach';
@@ -180,7 +184,7 @@
    const data={id:entry.id,profileId:entry.profileId,species:entry.species,mode:'fight',control:entry.watchSeen?'watch':'play',seconds:(m.round-1)*m.roundSeconds+Math.min(m.roundSeconds,m.roundTime),hits:t.landed,attempts:t.thrown,defences:t.blocked+t.evaded,jumps:0,result:m.result.winner?(m.result.winner===entry.species?'win':'loss'):'draw',evidence};
    return done(submitAward(data,view),award=>{if(award){recap=fill((words[app.lang]||words.en).bout,{xp:award.xp,rank:rankName(award.rank)});}else if(pending.has(data.id))recap=(words[app.lang]||words.en).pending;paint(true);});
   }
-  e.career={store,onFrame,onFight,fightOptions,startSession,startTraining:startSession,finish,discardSession,retryAwards,get pendingAwards(){return JSON.parse(JSON.stringify([...pending.values()]));},paint,profileDialog,backupControls,ensureBootProfile,activateProfile,createAdventure,forkAdventure,editPlayerName,get active(){return active;}};profileButton.onclick=profileDialog;start.onclick=()=>{if(!active&&e.coach&&e.targetMode!=='fight'&&e.player&&!e.player.enabled){e.player.setEnabled(true);window.fighterPad?.paint?.();}return startSession();};
+  e.career={store,onFrame,onFight,fightOptions,startSession,startTraining:startSession,restartSpeedClock,finish,discardSession,retryAwards,get pendingAwards(){return JSON.parse(JSON.stringify([...pending.values()]));},paint,profileDialog,backupControls,ensureBootProfile,activateProfile,createAdventure,forkAdventure,editPlayerName,get active(){return active;}};profileButton.onclick=profileDialog;start.onclick=()=>{if(!active&&e.coach&&e.targetMode!=='fight'&&e.player&&!e.player.enabled){e.player.setEnabled(true);window.fighterPad?.paint?.();}return startSession();};
   if(store.atomic)try{
    for(let i=0;i<storage.length;i++){
     const k=storage.key(i);if(!k?.startsWith(awardKey('')))continue;
@@ -188,7 +192,7 @@
    }
    if(pending.size)retryAwards();
   }catch{}
-  window.addEventListener('pagehide',finish);window.addEventListener('shadowbox-character',()=>{finish();if(store.current()&&e.coach){const profile=store.current(),species=e.coach.species;wrote(()=>store.setSpecies(species,profile));}paint(true);});window.addEventListener('storage',ev=>{if(ev.key===store.key&&store.refresh?.())paint(true);});window.addEventListener('shadowbox-ready',applyFighter);setInterval(()=>paint(),250);paint(true);
+  window.addEventListener('pagehide',finish);window.addEventListener('shadowbox-character',()=>{finish();if(store.current()&&e.coach){const profile=store.current(),species=e.coach.species;wrote(()=>store.setSpecies(species,profile));}paint(true);});window.addEventListener('storage',ev=>{if(ev.key===store.key&&store.refresh?.()){paint(true);window.GameMainMenu?.syncExternalProfile?.();}});window.addEventListener('shadowbox-ready',applyFighter);setInterval(()=>paint(),250);paint(true);
  }
  if(document.readyState==='loading'||!window.app)document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();
