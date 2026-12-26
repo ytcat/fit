@@ -466,7 +466,11 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
   if(panel.hidden){inertParts=others().map(x=>[x,x.inert]);inertParts.forEach(([x])=>{x.inert=true;});}
   panel.hidden=false;panel.setAttribute('aria-labelledby','cm-heading');panel.dataset.cmView=view;panel.lang=lang();panel.scrollTop=0;
   const top=node('header',view==='case'?'cm-header':'cm-header cm-book-masthead'),h=node('h2','',heading);h.id='cm-heading';top.append(h,button(tr(UI.close),close,'close'));panel.replaceChildren(top);
+  if(view==='case')panel.append(node('div','cm-case-body'));
  }
+ // Evidence cases have their own scrollable paper; the close control lives
+ // on the fixed book frame rather than moving away with the answers.
+ const caseBody=()=>panel.querySelector('.cm-case-body')||panel;
  function close(){
   if(!mode)return;
   clearTimeout(opening);delete R.d.dataset.cmJournalOpening;panel.removeAttribute('data-cm-opening');panel.querySelector('.cm-book-opening-cover')?.remove();
@@ -487,12 +491,12 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
  function collect(id){
   if(!active(id))return showJournal();
   state.found.push(id);const prior=state.deduced;state.deduced=prior.filter(k=>k!==id);
-  if(!save()){state.found.pop();state.deduced=prior;const p=node('p','',tr(UI.storage));p.role='alert';panel.append(p);return;}
+  if(!save()){state.found.pop();state.deduced=prior;const p=node('p','',tr(UI.storage));p.role='alert';caseBody().append(p);return;}
   showJournal(id);
  }
  function readEvidence(id){
   const r=rows[id];
-  show(tr(r.title));panel.append(node('p','cm-evidence',tr(r.evidence)),
+  show(tr(r.title));caseBody().append(node('p','cm-evidence',tr(r.evidence)),
    button(tr(UI.ack),()=>collect(id),'confirm',id));panel.querySelector('[data-cm-confirm]').focus();
  }
  function inspect(id){
@@ -502,14 +506,14 @@ function mount({R,tools,lang,pause,complete,profile,Three}){
   if(state.deduced.includes(id)&&r.evidence){readEvidence(id);return;}
   show(tr(UI.evidence));
   const question=puzzle.question??puzzle.prompt??puzzle.q, answers=puzzle.options??puzzle.answers??puzzle.a, correct=puzzle.correct??puzzle.ok;
-  panel.append(node('p','cm-question',tr(question)));
+  const body=caseBody();body.append(node('p','cm-question',tr(question)));
   const feedback=node('p','cm-feedback');feedback.setAttribute('aria-live','polite');
-  for(const [i,a] of answers.entries())panel.append(button(tr(a),()=>{
+  for(const [i,a] of answers.entries())body.append(button(tr(a),()=>{
    if(i!==correct){feedback.textContent=tr(puzzle.retry??UI.wrong);return;}
    if(r.evidence){if(!state.deduced.includes(id))state.deduced.push(id);save();readEvidence(id);}
    else collect(id);
   },'answer',String(i)));
-  panel.append(feedback);panel.focus({preventScroll:true});
+  body.append(feedback);panel.focus({preventScroll:true});
  }
  function openArrivalLetter(){
   if(!R.opts.arrivalStart||!R.town||!allowed()||mode||root.DreamScenes?.playing)return false;

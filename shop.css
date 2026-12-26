@@ -194,3 +194,17 @@
     overflow-wrap:anywhere;white-space:normal;
   }
 }
+
+/* Compact combo previews are narrower than a localized Preview button or
+   a move chip. Keep their actual text and touch boxes inside the preview,
+   instead of clipping them or letting them cover an inventory card. */
+@media(max-height:700px) and (max-width:420px){
+  .game-dialog.game-store:not([data-outlet]) .store-demo .store-demo-play{
+    align-self:stretch;box-sizing:border-box;min-width:0;max-width:100%;
+    padding-inline:4px;white-space:normal;overflow-wrap:anywhere;min-height:36px;
+  }
+  .game-dialog.game-store:not([data-outlet]) .store-demo-move{
+    box-sizing:border-box;min-width:0;max-width:100%;white-space:normal;
+    overflow-wrap:anywhere;
+  }
+}

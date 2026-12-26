@@ -27,12 +27,39 @@ const bellBefore="      bell(kind='start') {\n        if(this.muted)return;this.
 const bellAfter="      bell(kind='start') {\n        if(this.muted)return;this.init();if(!this.live())return;\n        this.prepareSamples('bell');\n        const strikes=kind==='end'||kind==='final'?3:1;\n        if(this.samples.has('bell')){\n          for(let i=0;i<strikes;i++)this.playSample('bell',kind==='start'?.40:.31,1,i*.28);\n          return;\n        }\n        const ctx=this.ctx,t=ctx.currentTime,master=ctx.createGain();master.gain.value=.35*(strikes===1?1:.31/.40);master.connect(ctx.destination);\n        // Preserve the same single start / triple stop cadence before local\n        // recordings decode (or offline), so the corner break is unmistakable.\n        // Inharmonic modes of struck metal: stable frequencies with independent decays.\n        const modes=[[540,.48,2.1],[797,.25,1.5],[1115,.16,1.0],[1507,.10,.65],[2130,.055,.34]];\n        let remainingModes=modes.length*strikes;\n        for(let i=0;i<strikes;i++)for(const [frequency,amplitude,decay] of modes){\n          const at=t+i*.28,osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';osc.frequency.value=frequency;\n          gain.gain.setValueAtTime(.001,at);gain.gain.linearRampToValueAtTime(amplitude,at+.0015);gain.gain.exponentialRampToValueAtTime(.001,at+decay);\n          osc.connect(gain);gain.connect(master);\n          this.trackFallbackVoice(osc,[gain],()=>{if(--remainingModes===0)master.disconnect();});\n          osc.start(at);osc.stop(at+decay+.02);\n        }\n      }\n";
 assert.equal(expectedWithPain.split(bellBefore).length,2,'one exact original bell method');
 const expectedWithBell=expectedWithPain.replace(bellBefore,bellAfter);
+// .71 separately verifies the resumed one-off boundary cue without changing
+// the cadence while running. Permit only these four exact replacements.
+const resumePairs=[
+  [
+    "      stopGameplayVoices() {\n        for(const source",
+    "      stopGameplayVoices() {\n        this.pendingBell=null;\n        for(const source"
+  ],
+  [
+    "        if (['suspended','interrupted'].includes(this.ctx.state)) this.ctx.resume()?.catch?.(()=>{});\n        this.onState?.();",
+    "        let resumed;\n        if (['suspended','interrupted'].includes(this.ctx.state)) resumed=this.ctx.resume()?.catch?.(()=>{});\n        this.onState?.();\n        return resumed;"
+  ],
+  [
+    "      bell(kind='start') {\n        if(this.muted)return;this.init();if(!this.live())return;",
+    "      bell(kind='start',recover=true) {\n        this.pendingBell=null;\n        if(this.muted)return;\n        const resumed=this.init(),ctx=this.ctx;\n        if(ctx?.state!=='running'){\n          // A one-off round cue otherwise disappears while an already unlocked\n          // context resumes asynchronously. Never replay after another cue,\n          // scene retirement, mute, context replacement or a stale interruption.\n          if(!recover||!this.unlocked||!['suspended','interrupted'].includes(ctx?.state)||!resumed?.then)return;\n          const pending=this.pendingBell={ctx,requested:Date.now()};\n          resumed.then(()=>{\n            if(this.pendingBell!==pending)return;\n            this.pendingBell=null;\n            if(this.ctx===ctx&&!this.muted&&ctx.state==='running'&&Date.now()-pending.requested<=750)this.bell(kind,false);\n          }).catch(()=>{});\n          return;\n        }\n        if(!this.live())return;"
+  ],
+  [
+    "        const ctx=this.ctx,t=ctx.currentTime,master=ctx.createGain();master.gain.value=.35*(strikes===1?1:.31/.40);master.connect(ctx.destination);",
+    "        const t=ctx.currentTime,master=ctx.createGain();master.gain.value=.35*(strikes===1?1:.31/.40);master.connect(ctx.destination);"
+  ]
+];
+let expectedWithInterruptedBell=expectedWithBell;
+for(const [before,after] of resumePairs){
+ assert.equal(expectedWithInterruptedBell.split(before).length,2,'one exact original interrupted-bell hunk');
+ expectedWithInterruptedBell=expectedWithInterruptedBell.replace(before,after);
+}
 if(candidate.audio===expectedCountdown){
  assert.equal(candidate.audio,expectedCountdown,'only the scoped countdown hunk');
 }else if(candidate.audio===expectedWithPain){
  assert.equal(candidate.audio,expectedWithPain,'only exact scoped countdown and independently verified pain hunks');
-}else{
+}else if(candidate.audio===expectedWithBell){
  assert.equal(candidate.audio,expectedWithBell,'only exact scoped countdown, independently verified pain, and independently verified bell cadence hunks');
+}else{
+ assert.equal(candidate.audio,expectedWithInterruptedBell,'only exact scoped countdown, pain, bell cadence and interrupted-bell hunks');
 }
 assert.equal(candidate.presentation,base.presentation,'actual caller unchanged');
 (async()=>{

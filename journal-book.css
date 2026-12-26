@@ -74,8 +74,12 @@
 .free-walk .cm-panel .cm-theory textarea{background:#f7efdb;color:var(--paper-ink);border:1px solid #af9977;border-radius:0;font:14px/1.4 system-ui}
 .free-walk .cm-panel .cm-recorded{position:absolute;bottom:18.5%;left:22.6%;right:11.8%;font:700 11px system-ui;color:#31422e;text-align:center;margin:0;pointer-events:none}
 .free-walk .cm-panel .cm-closed{color:#273e2d}
-.free-walk .cm-panel[data-cm-view=case]:not([hidden]){display:flex;flex-direction:column;padding:calc(var(--book-width)*.27) calc(var(--book-width)*.118) calc(var(--book-width)*.33) calc(var(--book-width)*.226);box-sizing:border-box;overflow:auto}
-.free-walk .cm-panel[data-cm-view=case] .cm-header{position:static;display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
+.free-walk .cm-panel[data-cm-view=case]:not([hidden]){display:flex;flex-direction:column;padding:calc(var(--book-width)*.27) calc(var(--book-width)*.118) calc(var(--book-width)*.33) calc(var(--book-width)*.226);box-sizing:border-box;overflow:hidden}
+.free-walk .cm-panel[data-cm-view=case] .cm-header{position:static;display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
+/* Keep the book and close X stationary while only the case paper scrolls. */
+.free-walk .cm-panel[data-cm-view=case] .cm-case-body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;touch-action:pan-y}
+.free-walk .cm-panel[data-cm-view=case] .cm-case-body>[data-cm-answer]{display:block;box-sizing:border-box;width:100%;margin:6px 0}
+.free-walk .cm-panel[data-cm-view=case] .cm-case-body>[data-cm-confirm]{display:block;box-sizing:border-box;width:calc(100% - 6px)}
 .free-walk .cm-panel[data-cm-view=case] .cm-header [data-cm-close]{position:absolute;right:3.5%;top:clamp(4px,calc(6.8% - 15px),16px);border:0;padding:0;margin:0;width:44px;height:44px;touch-action:manipulation}
 .free-walk .cm-panel[data-cm-view=case] h2{font:750 20px/1.14 'Noto Serif Hebrew',Georgia,serif;color:var(--paper-ink)}
 .free-walk .cm-panel[data-cm-view=case] :is(.cm-question,.cm-evidence,.cm-feedback){margin:10px 0;color:var(--paper-ink);font:650 14px/1.38 system-ui}
