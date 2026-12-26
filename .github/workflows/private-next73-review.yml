@@ -1,0 +1,76 @@
+name: Private standalone third bug review
+on:
+  pull_request:
+    branches: [wip/private-next72-review]
+    types: [opened, synchronize, reopened]
+    paths:
+      - main-menu.js
+      - boxing-fight.js
+      - tests/fight-burst-finisher-readiness-source.cjs
+      - tests/browser-fight-burst-finisher-readiness.cjs
+      - shop.css
+      - render-look.js
+      - fight-hud.css
+      - tests/settings-pending-save-language-source.cjs
+      - tests/browser-settings-pending-save-language.cjs
+      - tests/browser-shop-utility-layout.cjs
+      - tests/browser-fight-result-band.cjs
+      - tests/render-look-home-materials-source.cjs
+      - tests/browser-render-look-home-materials.cjs
+      - .github/workflows/private-next73-review.yml
+permissions:
+  contents: read
+jobs:
+  repair:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [fight, profile, resources, shop, result]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 2f44712cfb234350474fb17c2589d7839dce7436
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install pinned browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/repair-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/repair-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/repair-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Run exact released baseline and staged repair
+        run: |
+          cd candidate
+          case "${{ matrix.lane }}" in
+            fight)
+              node tests/fight-burst-finisher-readiness-source.cjs ../baseline baseline
+              node tests/fight-burst-finisher-readiness-source.cjs . candidate
+              node tests/browser-fight-burst-finisher-readiness.cjs ../baseline baseline
+              node tests/browser-fight-burst-finisher-readiness.cjs . candidate ;;
+            profile)
+              node tests/settings-pending-save-language-source.cjs ../baseline baseline
+              node tests/settings-pending-save-language-source.cjs . candidate
+              node tests/browser-settings-pending-save-language.cjs ../baseline baseline
+              node tests/browser-settings-pending-save-language.cjs . candidate ;;
+            resources)
+              node tests/render-look-home-materials-source.cjs ../baseline baseline
+              node tests/render-look-home-materials-source.cjs . candidate
+              node tests/render-look.test.cjs
+              node tests/browser-render-look-home-materials.cjs ../baseline baseline
+              node tests/browser-render-look-home-materials.cjs . candidate ;;
+            shop)
+              node tests/browser-shop-utility-layout.cjs ../baseline baseline
+              node tests/browser-shop-utility-layout.cjs . candidate ;;
+            result)
+              node tests/browser-fight-result-band.cjs ../baseline baseline
+              node tests/browser-fight-result-band.cjs . candidate ;;
+          esac

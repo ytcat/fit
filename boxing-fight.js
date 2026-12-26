@@ -112,7 +112,7 @@
   // Why Burst is unavailable, or ready / ordered / running, for one fighter.
   burstState(actor){
    const f=this.fighters[actor];if(!f)return null;const b=f.burst;
-   const status=this.result||this.phase==='rest'||this.phase==='scoring'||this.phase==='ceremony'?'over':this.phase==='intro'?'bell':this.phase==='count'||f.down?'down':this.time<(f.dazedUntil||0)?'recover':b.run?'active':b.order?'queued':this.time<b.open?'recover':b.charge>=1?'ready':'charging';
+   const status=this.result||this.phase==='rest'||this.phase==='scoring'||this.phase==='ceremony'?'over':this.phase==='intro'?'bell':this.phase==='count'||f.down?'down':this.time<(f.dazedUntil||0)?'recover':b.run?'active':b.order?'queued':(this.time<b.open||this.standaloneFinishers&&(this.finisherChallenge?.actor===actor||f.finisher.order||f.action?.finisher))?'recover':b.charge>=1?'ready':'charging';
    return {status,charge:b.charge,step:b.run?b.run.index:0,total:this.longBurst?6:burst.sequence.length,used:b.used,final:!!this.result||this.round>=this.rounds};
   }
   // One order per full meter, in Play (the player's fighter) and Watch (the AI fighter) alike.

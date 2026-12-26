@@ -311,10 +311,17 @@
     const input = dialog.querySelector('#first-menu-profile-name');
     const owner = input?.dataset.profileId;
     const draft = input?.value;
+    const saveChoice = dialog.querySelector('.first-menu-saves select')?.value;
     document.getElementById('lang' + code.toUpperCase()).click();
     draw('settings', true);
     const next = dialog.querySelector('#first-menu-profile-name');
-    if (owner && next?.dataset.profileId === owner) next.value = draft;
+    if (owner && next?.dataset.profileId === owner) {
+      next.value = draft;
+      // Re-localizing the picker is not an explicit save activation. Keep the
+      // pending choice by its identity so Use save still selects that career.
+      const picker=dialog.querySelector('.first-menu-saves select');
+      if(saveChoice&&picker&&Array.from(picker.options).some(option=>option.value===saveChoice))picker.value=saveChoice;
+    }
   }
   function draw(page = 'home', focus = false) {
     clearChoice();

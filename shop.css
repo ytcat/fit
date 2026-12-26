@@ -208,3 +208,28 @@
     overflow-wrap:anywhere;
   }
 }
+
+/* Compact standalone Shop: the actual coin/profile/history/offline controls
+   share a narrow row. Give their full localized labels and touch boxes their
+   own columns, and reserve the row's measured height when a label wraps. */
+@media(max-height:700px) and (max-width:599px),(max-height:600px) and (min-width:600px){
+  .game-dialog.game-store:not([data-outlet]) .store-balance{
+    display:grid;grid-template-columns:max-content minmax(0,1fr) minmax(0,.65fr) 32px;
+    gap:4px;align-items:stretch;min-width:0;
+  }
+  .game-dialog.game-store:not([data-outlet]) .store-balance>strong{
+    align-self:center;white-space:nowrap;
+  }
+  .game-dialog.game-store:not([data-outlet]) .store-balance>.game-button{
+    min-width:0;min-height:32px;box-sizing:border-box;padding:4px;
+    white-space:normal;overflow-wrap:anywhere;line-height:1.2;
+  }
+}
+@media(max-height:700px) and (max-width:599px){
+  .game-dialog.game-store:not([data-outlet]){grid-template-rows:32px auto auto minmax(0,1fr) 38px 30px}
+  .game-dialog.game-store:not([data-outlet])[data-free=true]{grid-template-rows:32px auto auto auto minmax(0,1fr) 38px 30px}
+}
+@media(max-height:600px) and (min-width:600px){
+  .game-dialog.game-store:not([data-outlet]){grid-template-rows:32px minmax(0,1fr) minmax(36px,auto) 30px}
+  .game-dialog.game-store:not([data-outlet])[data-free=true]{grid-template-rows:32px auto minmax(0,1fr) minmax(36px,auto) 30px}
+}

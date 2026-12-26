@@ -93,3 +93,11 @@
 .fight-paused strong{font-size:1.35rem;letter-spacing:.04em}
 .fight-paused-icon{font-size:1.1rem;opacity:.8}
 .fight-paused-hint{font-size:.85rem;opacity:.85}
+
+/* Standalone result actions no longer compete with the removed fight pads.
+   Keep the complete action row inside the stage rather than reserving 250px
+   for controls that are hidden during scoring and the ceremony. */
+@media(max-width:800px){
+ body.fight-over #fightResults:has(.fight-result-actions > button:nth-child(3)) .fight-result-actions{max-width:calc(100% - 16px)}
+ body.fight-over #fightResults:has(.fight-result-actions > button:nth-child(3)) .fight-result-actions button{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
+}
