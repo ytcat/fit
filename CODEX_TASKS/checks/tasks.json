@@ -1,0 +1,8 @@
+{
+  "11": { "file": "fight-iq-demo.js", "test": "tests/academy-demo-release.test.cjs", "related": ["tests/fight-iq.test.cjs"], "result": "9fc7d2639f03dd46cce11f2aa61b63a286ea516d5f35d4af90b7d6aaf32ac05c" },
+  "12": { "file": "game-resume-ui.js", "test": "tests/station-saved-on-hide.test.cjs", "related": ["tests/game-resume.test.cjs"], "result": "d4051c69a74141935a6c97bc79d31103b3ef5ebc50ca70ffdffda932e9cf9f46" },
+  "13": { "file": "modes-menu.js", "test": "tests/modes-menu-under-walk.test.cjs", "related": ["tests/training-round-owner.test.cjs", "tests/timed-round-sound.test.cjs", "tests/training-entry-picker.test.cjs", "tests/shadow-feedback.test.cjs"], "result": "ef8d3daa7b711fc45b7f4af38531dd7875c88cb13d2db4f544805ae090374d5e" },
+  "14": { "file": "training-controls.js", "test": "tests/training-text-writes.test.cjs", "related": ["tests/training-controls.test.cjs", "tests/speed-drill-drawer.test.cjs", "tests/power-reset.test.cjs", "tests/fight-ui.test.cjs", "tests/club-interface.test.cjs"], "result": "169677e78d2fbe7f2b7ca5f4e49702a58011d32a4c052a79d66a1a08cad0daab" },
+  "15": { "file": "sunday-punch.js", "test": "tests/super-punch-text-writes.test.cjs", "related": ["tests/skip-visual.test.cjs"], "result": "f3f04e1ec2c5920d994e52a0fc42b2da376302dc048323bbab075c761d3e9883" },
+  "16": { "file": "workout-experience.js", "test": "tests/plan-text-writes.test.cjs", "related": ["tests/workout.test.cjs", "tests/club-interface.test.cjs"], "result": "2d96f92bf0b77cba1bdc6009eec66274ccd3131f1b396cc3dd91b9b63251fb14" }
+}

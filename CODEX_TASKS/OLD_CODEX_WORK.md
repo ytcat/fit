@@ -29,7 +29,7 @@ The three branches build on each other, in this order. The descriptions are the 
 - The training station is remembered after a fight and a visit to the main menu.
 - The small window with the fighter's level isn't cut off on small screens.
 
-**3. `wip/private-next73-review`** (pull request 188, 5 fixes; one of its GitHub checks failed)
+**3. `wip/private-next73-review`** (pull request 188, 5 fixes; two of its GitHub checks failed: the one for the result buttons after a fight, and the general check of the game)
 - Burst shows the right state while a Super Punch is running.
 - A save that waits for an answer in Settings survives a change of language.
 - Materials of a training station or ring that was closed are released from memory.
