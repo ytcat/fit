@@ -24,13 +24,13 @@
     for (const x of [-.36, -.27]) glove(K, x, 1.98, .06, '#b23327', x * 3); }
   function glove(K, x, y, z, col, r = 0) { K.tube(V(x, y + .24, 0), V(x, y + .1, z * .6), .006, '#efe6d2', PLAIN, 4); K.add(new T.SphereGeometry(.085, 12, 9), K.m(x, y - .04, z, 0, r, 0, .95, 1.25, 1), col); K.add(new T.SphereGeometry(.042, 9, 7), K.m(x + .075, y - .01, z + .02, 0, 0, .4, .9, 1.5, .9), col); K.add(new T.CylinderGeometry(.062, .068, .10, 12), K.m(x, y + .08, z), '#efe6d2'); }
 
-  // the old stone of the market street: worn, stained, with chips, moss in the seams and puddles; sett patches stay as they are
+  // the old stone of the market street: worn, stained, with chips, a little moss and damp spots; sett patches stay as they are
   const PAVE = `{ cfBump = vec3(0.); cfRough = 0.; vec2 q = vCfP.xz; vec3 c0 = diffuseColor.rgb; float far = distance(vCfP, cameraPosition), up = smoothstep(.90, .985, normalize(vCfN).y), nr = 1. - smoothstep(6., 20., far), big = cfV(q * .17) * .6 + cfV(q * .61 + 9.) * .4, mid = cfV(q * 2.3 + 4.), fine = cfV(q * 19.) * .55 + cfV(q * 47.) * .45;
  c0 = mix(c0, vec3(dot(c0, vec3(.3, .59, .11))) * vec3(1.03, 1., .95), .62);
- vec3 c = c0 * (.62 + .46 * big) * (.84 + .30 * mid) * mix(1., .80 + .40 * fine, nr); c = mix(c, c * vec3(.76, .73, .68), smoothstep(.46, .74, cfV(q * .43 + 31.) * .6 + cfV(q * 3.1) * .4) * .85); c = mix(c, c * vec3(1.08, 1.03, .95), smoothstep(.5, .7, cfV(q * vec2(.09, .5) + 2.)));
- float crack = (1. - smoothstep(.006, .028, abs(cfV(q * 1.35 + 60.) - .5))) * step(.60, cfV(q * .37 + 12.)) * nr; c *= 1. - .45 * crack; float pit = step(.93, cfH(floor(q * 21.))) * smoothstep(.45, .2, length(fract(q * 21.) - .5)) * nr; c *= 1. - .13 * pit;
- float moss = smoothstep(.66, .80, cfV(q * .52 + 71.) * .55 + cfV(q * 5.3) * .45); c = mix(c, vec3(.105, .125, .045) * (.7 + .7 * fine), moss * .55);
- float wet = smoothstep(.60, .645, cfV(q * vec2(.21, .30) + 47.) * .82 + cfV(q * 1.7) * .18); c *= mix(vec3(1.), vec3(.50, .50, .53), wet); cfRough = -.60 * smoothstep(.35, 1., wet) - .08 * smoothstep(.55, .8, big); cfBump = vec3(cfV(q * 13.) - .5, 0., cfV(q * 13. + 40.) - .5) * .30 * nr * (1. - smoothstep(0., .25, wet)) * up; diffuseColor.rgb = mix(c * .42, c, up); }`;
+ vec3 c = c0 * (.62 + .46 * big) * (.84 + .30 * mid) * mix(1., .80 + .40 * fine, nr); c = mix(c, c * vec3(.76, .73, .68), smoothstep(.40, .90, cfV(q * .43 + 31.) * .6 + cfV(q * 3.1) * .4) * .60); c = mix(c, c * vec3(1.08, 1.03, .95), smoothstep(.5, .7, cfV(q * vec2(.09, .5) + 2.)));
+ float pit = step(.93, cfH(floor(q * 21.))) * smoothstep(.45, .2, length(fract(q * 21.) - .5)) * nr; c *= 1. - .13 * pit;
+ float moss = smoothstep(.62, .92, cfV(q * .52 + 71.) * .55 + cfV(q * 5.3) * .45); c = mix(c, vec3(.105, .125, .045) * (.7 + .7 * fine), moss * .34);
+ float wet = smoothstep(.56, .84, cfV(q * vec2(.21, .30) + 47.) * .82 + cfV(q * 1.7) * .18); c *= mix(vec3(1.), vec3(.74, .74, .76), wet); cfRough = -.60 * smoothstep(.35, 1., wet) - .08 * smoothstep(.55, .8, big); cfBump = vec3(cfV(q * 13.) - .5, 0., cfV(q * 13. + 40.) - .5) * .30 * nr * (1. - smoothstep(0., .25, wet)) * up; diffuseColor.rgb = mix(c * .80, c, up); }`;
 
   S.add('market', {
     surfaces: [[/^(Market limestone|Fair continuous)/, PAVE]],

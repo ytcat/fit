@@ -155,7 +155,7 @@
       if (TC) {
         // The realistic town people (town-crew.js picture cards) once all their pictures ship: the barman and two regulars.
         for(const [x,z,ry,who] of [[-.3,bar-.31,.11,'shopkeep'],[-1.65,bar+.30,1.63,'builder'],[.93,bar+.25,-1.32,'dad']]){
-          const m=TC.person(who);m.name='Copper Tap '+who;m.position.set(x,0,z);m.rotation.y=ry;m.children[1].visible=false;
+          const m=TC.person(who,{body:!!window.TownFolk?.ready});m.name='Copper Tap '+who;m.position.set(x,0,z);m.rotation.y=ry;m.children[1].visible=false;
           own({dispose:m.userData.dispose});add(m,root);pubCards.push(m);
         }
       } else if (W&&looks?.length) {

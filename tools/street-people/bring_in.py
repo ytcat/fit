@@ -27,6 +27,8 @@ for who in sys.argv[2:]:
     a, z = os.path.join(sys.argv[1], who, 'game'), os.path.join(OUT, who)
     for f in ('hi/street.glb', 'lo/street.glb'):
         b = open(os.path.join(a, f), 'rb').read(); c = smaller(b, f.startswith('lo')); os.makedirs(os.path.dirname(os.path.join(z, f)), exist_ok=True); open(os.path.join(z, f), 'wb').write(c); total += len(c); print(who, f, len(b), '->', len(c))
+    f = 'far/street.glb'
+    if os.path.exists(os.path.join(a, f)): b = open(os.path.join(a, f), 'rb').read(); os.makedirs(os.path.join(z, 'far'), exist_ok=True); open(os.path.join(z, f), 'wb').write(b); total += len(b); print(who, f, len(b))
     J = json.load(open(os.path.join(a, 'rig.json')))
     for m in ('stand', 'sit'): J[m] = json.load(open(os.path.join(sys.argv[1], who, 'moves', m + '.json')))
     J['moods'] = {k: v for k, v in (J.get('moods') or {}).items() if k in ('calm', 'smile', 'warm', 'laugh', 'smirk', 'dry')}

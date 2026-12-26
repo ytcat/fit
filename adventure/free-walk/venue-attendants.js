@@ -41,7 +41,7 @@
     });
     let crowd=null;
     const addCrowd=()=>{
-      crowd=TC.crowd(all.map(e => ({who:e.who,x:e.x,y:e.y,z:e.z,ry:e.yaw,h:e.worldHeight,w:e.w})),{name:'Venue attendant cards'});
+      crowd=TC.crowd(all.map(e => ({who:e.who,x:e.x,y:e.y,z:e.z,ry:e.yaw,h:e.worldHeight,w:e.w})),{name:'Venue attendant cards',body:!!window.TownFolk?.ready});
       crowd.traverse(o => {o.userData.fwSolid=false;o.castShadow=false;}); group.add(crowd);
     };
     const clearCrowd=()=>{if(crowd){crowd.parent?.remove(crowd);crowd.userData.dispose();crowd=null;}};

@@ -808,7 +808,7 @@
     // from a different place in the list each visit, each a little taller or shorter, broader or narrower: TownCrew.vary)
     const TF = tier !== 'low' && window.TownFolk?.ready ? window.TownFolk : null;
     const TC = !TF && tier !== 'low' && window.TownCrew?.complete ? window.TownCrew : null, TOWN = TC ? TC.cast.filter(w => w !== 'shopkeep' && w !== 'seller') : [];
-    if (TF) { const o = Math.floor(Math.random() * 14); for (let k = 0; k < 7; k++) { const m = TF.person((o + k * 3) % 14); if (!m) break; if (hour === 'evening' || hour === 'night') window.CityFinish?.lamplight(m.userData.townFolk.b.material); m.visible = false; scene.add(m); pool.push(m); } } // real bodies (town-folk.js)
+    if (TF) { const o = Math.floor(Math.random() * 14); for (let k = 0; k < 7; k++) { const m = TF.person((o + k * 3) % 14); if (!m) break; m.visible = false; scene.add(m); pool.push(m); } } // real bodies (town-folk.js)
     else if (TC) { const o = Math.floor(Math.random() * TOWN.length); for (let k = 0; k < Math.min(MAX_WALKERS, TOWN.length); k++) { const who = TOWN[(o + k) % TOWN.length], m = TC.person(who, {...TC.vary(who,k),lazy:true}); m.visible = false; scene.add(m); pool.push(m); } }
     else if (SL?.walker) for (let k = 0; k < MAX_WALKERS; k++) {
       const look = looks[k % Math.max(1, looks.length)] || {};
@@ -843,8 +843,7 @@
     }
     function folkStep(g, w, p, dt) {
       const d = Math.hypot(p.x - w.x, p.z - w.z); if (d > 14) g.met = false; g.hi = (g.hi || 0) + dt; g.gait = (g.gait || 0) + w.step / TF.stride(g.m);
-      const e = scene.userData.eye, c = e ? Math.hypot(e.x - w.x, e.z - w.z) : 99; g.m.visible = !!g.m.userData.townFolk.cast || !(c < 3.6 && c < Math.hypot(e.x - p.x, e.z - p.z) - 2); // nobody's head in front of the lens
-      TF.light(g.m, d > 11); TF.look(g.m, d < 6 ? p.x : null, p.z); TF.pose(g.m, w.walking ? 'walk' : g.act || 'stand', w.walking ? g.gait : g.hi, dt);
+      TF.look(g.m, d < 6 ? p.x : null, p.z); TF.pose(g.m, w.walking ? 'walk' : g.act || 'stand', w.walking ? g.gait : g.hi, dt);
     }
     // how they pass the player and each other: StreetDressing.crowd (street-dressing.js), shared with the people of the finished streets
     const ways = window.StreetDressing?.crowd(scene, grid) || null; if (ways) ways.driven = true;
@@ -1000,8 +999,8 @@
       map.prepareGalleryArt?.(p, renderer);
       map.update(dt, camera, renderer);
       look?.update(dt, p, camera); places3d?.update(p, camera); dress?.update(p); fairStaff?.update(p,camera,time); fairFamilies?.update(dt,p);
-      if (tier !== 'low') window.TownCrew?.near?.(dt, p, camera, scene, { dark: hour === 'evening' || hour === 'night' }); // no picture people close to the camera
-      TF?.near?.(dt, p, camera, { dark: hour === 'evening' || hour === 'night', ground: (x, z) => grid.height(x, z) }); // and the nearest of them all get their finished bodies
+      if (tier !== 'low') window.TownCrew?.near?.(dt, p, camera, scene, { dark: hour === 'evening' || hour === 'night' }); // whoever is set there by the fair, the bar and the stalls becomes one of the town folk
+      TF?.near?.(dt, p, camera, { dark: hour === 'evening' || hour === 'night', ground: (x, z) => grid.height(x, z) }); // who they are and how finely they are drawn
     }
     function snapshot() {
       return { cars: cars.map(c => ({ x: +(c.x ?? 0).toFixed(2), z: +(c.z ?? 0).toFixed(2), speed: +c.speed.toFixed(2), ry:+(c.ry ?? 0).toFixed(4), edge:c.e, dir:c.dir, arc:!!c.arc, waiting: !!c.waiting })), walkers: walkers.length, containerDetail: containerDetail?.snapshot() || [], harbor: map.harbor?.snapshot() || [],
@@ -1098,7 +1097,7 @@
     const key = tier === 'low' ? 'low' : 'high';
     let entry = preparation.get(key);
     if (!entry || (entry.settledAt && performance.now() - entry.settledAt > 20000)) {
-      entry = { ready: Promise.all([window.FreeWalkSets.prepare(ms, key), key === 'low' ? null : Promise.race([window.TownFolk?.load({ renderer: window.app?.engine?.renderer }), new Promise(r => setTimeout(r, ms))])]).then(a => a[0]), settledAt: 0 };
+      entry = { ready: Promise.all([window.FreeWalkSets.prepare(ms, key), key === 'low' ? null : Promise.race([window.TownFolk?.load(), new Promise(r => setTimeout(r, ms))])]).then(a => a[0]), settledAt: 0 };
       preparation.set(key, entry);
       const status = entry;
       status.ready.finally(() => { status.settledAt = performance.now(); });
@@ -1107,7 +1106,8 @@
       const list = window.FreeWalkSets.modelNames?.(key) || window.FreeWalkSets.MODELS || [], tell = () => { const st = window.CityAssets?.status?.() || {}; const n = list.filter(k => st[k] === 'ready' || st[k] === 'failed').length + (window.GlorylandMap?.kit ? 1 : 0); try { progress(n / (list.length + 1)); } catch { /* gone */ } };
       tell(); const id = setInterval(tell, 150); entry.ready.finally(() => { clearInterval(id); tell(); });
     }
-    return entry.ready;
+    const TF = window.TownFolk; if (key === 'low' || !TF || TF.ready) return entry.ready; // the people leave with every walk, the kit stays
+    return entry.ready.then(ok => TF.ready ? ok : Promise.race([TF.load(), new Promise(r => setTimeout(r, ms))]).then(() => ok));
   }
   window.FreeWalkTown = { build, prepare, drop, tileVegetation, S, CELL, BOUNDS, REACH, get parked() { return parked ? parked.key : null; } };
 })();

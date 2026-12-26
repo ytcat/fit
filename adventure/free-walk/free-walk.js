@@ -23,7 +23,7 @@
  * World: metres, x east, z south, y up. */
 (() => {
   'use strict';
-  const MAP_SRC = './adventure/gloryland-map.js?v=20261225DEV22265';
+  const MAP_SRC = './adventure/gloryland-map.js?v=20261226CITY6';
   const Core = () => window.FreeWalkCore;
   const STORY_IDS = ['bruno', 'market_stall', 'otto', 'docks_quay', 'kai_tent'];
   const PLACE_IDS = ['oldtown', 'market', 'docks', 'downtown', 'neon', 'dome', 'hill', 'tech', 'fair', 'cove', 'fort'];
@@ -375,12 +375,24 @@
     if (!window.LionGait) return false;
     const gait = await window.LionGait.create({ lion: body, T: THREE, ground: (x, z) => R.town.grid.height(x, z), free: (x, z) => R.town.grid.allowed(x, z) && !R.town.blocked(x, z), onStep: side => R.footstep?.(side) });
     if (run !== R || R.closed) { gait.dispose(); return false; }
-    dropLion(R); R.lionHidden = []; R.rig.root.traverse(o => { if (o.isMesh && o.visible) { o.visible = false; R.lionHidden.push(o); o.geometry.dispose(); for (const m of [].concat(o.material)) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) m[k]?.dispose(); } }); // the old one keeps his pictures in memory, not on the graphics chip: they go up again if he comes back
-    R.gait = gait; R.touchPace = R.pace = null; gait.reset(R.s.x, R.s.z, R.turn, R.groundY); R.town.scene.add(body.root); R.bodyLight = window.CityFinish?.bodyLight?.(body.root); return true;
+    dropLion(R); restOldLion(R); R.gait = gait; R.touchPace = R.pace = null; gait.reset(R.s.x, R.s.z, R.turn, R.groundY); R.town.scene.add(body.root);
+    R.lionThin = { value: 1 }; R.lionEyes = []; body.root.traverse(o => { if (o.isMesh && /eye/i.test(o.name)) R.lionEyes.push(o); }); R.bodyLight = window.CityFinish?.bodyLight?.(body.root, R.lionThin); return true;
   }
-  function dropLion(R) {
-    if (!R.gait) return; const g = R.gait; R.gait = null; R.bodyLight?.(); R.bodyLight = null; g.dispose(); g.lion.root.parent?.remove(g.lion.root);
+  /** The old lion leaves for as long as the new one walks: his street clothes and moves are thrown away, his pictures leave the graphics chip, his points the page's memory. */
+  function restOldLion(R) {
+    const c = R.rig, seen = new Set(), lists = new Set(); if (!R.carry) try { window.StoryCast?.shed?.(c, 'street'); } catch (x) { console.warn('old lion', x); }
+    R.motion = null; if (R.borrow) R.borrow.clothReceivers = null; R.lionHidden = []; c.root.traverse(o => { if (!o.isMesh) return; if (o.visible) { o.visible = false; R.lionHidden.push(o); } const g = o.geometry; if (!seen.has(g)) { seen.add(g); g.dispose(); for (const k in g.attributes) lists.add(g.attributes[k]); if (g.index) lists.add(g.index); for (const k in g.morphAttributes) for (const a of g.morphAttributes[k]) lists.add(a); }
+      for (const m of [].concat(o.material)) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) m[k]?.dispose(); }); // the pictures go up again when he comes back
+    for (const a of Object.values(c.storyCast?.base || {})) lists.add(a); if (!R.carry) R.stowed = window.LionGait.stow(lists);
+  }
+  /** Before anybody needs him again: all at once, exactly as he was. */
+  function wakeOldLion(R) {
+    const c = R.rig; if (R.stowed) { const s = R.stowed; R.stowed = null; try { s.give(); } catch (x) { console.warn('old lion', x); try { save(); } catch { /* kept earlier */ } location.reload(); return; } c.root.traverse(o => o.isMesh && o.geometry.dispose()); }
     for (const o of R.lionHidden || []) o.visible = true; R.lionHidden = null;
+  }
+  function dropLion(R, closing = false) {
+    if (!R.gait) return; const g = R.gait; R.gait = null; R.bodyLight?.(); R.bodyLight = null; for (const o of R.lionEyes || []) o.visible = true; R.lionEyes = null; g.dispose(); g.lion.root.parent?.remove(g.lion.root); wakeOldLion(R);
+    if (!closing) { try { window.StoryCast?.outfit?.(R.rig, 'street'); } catch (x) { console.warn('free walk outfit', x); } loadLionMotion(R); }
   }
 
   const contextLost = renderer => renderer?.getContext?.()?.isContextLost?.() === true;
@@ -994,7 +1006,7 @@
       if (R.maze?.contains(R.s)) Object.assign(R.s,R.maze.lobby);
       town.scene.add(c.root, R.blob);
       c.root.visible = true; c.root.rotation.set(0, R.s.ry, 0); c.root.scale.set(-1, 1, 1); c.maneInitialized = false;
-      try { window.StoryCast?.outfit?.(c, 'street'); } catch (x) { console.warn('free walk outfit', x); }
+      if (!opts.lion) try { window.StoryCast?.outfit?.(c, 'street'); } catch (x) { console.warn('free walk outfit', x); }
       // The street sun's map is deliberately refreshed at a lower cadence on
       // mobile. A moving shirt comparing against its previous skinned silhouette
       // flashes between light and its stale self-shadow. Retain the cast shadow
@@ -1009,9 +1021,14 @@
       if (R.faceRoute) { R.yaw = R.camYaw = openYaw(town, R.s, R.s.ry + Math.PI); R.faceRoute = false; } // behind him, looking where he goes (turned to the open side by a wall)
       c.root.position.set(R.s.x, R.groundY, R.s.z);
       takeCarry(town);
-      loadLionMotion(R);
+      if (!opts.lion) loadLionMotion(R);
       R.center = new THREE.Vector3(R.s.x, R.groundY + .9, R.s.z); place(true);
       ring();
+      if (opts.lion) { // open({ lion: body or its promise }): the old one is never dressed for the street
+        let worn = false; try { worn = await wearLion(await opts.lion); } catch (x) { console.warn('new lion', x); }
+        if (run !== R || R.closed) return false;
+        if (!worn) { try { window.StoryCast?.outfit?.(c, 'street'); } catch (x) { console.warn('free walk outfit', x); } loadLionMotion(R); }
+      }
       {
         // Warm-up uses a one-pixel viewport and can leave the rest of the
         // canvas blank. On every entry, submit a full street frame under the
@@ -1028,7 +1045,7 @@
           await paint();
           if (interrupted(epoch)) return false;
           try {
-            paintWalkerPose(R, 0);
+            if (!R.gait) paintWalkerPose(R, 0);
             R.blob.position.set(R.s.x, R.groundY + .03, R.s.z);
             frame(0);
             if (!interrupted(epoch)) paintNotice('loading', 1);
@@ -1510,6 +1527,7 @@
     }
     const cp = Math.cos(pitch);
     R.camera.position.set(x + Math.sin(yaw) * cp * D, y + Math.sin(pitch) * D, z + Math.cos(yaw) * cp * D);
+    if (R.gait) { const u = Math.max(0, Math.min(1, (D - .85) / .6)), v = R.lionThin.value = u * u * (3 - 2 * u); for (const o of R.lionEyes) o.visible = v > .6; } // no room behind him: he thins out before the lens is in his head
     const sky = orbitPitch - target, lens = R.skyTilt ?? 0;
     R.skyTilt = snap ? sky : lens + (sky - lens) * (1 - Math.exp(-dt * 10));
     const street = Math.max(0, Math.min(1, (PITCH - pitch) / (PITCH - STREET_PITCH))) * STREET_LIFT; // where the lens looks over him at eye level
@@ -1793,7 +1811,7 @@
       if (!response.ok) throw Error(response.status);
       return response.json();
     }).then(data => {
-      if (R.closed || R !== run) return;
+      if (R.closed || R !== run || R.gait) return;
       const tracks = data.bones.map((name,i) => ({
         joint:R.rig.joints[name], offset:3+4*i,
         side:/^(arm|elbow|hand|scapula)/.test(name) ? name.slice(-1) : null
@@ -2126,7 +2144,7 @@
       clearTimeout(R.routeHelpTimer);R.cityMap?.close();R.cityMap=null;
       R.unlisten?.(); e.renderer.domElement.removeEventListener('webglcontextlost', R.onLost);
       e.renderer.domElement.removeEventListener('webglcontextrestored', R.onRestored);
-      if (R.gait) dropLion(R);
+      if (R.gait) dropLion(R, true);
       dropCarry(R);
       if (c) {
         for (const [cloth, receive] of R.borrow?.clothReceivers || []) cloth.receiveShadow = receive;

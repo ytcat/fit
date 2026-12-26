@@ -83,7 +83,7 @@
       actors:(j===0&&!low?[0,1,2]:[0,1]).map(i=>{
         // The realistic town people (town-crew.js picture cards) once all their pictures ship: parent, child, second parent.
         if(TC){
-          const who=FAMILY[r.id][i],v=TC.vary(who,j*3+i),m=TC.person(who,{height:v.height*2.03/1.76,wide:v.wide,lazy:true});m.children[1].visible=false; // the soft contacts below are the shadow
+          const who=FAMILY[r.id][i],v=TC.vary(who,j*3+i),m=TC.person(who,{height:v.height*2.03/1.76,wide:v.wide,lazy:true,body:!!window.TownFolk?.ready,holds:i===1});m.children[1].visible=false; // the soft contacts below are the shadow
           m.userData.fairFamily={route:r.id,role:i===1?'child':'parent',species:TC.info(who).animal,who};group.add(m);
           return {m,i,look:{fit:1},card:true,x:0,z:0,yaw:null};
         }
@@ -196,10 +196,10 @@
           const x=.231+(a.look.fit-1)*.05;
           foreR.localToWorld(paw.set(x-.23,.967-1.24,.025));
           }
-          const {colors}=f;
+          const {colors}=f, out=a.card?.42:0; // away from the head, on the side of the hand that holds the string
           for(let j=0;j<colors.length;j++){
             const bob=phase*1.93+j*1.72+(R.center[0]%4),side=colors.length===1?0:(j===0?-1:1);
-            drift.set(Math.cos(a.yaw)*side*.28+Math.sin(bob)*.085,1.12+j*.22+Math.cos(bob*.78)*.066,-Math.sin(a.yaw)*side*.28+Math.cos(bob)*.09);
+            drift.set(Math.cos(a.yaw)*(side*.20+out)+Math.sin(bob)*.06,1.12+j*.22+Math.cos(bob*.78)*.066,-Math.sin(a.yaw)*(side*.20+out)+Math.cos(bob)*.06);
             tail.copy(paw).add(drift);
             f.props[j].position.copy(tail);
             for(let k=0;k<BEADS;k++)for(let v=0;v<2;v++){

@@ -136,11 +136,12 @@ vec3 cfLamps(vec3 p, vec3 n) { vec3 s = vec3(0.); if (cfN < .01) return s; for (
   }
   // ---- light on the walkers: a little more sky from above and a soft warm rim, so that cloth and mane stay readable from behind and in shade (no light object, no shadow)
   const BU = { blSky: { value: new T.Vector3() }, blRim: { value: new T.Vector3() } };
-  /** For every new body of the town: const undo = CityFinish.bodyLight(body.root); */
-  function bodyLight(root) {
+  /** For every new body of the town: const undo = CityFinish.bodyLight(body.root); thin: { value: 1 }, less lets him go as fine grain (the lens is too near) */
+  const GRAIN = 'fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715))))';
+  function bodyLight(root, thin = { value: 1 }) {
     const undo = []; root.traverse(o => { if (o.isMesh && !/eye/i.test(o.name)) for (const m of [].concat(o.material)) { if (!m?.isMeshStandardMaterial || m.userData.cfBody) continue; m.userData.cfBody = true;
       const f = m.onBeforeCompile, own = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey'), k = m.customProgramCacheKey, key = k.call(m);
-      m.onBeforeCompile = (sh, r) => { f?.call(m, sh, r); Object.assign(sh.uniforms, BU); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 blSky, blRim;').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      m.onBeforeCompile = (sh, r) => { f?.call(m, sh, r); Object.assign(sh.uniforms, BU, { blThin: thin }); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 blSky, blRim; uniform float blThin;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n if (blThin < .999 && ${GRAIN} >= blThin) discard;`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 { float bUp = normalize((vec4(normal, 0.) * viewMatrix).xyz).y, bEdge = 1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.);
  reflectedLight.indirectDiffuse += diffuseColor.rgb * blSky * (.55 + .45 * bUp) + (diffuseColor.rgb * .85 + .012) * blRim * bEdge * bEdge * smoothstep(-.35, .65, bUp); }`); };
       m.customProgramCacheKey = () => key + '|body'; m.needsUpdate = true;

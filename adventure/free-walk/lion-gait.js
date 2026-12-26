@@ -87,6 +87,21 @@
     };
     return g;
   }
-  G.LionGait = { create, SPEED };
+  /** The old lion's points leave the page's memory while the new one walks: each list goes into a blob, is read back at once and compared, and only then
+   *  let go (one list a picture). give() puts every list back in one go, exactly as it was. Where a blob can't be read at once, everything stays. */
+  function stow(attributes) {
+    const away = [], bytes = u => { const x = new XMLHttpRequest(); x.open('GET', u, false); x.overrideMimeType('text/plain; charset=x-user-defined'); x.send(); const s = x.responseText, o = new Uint8Array(s.length); for (let i = 0; i < o.length; i++) o[i] = s.charCodeAt(i) & 255; return o; }; let done = false;
+    const s = { get megabytes() { return away.reduce((n, a) => n + a.size, 0) / 1048576; } };
+    s.ready = (async () => {
+      const by = new Map(); for (const a of attributes) { const v = a.array; if (!v?.buffer || v.byteLength < 65536 || v.byteLength !== v.buffer.byteLength || a.isInterleavedBufferAttribute) continue; by.has(v) ? by.get(v).push(a) : by.set(v, [a]); }
+      const list = [...by.keys()]; for (const v of list) { const users = by.get(v); by.delete(v); if (done) return s; let url = null, ok = false;
+        try { url = URL.createObjectURL(new Blob([v])); const b = bytes(url), w = new Uint8Array(v.buffer); ok = b.length === w.length; for (let i = 0; ok && i < w.length; i++) ok = b[i] === w[i]; } catch { /* no reading at once here */ }
+        if (!ok || users.some(a => a.array !== v)) { if (url) URL.revokeObjectURL(url); if (!ok) return s; continue; }
+        away.push({ url, size: v.byteLength, C: v.constructor, users: users.map(a => [a, a.count]) }); for (const a of users) { a.array = new v.constructor(0); a.count = 0; } list[list.indexOf(v)] = null; await new Promise(r => setTimeout(r, 0)); }
+      return s; })();
+    s.give = () => { done = true; for (const a of away.splice(0)) { const b = bytes(a.url); if (b.length !== a.size) throw Error('the old lion did not come back'); const v = new a.C(b.buffer); for (const [q, n] of a.users) { q.array = v; q.count = n; } URL.revokeObjectURL(a.url); } };
+    return s;
+  }
+  G.LionGait = { create, SPEED, stow };
   if (typeof module !== 'undefined' && module.exports) module.exports = G.LionGait;
 })(typeof window !== 'undefined' ? window : globalThis);

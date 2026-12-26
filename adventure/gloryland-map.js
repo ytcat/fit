@@ -2478,7 +2478,7 @@ function animateParkFountain(W, model) {
 // restrained warm bands. The original continuous walk surface stays below it.
 function marketWalkPaving(B,at,y) {
   const point=(u,w,h)=>{const [x,z]=at(u,w);return [x,h,z];};
-  const mortar=C('#69574b'), cream=['#b09e85','#c2ac91','#aa9a87','#b5a088','#bbab97','#a99986','#b9a38a'].map(C),
+  const mortar=C('#a29380'), cream=['#b09e85','#c2ac91','#aa9a87','#b5a088','#bbab97','#a99986','#b9a38a'].map(C),
     clay=['#945d49','#ad7257','#9f614e','#b17b5e','#8a594d'].map(C),
     apron=['#9a7e6b','#ae8c76','#ad927e','#a17d6d','#b49681','#a89280'].map(C),
     border=['#6c6255','#807261','#746858','#8a7967'].map(C),
@@ -2488,11 +2488,11 @@ function marketWalkPaving(B,at,y) {
   const hash=(i,j,k=0)=>{let h=Math.imul(i+57,374761393)^Math.imul(j+11,668265263)^Math.imul(k+7,1274126177);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
   function stone(u0,w0,u1,w1,col,hBias=0){
     if(u1-u0<.032||w1-w0<.032)return;
-    const gap=.008, bevel=.010,h=y+.015+hBias,low=y+.008;
+    const gap=.0032, bevel=.0045,h=y+.0105+hBias,low=y+.0068;
     const a=point(u0+gap,w0+gap,low),d=point(u1-gap,w0+gap,low);
     const i=point(u0+gap+bevel,w0+gap+bevel,h),j=point(u0+gap+bevel,w1-gap-bevel,h),
       k=point(u1-gap-bevel,w1-gap-bevel,h),l=point(u1-gap-bevel,w0+gap+bevel,h);
-    const edge=col.clone().multiplyScalar(.77),light=col.clone().multiplyScalar(1.035);
+    const edge=col.clone().multiplyScalar(.93),light=col.clone().multiplyScalar(1.035);
     B.quadF(i,j,k,l,col,light,[0,1,0]);
     B.quadF(a,i,l,d,edge,col,[0,1,0]);
     B.quadF(d,l,k,point(u1-gap,w1-gap,low),edge,col,[0,1,0]);

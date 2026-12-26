@@ -657,6 +657,11 @@
     for (const m of b.parts) m.visible = true; def.on?.(rig); st.outfit = name; st.key = key; return true;
   }
   const outfitOf = rig => rig?.storyCast?.outfit || 'kit';
+  /** Back to the kit, and an outfit's own cloth thrown away; the next outfit() makes it anew. */
+  function shed(rig, name) {
+    const st = rig?.storyCast; if (!st || rig.cast) return; if (st.outfit === name) outfit(rig, 'kit');
+    for (const k of Object.keys(st.built)) if (k === name || k.startsWith(name + '|')) { for (const m of st.built[k].parts) { m.parent?.remove(m); m.geometry?.dispose(); for (const x of [].concat(m.material || [])) x.dispose?.(); } delete st.built[k]; }
+  }
 
   /* ---------------------------------------------------------------- duffel bag */
   /** A worn canvas duffel bag along x (0.56 m long), origin at its centre. strap: a carrying loop for the shoulder. */
@@ -708,7 +713,7 @@
     ids: Object.keys(DEFS), names: { bruno: { en: 'Bruno', he: 'ברונו', ru: 'Бруно' }, brick: { en: 'Brick', he: 'בריק', ru: 'Брик' } }, defs: DEFS,
     rig, asOpponent, outfit, outfitOf, bag, duffel, talk, groom, groomAll, tufts,
     get outfits() { return Object.keys(OUTFITS); },
-    registerOutfit(name, def) { if (name && name !== 'kit' && def) OUTFITS[name] = def; },
+    shed, registerOutfit(name, def) { if (name && name !== 'kit' && def) OUTFITS[name] = def; },
     Parts, seat, dress, bulk, kitParts, bareHands, untangle
   };
 })();
