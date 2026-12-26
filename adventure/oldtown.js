@@ -20,6 +20,7 @@
   const term = x => (G() ? G().term(x, lang()) : x);
   // The 3-star goal in words, boxing terms stay English.
   function goalText(id, n) {
+    if (id === 'night_shadow' && window.GymGames?.has(id)) return L('Beat the giant Brick in your dream', 'נצחו בחלום את בריק הענק', 'Победите во сне великана Брика');
     const l = lang(), jab = term('Jab'), cross = term('Cross'), roll = term('Roll'), hook = term('Hook'), guard = term('Guard'), slip = term('Slip'), shadow = term('Shadowboxing');
     const cleanHandsPass = id === 'clean_hands' ? A().missions.find(m => m.id === id).thresholds[0] : null;
     const t = {
@@ -1950,7 +1951,7 @@
   const stamp = () => { lsSet('gotr.adv.last', String(Date.now())); };
   // Short tile labels (at most 10 characters); the full title is in the detail. Boxing terms stay English.
   const SHORT = {
-    clean_gym: L('Delivery', 'משלוח', 'Доставка'), night_shadow: L('Shadow', 'צל', 'Тень'), night_bag: L('Old bag', 'השק הישן', 'Мешок'), bag_drill: L('Bag drill', 'שק כפול', 'Вдвоём'),
+    clean_gym: L('Delivery', 'משלוח', 'Доставка'), night_shadow: L('The giant', 'הענק', 'Великан'), night_bag: L('Old bag', 'השק הישן', 'Мешок'), bag_drill: L('Bag drill', 'שק כפול', 'Вдвоём'),
     fair_kai: L('Fair', 'יריד', 'Ярмарка'), fair_back_gym: L('Back to the gym','חזרה למכון','Назад в зал'), morning_prep: L('Warm-up','חימום','Разминка'),
     fight_prep: L('Prep', 'הכנה', 'Подготовка'), advanced_training: L('Advanced', 'מתקדם', 'Мастерство'),
     first_stance: L('Stance', 'עמידה', 'Стойка'), one_two_mitts: L('One-two', 'ימין-שמאל', 'Двойка'), bag_power: L('Power', 'כוח', 'Сила'), roll_under_hook: L('Roll', 'Roll', 'Roll'), rope_rhythm: L('Rope', 'חבל', 'Скакалка'),

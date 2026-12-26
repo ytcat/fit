@@ -46,7 +46,7 @@ const {serve}=require(path.join(ROOT,'qa/free-walk-city/serve.cjs')), {CareerSto
    assert.deepEqual(errors,[]);console.log('REPRODUCED actual Continue after failed night film, directly enters real Night Shadow without briefing',JSON.stringify({before,fault}));return;
   }
   await briefing.waitFor({state:'visible',timeout:60000});
-  assert.match(await briefing.textContent(),/Back to basics. One punch at a time./);
+  assert.match(await briefing.textContent(),/Long day. I will close my eyes for a minute./);
   assert.equal(await p.evaluate(()=>!!AdventureOldTown.run),false);assert.deepEqual(await save(),before);
   // The actual touch, not a scripted launch, puts the same active mission in the venue.
   await briefing.locator('.sf-beat-main').tap({timeout:60000});

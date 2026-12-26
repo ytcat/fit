@@ -301,7 +301,7 @@
       city: CITY_OPENING
     },
 
-    // Leaves the busy delivery shift behind; the same gym is now empty and lit for night.
+    // Leaves the busy delivery shift behind; the same gym is now empty and lit for night. A few tired punches, he closes his eyes, and the giant's dream begins.
     dream_night_training: {
       set:'dream_gym', place:'gym', duration:7.8, chapter:1, evening:true, plant:true,
       outfit:{fighter:'kit'},
@@ -315,9 +315,9 @@
         {t:0,x:-1.68,z:1.85,face:2.48,act:'idle',look:[-.45,1.48,-1.8]},
         {t:.6,x:-1.68,z:1.85},{t:2.55,x:-.72,z:.63,face:.8},
         {t:3.0,face:.8,act:'guard',look:[.88,1.45,2.85]},
-        {t:5.9,act:'box'},{t:7.3,act:'guard'}
+        {t:3.3,act:'box'},{t:4.7,act:'tired',look:[-.45,1.0,1.4]}
       ]}},
-      lines:[{t:3.12,dur:2.72,who:'fighter',text:L('Back to basics. One punch at a time.','חוזרים לבסיס. מכה אחת בכל פעם.','Начну с основ. По одному удару.')}]
+      lines:[{t:4.7,dur:2.5,who:'fighter',text:L('Long day. I will close my eyes for a minute.','יום ארוך. אני עוצם עיניים לדקה.','Долгий день. Закрою глаза на минутку.')}]
     },
 
     /* Beat 1. The gym hall. He has no money, one bag and a dream. "Words are cheap. Show me." Brick steps forward. */
