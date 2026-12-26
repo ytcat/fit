@@ -29,7 +29,7 @@ vec3 dkSky(){
   c = mix(c, c * vec3(1.10, .97, .80), smoothstep(.5, .8, dkV(q * .17 + 31.)) * .7);
   float jw = mix(.016, .05, 1. - midK), j = 1. - smoothstep(jw, jw + .025, d); c *= 1. - j * mix(.28, .66, midK); c *= 1. - .16 * (1. - smoothstep(.02, .30, d)); // joint, and dirt beside it
   float chip = smoothstep(.62, .72, dkV(q * 3.7 + 5.)) * (1. - smoothstep(.05, .16, d)); c = mix(c, vec3(.15, .135, .115), chip * .7 * midK);
-  float crack = (1. - smoothstep(.0, .012, abs(dkV(q * .9 + h * 50.) + .22 * dkV(q * 4.3) + .06 * dkV(q * 13.) - .64))) * step(.66, h) * midK; c *= 1. - .55 * crack;
+  float crack = (1. - smoothstep(.0, .012, abs(dkV(q * .9 + h * 50.) + .22 * dkV(q * 4.3) + .06 * dkV(q * 13.) - .64))) * step(.66, h) * midK; c *= 1. - .14 * crack;
   float peb = smoothstep(.74, .84, dkV(q * 47.)) * nearK * smoothstep(.45, .65, big); c = mix(c, c * 1.45, peb * .5);
   dkBump += vec3(dkV(q * 17.) - .5, 0., dkV(q * 17. + 5.) - .5) * .16 * midK + vec3(-sign(f.x) * step(e.x, e.y), 0., -sign(f.y) * step(e.y, e.x)) * j * -.35 * midK;
   // where wheels go: along the quay, along the front, and in at the big door

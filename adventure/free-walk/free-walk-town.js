@@ -1000,7 +1000,7 @@
       map.update(dt, camera, renderer);
       look?.update(dt, p, camera); places3d?.update(p, camera); dress?.update(p); fairStaff?.update(p,camera,time); fairFamilies?.update(dt,p);
       if (tier !== 'low') window.TownCrew?.near?.(dt, p, camera, scene, { dark: hour === 'evening' || hour === 'night' }); // whoever is set there by the fair, the bar and the stalls becomes one of the town folk
-      TF?.near?.(dt, p, camera, { dark: hour === 'evening' || hour === 'night', ground: (x, z) => grid.height(x, z) }); // who they are and how finely they are drawn
+      TF?.near?.(dt, p, camera, { hour, dark: hour === 'evening' || hour === 'night', ground: (x, z) => grid.height(x, z) }); // who they are and how finely they are drawn
     }
     function snapshot() {
       return { cars: cars.map(c => ({ x: +(c.x ?? 0).toFixed(2), z: +(c.z ?? 0).toFixed(2), speed: +c.speed.toFixed(2), ry:+(c.ry ?? 0).toFixed(4), edge:c.e, dir:c.dir, arc:!!c.arc, waiting: !!c.waiting })), walkers: walkers.length, containerDetail: containerDetail?.snapshot() || [], harbor: map.harbor?.snapshot() || [],

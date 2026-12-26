@@ -180,7 +180,7 @@ const near = (a, b, e, m) => assert.ok(Math.abs(a - b) <= e, `${m}: ${a} != ${b}
   assert.deepEqual(manifest.urls.filter(u => /assets\/street\/[^?]+\.glb(?:\?|$)/.test(u)).sort(), approvedStalls, 'only approved stall GLBs enter the optional offline pack');
   for (const u of manifest.urls.filter(u => /\.glb/.test(u))) {
     const brick = /^\.\/assets\/characters\/brick\/brick-head\.glb\?v=\d{8}brick\d+$/.test(u);
-    assert.ok(approvedStalls.includes(u) || brick || /^\.\/assets\/characters\/[a-z]+\/[a-z]+-head\.glb\?v=\d+$/.test(u), 'large scene and vehicle models stay on demand: ' + u);
+    assert.ok(approvedStalls.includes(u) || brick || /^\.\/assets\/characters\/street-people\/[a-z]+\/(hi|lo|far)\/street\.glb\?v=\w+$/.test(u) || /^\.\/assets\/characters\/[a-z]+\/[a-z]+-head\.glb\?v=\d+$/.test(u), 'large scene and vehicle models stay on demand: ' + u);
     assert.ok(fs.statSync(u.slice(2).split('?')[0]).size < (brick ? 3e6 : 1.5e6), 'each precached model stays small: ' + u);
   }
   const cityScript = html.match(/src="(\.\/adventure\/story\/city-assets\.js\?v=[\w-]+)"/)?.[1];

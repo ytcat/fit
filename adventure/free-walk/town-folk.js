@@ -10,7 +10,7 @@
 (() => {
   'use strict';
   const T = window.THREE; if (!T) return; const people = new Set(), clamp = (x, a, b) => x < a ? a : x > b ? b : x, SP = () => window.StreetPeople; let count = 0;
-  const LOOKS = ['flower', 'porter', 'runner', 'old', 'paper', 'kid', 'baker', 'paper', 'runner', 'flower', 'kid', 'porter', 'old', 'runner'];
+  const LOOKS = ['flower', 'porter', 'runner', 'old', 'paper', 'kid', 'baker', 'paper', 'runner', 'flower', 'runner', 'porter', 'old', 'runner'];
   function person(look = 0, { role } = {}) {
     if (!SP()?.ready) return null; const no = count++, x = Math.sin((no + 1) * 12.9898 + 78.233) * 43758.5453, m = new T.Group(), id = role || LOOKS[((look % LOOKS.length) + LOOKS.length) % LOOKS.length]; m.name = 'town folk ' + id;
     m.userData.townFolk = { no, id, size: .96 + .08 * (x - Math.floor(x)), want: 0, state: 'stand', ph: 0, kindId: null, coat: no, cast: null, card: 0 }; people.add(m); m.userData.dispose = () => { people.delete(m); m.userData.townFolk.cast?.give(); }; return m;

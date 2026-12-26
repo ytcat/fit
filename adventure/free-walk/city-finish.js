@@ -129,7 +129,7 @@ float cfShadow(sampler2D m, vec2 size, float bias, float radius, vec4 c) { if (n
  vLampP = (modelMatrix * lw).xyz; }`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vLampP; uniform vec4 cfL[${LAMPS}]; uniform vec3 cfC[${LAMPS}]; uniform float cfN;
-vec3 cfLamps(vec3 p, vec3 n) { vec3 s = vec3(0.); if (cfN < .01) return s; for (int i = 0; i < ${LAMPS}; i++) { vec3 d = cfL[i].xyz - p; float q = dot(d, d); s += cfC[i] * max(dot(n, d) / sqrt(q + .01) * .8 + .2, 0.) * cfL[i].w * 1.7 / (1. + q * .22 + q * q * .016) * (1. - smoothstep(90., 420., q)); } return s * cfN; }`)
+vec3 cfLamps(vec3 p, vec3 n) { vec3 s = vec3(0.); if (cfN < .01) return s; for (int i = 0; i < ${LAMPS}; i++) { vec3 d = cfL[i].xyz - p; float q = dot(d, d); s += cfC[i] * max(dot(n, d) / sqrt(q + .01) * .8 + .2, 0.) * cfL[i].w * 1.7 / (1. + q * .22 + q * q * .016) * (1. - smoothstep(90., 420., q)); } s *= cfN; return s / (1. + .8 * dot(s, vec3(.333))); }`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * cfLamps(vLampP, normalize((vec4(normal, 0.) * viewMatrix).xyz));'); };
     m.customProgramCacheKey = () => key + '|lamps'; m.needsUpdate = true;
     return () => { delete m.userData.cfLamps; m.onBeforeCompile = f; if (own) m.customProgramCacheKey = k; else delete m.customProgramCacheKey; m.needsUpdate = true; };

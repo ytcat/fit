@@ -75,12 +75,12 @@
   function load() { return ready ||= (async () => { const mine = run; for (const id in KINDS) { while (queue) await queue; await want(id, 'far'); if (mine !== run) return false; } await cards.load(); return mine === run && Object.keys(KINDS).every(id => kinds[id]?.level.far); })().then(ok => { if (!ok) ready = null; return ok; }, x => { console.warn('street people', x); ready = null; return false; }); }
 
   // ---------------------------------------------------------------- one body
-  function tint(m, a, part, cut) { // dyes and coat of this person, and coming and going as fine grain
+  function tint(m, a, part, cut, far) { // dyes and coat of this person, and coming and going as fine grain
     const f = m.onBeforeCompile, key = m.customProgramCacheKey.call(m), U = a.u, cloth = part === 'Body'; // cut: this level fills the grains between x and y
     m.onBeforeCompile = (sh, r) => { f.call(m, sh, r); sh.uniforms.castFill = a.body.fill; if (sh.uniforms.foldW) sh.uniforms.foldW = { value: a.body.foldW }; Object.assign(sh.uniforms, U); sh.uniforms.spCut = { value: cut };
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 spA, spB, spTA, spTB, spFur; uniform vec2 spKeen; uniform vec2 spCut;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n if (spCut.y - spCut.x < .999) { float gr = ${noise}; if (gr < spCut.x || gr >= spCut.y) discard; }`)
-        .replace('float castRough = 1.;', cloth ? '{ vec3 sn = normalize(diffuseColor.rgb + vec3(1e-4)); float a1 = step(spKeen.x, 1.) * smoothstep(spKeen.x, mix(spKeen.x, 1., .5), dot(sn, spA)), b1 = step(spKeen.y, 1.) * smoothstep(spKeen.y, mix(spKeen.y, 1., .5), dot(sn, spB)) * (1. - a1); float lu = dot(diffuseColor.rgb, vec3(.3, .6, .1)); diffuseColor.rgb = mix(mix(diffuseColor.rgb * spFur, spTA * lu, a1), spTB * lu, b1); }\n float castRough = 1.;' : 'diffuseColor.rgb *= spFur;\n float castRough = 1.;'); };
-    m.customProgramCacheKey = () => key + '|street' + (cloth ? 1 : 0);
+        .replace('float castRough = 1.;', cloth ? `{ vec3 sn = normalize(diffuseColor.rgb + vec3(1e-4)); float a1 = step(spKeen.x, 1.) * smoothstep(spKeen.x, mix(spKeen.x, 1., .5), dot(sn, spA)), b1 = step(spKeen.y, 1.) * smoothstep(spKeen.y, mix(spKeen.y, 1., .5), dot(sn, spB)) * (1. - a1); ${far ? 'a1 *= step(.5, vColor.a); b1 *= step(.5, vColor.a); ' : ''}float lu = dot(diffuseColor.rgb, vec3(.3, .6, .1)); diffuseColor.rgb = mix(mix(diffuseColor.rgb * spFur, spTA * lu, a1), spTB * lu, b1); }\n float castRough = 1.;` : 'diffuseColor.rgb *= spFur;\n float castRough = 1.;'); };
+    m.customProgramCacheKey = () => key + '|street' + (cloth ? 1 : 0) + (far ? 'far' : '');
   }
   class Actor {
     constructor(K) {
@@ -94,7 +94,7 @@
       const t = this.K.level[level], b = this.body; if (this.level[level] || !t) return this.level[level]; const S = new T.Skeleton(t.names.map(n => b.bone[n]), t.names.map(n => b.inv[n])), o = this.level[level] = { meshes: [], mix: [], S, seen: 0, own: new Set(), cut: new T.Vector2(0, .002) }; // while it comes it is there for the graphics chip, not for the eye
       for (const m of t.meshes) {
         const g = new T.BufferGeometry(), x = t.mix.find(q => q.mesh === m); for (const n in m.geometry.attributes) g.setAttribute(n, m.geometry.attributes[n]); g.setIndex(m.geometry.index); g.boundingSphere = m.geometry.boundingSphere;
-        const keep = m.material.userData; m.material.userData = {}; const M = m.material.clone(); m.material.userData = keep; M.userData = { ...keep }; M.onBeforeCompile = m.material.onBeforeCompile; M.customProgramCacheKey = m.material.customProgramCacheKey; tint(M, this, m.userData.part, o.cut);
+        const keep = m.material.userData; m.material.userData = {}; const M = m.material.clone(); m.material.userData = keep; M.userData = { ...keep }; M.onBeforeCompile = m.material.onBeforeCompile; M.customProgramCacheKey = m.material.customProgramCacheKey; tint(M, this, m.userData.part, o.cut, level === 'far');
         const s = new T.SkinnedMesh(g, M); s.name = m.name; s.bind(S, new T.Matrix4()); s.receiveShadow = true; s.castShadow = false; s.visible = false; s.userData = { ...m.userData, fwSolid: false }; o.meshes.push(s); b.group.add(s);
         if (x) { const y = Object.assign(Object.create(Object.getPrototypeOf(x)), x); y.mesh = s; y.L = x.L.map(l => ({ ...l, w: 0 })); y.pos = new T.BufferAttribute(x.base.slice(), 3); y.pos.usage = T.DynamicDrawUsage; g.setAttribute('position', y.pos); y.nbuf = new T.InterleavedBuffer(x.nbuf.array.slice(), 4); y.nbuf.setUsage(T.DynamicDrawUsage); y.nor = new T.InterleavedBufferAttribute(y.nbuf, 3, 0, true); g.setAttribute('normal', y.nor); o.own.add(y.pos).add(y.nor); o.mix.push(y); }
       }
@@ -118,8 +118,8 @@
     take(m) {
       const f = m.userData.townFolk, r = k => { const x = Math.sin((f.no + 1) * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); }, D = this.K.id, spec = KINDS[D], u = this.u; this.of = f; this.m = m; f.cast = this; this.fade = f.card > 0 && f.out < 1.3 ? 0 : 1; this.go = true; this.from = this.move = null; this.posed = false; this.lens = 1; this.drop = 0; this.rootY = null; this.gaze = null; this.next = 0; this.mouth = 1 + r(5) * 3; this.p = f.no * 1.37 % 7;
       this.size = f.size; this.stoop = (r(2) - .5) * .07; this.arms = 1.15 + .4 * r(3); const s = this.body.scale * this.size; this.root.scale.set(-s, s, s); this.root.position.set(0, 0, 0);
-      const no = f.coat, F = spec.fur[no % spec.fur.length]; this.old = null; this.swap = 1;
-      u.spFur.value.set(...F); [['spA', 'spTA', 0, no], ['spB', 'spTB', 1, no * 2 + (no >> 1)]].forEach(([a, b, i, n]) => { const d = spec.dye[i], k = lin(d[0]), to = d[1 + n % (d.length - 1)], c = to ? lin(to) : k, lu = .3 * k.r + .6 * k.g + .1 * k.b; u.spKeen.value.setComponent(i, to ? spec.keen[i] : 2); u[a].value.set(k.r, k.g, k.b).normalize(); u[b].value.set(c.r / lu, c.g / lu, c.b / lu); });
+      const w = dyes(D, f.coat); this.old = null; this.swap = 1;
+      u.spFur.value.set(...w.fur); u.spTA.value.set(...w.A); u.spTB.value.set(...w.B); u.spKeen.value.set(...w.keen); for (const [n, i] of [['spA', 0], ['spB', 1]]) { const k = lin(spec.dye[i][0]); u[n].value.set(k.r, k.g, k.b).normalize(); }
       this.feet.L = {}; this.feet.R = {}; m.add(this.root); this.hang?.reset(); this.body.last = null;
     }
     give() { const f = this.of; if (!f) return; f.cast = null; this.root.parent?.remove(this.root); this.prop?.parent?.remove(this.prop); this.prop = null; this.of = this.m = null; this.fade = 0; for (const k in this.level) for (const m of this.level[k].meshes) m.visible = false; this.now = this.old = null; }
@@ -203,29 +203,68 @@
   }
 
   // ---------------------------------------------------------------- where they touch the ground: one soft dark mesh for all of them (a spot under each shoe, a wide faint one under the body)
-  let touch = null; const _s = V();
-  function contact(root) {
-    const on = actors.filter(a => a.of && a.posed && a.of.far < 26); if (!touch) { if (!on.length) return; const g = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), m = new T.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'varying vec3 c; void main() { c = vec3(uv * 2. - 1., instanceMatrix[1][1]); vec4 p = instanceMatrix * vec4(position.x, 0., position.z, 1.); gl_Position = projectionMatrix * modelViewMatrix * p; }', fragmentShader: 'varying vec3 c; void main() { float r = max(0., 1. - dot(c.xy, c.xy)); gl_FragColor = vec4(.03, .03, .05, r * r * c.z); }' }); touch = new T.InstancedMesh(g, m, (DRAWN + FAR) * 3); touch.name = 'street people contact'; touch.frustumCulled = false; touch.renderOrder = 1; touch.userData.fwSolid = false; }
-    if (touch.parent !== root) root.add(touch); let n = 0; const put = (x, y, z, a, w, l, k) => { if (n < (DRAWN + FAR) * 3 && k > .01) touch.setMatrixAt(n++, _m.compose(_v.set(x, y, z), _q.setFromAxisAngle(Y, a), _s.set(w, k, l))); };
+  let touch = null; const _s = V(), SPOTS = 100;
+  function contact(root, list) {
+    const on = actors.filter(a => a.of && a.posed && a.of.far < 26); if (!touch) { if (!list.length) return; const g = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), m = new T.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'varying vec3 c; void main() { c = vec3(uv * 2. - 1., instanceMatrix[1][1]); vec4 p = instanceMatrix * vec4(position.x, 0., position.z, 1.); gl_Position = projectionMatrix * modelViewMatrix * p; }', fragmentShader: 'varying vec3 c; void main() { float r = max(0., 1. - dot(c.xy, c.xy)); gl_FragColor = vec4(.03, .03, .05, r * r * c.z); }' }); touch = new T.InstancedMesh(g, m, SPOTS); touch.name = 'street people contact'; touch.frustumCulled = false; touch.renderOrder = 1; touch.userData.fwSolid = false; }
+    if (touch.parent !== root) root.add(touch); let n = 0; const put = (x, y, z, a, w, l, k) => { if (n < SPOTS && k > .01) touch.setMatrixAt(n++, _m.compose(_v.set(x, y, z), _q.setFromAxisAngle(Y, a), _s.set(w, k, l))); };
     for (const a of on) { const k = a.fade * a.lens, S = a.size * a.body.rig.height / 1.8, y = a.m.position.y + a.root.position.y; put(a.lx, y + .012, a.lz, 0, 1.05 * S, 1.05 * S, .34 * k); for (const s of SIDES) { const e = a.body.bone['Toes.' + s].matrixWorld.elements, f = a.body.bone['Foot.' + s].matrixWorld.elements, dx = e[12] - f[12], dz = e[14] - f[14], g = a.feet[s].g ?? y, up = Math.max(0, f[13] - g - .1); put((e[12] + f[12]) / 2 + dx * .12, g + .014, (e[14] + f[14]) / 2 + dz * .12, Math.atan2(dx, dz), .21 * S, .40 * S, .62 * k * Math.max(0, 1 - up * 7)); } }
+    for (const m of list) { const f = m.userData.townFolk; if (f.card > .01 && f.out < 2) put(m.position.x, m.position.y + .012, m.position.z, 0, .95, .95, .34 * f.card * f.haze); }
     touch.count = n; touch.visible = n > 0; touch.instanceMatrix.needsUpdate = true;
   }
 
   // ---------------------------------------------------------------- far away: picture cards, one mesh a kind
-  const cards = { count: 0, async load() {}, draw() {}, hide() {}, drop() {} };
+  // pictures: cards/<kind>.webp, 8 x 6 cells of 1:2, cell = pose * 5 + direction; pose 0 stands, 1 to 8 walk; front, 45, 90, 135, 180 degrees, the other side mirrored; the cell is 1.16 times his height
+  const cards = {
+    count: 0, sheets: {}, ROOM: 40, light: { value: new T.Vector3(.9, .9, .9) },
+    async load() {
+      const mine = run; await Promise.all(Object.keys(KINDS).map(async id => {
+        if (this.sheets[id]) return; const map = await new Promise(ok => { const L = T.TextureLoader && typeof Image !== 'undefined' ? new T.TextureLoader() : null; L ? L.load(DIR + 'cards/' + id + '.webp?v=' + VER, ok, undefined, () => ok(null)) : ok(new T.Texture()); }); if (!map) return; if (mine !== run) { map.dispose(); return; }
+        map.generateMipmaps = false; map.minFilter = T.LinearFilter; map.onUpdate = () => { map.onUpdate = null; const m = map.image; map.image = { width: m?.width, height: m?.height }; };
+        const g = new T.InstancedBufferGeometry(), at = this.at = [['foot', 4], ['how', 4], ['tA', 3], ['tB', 3], ['fur', 3], ['keen', 2]], spec = KINDS[id], unit = c => { const k = lin(c); return V(k.r, k.g, k.b).normalize(); }; g.setAttribute('position', new T.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); for (const [n, k] of at) g.setAttribute(n, new T.InstancedBufferAttribute(new Float32Array(this.ROOM * k), k).setUsage(T.DynamicDrawUsage));
+        const m = new T.ShaderMaterial({ fog: true, side: T.DoubleSide, uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), map: { value: map }, kA: { value: unit(spec.dye[0][0]) }, kB: { value: unit(spec.dye[1][0]) }, light: this.light }, vertexShader: `#include <common>
+#include <fog_pars_vertex>
+attribute vec4 foot, how; attribute vec3 tA, tB, fur; attribute vec2 keen; varying vec2 a0, a1, cut, ke; varying float mixed; varying vec3 vA, vB, vF; // foot: place and heading; how: height, pose, grains from and to
+vec2 cell(float f, vec2 c) { float k = f > 4.5 ? 8. - f : f, i = how.y * 5. + k; return vec2((mod(i, 8.) + c.x * (f > 4.5 ? -1. : 1.) + .5) / 8., 1. - (floor(i / 8.) + 1. - c.y) / 6.); }
+void main() { vec2 d = normalize(cameraPosition.xz - foot.xz + 1e-4); float h = how.x * 1.16, s = (atan(d.x, d.y) - foot.w) / .78539816, f = floor(s); mixed = smoothstep(.35, .65, s - f); f = mod(f, 8.); vec2 c = position.xy; a0 = cell(f, c); a1 = cell(mod(f + 1., 8.), c); cut = how.zw; vA = tA; vB = tB; vF = fur; ke = keen;
+ vec4 mvPosition = viewMatrix * vec4(foot.xyz + vec3(d.y, 0., -d.x) * c.x * h * .5 + vec3(0., c.y * h, 0.), 1.); gl_Position = projectionMatrix * mvPosition;
+ #include <fog_vertex>
+}`, fragmentShader: `#include <common>
+#include <fog_pars_fragment>
+uniform sampler2D map; uniform vec3 kA, kB, light; varying vec2 a0, a1, cut, ke; varying float mixed; varying vec3 vA, vB, vF;
+void main() { float n = ${noise}; if (n < cut.x || n >= cut.y) discard; vec4 t = texture2D(map, fract(n * 7.13) < mixed ? a1 : a0); if (t.a < .5) discard; vec3 c = sRGBToLinear(t).rgb, u = normalize(c + 1e-4); float lu = dot(c, vec3(.3, .6, .1));
+ float a = step(ke.x, 1.) * smoothstep(ke.x, mix(ke.x, 1., .5), dot(u, kA)), b = step(ke.y, 1.) * smoothstep(ke.y, mix(ke.y, 1., .5), dot(u, kB)) * (1. - a); c = mix(mix(c * vF, vA * lu, a), vB * lu, b); gl_FragColor = vec4(c * light, 1.);
+ #include <tonemapping_fragment>
+ #include <encodings_fragment>
+ #include <fog_fragment>
+}` }); const o = new T.Mesh(g, m); o.name = 'street people cards ' + id; o.frustumCulled = false; o.visible = false; o.userData.fwSolid = false; g.instanceCount = 0; this.sheets[id] = o;
+      }));
+    },
+    draw(root, list) {
+      this.count = 0; const n = {}; for (const m of list) {
+        const f = m.userData.townFolk; if (!(f.card > .01) || !(f.haze > .01) || f.out > 2) continue; const o = this.sheets[f.kindId]; if (!o) continue; const i = n[f.kindId] || 0; if (i >= this.ROOM) continue; n[f.kindId] = i + 1; this.count++;
+        const A = o.geometry.attributes, w = dyes(f.kindId, f.coat); A.foot.setXYZW(i, m.position.x, m.position.y, m.position.z, m.rotation.y); A.how.setXYZW(i, size(f), f.state === 'walk' ? 1 + Math.floor((((f.ph % 1) + 1) % 1) * 8) % 8 : 0, 1 - f.card, f.haze); A.tA.setXYZ(i, ...w.A); A.tB.setXYZ(i, ...w.B); A.fur.setXYZ(i, ...w.fur); A.keen.setXY(i, ...w.keen);
+      }
+      for (const id in this.sheets) { const o = this.sheets[id], k = n[id] || 0; if (o.parent !== root) root.add(o); o.geometry.instanceCount = k; o.visible = k > 0; if (k) for (const [a, size] of this.at) { const b = o.geometry.attributes[a]; b.updateRange.count = k * size; b.needsUpdate = true; } }
+    },
+    hide() { for (const id in this.sheets) this.sheets[id].visible = false; },
+    drop() { for (const id in this.sheets) { const o = this.sheets[id]; o.parent?.remove(o); o.geometry.dispose(); o.material.uniforms.map.value?.dispose(); o.material.dispose(); delete this.sheets[id]; } }
+  };
+  const TONE = { day: [.9, .9, .9], morning: [.86, .82, .78], evening: [.62, .50, .46], night: [.34, .34, .42] }, worn = {}; // how bright a card is by the hour
+  /** What a coat number means for a kind: fur and cloth as factors in linear light. */
+  function dyes(id, no) { return worn[id + no] ||= (() => { const spec = KINDS[id], keen = [], one = (d, n, i) => { const k = lin(d[0]), to = d[1 + n % (d.length - 1)], c = to ? lin(to) : k, lu = .3 * k.r + .6 * k.g + .1 * k.b; keen[i] = to ? spec.keen[i] : 2; return [c.r / lu, c.g / lu, c.b / lu]; }; return { fur: spec.fur[no % spec.fur.length], A: one(spec.dye[0], no, 0), B: one(spec.dye[1], no * 2 + (no >> 1), 1), keen }; })(); }
 
   // ---------------------------------------------------------------- who he is: never two of a kind within 8 m where another kind is possible, on the ways of those who walk too
   const spots = f => f.path || [f.at ||= [0, 0]], shades = id => KINDS[id].fur.length * (KINDS[id].dye[0].length - 1);
   function cast(m, people) {
     const f = m.userData.townFolk, may = ROLE[f.id] || ROLE.paper, all = f.id === 'kid' ? may : [...new Set([...may, ...GROWN])], cost = all.map((id, i) => i < may.length ? i * .8 : 4 + i * .1), near = []; f.at = [m.position.x, m.position.z];
-    for (const q of people) { const g = q.userData.townFolk; if (q === m || !g.kindId) continue; g.at = [q.position.x, q.position.z]; let d = 99; for (const a of spots(f)) for (const b of spots(g)) d = Math.min(d, Math.hypot(a[0] - b[0], a[1] - b[1])); if (d > 26) continue; near.push([g, d]); const i = all.indexOf(g.kindId); if (i >= 0) cost[i] += d < APART ? (f.path && g.path ? .5 : 1) * (6 + (APART - d) * (APART - d) * .6) : (26 - d) * .03; }
+    for (const q of people) { const g = q.userData.townFolk; if (q === m || !g.kindId) continue; g.at = [q.position.x, q.position.z]; let d = 99; for (const a of spots(f)) for (const b of spots(g)) d = Math.min(d, Math.hypot(a[0] - b[0], a[1] - b[1])); if (d > 26) continue; near.push([g, d]); const i = all.indexOf(g.kindId); if (i >= 0) cost[i] += f.path && f.path === g.path ? 300 : d < APART ? (f.path && g.path ? .5 : 1) * (6 + (APART - d) * (APART - d) * .6) : (26 - d) * .03; }
     const id = all[cost.indexOf(Math.min(...cost))]; if (id === f.kindId) return; f.cast?.give(); f.kindId = id; f.height = 0; const n = shades(id); let best = 1e9; // his own coat and shirt among those of his kind
     for (let k = 0; k < n; k++) { const no = f.no + k, F = KINDS[id].fur.length, D = KINDS[id].dye[0].length - 1; let c = k * .01; for (const [g, d] of near) if (g.kindId === id) c += ((g.coat % D === no % D ? 2 : 0) + (g.coat % F === no % F ? 1 : 0)) * (30 - d); if (c < best) { best = c; f.coat = no; } }
   }
   // ---------------------------------------------------------------- who is near
   let cold = true, tick = 0, made = -1, swept = 0; const shown = m => { let a = m; while (a) { if (!a.visible) return false; if (!a.parent) return !!a.isScene; a = a.parent; } return false; };
   function near(people, dt, p, camera, o = {}) {
-    if (!p || !camera) return; if (dark !== !!o.dark) { for (const a of actors.splice(0)) a.dispose(); dark = !!o.dark; } ground = o.ground || null; eye.setFromMatrixPosition(camera.matrixWorld); const fx = -camera.matrixWorld.elements[8], fz = -camera.matrixWorld.elements[10], fl = Math.hypot(fx, fz) || 1, wide = 1 / (camera.projectionMatrix.elements[0] || 1);
+    if (!p || !camera) return; if (dark !== !!o.dark) { for (const a of actors.splice(0)) a.dispose(); dark = !!o.dark; } cards.light.value.set(...(TONE[o.hour] || TONE.day)); ground = o.ground || null; eye.setFromMatrixPosition(camera.matrixWorld); const fx = -camera.matrixWorld.elements[8], fz = -camera.matrixWorld.elements[10], fl = Math.hypot(fx, fz) || 1, wide = 1 / (camera.projectionMatrix.elements[0] || 1);
     if (!kinds.docker?.level.far) load(); const list = [], back = Math.hypot(eye.x - p.x, eye.z - p.z), bx = (p.x - eye.x) / (back || 1), bz = (p.z - eye.z) / (back || 1);
     for (const m of people) {
       const f = m.userData.townFolk, vis = shown(m), dx = m.position.x - eye.x, dz = m.position.z - eye.z, d = Math.hypot(dx, dz); f.far = d; f.unseen = vis ? 0 : (f.unseen || 0) + dt; if (f.card === undefined) f.card = 0;
@@ -236,19 +275,19 @@
     if (cold) for (let k = 0; k < 4; k++) for (const m of list) cast(m, people); // the first look: they agree on who is what
     list.sort((a, b) => a.userData.townFolk.rank - b.userData.townFolk.rank); let n = 0, all = 0, fine = 0;
     for (const m of list) {
-      const f = m.userData.townFolk, d = f.far, K = kinds[f.kindId], sit = f.state === 'sit' || f.state === 'sip', R = sit ? SEAT : BODY; let a = f.cast; const on = !!K?.level.far && all < DRAWN + FAR && d < R[a ? 1 : 0]; if (on) all++;
+      const f = m.userData.townFolk, d = f.far, K = kinds[f.kindId], sit = f.state === 'sit' || f.state === 'sip', R = sit ? SEAT : BODY; let a = f.cast; const on = !!K?.level.far && all < DRAWN + FAR && d < R[a ? 1 : 0] && !(d > 10 && f.out > (a ? 3.2 : 2.4)); if (on) all++;
       if (on && !a) { a = actors.find(q => !q.of && q.K === K); if (!a && (cold || made !== tick)) { if (actors.length >= DRAWN + FAR + 4) { const i = actors.findIndex(q => !q.of); if (i >= 0) actors.splice(i, 1)[0].dispose(); } a = new Actor(K); made = tick; } if (a) a.take(m); }
       if (a) {
         a.go = on; const is = a.now === 'lo' || a.now === 'hi', finer = on && n < DRAWN && d < LO[is ? 1 : 0] && (f.out < 2 || is); let level = 'far';
         if (finer) { n++; const hi = fine < FINE && d < HI[a.now === 'hi' ? 1 : 0]; if (hi) fine++; if (!K.level.lo) want(K.id, 'lo'); else if (hi && !K.level.hi) want(K.id, 'hi'); level = hi && K.level.hi ? 'hi' : K.level.lo ? 'lo' : 'far'; }
         if (level !== a.now && !(level !== 'far' && !a.level[level] && made === tick)) { if (level !== 'far' && !a.level[level]) made = tick; a.show(level); }
         a.fade = clamp(a.fade + (a.go && a.now && a.posed ? dt : a.go ? 0 : -dt) / (f.out > 1.3 ? .01 : FADE));
-        // nobody's back between the lens and the player: he goes, all of him, and comes back when the way is free
-        const dx = m.position.x - eye.x, dz = m.position.z - eye.z, l = dx * bx + dz * bz, w = Math.abs(dx * bz - dz * bx), hide = a.away ? !(w > 1.15 || l > back - .2 || l < -.6) || d < 1.9 : l > -.3 && l < back - .55 && w < .8 || d < 1.5; a.away = hide; a.lens = clamp(a.lens + (hide ? -dt : dt) / .22); a.grain(dt); if (!a.go && a.fade <= 0) { a.give(); a = null; }
+        // nobody's back between the lens and the player: who comes from behind the lens is left out before he is in the picture, until he is past the player; who gets there otherwise goes
+        const dx = m.position.x - eye.x, dz = m.position.z - eye.z, l = dx * bx + dz * bz, w = Math.abs(dx * bz - dz * bx), seen = f.out < 1.12, hide = a.away ? !(l > back + .3 || w > .95 && d > 1.9 && !seen && d > back + .5) : !seen && l < back - .3 && d < back + .3 || l > -.3 && l < back - .55 && w < .64 || d < 1.5; a.away = hide; a.lens = seen ? clamp(a.lens + (hide ? -dt : dt) / .22) : hide ? 0 : 1; a.grain(dt); if (!a.go && a.fade <= 0) { a.give(); a = null; }
       }
       f.card = sit ? 0 : 1 - (a && a.posed && a.now ? a.fade : 0); f.haze = 1 - clamp((d - GONE[0]) / (GONE[1] - GONE[0]));
     }
-    let top = list[0]; while (top?.parent) top = top.parent; if (top) { contact(top); cards.draw(top, list); } else { if (touch) touch.visible = false; cards.hide(); } sweep(); cold = false; tick++;
+    let top = list[0]; while (top?.parent) top = top.parent; if (top) { contact(top, list); cards.draw(top, list); } else { if (touch) touch.visible = false; cards.hide(); } sweep(); cold = false; tick++;
   }
   const scrap = t => { for (const m of t.meshes) { const M = m.material; for (const x of [M.map, M.normalMap, M.userData.foldMap]) x?.dispose(); m.geometry.dispose(); M.dispose(); } };
   /** What nobody has needed for a while goes back: spare bodies, the finer files of a kind that is not close by. */
@@ -260,5 +299,5 @@
   function drop() { ground = null; if (touch) { touch.parent?.remove(touch); touch.geometry.dispose(); touch.material.dispose(); touch.dispose(); touch = null; } cards.drop(); for (const k in things) { things[k].g.dispose(); for (const m of things[k].m) { m.map?.dispose(); m.dispose(); } delete things[k]; } run = {}; queue = ready = null; cold = true; for (const a of actors.splice(0)) a.dispose(); for (const id in kinds) { const K = kinds[id]; for (const l in K.level) scrap(K.level[l]); K.doll?.dispose(); delete kinds[id]; } }
   const size = f => { const K = kinds[f.kindId]; return K?.rig ? K.rig.height * f.size : 1.75; }, metres = f => { const K = kinds[f.kindId]; return K?.track ? K.track.walk.stride * K.doll.scale * f.size : 1.2; };
   const stats = () => { let triangles = 0, calls = 0; const n = { hi: 0, lo: 0, far: 0 }, who = actors.filter(a => a.of).map(a => { const o = a.level[a.now]; if (o) { n[a.now]++; for (const m of o.meshes) { triangles += m.geometry.index.count / 3; calls++; } } return a.K.id + ' ' + (a.now || '-') + ' ' + a.of.far.toFixed(1) + ' ' + a.move; }); return { bodies: actors.length, drawn: who.length, ...n, cards: cards.count, triangles, calls, who }; };
-  window.StreetPeople = { load, near, drop, stats, size, metres, KINDS, ROLE, get actors() { return actors; }, get kinds() { return kinds; }, get ready() { return Object.keys(KINDS).every(id => kinds[id]?.level.far); }, limits: { DRAWN, FINE, FAR, HI, LO, BODY, APART } };
+  window.StreetPeople = { load, near, drop, stats, cards, size, metres, KINDS, ROLE, get actors() { return actors; }, get kinds() { return kinds; }, get ready() { return Object.keys(KINDS).every(id => kinds[id]?.level.far); }, limits: { DRAWN, FINE, FAR, HI, LO, BODY, APART } };
 })();

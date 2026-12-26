@@ -35,25 +35,26 @@ Pictures at phone size, the walk and city tests and the performance rig. Not che
 - Belly skin at the pocket is cured in the lion package 2633ad2dd2fd: the adapter hides nothing any more.
 - Same camera, before and after: hoodie back 14 -> 39 (of 255), jeans 33 -> 52, mane 57 -> 80, shaded stone 18 -> 76. One picture: 147 draw calls and about 643 thousand triangles in both, software driver 81 and 82 ms. Not checked on a real iPhone.
 
-## Finished street people near the camera (December 26)
-- `adventure/free-walk/street-people.js` (with `cast-body.js`, `street-skirt.js`): the town folk stay the same Groups with the same calls (`TownFolk.person / pose / look / light / stride`); the nearest five get a finished body, called from `TownFolk.near`. In the picture goes before out of the picture. Fine files up to 6 m (two at most), light ones to 15 m, the old bodies and cards beyond 12 m only; who has no place among the five steps back softly inside 12 m. Changes are a fine grain over .4 s. Far people melt away between 35 and 40 m.
-- Who becomes whom: `ROLE`; body, dyes and coat tints: `KINDS`. Two of a kind never get the same coat or shirt, and none is chosen within 4.5 m of his like (2.5 m in a crowd). Walkers of one kind can still meet for a moment.
-- Moves: the lion's own clips as turns from the rest pose. Feet are held where they were put down (own two-bone solve), step sideways and back, take small steps when a standing person turns, and stand on the stone that is there. Measured: standing foot 0 cm median.
-- Pictures and nets of a kind are there once; every person has own bones, face, tints. Idle bodies and fine files go back after 3 to 9 s, everything when the walk closes.
-- Fewer people: Bruno's street lost five standing people and two walkers, the pool of passers-by is 7 instead of 11.
-- `CityFinish.pack`: normals and colours of the largest nets in one and two bytes.
-- Lion package 1.7: `lion-gait.js` gives his driver the height of the ground (`stride.ground`) and hands him over with `stride.into`. About-turn, sharp running turns, circles on the spot and the kerb looked at at 12 pictures a second: no limit in the wish needed.
+## One person at every distance (December 26, second round)
+- `street-people.js` (with `cast-body.js`, `street-skirt.js`) draws everybody in the walk town; `town-folk.js` is only the way in for whoever places and moves them (`person / path / pose / look / hold / hand / stride`). The first bodies (`folk-body.js`, `folk-puppet.js`, `assets/town-folk/folk.json`) are out of the game; `tools/town-crew/` still needs them from commit 631978c9. The cards of `town-crew.js` stay for the story films; in the walk town their people (stalls, fair, bar) are made with `{ body: true }`, no picture is loaded.
+- Six kinds: docker, market, kid, slim, older, teen. `hi` to 6 m (two at most), `lo` to 12 m (five with `hi`), `far` to 30 m (12, all on the same bones, so moves, props and clothes go on), picture cards to 58 m, one mesh a kind. Who sits is a body to 42 m or nothing. Changes are fine grain, .25 to .35 s.
+- Who is who: `cast()` in `street-people.js`: role first (`ROLE`), then nobody of his kind within 8 m, on the ways of walkers too; two who walk together are never alike. Only who is out of the picture changes. In crowded spots a pair of a kind may still stand 5 to 8 m apart, in other clothes and coat.
+- Readers hold a paper between both hands, drinkers a cup that goes to the mouth, balloon children the string in a raised fist.
+- Lens: walkers keep off the line between camera and player; who comes from behind the camera is left out before he is in the picture.
+- Old lion: `wearLion` throws his street clothes and moves away and puts his point lists into blobs, read back and compared before they are let go (`LionGait.stow`); `close` brings all of it back at once (about .3 s in the rig, byte for byte). Where blobs can't be read at once, everything stays in memory. `FreeWalk.open({ lion })` never dresses him at all.
+- Camera nearer than 1.45 m: the lion thins out, gone at .85 m. The closed pocket at (156.8, -126.8) then shows roof and sky.
+- Market: joints a third as wide and lighter, no ring stains (the docks' ring cracks are fainter too), softer damp and moss (`gloryland-map.js` marketWalkPaving, `places/market.js`). Lamp pools at night no longer burn out (`cfLamps`).
+- Lion package 1.8 looked at in the rig; it is not in the repo. Its file list has to name `clips/things.bin`.
 
-Rig (402 x 690 at 3, light day, average and max over eight directions, lion 1.7 in): see the numbers below. Limits: calls 450, triangles 1.7 M.
+Rig (402 x 690 at 3, day, lion 1.8 in, eight directions):
 
-| Place | Calls | max | Triangles | max |
-| --- | --- | --- | --- | --- |
-| Bruno's street | 244 | 392 | 0.83 M | 1.38 M |
-| Market | 267 | 447 | 0.79 M | 1.34 M |
-| Docks | 269 | 443 | 0.82 M | 1.37 M |
-| Fair | 209 | 388 | 0.74 M | 1.22 M |
+| Place | Calls | max | Triangles | max | Memory |
+| --- | --- | --- | --- | --- | --- |
+| Bruno's street | 229 | 380 | 0.80 M | 1.30 M | 1461 MB |
+| Market | 260 | 436 | 0.77 M | 1.31 M | 1445 MB |
+| Docks | 261 | 436 | 0.80 M | 1.32 M | 1470 MB |
+| Fair | 194 | 379 | 0.71 M | 1.24 M | 1464 MB |
 
-- Memory of the open walk in the rig (`place.js city`): 1513 MB, the public game 1564 MB. With the new lion beside the old one, who is still loaded: 1593 to 1672 MB at the four places (public game there 1540 to 1596). It falls under the line when the old lion is no longer loaded.
-- After leaving the walk 295 MB stay (commit before: 291). Longest block while people come: 91 ms at the market, 176 ms at the first arrival in Bruno's street; the same places without these people gave 98 and 155 ms.
-- Tests: `tests/street-people.test.cjs`, `tests/lion-gait.test.cjs`. Not looked at: evening and night, a real iPhone, a browser.
-- Weak: `old` is drawn as badger, cat or hound until `older` is there; nobody younger than 30 but the child until `teen`; the paper reader and the drinker hold nothing; two people may stand at the kerb with a heel over the edge.
+- Memory: public game 1564 MB, last round 1593 to 1672. Beside it the old lion's 52 MB lie in blobs, which this count leaves out (with them 1498 to 1523). After leaving 277 MB stay (before: 295). Longest block at an arrival 146 ms (Bruno's street), market 105, docks and fair 57. All six kinds load in about .4 s before the street opens.
+- Tests: `tests/street-people.test.cjs`, `tests/lion-gait.test.cjs`, the whole set. Not looked at: a real iPhone, a real browser, blobs on Safari.
+- Weak: the glass of the bus shelter makes who waits behind it pale; low graphics tier keeps the modelled walkers of `street-life.js`; the lion's carried bag still hangs on the old rig.
