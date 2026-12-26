@@ -186,3 +186,11 @@
     flex:1 0 auto;overflow-wrap:anywhere;
   }
 }
+
+/* The existing two-row compact category grid must wrap long localized
+   words inside each button rather than painting across its neighbour. */
+@media(max-height:700px) and (max-width:420px){
+  .game-dialog.game-store:not([data-outlet]) .store-category{
+    overflow-wrap:anywhere;white-space:normal;
+  }
+}

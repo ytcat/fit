@@ -20,10 +20,19 @@ const painAfter="      pain(impact) {\n        if(!this.live()||!['head','body']
 assert.equal(base.audio.split(painBefore).length,2,'exact original pain hunk');
 const expectedCountdown=base.audio.replace(original,changed);
 const expectedWithPain=expectedCountdown.replace(painBefore,painAfter);
-if(candidate.audio!==expectedCountdown){
- assert.equal(candidate.audio,expectedWithPain,'only exact scoped countdown and independently verified pain hunks');
-} else {
+// .70 independently verified exact cold-bell start/end/final cadence in its own
+// native real-Fight fixture. Accept only that literal method replacement;
+// everything else, including the historic countdown path, must match.
+const bellBefore="      bell(kind='start') {\n        if(this.muted)return;this.init();if(!this.live())return;\n        this.prepareSamples('bell');\n        if(this.samples.has('bell')){\n          for(let i=0;i<(kind==='end'||kind==='final'?3:1);i++)this.playSample('bell',kind==='start'?.40:.31,1,i*.28);\n          return;\n        }\n        const ctx=this.ctx,t=ctx.currentTime,master=ctx.createGain();master.gain.value=.35;master.connect(ctx.destination);\n        // Inharmonic modes of struck metal: stable frequencies with independent\n        // decays, unlike the old descending electronic triangle sweep.\n        const modes=[[540,.48,2.1],[797,.25,1.5],[1115,.16,1.0],[1507,.10,.65],[2130,.055,.34]];\n        let remainingModes=modes.length;\n        for(const [frequency,amplitude,decay] of modes){\n          const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';osc.frequency.value=frequency;\n          gain.gain.setValueAtTime(.001,t);gain.gain.linearRampToValueAtTime(amplitude,t+.0015);gain.gain.exponentialRampToValueAtTime(.001,t+decay);\n          osc.connect(gain);gain.connect(master);\n          this.trackFallbackVoice(osc,[gain],()=>{if(--remainingModes===0)master.disconnect();});\n          osc.start(t);osc.stop(t+decay+.02);\n        }\n      }\n";
+const bellAfter="      bell(kind='start') {\n        if(this.muted)return;this.init();if(!this.live())return;\n        this.prepareSamples('bell');\n        const strikes=kind==='end'||kind==='final'?3:1;\n        if(this.samples.has('bell')){\n          for(let i=0;i<strikes;i++)this.playSample('bell',kind==='start'?.40:.31,1,i*.28);\n          return;\n        }\n        const ctx=this.ctx,t=ctx.currentTime,master=ctx.createGain();master.gain.value=.35*(strikes===1?1:.31/.40);master.connect(ctx.destination);\n        // Preserve the same single start / triple stop cadence before local\n        // recordings decode (or offline), so the corner break is unmistakable.\n        // Inharmonic modes of struck metal: stable frequencies with independent decays.\n        const modes=[[540,.48,2.1],[797,.25,1.5],[1115,.16,1.0],[1507,.10,.65],[2130,.055,.34]];\n        let remainingModes=modes.length*strikes;\n        for(let i=0;i<strikes;i++)for(const [frequency,amplitude,decay] of modes){\n          const at=t+i*.28,osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';osc.frequency.value=frequency;\n          gain.gain.setValueAtTime(.001,at);gain.gain.linearRampToValueAtTime(amplitude,at+.0015);gain.gain.exponentialRampToValueAtTime(.001,at+decay);\n          osc.connect(gain);gain.connect(master);\n          this.trackFallbackVoice(osc,[gain],()=>{if(--remainingModes===0)master.disconnect();});\n          osc.start(at);osc.stop(at+decay+.02);\n        }\n      }\n";
+assert.equal(expectedWithPain.split(bellBefore).length,2,'one exact original bell method');
+const expectedWithBell=expectedWithPain.replace(bellBefore,bellAfter);
+if(candidate.audio===expectedCountdown){
  assert.equal(candidate.audio,expectedCountdown,'only the scoped countdown hunk');
+}else if(candidate.audio===expectedWithPain){
+ assert.equal(candidate.audio,expectedWithPain,'only exact scoped countdown and independently verified pain hunks');
+}else{
+ assert.equal(candidate.audio,expectedWithBell,'only exact scoped countdown, independently verified pain, and independently verified bell cadence hunks');
 }
 assert.equal(candidate.presentation,base.presentation,'actual caller unchanged');
 (async()=>{

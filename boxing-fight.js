@@ -370,6 +370,10 @@
   contact({actor,action,part,speed=1,point,side,direction,surfacePoint,surfaceNormal}){
    if(this.phase!=='round')return null;const f=this.fighters[actor],a=f.action,receiver=other(actor),victim=this.fighters[receiver];
    if(!a?.attack||a.id!==action||a.recorded||this.seen.has(action)||!(speed>.12))return null;
+   // A standalone Burst stagger interrupts the punch already in flight.
+   // Both contact samples gathered on the impact frame remain a fair trade;
+   // a later frame must not turn that interrupted punch into a scoring hit.
+   if(a.staggerInterruptedAt!=null&&this.time>a.staggerInterruptedAt)return null;
    a.recorded=true;a.contactTime=this.time;this.seen.add(action);const stats=this.roundStats[actor],total=this.totals[actor];
    const blocked=part==='glove'||part==='arm',legal=part==='head'||part==='body';
    if(a.labPressure)a.labClean=legal;
@@ -396,6 +400,7 @@
    // run. Glove/arm hits, misses and meter activation alone cannot daze anyone.
    if(legal&&a.burst&&f.burst.run&&++f.burst.run.hits===burst.staggerHits){
     victim.dazedUntil=this.time+burst.staggerTime;
+    if(this.longBurst&&this.standaloneFinishers&&victim.action?.attack&&!victim.action.recorded)victim.action.staggerInterruptedAt=this.time;
     victim.next=Math.max(victim.next||0,victim.dazedUntil);
     this.emit('burst-stagger',{actor,receiver,hits:f.burst.run.hits,ends:victim.dazedUntil});
    }

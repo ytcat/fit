@@ -69,7 +69,7 @@
   <script src="./contact-response.js?v=2026110406"></script>
   <script src="./gym-details.js?v=20261225DEV22257"></script>
   <script src="./training-arena.js?v=20261225DEV22262"></script>
-  <script src="./boxing-fight.js?v=20261224DEV22255"></script>
+  <script src="./boxing-fight.js?v=20261226DEV22270"></script>
   <script src="./fight-referee.js?v=20261213PATCHREF1"></script>
   <script src="./fight-arena.js?v=20261225DEV22269"></script>
   <script src="./fight-corner.js?v=20261225DEV22262"></script>
@@ -103,14 +103,14 @@
   <script src="./occlusion-guard.js?v=2026111302"></script>
   <script src="./club-world.js?v=20261123lang"></script>
   <link rel="stylesheet" href="./club-interface.css?v=20261124lang" />
-  <script src="./version.js?v=20261225DEV22269"></script>
+  <script src="./version.js?v=20261226DEV22270"></script>
   <script src="./club-interface.js?v=20261225DEV22263" defer></script>
   <link rel="stylesheet" href="./ringfighter-controls.css?v=2026111012" />
   <script src="./ringfighter-controls.js?v=20261213TRAINMANUAL1" defer></script>
   <script src="./burst-ui.js?v=20261225DEV22267" defer></script>
   <script src="./fight-pause.js?v=20261123lang" defer></script>
   <link rel="stylesheet" href="./career-interface.css?v=20261123lang">
-  <script src="./career-interface.js?v=20261225DEV22269" defer></script>
+  <script src="./career-interface.js?v=20261226DEV22270" defer></script>
   <script src="./fight-presentation.js?v=20261201FairBrickRun1" defer></script>
   <link rel="stylesheet" href="./ringside-layout.css?v=20261225DEV22267">
   <script src="./ringside-layout.js?v=20261225DEV22266" defer></script>
@@ -118,7 +118,7 @@
   <link rel="stylesheet" href="./adventure/adventure.css?v=20261225DEV22268">
   <link rel="stylesheet" href="./adventure/oldtown.css?v=20261224DEV22255">
   <link rel="stylesheet" href="./design-system.css?v=20261123lang">
-  <link rel="stylesheet" href="./shop.css?v=20261225DEV22269">
+  <link rel="stylesheet" href="./shop.css?v=20261226DEV22270">
   <link rel="stylesheet" href="./fight-hud.css?v=20261225DEV22268">
   <link rel="stylesheet" href="./arena-gallery.css?v=2026111016">
   <script src="./game-world-art.js?v=2026111112" defer></script>
@@ -257,7 +257,7 @@
       background: linear-gradient(to bottom, var(--gr-stage-top), var(--gr-stage-bottom));
     }
   </style>
-  <link rel="stylesheet" href="./journal-book.css?v=20261225DEV22266">
+  <link rel="stylesheet" href="./journal-book.css?v=20261226DEV22270">
   <link rel="stylesheet" href="./skip-visual.css?v=20261211DEV22237BOOK">
 </head>
 <body class="text-slate-100 flex flex-col h-full w-full justify-between overflow-hidden">
@@ -1340,21 +1340,23 @@
       bell(kind='start') {
         if(this.muted)return;this.init();if(!this.live())return;
         this.prepareSamples('bell');
+        const strikes=kind==='end'||kind==='final'?3:1;
         if(this.samples.has('bell')){
-          for(let i=0;i<(kind==='end'||kind==='final'?3:1);i++)this.playSample('bell',kind==='start'?.40:.31,1,i*.28);
+          for(let i=0;i<strikes;i++)this.playSample('bell',kind==='start'?.40:.31,1,i*.28);
           return;
         }
-        const ctx=this.ctx,t=ctx.currentTime,master=ctx.createGain();master.gain.value=.35;master.connect(ctx.destination);
-        // Inharmonic modes of struck metal: stable frequencies with independent
-        // decays, unlike the old descending electronic triangle sweep.
+        const ctx=this.ctx,t=ctx.currentTime,master=ctx.createGain();master.gain.value=.35*(strikes===1?1:.31/.40);master.connect(ctx.destination);
+        // Preserve the same single start / triple stop cadence before local
+        // recordings decode (or offline), so the corner break is unmistakable.
+        // Inharmonic modes of struck metal: stable frequencies with independent decays.
         const modes=[[540,.48,2.1],[797,.25,1.5],[1115,.16,1.0],[1507,.10,.65],[2130,.055,.34]];
-        let remainingModes=modes.length;
-        for(const [frequency,amplitude,decay] of modes){
-          const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';osc.frequency.value=frequency;
-          gain.gain.setValueAtTime(.001,t);gain.gain.linearRampToValueAtTime(amplitude,t+.0015);gain.gain.exponentialRampToValueAtTime(.001,t+decay);
+        let remainingModes=modes.length*strikes;
+        for(let i=0;i<strikes;i++)for(const [frequency,amplitude,decay] of modes){
+          const at=t+i*.28,osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';osc.frequency.value=frequency;
+          gain.gain.setValueAtTime(.001,at);gain.gain.linearRampToValueAtTime(amplitude,at+.0015);gain.gain.exponentialRampToValueAtTime(.001,at+decay);
           osc.connect(gain);gain.connect(master);
           this.trackFallbackVoice(osc,[gain],()=>{if(--remainingModes===0)master.disconnect();});
-          osc.start(t);osc.stop(t+decay+.02);
+          osc.start(at);osc.stop(at+decay+.02);
         }
       }
       speak(phrase, lang) {
