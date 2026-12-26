@@ -42,10 +42,19 @@ const titles={en:'Fighter',he:'הלוחם',ru:'Боец'},closes={en:'Close',he:
    return {lang:document.documentElement.lang,view:[innerWidth,innerHeight],panel:box(p),position:getComputedStyle(p).position,scroll:p.scrollHeight-p.clientHeight,ribbon:box(ribbon),ribbonOverflow:getComputedStyle(ribbon).overflow,title:{text:h.textContent,...hit(h)},close:{text:c.textContent,...hit(c)},rows:[...p.querySelectorAll('.fs-list dt,.fs-list dd')].map(e=>({text:e.textContent,...hit(e)}))};
   });
   const candidateVisible=async selector=>{
-   const el=page.locator('#fighterStats .fs-panel '+selector);
-   await el.scrollIntoViewIfNeeded();await settle();
-   const point=await el.evaluate(e=>{const r=e.getBoundingClientRect(),x=(r.left+r.right)/2,y=(r.top+r.bottom)/2;return {x,y,hit:e.contains(document.elementFromPoint(x,y))};});
-   assert(point.hit,'actual stat control/content clipped '+selector+' '+JSON.stringify(point));return point;
+   // paint() replaces every row on a 2.5-second cadence. Resolve a live node,
+   // scroll its actual panel and measure in one synchronous browser turn;
+   // an ElementHandle that outlives a paint has a zero bounding rectangle.
+   const point=await page.evaluate(selector=>{
+    const p=document.querySelector('#fighterStats .fs-panel:not([hidden])'),e=p?.querySelector(selector);
+    if(!e?.isConnected)return {connected:false,hit:false};
+    const pr=p.getBoundingClientRect(),top=pr.top+p.clientTop,bottom=top+p.clientHeight;
+    let r=e.getBoundingClientRect();
+    if(r.top<top||r.bottom>bottom)p.scrollTo({top:p.scrollTop+(r.top<top?r.top-top:r.bottom-bottom),behavior:'instant'});
+    r=e.getBoundingClientRect();const x=(r.left+r.right)/2,y=(r.top+r.bottom)/2;
+    return {x,y,width:r.width,height:r.height,connected:e.isConnected,hit:e.contains(document.elementFromPoint(x,y))};
+   },selector);
+   assert(point.connected&&point.width>0&&point.height>0&&point.hit,'actual live stat control/content clipped '+selector+' '+JSON.stringify(point));return point;
   };
   let reproduced=0,checks=0,touches=0;
   for(const lang of ['en','he','ru'])for(const [width,height] of cases){
@@ -63,6 +72,15 @@ const titles={en:'Fighter',he:'הלוחם',ru:'Боец'},closes={en:'Close',he:
    }else{
     assert(g.panel.left>=-1&&g.panel.right<=width+1&&g.panel.top>=0&&g.panel.bottom<=height+1,'panel overflows viewport '+JSON.stringify(g));
     assert(g.title.hit,'title is initially clipped '+JSON.stringify(g));
+    if(checks===0){
+     // Capture the actual periodic repaint that invalidates an old handle,
+     // while the real dropdown stays open and a replacement row still exists.
+     await page.evaluate(()=>{window.statsBeforePaint=document.querySelector('#fighterStats .fs-list > :nth-child(2)');});
+     await wait(()=>window.statsBeforePaint&&!window.statsBeforePaint.isConnected);
+     const retired=await page.evaluate(()=>{const old=window.statsBeforePaint,r=old.getBoundingClientRect(),p=document.querySelector('#fighterStats .fs-panel:not([hidden])'),fresh=p?.querySelector('.fs-list > :nth-child(2)');delete window.statsBeforePaint;return {oldConnected:old.isConnected,oldWidth:r.width,oldHeight:r.height,freshConnected:!!fresh?.isConnected,expanded:document.getElementById('fighterStatsChip').getAttribute('aria-expanded')};});
+     console.log('FIGHTER_STATS_REPAINT',JSON.stringify(retired));
+     assert.deepEqual(retired,{oldConnected:false,oldWidth:0,oldHeight:0,freshConnected:true,expanded:'true'});
+    }
     for(let i=1;i<=12;i++)await candidateVisible('.fs-list > :nth-child('+i+')');
     const point=await candidateVisible('.fs-close'),n=await page.evaluate(()=>statsTouches.length);
     await page.touchscreen.tap(point.x,point.y);
