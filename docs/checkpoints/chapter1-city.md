@@ -56,5 +56,5 @@ Rig (402 x 690 at 3, day, lion 1.8 in, eight directions):
 | Fair | 194 | 379 | 0.71 M | 1.24 M | 1464 MB |
 
 - Memory: public game 1564 MB, last round 1593 to 1672. Beside it the old lion's 52 MB lie in blobs, which this count leaves out (with them 1498 to 1523). After leaving 277 MB stay (before: 295). Longest block at an arrival 146 ms (Bruno's street), market 105, docks and fair 57. All six kinds load in about .4 s before the street opens.
-- Tests: `tests/street-people.test.cjs`, `tests/lion-gait.test.cjs`, the whole set. Not looked at: a real iPhone, a real browser, blobs on Safari.
+- Tests: `tests/street-people.test.cjs`, `tests/lion-gait.test.cjs`; the whole set: 311 of 323 pass, the other 12 (bruno-head-eyes, dream-*, story-bag-trial and so on) fail the same way on 631978c9, no browser here. Not looked at: a real iPhone, a real browser, blobs on Safari.
 - Weak: the glass of the bus shelter makes who waits behind it pale; low graphics tier keeps the modelled walkers of `street-life.js`; the lion's carried bag still hangs on the old rig.
