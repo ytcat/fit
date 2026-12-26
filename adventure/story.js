@@ -130,7 +130,8 @@
     advanced_training: { intro: [
       S('bruno', 'Good. Now do it again, slowly.', 'יפה. עכשיו תעשה את זה שוב לאט.', 'Хорошо. А теперь повтори, медленно.'),
       S('fighter', 'The part where I won?', 'את החלק שניצחתי בו?', 'Тот момент, когда я победил?'),
-      S('bruno', 'The part where you almost lost.', 'את החלק שכמעט הפסדת בו.', 'Тот, в котором ты чуть не проиграл.')], outro: [] },
+      S('bruno', 'The part where you almost lost.', 'את החלק שכמעט הפסדת בו.', 'Тот, в котором ты чуть не проиграл.')], outro: [],
+      lost: [S('bruno', 'Slip first. Then hit back.', 'קודם תתחמק. אחר כך תחזיר.', 'Сначала уклонись. Потом бей.')] },
     fair_kai: { intro:[S('fighter', 'Time to get some sleep. Big day tomorrow.', 'טוב, הגיע הזמן לישון. מחר יום חשוב.', 'Пора спать. Завтра важный день.')],
       outro:[S('fighter', 'Back to Bruno’s.', 'חזרה למכון של ברונו.', 'Пора обратно к Бруно.')] },
     fair_back_gym: { intro:[S('bruno', 'Morning. We have until tonight. Let’s warm up.', 'בוקר טוב. יש לנו עד הערב. בוא נתחיל בחימום.', 'Доброе утро. До вечера ещё есть время. Давай разомнёмся.')],

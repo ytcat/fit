@@ -181,7 +181,8 @@ function specialArt(invert,ready=true){
   /* Orders */
   const player=()=>e.player, fight=()=>e.targetMode==='fight'?e.arena?.fightView:null;
   const drillMove=()=>{const v=window.AdventureOldTown?.run?.caller?.view?.();return v?.seq?.[v.at];};
-  const upGuard=()=>!!fight()||e.targetMode==='rabbit'||drillMove()==='high_guard',lowGuard=()=>!!fight()||drillMove()==='body_guard';
+  const lesson=()=>!!fight()?.coachRound; // the practice round teaches the slip, so the pad dodges as it does in training
+  const upGuard=()=>!lesson()&&!!fight()||e.targetMode==='rabbit'||drillMove()==='high_guard',lowGuard=()=>!lesson()&&!!fight()||drillMove()==='body_guard';
   function busy(){
    const m=e.arena?.fightView?.match,p=player();
    if(m){const f=m.fighters?.[p.actor()],a=f?.action;return {left:a?Math.max(0,a.start+a.duration-m.time):0,queued:(m.playerQueue?.length||0)+(m.pendingPlayerCombo?1:0),attack:!!a?.attack,input:a?.input||a?.move};}
@@ -495,7 +496,7 @@ function specialArt(invert,ready=true){
    if(host===stage)tip.hidden=true;
    host.append(tip);
   }
-  function say(textValue,kind,ms){if(document.querySelector('.gm-round:not([hidden])')&&kind==='tip')return false;placeGuardTip();text(tip,textValue);tip.dataset.kind=kind;tip.dir='auto';tip.hidden=false;tipUntil=performance.now()+ms;return true;}
+  function say(textValue,kind,ms){if(lesson())return false;if(document.querySelector('.gm-round:not([hidden])')&&kind==='tip')return false;placeGuardTip();text(tip,textValue);tip.dataset.kind=kind;tip.dir='auto';tip.hidden=false;tipUntil=performance.now()+ms;return true;}
   function guardTip(force){const ctx=guardContext(e.targetMode),t=w(),words=GUARD_TIPS[app.lang]||GUARD_TIPS.en;if(!force&&seen(ctx)>=3)return;if(say(words[ctx].replace('{g}',upGuard()?'↑':t.guard).replace('{r}',t.roll),'tip',ctx==='fight'?5200:4800))count(ctx);}
   const pressGuard=act;act=(control,source)=>{const ok=pressGuard(control,source);if((control==='guard'||control==='up'&&upGuard())&&source!=='hold')guardTip(false);return ok;};
   const previousImpact=e.onImpact;e.onImpact=hit=>{previousImpact?.(hit);try{

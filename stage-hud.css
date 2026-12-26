@@ -397,3 +397,24 @@ body:has(#stageContainer.first-brick-film-active) .manual-pages{
 .fight-hud-range[data-range=inside]{color:#ffd590}
 .fight-hud-range[data-range$=Warning]{color:#ffb1a3;font-weight:800}
 .fight-hud-range[data-range=opening]{color:#91f5b5;font-weight:800}
+
+/* The practice round with Bruno (adventure/story/coach-round.js): no health bars and no score, only the clock, one line, one number.
+   The pad says what is wanted now: gold on the Slip field while his punch is coming, light round the punches for the answer. */
+body.coach-round #fightHealth > :is(.fight-health-player,.fight-health-vs),body.coach-round .fight-hud-phase,body.coach-round .fight-hud-score,
+body.coach-round #fightHud .fight-hud-sr,body.coach-round .fighter-pad .fp-skills,body.coach-round .fp-burst-between{display:none!important}
+body.coach-round #storyFightHud #advGoal{font-size:19px;font-weight:800;line-height:1.2}
+body.coach-round #storyFightHud .story-fight-guide{justify-items:center}
+.cr-talk{display:grid;grid-auto-flow:column;align-items:center;justify-content:center;gap:12px;min-height:44px;margin:0;pointer-events:none;color:#fff;text-shadow:0 1px 3px #000,0 0 12px rgb(0 0 0/.8)}
+.cr-say{margin:0;font-size:20px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+.cr-count{min-width:44px;font-size:38px;font-weight:900;line-height:1;text-align:center;color:#ffe08a}
+.cr-count[data-beat=a]{animation:cr-beat-a .42s cubic-bezier(.2,1.5,.4,1)}
+.cr-count[data-beat=b]{animation:cr-beat-b .42s cubic-bezier(.2,1.5,.4,1)}
+.cr-count[data-double=true]{color:#ffb52e}
+.cr-talk [hidden]{display:none}
+@keyframes cr-beat-a{from{transform:scale(1.9);opacity:.2}to{transform:none;opacity:1}}
+@keyframes cr-beat-b{from{transform:scale(1.9);opacity:.2}to{transform:none;opacity:1}}
+body[data-coach-cue=slip] .fighter-pad .fp-strike-face{opacity:.38}
+body[data-coach-cue=slip] .fighter-pad .fp-arrow[data-dir=up] .fp-ink{color:#2a1400;background:#ffc53a;border-radius:16px;box-shadow:0 0 0 3px #fff3c0,0 0 26px 8px rgb(255 170 30/.85);animation:cr-want .42s ease-in-out infinite alternate}
+body[data-coach-cue=hit] .fighter-pad .fp-strike-face .fp-strike-ink{box-shadow:0 0 0 3px #fff,0 0 22px 6px rgb(255 236 150/.8);animation:cr-want .3s ease-in-out infinite alternate}
+@keyframes cr-want{from{filter:brightness(1)}to{filter:brightness(1.35)}}
+@media(prefers-reduced-motion:reduce){.cr-count,body[data-coach-cue] .fighter-pad :is(.fp-ink,.fp-strike-ink){animation:none!important}}
