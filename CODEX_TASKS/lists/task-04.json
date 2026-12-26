@@ -1,0 +1,81 @@
+{
+ "type": "rows",
+ "files": [
+  "adventure/free-walk/city-mystery.js",
+  "index.html",
+  "adventure/free-walk/free-walk.js",
+  "adventure/story-flow.js",
+  "adventure/story/dream-core.js",
+  "adventure/story/market-core.js",
+  "adventure/story/docks-core.js"
+ ],
+ "fields": {
+  "title_en": {
+   "none": false,
+   "copy": true
+  },
+  "title_he": {
+   "none": false,
+   "copy": true
+  },
+  "title_ru": {
+   "none": false,
+   "copy": true
+  },
+  "place": {
+   "none": false,
+   "copy": true
+  },
+  "opens_after": {
+   "max": 200
+  },
+  "needs_clues": {
+   "max": 120
+  },
+  "leads_to": {
+   "max": 60
+  },
+  "speaker": {
+   "copy": true
+  },
+  "in_the_game": {
+   "none": false,
+   "oneOf": [
+    "found on the street",
+    "added by the story",
+    "retired"
+   ]
+  },
+  "how_found": {
+   "none": false,
+   "max": 200
+  },
+  "has_question": {
+   "none": false,
+   "oneOf": [
+    "yes",
+    "no"
+   ]
+  },
+  "other_places_in_code": {
+   "max": 300
+  }
+ },
+ "rows": [
+  {"id": "photo", "start": "adventure/free-walk/city-mystery.js:6"},
+  {"id": "gloves", "start": "adventure/free-walk/city-mystery.js:34"},
+  {"id": "medal", "start": "adventure/free-walk/city-mystery.js:65"},
+  {"id": "display", "start": "adventure/free-walk/city-mystery.js:94"},
+  {"id": "wrap", "start": "adventure/free-walk/city-mystery.js:119"},
+  {"id": "trophy", "start": "adventure/free-walk/city-mystery.js:142"},
+  {"id": "trophy_tag", "start": "adventure/free-walk/city-mystery.js:171"},
+  {"id": "trophy_end", "start": "adventure/free-walk/city-mystery.js:195"},
+  {"id": "ticket", "start": "adventure/free-walk/city-mystery.js:263"},
+  {"id": "clock", "start": "adventure/free-walk/city-mystery.js:264"},
+  {"id": "ticket_end", "start": "adventure/free-walk/city-mystery.js:265"},
+  {"id": "angler", "start": "adventure/free-walk/city-mystery.js:266"},
+  {"id": "angler_badge", "start": "adventure/free-walk/city-mystery.js:267"},
+  {"id": "angler_end", "start": "adventure/free-walk/city-mystery.js:268"},
+  {"id": "father_letter", "start": "adventure/free-walk/city-mystery.js:277"}
+ ]
+}

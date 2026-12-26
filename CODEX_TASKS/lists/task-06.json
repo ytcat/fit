@@ -1,0 +1,89 @@
+{
+ "type": "rows",
+ "files": [
+  "tests/browser-burst-active-pause.cjs",
+  "tests/browser-burst-watch-tip.cjs",
+  "tests/browser-city-map-instance-owner.cjs",
+  "tests/browser-city-options-input.cjs",
+  "tests/browser-city-park-walk-meshes.cjs",
+  "tests/browser-fair-home-unavailable.cjs",
+  "tests/browser-fight-released-step.cjs",
+  "tests/browser-fight-stagger-interrupted-contact.cjs",
+  "tests/browser-fight-stagger-travel.cjs",
+  "tests/browser-finisher-cancel.cjs",
+  "tests/browser-finisher-cue-labels.cjs",
+  "tests/browser-finisher-key-owner.cjs",
+  "tests/browser-gym-film-failure.cjs",
+  "tests/browser-map-card-observer.cjs",
+  "tests/browser-maze-entry-input.cjs",
+  "tests/browser-mitt-control-mode.cjs",
+  "tests/browser-paused-ordinary-pad-hand.cjs",
+  "tests/browser-paused-superpunch.cjs",
+  "tests/browser-speed-bag-rest-score.cjs",
+  "tests/browser-speed-control-mode.cjs",
+  "tests/browser-speed-triple-reject.cjs",
+  "tests/browser-training-recap-owner.cjs",
+  "tests/browser-training-station-reselect.cjs",
+  "tests/burst-active-pause-source.cjs",
+  "tests/free-walk-touch.test.cjs",
+  "tests/shadow-feedback.test.cjs",
+  "tests/story-bag-trial.test.cjs",
+  "tests/timed-round-sound.test.cjs"
+ ],
+ "fields": {
+  "names_used": {
+   "none": false,
+   "copy": true
+  },
+  "checks": {
+   "none": false,
+   "max": 200
+  },
+  "needs_browser": {
+   "none": false,
+   "oneOf": [
+    "yes",
+    "no"
+   ]
+  },
+  "breaks_if": {
+   "none": false,
+   "oneOf": [
+    "name changes",
+    "size or place changes",
+    "both",
+    "neither"
+   ]
+  }
+ },
+ "rows": [
+  {"id": "browser-burst-active-pause", "start": "tests/browser-burst-active-pause.cjs:11"},
+  {"id": "browser-burst-watch-tip", "start": "tests/browser-burst-watch-tip.cjs:45"},
+  {"id": "browser-city-map-instance-owner", "start": "tests/browser-city-map-instance-owner.cjs:57"},
+  {"id": "browser-city-options-input", "start": "tests/browser-city-options-input.cjs:28"},
+  {"id": "browser-city-park-walk-meshes", "start": "tests/browser-city-park-walk-meshes.cjs:44"},
+  {"id": "browser-fair-home-unavailable", "start": "tests/browser-fair-home-unavailable.cjs:78"},
+  {"id": "browser-fight-released-step", "start": "tests/browser-fight-released-step.cjs:34"},
+  {"id": "browser-fight-stagger-interrupted-contact", "start": "tests/browser-fight-stagger-interrupted-contact.cjs:34"},
+  {"id": "browser-fight-stagger-travel", "start": "tests/browser-fight-stagger-travel.cjs:34"},
+  {"id": "browser-finisher-cancel", "start": "tests/browser-finisher-cancel.cjs:40"},
+  {"id": "browser-finisher-cue-labels", "start": "tests/browser-finisher-cue-labels.cjs:26"},
+  {"id": "browser-finisher-key-owner", "start": "tests/browser-finisher-key-owner.cjs:40"},
+  {"id": "browser-gym-film-failure", "start": "tests/browser-gym-film-failure.cjs:42"},
+  {"id": "browser-map-card-observer", "start": "tests/browser-map-card-observer.cjs:50"},
+  {"id": "browser-maze-entry-input", "start": "tests/browser-maze-entry-input.cjs:29"},
+  {"id": "browser-mitt-control-mode", "start": "tests/browser-mitt-control-mode.cjs:41"},
+  {"id": "browser-paused-ordinary-pad-hand", "start": "tests/browser-paused-ordinary-pad-hand.cjs:41"},
+  {"id": "browser-paused-superpunch", "start": "tests/browser-paused-superpunch.cjs:42"},
+  {"id": "browser-speed-bag-rest-score", "start": "tests/browser-speed-bag-rest-score.cjs:47"},
+  {"id": "browser-speed-control-mode", "start": "tests/browser-speed-control-mode.cjs:32"},
+  {"id": "browser-speed-triple-reject", "start": "tests/browser-speed-triple-reject.cjs:31"},
+  {"id": "browser-training-recap-owner", "start": "tests/browser-training-recap-owner.cjs:28"},
+  {"id": "browser-training-station-reselect", "start": "tests/browser-training-station-reselect.cjs:28"},
+  {"id": "burst-active-pause-source", "start": "tests/burst-active-pause-source.cjs:32"},
+  {"id": "free-walk-touch", "start": "tests/free-walk-touch.test.cjs:174"},
+  {"id": "shadow-feedback", "start": "tests/shadow-feedback.test.cjs:20"},
+  {"id": "story-bag-trial", "start": "tests/story-bag-trial.test.cjs:46"},
+  {"id": "timed-round-sound", "start": "tests/timed-round-sound.test.cjs:17"}
+ ]
+}

@@ -1,0 +1,15 @@
+{
+ "type": "sounds",
+ "sounds": [
+  {"id": "ui-tap", "seconds": 0.06},
+  {"id": "ui-back", "seconds": 0.12},
+  {"id": "ui-locked", "seconds": 0.18},
+  {"id": "ui-ready", "seconds": 0.5},
+  {"id": "ui-combo-1", "seconds": 0.16},
+  {"id": "ui-combo-2", "seconds": 0.16},
+  {"id": "ui-combo-3", "seconds": 0.3},
+  {"id": "ui-page", "seconds": 0.35},
+  {"id": "ui-clue", "seconds": 0.9},
+  {"id": "ui-map", "seconds": 0.25}
+ ]
+}

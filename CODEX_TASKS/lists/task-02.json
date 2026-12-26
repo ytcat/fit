@@ -1,0 +1,67 @@
+{
+ "type": "rows",
+ "files": [
+  "adventure/free-walk/free-walk.js",
+  "adventure/free-walk/free-walk.css",
+  "adventure/free-walk/free-walk-core.js",
+  "adventure/free-walk/city-mystery.js",
+  "journal-book.css",
+  "main-menu.js"
+ ],
+ "fields": {
+  "label_en": {
+   "copy": true
+  },
+  "label_he": {
+   "copy": true
+  },
+  "label_ru": {
+   "copy": true
+  },
+  "finger": {
+   "none": false,
+   "oneOf": [
+    "tap",
+    "hold",
+    "drag",
+    "tap and hold",
+    "tap and drag",
+    "drag and pinch"
+   ]
+  },
+  "key": {
+   "max": 80
+  },
+  "shown_when": {
+   "none": false,
+   "max": 200
+  },
+  "size_css": {
+   "copy": true
+  },
+  "place_css": {
+   "copy": true
+  },
+  "calls": {
+   "none": false,
+   "copy": true
+  }
+ },
+ "rows": [
+  {"id": "walk_stick", "start": "adventure/free-walk/free-walk.js:428"},
+  {"id": "look_stick", "start": "adventure/free-walk/free-walk.js:431"},
+  {"id": "drag_on_street", "start": "adventure/free-walk/free-walk.js:288"},
+  {"id": "zoom_in", "start": "adventure/free-walk/free-walk.js:435"},
+  {"id": "zoom_out", "start": "adventure/free-walk/free-walk.js:435"},
+  {"id": "map_button", "start": "adventure/free-walk/free-walk.js:418"},
+  {"id": "run_button", "start": "adventure/free-walk/free-walk.js:436"},
+  {"id": "options_button", "start": "adventure/free-walk/free-walk.js:442"},
+  {"id": "otto_door", "start": "adventure/free-walk/free-walk.js:472"},
+  {"id": "story_button", "start": "adventure/free-walk/free-walk.js:494"},
+  {"id": "journal_button", "start": "adventure/free-walk/city-mystery.js:442"},
+  {"id": "clue_nearby", "start": "adventure/free-walk/city-mystery.js:460"},
+  {"id": "thought_close", "start": "adventure/free-walk/free-walk.js:573"},
+  {"id": "fair_continue", "start": "adventure/free-walk/free-walk.js:593"},
+  {"id": "fair_stay", "start": "adventure/free-walk/free-walk.js:593"}
+ ]
+}
