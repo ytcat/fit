@@ -8,16 +8,26 @@
 (() => {
   'use strict';
   const T = window.THREE; if (!T) return;
-  const TIMES = { // fill: light of the sky and of the street; sun; sky: top, middle, horizon, glow; clouds: light side, shaded side
-    morning: { fill: [0xb4c8f0, 0xf0b47e, 2.15], sun: [0xffc27e, 3.5], sky: ['#3a78bd', '#9cc4e4', '#ffdcab', '#ffae58'], cloud: ['#fff1dc', '#b9b9d0'], fog: [0xf0cfa6, 58, 285], glow: 1, shop: .62 },
-    day: { fill: [0xc8daf6, 0xf4cf9e, 2.6], sun: [0xfff0d2, 3.0], sky: ['#2f74c4', '#93c1ea', '#e8eee9', '#fff0cf'], cloud: ['#ffffff', '#b5c2d6'], fog: [0xdbe6ea, 50, 270], glow: .6, shop: .55 },
-    evening: { fill: [0x7f8cf0, 0xc07a58, 1.08], sun: [0xff9a55, 1.9], sky: ['#1f2a66', '#8a5692', '#ff9c5c', '#ffb35e'], cloud: ['#ffb27a', '#5b4a86'], fog: [0xc98264, 44, 235], glow: 1, lamps: .62, shop: 1.2 },
-    night: { fill: [0x6f8fe0, 0x4a3348, 1.05], sun: [0x9db6ff, 1.0], sky: ['#040717', '#142350', '#6a5674', '#8fa8e8'], cloud: ['#3a4a7c', '#111a3a'], fog: [0x1a2650, 48, 240], glow: .35, stars: 1, lamps: .6, shop: 1.15 } };
+  const TIMES = { // fill: light of the sky and of the street; sun; sky: top, middle, horizon, glow; clouds: light side, shaded side; shade: how much of the sun still reaches the ground in a shadow; body: sky light and warm rim on the walkers (bodyLight)
+    morning: { fill: [0xb4c8f0, 0xf0b47e, 2.15], shade: .42, body: [0xb9ccf0, .80, 0xffc48a, 1.0], sun: [0xffc27e, 3.5], sky: ['#3a78bd', '#9cc4e4', '#ffdcab', '#ffae58'], cloud: ['#fff1dc', '#b9b9d0'], fog: [0xf0cfa6, 58, 285], glow: 1, shop: .62 },
+    day: { fill: [0xc8daf6, 0xf4cf9e, 2.6], shade: .50, body: [0xc4d8f8, 1.05, 0xffdca8, 1.6], sun: [0xfff0d2, 3.0], sky: ['#2f74c4', '#93c1ea', '#e8eee9', '#fff0cf'], cloud: ['#ffffff', '#b5c2d6'], fog: [0xdbe6ea, 50, 270], glow: .6, shop: .55 },
+    evening: { fill: [0x7f8cf0, 0xc07a58, 1.08], shade: .26, body: [0x8f98f0, .42, 0xffa468, .85], sun: [0xff9a55, 1.9], sky: ['#1f2a66', '#8a5692', '#ff9c5c', '#ffb35e'], cloud: ['#ffb27a', '#5b4a86'], fog: [0xc98264, 44, 235], glow: 1, lamps: .62, shop: 1.2 },
+    night: { fill: [0x6f8fe0, 0x4a3348, 1.05], shade: .16, body: [0x7f98e0, .40, 0xffc98a, .35], sun: [0x9db6ff, 1.0], sky: ['#040717', '#142350', '#6a5674', '#8fa8e8'], cloud: ['#3a4a7c', '#111a3a'], fog: [0x1a2650, 48, 240], glow: .35, stars: 1, lamps: .6, shop: 1.15 } };
   const NOISE = `
 varying vec3 vCfP; varying vec3 vCfN;
 float cfH(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float cfV(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(cfH(i), cfH(i + vec2(1., 0.)), f.x), mix(cfH(i + vec2(0., 1.)), cfH(i + vec2(1., 1.)), f.x), f.y); }
 vec3 cfBump; float cfRough;`;
+  // shadows on the ground: never black, with wide soft edges (10 looks at the shadow picture, turned from pixel to pixel; `cfSlope` keeps the flat ground from shading itself)
+  const SU = { cfShade: { value: .5 }, cfSlope: { value: new T.Vector2() } };
+  const SOFT = `#include <shadowmap_pars_fragment>
+#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+uniform float cfShade; uniform vec2 cfSlope;
+float cfShadow(sampler2D m, vec2 size, float bias, float radius, vec4 c) { if (normalize(vCfN).y < .9) return getShadow(m, size, bias, radius, c);
+ vec3 p = c.xyz / c.w; if (p.x < 0. || p.x > 1. || p.y < 0. || p.y > 1. || p.z > 1.) return 1.; p.z += bias; float a = 6.2832 * fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))), s = 0.; vec2 d = vec2(cos(a), sin(a)) * .0033;
+ for (int i = 0; i < 10; i++) { vec2 o = d * sqrt((float(i) + .5) / 10.); s += step(p.z + dot(o, cfSlope), unpackRGBAToDepth(texture2D(m, p.xy + o))); d = mat2(-.73737, .67549, -.67549, -.73737) * d; }
+ return mix(cfShade, 1., s / 10.); }
+#endif`, LIT = T.ShaderChunk.lights_fragment_begin.replace('getShadow( directionalShadowMap', 'cfShadow( directionalShadowMap');
   const VERT = s => s.replace('#include <common>', '#include <common>\nvarying vec3 vCfP; varying vec3 vCfN;')
     .replace('#include <project_vertex>', `#include <project_vertex>
 { vec4 cw = vec4(transformed, 1.); vec3 cn = normal;
@@ -25,7 +35,7 @@ vec3 cfBump; float cfRough;`;
  cw = instanceMatrix * cw; cn = mat3(instanceMatrix) * cn;
 #endif
  vCfP = (modelMatrix * cw).xyz; vCfN = mat3(modelMatrix) * cn; }`);
-  const TAIL = s => s.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + cfRough, .05, 1.);')
+  const TAIL = s => s.replace('#include <shadowmap_pars_fragment>', SOFT).replace('#include <lights_fragment_begin>', LIT).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + cfRough, .05, 1.);')
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + (viewMatrix * vec4(cfBump, 0.)).xyz);');
   // ---- what each surface does to colour, relief and gloss
   const GROUND = `{ cfBump = vec3(0.); cfRough = 0.; vec2 q = vCfP.xz; vec3 c0 = diffuseColor.rgb; float lum = dot(c0, vec3(.3, .55, .15)), far = distance(vCfP, cameraPosition), up = step(.6, normalize(vCfN).y);
@@ -33,15 +43,15 @@ vec3 cfBump; float cfRough;`;
  if (road > .01) {
   vec2 s = vec2((q.y + .035 * sin(q.x * .9) + .02 * sin(q.x * 2.3)) / .176, q.x / .182); float row = floor(s.x); s.y = s.y * (.86 + .28 * cfH(vec2(row, 5.))) + .5 * mod(row, 2.) + .30 * sin(row * 1.7); vec2 id = vec2(row, floor(s.y)), f = fract(s) - .5; float hh = cfH(id + 3.), h2 = cfH(id + 9.);
   float d = length(max(abs(f) - vec2(.25, .24), 0.)) + (cfV(q * 19.) - .5) * .07 * (1. - smoothstep(4., 12., far)), fade = smoothstep(7., 24., far), near = 1. - smoothstep(3., 9., far), st = mix(smoothstep(mix(.27, .235, near), mix(.10, .165, near), d), .80, fade);
-  vec3 c = mix(vec3(.120, .098, .082), vec3(.318, .258, .198), hh) * mix(vec3(.98, 1., 1.02), vec3(1.16, 1., .84), h2); c = mix(c, vec3(.212, .174, .138), fade * .8);
-  c *= mix(vec3(.52, .475, .43), vec3(1.), st); c *= mix(1., (.78 + .30 * cfV(q * 46.) + .16 * cfV(q * 120.)) * (1. - .28 * smoothstep(.07, .0, abs(cfV(q * 7.3 + hh * 40.) - .5)) * step(.55, h2)), near); float big = cfV(q * .16) * .6 + cfV(q * .55 + 9.) * .4; c *= .66 + .66 * big; { float lane = cfV(vec2(q.x * .05, q.y * 1.1) + 13.) * .6 + cfV(vec2(q.x * .9, q.y * .07) + 31.) * .4; c *= mix(1., .80 + .38 * lane, .45 + .55 * fade); c = mix(c, c * mix(vec3(.78, .80, .86), vec3(1.16, 1.06, .92), hh), fade * .55); } c = mix(c, c * vec3(.72, .84, .62), smoothstep(.62, .82, cfV(q * .31 + 21.)) * (1. - st * .7) * (1. - fade));
+  vec3 c = mix(vec3(.198, .190, .178), vec3(.425, .404, .372), hh) * mix(vec3(1.), h2 > .84 ? vec3(1.11, 1.01, .85) : h2 < .16 ? vec3(.90, .96, 1.05) : vec3(1.03, 1., .95), 1.); c = mix(c, vec3(.305, .292, .270), fade * .8); // light grey stone, here and there a sandy or a blue-grey one
+  c *= mix(vec3(.52, .50, .48), vec3(1.), st); c *= mix(1., (.78 + .30 * cfV(q * 46.) + .16 * cfV(q * 120.)) * (1. - .28 * smoothstep(.07, .0, abs(cfV(q * 7.3 + hh * 40.) - .5)) * step(.55, h2)), near); float big = cfV(q * .16) * .6 + cfV(q * .55 + 9.) * .4; c *= .66 + .66 * big; { float lane = cfV(vec2(q.x * .05, q.y * 1.1) + 13.) * .6 + cfV(vec2(q.x * .9, q.y * .07) + 31.) * .4; c *= mix(1., .80 + .38 * lane, .45 + .55 * fade); c = mix(c, c * mix(vec3(.82, .84, .88), vec3(1.12, 1.06, .97), hh), fade * .55); } c = mix(c, c * vec3(.80, .87, .72), smoothstep(.62, .82, cfV(q * .31 + 21.)) * (1. - st * .7) * (1. - fade));
   { vec2 pc = floor(q / vec2(6.3, 4.7)), pf = fract(q / vec2(6.3, 4.7)); float ph = cfH(pc + 17.); vec2 pm = vec2(.18 + .3 * cfH(pc + 3.), .2 + .3 * cfH(pc + 5.)), pe = min(pf - pm, pm + vec2(.34, .38) - pf) * vec2(6.3, 4.7) + (cfV(q * 3.) - .5) * .12; float in1 = min(pe.x, pe.y), pt = step(.66, ph); // relaid by other hands: darker basalt or a paler granite, with a tarred edge
-   c = mix(c, c * (ph > .83 ? vec3(.52, .55, .62) : vec3(1.22, 1.17, 1.08)), smoothstep(-.02, .05, in1) * pt); c *= 1. - .55 * pt * (1. - smoothstep(.03, .09, abs(in1)));
-   c *= mix(vec3(1.), mix(vec3(1.18, .98, .82), vec3(.80, .92, 1.08), cfH(id + 31.)), .55 * step(.62, cfH(id + 57.))); float dirt = smoothstep(.50, .78, cfV(q * .37 + 60.) * .65 + cfV(q * 2.3) * .35); c = mix(c, c * vec3(.62, .56, .48), dirt * .8);
+   c = mix(c, c * (ph > .83 ? vec3(.64, .66, .70) : vec3(1.16, 1.14, 1.09)), smoothstep(-.02, .05, in1) * pt); c *= 1. - .55 * pt * (1. - smoothstep(.03, .09, abs(in1)));
+   c *= mix(vec3(1.), mix(vec3(1.10, 1.00, .89), vec3(.92, .97, 1.04), cfH(id + 31.)), .55 * step(.62, cfH(id + 57.))); float dirt = smoothstep(.50, .78, cfV(q * .37 + 60.) * .65 + cfV(q * 2.3) * .35); c = mix(c, c * vec3(.74, .715, .68), dirt * .8);
    float tar = abs(q.y + 111.2 + .9 * sin(q.x * .11) + .16 * cfV(q * .8)) ; c *= 1. - .62 * (1. - smoothstep(.02, .06, tar)) * step(.32, cfV(q * .13 + 8.)); }
   { float turn = q.x + 3.1 * sin(q.x * .06 + 1.), lane1 = q.y + 109.6 + .55 * sin(q.x * .09), lane2 = q.y + 115.3 + .45 * sin(q.x * .11 + 2.), g1 = min(abs(abs(lane1) - .78), abs(abs(lane2) - .78)); // where tyres pass the stone is polished and dark with rubber; now and then somebody braked
    float rubber = (1. - smoothstep(.10, .26, g1 + (cfV(q * 4.) - .5) * .08)), brake = smoothstep(.70, .76, cfV(vec2(q.x * .085, floor(q.y * .2) * 9.))); c *= 1. - rubber * (.16 + .42 * brake); }
-  { float mk = step(70., q.x) * step(q.x, 200.) * step(-80.5, q.y) * step(q.y, -57.); c = mix(c, vec3(.30, .245, .185) * (.72 + .5 * cfV(q * 9.)), mk * .85); }
+  { float mk = step(70., q.x) * step(q.x, 200.) * step(-80.5, q.y) * step(q.y, -57.); c = mix(c, vec3(.330, .316, .290) * (.72 + .5 * cfV(q * 9.)), mk * .85); }
   float wet = smoothstep(.665, .735, cfV(q * vec2(.13, .21) + 4.) * .8 + cfV(q * .9) * .2); c *= mix(1., .46, wet);
   diffuseColor.rgb = mix(c0, c, road); cfRough = mix(-.10, -.62, wet * st) * road; cfBump += vec3(-f.y * .42, 0., -f.x * .42) * smoothstep(.12, .30, d + .10) * (1. - fade) * (1. - wet * .8) * road + vec3(cfV(q * 11.) - .5, 0., cfV(q * 11. + 40.) - .5) * .16 * (1. - fade) * road * (1. - wet);
  }
@@ -49,7 +59,7 @@ vec3 cfBump; float cfRough;`;
  { float sand = smoothstep(.13, .24, c0.r - c0.b) * pave * step(210., q.x); if (sand > .01) { float n1 = cfV(q * .23), n2 = cfV(q * 1.1 + 5.), way = 1. - smoothstep(.05, .16, abs(cfV(q * .085 + 3.) - .5)); vec3 s1 = c0 * mix(.74, 1.12, n1 * .6 + n2 * .4) * mix(vec3(1.), vec3(.80, .74, .66), way * (.6 + .4 * n2));
   vec2 pb = floor(q * 6.); float ph = cfH(pb), pd = length(fract(q * 6.) - .5 - (vec2(cfH(pb + 3.), cfH(pb + 7.)) - .5) * .6); s1 = mix(s1, mix(vec3(.30, .26, .21), vec3(.80, .74, .62), cfH(pb + 11.)), step(.86, ph) * smoothstep(.20, .13, pd) * (1. - smoothstep(9., 22., far)) * .8);
   float tg = smoothstep(.665, .72, cfV(q * .42 + 17.) * .62 + cfV(q * 2.9) * .26 + cfV(q * 9.) * .12); s1 = mix(s1, vec3(.13, .17, .05) * (.7 + .8 * cfV(q * 31.)), tg * .75); c0 = mix(c0, s1, sand); cfBump += vec3(cfV(q * 6.) - .5, 0., cfV(q * 6. + 9.) - .5) * .5 * sand * (1. - smoothstep(6., 20., far)); } }
- if (pave > .01) { float g = cfV(q * 1.3) * .5 + cfV(q * 5.7) * .3 + cfV(q * 23.) * .2; diffuseColor.rgb = mix(diffuseColor.rgb, c0 * (.74 + .50 * g) * mix(vec3(1.), vec3(1.05, .97, .86), cfV(q * .4)), pave); cfBump += vec3(cfV(q * 17.) - .5, 0., cfV(q * 17. + 5.) - .5) * .14 * pave * (1. - smoothstep(8., 24., far)); }
+ if (pave > .01) { c0 = mix(c0, vec3(dot(c0, vec3(.3, .59, .11))) * vec3(1.03, 1., .95), .62 * (1. - step(210., q.x))); float g = cfV(q * 1.3) * .5 + cfV(q * 5.7) * .3 + cfV(q * 23.) * .2; diffuseColor.rgb = mix(diffuseColor.rgb, c0 * (.74 + .50 * g) * mix(vec3(1.), vec3(1.03, 1., .95), cfV(q * .4)), pave); cfBump += vec3(cfV(q * 17.) - .5, 0., cfV(q * 17. + 5.) - .5) * .14 * pave * (1. - smoothstep(8., 24., far)); }
  if (green > .01) { float fade = smoothstep(10., 34., far); float b = cfV(q * vec2(34., 9.)) * .5 + cfV(q * vec2(11., 41.) + 7.) * .5, m = cfV(q * .7) * .6 + cfV(q * .19 + 3.) * .4; vec3 c = mix(vec3(.052, .098, .022), vec3(.19, .235, .062), mix(b, .5, fade * .8)) * (.62 + .8 * m); c = mix(c, vec3(.24, .21, .075), smoothstep(.62, .86, cfV(q * .33 + 40.)) * .45);
   float dz = cfH(floor(q * 5.)); vec2 df = fract(q * 5.) - .5; c = mix(c, vec3(.86, .82, .70), step(.965, dz) * smoothstep(.16, .08, length(df)) * (1. - fade)); diffuseColor.rgb = mix(diffuseColor.rgb, c, green); cfBump += vec3(b - .5, 0., cfV(q * vec2(29., 13.) + 3.) - .5) * .55 * green * (1. - fade); }
 }`;
@@ -58,10 +68,10 @@ vec3 cfBump; float cfRough;`;
  float hy = vCfP.y - 1.3; diffuseColor.rgb *= mix(vec3(1.), vec3(.80 + .34 * a) * mix(vec3(1.), vec3(.93, .95, 1.), run * .5) * (.92 + .16 * b), side);
  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.60, .54, .47), side * smoothstep(1.1, -.1, hy - .7 * b) * .8);
  diffuseColor.rgb *= mix(1., .80 + .20 * smoothstep(.30, .62, run), side * .8);
- { float kerb = side * (1. - smoothstep(1.36, 1.44, vCfP.y)) * step(1.0, vCfP.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .31, .255) * (.7 + .5 * b), kerb * .85); }
+ { float kerb = side * (1. - smoothstep(1.36, 1.44, vCfP.y)) * step(1.0, vCfP.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.385, .372, .348) * (.7 + .5 * b), kerb * .85); }
  { float fl = smoothstep(.85, .96, n.y) * step(1., vCfP.y) * (1. - smoothstep(1.5, 1.7, vCfP.y)) * smoothstep(.10, .22, dot(c0, vec3(.333))) * (1. - smoothstep(.10, .20, max(c0.r, max(c0.g, c0.b)) - min(c0.r, min(c0.g, c0.b)))); // pavement: slabs
   if (fl > .01) { vec2 k = vCfP.xz / vec2(.92, .61); float r = floor(k.y); k.x += .5 * mod(r, 2.); vec2 f = fract(k), id = vec2(floor(k.x), r); float m = smoothstep(0., .022, f.x) * smoothstep(1., .978, f.x) * smoothstep(0., .034, f.y) * smoothstep(1., .966, f.y), h = cfH(id + 2.), g = cfV(vCfP.xz * 6.) * .5 + cfV(vCfP.xz * 21.) * .5, big = cfV(vCfP.xz * .45);
-   vec3 c = mix(vec3(.33, .285, .235), vec3(.47, .405, .33), h) * (.80 + .28 * g) * (.76 + .42 * big); c *= mix(.52, 1., mix(m, .9, smoothstep(12., 36., far))); diffuseColor.rgb = mix(diffuseColor.rgb, c, fl); cfBump += vec3(cfV(vCfP.xz * 15.) - .5, 0., cfV(vCfP.xz * 15. + 7.) - .5) * .10 * fl * (1. - smoothstep(6., 20., far)); } }
+   vec3 c = mix(vec3(.365, .355, .335), vec3(.515, .498, .465), h) * (.80 + .28 * g) * (.76 + .42 * big); c *= mix(.52, 1., mix(m, .9, smoothstep(12., 36., far))); diffuseColor.rgb = mix(diffuseColor.rgb, c, fl); cfBump += vec3(cfV(vCfP.xz * 15.) - .5, 0., cfV(vCfP.xz * 15. + 7.) - .5) * .10 * fl * (1. - smoothstep(6., 20., far)); } }
  { float lu = dot(diffuseColor.rgb, vec3(.3, .59, .11)); vec3 faded = mix(diffuseColor.rgb, vec3(lu) * vec3(1.16, 1., .80), .12 + .26 * smoothstep(.40, .75, a)); float sill = smoothstep(.60, .85, cfV(vec2(w.x * 2.1, w.y * .16 + 40.))) * (.5 + .5 * cfV(w * vec2(9., .8))); diffuseColor.rgb = mix(diffuseColor.rgb, faded * (1. - .30 * sill) * (.90 + .14 * cfV(w * 1.7)), side * step(1.8, vCfP.y)); }
  cfBump += tx * (b - .5) * .22 * side * (1. - fade) + tx * (cfV(w * 27.) - .5) * .14 * side * (1. - smoothstep(4., 14., far));
  float tile = smoothstep(.28, .42, n.y) * (1. - smoothstep(.93, .97, n.y)) * smoothstep(.02, .10, c0.r - c0.b) * smoothstep(5., 6., vCfP.y);
@@ -78,7 +88,7 @@ vec3 cfBump; float cfRough;`;
   vec3 br = mix(vec3(.26, .10, .06), vec3(.46, .20, .11), h) * mix(.55, 1., mix(m, .85, far2)), lime = vec3(.50, .45, .37) * (.74 + .4 * a) * mix(.86, 1., mix(m, 1., far2)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(lime, br, worn) * (.82 + .3 * run), blank); }
 }`);
   const MARKS = `{ cfBump = vec3(0.); cfRough = 0.; vec2 q = vCfP.xz; float far = distance(vCfP, cameraPosition), fade = smoothstep(9., 30., far); vec2 s = vec2((q.y + .035 * sin(q.x * .9) + .02 * sin(q.x * 2.3)) / .176, q.x / .182); float row = floor(s.x); s.y = s.y * (.86 + .28 * cfH(vec2(row, 5.))) + .5 * mod(row, 2.) + .30 * sin(row * 1.7); vec2 id = vec2(row, floor(s.y)), f = fract(s) - .5;
- float d = length(max(abs(f) - vec2(.25, .24), 0.)), st = mix(smoothstep(.27, .10, d), .85, fade), rub = cfV(q * 1.1) * .5 + cfV(q * 6.) * .3 + cfH(id) * .2; float tact = smoothstep(.04, .12, diffuseColor.r - diffuseColor.b); if (rub > .70 && tact < .5 && far < 70.) discard; st = mix(st, 1., tact * .7); diffuseColor.rgb *= vec3(.70, .66, .58) * (.72 + .3 * cfH(id + 5.)) * mix(.34, 1., st) * (1. - .42 * smoothstep(.45, .70, rub)); cfBump = vec3(-f.y * .4, 0., -f.x * .4) * smoothstep(.12, .3, d + .1) * (1. - fade); }`;
+ float d = length(max(abs(f) - vec2(.25, .24), 0.)), st = mix(smoothstep(.27, .10, d), .85, fade), rub = cfV(q * 1.1) * .5 + cfV(q * 6.) * .3 + cfH(id) * .2; float tact = smoothstep(.04, .12, diffuseColor.r - diffuseColor.b); if (rub > .70 && tact < .5 && far < 70.) discard; st = mix(st, 1., tact * .7); diffuseColor.rgb *= vec3(.72, .70, .665) * (.72 + .3 * cfH(id + 5.)) * mix(.34, 1., st) * (1. - .42 * smoothstep(.45, .70, rub)); cfBump = vec3(-f.y * .4, 0., -f.x * .4) * smoothstep(.12, .3, d + .1) * (1. - fade); }`;
   // the shop floor of a front: plaster and wood get the wall's dirt, the glass shows the room behind it
   const SHOP = `diffuseColor.rgb = mix(diffuseColor.rgb, vTint * texelColor.rgb * vec3(.80, .75, .68), tintM); vec3 swC = diffuseColor.rgb;\n${WALL}\n if (tintM < .5) { diffuseColor.rgb = mix(swC * (.8 + .3 * cfV(vCfP.xz * 3. + vCfP.y * 5.)), swC, swGlass); cfBump = vec3(0.); cfRough = mix(-.32, -.52, swGlass); }`;
   // leaves of the town's own trees, pines, palms and shrubs: broken outline, light and dark clumps, light through the edge
@@ -124,6 +134,20 @@ vec3 cfLamps(vec3 p, vec3 n) { vec3 s = vec3(0.); if (cfN < .01) return s; for (
     m.customProgramCacheKey = () => key + '|lamps'; m.needsUpdate = true;
     return () => { delete m.userData.cfLamps; m.onBeforeCompile = f; if (own) m.customProgramCacheKey = k; else delete m.customProgramCacheKey; m.needsUpdate = true; };
   }
+  // ---- light on the walkers: a little more sky from above and a soft warm rim, so that cloth and mane stay readable from behind and in shade (no light object, no shadow)
+  const BU = { blSky: { value: new T.Vector3() }, blRim: { value: new T.Vector3() } };
+  /** For every new body of the town: const undo = CityFinish.bodyLight(body.root); */
+  function bodyLight(root) {
+    const undo = []; root.traverse(o => { if (o.isMesh && !/eye/i.test(o.name)) for (const m of [].concat(o.material)) { if (!m?.isMeshStandardMaterial || m.userData.cfBody) continue; m.userData.cfBody = true;
+      const f = m.onBeforeCompile, own = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey'), k = m.customProgramCacheKey, key = k.call(m);
+      m.onBeforeCompile = (sh, r) => { f?.call(m, sh, r); Object.assign(sh.uniforms, BU); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 blSky, blRim;').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+{ float bUp = normalize((vec4(normal, 0.) * viewMatrix).xyz).y, bEdge = 1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.);
+ reflectedLight.indirectDiffuse += diffuseColor.rgb * blSky * (.55 + .45 * bUp) + (diffuseColor.rgb * .85 + .012) * blRim * bEdge * bEdge * smoothstep(-.35, .65, bUp); }`); };
+      m.customProgramCacheKey = () => key + '|body'; m.needsUpdate = true;
+      undo.push(() => { delete m.userData.cfBody; m.onBeforeCompile = f; if (own) m.customProgramCacheKey = k; else delete m.customProgramCacheKey; m.needsUpdate = true; }); } });
+    return () => { for (const f of undo.splice(0)) f(); };
+  }
+  function bodyTone(b) { const c = new T.Color(); for (const [u, i] of [[BU.blSky, 0], [BU.blRim, 2]]) { c.setHex(b ? b[i] : 0).convertSRGBToLinear().multiplyScalar(b ? b[i + 1] : 0); u.value.set(c.r, c.g, c.b); } }
   // ---- cutaway: what stands between the camera and the player (a stall roof, a parasol, a lamp post) is thinned out, his shadow and its own stay
   const CU = { cfEye: { value: new T.Vector3(0, -99, 0) } }, CUT = [[/^(overhead|scalloped_|Stall_structure|Authored mid stall|Market stall|Sphere|Crimson Big Top)/, 2.3], [/^(street|street detail|lamps|props|solid)/, .75]];
   function cutaway(m, wide = 2.3) {
@@ -163,20 +187,20 @@ vec3 cfLamps(vec3 p, vec3 n) { vec3 s = vec3(0.); if (cfN < .01) return s; for (
 
   function apply(town, { time } = {}) {
     const scene = town.scene; scene.userData.cityFinish?.dispose(); const back = [], mats = new Set(), L = TIMES[time || 'day'], keep = (o, k, v) => { const was = o[k]; back.push(() => { o[k] = was; }); o[k] = v; };
-    let dome = null, fill = null; const shopLit = { value: L?.shop ?? .55 };
+    let dome = null, fill = null, sun = null; SU.cfShade.value = L?.shade ?? 0; bodyTone(L?.body); const shopLit = { value: L?.shop ?? .55 };
     const panes = new Set(); scene.traverse(o => { if (o.isMesh && /thin_window_glass$/.test(o.name)) for (const m of [].concat(o.material)) if (!panes.has(m) && m.color) { panes.add(m); const c = m.color.getHex(); back.push(() => m.color.setHex(c)); m.color.setHex(0x1a2530); keep(m, 'opacity', Math.max(m.opacity, .84)); keep(m, 'roughness', .08); } }); // panes that hide the bare brick behind them
     scene.traverse(o => { if (!o.isMesh || o.userData.cfSkip) return; let src = kinds(o); if (!src) { if (o.name === 'clouds' && L) keep(o, 'visible', false); return; }
       for (const m of [].concat(o.material)) { if (!m || mats.has(m) || !m.isMeshStandardMaterial) continue; mats.add(m); const f = m.onBeforeCompile, hadKey = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey'), k = m.customProgramCacheKey, key = k.call(m), front = /gl-facade/.test(key), room = front && window.ShopWindows && (src === SHOP || /fw-relief\|shop\|/.test(key)); if (room) src = SHOP; else if (src === SHOP) src = WALL; else if (front && src === BRICK) src = FBRICK;
         if (room) { keep(m, 'map', window.ShopWindows.texture()); keep(m, 'extensions', { ...(m.extensions || {}), derivatives: true, shaderTextureLOD: true }); if (m.emissive) { const c = m.emissive.getHex(); back.push(() => m.emissive.setHex(c)); m.emissive.setHex(0); } }
         const own = window.StreetDressing?.surfaceId?.(src) || '';
-        m.onBeforeCompile = (sh, r) => { f?.call(m, sh, r); if (own) sh.uniforms.sdT = window.StreetDressing.U.time; sh.vertexShader = VERT(sh.vertexShader); sh.fragmentShader = TAIL(sh.fragmentShader.replace('#include <common>', '#include <common>' + (own ? '\nuniform float sdT;' : '') + NOISE).replace('#include <color_fragment>', '#include <color_fragment>\n' + src));
+        m.onBeforeCompile = (sh, r) => { f?.call(m, sh, r); if (own) sh.uniforms.sdT = window.StreetDressing.U.time; Object.assign(sh.uniforms, SU); sh.vertexShader = VERT(sh.vertexShader); sh.fragmentShader = TAIL(sh.fragmentShader.replace('#include <common>', '#include <common>' + (own ? '\nuniform float sdT;' : '') + NOISE).replace('#include <color_fragment>', '#include <color_fragment>\n' + src));
           if (front && !room) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ncfPane = 1. - smoothstep(.10, .24, dot(texelColor.rgb, vec3(.333)));').replace('vec3 cfBump;', 'float cfPane; vec3 cfBump;').replace('#include <lights_physical_fragment>', 'if (dot(totalEmissiveRadiance, vec3(1.)) > .05) { vec2 cw = vec2(dot(vCfP, normalize(vec3(vCfN.z, 0., -vCfN.x) + vec3(1e-4, 0., 0.))), vCfP.y); float fold = .5 + .5 * sin(cw.x * 26. + 2. * sin(cw.y * 1.3)), cur = smoothstep(.35, .75, cfV(vec2(cw.x * 1.15, floor(cw.y / 2.9) * 7.))); totalEmissiveRadiance *= vec3(1., .80, .50) * mix(.10, 1., cfPane) * mix(.55 + .45 * fract(cw.y / 2.85 + .1), .42 + .34 * fold, cur) * 1.35; }\n#include <lights_physical_fragment>');
           if (room) { sh.uniforms.swLit = shopLit; sh.fragmentShader = sh.fragmentShader.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\n' + window.ShopWindows.GLSL).replace(/vec4 texelColor = mapTexelToLinear\( texture2D\( map, (\w+) \) \);/, (_, uv) => (uv === 'fwUv' ? 'fwGlass = 0.; fwReveal = 0.; fwShade = 1.; ' : '') + 'vec4 texelColor = swCell();').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += swGlow * swGlass;'); } };
-        m.customProgramCacheKey = () => (window.__cfSalt || 'cf') + '|' + (src === GROUND ? 'g' : src === BRICK ? 'b' : src === FOLIAGE ? 'f' : src === FBRICK ? 'fb' : src === GABLE ? 'g2' : src === MARKS ? 'm' : room ? 's' : own || 'w') + '|' + key; m.needsUpdate = true;
+        m.customProgramCacheKey = () => (window.__cfSalt || 'cf2') + '|' + (src === GROUND ? 'g' : src === BRICK ? 'b' : src === FOLIAGE ? 'f' : src === FBRICK ? 'fb' : src === GABLE ? 'g2' : src === MARKS ? 'm' : room ? 's' : own || 'w') + '|' + key; m.needsUpdate = true;
         back.push(() => { m.onBeforeCompile = f; if (hadKey) m.customProgramCacheKey = k; else delete m.customProgramCacheKey; m.needsUpdate = true; }); } });
     if (L) {
       fill = new T.HemisphereLight(L.fill[0], L.fill[1], L.fill[2]); fill.name = 'city fill'; scene.add(fill);
-      let sun = null; scene.traverse(o => { if (o.isDirectionalLight && (!sun || o.castShadow)) sun = o; });
+      scene.traverse(o => { if (o.isDirectionalLight && (!sun || o.castShadow)) sun = o; });
       const dir = new T.Vector3(.58, .44, .68).normalize();
       if (sun) { const c = sun.color.getHex(); back.push(() => sun.color.setHex(c)); sun.color.setHex(L.sun[0]); keep(sun, 'intensity', L.sun[1]); scene.updateMatrixWorld(true); dir.copy(sun.getWorldPosition(new T.Vector3())).sub(sun.target.getWorldPosition(new T.Vector3())).normalize(); }
       if (scene.fog) keep(scene, 'fog', new T.Fog(...L.fog));
@@ -185,8 +209,10 @@ vec3 cfLamps(vec3 p, vec3 n) { vec3 s = vec3(0.); if (cfN < .01) return s; for (
     let lamps = null; if (L?.lamps) { for (const m of mats) back.push(lamplight(m)); scene.traverse(o => { if (o.name === 'detailed moving traffic') o.traverse(x => { if (x.material) back.push(lamplight(x.material)); }); }); lamps = lampKeeper(scene, L.lamps); back.push(() => lamps.dispose()); }
     scene.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || o.userData.cfSkip) return; const c = CUT.find(a => a[0].test(o.name)); if (c) for (const m of [].concat(o.material)) back.push(cutaway(m, c[1])); }); back.push(() => CU.cfEye.value.set(0, -99, 0));
     let less = null; try { less = thrift(scene); back.push(() => less.dispose()); } catch (x) { console.warn('city thrift', x); }
+    // the depth of flat ground in the shadow picture, per step sideways in it
+    const slope = () => { const e = sun?.shadow?.matrix.elements; if (!e) return; const q = e[0] * e[9] - e[8] * e[1]; if (Math.abs(q) > 1e-12) SU.cfSlope.value.set((e[2] * e[9] - e[10] * e[1]) / q, (e[10] * e[0] - e[2] * e[8]) / q); };
     let t = 0;
-    return scene.userData.cityFinish = { fill, dome, materials: mats, update(dt, camera, p) { if (p) CU.cfEye.value.set(p.x, (p.y ?? 1.35) + 1.15, p.z); less?.update(camera?.position); lamps?.update(camera?.position); t += dt; if (dome) dome.material.uniforms.time.value = t; }, dispose() { if (scene.userData.cityFinish === this) scene.userData.cityFinish = null; for (const f of back.splice(0).reverse()) f(); if (fill) scene.remove(fill); if (dome?.parent) { scene.remove(dome); dome.geometry.dispose(); dome.material.dispose(); } } };
+    return scene.userData.cityFinish = { fill, dome, materials: mats, update(dt, camera, p) { if (p) CU.cfEye.value.set(p.x, (p.y ?? 1.35) + 1.15, p.z); slope(); less?.update(camera?.position); lamps?.update(camera?.position); t += dt; if (dome) dome.material.uniforms.time.value = t; }, dispose() { if (scene.userData.cityFinish === this) scene.userData.cityFinish = null; for (const f of back.splice(0).reverse()) f(); if (fill) scene.remove(fill); if (dome?.parent) { scene.remove(dome); dome.geometry.dispose(); dome.material.dispose(); } } };
   }
-  window.CityFinish = { apply, lamplight, cutaway, LU, TIMES };
+  window.CityFinish = { apply, bodyLight, lamplight, cutaway, LU, TIMES };
 })();

@@ -25,3 +25,12 @@ Pictures at phone size, the walk and city tests and the performance rig. Not che
 - Slower ways with him: a hedge maze route of 92 m takes about 68 s walking (limit 90 s); the docks are about 1:35 min from the gym at a run. To be decided before he goes in.
 - The carried bag still hangs on the old rig.
 - Test: `tests/lion-gait.test.cjs`; `GOTR_LION_PACKAGE=<folder>` runs it on a lion package.
+
+## Closer camera, readable walker, softer street
+- Camera (`free-walk.js`): a walk opens at zoom `ZOOM0` .58 and `STREET_PITCH` .205 (before 1 and .27); the zoom buttons keep their range (.55 to 1.45). He fills a third of a portrait picture (before a fifth), feet at about 73 %, horizon in the upper third. Running lets it fall back by `BACK` 12 %, softly.
+- Follow turn: `FOLLOW` (1.2 rad/s, eased in and out) for the new lion, `FOLLOW_OLD` for the old one, who goes 2.5 times as fast. The player's own look stick is as quick as before; held stick axes stay latched. In tight places (gym door, Otto, old town lanes) the camera moves less than before; one closed pocket at (156.8, -126.8) puts it inside his head, as it did before.
+- `CityFinish.bodyLight(root)`: sky light and a warm rim for a walker's materials, returns undo. `wearLion` uses it; call it for every new body. Strength per hour: `TIMES.*.body`.
+- Ground shadows: `cfShadow` in `city-finish.js`, only on surfaces that face up. `TIMES.*.shade` is the part of the sun that still reaches the ground (day .50, morning .42, evening .26, night .16). Soft edge about 25 cm. Walls, trees and roofs with a slope keep the full shadow.
+- Stone: light warm grey with single sandy and blue-grey setts, in the setts, slabs, kerbs, market stone and road marks. The fair keeps its sand.
+- Belly skin at the pocket is cured in the lion package 2633ad2dd2fd: the adapter hides nothing any more.
+- Same camera, before and after: hoodie back 14 -> 39 (of 255), jeans 33 -> 52, mane 57 -> 80, shaded stone 18 -> 76. One picture: 147 draw calls and about 643 thousand triangles in both, software driver 81 and 82 ms. Not checked on a real iPhone.

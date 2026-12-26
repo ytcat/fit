@@ -28,8 +28,13 @@
   const STORY_IDS = ['bruno', 'market_stall', 'otto', 'docks_quay', 'kai_tent'];
   const PLACE_IDS = ['oldtown', 'market', 'docks', 'downtown', 'neon', 'dome', 'hill', 'tech', 'fair', 'cove', 'fort'];
   // GOTR-0122 (owner: "It has to be zoom out"): a wide chase view, behind and above the Fighter, showing the street round him
-  const PITCH = .6, DIST = 11.5, FOV = 50, YAW0 = .24, ZOOM_MIN = .55, ZOOM_MAX = 1.45;
-  const STREET_PITCH = .27; // a walk opens at eye level: the street's depth, the houses and the sky are in the picture (the look stick still moves it)
+  const PITCH = .6, DIST = 11.5, FOV = 50, YAW0 = .24, ZOOM_MIN = .55, ZOOM_MAX = 1.45, ZOOM0 = .58; // a walk opens close behind him: he fills about a third of a portrait picture; the buttons keep their range
+  const STREET_LIFT = .02, STREET_PITCH = .205; // a walk opens at eye level: the street's depth, the houses and the sky are in the picture (the look stick still moves it)
+  // the follow bearing: how hard it is drawn to his way (1/s), how fast it may turn (rad/s), how softly it starts and ends (1/s); the old lion goes 2.5 times as fast and needs a quicker one
+  const FOLLOW = Object.freeze({ pull: 2.0, most: 1.2, ease: 5 }), FOLLOW_OLD = Object.freeze({ pull: 2.9, most: 1.55, ease: 9 }), BACK = .12; // BACK: how much farther the camera falls back when he runs
+  const follow = R => R.gait ? FOLLOW : FOLLOW_OLD, clampTo = (v, m) => Math.max(-m, Math.min(m, v));
+  /** What the bearing turns in dt; f: follow(R), or null for the player's own look. */
+  const sweep = (delta, dt, f) => clampTo(delta * (1 - Math.exp(-dt * (f ? f.pull : 9))), (f ? f.most : 3.4) * dt);
   const PITCH_UP = -.22, PITCH_DOWN = 1.02, PITCH_ORBIT_MIN = .018;
   // Enterable venues share one oblique, non-orbiting camera. Per-venue
   // zoom limits frame the room or nearby corridors, never an entire maze.
@@ -371,10 +376,10 @@
     const gait = await window.LionGait.create({ lion: body, T: THREE, ground: (x, z) => R.town.grid.height(x, z), free: (x, z) => R.town.grid.allowed(x, z) && !R.town.blocked(x, z), onStep: side => R.footstep?.(side) });
     if (run !== R || R.closed) { gait.dispose(); return false; }
     dropLion(R); R.lionHidden = []; R.rig.root.traverse(o => { if (o.isMesh && o.visible) { o.visible = false; R.lionHidden.push(o); } });
-    R.gait = gait; R.touchPace = R.pace = null; gait.reset(R.s.x, R.s.z, R.turn, R.groundY); R.town.scene.add(body.root); return true;
+    R.gait = gait; R.touchPace = R.pace = null; gait.reset(R.s.x, R.s.z, R.turn, R.groundY); R.town.scene.add(body.root); R.bodyLight = window.CityFinish?.bodyLight?.(body.root); return true;
   }
   function dropLion(R) {
-    if (!R.gait) return; const g = R.gait; R.gait = null; g.dispose(); g.lion.root.parent?.remove(g.lion.root);
+    if (!R.gait) return; const g = R.gait; R.gait = null; R.bodyLight?.(); R.bodyLight = null; g.dispose(); g.lion.root.parent?.remove(g.lion.root);
     for (const o of R.lionHidden || []) o.visible = true; R.lionHidden = null;
   }
 
@@ -431,7 +436,7 @@
     game()?.close?.();
     const cityQuality = opts.quality === 'low' || lowTier() ? 'low' : 'high';
     window.FreeWalkTown?.prepare?.(4000, null, cityQuality); // warm only the models this city tier can draw
-    const R = run = { closed: false, opts, e, plan, walk, profile: id, time: plan.time, zoom: 1, zoomTarget: 1, yaw: YAW0, pitchTarget: STREET_PITCH, keys: new Set(), analog: [0, 0], poseT: 0, last: { save: 0, hud: -1, guide: -1 }, perf: { n: 0, sum: 0, max: 0, calls: 0, tris: 0 }, destination: walk ? walk.to : plan.target, story: walk ? walk.to : plan.target, arrived: false };
+    const R = run = { closed: false, opts, e, plan, walk, profile: id, time: plan.time, zoom: ZOOM0, zoomTarget: ZOOM0, yaw: YAW0, pitchTarget: STREET_PITCH, keys: new Set(), analog: [0, 0], poseT: 0, last: { save: 0, hud: -1, guide: -1 }, perf: { n: 0, sum: 0, max: 0, calls: 0, tris: 0 }, destination: walk ? walk.to : plan.target, story: walk ? walk.to : plan.target, arrived: false };
     R.wasPlaying = e.isPlaying; e.isPlaying = false;
     R.footstep = side => {
       if (run!==R || R.closed || R.lost || R.busy || R.opts.arrivalReplay || R.pavilionView || R.maze?.active) return;
@@ -1295,7 +1300,7 @@
   }
   function place(snap, dt = 1 / 60, resumeYaw) {
     const R = run; updatePavilion(R);
-    const view=lockedView(R),spec=view?.spec||MAZE_VIEW,d=DIST*R.zoom;
+    const view=lockedView(R),spec=view?.spec||MAZE_VIEW,d=DIST*R.zoom*(1+BACK*(R.runBack||0));
     const dolly = view ? 0 : R.town.wheelDolly?.(R.s.x, R.s.z) || 0;
     const goal = new THREE.Vector3(R.s.x, R.groundY + 1.25 + dolly, R.s.z);
     if (snap) R.center.copy(goal); else R.center.lerp(goal, 1 - Math.exp(-dt * 12));
@@ -1336,8 +1341,14 @@
     }
     R.camOffset = best.off;
     const easy = snap || R.camYaw === undefined;
-    const yawStep = easy ? 0 : angleDelta(best.yaw, R.camYaw) * (1 - Math.exp(-dt * 9));
-    let yaw = easy ? best.yaw : R.camYaw + Math.max(-3.4 * dt, Math.min(3.4 * dt, yawStep));
+    // The player's own look stays quick; following his way starts and ends softly and never whips round.
+    const byHand = !!(R.manualLook || lock !== undefined);
+    R.following = !easy && !byHand && (!!R.moveBasis || (R.following && Math.abs(angleDelta(best.yaw, R.camYaw)) > .02)); // a turn he began ends as softly when the thumb is lifted
+    const F = R.following ? follow(R) : null, most = follow(R).most;
+    let yaw = best.yaw;
+    if (easy) R.camSpin = 0;
+    else if (!F) { const by = sweep(angleDelta(best.yaw, R.camYaw), dt, null); yaw = R.camYaw + by; R.camSpin = dt > 0 ? clampTo(by / dt, most) : 0; }
+    else { const spin = R.camSpin || 0; R.camSpin = spin + (clampTo(angleDelta(best.yaw, R.camYaw) * F.pull, most) - spin) * (1 - Math.exp(-dt * F.ease)); yaw = R.camYaw + R.camSpin * dt; }
     const vx = R.camVX || 0, vz = R.camVZ || 0, moving = Math.hypot(vx, vz) > .8;
     const g = R.town.grid, reference = best.pitch;
     const streetWalk=!!(R.moveBasis && (moving || R.s.walking));
@@ -1376,7 +1387,7 @@
       if (liveTurn) {
         const delta=angleDelta(best.yaw,yaw);
         for(const t of [.10,.22]){
-          const heading=yaw+Math.max(-3.4*t,Math.min(3.4*t,delta*(1-Math.exp(-9*t))));
+          const heading=yaw+sweep(delta,t,F);
           const px=x+vx*t,pz=z+vz*t;
           if(!g.allowed(px,pz))continue;
           if(atAngle(px,y,pz,heading,reference,d).free<Math.min(d*.68,7.6)){
@@ -1451,8 +1462,7 @@
     const remainingYaw = angleDelta(best.yaw, yaw);
     if (!easy && (moving || Math.abs(remainingYaw) > .12)) {
       for (const ahead of (dolly > .35 ? [.14, .28, .42, .56] : [.14, .28])) {
-        const turn = remainingYaw * (1 - Math.exp(-ahead * 9));
-        const predictedYaw = yaw + Math.max(-3.4 * ahead, Math.min(3.4 * ahead, turn));
+        const predictedYaw = yaw + sweep(remainingYaw, ahead, F);
         const px=x+vx*ahead,pz=z+vz*ahead;
         // Predict only walkable travel. An impossible point inside the
         // wall reports a tiny boom even though the lion stops at its edge.
@@ -1502,7 +1512,7 @@
     R.camera.position.set(x + Math.sin(yaw) * cp * D, y + Math.sin(pitch) * D, z + Math.cos(yaw) * cp * D);
     const sky = orbitPitch - target, lens = R.skyTilt ?? 0;
     R.skyTilt = snap ? sky : lens + (sky - lens) * (1 - Math.exp(-dt * 10));
-    const street = Math.max(0, Math.min(1, (PITCH - pitch) / (PITCH - STREET_PITCH))) * 1.15; // at eye level the picture holds more houses and sky, less road
+    const street = Math.max(0, Math.min(1, (PITCH - pitch) / (PITCH - STREET_PITCH))) * STREET_LIFT; // where the lens looks over him at eye level
     R.camera.lookAt(x, y + .2 + street + Math.tan(R.skyTilt) * D, z);
   }
   // Only a real arrival or the explicit gym-door story action can consume this ticket.
@@ -1743,6 +1753,7 @@
       if (R.pad && blocked !== R.pad.classList.contains('blocked')) R.pad.classList.toggle('blocked', blocked);
       town.update(dt, R.s, R.camera);
       R.poseT += dt; R.zoom += (R.zoomTarget - R.zoom) * (1 - Math.exp(-dt * 10));
+      { const pace = R.gait ? window.LionGait.SPEED : { walk: C.SPEED * 1.53, run: C.SPEED * 3.2 }, u = Math.max(0, Math.min(1, (Math.hypot(R.camVX, R.camVZ) / pace.walk - 1.15) / (pace.run / pace.walk - 1.4))); R.runBack = (R.runBack || 0) + (u * u * (3 - 2 * u) - (R.runBack || 0)) * (1 - Math.exp(-dt * 1.8)); }
       const floor = town.grid.height(R.s.x, R.s.z), u = 1 - Math.exp(-dt * 12);
       R.groundY += (floor - R.groundY) * u;
       R.turn += Math.atan2(Math.sin(R.s.ry - R.turn), Math.cos(R.s.ry - R.turn)) * (1 - Math.exp(-dt * 10));

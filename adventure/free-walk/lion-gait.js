@@ -19,8 +19,6 @@
   async function create(o) {
     const { lion, T } = o, st = lion.stride; if (!st) throw Error('this lion has no stride: package 1.6 or newer');
     for (const n of ['stand', 'walk']) { const c = lion.clipName(n); if (c) await lion.kit.clip(c); }
-    // the strip of belly skin under the hoodie (region r0) comes through the pocket's seam when he runs: not drawn under it
-    for (const d of Object.values(lion.kit.J?.outfits || {})) if (d.pieces?.includes('street') && d.hide && !d.hide.includes('r0')) { d.hide = d.hide.concat('r0'); if (lion.kit.J.outfits[lion.wears] === d) lion._skin?.(); }
     const P = Object.assign({}, SPEED, o.speed), ground = (a, b) => o.ground ? o.ground(a, b) : y; st.o.walk = P.walk; st.o.run = P.run;
     const g = { lion, stride: st, stats: { steps: 0, pushed: 0 } }, proto = Object.getPrototypeOf(st), wall = { x: 0, z: 0, left: 0 };
     let x = 0, y = 0, z = 0, on = false, first = true, take = null, taken = 0, want = 0;
