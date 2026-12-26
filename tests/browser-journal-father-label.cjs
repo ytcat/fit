@@ -43,7 +43,7 @@ const key='gotr.mystery.v2.father-label-qa';
    const n=v=>+v.toFixed(2);
    const hit=(x,y)=>document.elementFromPoint(x,y)?.closest('[data-cm-page-turn],[data-cm-continue-walk]')?.outerHTML.split('>')[0]||'none';
    const cx=b.left+b.width/2,cy=b.top+b.height/2,ax=a.left+a.width/2,ay=a.top+a.height/2;
-   return {inkSpill:n(Math.max(b.left-ink.left,ink.right-b.right)),labelSpill:n(Math.max(b.left-l.left,l.right-b.right)),labelArrowOverlap:n(overlap(l,a)),inkArrowOverlap:n(overlap(ink,a)),
+   return {inkSpill:n(Math.max(b.left-ink.left,ink.right-b.right)),labelSpill:n(Math.max(b.left-l.left,l.right-b.right)),labelArrowOverlap:n(overlap(l,a)),inkArrowOverlap:n(overlap(ink,a)),buttonArrowOverlap:n(overlap(b,a)),arrowBookOverlap:n(overlap(a,p)),arrowViewportLeft:n(a.left),
     buttonHeight:n(b.height),buttonWidth:n(b.width),arrowWidth:n(a.width),arrowHeight:n(a.height),labelPhotoIntrusion:n(p.top+p.height*.89-l.top),
     arrowPhotoOverlap:n(overlap(a,{left:p.left+p.width*.397,right:p.left+p.width*.796,top:p.top+p.height*.66,bottom:p.top+p.height*.89})),
     cx,cy,ax,ay,continueHit:hit(cx,cy),arrowHit:hit(ax,ay),font:getComputedStyle(label).fontSize,art:photo.getAttribute('src'),words:label.textContent};
@@ -53,10 +53,10 @@ const key='gotr.mystery.v2.father-label-qa';
    if(m.labelArrowOverlap>.5||m.inkArrowOverlap>.5)arrowCases++;
   }else{
    assert(m.inkSpill<=.25&&m.labelSpill<=.25,JSON.stringify({viewport,locale,m}));
-   assert(m.labelArrowOverlap<=.25&&m.inkArrowOverlap<=.25,JSON.stringify({viewport,locale,m}));
+   assert(m.labelArrowOverlap<=.25&&m.inkArrowOverlap<=.25&&m.buttonArrowOverlap<=.25,JSON.stringify({viewport,locale,m}));
    assert(m.buttonHeight>=44&&m.buttonWidth>=44&&m.arrowWidth>=44&&m.arrowHeight>=44);
    if(viewport.width>viewport.height){
-    assert(m.labelPhotoIntrusion<=.5&&m.arrowPhotoOverlap<=.25,JSON.stringify({viewport,locale,m}));
+    assert(m.labelPhotoIntrusion<=.5&&m.arrowPhotoOverlap<=.25&&m.arrowBookOverlap<=.25&&m.arrowViewportLeft>=0,JSON.stringify({viewport,locale,m}));
     assert(parseFloat(m.font)>=11,JSON.stringify(m));
    }
    assert(m.continueHit.includes('data-cm-continue-walk'),JSON.stringify(m));

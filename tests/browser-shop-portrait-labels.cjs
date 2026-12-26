@@ -83,8 +83,20 @@ const area=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*
       assert(b.glyphs.length>0&&within(b.box,g.rail),'category unreachable '+JSON.stringify(b));
       assert(b.spill<=1&&b.hits.every(Boolean),'text spills or its edges select the wrong tab '+JSON.stringify(b));
     }
-    if(c.short){assert.equal(g.display,'grid');assert.equal(new Set(g.cats.map(x=>Math.round(x.box.top))).size,2);}
-    else {assert.equal(g.display,'flex');assert.equal(new Set(g.cats.map(x=>Math.round(x.box.top))).size,6);}
+    if(c.short){
+      assert.equal(g.display,'grid');
+      // Buttons have a deliberate global :active translateY(1px). Exact
+      // rounded tops incorrectly inferred a third row during the tap. Use
+      // actual three-column/two-row geometry while still enforcing every
+      // glyph bound and hit above, including in the pressed state.
+      const rows=[g.cats.slice(0,3).map(x=>x.box),g.cats.slice(3).map(x=>x.box)];
+      for(const row of rows){
+        assert(Math.max(...row.map(x=>x.top))-Math.min(...row.map(x=>x.top))<=1.1,'misaligned grid row '+JSON.stringify(row));
+        assert(row.every((b,i)=>i===0||b.left>=row[i-1].right-0.01),'category columns overlap '+JSON.stringify(row));
+      }
+      assert(Math.max(...rows[0].map(x=>x.bottom))<Math.min(...rows[1].map(x=>x.top)), 'category rows overlap '+JSON.stringify(rows));
+    }
+    else {assert.equal(g.display,'flex');assert(g.cats.every((x,i)=>i===0||x.box.top>=g.cats[i-1].box.bottom-.01),'vertical category rows overlap');}
   }
   let baselineCollisions=0,checks=0,actualTaps=0;
   for(const lang of ['en','he','ru'])for(const c of cases){
@@ -103,7 +115,7 @@ const area=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*
     if(c.short)baselineCollisions+=bad.length;
     console.log('SHOP_PORTRAIT',mode,JSON.stringify({lang,view:[c.width,c.height],free:c.free,rail:g.rail,products:g.products,display:g.display,bad:bad.map(b=>({id:b.id,spill:b.spill,font:b.font,text:b.text,box:b.box,glyphs:b.glyphs,hits:b.hits}))}));
     if(mode==='candidate')validate(g,c);
-    if(process.env.GOTR_CAPTURE_DIR&&lang==='ru'&&c.width===320&&c.free){fs.mkdirSync(process.env.GOTR_CAPTURE_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.GOTR_CAPTURE_DIR,mode+'-shop-portrait-ru-320.png')});}
+    if(process.env.GOTR_CAPTURE_DIR&&lang==='ru'&&c.width===280&&c.free){fs.mkdirSync(process.env.GOTR_CAPTURE_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.GOTR_CAPTURE_DIR,mode+'-shop-portrait-ru-280.png')});}
     if(mode==='candidate'){
       for(const id of ids){
         const pre=await geometry(),b=pre.cats.find(x=>x.id===id).box;
@@ -111,7 +123,7 @@ const area=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*
         assert(await page.evaluate(({id,x,y})=>document.elementFromPoint(x,y)?.closest('.store-category')?.dataset.category===id,{id,x,y}));
         await page.touchscreen.tap(x,y);
         await wait(id=>document.querySelector('.game-dialog[open] .store-products')?.dataset.category===id,id);
-        const post=await geometry();assert.equal(post.cats.find(x=>x.id===id).selected,'true');validate(post,c);actualTaps++;
+        await settle();const post=await geometry();assert.equal(post.cats.find(x=>x.id===id).selected,'true');validate(post,c);actualTaps++;
       }
       assert.equal(await page.evaluate(()=>ringfighterGame.store.export()),before,'category browsing must not change save');
       await closeShop();

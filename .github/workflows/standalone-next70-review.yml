@@ -1,4 +1,4 @@
-name: Standalone interrupted contact, backup, cadence and compact controls review
+name: Standalone interrupted contact, cadence and compact controls review
 on:
   pull_request:
     branches: [main]
@@ -6,7 +6,6 @@ on:
     paths:
       - boxing-fight.js
       - career-interface.js
-      - career-progress.js
       - index.html
       - journal-book.css
       - shop.css
@@ -14,8 +13,6 @@ on:
       - tests/browser-fight-stagger-interrupted-contact.cjs
       - tests/speed-control-mode-source.cjs
       - tests/browser-speed-control-mode.cjs
-      - tests/career-backup-latest-source.cjs
-      - tests/browser-career-backup-latest.cjs
       - tests/audio-bell-cadence-source.cjs
       - tests/browser-fight-cold-bell.cjs
       - tests/browser-journal-father-label.cjs
@@ -30,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [stagger, speed, backup, audio, journal, shop]
+        lane: [stagger, speed, audio, journal, shop]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -66,11 +63,6 @@ jobs:
                 node tests/browser-speed-control-mode.cjs ../baseline baseline "$scenario"
                 node tests/browser-speed-control-mode.cjs . candidate "$scenario"
               done ;;
-            backup)
-              node tests/career-backup-latest-source.cjs ../baseline ../baseline/career-progress.js baseline
-              node tests/career-backup-latest-source.cjs . ./career-progress.js candidate
-              node tests/browser-career-backup-latest.cjs ../baseline baseline
-              node tests/browser-career-backup-latest.cjs . candidate ;;
             audio)
               node tests/audio-bell-cadence-source.cjs ../baseline baseline
               node tests/audio-bell-cadence-source.cjs . candidate

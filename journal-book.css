@@ -128,13 +128,14 @@
 .free-walk .cm-panel[data-cm-father=yes] .cm-book-foot [data-cm-page-turn]:disabled{display:none}
 .free-walk .cm-panel[data-cm-father=yes] .cm-book-count{position:absolute;bottom:100%;right:0;left:0;text-align:center;white-space:nowrap}
 /* Short landscape books cannot fit the unbroken localized destination beside
-   a fixed 44px arrow. Give the label the blank bottom strip, and put the
-   previous-page arrow in the blank paper strip left of the photograph.
-   Keep the printed letter and photo unchanged and both controls full size. */
+   a fixed 44px arrow. Give the label the blank bottom strip, and place the
+   previous-page arrow just outside the book in the landscape margin.
+   This keeps both full touch targets, the photograph, and letter unobscured. */
 @media (orientation:landscape) and (max-height:450px){
  .free-walk .cm-panel[data-cm-father=yes] .cm-father-continue{top:92.65%;width:max(47%,min(71.5%,164px))}
  .free-walk .cm-panel[data-cm-father=yes] .cm-father-destination{font-size:clamp(11px,calc(var(--book-width)*.058),13px);text-align:center}
- .free-walk .cm-panel[data-cm-father=yes] .cm-book-foot{left:18.5%;right:auto;bottom:17%;justify-content:flex-start}
+ .free-walk .cm-panel[data-cm-father=yes] .cm-book-foot{left:auto;right:calc(100% + 8px);bottom:7.35%;justify-content:flex-start}
+ .free-walk .cm-panel[data-cm-father=yes] .cm-book-count{color:#f7edda;text-shadow:0 1px 2px #000}
 }
 .free-walk .cm-panel .cm-book-foot [data-cm-page-turn]:not(:disabled){border-radius:50%;background:#f7edda;color:#50331f;box-shadow:inset 0 0 0 1px #a98565}
 
