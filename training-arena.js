@@ -641,7 +641,9 @@
    };
    if(mode!=='none')examine('lion',e.coach,hero,heroSpec,mode);
    else if(heroSpec.attack&&heroSpec.phase>=.22&&heroSpec.phase<.60&&dt>0&&dt<.1){
-    const key='solo:'+frame.index;if(!this.swingSeen.has(key)){this.swingSeen.add(key);if(this.swingSeen.size>64)this.swingSeen.delete(this.swingSeen.values().next().value);swings.push({actor:'lion',move:heroSpec.move});}
+    // The authored routine beat and the player's input serial are independent.
+    // Keep each identity across a control-mode transition, as equipment does.
+    const key=(manual?'manual:':'')+'solo:'+frame.index;if(!this.swingSeen.has(key)){this.swingSeen.add(key);if(this.swingSeen.size>64)this.swingSeen.delete(this.swingSeen.values().next().value);swings.push({actor:'lion',move:heroSpec.move});}
    }
    if(mode==='rabbit'){
     examine('rabbit',this.rabbit,partner,counter,'lion');

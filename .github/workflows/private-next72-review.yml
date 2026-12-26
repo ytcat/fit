@@ -1,0 +1,85 @@
+name: Private standalone next bug review
+on:
+  pull_request:
+    branches: [wip/dev-22271-standalone]
+    types: [opened, synchronize, reopened]
+    paths:
+      - boxing-fight.js
+      - tests/fight-pending-combo-rejection-source.cjs
+      - tests/browser-fight-pending-combo-rejection.cjs
+      - career-progress.js
+      - game-venues-ui.js
+      - training-arena.js
+      - main-menu.css
+      - ringside-layout.css
+      - tests/browser-training-station-labels.cjs
+      - tests/browser-settings-save-picker-width.cjs
+      - tests/venue-gallery-commit-source.cjs
+      - tests/browser-venue-gallery-commit.cjs
+      - tests/career-stale-species-source.cjs
+      - tests/browser-career-stale-species.cjs
+      - tests/solo-control-clock-source.cjs
+      - tests/browser-solo-control-clock.cjs
+      - .github/workflows/private-next72-review.yml
+permissions:
+  contents: read
+jobs:
+  repair:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [fight, venue, career, solo, stations, settings]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 72b4c5b6c46bed41100a9b8fde07ecf1d68200b4
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install pinned browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/repair-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/repair-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/repair-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Run exact released baseline and staged repair
+        run: |
+          cd candidate
+          case "${{ matrix.lane }}" in
+            fight)
+              node tests/fight-pending-combo-rejection-source.cjs ../baseline baseline
+              node tests/fight-pending-combo-rejection-source.cjs . candidate
+              node tests/browser-fight-pending-combo-rejection.cjs ../baseline baseline
+              node tests/browser-fight-pending-combo-rejection.cjs . candidate ;;
+            venue)
+              node tests/venue-gallery-commit-source.cjs ../baseline baseline
+              node tests/venue-gallery-commit-source.cjs . candidate
+              node tests/browser-venue-gallery-commit.cjs ../baseline baseline
+              node tests/browser-venue-gallery-commit.cjs . candidate ;;
+            career)
+              node tests/career-stale-species-source.cjs ../baseline baseline
+              node tests/career-stale-species-source.cjs . candidate
+              node tests/browser-career-stale-species.cjs ../baseline baseline
+              node tests/browser-career-stale-species.cjs . candidate ;;
+            solo)
+              node tests/solo-control-clock-source.cjs ../baseline baseline
+              node tests/solo-control-clock-source.cjs . candidate
+              for scenario in auto-play play-auto; do
+                node tests/browser-solo-control-clock.cjs ../baseline baseline "$scenario"
+                node tests/browser-solo-control-clock.cjs . candidate "$scenario"
+              done ;;
+            stations)
+              node tests/browser-training-station-labels.cjs ../baseline baseline
+              node tests/browser-training-station-labels.cjs . candidate ;;
+            settings)
+              node tests/browser-settings-save-picker-width.cjs ../baseline baseline
+              node tests/browser-settings-save-picker-width.cjs . candidate ;;
+          esac
