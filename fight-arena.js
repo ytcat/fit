@@ -214,10 +214,15 @@
   }
   setScreenWalk(sign, tap=false){
    // Independent of the punch queue: a thumb release cannot leave steps queued.
-   if(!sign){this.screenWalk=0;return true;}
-   const m=this.match,f=m.fighters[m.playerActor];
+   const m=this.match,f=m?.fighters?.[m.playerActor];
+   const locked=this.fastLab&&(f?.action?.attack||f?.burst?.run||(m?.time??0)<(f?.dazedUntil||0));
+   if(!sign){this.screenWalk=0;if(locked)this.screenStep=0;return true;}
    if(!f||m.phase!=='round'||m.result||f.down)return false;
-   this.screenWalk=tap?0:Math.sign(sign);this.screenStep=Math.sign(sign);this.walkAxis=this.screenAxis(this.screenStep);return true;
+   const direction=Math.sign(sign);
+   // Standalone: a quick idle tap earns one step, but a tap while
+   // punching/Burst cannot become a surprise step after the attack ends.
+   // A direction still held when the fighter is free remains responsive.
+   this.screenWalk=tap?0:direction;this.screenStep=locked?0:direction;this.walkAxis=this.screenAxis(direction);return true;
   }
   cancelScreenWalk(){this.screenWalk=0;this.screenStep=0;this.walkAxis=null;}
   screenAxis(sign){
@@ -276,7 +281,16 @@
    m.manualGap=positions[you].distanceTo(positions[foe]);
    for(const actor of [you,foe]){
     const f=m.fighters[actor],p=positions[actor];let step=steps[actor];
-    if(!step&&!f.down&&!f.action?.attack&&!f.burst?.run){
+    const dazed=this.fastLab&&m.time<(f.dazedUntil||0);
+    // The actual Burst stagger locks move commands and AI decisions. Ring
+    // travel must honour the same recovery boundary, for both fighters.
+    // Stop the unfinished step at its current position (no teleport), and
+    // discard a one-shot tap; a direction still held can start on recovery.
+    if(dazed&&step){delete steps[actor];step=null;}
+    // If a punch or stagger began between a quick tap and the next travel
+    // frame, discard the unstarted one-shot step, not the held direction.
+    if(this.fastLab&&actor===you&&(f.action?.attack||f.burst?.run||dazed))this.screenStep=0;
+    if(!step&&!dazed&&!f.down&&!f.action?.attack&&!f.burst?.run){
      let axis=null,stride=0;
      if(actor===you){
       const direct=this.screenStep||this.screenWalk;this.screenStep=0;

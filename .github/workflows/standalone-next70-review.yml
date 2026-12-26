@@ -1,0 +1,77 @@
+name: Standalone interrupted contact, cadence and compact controls review
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - boxing-fight.js
+      - career-interface.js
+      - index.html
+      - journal-book.css
+      - shop.css
+      - tests/fight-stagger-interrupted-contact-source.cjs
+      - tests/browser-fight-stagger-interrupted-contact.cjs
+      - tests/speed-control-mode-source.cjs
+      - tests/browser-speed-control-mode.cjs
+      - tests/audio-bell-cadence-source.cjs
+      - tests/browser-fight-cold-bell.cjs
+      - tests/browser-journal-father-label.cjs
+      - tests/browser-shop-portrait-labels.cjs
+      - .github/workflows/standalone-next70-review.yml
+permissions:
+  contents: read
+jobs:
+  repair:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [stagger, speed, audio, journal, shop]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: c0a9067f46098ed805e715613aa2c57f224525f8
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install pinned browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/repair-tools" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/repair-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/repair-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Run exact released baseline and staged repair
+        run: |
+          cd candidate
+          case "${{ matrix.lane }}" in
+            stagger)
+              node tests/fight-stagger-interrupted-contact-source.cjs ../baseline/boxing-fight.js baseline
+              node tests/fight-stagger-interrupted-contact-source.cjs ./boxing-fight.js candidate
+              node tests/browser-fight-stagger-interrupted-contact.cjs ../baseline baseline
+              node tests/browser-fight-stagger-interrupted-contact.cjs . candidate ;;
+            speed)
+              node tests/speed-control-mode-source.cjs ../baseline ../baseline/career-interface.js baseline
+              node tests/speed-control-mode-source.cjs . ./career-interface.js candidate
+              for scenario in auto-play play-auto return-auto; do
+                node tests/browser-speed-control-mode.cjs ../baseline baseline "$scenario"
+                node tests/browser-speed-control-mode.cjs . candidate "$scenario"
+              done ;;
+            audio)
+              node tests/audio-bell-cadence-source.cjs ../baseline baseline
+              node tests/audio-bell-cadence-source.cjs . candidate
+              node tests/browser-fight-cold-bell.cjs ../baseline baseline
+              node tests/browser-fight-cold-bell.cjs . candidate ;;
+            journal)
+              node tests/browser-journal-father-label.cjs ../baseline baseline
+              node tests/browser-journal-father-label.cjs . candidate ;;
+            shop)
+              node tests/browser-shop-portrait-labels.cjs ../baseline baseline
+              node tests/browser-shop-portrait-labels.cjs . candidate ;;
+          esac

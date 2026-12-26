@@ -84,11 +84,16 @@
       return;
     }
     const mount=()=>{
+     const previousView=e.arena?.fightView,retiringStandalone=!!previousView&&!!e.fightOptions?.standaloneFight&&!previousView.storyFight&&!previousView.gymFight;
      window.AdventureOldTown?.clearNext?.(); // Adventure's action bar never belongs to a standalone fight.
      e.fightOptions={preset,standaloneFight:true,seed:Math.floor(Math.random()*4294967296)};
      if(e.player&&!e.player.enabled)e.player.setEnabled(true);
      e.animTime=0;e.targetMode='fight';e.technique='fight';e.speed=1;e.isPlaying=true;
      window.trainingControls.chooseTarget('fight');
+     // The old result bell/crowd may still be ringing when New fight opens
+     // another ring. Stop those voices only when the old standalone view has
+     // actually been replaced; browsing/cancelling the chooser keeps them.
+     if(retiringStandalone&&e.arena?.fightView!==previousView)app.audio?.stopGameplayVoices?.();
     };
     // The cold Home chooser can fail after fighter readiness but while the
     // live ring is being mounted. Roll back that uncommitted navigation;
@@ -165,7 +170,7 @@
    banner.hidden=!(s.result?.stoppage==='KO')||!!s.finisher?.hold;banner.textContent=s.result?.winner?w().KO.toUpperCase()+' · '+labels(view)[s.result.winner]+' '+w().winner:w().KO.toUpperCase()+' · '+w().draw;
    const round=s.phase==='round',status=round?w().round+' '+s.round+'/'+s.rounds:s.phase==='rest'?(w().restNext||w().rest):s.phase==='count'?w().count:s.phase==='intro'?w().intro:s.phase==='scoring'?w().pending:'',time=round?clock(s.remaining):s.phase==='rest'?clock(s.restRemaining):s.phase==='count'?String(s.count):'';
    skip.hidden=!(s.phase==='rest'&&m.restSeconds>0&&!s.result);skip.textContent=({en:'Skip',he:'דילוג',ru:'Пропустить'}[app.lang])||'Skip';skip.setAttribute('aria-label',w().skipBreak);skip.title=w().skipBreak;
-   hud.hidden=!status;hud.dataset.phase=s.phase;hud.replaceChildren(make('span','fight-hud-phase',status));if(time)hud.append(make('span','fight-hud-sr',' · '),make('span','fight-hud-clock',time));
+   hud.hidden=!status;hud.dataset.phase=s.phase;hud.dataset.standalone=String(!!e.fightOptions?.standaloneFight&&!story(view));hud.replaceChildren(make('span','fight-hud-phase',status));if(time)hud.append(make('span','fight-hud-sr',' · '),make('span','fight-hud-clock',time));
    if(round)for(const actor of ['lion','rabbit']){const score=make('span','fight-hud-score');score.dataset.corner=actor==='lion'?'red':'blue';score.append(make('span','fight-hud-sr',' · '+labels(view)[actor]+' '),make('span','fight-hud-num',String(s.totals[actor].landed)));hud.append(score);}
    const lesson=!!view.coachRound,sign=lesson?view.pressureCue():'';
    if(round&&(lesson?sign:view.distanceMarker?.visible&&view.distanceRead)){

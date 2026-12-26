@@ -135,14 +135,22 @@
    const rival=rules.rivals.find(r=>r.id===rivalId);if(rival&&rival.species===e.coach.species)return {};
    return {...(eventId?{eventId}:{}),...(rivalId?{rivalId}:{})};
   }
-  function startSession(options={}){if(active){finish('stop');return;}if(!store.current()){window.GameMainMenu?.show();return;}const mode=e.targetMode||'none';if(mode==='fight'||!e.coach)return;trackControls();active={id:CareerProgress.id(),profileId:store.current().id,species:e.coach.species,mode,control:e.player?.enabled?'play':'coach',seconds:0,hits:0,attempts:0,defences:0,jumps:0,pendingSwings:{},speedAttemptKey:null,duration:Number.isFinite(options.duration)?Math.max(10,Math.min(60,options.duration)):15,evidence:{...opportunityEvidence(mode),playerName:identity(store.current().name)||'Player'},chainStep:0,chainDeadline:0};latestTrainingSession=active.id;recap='';e.isPlaying=true;e.speed=1;lastSave=0;/* owner 2026-11-13: no bell in training — the bell belongs to fights */round({phase:'start',sessionId:active.id,profileId:active.profileId,mode,duration:active.duration,control:active.control});paint(true);return active;}
+  function startSession(options={}){if(active){finish('stop');return;}if(!store.current()){window.GameMainMenu?.show();return;}const mode=e.targetMode||'none';if(mode==='fight'||!e.coach)return;trackControls();active={id:CareerProgress.id(),profileId:store.current().id,species:e.coach.species,mode,control:e.player?.enabled?'play':'coach',seconds:0,hits:0,attempts:0,defences:0,jumps:0,pendingSwings:{},speedAttemptKey:null,speedManualAttemptKey:null,duration:Number.isFinite(options.duration)?Math.max(10,Math.min(60,options.duration)):15,evidence:{...opportunityEvidence(mode),playerName:identity(store.current().name)||'Player'},chainStep:0,chainDeadline:0};latestTrainingSession=active.id;recap='';e.isPlaying=true;e.speed=1;lastSave=0;/* owner 2026-11-13: no bell in training — the bell belongs to fights */round({phase:'start',sessionId:active.id,profileId:active.profileId,mode,duration:active.duration,control:active.control});paint(true);return active;}
   function onFrame(frame,dt){const custom=['rope','pads'].includes(e.targetMode);cue.hidden=!custom;if(custom){const w=t(),rope=frame.rope&&w.ropeNames[frame.rope.exercise];cue.textContent=rope?rope+' · '+w.ropeTail:frame.cue||'';}
    if(!active||!(dt>0))return;if(active.mode!==(e.targetMode||'none')||active.species!==e.coach.species){finish();return;}
    if(!e.player?.enabled)active.control='coach';
    active.seconds=Math.min(active.duration||60,active.seconds+Math.min(dt,.05));
    // Speed-bag strokes have their own authored clock, not boxing swing events.
+   // Variable-rhythm recovery holds the previous pose and can rewind the
+   // projected speed index. A rest cannot begin a stroke or count a miss.
    const speed=frame.speedDrill;
-   if(active.mode==='speed'&&speed&&!speed.defenceMove&&Number.isFinite(speed.index)&&active.speedAttemptKey!==speed.index){active.speedAttemptKey=speed.index;active.attempts++;active.pendingSwings.speedbag=(active.pendingSwings.speedbag||0)+1;}
+   if(active.mode==='speed'&&speed&&!frame.frame?.rest&&!speed.defenceMove&&Number.isFinite(speed.index)){
+    // Auto's authored beat index and Play's input serial can have the same
+    // number. Keep each clock's last attempt independently; returning to
+    // an already-counted Auto beat must not count it a second time.
+    const key=frame.frame?.manual?'speedManualAttemptKey':'speedAttemptKey';
+    if(active[key]!==speed.index){active[key]=speed.index;active.attempts++;active.pendingSwings.speedbag=(active.pendingSwings.speedbag||0)+1;}
+   }
    for(const swing of (frame.swings||[]).filter(h=>h.actor==='lion')){const key=swing.move||'unknown';if(active.chainStep&&(active.seconds>active.chainDeadline||key!==['jab','cross','hook'][active.chainStep]))active.chainStep=0;active.attempts++;active.pendingSwings[key]=(active.pendingSwings[key]||0)+1;}
    for(const hit of (frame.contacts||[]).filter(h=>h.actor==='lion'&&!h.blocked&&(active.mode==='pads'||!['glove','arm','shoulder'].includes(h.kind)))){const key=hit.move||'unknown';if(active.pendingSwings[key]>0){active.pendingSwings[key]--;active.hits++;if(active.evidence.eventId==='E01'){if(active.seconds>active.chainDeadline)active.chainStep=0;if(key===['jab','cross','hook'][active.chainStep]){if(!active.chainStep)active.chainDeadline=active.seconds+3;active.chainStep++;if(active.chainStep===3){active.evidence.cleanChains=(active.evidence.cleanChains||0)+1;active.chainStep=0;}}else active.chainStep=key==='jab'?1:0;}}}
    active.jumps+=frame.jumps||0;active.defences+=(frame.defences||0)+(active.mode==='rabbit'?(frame.contacts||[]).filter(h=>h.actor==='rabbit'&&['glove','arm'].includes(h.kind)).length:0);
